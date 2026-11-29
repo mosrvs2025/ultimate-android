@@ -1,7 +1,9 @@
 package app.ultimate.shots
 
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
@@ -48,7 +50,7 @@ class SettingsUnifiedShotsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { AppSettings(app, page, onClose = {}, launcher = launcher) } }
         compose.mainClock.advanceTimeBy(1_500)
-        if (typed != null) { compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput(typed); compose.mainClock.advanceTimeBy(600) }
+        if (typed != null) { compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(SettingsTags.SEARCH))).performTextInput(typed); compose.mainClock.advanceTimeBy(600) }
         compose.onRoot().captureRoboImage(dir!!.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     }
 

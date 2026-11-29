@@ -10,14 +10,15 @@ import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
@@ -73,22 +74,30 @@ class SettingsUnifiedTest {
 
     private fun hasLauncher(): Boolean = HomeActivity.inThisEdition(app)
 
-    private fun inSettings(text: String) = hasText(text) and hasAnyAncestor(hasTestTag(SettingsTags.ROOT))
+    /** A row or line of the Settings screen with exactly [text] (not what was typed into its search box). */
+    private fun inSettings(text: String) = hasText(text) and !hasSetTextAction() and hasAnyAncestor(hasTestTag(SettingsTags.ROOT))
     private fun title(): SemanticsNodeInteraction = compose.onNodeWithTag(SettingsTags.TITLE)
+    /** The text field of the search box on the list of pages. */
+    private fun searchBox(): SemanticsNodeInteraction = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(SettingsTags.SEARCH)))
 
-    /** The titles of the pages the list shows, in order, found by scrolling the list to each page this edition has. */
+    /**
+     * The pages the list offers, in order: every page this edition has is found by typing its name into the search box (scrolling the
+     * long list over the live home screen never settles in the simulator, so each page is brought up by search instead), and then the
+     * box is emptied again.
+     */
     private fun hubPages(): List<String> {
-        val list = compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag(SettingsTags.ROOT)))
-        return SettingsPage.available(hasLauncher(), BuildConfig.HAS_FILES).map { p ->
-            list.performScrollToNode(hasText(p.title)); frames(5)
+        val pages = SettingsPage.available(hasLauncher(), BuildConfig.HAS_FILES).map { p ->
+            searchBox().performTextClearance(); searchBox().performTextInput(p.title); frames(5)
             compose.onNode(inSettings(p.title)).assertExists()
             p.title
-        }.also { list.performScrollToNode(hasText("System settings")); frames(5) }
+        }
+        searchBox().performTextClearance(); frames(5)
+        return pages
     }
 
     /** From the list, find About by typing and open it: its version line is there. */
     private fun openAboutBySearching() {
-        compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("version"); frames(10)
+        searchBox().performTextClearance(); searchBox().performTextInput("version"); frames(10)
         compose.onNode(inSettings("About")).performClick(); settle()
         title().assertTextEquals("About")
         compose.onNode(inSettings(version)).assertExists()
@@ -144,7 +153,7 @@ class SettingsUnifiedTest {
             // Back: About -> the list of pages.
             s.onActivity { pressBack(it); assertFalse("Back from a settings page must not finish the app", it.isFinishing) }
             title().assertTextEquals("Settings")
-            compose.onNode(inSettings("What's new")).assertExists()
+            compose.onNode(inSettings("System settings")).assertExists()
             assertTrue(app.shell.about.value)
 
             // Back: the list -> closed, back on Home where it was opened.
@@ -169,7 +178,7 @@ class SettingsUnifiedTest {
             s.onActivity { it.setContent { UltimateTheme { AppSettings(app, null, onClose = {}) } } }
             compose.mainClock.advanceTimeBy(1_500); frames(10)
             title().assertTextEquals("Settings")
-            val search = compose.onNodeWithTag(SettingsTags.SEARCH)
+            val search = searchBox()
             fun typed(q: String, finds: String, notFound: List<String>) {
                 search.performTextClearance(); search.performTextInput(q); frames(10)
                 compose.onNode(inSettings(finds)).assertExists()
@@ -185,7 +194,7 @@ class SettingsUnifiedTest {
             if (hasLauncher()) typed("wallp", "Wallpaper", listOf("About"))
             // Enter opens the first match.
             search.performTextClearance(); search.performTextInput("changelog"); frames(5)
-            compose.onNodeWithText("Open").performClick(); settle()
+            compose.onNode(hasContentDescription("Open") and hasAnyAncestor(hasTestTag(SettingsTags.SEARCH))).performClick(); settle()
             title().assertTextEquals("What's new")
             compose.onNode(inSettings(BuildConfig.VERSION_NAME + "  ·  this one")).assertExists()
         }
@@ -214,7 +223,7 @@ class SettingsUnifiedTest {
             SettingsPage.entries.filter { it.launcherOnly }.forEach { p -> compose.onNode(inSettings(p.title)).assertDoesNotExist() }
             compose.onNode(inSettings("Your look")).assertDoesNotExist()
             // Nor does typing find them.
-            compose.onNodeWithTag(SettingsTags.SEARCH).performTextInput("theme"); frames(10)
+            searchBox().performTextInput("theme"); frames(10)
             compose.onNode(inSettings("Nothing matches \"theme\".")).assertExists()
         }
     }
