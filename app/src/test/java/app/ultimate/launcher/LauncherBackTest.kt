@@ -62,19 +62,19 @@ class LauncherBackTest {
 
         // Open launcher settings from the home screen gear, then open a settings page.
         compose.onNodeWithContentDescription("Launcher settings").performClick(); frames(30)
-        compose.onNodeWithText("Launcher settings").assertExists()
+        compose.onNodeWithText("Settings").assertExists()
         compose.onNodeWithText("Themes").performClick(); frames(30)
-        compose.onNodeWithText("Launcher settings").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onNodeWithText("Themes").assertExists()
 
         // First Back: settings page -> settings list.
         pressSystemBack()
-        compose.onNodeWithText("Launcher settings").assertExists()
+        compose.onNodeWithText("Settings").assertExists()
         assertFalse("Back from a settings page must not finish HomeActivity", compose.activity.isFinishing)
 
         // Second Back: settings list -> home screen.
         pressSystemBack()
-        compose.onNodeWithText("Launcher settings").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Launcher settings").assertExists()
         assertFalse("Back from settings list must not finish HomeActivity", compose.activity.isFinishing)
 

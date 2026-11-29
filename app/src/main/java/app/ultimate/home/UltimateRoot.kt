@@ -41,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -48,6 +49,7 @@ import app.ultimate.UltimateApp
 import app.ultimate.core.LocalShellNav
 import app.ultimate.core.ShellNav
 import app.ultimate.core.ToolLaunch
+import app.ultimate.launcher.UnifiedSettingsHost
 import kotlinx.coroutines.flow.combine
 import app.ultimate.core.GooeyNavBar
 import app.ultimate.core.GooeyNavItem
@@ -63,13 +65,19 @@ fun UltimateRoot(app: UltimateApp) {
     val standalone = app.tools.size == 1
     val nav = remember { ShellNav(standalone, openLibrary = shell::showLibraryForCurrentTool, openActivity = shell::showActivity, openAbout = shell::showAbout, tools = app.tools, send = { t, uris -> shell.open(t, ToolLaunch(uris)) }) }
 
-    CompositionLocalProvider(LocalShellNav provides nav) {
-        if (standalone) StandaloneRoot(app, route, onExitApp = { (context as? Activity)?.finish() }) else SuiteRoot(app, route)
+    val stateHolder = rememberSaveableStateHolder()
+    val showAbout by shell.about.collectAsStateWithLifecycle()
+    if (showAbout) {
+        UnifiedSettingsHost(app = app, onClose = shell::hideAbout)
+    } else {
+        stateHolder.SaveableStateProvider("root") {
+            CompositionLocalProvider(LocalShellNav provides nav) {
+                if (standalone) StandaloneRoot(app, route, onExitApp = { (context as? Activity)?.finish() }) else SuiteRoot(app, route)
+            }
+        }
     }
 
     incoming?.let { pending -> HandSheet(app, pending) }
-    val showAbout by shell.about.collectAsStateWithLifecycle()
-    if (showAbout) AboutScreen(app, onClose = shell::hideAbout)
     WhatsNewOnUpdate(app)
 
 }

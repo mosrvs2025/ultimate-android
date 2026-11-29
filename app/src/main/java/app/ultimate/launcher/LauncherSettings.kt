@@ -179,28 +179,60 @@ object SettingsCodec {
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
-/** The pages of the settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
-enum class SettingsPage(val title: String, val subtitle: String, val words: String) {
-    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
-    Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
-    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
-    Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
-    Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
-    Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
-    Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
+/** The pages of the unified settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
+enum class SettingsPage(
+    val title: String,
+    val subtitle: String,
+    val words: String,
+    val launcherOnly: Boolean = false,
+) {
+    Colours(
+        "Themes",
+        "Whole looks, then colours, type, clock, favourites, rail and icons",
+        "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code",
+        launcherOnly = true,
+    ),
+    Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo", launcherOnly = true),
+    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras", launcherOnly = true),
+    Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count", launcherOnly = true),
+    Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters", launcherOnly = true),
+    Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications", launcherOnly = true),
+    Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave", launcherOnly = true),
+    App("App & features", "Local AI, habit learning and bottom bar", "ai needle cactus model habits adaptive learning bottom bar tabs navigation"),
+    About("About", "Version, build, edition, device, privacy and tools", "about version build edition device android model internet privacy offline tools pitch details copy info"),
+    WhatsNew("What's new", "Recent updates and release notes", "whats new recent changelog release notes history changes"),
+    Permissions("Permissions & setup", "Allowed access for tools in this edition", "permissions setup allow notifications files storage install overlay usage dnd battery background access"),
+    Updates("Updates", "Downloaded builds ready to install", "updates update apk download downloaded install newer build"),
+    Crashes("Crashes & reports", "Recent crashes, stack traces and usage report", "crashes crash error stack trace bug report usage insights feedback diagnostics send clear"),
+    Notices("Open-source notices", "Third-party libraries and licences", "open source notices licence license licenses licences apache lgpl mit credits libraries third party oss"),
     ;
 
     companion object {
-        /** The pages that match [query]: every word typed must start a word of the title, subtitle or keywords. Blank matches all. */
-        fun matching(query: String): List<SettingsPage> {
-            val words = query.lowercase().split(' ', ',').filter { it.isNotBlank() }
-            if (words.isEmpty()) return entries.toList()
-            return entries.filter { p ->
-                val have = (p.title + " " + p.subtitle + " " + p.words).lowercase().split(' ', ',', '.')
+        private fun tokenize(text: String): List<String> =
+            text.lowercase().replace("'", "").replace("\u2019", "")
+                .split(' ', ',', '.', '&', '/', '-')
+                .filter { it.isNotBlank() }
+
+        /** Pages available in this edition: hides launcher-only pages when there is no launcher, and Updates when downloads/files support is off. */
+        fun available(hasLauncher: Boolean, hasUpdates: Boolean = true): List<SettingsPage> =
+            entries.filter { p -> (!p.launcherOnly || hasLauncher) && (p != Updates || hasUpdates) }
+
+        /** The pages in [pool] that match [query]: every word typed must start a word of the title, subtitle or keywords. Blank matches all in [pool]. */
+        fun matching(query: String, pool: List<SettingsPage> = entries.toList()): List<SettingsPage> {
+            val words = tokenize(query)
+            if (words.isEmpty()) return pool
+            return pool.filter { p ->
+                val have = tokenize("${p.title} ${p.subtitle} ${p.words}")
                 words.all { w -> have.any { it.startsWith(w) } }
             }
         }
     }
+}
+
+/** True in editions whose manifest declares [HomeActivity] (Ultimate and Ultimate+); false in single-purpose editions. */
+fun hasLauncherEdition(context: android.content.Context): Boolean {
+    val home = android.content.Intent().setClassName(context.packageName, HomeActivity::class.java.name)
+    return runCatching { context.packageManager.resolveActivity(home, 0) != null }.getOrDefault(false)
 }
 
 /** What system Back does in the launcher settings: a page goes back to the list of pages, the list closes settings, and with settings closed there is nothing to undo. */

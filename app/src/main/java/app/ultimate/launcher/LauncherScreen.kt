@@ -138,11 +138,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val motion = motionOn()
     val look = settings.tokens()
     androidx.compose.runtime.SideEffect { WallpaperInk.backdropLight(look.light) }
-    // A light look needs dark status and navigation bar icons, or they vanish into the page.
+    // A light look needs dark status and navigation bar icons, or they vanish into the page (keep light icons on the dark settings sheet).
     val view = androidx.compose.ui.platform.LocalView.current
+    val lightBars = look.light && (!settingsOpen || peeking)
     androidx.compose.runtime.SideEffect {
         view.context.findActivity()?.window?.let { w ->
-            androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = look.light; isAppearanceLightNavigationBars = look.light }
+            androidx.core.view.WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = lightBars; isAppearanceLightNavigationBars = lightBars }
         }
     }
 

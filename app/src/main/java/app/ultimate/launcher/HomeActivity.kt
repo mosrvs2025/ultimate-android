@@ -26,7 +26,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        repo = LauncherRepo(this)
+        repo = (application as? app.ultimate.UltimateApp)?.launcherRepo ?: LauncherRepo(this)
         // Home has nowhere to go back to, so Back on the bare home screen does nothing instead of leaving it. This is added before the screen
         // is composed, so every Back handler the screen adds later (closing search, a settings page, the edit panel) is asked first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
