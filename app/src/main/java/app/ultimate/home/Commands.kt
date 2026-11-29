@@ -51,6 +51,7 @@ object Commands {
         listOf("apk", "extract", "backup app", "pluck", "tracker", "ads in") to Action("pluck", "Save or inspect an app", "Pluck", "pluck"),
         listOf("loud", "noise", "decibel", "db", "sound level") to Action("sound-meter", "Measure how loud it is", "Sound meter", "sound-meter"),
         listOf("compass", "level", "sensor", "tilt", "light", "pressure", "altitude", "magnet", "metal") to Action("sensors", "Use the phone's sensors", "Sensors", "sensors"),
+        listOf("identity", "identities", "where am i", "environment", "blueprint", "home", "work", "car", "gym", "sleeping") to Action("identities", "See current environment identity", "Identities", "identities"),
         listOf("wifi", "network", "devices", "router", "who is on", "lan", "ip") to Action("lan", "See what's on my Wi-Fi", "Network scanner", "lan"),
         listOf("traffic", "tracking", "connections", "which servers", "data usage") to Action("traffic", "See what apps connect to", "Traffic inspector", "traffic"),
         listOf("screen time", "time spent", "addicted", "limit", "usage", "how long") to Action("screentime", "See where my time goes", "Screen time", "screentime"),

@@ -29,7 +29,11 @@ data class Trigger(
     val days: Set<Int> = emptySet(),
     val app: String = "",
     val contains: String = "",
-)
+) {
+    /** True when this trigger has an opposite leave/end event so "put back when it ends" can restore undoable actions. */
+    val supportsUndo: Boolean
+        get() = type.stateful || (type == TriggerType.Sensed && SenseNames.leaveKeyFor(contains) != null)
+}
 
 /** What a rule does. [undoable] actions are put back the way they were when an "undo when it ends" rule ends. */
 enum class ActionType(val label: String, val undoable: Boolean) {
@@ -92,9 +96,18 @@ object RuleMatcher {
         }
     }
 
-    /** True when [event] is the other side of a stateful trigger the rule wants to undo. */
-    fun ends(rule: Rule, event: Event): Boolean =
-        rule.enabled && rule.undoWhenEnds && rule.trigger.type.stateful && event is Event.State && event.type == rule.trigger.type && event.on != rule.trigger.on
+    /** True when [event] is the other side of a stateful trigger (or the matching leave signal of a sensed identity) that the rule wants to undo. */
+    fun ends(rule: Rule, event: Event): Boolean {
+        if (!rule.enabled || !rule.undoWhenEnds) return false
+        if (rule.trigger.type.stateful && event is Event.State && event.type == rule.trigger.type && event.on != rule.trigger.on) {
+            return true
+        }
+        if (rule.trigger.type == TriggerType.Sensed && event is Event.Sensed) {
+            val leaveKey = SenseNames.leaveKeyFor(rule.trigger.contains)
+            if (leaveKey != null && event.key == leaveKey) return true
+        }
+        return false
+    }
 }
 
 /** Fills %names in a text; a name that is not known stays as typed, so nothing silently disappears. */
@@ -162,7 +175,11 @@ object Describe {
 
     fun rule(r: Rule, appName: (String) -> String = { it }): String {
         val does = r.actions.joinToString(", ") { action(it, appName) }.ifEmpty { "do nothing" }
-        val undo = if (r.undoWhenEnds && r.trigger.type.stateful && r.actions.any { it.type.undoable }) ". Put back when " + (if (r.trigger.on) "it ends" else "it starts again") else ""
+        val undo = if (r.undoWhenEnds && r.trigger.supportsUndo && r.actions.any { it.type.undoable }) {
+            ". Put back when " + (if (r.trigger.type.stateful && !r.trigger.on) "it starts again" else "it ends")
+        } else {
+            ""
+        }
         return "When ${trigger(r.trigger, appName)}: $does$undo"
     }
 }
@@ -217,6 +234,19 @@ object RuleKinds {
 /** The signals people can pick as triggers, in words. New senses add their signals here. */
 object SenseNames {
     val choices = listOf(
+        "identity:home" to "I am at Home (Identities)",
+        "identity:left_home" to "I leave Home (Identities)",
+        "identity:work" to "I am at Work (Identities)",
+        "identity:left_work" to "I leave Work (Identities)",
+        "identity:car" to "I am in the Car (Identities)",
+        "identity:left_car" to "I leave the Car (Identities)",
+        "identity:gym" to "I am at the Gym (Identities)",
+        "identity:left_gym" to "I leave the Gym (Identities)",
+        "identity:sleeping" to "I am Sleeping (Identities)",
+        "identity:left_sleeping" to "I wake up from Sleeping (Identities)",
+        "identity:walking" to "I am Walking (Identities)",
+        "identity:left_walking" to "I stop Walking (Identities)",
+        "identity:" to "my environment identity changes (Identities)",
         "spatial:watch_near" to "my watch comes close to the phone",
         "spatial:watch_far" to "my watch moves away from the phone",
         "spatial:watch_gone" to "my watch goes out of range",
@@ -276,4 +306,16 @@ object SenseNames {
         "air:" to "the camera sees any gesture",
     )
     fun describe(key: String) = choices.firstOrNull { it.first == key }?.second ?: if (key.isEmpty()) "the phone senses anything" else "the phone senses $key"
+
+    /**
+     * For a stateful Sensed enter key such as `"identity:home"` or `"identity:kitchen"`,
+     * returns its matching leave key (`"identity:left_home"`, `"identity:left_kitchen"`),
+     * or null for non-paired or already-leave signals.
+     */
+    fun leaveKeyFor(key: String): String? {
+        if (!key.startsWith("identity:")) return null
+        val slug = key.removePrefix("identity:")
+        if (slug.isEmpty() || slug == "unknown" || slug.startsWith("left_")) return null
+        return "identity:left_$slug"
+    }
 }

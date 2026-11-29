@@ -51,6 +51,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val lanManager by lazy { app.ultimate.lan.LanManager(this) }
     val checkupManager by lazy { app.ultimate.checkup.engine.CheckupManager(this) }
     val tuneManager by lazy { app.ultimate.tune.TuneManager(this) }
+    val identitiesManager by lazy { app.ultimate.identities.IdentityManager(this) }
     val pluckReplacements: ReplacementStore by lazy { ReplacementStore(this) }
     val pluckManager: ExtractManager by lazy { ExtractManager(this, pluckHistory, work) }
 
@@ -137,6 +138,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_SOUND) add(app.ultimate.senselab.GestureStudioTool(this@UltimateApp))
             if (BuildConfig.HAS_SCREENTIME) add(app.ultimate.screentime.ScreenTimeTool(this@UltimateApp))
             if (BuildConfig.HAS_SENSORS) add(app.ultimate.sensors.SensorsTool((getSystemService(SENSOR_SERVICE) as android.hardware.SensorManager).getSensorList(android.hardware.Sensor.TYPE_ALL).size))
+            if (BuildConfig.HAS_SENSORS) add(app.ultimate.identities.IdentitiesTool(identitiesManager))
         }
     }
 

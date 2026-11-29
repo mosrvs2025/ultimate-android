@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.43.0**, build (versionCode) **168** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.44.0**, build (versionCode) **169** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -95,6 +95,7 @@ Descriptions are each tool's own tagline.
 | 36 | `gesture-studio` | Gesture Studio | both | Every sense on one screen: teach a gesture once and the phone, watch and Echo all learn it |
 | 37 | `screentime` | Screen time | both | Where your time goes, with gentle limits |
 | 38 | `sensors` | Sensors | both | Every sensor in your phone, live |
+| 39 | `identities` | Identities | both | On-device environment identities (Home, Work, Car, Gym, Sleeping, Walking, custom places) with transparent evidence, duty-cycled sensing, salted radio hashes and `identity:*` Rules bus keys (`identities/`, `docs/IDENTITIES.md`, added 2.44.0) |
 
 Not tools but part of the product: the Home screen (search bar, body pulse, live cards, tools), About and settings, the
 Library and Activity tabs, the Open-with player (`PlayerActivity`, section 6.11), and background services.

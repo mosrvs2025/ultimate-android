@@ -1,0 +1,48 @@
+{
+  "description": "Synthetic radio and multi-window context traces for IdentityScorer unit tests",
+  "places": {
+    "home": {
+      "connectedBssid": "aa:bb:cc:11:22:01",
+      "scan": {
+        "aa:bb:cc:11:22:01": -48,
+        "aa:bb:cc:11:22:02": -62,
+        "aa:bb:cc:11:22:03": -74
+      },
+      "bt": [
+        "11:22:33:44:55:01"
+      ]
+    },
+    "work": {
+      "connectedBssid": "dd:ee:ff:33:44:01",
+      "scan": {
+        "dd:ee:ff:33:44:01": -51,
+        "dd:ee:ff:33:44:02": -58,
+        "dd:ee:ff:33:44:03": -69
+      },
+      "bt": [
+        "11:22:33:44:55:02"
+      ]
+    },
+    "gym": {
+      "connectedBssid": "77:88:99:55:66:01",
+      "scan": {
+        "77:88:99:55:66:01": -55,
+        "77:88:99:55:66:02": -67
+      },
+      "bt": [
+        "11:22:33:44:55:03"
+      ]
+    },
+    "car": {
+      "bt": [
+        "99:aa:bb:cc:dd:ee"
+      ]
+    }
+  },
+  "ambiguousHomeWorkOverlapScan": {
+    "aa:bb:cc:11:22:01": -68,
+    "dd:ee:ff:33:44:01": -68,
+    "aa:bb:cc:11:22:02": -74,
+    "dd:ee:ff:33:44:02": -74
+  }
+}

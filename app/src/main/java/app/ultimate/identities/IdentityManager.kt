@@ -1,0 +1,455 @@
+package app.ultimate.identities
+
+import android.os.SystemClock
+import app.ultimate.UltimateApp
+import app.ultimate.tune.IdentitiesBudgetSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/** Complete observable UI state for the Identities HUD screen. */
+data class IdentitiesUiState(
+    val config: IdentityConfig = IdentityConfig.DEFAULT,
+    val sensingNow: Boolean = false,
+    val micSamplingActive: Boolean = false,
+    val decision: IdentityDecision = IdentityDecision(
+        identity = IdentityId.UNKNOWN,
+        confidence = 0.0,
+        explanation = "Identities is off — turn it on to sense your environment on-device",
+        evidence = emptyList(),
+        candidates = emptyList(),
+        thinEvidence = true,
+    ),
+    val lastFrame: SignalFrame? = null,
+    val signalStatuses: Map<SignalKind, SignalStatus> = emptyMap(),
+    val places: List<LearnedPlace> = emptyList(),
+    val exampleCount: Int = 0,
+    val powerBudget: PowerBudgetReport = PowerBudgetReport(
+        enabled = false,
+        measured = false,
+        burstCount = 0,
+        observedWindowMs = 0L,
+        totalActiveBurstMs = 0L,
+        activeDutyCyclePct = 0.0,
+        screenOffActiveWifiScans = 0,
+        screenOffHighRateImuBursts = 0,
+        measuredMahInWindow = 0.0,
+        estimatedMahPerDay = null,
+        batteryCapacityMah = null,
+        estimatedBatteryPctPerDay = null,
+        modeLabel = SchedulerMode.Paused.label,
+        capsSummary = "Screen-off Wi-Fi scans: 0 · Mic: Off · GPS: Off",
+        summaryLine = "Off — 0 mAh/day (no sensors running)",
+    ),
+    val storageBytes: Long = 0L,
+    val exportedJson: String? = null,
+    val bannerMessage: String? = null,
+)
+
+/**
+ * Coordinates the Identities engine lifecycle:
+ *  - Loads versioned local storage from [IdentityStore] (off by default on fresh installs).
+ *  - Drives [IdentityCollector] strictly on [DutyCycleScheduler]'s cadence and records real
+ *    burst durations into [IdentityPowerMeter].
+ *  - Stabilizes decisions with [IdentityTracker] and publishes `identity:*` / `identity:left_*`
+ *    transitions onto `app.senses` so Rules can react and undo-when-it-ends works.
+ *  - Registers a stoppable `Senses.Session` while enabled so Home ("Live now") and Tune can stop it.
+ */
+class IdentityManager(private val app: UltimateApp) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val store = IdentityStore(app)
+    private val collector = IdentityCollector(app) { runCatching { app.spatial }.getOrNull() }
+    private val scheduler = DutyCycleScheduler()
+    private val tracker = IdentityTracker()
+    private val powerMeter = IdentityPowerMeter(collector.readHardwarePowerProfile())
+
+    private var data: IdentityStorageData = IdentityStorageData()
+    private var loopJob: Job? = null
+    private var accumulatedStillMs: Long = 0L
+
+    private val _state = MutableStateFlow(IdentitiesUiState())
+    val state: StateFlow<IdentitiesUiState> = _state.asStateFlow()
+
+    init {
+        val decoded = store.load()
+        data = decoded.data
+        powerMeter.setBatteryCapacityMah(collector.measureBatteryCapacityMah())
+        val banner = if (decoded.recoveredFromCorrupt) {
+            "Recovered from a damaged identities file — started fresh."
+        } else {
+            null
+        }
+        val initialStatuses = collector.probeSignalStatuses(data.config)
+        val initialBudget = powerMeter.report(System.currentTimeMillis(), data.config.enabled, data.config, SchedulerMode.Paused)
+        _state.value = IdentitiesUiState(
+            config = data.config,
+            decision = if (data.config.enabled) {
+                IdentityDecision(
+                    identity = IdentityId.UNKNOWN,
+                    confidence = 0.0,
+                    explanation = "Starting first sensing burst…",
+                    evidence = emptyList(),
+                    candidates = emptyList(),
+                    thinEvidence = true,
+                )
+            } else {
+                IdentitiesUiState().decision
+            },
+            signalStatuses = initialStatuses,
+            places = data.places,
+            exampleCount = data.examples.size,
+            powerBudget = initialBudget,
+            storageBytes = store.storageBytes(),
+            bannerMessage = banner,
+        )
+
+        scope.launch {
+            collector.micSamplingActive.collect { active ->
+                _state.update { it.copy(micSamplingActive = active) }
+            }
+        }
+
+        if (data.config.enabled) {
+            startEngine()
+        }
+    }
+
+    fun optionalRuntimePermissions(): List<String> = collector.optionalRuntimePermissions()
+
+    fun setEnabled(enabled: Boolean) {
+        if (data.config.enabled == enabled) return
+        val now = System.currentTimeMillis()
+        data = data.copy(config = data.config.copy(enabled = enabled), updatedAtMs = now)
+        store.save(data)
+        if (enabled) {
+            startEngine()
+            publishUiState(banner = "Identities enabled — sensing in short duty-cycled bursts on-device.")
+        } else {
+            stopEngine()
+            publishUiState(banner = "Identities turned off — all sensing stopped.")
+        }
+    }
+
+    fun setMicBandsEnabled(enabled: Boolean) {
+        val now = System.currentTimeMillis()
+        data = data.copy(config = data.config.copy(micBandsEnabled = enabled), updatedAtMs = now)
+        store.save(data)
+        publishUiState(
+            banner = if (enabled) {
+                "Mic spectrum bands enabled (screen-on bursts only; raw audio buffers are never kept)."
+            } else {
+                "Mic spectrum bands turned off."
+            },
+        )
+    }
+
+    fun setCoarseGpsEnabled(enabled: Boolean) {
+        val now = System.currentTimeMillis()
+        data = data.copy(config = data.config.copy(coarseGpsEnabled = enabled), updatedAtMs = now)
+        store.save(data)
+        publishUiState(
+            banner = if (enabled) {
+                "Coarse GPS fallback enabled (~550 m hashed cells only, 5 min cooldown)."
+            } else {
+                "Coarse GPS turned off."
+            },
+        )
+    }
+
+    /** Triggers an immediate bounded sensing burst (used after permission grants or user Refresh). */
+    fun refreshNow() {
+        val now = System.currentTimeMillis()
+        if (!data.config.enabled) {
+            _state.update {
+                it.copy(
+                    signalStatuses = collector.probeSignalStatuses(data.config),
+                    powerBudget = powerMeter.report(now, false, data.config, SchedulerMode.Paused),
+                )
+            }
+            return
+        }
+        scheduler.onTrigger(WakeTrigger.UserRefresh, now)
+        scope.launch { runOneBurstIfDue(force = true) }
+    }
+
+    /** Confirms a learned place (or creates/confirms one from the current decision) using the latest frame. */
+    fun confirmPlace(placeId: String) {
+        val frame = _state.value.lastFrame ?: return
+        val now = System.currentTimeMillis()
+        data = PlaceLearner.confirm(data, placeId, frame, now)
+        store.save(data)
+        reScoreLatestFrame(now, forceCommitTarget = data.places.firstOrNull { it.id == placeId }?.identityId)
+        val label = data.places.firstOrNull { it.id == placeId }?.label ?: "place"
+        publishUiState(banner = "Confirmed $label — on-device model updated.")
+    }
+
+    /** Confirms the current predicted identity if place-backed, or saves it as a learned place. */
+    fun confirmCurrent() {
+        val frame = _state.value.lastFrame ?: return
+        val cur = _state.value.decision.identity
+        val now = System.currentTimeMillis()
+        val placeId = cur.placeId
+        if (placeId != null) {
+            confirmPlace(placeId)
+        } else if (cur.kind.isPlaceBacked || cur.kind == IdentityKind.Car) {
+            correctCurrent(cur.kind, cur.label)
+        } else {
+            publishUiState(banner = "Confirmed ${cur.label}.")
+        }
+    }
+
+    /** Applies a user correction ("this is actually Gym" or custom place name) and immediately updates the model. */
+    fun correctCurrent(targetKind: IdentityKind, targetLabel: String) {
+        val frame = _state.value.lastFrame ?: SignalFrame(timestampMs = System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        val predictedPlaceId = _state.value.decision.identity.placeId
+        data = PlaceLearner.correct(data, predictedPlaceId, targetKind, targetLabel, frame, now)
+        store.save(data)
+
+        val clean = IdentityId.sanitizeLabel(targetLabel).ifEmpty { targetKind.defaultLabel }
+        val updatedPlace = data.places.firstOrNull {
+            it.label.equals(clean, ignoreCase = true) || (targetKind != IdentityKind.Custom && it.identityKind == targetKind)
+        }
+        reScoreLatestFrame(now, forceCommitTarget = updatedPlace?.identityId ?: IdentityId(targetKind, clean))
+        scheduler.onTrigger(WakeTrigger.UserCorrection, now)
+        publishUiState(banner = "Corrected to ${updatedPlace?.label ?: clean} — model updated on-device.")
+    }
+
+    fun renamePlace(placeId: String, newName: String) {
+        val now = System.currentTimeMillis()
+        val clean = IdentityId.sanitizeLabel(newName)
+        if (clean.isEmpty()) return
+        data = PlaceLearner.rename(data, placeId, clean, now)
+        store.save(data)
+        reScoreLatestFrame(now, forceCommitTarget = null)
+        publishUiState(banner = "Renamed place to $clean.")
+    }
+
+    fun forgetPlace(placeId: String) {
+        val now = System.currentTimeMillis()
+        val oldLabel = data.places.firstOrNull { it.id == placeId }?.label ?: "place"
+        data = PlaceLearner.forget(data, placeId, now)
+        store.save(data)
+        reScoreLatestFrame(now, forceCommitTarget = null)
+        publishUiState(banner = "Forgot $oldLabel and removed its local fingerprint.")
+    }
+
+    fun exportData(): String {
+        val json = store.exportJson(data)
+        _state.update { it.copy(exportedJson = json, bannerMessage = "Exported privacy-safe JSON (hashed radio IDs only).") }
+        return json
+    }
+
+    fun clearExportPreview() {
+        _state.update { it.copy(exportedJson = null) }
+    }
+
+    fun deleteAllData() {
+        stopEngine()
+        store.deleteAll(rotateSalt = true)
+        data = IdentityStorageData(config = IdentityConfig.DEFAULT, updatedAtMs = System.currentTimeMillis())
+        powerMeter.reset()
+        tracker.reset()
+        accumulatedStillMs = 0L
+        _state.value = IdentitiesUiState(
+            config = IdentityConfig.DEFAULT,
+            signalStatuses = collector.probeSignalStatuses(IdentityConfig.DEFAULT),
+            places = emptyList(),
+            exampleCount = 0,
+            powerBudget = powerMeter.report(System.currentTimeMillis(), false, IdentityConfig.DEFAULT, SchedulerMode.Paused),
+            storageBytes = store.storageBytes(),
+            bannerMessage = "All learned places, examples and install salt deleted.",
+        )
+    }
+
+    fun dismissBanner() {
+        _state.update { it.copy(bannerMessage = null) }
+    }
+
+    /** Measured self-cost snapshot read by Tune's "Ultimate's own footprint" card. */
+    fun budgetSnapshot(): IdentitiesBudgetSnapshot {
+        val now = System.currentTimeMillis()
+        val plan = scheduler.nextPlan(now, data.config)
+        val report = powerMeter.report(now, data.config.enabled, data.config, plan.mode)
+        return IdentitiesBudgetSnapshot(
+            enabled = report.enabled,
+            measured = report.measured,
+            burstCount = report.burstCount,
+            activeDutyCyclePct = report.activeDutyCyclePct,
+            estimatedMahPerDay = report.estimatedMahPerDay,
+            estimatedBatteryPctPerDay = report.estimatedBatteryPctPerDay,
+            modeLabel = report.modeLabel,
+            capsSummary = report.capsSummary,
+            summaryLine = report.summaryLine,
+        )
+    }
+
+    private fun startEngine() {
+        val now = System.currentTimeMillis()
+        scheduler.setEnabled(true, now)
+        scheduler.onScreenStateChanged(collector.isScreenOn(), now)
+        powerMeter.startTracking(now)
+        powerMeter.setBatteryCapacityMah(collector.measureBatteryCapacityMah())
+
+        collector.startPassiveTriggers(
+            onTrigger = { trigger ->
+                scheduler.onTrigger(trigger, System.currentTimeMillis())
+            },
+            onScreenChanged = { isOn ->
+                scheduler.onScreenStateChanged(isOn, System.currentTimeMillis())
+            },
+        )
+
+        app.senses.begin(
+            id = SESSION_ID,
+            module = "Identities",
+            label = "On-device environment sensing (duty-cycled)",
+            sensitive = false,
+            stop = { setEnabled(false) },
+        )
+
+        loopJob?.cancel()
+        loopJob = scope.launch {
+            while (isActive && data.config.enabled) {
+                val loopNow = System.currentTimeMillis()
+                val plan = scheduler.nextPlan(loopNow, data.config)
+                if (plan.shouldSenseNow) {
+                    runOneBurstIfDue(force = false)
+                } else {
+                    val sleepMs = (plan.nextWakeAtMs - loopNow).coerceIn(2_000L, 15_000L)
+                    delay(sleepMs)
+                }
+            }
+        }
+    }
+
+    private fun stopEngine() {
+        loopJob?.cancel()
+        loopJob = null
+        collector.stopPassiveTriggers()
+        scheduler.setEnabled(false, System.currentTimeMillis())
+        app.senses.end(SESSION_ID)
+        tracker.reset()
+        accumulatedStillMs = 0L
+    }
+
+    private suspend fun runOneBurstIfDue(force: Boolean) {
+        if (!data.config.enabled) return
+        val now = System.currentTimeMillis()
+        val plan = scheduler.nextPlan(now, data.config)
+        if (!force && !plan.shouldSenseNow) return
+
+        _state.update { it.copy(sensingNow = true) }
+        try {
+            val hasher = store.hasher()
+            val collected = collector.collectBurst(
+                plan = plan,
+                config = data.config,
+                hasher = hasher,
+                priorStillDurationMs = accumulatedStillMs,
+                nowMs = now,
+            )
+
+            // Track accumulated stillness across consecutive still bursts.
+            accumulatedStillMs = if (collected.frame.motion.regime == MotionRegime.Still) {
+                if (scheduler.lastBurstEndMs > Long.MIN_VALUE / 4) {
+                    accumulatedStillMs + (collected.frame.timestampMs - scheduler.lastBurstEndMs).coerceIn(0L, 15 * 60_000L)
+                } else {
+                    collected.frame.motion.stillDurationMs
+                }
+            } else {
+                0L
+            }
+            val enrichedFrame = collected.frame.copy(
+                motion = collected.frame.motion.copy(stillDurationMs = accumulatedStillMs),
+            )
+
+            val evalStart = SystemClock.elapsedRealtime()
+            val rawDecision = IdentityScorer.score(enrichedFrame, data.places, data.examples)
+            val transition = tracker.update(rawDecision, enrichedFrame.timestampMs)
+            val evalElapsedMs = (SystemClock.elapsedRealtime() - evalStart).coerceAtLeast(1L)
+
+            val fullTelemetry = collected.telemetry.copy(cpuEvalMs = evalElapsedMs)
+            powerMeter.recordBurst(fullTelemetry)
+            scheduler.onBurstCompleted(
+                completedAtMs = enrichedFrame.timestampMs,
+                didActiveWifiScan = collected.didActiveWifiScan,
+                didCoarseGps = collected.didCoarseGps,
+            )
+            scheduler.onIdentityUpdated(tracker.current.kind)
+
+            if (transition != null) {
+                IdentityBusPublisher.publish(app.senses, transition)
+            }
+
+            // Quietly update running stats for confirmed high-confidence places or candidate clusters.
+            val nextData = PlaceLearner.observe(data, tracker.currentDecision, enrichedFrame, enrichedFrame.timestampMs)
+            if (nextData !== data) {
+                data = nextData
+                store.save(data)
+            }
+
+            val updatedPlan = scheduler.nextPlan(enrichedFrame.timestampMs, data.config)
+            val budget = powerMeter.report(enrichedFrame.timestampMs, data.config.enabled, data.config, updatedPlan.mode)
+            _state.update {
+                it.copy(
+                    config = data.config,
+                    sensingNow = false,
+                    decision = tracker.currentDecision,
+                    lastFrame = enrichedFrame,
+                    signalStatuses = enrichedFrame.statuses,
+                    places = data.places,
+                    exampleCount = data.examples.size,
+                    powerBudget = budget,
+                    storageBytes = store.storageBytes(),
+                )
+            }
+        } finally {
+            _state.update { it.copy(sensingNow = false) }
+        }
+    }
+
+    private fun reScoreLatestFrame(nowMs: Long, forceCommitTarget: IdentityId?) {
+        val frame = _state.value.lastFrame ?: return
+        val raw = IdentityScorer.score(frame, data.places, data.examples)
+        val transition = if (forceCommitTarget != null) {
+            tracker.forceCommit(forceCommitTarget, raw, nowMs)
+        } else {
+            tracker.update(raw, nowMs)
+        }
+        scheduler.onIdentityUpdated(tracker.current.kind)
+        if (transition != null) {
+            IdentityBusPublisher.publish(app.senses, transition)
+        }
+    }
+
+    private fun publishUiState(banner: String? = null) {
+        val now = System.currentTimeMillis()
+        val plan = scheduler.nextPlan(now, data.config)
+        val budget = powerMeter.report(now, data.config.enabled, data.config, plan.mode)
+        _state.update {
+            it.copy(
+                config = data.config,
+                decision = if (data.config.enabled) tracker.currentDecision else IdentitiesUiState().decision,
+                signalStatuses = if (data.config.enabled && it.signalStatuses.isNotEmpty()) it.signalStatuses else collector.probeSignalStatuses(data.config),
+                places = data.places,
+                exampleCount = data.examples.size,
+                powerBudget = budget,
+                storageBytes = store.storageBytes(),
+                bannerMessage = banner ?: it.bannerMessage,
+            )
+        }
+    }
+
+    companion object {
+        const val SESSION_ID = "identities"
+    }
+}

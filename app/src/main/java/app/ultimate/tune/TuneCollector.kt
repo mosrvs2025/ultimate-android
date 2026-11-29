@@ -50,6 +50,7 @@ class TuneCollector(private val context: Context) {
         sessions: List<Senses.Session>,
         ownPackages: Set<String>,
         nowMs: Long = System.currentTimeMillis(),
+        identitiesBudget: IdentitiesBudgetSnapshot? = null,
     ): TuneInput {
         val usageAccess = hasUsageAccess()
         val selfBucket = readSelfStandbyBucket()
@@ -57,7 +58,7 @@ class TuneCollector(private val context: Context) {
         val thermal = readThermalAndCharging()
         val storage = readStorage(usageAccess)
         val appUsage = if (usageAccess) readAppUsage(nowMs) else emptyList()
-        val radios = readRadiosAndFootprint(sessions)
+        val radios = readRadiosAndFootprint(sessions, identitiesBudget)
         return TuneInput(
             measuredAtMs = nowMs,
             usageAccess = usageAccess,
@@ -399,7 +400,10 @@ class TuneCollector(private val context: Context) {
         }.sortedByDescending { it.cacheBytes }.take(20)
     }
 
-    private fun readRadiosAndFootprint(sessions: List<Senses.Session>): RadioAndFootprint {
+    private fun readRadiosAndFootprint(
+        sessions: List<Senses.Session>,
+        identitiesBudget: IdentitiesBudgetSnapshot?,
+    ): RadioAndFootprint {
         val cr = context.contentResolver
         // Read-only Settings.Global keys require no extra permissions (so offline Ultimate stays free of ACCESS_WIFI_STATE / ACCESS_NETWORK_STATE).
         val wifiOn = runCatching { Settings.Global.getInt(cr, Settings.Global.WIFI_ON) }.getOrNull()?.let { it != 0 }
@@ -414,6 +418,7 @@ class TuneCollector(private val context: Context) {
             activeUltimateSessions = sessions.map {
                 ActiveSessionInfo(it.id, it.module, it.label, it.sensitive, it.startedAt)
             },
+            identitiesBudget = identitiesBudget,
         )
     }
 

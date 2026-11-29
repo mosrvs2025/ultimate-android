@@ -266,6 +266,15 @@ internal fun SensorsHudContent(
                 title = { Text("Sensors", color = look.fg, fontFamily = look.face, fontWeight = FontWeight.Medium) },
                 navigationIcon = { ToolBackButton(onExit) },
                 actions = {
+                    if (showShellActions) {
+                        val ctx = LocalContext.current
+                        val idTool = remember(ctx) { (ctx.applicationContext as? app.ultimate.UltimateApp)?.tools?.firstOrNull { it.id == "identities" } }
+                        if (idTool != null) {
+                            TextButton(onClick = { lightTick(); (ctx.applicationContext as? app.ultimate.UltimateApp)?.shell?.open(idTool) }) {
+                                Text("Identities", color = look.pulse, fontFamily = look.face)
+                            }
+                        }
+                    }
                     val recAlpha = if (recording) 0.45f + 0.55f * PulseTempo.level(frameMs, PulseTempo.DEFAULT_CPM, !motion) else 1f
                     TextButton(
                         onClick = { lightTick(); onToggleRecord() },
