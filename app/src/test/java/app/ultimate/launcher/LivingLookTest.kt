@@ -117,8 +117,8 @@ class LivingLookTest {
             val argb = WallpaperPalette.color(hue.toFloat(), sat, l).toArgbInt()
             val onDark = WallpaperPalette.derive(listOf(argb), light = false)!!
             val onPaper = WallpaperPalette.derive(listOf(argb), light = true)!!
-            assertTrue("hue $hue s $sat l $l on dark: ${contrast(onDark.a, dark)}", contrast(onDark.a, dark) >= 4.0 && contrast(onDark.b, dark) >= 4.0)
-            assertTrue("hue $hue s $sat l $l on paper: ${contrast(onPaper.a, paper)}", contrast(onPaper.a, paper) >= 4.0 && contrast(onPaper.b, paper) >= 4.0)
+            assertTrue("hue $hue s $sat l $l on dark: ${contrast(onDark.a, dark)}", contrast(onDark.a, dark) >= WallpaperPalette.MIN_CONTRAST && contrast(onDark.b, dark) >= WallpaperPalette.MIN_CONTRAST)
+            assertTrue("hue $hue s $sat l $l on paper: ${contrast(onPaper.a, paper)}", contrast(onPaper.a, paper) >= WallpaperPalette.MIN_CONTRAST && contrast(onPaper.b, paper) >= WallpaperPalette.MIN_CONTRAST)
         }
     }
 
