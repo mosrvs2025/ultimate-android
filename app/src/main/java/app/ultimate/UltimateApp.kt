@@ -38,6 +38,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val shell: Shell by lazy { Shell(tools, insights) }
     /** The two tools on the bottom bar beside Home (see [app.ultimate.home.BottomTabs]). */
     val bottomTabs by lazy { app.ultimate.home.BottomTabsStore(this, tools.map { it.id }) }
+    /** Shared launcher repository so edits made from unified Settings in-app or on Home stay in sync. */
+    val launcherRepo: app.ultimate.launcher.LauncherRepo by lazy { app.ultimate.launcher.LauncherRepo(this) }
 
     // Squeeze
     val capabilities by lazy { DeviceCodecs.detect() }

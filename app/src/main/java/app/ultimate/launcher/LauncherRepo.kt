@@ -100,6 +100,15 @@ class LauncherRepo(context: Context) {
             .putBoolean("railTicks", s.railTicks).putInt("favsShown", s.favouritesShown).putBoolean("suggestions", s.suggestions).putString("hidden", SettingsCodec.encodeHidden(s.hidden))
             .also { e -> SettingsCodec.extras(s).forEach { (k, v) -> e.putString("x.$k", v) } }.apply()
     }
+
+    /** Re-reads stored launcher settings from preferences in case another instance updated them. */
+    fun reloadSettings() {
+        val fresh = readSettings()
+        if (fresh != _settings.value) {
+            _settings.value = fresh
+            _living.value = LivingLook.effective(fresh, signals)
+        }
+    }
     /** Starts the favourites over from what the phone would suggest. */
     suspend fun resetFavourites() { prefs.edit().remove("favs").apply(); load() }
 

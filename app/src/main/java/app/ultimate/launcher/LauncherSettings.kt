@@ -179,23 +179,39 @@ object SettingsCodec {
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
-/** The pages of the settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
-enum class SettingsPage(val title: String, val subtitle: String, val words: String) {
-    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
-    Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
-    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
-    Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
-    Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
-    Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
-    Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
+/** The pages of the unified settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
+enum class SettingsPage(
+    val title: String,
+    val subtitle: String,
+    val words: String,
+    val launcherOnly: Boolean = true,
+) {
+    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code", launcherOnly = true),
+    Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo", launcherOnly = true),
+    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras", launcherOnly = true),
+    Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count", launcherOnly = true),
+    Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters", launcherOnly = true),
+    Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications", launcherOnly = true),
+    Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave", launcherOnly = true),
+    General("General", "Local AI, habit learning and bottom bar", "general preferences ai local needle cactus model download import habits habit learning adaptive forget bottom bar tabs navigation places", launcherOnly = false),
+    Permissions("Permissions & setup", "What Ultimate is allowed to do on this phone", "permissions permission setup allow access notifications files install usage overlay orb dnd battery background", launcherOnly = false),
+    Updates("Updates", "Check and install downloaded builds", "updates update apk build upgrade newer downloaded install", launcherOnly = false),
+    WhatsNew("What's new", "Recent updates and changelog", "whats new changelog changes release releases history version notes recent", launcherOnly = false),
+    Crashes("Crashes & report", "Recent crashes and usage report", "crashes crash bug stack trace error report usage feedback insights send clear copy", launcherOnly = false),
+    About("About", "Version, build, edition, device and privacy", "about version build edition device android model internet offline privacy tools pitch info details copy", launcherOnly = false),
+    Notices("Open-source notices", "Third-party libraries and licences", "open source oss notices notice licence license licences licenses apache mit lgpl third party libraries credits", launcherOnly = false),
     ;
 
     companion object {
-        /** The pages that match [query]: every word typed must start a word of the title, subtitle or keywords. Blank matches all. */
-        fun matching(query: String): List<SettingsPage> {
+        /** The pages visible in this edition: launcher pages only when the edition has a launcher, and Updates only when it has file-based update checks. */
+        fun available(hasLauncher: Boolean, hasUpdates: Boolean = true): List<SettingsPage> =
+            entries.filter { (!it.launcherOnly || hasLauncher) && (it != Updates || hasUpdates) }
+
+        /** The pages from [pages] that match [query]: every word typed must start a word of the title, subtitle or keywords. Blank matches all. */
+        fun matching(query: String, pages: List<SettingsPage> = entries): List<SettingsPage> {
             val words = query.lowercase().split(' ', ',').filter { it.isNotBlank() }
-            if (words.isEmpty()) return entries.toList()
-            return entries.filter { p ->
+            if (words.isEmpty()) return pages.toList()
+            return pages.filter { p ->
                 val have = (p.title + " " + p.subtitle + " " + p.words).lowercase().split(' ', ',', '.')
                 words.all { w -> have.any { it.startsWith(w) } }
             }

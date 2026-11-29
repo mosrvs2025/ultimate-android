@@ -11,6 +11,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
 import app.ultimate.MainActivity
+import app.ultimate.UltimateApp
 import app.ultimate.core.UltimateTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -26,7 +27,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        repo = LauncherRepo(this)
+        repo = (applicationContext as? UltimateApp)?.launcherRepo ?: LauncherRepo(this)
         // Home has nowhere to go back to, so Back on the bare home screen does nothing instead of leaving it. This is added before the screen
         // is composed, so every Back handler the screen adds later (closing search, a settings page, the edit panel) is asked first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
@@ -54,6 +55,6 @@ class HomeActivity : ComponentActivity() {
     /** Home pressed while already home: close search and the letter panel. */
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); presses.intValue++ }
 
-    /** Apps may have been installed or removed while away. */
-    override fun onResume() { super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() } }
+    /** Apps may have been installed or removed while away; settings may also have changed from inside Ultimate. */
+    override fun onResume() { super.onResume(); presses.intValue++; repo.reloadSettings(); lifecycleScope.launch { repo.load() } }
 }

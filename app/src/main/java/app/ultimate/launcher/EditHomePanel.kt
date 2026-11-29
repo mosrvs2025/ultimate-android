@@ -51,7 +51,7 @@ internal fun EditHomePanel(accent: Palette, onWallpaper: () -> Unit, onColours: 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 PanelAction(Icons.Rounded.Image, "Change wallpaper", accent, onWallpaper)
                 PanelAction(Icons.Rounded.Palette, "Colours", accent, onColours)
-                PanelAction(Icons.Rounded.Tune, "Launcher settings", accent, onSettings)
+                PanelAction(Icons.Rounded.Tune, "Settings", accent, onSettings)
             }
         }
     }

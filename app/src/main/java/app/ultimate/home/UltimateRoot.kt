@@ -63,14 +63,16 @@ fun UltimateRoot(app: UltimateApp) {
     val standalone = app.tools.size == 1
     val nav = remember { ShellNav(standalone, openLibrary = shell::showLibraryForCurrentTool, openActivity = shell::showActivity, openAbout = shell::showAbout, tools = app.tools, send = { t, uris -> shell.open(t, ToolLaunch(uris)) }) }
 
-    CompositionLocalProvider(LocalShellNav provides nav) {
-        if (standalone) StandaloneRoot(app, route, onExitApp = { (context as? Activity)?.finish() }) else SuiteRoot(app, route)
-    }
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalShellNav provides nav) {
+            if (standalone) StandaloneRoot(app, route, onExitApp = { (context as? Activity)?.finish() }) else SuiteRoot(app, route)
+        }
 
-    incoming?.let { pending -> HandSheet(app, pending) }
-    val showAbout by shell.about.collectAsStateWithLifecycle()
-    if (showAbout) AboutScreen(app, onClose = shell::hideAbout)
-    WhatsNewOnUpdate(app)
+        incoming?.let { pending -> HandSheet(app, pending) }
+        val showAbout by shell.about.collectAsStateWithLifecycle()
+        if (showAbout) AboutScreen(app, onClose = shell::hideAbout)
+        WhatsNewOnUpdate(app)
+    }
 
 }
 

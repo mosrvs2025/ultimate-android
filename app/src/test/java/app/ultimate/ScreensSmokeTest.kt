@@ -4,6 +4,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.core.ToolLaunch
 import app.ultimate.home.AboutScreen
@@ -34,7 +39,9 @@ class ScreensSmokeTest {
     @Test fun aboutScreenShowsTheVersion() {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
         compose.setContent { MaterialTheme { AboutScreen(app) {} } }
-        compose.onNodeWithText("About and settings").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("About"))
+        compose.onNodeWithText("About").performClick()
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
         compose.onNodeWithText("Copy details").assertIsDisplayed()
     }
