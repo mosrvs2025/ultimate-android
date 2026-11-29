@@ -792,6 +792,20 @@ private fun OwnFootprintCard(
             "Active live sensor sessions",
             if (sessions.isEmpty()) "None running" else "${sessions.size} active",
         )
+        report.input.radios.identitiesBudget?.let { idBudget ->
+            Spacer(Modifier.height(6.dp))
+            Box(Modifier.fillMaxWidth().height(1.dp).background(look.grid))
+            Spacer(Modifier.height(6.dp))
+            FactRow("Identities engine", idBudget.modeLabel)
+            FactRow("Identities measured cost", idBudget.summaryLine)
+            Text(
+                idBudget.capsSummary,
+                color = look.dim,
+                fontSize = 11.sp,
+                fontFamily = look.face,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
         if (sessions.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

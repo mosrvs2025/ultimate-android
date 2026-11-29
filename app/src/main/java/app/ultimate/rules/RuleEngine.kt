@@ -134,7 +134,7 @@ class RuleEngine(private val context: Context) {
     // ---- Doing things ----
 
     private suspend fun run(rule: Rule, why: String, vars: Map<String, String>) {
-        if (rule.undoWhenEnds && rule.trigger.type.stateful) remember(rule)
+        if (rule.undoWhenEnds && rule.trigger.supportsUndo) remember(rule)
         val results = rule.actions.map { a -> runCatching { apply(a, vars) }.getOrElse { "${a.type.label}: ${it.message ?: "failed"}" } }
         record(rule, why, results.joinToString("; ").ifEmpty { "Nothing to do" })
     }

@@ -169,12 +169,26 @@ data class ActiveSessionInfo(
     val startedAt: Long,
 )
 
+/** Measured self-cost summary from Ultimate's Identities engine, surfaced in Tune's Ultimate budget section. */
+data class IdentitiesBudgetSnapshot(
+    val enabled: Boolean,
+    val measured: Boolean,
+    val burstCount: Int,
+    val activeDutyCyclePct: Double,
+    val estimatedMahPerDay: Double?,
+    val estimatedBatteryPctPerDay: Double?,
+    val modeLabel: String,
+    val capsSummary: String,
+    val summaryLine: String,
+)
+
 data class RadioAndFootprint(
     val wifiOn: Boolean?,
     val bluetoothOn: Boolean?,
     val locationOn: Boolean?,
     val airplaneModeOn: Boolean?,
     val activeUltimateSessions: List<ActiveSessionInfo> = emptyList(),
+    val identitiesBudget: IdentitiesBudgetSnapshot? = null,
 )
 
 /** One timestamped battery level sample used to measure real unplugged drain/hour. */

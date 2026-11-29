@@ -1,5 +1,6 @@
 package app.ultimate.tune
 
+import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.pluck.model.Replacements
 import kotlinx.coroutines.CoroutineScope
@@ -47,11 +48,17 @@ class TuneManager(private val app: UltimateApp) {
                 val now = System.currentTimeMillis()
                 val sample = collector.currentBatterySample(now)
                 val samples = if (sample != null) store.recordSample(sample) else store.loadSamples()
+                val identitiesBudget = if (BuildConfig.HAS_SENSORS) {
+                    runCatching { app.identitiesManager.budgetSnapshot() }.getOrNull()
+                } else {
+                    null
+                }
                 val input = collector.collect(
                     samples = samples,
                     sessions = app.senses.sessions.value,
                     ownPackages = ownPackages,
                     nowMs = now,
+                    identitiesBudget = identitiesBudget,
                 )
                 val report = TuneEngine.analyse(input)
                 store.saveLastScore(report.score.total, now)
