@@ -291,6 +291,7 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
                                 OutlinedButton(::transcribe) { Text("Transcribe all again") }
                             }
                             Speakers(d, onAdd = { val (n, _) = TranscriptEdit.addSpeaker(d); save(n) }, onRename = { renaming = it })
+                            NotesPanel(d) { ms -> seek(ms); if (!playing) toggle() }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Find in transcript") })
                             Text("Tap a line to play from there. Tap its speaker to change who said it. Speakers are only labels you give; Ultimate does not recognise voices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
