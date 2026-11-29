@@ -150,6 +150,11 @@ fun CheckupScreen(manager: CheckupManager, onExit: () -> Unit) {
             TopAppBar(
                 title = { Text("Phone checkup") }, navigationIcon = { ToolBackButton(onExit) },
                 actions = {
+                    val ctx = LocalContext.current
+                    val tuneTool = remember(ctx) { (ctx.applicationContext as? app.ultimate.UltimateApp)?.tools?.firstOrNull { it.id == "tune" } }
+                    if (tuneTool != null) {
+                        TextButton({ (ctx.applicationContext as? app.ultimate.UltimateApp)?.shell?.open(tuneTool) }) { Text("Tune") }
+                    }
                     val hasLast = manager.archive.reports.collectAsStateWithLifecycle().value.isNotEmpty()
                     if (state is CheckupManager.State.Done || (state is CheckupManager.State.Idle && hasLast)) IconButton({ withConsent { manager.scan() } }) { Icon(Icons.Rounded.Refresh, "Scan again") }
                     ShellActions()

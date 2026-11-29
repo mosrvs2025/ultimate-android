@@ -50,6 +50,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val pluckScans: ScanStore by lazy { ScanStore(this) }
     val lanManager by lazy { app.ultimate.lan.LanManager(this) }
     val checkupManager by lazy { app.ultimate.checkup.engine.CheckupManager(this) }
+    val tuneManager by lazy { app.ultimate.tune.TuneManager(this) }
     val pluckReplacements: ReplacementStore by lazy { ReplacementStore(this) }
     val pluckManager: ExtractManager by lazy { ExtractManager(this, pluckHistory, work) }
 
@@ -98,6 +99,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.ssh.SshTool").getConstructor(android.content.Context::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.sshclient.HostsTool").getConstructor(android.content.Context::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.HAS_CHECKUP) add(app.ultimate.checkup.CheckupTool(checkupManager))
+            if (BuildConfig.HAS_CHECKUP) add(app.ultimate.tune.TuneTool(tuneManager))
             if (BuildConfig.HAS_STUDIO) add(StudioTool(studioManager))
             if (BuildConfig.HAS_RECORDER) add(app.ultimate.recorder.RecorderTool(recorder))
             if (BuildConfig.HAS_PHOTOS) add(app.ultimate.photos.PhotosTool(photos))

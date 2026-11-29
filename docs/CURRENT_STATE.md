@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.42.0**, build (versionCode) **167** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.43.0**, build (versionCode) **168** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -61,6 +61,7 @@ Descriptions are each tool's own tagline.
 | 3 | `ssh` | SSH and SFTP | Ultimate+ only | Approved computers only |
 | 4 | `hosts` | SSH hosts | Ultimate+ only | Connect to your servers |
 | 5 | `checkup` | Phone checkup | both | Security, privacy and what your apps can reach |
+| 5b | `tune` | Tune | both | Speed, battery and thermal coach — no root (`tune/`, `docs/TUNE.md`, added 2.43.0) |
 | 6 | `studio` | Studio | both | Turn your clips and music into a film. Offline. |
 | 7 | `recorder` | Recorder | both | Record voice or music, even with the screen off |
 | 8 | `photos` | Photos | both | Resize, crop and remove location from photos |

@@ -47,6 +47,7 @@ object Commands {
         listOf("location", "gps", "metadata", "private", "anonymous") to Action("photos-clean", "Remove location from photos", "Photos · or Share clean from any app", "photos"),
         listOf("script", "teleprompter", "prompter", "read while", "film myself") to Action("prompter", "Read a script on camera", "Teleprompter", "prompter"),
         listOf("scan", "check", "security", "privacy", "permission", "spy", "safe", "virus", "health") to Action("checkup", "Check my phone", "Phone checkup", "checkup"),
+        listOf("tune", "battery", "drain", "slow", "hot", "heat", "thermal", "cache", "refresh", "speed", "overheat") to Action("tune", "Tune battery & speed", "Tune", "tune"),
         listOf("apk", "extract", "backup app", "pluck", "tracker", "ads in") to Action("pluck", "Save or inspect an app", "Pluck", "pluck"),
         listOf("loud", "noise", "decibel", "db", "sound level") to Action("sound-meter", "Measure how loud it is", "Sound meter", "sound-meter"),
         listOf("compass", "level", "sensor", "tilt", "light", "pressure", "altitude", "magnet", "metal") to Action("sensors", "Use the phone's sensors", "Sensors", "sensors"),
