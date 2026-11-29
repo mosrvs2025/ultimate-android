@@ -24,7 +24,21 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = app.ultimate.UltimateApp::class, qualifiers = "w352dp-h780dp-notnight-xxhdpi")
 class LauncherBackTest {
-    @get:Rule val compose = createAndroidComposeRule<HomeActivity>()
+    val compose = createAndroidComposeRule<HomeActivity>()
+
+    /** The single-tool editions (Squeeze, Audio, Studio, ...) have no launcher: their manifests do not declare [HomeActivity]. */
+    private val hasLauncher = object : org.junit.rules.TestRule {
+        override fun apply(base: org.junit.runners.model.Statement, d: org.junit.runner.Description) = object : org.junit.runners.model.Statement() {
+            override fun evaluate() {
+                val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+                val home = android.content.Intent().setClassName(ctx.packageName, HomeActivity::class.java.name)
+                org.junit.Assume.assumeTrue("no launcher in this edition", ctx.packageManager.resolveActivity(home, 0) != null)
+                base.evaluate()
+            }
+        }
+    }
+
+    @get:Rule val rules: org.junit.rules.RuleChain = org.junit.rules.RuleChain.outerRule(hasLauncher).around(compose)
 
     @After fun cleanup() {
         WallpaperInk.backdropLight(false)
