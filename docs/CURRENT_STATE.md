@@ -121,7 +121,9 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
 - Back: page -> list -> where it was opened (home screen, or the tool / Home in the app), one Back handler per host.
 - Tests: `launcher/SettingsUnifiedTest` (Robolectric, both entry points, Back, search, no-launcher edition),
   `launcher/SettingsPagesTest` (page model), screenshots `shots/SettingsUnifiedShotsTest`
-  (`docs/screenshots/settings-unified-*.png`).
+  (`docs/screenshots/settings-unified-*.png`). Verified on the build machine (Linux, JDK 21, Robolectric, no device): Ultimate+
+  unit tests 1,338 run, 0 failures, 96 skipped (screenshot-only and hardware tests); watch 20 run, 0 failures; lint
+  (Ultimate+, watch) clean; Ultimate+, Ultimate and watch release builds; Ultimate's merged manifest has no INTERNET.
 - **Not tried on a phone**: the whole screen from inside the app over a real tool, edge-to-edge insets and status bar icon
   colour over a light Material theme, the Allow buttons on Permissions & setup on Samsung/Pixel, Install on Updates with a
   real downloaded APK, and a single-tool edition (only simulated by switching `HomeActivity` off in Robolectric; Squeeze,

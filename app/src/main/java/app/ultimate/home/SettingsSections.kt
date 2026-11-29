@@ -369,8 +369,9 @@ private fun LicencesCard(accent: Color) {
 
 private fun copy(context: Context, label: String, text: String) { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(label, text)) }
 
-/** When Ultimate was first installed and last updated, in milliseconds; null if Android won't say. */
-private fun packageInfo(context: Context): Pair<Long, Long>? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime to it.lastUpdateTime } }.getOrNull()
+/** When Ultimate was first installed and last updated, in milliseconds; null if Android won't say (or says 0, which is no time at all). */
+private fun packageInfo(context: Context): Pair<Long, Long>? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime to it.lastUpdateTime } }
+    .getOrNull()?.takeIf { it.first > 0 }
 
 /** The permissions this edition can use, whether each is allowed now, and where to allow it. Only what the edition's tools need. */
 private fun setupList(c: Context): List<Setup> = buildList {
