@@ -16,11 +16,12 @@ enum class Accent(val label: String, a: Color, b: Color) : Palette {
     Meadow("Meadow", Color(0xFF7BE495), Color(0xFF3DDCD0)),
     Rose("Rose", Color(0xFFFF7EB3), Color(0xFFA394FF)),
     Ember("Ember", Color(0xFFFF8A65), Color(0xFFFFD54F)),
-    /** Terminal green and a warm amber, a pale mono pair and a dark brown ink (for light backgrounds). */
+    /** Terminal green and a warm amber, a pale mono pair, a dark brown ink (for light backgrounds), and phosphor ice for Pulse. */
     Phosphor("Phosphor", Color(0xFF39FF88), Color(0xFF00C46A)),
     Amber("Amber", Color(0xFFFFB000), Color(0xFFFF7A00)),
     Mono("Mono", Color(0xFFF2F2F2), Color(0xFF9A9A9A)),
     Ink("Ink", Color(0xFF3B352B), Color(0xFF8B5E3C)),
+    Ice("Ice", Color(0xFF7CF4FF), Color(0xFF3EF2C8)),
     /** Two colours picked out of the phone's wallpaper (see [WallpaperPalette]); they follow the wallpaper when it changes. */
     Wallpaper("From wallpaper", Color.Unspecified, Color.Unspecified) {
         override val a: Color get() = WallpaperInk.duo.a
@@ -48,6 +49,7 @@ enum class Backdrop(
     Dusk("Dusk", listOf(Color(0xFF1A0F2E), Color(0xFF3A1B4A), Color(0xFF4A1F3E)), dim = Color(0xFFC3A9D6), sheet = Color(0xF01A0F2E)),
     Terminal("Terminal", listOf(Color(0xFF020603), Color(0xFF000000), Color(0xFF010402)), fg = Color(0xFF8CFFB0), dim = Color(0xFF3F9462), sheet = Color(0xF0000000)),
     Paper("Paper", listOf(Color(0xFFF7F2E8), Color(0xFFF1EADB), Color(0xFFF5EFE3)), fg = Color(0xFF1E1B16), dim = Color(0xFF6B655A), light = true, sheet = Color(0xF01E1B16)),
+    Pulse("Pulse", listOf(Color(0xFF020408), Color(0xFF060E16), Color(0xFF03070D)), fg = Color(0xFFEAF6FA), dim = Color(0xFF7E98A8), sheet = Color(0xF003060B)),
     Wallpaper("Phone's wallpaper", listOf(Color(0x80000000), Color(0x66000000), Color(0x99000000))),
 }
 
@@ -181,7 +183,7 @@ object SettingsCodec {
 
 /** The pages of the settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
 enum class SettingsPage(val title: String, val subtitle: String, val words: String) {
-    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
+    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
     Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),

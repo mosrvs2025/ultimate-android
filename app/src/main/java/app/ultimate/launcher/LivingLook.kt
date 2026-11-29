@@ -107,6 +107,7 @@ object LivingLook {
 
     /** One-tap starting points. */
     val suggestions: List<Pair<String, LookRule>> = listOf(
+        "Pulse at night (22:00 to 06:00)" to LookRule(When.Between(22 * 60, 6 * 60), "pulse"),
         "Zen at night (22:00 to 06:00)" to LookRule(When.Between(22 * 60, 6 * 60), "zen"),
         "Paper in the daytime (07:00 to 18:00)" to LookRule(When.Between(7 * 60, 18 * 60), "paper"),
         "Terminal while focusing" to LookRule(When.Focusing, "terminal"),

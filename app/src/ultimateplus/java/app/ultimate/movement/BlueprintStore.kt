@@ -12,6 +12,9 @@ class BlueprintStore(context: Context) {
     private fun load() = Blueprints.decode(runCatching { file.readText() }.getOrNull())
     private fun save(places: List<Blueprints.Place>) { runCatching { file.writeText(Blueprints.encode(places)) } }
 
+    /** All saved walk places on this phone, for the pulsing blueprint map view. */
+    @Synchronized fun all(): List<Blueprints.Place> = load()
+
     /** Notes that recording [id] happened, and says what it means: a visit to a named place, an offer to name one, or nothing. */
     @Synchronized fun see(id: String, r: MovementReport): Blueprints.Outcome {
         val path = r.path ?: return Blueprints.Outcome.Nothing

@@ -108,11 +108,54 @@ class LauncherLooksTest {
     }
 
     @Test fun theThemesPageIsFoundByTheNewWords() {
-        listOf("look", "terminal", "paper", "typeface", "share").forEach { assertEquals(it, listOf(SettingsPage.Colours), SettingsPage.matching(it)) }
+        listOf("look", "terminal", "paper", "pulse", "hud", "typeface", "share").forEach { assertEquals(it, listOf(SettingsPage.Colours), SettingsPage.matching(it)) }
         // The rail has settings in two places: its style (Themes) and its ticks (Home screen).
         assertTrue(SettingsPage.Colours in SettingsPage.matching("rail") && SettingsPage.Home in SettingsPage.matching("rail"))
         assertEquals(listOf(SettingsPage.Colours), SettingsPage.matching("Colour"))
         assertNotEquals(listOf(SettingsPage.Colours), SettingsPage.matching("gesture"))
+    }
+
+    @Test fun pulsePresetHasDarkHudTokensContrastAndRoundTripsThroughShareAndSavedLooks() {
+        assertNotEquals("Pulse is a preset, not the default for existing or new installs", Looks.pulse, Looks.matching(LauncherSettings()))
+        assertTrue(Looks.pulse in Looks.all)
+        val p = Looks.pulse.apply(LauncherSettings())
+        assertEquals(Accent.Ice, p.accent)
+        assertEquals(Backdrop.Pulse, p.backdrop)
+        assertEquals(Face.Clean, p.face)
+        assertEquals(ClockLayout.Pulse, p.clockLayout)
+        assertEquals(FavLayout.List, p.favLayout)
+        assertEquals(RailStyle.Slim, p.rail)
+        assertEquals(IconShape.Ringed, p.iconShape)
+        assertEquals(Looks.pulse, Looks.matching(p))
+
+        val tokens = p.tokens()
+        assertEquals(LookTokens.Pulse, tokens)
+        assertFalse(tokens.light)
+        assertTrue(tokens.desaturatedIcons && tokens.iconRing)
+
+        // Contrast rules on Pulse backdrop: main text >= 7:1, quiet >= 3:1, HUD semantic accents >= 4.5:1.
+        val midBg = Backdrop.Pulse.colors.map { it.luminance() }.average().toFloat().let { Color(it, it, it) }
+        assertTrue("Pulse main contrast ${contrast(tokens.fg, midBg)}", contrast(tokens.fg, midBg) >= 7.0)
+        assertTrue("Pulse quiet contrast ${contrast(tokens.dim, midBg)}", contrast(tokens.dim, midBg) >= 3.0)
+        assertTrue("Pulse accent contrast ${contrast(tokens.pulse, midBg)}", contrast(tokens.pulse, midBg) >= 4.5)
+        assertTrue("Pulse ok contrast ${contrast(tokens.ok, midBg)}", contrast(tokens.ok, midBg) >= 4.5)
+        assertTrue("Pulse hazard contrast ${contrast(tokens.hazard, midBg)}", contrast(tokens.hazard, midBg) >= 4.5)
+
+        // Round-trip through share code, saved looks, and QR.
+        val code = LookCode.encode(p)
+        val back = LookCode.apply(code, LauncherSettings())!!
+        assertEquals(Looks.pulse, Looks.matching(back))
+        assertEquals(ClockLayout.Pulse, back.clockLayout)
+        assertEquals(RailStyle.Slim, back.rail)
+        assertEquals(IconShape.Ringed, back.iconShape)
+
+        val saved = LookSlots.save(emptyList(), "Night HUD", code) as LookSlots.Saved.Ok
+        val decodedSlots = LookSlots.decode(LookSlots.encode(saved.slots))
+        assertEquals(1, decodedSlots.size)
+        assertEquals(Looks.pulse, Looks.matching(LookCode.apply(decodedSlots[0].code, LauncherSettings())!!))
+
+        val (px, w, h) = LookQr.pixels(code)!!
+        assertEquals(code, LookQr.decode(px, w, h))
     }
 
     @Test fun theClockIsFormattedInTheStyleAskedFor() {

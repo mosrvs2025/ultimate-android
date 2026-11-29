@@ -20,11 +20,13 @@ class SettingsInkTest {
 
     @Test fun inkWasTheProblemAndBrightAccentsAreLeftAlone() {
         assertTrue("Ink on the dark sheet was unreadable before: ${contrast(Accent.Ink.a, sheet)}", contrast(Accent.Ink.a, sheet) < 2.0)
-        listOf(Accent.Aurora, Accent.Phosphor, Accent.Amber, Accent.Mono).forEach { assertEquals(it.label, it.a, readableOnDark(it.a)) }
+        listOf(Accent.Aurora, Accent.Phosphor, Accent.Amber, Accent.Mono, Accent.Ice).forEach { assertEquals(it.label, it.a, readableOnDark(it.a)) }
     }
 
     @Test fun theSettingsInkFollowsTheWornAccent() {
         assertEquals(readableOnDark(Accent.Ink.a), LauncherSettings(accent = Accent.Ink).ink)
         assertEquals(Accent.Aurora.a, LauncherSettings().ink)
+        assertEquals(Accent.Ice.a, Looks.pulse.apply(LauncherSettings()).ink)
+        assertTrue(contrast(Looks.pulse.apply(LauncherSettings()).ink, sheet) >= 7.0)
     }
 }

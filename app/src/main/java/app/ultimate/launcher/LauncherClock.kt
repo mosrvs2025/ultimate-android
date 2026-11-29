@@ -23,17 +23,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.core.motionOn
+import app.ultimate.core.rememberHudFrameClock
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** What the clock part of the home screen shows, laid out the way the look asks for. */
 internal object ClockText {
@@ -80,6 +91,67 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings) 
             Text(ClockText.format("d", now), color = look.fg, fontSize = 92.sp, fontWeight = FontWeight.Light, fontFamily = family)
             Text(ClockText.format("MMMM yyyy", now) + "  ·  " + time, color = look.fg.copy(alpha = 0.8f), fontSize = 16.sp, fontStyle = FontStyle.Italic, fontFamily = family)
             Box(Modifier.padding(top = 10.dp).width(44.dp).height(2.dp).background(th.a))
+        }
+        ClockLayout.Pulse -> {
+            val motion = motionOn()
+            val startMs = remember { now }
+            val elapsedMs by rememberHudFrameClock(active = true, motion = motion)
+            val liveMs = if (motion) startMs + elapsedMs else now
+            val seconds = ((liveMs % 60_000L) / 1000f).coerceIn(0f, 59.999f)
+            val sweep = ((seconds / 60f) * 360f).coerceAtLeast(18f)
+            val secText = "%02d".format(Locale.US, seconds.toInt())
+            val dateText = ClockText.format("EEE · d MMM", liveMs).uppercase()
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.semantics(mergeDescendants = true) {
+                    contentDescription = if (settings.showDate) "$time, $secText seconds, $dateText" else "$time, $secText seconds"
+                },
+            ) {
+                Text(
+                    time,
+                    style = TextStyle(
+                        color = look.fg,
+                        fontSize = 68.sp,
+                        fontWeight = FontWeight.ExtraLight,
+                        letterSpacing = 2.sp,
+                        fontFamily = family,
+                        fontFeatureSettings = "tnum",
+                    ),
+                )
+                Spacer(Modifier.width(14.dp))
+                Box(
+                    Modifier.size(48.dp).drawWithCache {
+                        val strokePx = 1.5.dp.toPx()
+                        val glowPx = 4.5.dp.toPx()
+                        val pad = glowPx
+                        val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
+                        val topLeft = Offset(pad, pad)
+                        val radius = arcSize.minDimension / 2f
+                        onDrawBehind {
+                            drawArc(look.grid, 0f, 360f, false, topLeft, arcSize, style = Stroke(1.dp.toPx()))
+                            drawArc(look.glow, -90f, sweep, false, topLeft, arcSize, style = Stroke(glowPx, cap = StrokeCap.Round))
+                            drawArc(look.pulse, -90f, sweep, false, topLeft, arcSize, style = Stroke(strokePx, cap = StrokeCap.Round))
+                            val rad = Math.toRadians((-90f + sweep).toDouble())
+                            val tip = Offset(center.x + radius * cos(rad).toFloat(), center.y + radius * sin(rad).toFloat())
+                            drawCircle(look.pulse, 2.2.dp.toPx(), tip)
+                        }
+                    },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        secText,
+                        style = TextStyle(color = look.dim, fontSize = 12.sp, fontFamily = family, fontFeatureSettings = "tnum"),
+                    )
+                }
+            }
+            // Thin luminous hairline below the clock.
+            Row(Modifier.padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(42.dp).height(1.dp).background(look.pulse.copy(alpha = 0.85f)))
+                Box(Modifier.width(120.dp).height(1.dp).background(look.grid))
+            }
+            if (settings.showDate) {
+                Text(dateText, color = look.dim, fontSize = 12.sp, letterSpacing = 2.5.sp, fontFamily = family)
+            }
         }
         ClockLayout.Hidden -> Unit
     }
