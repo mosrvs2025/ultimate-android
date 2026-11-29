@@ -151,7 +151,8 @@ class ReplacementsTest {
         assertEquals("com.example.app_42", f.render("{package}_{code}", a))
         assertEquals("com.example.app", f.render("///", a))
         assertEquals("v2", f.render("v2", a))
-        assertTrue(f.render("{name}-{date}", a, java.util.Date(0)).endsWith("-1970-01-01"))
+        assertTrue(f.render("{name}-{date}", a, java.util.Date(0), java.util.TimeZone.getTimeZone("UTC")).endsWith("-1970-01-01"))
+        assertTrue(f.render("{name}-{date}", a, java.util.Date(0), java.util.TimeZone.getTimeZone("America/Los_Angeles")).endsWith("-1969-12-31"))
     }
 
     @Test fun handMarkedAppsCountAsSafeAndOurOwnAppsAreNeverOffered() {

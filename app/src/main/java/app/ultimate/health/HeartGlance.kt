@@ -42,13 +42,13 @@ object HeartWords {
     }
 
     /** The small line under it: how old the reading is, the resting rate if it isn't the headline, and the day's range. */
-    fun detail(b: HeartBrief, nowMs: Long, range: Boolean = true): String {
+    fun detail(b: HeartBrief, nowMs: Long, range: Boolean = true, zone: ZoneId = ZoneId.systemDefault()): String {
         val freshReading = b.bpm != null && nowMs - b.at <= FRESH_MS
         val parts = ArrayList<String>()
         when {
-            freshReading -> parts += ago(b.at, nowMs)
-            b.restingBpm != null -> parts += "resting rate from ${ago(b.restingAt, nowMs)}".replace("from just now", "from today")
-            b.bpm != null -> parts += "last reading ${ago(b.at, nowMs)}"
+            freshReading -> parts += ago(b.at, nowMs, zone)
+            b.restingBpm != null -> parts += "resting rate from ${ago(b.restingAt, nowMs, zone)}".replace("from just now", "from today")
+            b.bpm != null -> parts += "last reading ${ago(b.at, nowMs, zone)}"
         }
         if (freshReading && b.restingBpm != null) parts += "resting ${b.restingBpm}"
         if (range && b.lowBpm != null && b.highBpm != null && b.lowBpm != b.highBpm) parts += "${b.lowBpm}–${b.highBpm} today"

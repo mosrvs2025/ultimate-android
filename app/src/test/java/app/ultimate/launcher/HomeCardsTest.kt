@@ -29,25 +29,26 @@ class HomeCardsTest {
     @Test fun aFreshReadingLeadsWithTheRestingRateAndRangeBeside() {
         val b = HeartBrief(bpm = 72, at = now - 12 * min, restingBpm = 58, restingAt = now - 5 * 60 * min, lowBpm = 51, highBpm = 133)
         assertEquals("72 bpm", HeartWords.headline(b, now))
-        assertEquals("12 min ago · resting 58 · 51–133 today", HeartWords.detail(b, now))
+        assertEquals("12 min ago · resting 58 · 51–133 today", HeartWords.detail(b, now, zone = utc))
     }
 
     @Test fun anOldReadingFallsBackToTheRestingRateAndSaysHowOldItIs() {
         val b = HeartBrief(bpm = 90, at = now - 30 * 60 * min, restingBpm = 57, restingAt = now - 26 * 60 * min)
         assertEquals("57 resting", HeartWords.headline(b, now))
-        assertEquals("resting rate from yesterday", HeartWords.detail(b, now))
+        assertEquals("resting rate from yesterday", HeartWords.detail(b, now, zone = utc))
+        assertEquals("resting rate from 2 days ago", HeartWords.detail(b, now, zone = ZoneId.of("America/Los_Angeles")))
     }
 
     @Test fun withOnlyAnOldReadingItIsLabelledAsOld() {
         val b = HeartBrief(bpm = 88, at = now - 8 * 60 * min, restingBpm = null, restingAt = 0)
         assertEquals("88 bpm", HeartWords.headline(b, now))
-        assertEquals("last reading 8 h ago", HeartWords.detail(b, now))
+        assertEquals("last reading 8 h ago", HeartWords.detail(b, now, zone = utc))
     }
 
     @Test fun noReadingsGivesNoHeadlineAndAFlatRangeIsNotShown() {
         assertNull(HeartWords.headline(HeartBrief(null, 0, null, 0), now))
         val flat = HeartBrief(70, now - min, null, 0, lowBpm = 70, highBpm = 70)
-        assertEquals("a range of one number says nothing", "just now · ".dropLast(3), HeartWords.detail(flat, now))
+        assertEquals("a range of one number says nothing", "just now · ".dropLast(3), HeartWords.detail(flat, now, zone = utc))
     }
 
     private fun node(name: String, viewing: Boolean = false) = CamNodes.Node(name.lowercase(), name, viewing)

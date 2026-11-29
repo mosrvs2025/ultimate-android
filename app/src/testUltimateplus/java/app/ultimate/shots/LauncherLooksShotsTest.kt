@@ -1,5 +1,6 @@
 package app.ultimate.shots
 
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -21,6 +22,7 @@ import app.ultimate.launcher.WallpaperInk
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,6 +39,12 @@ import java.io.File
 class LauncherLooksShotsTest {
     @get:Rule val compose = createComposeRule()
     private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
+
+    @After fun resetWallpaperInk() {
+        WallpaperInk.backdropLight(false)
+        WallpaperInk.set(emptyList())
+        Snapshot.sendApplyNotifications()
+    }
 
     private val names = listOf("Browser", "Bixby", "Calculator", "Calendar", "Camera", "Chrome", "Clock", "Contacts", "Gallery", "Gmail", "Google", "Health", "Instagram", "Maps",
         "Messages", "Netflix", "Notes", "Phone", "Photos", "Play Store", "Pokémon GO", "Samsung Notes", "Settings", "Spotify", "Strava", "Telegram", "Ultimate+", "WhatsApp", "YouTube", "YT Music")
@@ -79,10 +87,10 @@ class LauncherLooksShotsTest {
     @Test fun dusk() = rest(Looks.dusk)
 
     @Test fun mirror() {
+        assumeTrue(dir != null)
         // A magenta wallpaper: the glow, the rail and the highlights should turn magenta with it.
         WallpaperInk.set(listOf(0xFFD81B60.toInt(), 0xFF6A1B9A.toInt(), 0xFFFF8A65.toInt()))
         rest(Looks.mirror)
-        WallpaperInk.set(emptyList())
     }
 
     /** A rule that applies all day (but the last minute): Zen is drawn although the owner's own look is Terminal. */
