@@ -79,12 +79,14 @@ fun UltimateRoot(app: UltimateApp) {
 private fun SuiteRoot(app: UltimateApp, route: Route) {
     val shell = app.shell
     val active by remember { combine(app.work.sources.map { it.work }) { s -> s.any { it.active } } }.collectAsStateWithLifecycle(false)
+    val barTools by app.bottomTabs.tabs.collectAsStateWithLifecycle()
     // A tool zooms up out of Home and settles back into it; the tabs slide towards the side they sit on.
     AnimatedContent(
         route, label = "route",
-        contentKey = { r -> if (r is Route.InTool) "tool:${r.tool.id}" else "tabs" },
+        // Home and the tools on the bottom bar are one container (the bar stays put and only the content moves); other tools zoom up.
+        contentKey = { r -> if (r is Route.InTool && r.tool.id !in barTools) "tool:${r.tool.id}" else "tabs" },
         transitionSpec = {
-            val intoTool = targetState is Route.InTool
+            val intoTool = targetState is Route.InTool && (targetState as Route.InTool).tool.id !in barTools
             val toolRoute = (if (intoTool) targetState else initialState) as? Route.InTool
             val origin = toolRoute?.origin ?: EntryOrigin.OTHER
             val ms = if (!intoTool && app.shell.lastVisitMs < 8_000L) 220 else 320
@@ -104,7 +106,8 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
         },
     ) { shown ->
         when (shown) {
-            is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            // A tool on the bottom bar opens as a tab: the bar stays, so moving between Home and it is one tap either way.
+            is Route.InTool -> if (shown.tool.id in barTools) Tabs(app, route, active) else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 // Back from any tool returns to where you came from (Home, Library or Activity). Tools with their own
                 // steps (an editor, a sub-screen) register their own Back after this one, so theirs comes first.
                 BackHandler(onBack = shell::exitTool)
@@ -117,26 +120,29 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
     }
 }
 
-private fun tabIndex(r: Route) = when (r) { Route.Library -> 1; Route.Activity -> 2; else -> 0 }
+private fun tabIndex(r: Route, tabs: List<String>) = when (r) { is Route.InTool -> tabs.indexOf(r.tool.id).let { if (it < 0) 0 else it + 1 }; else -> 0 }
 
 @Composable
 private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
     val shell = app.shell
+    val tabIds by app.bottomTabs.tabs.collectAsStateWithLifecycle()
+    val tabTools = tabIds.mapNotNull { id -> app.tools.firstOrNull { it.id == id } }
     BackHandler(enabled = route != Route.Home, onBack = shell::showHome)
     Scaffold(
         bottomBar = {
-            // The highlight is a drop of liquid that stretches across to the tab you pick and lands with a squish.
+            // The highlight is a drop of liquid that stretches across to the tab you pick and lands with a squish. Home, then the owner's
+            // two tools (Devices and Recorder unless they chose others in Settings, Bottom bar); Library and Activity open from Home.
             GooeyNavBar(
-                listOf(GooeyNavItem("Home", Icons.Rounded.Home), GooeyNavItem("Library", Icons.Rounded.VideoLibrary), GooeyNavItem("Activity", Icons.Rounded.History, badge = active)),
-                tabIndex(route),
-                onSelect = { i -> when (i) { 0 -> shell.showHome(); 1 -> shell.showLibrary(); else -> shell.showActivity() } },
+                listOf(GooeyNavItem("Home", Icons.Rounded.Home, badge = active)) + tabTools.map { GooeyNavItem(tabLabel(it), it.icon) },
+                tabIndex(route, tabIds),
+                onSelect = { i -> if (i == 0) shell.showHome() else tabTools.getOrNull(i - 1)?.let { shell.open(it) } },
             )
         },
     ) { pad ->
         AnimatedContent(
             route, label = "tab",
             transitionSpec = {
-                val dir = if (tabIndex(targetState) > tabIndex(initialState)) 1 else -1
+                val dir = if (tabIndex(targetState, tabIds) > tabIndex(initialState, tabIds)) 1 else -1
                 (slideInHorizontally(tween(320, easing = EaseOutCubic)) { it / 5 * dir } + fadeIn(tween(260))) togetherWith
                     (slideOutHorizontally(tween(260)) { -it / 5 * dir } + fadeOut(tween(180)))
             },
@@ -144,6 +150,10 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
             when (r) {
                 Route.Library -> LibraryScreen(app, pad)
                 Route.Activity -> ActivityScreen(app, pad)
+                // The tool's own screen, kept clear of the bar; Back from it goes Home.
+                is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad)) {
+                    androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = shell::showHome, launch = r.launch) }
+                }
                 else -> HomeScreen(app, pad)
             }
         }
@@ -181,3 +191,6 @@ private fun PageBar(title: String, onBack: () -> Unit) {
         },
     )
 }
+
+/** A short name for the bottom bar: "Octopus Mesh" is "Devices" there, others their first word if long. */
+internal fun tabLabel(t: app.ultimate.core.Tool): String = when (t.id) { "mesh" -> "Devices"; else -> t.title.let { if (it.length > 10) it.substringBefore(' ') else it } }

@@ -191,6 +191,17 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                             if (n.peers().none { it.id == f.from }) n.addSeed(p.address.hostAddress ?: continue, port)
                         }
                     },
+                    scope.launch { // look for remembered devices that are not here, on every address they gave (Tailscale and VPN first)
+                        while (isActive) {
+                            val peers = n.peers()
+                            peers.forEach { if (n.alive(it)) remember(it) }
+                            val alive = peers.filter(n::alive).map { it.id }.toSet()
+                            Reach.toTry(Reach.decodeBook(store.addressBook), alive, Reach.decode(store.typedAddresses)).forEach { h ->
+                                if (peers.none { it.host == h && n.alive(it) }) n.addSeed(h, PORT)
+                            }
+                            delay(20_000)
+                        }
+                    },
                     scope.launch { // mirror node state for the UI
                         while (isActive) {
                             val peers = n.peers()
@@ -219,6 +230,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val p = e.peer
         when (e) {
             is MeshNode.PeerEvent.Joined, is MeshNode.PeerEvent.Returned -> {
+                remember(p)
                 val s = roster.seen(p.id, p.name, System.currentTimeMillis())
                 store.roster = roster.encode()
                 when (s) {
@@ -280,7 +292,21 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     fun addAddress(text: String) {
         val (h, p) = text.trim().split(':').let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: PORT) }
         node?.addSeed(h, p)
+        // Kept, so this device is looked for there every time, from anywhere.
+        store.typedAddresses = (Reach.decode(store.typedAddresses) + h).distinct().takeLast(6).let(Reach::encode)
     }
+
+    /** Notes where [p] can be reached: the address it is connected on now and the ones it says it has (Tailscale, VPN, Wi-Fi). */
+    private fun remember(p: MeshNode.Peer) {
+        val book = Reach.decodeBook(store.addressBook).toMutableMap()
+        val addrs = (p.profile.addrs + p.host).filter { Reach.classify(it) != null }.distinct().take(6)
+        if (addrs.isEmpty() || book[p.id] == addrs) return
+        book[p.id] = addrs
+        store.addressBook = Reach.encodeBook(book)
+    }
+
+    /** Where this device is reachable right now, for the screen: (address, how). */
+    fun ownAddresses(): List<Pair<String, Reach.Via>> = MeshProfiles.interfaces().mapNotNull { (i, a) -> Reach.classify(a, i)?.let { a to it } }.distinctBy { it.first }.sortedBy { it.second.rank }
 
     // ---- flinging things to the owner's other devices ----
 
@@ -340,6 +366,17 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     }
 
     fun startBluetooth(): Boolean = ble?.start() ?: false
+
+    /** Turns another device's flashlight on or off, or has it say [text] out loud. That device shows a notice either way. */
+    fun torch(peerId: String, on: Boolean) = scope.launch {
+        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.TORCH, mapOf("on" to if (on) "1" else "0")) } }
+        log(r.fold({ "${peerName(peerId)}: flashlight ${if (on) "on" else "off"}" }, { "${peerName(peerId)}: ${it.message}" }))
+    }
+
+    fun say(peerId: String, text: String) = scope.launch {
+        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.SAY, mapOf("text" to text.take(Cmd.SAY_MAX))) } }
+        log(r.fold({ "${peerName(peerId)} said it" }, { "${peerName(peerId)}: ${it.message}" }))
+    }
 
     fun ping(peerId: String) = scope.launch {
         try { node?.command(peerId, Cmd.PING); log("pinged ${peerName(peerId)}") } catch (e: Exception) { log("ping failed: ${e.message}") }

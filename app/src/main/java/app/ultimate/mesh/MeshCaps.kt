@@ -21,7 +21,11 @@ enum class Kind(val key: String, val label: String) {
  * use this one's sensors and speaker; it is off until they switch it on, and a device that is not lending is
  * never asked to record or play a sound however capable it is.
  */
-data class DeviceProfile(val model: String, val kind: Kind, val caps: Set<Cap>, val lends: Boolean, val app: String = "", val camOn: Boolean = false, val rtc: Boolean = false) {
+data class DeviceProfile(
+    val model: String, val kind: Kind, val caps: Set<Cap>, val lends: Boolean, val app: String = "", val camOn: Boolean = false, val rtc: Boolean = false,
+    /** Where else this device can be reached (its address on Tailscale or another VPN, then its Wi-Fi one), best first; see [Reach]. */
+    val addrs: List<String> = emptyList(),
+) {
     val canRecordMotion get() = lends && Cap.Motion in caps
     /** Distance by sound needs a speaker, a microphone, and both able to reach near-ultrasound (the phone's own report). */
     val canRange get() = lends && Cap.Mic in caps && Cap.Speaker in caps && Cap.NearUltrasound in caps
@@ -31,6 +35,7 @@ data class DeviceProfile(val model: String, val kind: Kind, val caps: Set<Cap>, 
         if (app.isNotEmpty()) put("app", app)
         if (camOn) put("camon", "1")
         if (rtc) put("rtc", "1")
+        if (addrs.isNotEmpty()) put("addrs", Reach.encode(addrs))
     }
 
     /** One line for people: "foldable · motion sensors, microphone, speaker". */
@@ -41,7 +46,7 @@ data class DeviceProfile(val model: String, val kind: Kind, val caps: Set<Cap>, 
         fun fromPayload(p: Map<String, String>) = DeviceProfile(
             model = p["model"] ?: "?", kind = Kind.of(p["kind"]),
             caps = (p["caps"] ?: "").split(',').mapNotNull { k -> Cap.entries.firstOrNull { it.key == k } }.toSet(),
-            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1",
+            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1", addrs = Reach.decode(p["addrs"]),
         )
     }
 }
@@ -72,4 +77,10 @@ object Cmd {
     const val RTC_ANSWER = "rtc.answer"
     const val RTC_BYE = "rtc.bye"
     val FLING = setOf(FLING_APP, FLING_TEXT, FLING_BEGIN, FLING_CHUNK, FLING_END)
+    /** Turns the device's flashlight on ("on" = "1") or off. Only on a device that lends itself. */
+    const val TORCH = "torch"
+    /** Says "text" out loud on the device (a short message across the house, or to someone near it). Only on a device that lends itself. */
+    const val SAY = "say"
+    /** The longest message [SAY] will speak. */
+    const val SAY_MAX = 300
 }

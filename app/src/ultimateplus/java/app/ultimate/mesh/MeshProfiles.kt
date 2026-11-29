@@ -21,7 +21,15 @@ object MeshProfiles {
     @Volatile private var hardware: DeviceProfile? = null
 
     /** The hardware part is read once; only the owner's lend choice changes afterwards. */
-    fun local(c: Context, lends: Boolean): DeviceProfile = (hardware ?: read(c).also { hardware = it }).copy(lends = lends, camOn = lends && CameraNode.armed.value, rtc = lends && CameraNode.armed.value)
+    fun local(c: Context, lends: Boolean): DeviceProfile = (hardware ?: read(c).also { hardware = it }).copy(lends = lends, camOn = lends && CameraNode.armed.value, rtc = lends && CameraNode.armed.value, addrs = addresses())
+
+    /** This phone's addresses on every network it is on now (Wi-Fi, and Tailscale or another VPN when connected), best first. */
+    fun interfaces(): List<Pair<String, String>> = runCatching {
+        java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }
+            .flatMap { ni -> ni.inetAddresses.toList().filterIsInstance<java.net.Inet4Address>().map { ni.name to (it.hostAddress ?: "") } }
+    }.getOrDefault(emptyList())
+
+    fun addresses(): List<String> = Reach.advertise(interfaces())
 
     private fun read(c: Context): DeviceProfile {
         val lends = false

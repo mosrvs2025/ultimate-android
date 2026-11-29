@@ -144,7 +144,8 @@ class MeshTool(context: Context) : Tool {
                             onRecord = { manager.recordOn(p.id) },
                             onRange = { if (hasAudio()) manager.measureDistance(p.id) else { pendingRange = p.id; askAudioForRange.launch(Manifest.permission.RECORD_AUDIO) } },
                             onPing = { manager.ping(p.id) },
-                            watching = p.id in s.viewing, onWatch = { if (p.id in s.viewing) manager.stopViewingCamera(p.id) else manager.viewCamera(p.id) })
+                            watching = p.id in s.viewing, onWatch = { if (p.id in s.viewing) manager.stopViewingCamera(p.id) else manager.viewCamera(p.id) },
+                            onTorch = { on -> manager.torch(p.id, on) }, onSay = { t -> manager.say(p.id, t) })
                     }
                     if (s.strangersNearby.isNotEmpty()) item {
                         Text("${s.strangersNearby.size} device(s) with your code are nearby over Bluetooth (${s.strangersNearby.first().label}) but not reachable over Wi-Fi. Put both phones on the same Wi-Fi, or turn on a hotspot on one and join it from the other.",
@@ -155,6 +156,7 @@ class MeshTool(context: Context) : Tool {
                         android.widget.Toast.makeText(context, if (name != null) "Saved $name to Downloads/Ultimate" else "Couldn't save the recording", android.widget.Toast.LENGTH_SHORT).show()
                     }, onDismiss = { manager.dismissRemote() }) } }
                     if (s.range !is MeshManager.RangeState.Idle) item { RangePanel(s.range) { manager.clearRange() } }
+                    item { AnywhereCard(manager) }
                     item {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Share work", style = MaterialTheme.typography.titleSmall)
@@ -249,14 +251,16 @@ class MeshTool(context: Context) : Tool {
         if (text.isNotEmpty()) Text(text, Modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall)
     }
 
-    @Composable private fun PeerCard(p: MeshNode.Peer, alive: Boolean, band: MeshBleCodec.Band?, onRecord: () -> Unit, onRange: () -> Unit, onPing: () -> Unit, watching: Boolean = false, onWatch: () -> Unit = {}) {
+    @Composable private fun PeerCard(p: MeshNode.Peer, alive: Boolean, band: MeshBleCodec.Band?, onRecord: () -> Unit, onRange: () -> Unit, onPing: () -> Unit, watching: Boolean = false, onWatch: () -> Unit = {},
+                                       onTorch: (Boolean) -> Unit = {}, onSay: (String) -> Unit = {}) {
+        var say by androidx.compose.runtime.saveable.rememberSaveable(p.id) { androidx.compose.runtime.mutableStateOf("") }
         Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(10.dp).background(if (alive) Color(0xFF4CAF50) else Color(0xFF9E9E9E), RoundedCornerShape(5.dp)))
                     Spacer(Modifier.width(8.dp))
                     Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text(if (alive) "connected · ${p.rttMs.toInt()} ms" else "out of reach", style = MaterialTheme.typography.labelSmall)
+                    Text(if (alive) "connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "out of reach", style = MaterialTheme.typography.labelSmall)
                 }
                 Text(p.profile.describe(), style = MaterialTheme.typography.bodySmall)
                 band?.let { Text("Bluetooth: ${it.label} (estimate from signal strength)", style = MaterialTheme.typography.labelSmall) }
@@ -267,6 +271,17 @@ class MeshTool(context: Context) : Tool {
                     if (alive && p.profile.canRange) FilledTonalButton(onRange) { Text("Distance") }
                     if (alive && p.profile.camOn) FilledTonalButton(onWatch) { Text(if (watching) "Stop watching" else "Watch camera") }
                     if (alive) TextButton(onPing) { Text("Find") }
+                }
+                // Control it from here: only a device that lends itself takes these, and it shows a notice for each.
+                if (alive && p.profile.lends) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton({ onTorch(true) }) { Text("Flashlight on") }
+                        TextButton({ onTorch(false) }) { Text("Off") }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        OutlinedTextField(say, { say = it.take(Cmd.SAY_MAX) }, Modifier.weight(1f), singleLine = true, label = { Text("Say out loud there") })
+                        TextButton({ onSay(say); say = "" }, enabled = say.isNotBlank()) { Text("Say") }
+                    }
                 }
             }
         }
@@ -386,6 +401,31 @@ class MeshTool(context: Context) : Tool {
         for (j in 0..steps) {
             val k = j / steps.toFloat()
             drawCircle(color, base * (1 - k * 0.8f), bez(a, c, b, k))
+        }
+    }
+
+    /**
+     * Reaching your devices when they are not on the same Wi-Fi: this phone's addresses, whether it is on a private network of your
+     * own (Tailscale or another VPN), and how to set that up. Ultimate runs no server: the devices talk directly over that network.
+     */
+    @Composable private fun AnywhereCard(manager: MeshManager) {
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val own = androidx.compose.runtime.remember { manager.ownAddresses() }
+        val onPrivate = own.any { it.second == Reach.Via.Tailscale || it.second == Reach.Via.Vpn }
+        val tailscale = androidx.compose.runtime.remember { context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn") }
+        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Reach your devices from anywhere", style = MaterialTheme.typography.titleSmall)
+                Text(if (onPrivate) "This phone is on a private network of yours, so your other devices on it can reach it from anywhere: cameras, live video and sound, recording and sending all work away from home. Each device remembers the others' addresses and keeps looking for them."
+                    else "On the same Wi-Fi your devices find each other by themselves. To reach them from anywhere, put them on a private network of your own: install Tailscale (free) on each device and sign in to the same account. Ultimate then finds them on it, with no server of ours in between; everything stays sealed with your pairing code.",
+                    style = MaterialTheme.typography.bodySmall)
+                if (own.isNotEmpty()) Text("This phone: " + own.joinToString(" · ") { (a, v) -> "$a (${v.label})" }, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (tailscale != null) FilledTonalButton({ context.startActivity(tailscale) }) { Text("Open Tailscale") }
+                    else FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Get Tailscale") }
+                }
+                Text("Live video uses the private network address directly. Cameras are only ever shown from devices whose owner turned sharing on there, and that device shows that it is being watched.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

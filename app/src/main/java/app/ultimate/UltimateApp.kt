@@ -36,6 +36,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val habits: app.ultimate.context.HabitStore by lazy { app.ultimate.context.HabitStore(this) }
     val insights: app.ultimate.insights.InsightsStore by lazy { app.ultimate.insights.InsightsStore(this, BuildConfig.VERSION_NAME) }
     val shell: Shell by lazy { Shell(tools, insights) }
+    /** The two tools on the bottom bar beside Home (see [app.ultimate.home.BottomTabs]). */
+    val bottomTabs by lazy { app.ultimate.home.BottomTabsStore(this, tools.map { it.id }) }
 
     // Squeeze
     val capabilities by lazy { DeviceCodecs.detect() }
