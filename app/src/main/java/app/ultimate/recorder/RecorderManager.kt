@@ -151,7 +151,10 @@ class RecorderManager(private val context: Context) {
 
     fun start(quality: RecordQuality, micId: Int? = null) {
         if (_state.value !is State.Idle) return
-        val file = File(context.cacheDir, "recording-${UUID.randomUUID()}.m4a")
+        // Recorded as ADTS AAC, which is readable up to its last frame even if the app is killed, into private storage with a small
+        // note beside it (when it started, bookmarks, the waveform so far). Stop turns it into an ordinary .m4a; after a crash,
+        // [recoverInterrupted] does the same on the next start.
+        val file = File(activeDir, "${UUID.randomUUID()}.aac")
         val am = context.getSystemService(android.media.AudioManager::class.java)
         // The untouched source only where the phone says it has one; otherwise the ordinary microphone.
         val unprocessedOk = am.getProperty(android.media.AudioManager.PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED) == "true"
@@ -162,7 +165,7 @@ class RecorderManager(private val context: Context) {
             (if (android.os.Build.VERSION.SDK_INT >= 31) MediaRecorder(context) else MediaRecorder()).apply {
                 setAudioSource(source)
                 device?.let { setPreferredDevice(it) }
-                setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                setOutputFormat(MediaRecorder.OutputFormat.AAC_ADTS)
                 setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
                 setAudioChannels(quality.channels)
                 setAudioSamplingRate(quality.rate)
@@ -176,8 +179,10 @@ class RecorderManager(private val context: Context) {
         val micLabel = microphones().firstOrNull { it.id == micId }?.label ?: "Automatic"
         _state.value = State.Recording(System.currentTimeMillis(), 0, false, emptyList(), quality, mic = micLabel)
         ContextCompat.startForegroundService(context, Intent(context, RecorderService::class.java))
+        var lastNote = 0L
         ticker = scope.launch {
             while (isActive) {
+                (_state.value as? State.Recording)?.let { cur -> if (cur.elapsedMs - lastNote >= 5_000) { lastNote = cur.elapsedMs; writeNote(file, cur) } }
                 val s = _state.value as? State.Recording ?: break
                 if (!s.paused) {
                     val amp = runCatching { r.maxAmplitude }.getOrDefault(0)
@@ -194,12 +199,64 @@ class RecorderManager(private val context: Context) {
     }
 
     /** Marks this moment of the recording, to find it again later. */
-    fun bookmark() { _state.update { s -> (s as? State.Recording)?.let { it.copy(bookmarks = RecorderMath.bookmark(it.bookmarks, it.elapsedMs)) } ?: s } }
+    fun bookmark() {
+        _state.update { s -> (s as? State.Recording)?.let { it.copy(bookmarks = RecorderMath.bookmark(it.bookmarks, it.elapsedMs)) } ?: s }
+        val f = temp; val s = _state.value as? State.Recording
+        if (f != null && s != null) writeNote(f, s)
+    }
+
+    private val activeDir get() = File(context.filesDir, "recording-active").apply { mkdirs() }
+
+    /** The note kept beside a recording in progress, so an interrupted one comes back with its start time, bookmarks and waveform. */
+    private fun writeNote(file: File, s: State.Recording) {
+        val peaks = RecorderMath.downsample(allLevels.toList(), 400)
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val note = JSONObject().put("at", s.startedAt).put("preset", s.quality.name).put("marks", JSONArray(s.bookmarks)).put("peaks", JSONArray(peaks.map { it.toDouble() }))
+                val tmp = File(file.path + ".json.tmp"); tmp.writeText(note.toString()); tmp.renameTo(File(file.path + ".json"))
+            }
+        }
+    }
+
+    /** A message for the Recorder screen, such as a recording that was rescued after the app was stopped. */
+    val notice = MutableStateFlow<String?>(null)
+
+    /**
+     * Finishes any recording that was cut short (the app or phone stopped while recording): what was recorded up to that moment is
+     * turned into a normal recording named "Recovered …". Runs at start, never while recording.
+     */
+    suspend fun recoverInterrupted() = withContext(Dispatchers.IO) {
+        if (_state.value !is State.Idle) return@withContext
+        val orphans = activeDir.listFiles { f -> f.name.endsWith(".aac") }.orEmpty().filter { it != temp }
+        var rescued = 0
+        orphans.forEach { aac ->
+            val noteFile = File(aac.path + ".json")
+            val note = runCatching { JSONObject(noteFile.readText()) }.getOrNull()
+            val at = note?.optLong("at")?.takeIf { it > 0 } ?: aac.lastModified()
+            val out = File(context.cacheDir, "recovered-${aac.nameWithoutExtension}.m4a")
+            runCatching {
+                val ms = AacRemux.copy(context, android.net.Uri.fromFile(aac), out)
+                if (ms >= 500) {
+                    val marks = note?.optJSONArray("marks")?.let { a -> List(a.length()) { a.getLong(it) } }.orEmpty().filter { it < ms }
+                    val peaks = note?.optJSONArray("peaks")?.let { a -> List(a.length()) { a.getDouble(it).toFloat() } }.orEmpty()
+                    publishFile(out, "Recovered " + RecorderMath.defaultName(at).removePrefix("Recording "), at, ms, peaks, marks, note?.optString("preset").orEmpty())
+                    rescued++
+                }
+            }.onFailure { error.value = "An interrupted recording couldn't be recovered: ${it.message}" }
+            out.delete(); aac.delete(); noteFile.delete()
+        }
+        if (rescued > 0) notice.value = if (rescued == 1) "A recording that was interrupted has been recovered up to the moment it stopped." else "$rescued interrupted recordings have been recovered."
+    }
+
+    init { scope.launch { runCatching { recoverInterrupted() } } }
 
     fun togglePause() {
         val s = _state.value as? State.Recording ?: return
         val r = recorder ?: return
-        if (s.paused) { r.resume(); resumedAt = SystemClock.elapsedRealtime() } else { r.pause(); activeMs += SystemClock.elapsedRealtime() - resumedAt }
+        // Never crash the recording over a pause the phone refuses: say so and keep recording.
+        val ok = runCatching { if (s.paused) r.resume() else r.pause() }.onFailure { error.value = "This phone can't pause this recording; it is still recording." }.isSuccess
+        if (!ok) return
+        if (s.paused) resumedAt = SystemClock.elapsedRealtime() else activeMs += SystemClock.elapsedRealtime() - resumedAt
         _state.update { (it as? State.Recording)?.copy(paused = !s.paused) ?: it }
     }
 
@@ -215,15 +272,21 @@ class RecorderManager(private val context: Context) {
                 val ok = runCatching { recorder?.stop() }.isSuccess
                 recorder?.release(); recorder = null
                 context.stopService(Intent(context, RecorderService::class.java))
-                if (ok && file != null && s.elapsedMs >= 500) runCatching { publish(file, s) }.onFailure { error.value = "Couldn't save the recording: ${it.message}" }
-                file?.delete(); temp = null
+                val m4a = file?.let { File(context.cacheDir, it.nameWithoutExtension + ".m4a") }
+                if (file != null && m4a != null && s.elapsedMs >= 500) runCatching {
+                    // Even if stopping reported a problem, everything written so far is readable: keep it rather than lose it.
+                    val ms = AacRemux.copy(context, android.net.Uri.fromFile(file), m4a)
+                    if (ms <= 0) error(if (ok) "nothing was recorded" else "the microphone stopped")
+                    publishFile(m4a, RecorderMath.defaultName(s.startedAt), s.startedAt, ms, RecorderMath.downsample(allLevels, 400), s.bookmarks.filter { it < ms }, s.quality.name)
+                }.onFailure { error.value = "Couldn't save the recording: ${it.message}" }
+                m4a?.delete(); file?.delete(); file?.let { File(it.path + ".json").delete() }; temp = null
                 _state.value = State.Idle
             }
         }
     }
 
-    private suspend fun publish(file: File, s: State.Recording) = withContext(Dispatchers.IO) {
-        val name = RecorderMath.defaultName(s.startedAt)
+    /** Saves [file] (an .m4a) to Music/Ultimate/Recordings and lists it. Returns the new recording. */
+    private suspend fun publishFile(file: File, name: String, startedAt: Long, durationMs: Long, peaks: List<Float>, bookmarks: List<Long>, preset: String): Recording = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.m4a".replace(':', '.'))
             put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
@@ -234,10 +297,28 @@ class RecorderManager(private val context: Context) {
         val uri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: error("no storage")
         resolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
         resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-        // The bookmarks the screen had a moment ago (the last one tapped can be newer than [s]).
-        val rec = Recording(UUID.randomUUID().toString(), name, uri.toString(), s.startedAt, s.elapsedMs, file.length(), RecorderMath.downsample(allLevels, 400), bookmarks = s.bookmarks, preset = s.quality.name)
+        val rec = Recording(UUID.randomUUID().toString(), name, uri.toString(), startedAt, durationMs, file.length(), peaks, bookmarks = bookmarks, preset = preset)
         _recordings.value = listOf(rec) + _recordings.value
         persist()
+        rec
+    }
+
+    /**
+     * Saves [startMs]..[endMs] of [parent] as a new recording, copied frame for frame (no quality lost); the original stays as it was.
+     * Bookmarks inside the clip come with it, and so does the transcript of that stretch, shifted to the clip's own times.
+     */
+    suspend fun saveClip(parent: Recording, startMs: Long, endMs: Long): Result<Recording> = runCatching {
+        val (from, to) = ClipMath.range(startMs, endMs, parent.durationMs) ?: error("A clip needs to be at least a second long")
+        val out = File(context.cacheDir, "clip-${UUID.randomUUID()}.m4a")
+        try {
+            val ms = AacRemux.copy(context, android.net.Uri.parse(parent.uri), out, from, to)
+            if (ms <= 0) error("There was no sound to copy")
+            val rec = publishFile(out, ClipMath.name(parent.name, from, to), System.currentTimeMillis(), ms, ClipMath.peaks(parent.peaks, from, to, parent.durationMs),
+                ClipMath.bookmarks(parent.bookmarks, from, to), parent.preset)
+            val ult = context.applicationContext as? app.ultimate.UltimateApp
+            ult?.transcripts?.doc(parent.uri)?.let { d -> app.ultimate.speech.TranscriptEdit.slice(d, from, to, rec.uri).takeIf { it.lines.isNotEmpty() }?.let { ult.transcripts.save(it) } }
+            rec
+        } finally { out.delete() }
     }
 
     /** Renames the recording's file and shows the new name in the list. */

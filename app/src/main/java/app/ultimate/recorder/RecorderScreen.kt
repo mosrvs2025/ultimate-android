@@ -149,6 +149,13 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
                 }
             }
             error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+            val notice by m.notice.collectAsStateWithLifecycle()
+            notice?.let { n ->
+                Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(n, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
+                    androidx.compose.material3.TextButton({ m.notice.value = null }) { Text("OK") }
+                }
+            }
             Spacer(Modifier.height(20.dp))
             RecordingList(m) { open = it }
             Text(
@@ -204,7 +211,7 @@ private fun RecordingList(m: RecorderManager, onOpen: (String) -> Unit) {
     val transcripts by app.transcripts.all.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
     var favs by rememberSaveable { mutableStateOf(false) }
-    val shown = RecorderMath.search(all, query, favs, transcripts)
+    val shown = androidx.compose.runtime.remember(all, query, favs, transcripts) { RecorderMath.search(all, query, favs, transcripts) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Recordings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search names, tags and what was said") })

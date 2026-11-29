@@ -35,7 +35,25 @@ records while Android routes its microphone (call quality). Live warnings: an am
 1.5 s, counted); 12 s below about -50 dB is "Very quiet". Bookmarks during recording and playback, merged within 1 s. Favourites, up to 12 tags,
 and search over names, tags and transcript text. The recording is a foreground service with a notification the whole time; it never starts by itself.
 
-## Checked
+## 2.39.0: crash recovery and clips
+
+While recording, `MediaRecorder` writes **ADTS AAC** (`OutputFormat.AAC_ADTS`) to `files/recording-active/<id>.aac`, which stays readable up to its
+last whole frame however the app stops. A note `<id>.aac.json` (start time, preset, bookmarks, waveform so far) is rewritten every 5 s and on each
+bookmark, atomically. Stop turns the file into an M4A with `AacRemux.copy` (MediaExtractor to MediaMuxer, frames copied unchanged) and saves that;
+if stopping reports an error, what was written is still kept. At start, `RecorderManager.recoverInterrupted` finds any leftover recording, turns
+it into "Recovered …" with its note's bookmarks and waveform, and sets `notice`. Pausing is guarded: a phone that refuses it gets a message,
+not a crash.
+
+**Clips** (`ClipMath`, `RecorderManager.saveClip`): a selection of at least 1 s, edges moved by dragging (the nearer one), Start here / End
+here, looped while playing; saved with `AacRemux.copy(start, end)` as a new recording. Bookmarks and the transcript inside it are carried over
+and shifted (`TranscriptEdit.slice`). The original file and transcript are never changed.
+
+`RecordingView` prepares the player with `prepareAsync`, so opening a long recording never blocks the screen.
+
+Checked: `ClipMathTest`, and `RecorderRemuxTest` on the CI emulator (a whole ADTS file, one truncated mid-frame as a crash leaves it, and a clip
+all become playable M4A of the right length).
+
+## Checked (2.38.0)
 
 Unit tests: `TranscriptDocTest` (a synthetic three-hour talk is covered whole, nothing heard twice or skipped, 30 to 45 windows; speech after
 20 minutes kept; a short file is one window; silence gives nothing; the window always moves on; corrections, splits, joins, speaking time,
@@ -54,8 +72,7 @@ Whisper tiny.en quantised, about 31 MB, 697 segments in 52.4 s on a desktop CPU)
   overlap marked. Still labels only, never identities, and no saved voice profiles.
 - **Conversation notes** with the Local AI: summary, chapters, questions, decisions and actions, each linked to timestamps and shown apart
   from what was recorded. Comparing an imported transcript against the local one.
-- **Waveform editor**: zoom, non-destructive trim, split, join, rearrange, silence removal, normalisation, spectrogram, exporting clips.
-- **Crash recovery** for recordings (MPEG-4 needs its index written at the end; a streamable format or periodic segments would survive a crash).
+- **Waveform editor** beyond clips: zoom, split, join, rearrange, silence removal, normalisation, spectrogram.
 - **Octopus Mesh**: offering a transcription to a trusted, more powerful device, with approval before a recording leaves the phone, encrypted
   transfer, and progress and recovery when the peer goes away.
 - Watch, Orb, Rules and Activity hooks for recording.
