@@ -357,16 +357,30 @@ class MovementTool(private val host: UltimateApp) : Tool {
         val ctx = LocalContext.current
         val store = remember { BlueprintStore(ctx) }
         var outcome by remember(id) { mutableStateOf<app.ultimate.fusion.Blueprints.Outcome?>(null) }
-        LaunchedEffect(id) { outcome = withContext(Dispatchers.IO) { store.see(id, r) } }
+        var places by remember(id) { mutableStateOf<List<app.ultimate.fusion.Blueprints.Place>>(emptyList()) }
+        LaunchedEffect(id) {
+            val res = withContext(Dispatchers.IO) { store.see(id, r) to store.all() }
+            outcome = res.first
+            places = res.second
+        }
         when (val o = outcome) {
             is app.ultimate.fusion.Blueprints.Outcome.Visit -> Card(o.place.name, WorldColors.violet) {
                 Text("${app.ultimate.fusion.Blueprints.ordinal(o.visit)} time here." + (app.ultimate.fusion.Blueprints.paceWords(o.pace)?.let { " $it" } ?: ""), color = Color.White, fontSize = 14.sp)
+                if (places.isNotEmpty()) {
+                    Spacer(Modifier.height(10.dp))
+                    app.ultimate.fusion.BlueprintMapView(places = places, currentPlaceId = o.place.id, modifier = Modifier.fillMaxWidth().height(210.dp))
+                }
             }
             is app.ultimate.fusion.Blueprints.Outcome.Offer -> {
                 var name by remember { mutableStateOf("") }
                 Card("You've been here before", WorldColors.violet) {
                     Text("This walk covered the same ground as an earlier one. Name the place and Ultimate will recognise it from now on and compare your pace each time. Only squares of ground and a few totals are kept, on this phone.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 18.sp)
-                    app.ultimate.core.LiquidInput(name, { name = it }, "For example: Backyard loop", { if (name.isNotBlank()) outcome = store.name(o.place.id, name, id) }, sendLabel = "Name it", sendEnabled = name.isNotBlank())
+                    app.ultimate.core.LiquidInput(name, { name = it }, "For example: Backyard loop", {
+                        if (name.isNotBlank()) {
+                            outcome = store.name(o.place.id, name, id)
+                            places = store.all()
+                        }
+                    }, sendLabel = "Name it", sendEnabled = name.isNotBlank())
                     Text("Not this time", color = WorldColors.dim, fontSize = 13.sp, modifier = Modifier.clickable { store.decline(o.place.id); outcome = app.ultimate.fusion.Blueprints.Outcome.Nothing })
                 }
             }

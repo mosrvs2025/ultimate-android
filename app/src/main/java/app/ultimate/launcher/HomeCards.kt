@@ -105,7 +105,7 @@ private fun CardShell(onClick: () -> Unit, content: @Composable androidx.compose
     val th = LocalLauncherTheme.current
     val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(look.fg.copy(alpha = 0.07f)).border(BorderStroke(1.dp, th.a.copy(alpha = 0.30f)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(look.fg.copy(alpha = 0.06f)).border(BorderStroke(1.dp, look.pulse.copy(alpha = 0.34f)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) { content() }
 }

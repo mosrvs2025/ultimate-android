@@ -62,6 +62,7 @@ import app.ultimate.core.GlassCard
 import app.ultimate.core.GooeySwitch
 import app.ultimate.core.Liquid
 import app.ultimate.core.LiquidButton
+import app.ultimate.core.rememberLightTick
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -90,7 +91,8 @@ internal fun LauncherSettingsSheet(
     val shown = draft?.let { LookStudio.commit(it, s) } ?: s
     val edit: ((LauncherSettings) -> LauncherSettings) -> Unit = { f -> onDraft(f(shown)) }
     val pending = LookStudio.pending(draft, s)
-    val apply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
+    val lightTick = rememberLightTick()
+    val apply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
     Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to launcher settings" else "Close settings", tint = Color.White) }
@@ -187,7 +189,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.colourItems(repo: Lau
             PartTiles("Icon shape", IconShape.entries, s, { l, v -> l.copy(iconShape = v) }, { it.iconShape }, { it.label }, edit) { o, on, ink ->
                 // A home style hides the shape in a tiny picture, so these tiles show the icons themselves.
                 val shape = if (o == IconShape.AsIs) RoundedCornerShape(3.dp) else o.shape
-                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) { repeat(2) { Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(2) { Box(Modifier.size(20.dp).clip(shape).background(if (on) ink else Color(0xFFB8C2D0))) } } } }
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    repeat(2) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                            repeat(2) {
+                                Box(
+                                    Modifier.size(20.dp).clip(shape)
+                                        .background(if (o.desaturated) Color(0xFF15202B) else if (on) ink else Color(0xFFB8C2D0))
+                                        .then(if (o.ringed) Modifier.border(1.dp, if (on) ink else Color(0xFF7CF4FF), shape) else Modifier),
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -285,6 +299,18 @@ internal fun LookThumb(s: LauncherSettings, selected: Boolean, accent: Color, na
                 ClockLayout.Digital -> { Text(time, color = t.fg, fontSize = 26.sp, fontWeight = FontWeight.ExtraLight, fontFamily = t.face); if (s.showDate) Text("Thu 27 Nov", color = t.dim, fontSize = 7.sp, fontFamily = t.face) }
                 ClockLayout.Terminal -> { Text("\$ date", color = s.accent.a, fontSize = 8.sp, fontFamily = t.face); Text(time, color = t.fg, fontSize = 14.sp, fontFamily = t.face) }
                 ClockLayout.Editorial -> { Text("THURSDAY", color = t.dim, fontSize = 6.sp, letterSpacing = 1.5.sp, fontFamily = t.face); Text("27", color = t.fg, fontSize = 32.sp, fontWeight = FontWeight.Light, fontFamily = t.face) }
+                ClockLayout.Pulse -> {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(time, color = t.fg, fontSize = 22.sp, fontWeight = FontWeight.ExtraLight, fontFamily = t.face)
+                        Spacer(Modifier.width(4.dp))
+                        androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+                            drawCircle(t.grid, style = androidx.compose.ui.graphics.drawscope.Stroke(1.dp.toPx()))
+                            drawArc(t.pulse, -90f, 220f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(1.2.dp.toPx()))
+                        }
+                    }
+                    Box(Modifier.padding(top = 3.dp, bottom = 2.dp).width(38.dp).height(1.dp).background(t.pulse.copy(alpha = 0.7f)))
+                    if (s.showDate) Text("THU · 27 NOV", color = t.dim, fontSize = 6.sp, letterSpacing = 1.sp, fontFamily = t.face)
+                }
                 ClockLayout.Hidden -> Unit
             }
             if (s.clockLayout == ClockLayout.Day && s.showDate) Text("27 Nov", color = t.dim, fontSize = 7.sp, fontFamily = t.face)
@@ -296,17 +322,35 @@ internal fun LookThumb(s: LauncherSettings, selected: Boolean, accent: Color, na
             if (s.homeStyle != HomeStyle.Lists) MiniStyle(s) else when (s.favLayout) {
                 FavLayout.List -> if (s.dockLabels) names.forEach { n ->
                     Row(Modifier.padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(dotSize).clip(dot).background(s.accent.a.copy(alpha = 0.75f))); Spacer(Modifier.width(5.dp))
+                        Box(
+                            Modifier.size(dotSize).clip(dot)
+                                .background(if (t.desaturatedIcons) t.grid else s.accent.a.copy(alpha = 0.75f))
+                                .then(if (t.iconRing) Modifier.border(0.75.dp, t.pulse.copy(alpha = 0.8f), dot) else Modifier),
+                        )
+                        Spacer(Modifier.width(5.dp))
                         Text(n, color = t.fg, fontSize = 10.sp, fontFamily = t.face)
                     }
-                } else Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { names.take(4).forEach { _ -> Box(Modifier.size(dotSize + 2.dp).clip(dot).background(s.accent.a.copy(alpha = 0.75f))) } }
+                } else Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    names.take(4).forEach { _ ->
+                        Box(
+                            Modifier.size(dotSize + 2.dp).clip(dot)
+                                .background(if (t.desaturatedIcons) t.grid else s.accent.a.copy(alpha = 0.75f))
+                                .then(if (t.iconRing) Modifier.border(0.75.dp, t.pulse.copy(alpha = 0.8f), dot) else Modifier),
+                        )
+                    }
+                }
                 FavLayout.Numbered -> names.forEachIndexed { i, n -> Text("[${i + 1}] $n", color = t.fg, fontSize = 10.sp, fontFamily = t.face) }
                 FavLayout.Grid -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { names.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { row.forEach { _ -> Box(Modifier.size(dotSize + 11.dp).clip(dot).background(s.accent.a.copy(alpha = 0.6f))) } } } }
                 FavLayout.Pills -> names.forEach { n -> Text(n, color = t.fg, fontSize = 9.sp, fontFamily = t.face, modifier = Modifier.padding(bottom = 4.dp).clip(RoundedCornerShape(50)).background(s.accent.a.copy(alpha = 0.28f)).padding(horizontal = 9.dp, vertical = 2.dp)) }
                 FavLayout.Centered -> Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { names.forEach { n -> Text(n, color = t.fg, fontSize = 11.sp, fontWeight = FontWeight.Light, fontFamily = t.face) } }
             }
         }
-        if (s.rail != RailStyle.Hidden && s.homeStyle == HomeStyle.Lists) Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (s.rail == RailStyle.Slim && s.homeStyle == HomeStyle.Lists) {
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp).width(1.5.dp).height(88.dp).background(Brush.verticalGradient(listOf(t.grid, t.pulse, t.grid))))
+            Column(Modifier.align(Alignment.CenterEnd).padding(end = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                listOf("A", "B", "C", "D", "E", "F").forEach { l -> Text(l, color = t.dim, fontSize = 6.sp, fontFamily = t.face) }
+            }
+        } else if (s.rail != RailStyle.Hidden && s.homeStyle == HomeStyle.Lists) Column(Modifier.align(Alignment.CenterEnd).padding(end = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             listOf("A", "B", "C", "D", "E", "F").forEach { l -> Text(l, color = t.fg.copy(alpha = 0.5f), fontSize = 7.sp, fontFamily = t.face) }
         }
     }

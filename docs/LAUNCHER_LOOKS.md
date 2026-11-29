@@ -230,3 +230,27 @@ the screen (a tap anywhere returns; Back too) with Apply and Keep editing. Leavi
 a dialog to Apply or Discard rather than dropping it; pressing Home drops the draft. `SettingsBack` itself is unchanged.
 
 Checked: `LookStudioTest`, `GesturesTest`, and renders of every page, the pending bar and the peek (`StudioShotsTest`). Not tried on a phone.
+
+## Pulse look and HUD visualisers (2.37.0)
+
+Code: `core/HudMotion.kt` (`HudFrameCap`, `CriticallyDamped`, `PulseTempo`, `HudMotion`, `rememberHudFrameClock`, `rememberLightTick`),
+`HudTokens` / `Looks.pulse` in `launcher/LauncherLook.kt`, `Accent.Ice` / `Backdrop.Pulse` in `launcher/LauncherSettings.kt`,
+`ClockLayout.Pulse` in `launcher/LauncherClock.kt`, `RailStyle.Slim` and `IconShape.Ringed` in `launcher/LauncherScreen.kt`,
+`sensors/SensorsScreen.kt` (`SensorsHudContent`, `HudTraceCanvas`), and `fusion/BlueprintMapMath.kt` / `fusion/BlueprintMap.kt` (`BlueprintMapView`).
+
+- **Pulse preset**: dark HUD preset (not the default; Aurora remains the default for existing and new installs). Pairs `Accent.Ice`
+  (phosphor/ice), `Backdrop.Pulse` (near-black with a very slow ambient glow), `Face.Clean`, `ClockLayout.Pulse` (thin large tabular
+  clock with a faint seconds arc), `RailStyle.Slim` (a quiet slim lit hairline rail), and `IconShape.Ringed` (slightly rounded,
+  desaturated icons with a 1 px accent ring). Round-trips through `ULOOK1:` share codes, QR pictures, saved looks and living looks.
+- **HUD tokens**: `LookTokens` now carries `HudTokens` (`glow`, `grid`, `pulse`, `hazard`, `ok`) derived from each look's accent and
+  backdrop (dark and light), so Pulse, Sensors and Blueprint map surfaces read tokens instead of hard-coded colours.
+- **Sensors HUD and Blueprint map**: live traces use `Canvas` / `drawWithCache` polylines driven by one shared `withFrameNanos` clock
+  capped at ~30 fps (`HudFrameCap`) and frozen when paused or backgrounded, with critically damped follow (`CriticallyDamped`) so
+  gauges never shimmer, honest silent states, and TalkBack labels (`"Light, 42 lux, dim room"`). `BlueprintMapView` projects named
+  walk places from `Blueprints` onto a dark plane where the current place breathes at ~54 cycles/min (clamped to 50–60 cpm) and
+  neighbours stay dim.
+- **Accessibility**: when Android's `ANIMATOR_DURATION_SCALE` is 0 (`motionOn() == false`), Pulse becomes a still HUD with a static
+  glow and no running frame clock; state is never encoded in colour alone; contrast stays at least 7:1 for main text and 3:1 for quiet text.
+
+Checked: `LauncherLooksTest`, `SettingsInkTest`, `PulseHudTest`, and renders of Pulse home, Sensors HUD, Blueprint map and
+reduced-motion variants (`PulseShotsTest`). Not yet tried on a phone.

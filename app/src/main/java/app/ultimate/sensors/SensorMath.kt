@@ -56,4 +56,18 @@ object SensorMath {
     /** One CSV row: milliseconds since recording started, sensor name, then the values. */
     fun csvRow(ms: Long, name: String, values: FloatArray): String =
         buildString { append(ms); append(','); append('"').append(name.replace("\"", "'")).append('"'); values.forEach { append(','); append(it) } }
+
+    /**
+     * TalkBack content description for a live HUD gauge, e.g. "Light, 42 lux, dim room", or an honest
+     * waiting description when [silent] is true.
+     */
+    fun gaugeDescription(title: String, value: String, detail: String, silent: Boolean = false): String {
+        val cleanDetail = detail.trim().replaceFirstChar { it.lowercase(java.util.Locale.US) }
+        return if (silent) "$title, silent, $cleanDetail" else "$title, $value, $cleanDetail"
+    }
+
+    /** Convenience TalkBack description for the light gauge (e.g. "Light, 42 lux, dim room"). */
+    fun lightGaugeDescription(lux: Float?): String =
+        if (lux == null) gaugeDescription("Light", "—", "waiting for reading", silent = true)
+        else gaugeDescription("Light", "${lux.toInt()} lux", lightDescription(lux), silent = false)
 }

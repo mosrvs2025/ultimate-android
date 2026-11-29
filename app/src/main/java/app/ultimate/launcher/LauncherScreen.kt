@@ -53,11 +53,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
@@ -83,11 +90,16 @@ import app.ultimate.core.Liquid
 import app.ultimate.core.LiquidInput
 import app.ultimate.core.gooey
 import app.ultimate.core.motionOn
+import app.ultimate.core.rememberHudFrameClock
+import app.ultimate.core.rememberLightTick
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * Ultimate's home screen: the time, a short list of favourites, and a liquid letter rail down the right edge. Put a thumb on the
@@ -200,8 +212,30 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val rowPx = with(density) { 56.dp.toPx() }
 
     val flingDrag = remember { FlingDrag() }
+    val pulseBackdrop = settings.backdrop == Backdrop.Pulse
+    val ambientMs by rememberHudFrameClock(active = pulseBackdrop, motion = motion)
+    val lightTick = rememberLightTick()
     androidx.compose.runtime.CompositionLocalProvider(LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(settings.backdrop.colors))
+        .drawBehind {
+            if (!pulseBackdrop) return@drawBehind
+            // Very slow ambient HUD glow (~24 s cycle, static calm glow under reduced motion), kept subtle so near-black contrast never drops.
+            val phase = if (motion) (ambientMs / 24_000.0) * 2.0 * PI else 0.65
+            val cx = size.width * (0.72f + 0.14f * cos(phase).toFloat())
+            val cy = size.height * (0.20f + 0.10f * sin(phase).toFloat())
+            drawCircle(
+                Brush.radialGradient(
+                    colors = listOf(look.glow.copy(alpha = 0.22f), look.glow.copy(alpha = 0.06f), Color.Transparent),
+                    center = Offset(cx, cy),
+                    radius = size.maxDimension * 0.62f,
+                ),
+                radius = size.maxDimension * 0.62f,
+                center = Offset(cx, cy),
+            )
+            // Subtle architectural top/bottom HUD hairlines.
+            val hairline = 1.dp.toPx()
+            drawLine(look.grid.copy(alpha = 0.55f), Offset(28.dp.toPx(), size.height * 0.96f), Offset(size.width - 28.dp.toPx(), size.height * 0.96f), hairline)
+        }
         // Swipe up for search: a real swipe (not the first few pixels of a scroll), and not while a letter's list is open, where
         // swiping up is how that list is scrolled.
         .pointerInput(Unit) {
@@ -313,7 +347,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             onSettings = { openSettings() }, onClose = { editing = false })
         if (settingsOpen && !peeking) LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
             draft = draft, onDraft = { draft = it }, onPeek = { peeking = true })
-        if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
+        if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
         if (confirmClose) androidx.compose.material3.AlertDialog(
             onDismissRequest = { confirmClose = false },
             title = { androidx.compose.material3.Text("Apply your changes?") },
@@ -390,9 +424,48 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
             val spineX = size.width - 18.dp.toPx()
             val inset = 22.dp.toPx(); val usable = (size.height - 2 * inset).coerceAtLeast(1f)
             val pos = LauncherMath.position(follow, inset, usable, n)
+            if (style == RailStyle.Slim) {
+                // Quiet slim lit edge: a thin luminous hairline along the edge, brightened softly where the thumb rests.
+                val edgeX = size.width - 10.dp.toPx()
+                val focusY = if (dragging) follow.coerceIn(inset, size.height - inset) else size.height * 0.48f
+                val span = if (dragging) 92.dp.toPx() else 64.dp.toPx()
+                drawLine(look.grid, Offset(edgeX, inset), Offset(edgeX, size.height - inset), 1.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(
+                    Brush.verticalGradient(
+                        listOf(Color.Transparent, look.glow, look.pulse, look.glow, Color.Transparent),
+                        startY = focusY - span,
+                        endY = focusY + span,
+                    ),
+                    Offset(edgeX, (focusY - span).coerceAtLeast(inset)),
+                    Offset(edgeX, (focusY + span).coerceAtMost(size.height - inset)),
+                    if (dragging) 2.5.dp.toPx() else 1.8.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+            }
             for ((i, ch) in letters.withIndex()) {
                 val y = inset + if (n == 1) 0f else usable * i / (n - 1)
                 val selected = current == ch && dragging
+                if (style == RailStyle.Slim) {
+                    val letterX = size.width - 24.dp.toPx()
+                    if (selected) {
+                        val badgeW = 36.dp.toPx(); val badgeH = 36.dp.toPx()
+                        val bx = size.width - 68.dp.toPx()
+                        val by = follow.coerceIn(inset, size.height - inset)
+                        val topLeft = Offset(bx - badgeW / 2f, by - badgeH / 2f)
+                        drawRoundRect(look.sheet, topLeft, Size(badgeW, badgeH), CornerRadius(10.dp.toPx()))
+                        drawRoundRect(look.glow, topLeft, Size(badgeW, badgeH), CornerRadius(10.dp.toPx()), style = Stroke(3.dp.toPx()))
+                        drawRoundRect(look.pulse, topLeft, Size(badgeW, badgeH), CornerRadius(10.dp.toPx()), style = Stroke(1.dp.toPx()))
+                        val big = measurer.measure(ch.toString(), TextStyle(color = look.pulse, fontSize = 18.sp, fontWeight = FontWeight.Medium, fontFamily = look.face))
+                        drawText(big, topLeft = Offset(bx - big.size.width / 2f, by - big.size.height / 2f))
+                    } else {
+                        val near = if (dragging) LauncherMath.bulge(i, pos) else 0f
+                        val c = if (near > 0.3f) look.pulse.copy(alpha = 0.55f + 0.45f * near) else look.dim.copy(alpha = 0.72f)
+                        val t = TextStyle(color = c, fontSize = (10f + 3f * near).sp, fontWeight = if (near > 0.5f) FontWeight.SemiBold else FontWeight.Normal, fontFamily = look.face)
+                        val layout = measurer.measure(ch.toString(), t)
+                        drawText(layout, topLeft = Offset(letterX - layout.size.width / 2f - near * 8.dp.toPx(), y - layout.size.height / 2f))
+                    }
+                    continue
+                }
                 if (style != RailStyle.Liquid) {
                     // Plain letters stand still in a column; the one under the thumb grows and takes the accent colour. The hidden rail shows
                     // nothing until touched, and then only the letter under the thumb, floating beside it.
@@ -428,12 +501,23 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
 /** The ways an app can be drawn in a list: the usual row, or one of the look's favourite layouts. */
 internal enum class RowVariant { Plain, Numbered, Tile, Pill, Centered }
 
-/** An app's icon cut to the look's shape, or its first letter in a coloured disc until it has loaded. */
+private val DesaturatedIconFilter: ColorFilter = ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0.22f) })
+
+/** An app's icon cut to the look's shape (and desaturated + 1px accent ring when [LookTokens.iconRing] is on), or its first letter until loaded. */
 @Composable
 internal fun AppIcon(icon: androidx.compose.ui.graphics.ImageBitmap?, size: androidx.compose.ui.unit.Dp, shape: androidx.compose.ui.graphics.Shape, label: String, th: Palette) {
-    Box(Modifier.size(size).clip(shape), contentAlignment = Alignment.Center) {
-        if (icon != null) Image(icon, null, Modifier.fillMaxSize())
-        else Box(Modifier.fillMaxSize().clip(if (shape == androidx.compose.ui.graphics.RectangleShape) CircleShape else shape).background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.5f), th.b.copy(alpha = 0.4f)))), contentAlignment = Alignment.Center) { Text(label.take(1), color = LocalLook.current.fg, fontSize = 15.sp) }
+    val look = LocalLook.current
+    val resolvedShape = if (shape == androidx.compose.ui.graphics.RectangleShape) CircleShape else shape
+    val ringModifier = if (look.iconRing) Modifier.border(1.dp, look.pulse.copy(alpha = 0.72f), resolvedShape) else Modifier
+    Box(Modifier.size(size).clip(shape).then(ringModifier), contentAlignment = Alignment.Center) {
+        if (icon != null) Image(icon, null, Modifier.fillMaxSize(), colorFilter = if (look.desaturatedIcons) DesaturatedIconFilter else null)
+        else Box(
+            Modifier.fillMaxSize().clip(resolvedShape).background(
+                if (look.desaturatedIcons) Brush.linearGradient(listOf(look.grid.copy(alpha = 0.85f), look.sheet))
+                else Brush.linearGradient(listOf(th.a.copy(alpha = 0.5f), th.b.copy(alpha = 0.4f))),
+            ),
+            contentAlignment = Alignment.Center,
+        ) { Text(label.take(1), color = if (look.desaturatedIcons) look.pulse else look.fg, fontSize = 15.sp, fontFamily = look.face) }
     }
 }
 
@@ -544,11 +628,18 @@ internal fun AppRow(
                 .then(common).clip(RoundedCornerShape(16.dp)).background(highlight)
                 .then(gesture).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (showIcon || compact) Box(Modifier.size((if (big) 30.dp else 34.dp) * iconScale).clip(look.iconShape).semantics { if (compact) contentDescription = a.label }, contentAlignment = Alignment.Center) {
-                    val ic = icon
-                    if (ic != null) Image(ic, null, Modifier.fillMaxSize())
-                    // Icons-only favourites would be invisible without their icon, so until it loads (or if it can't) show the app's first letter.
-                    else if (compact) Box(Modifier.fillMaxSize().clip(CircleShape).background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.5f), th.b.copy(alpha = 0.4f)))), contentAlignment = Alignment.Center) { Text(a.label.take(1), color = look.fg, fontSize = 15.sp) }
+                if (showIcon || compact) {
+                    val iconDp = (if (big) 30.dp else 34.dp) * iconScale
+                    if (look.iconRing || look.desaturatedIcons || compact) {
+                        Box(Modifier.semantics { if (compact) contentDescription = a.label }) {
+                            AppIcon(icon, iconDp, look.iconShape, a.label, th)
+                        }
+                    } else {
+                        Box(Modifier.size(iconDp).clip(look.iconShape), contentAlignment = Alignment.Center) {
+                            val ic = icon
+                            if (ic != null) Image(ic, null, Modifier.fillMaxSize())
+                        }
+                    }
                 }
                 if (!compact) {
                     if (showIcon) Spacer(Modifier.width(14.dp))

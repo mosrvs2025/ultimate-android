@@ -19,37 +19,125 @@ enum class Face(val label: String, val family: FontFamily) {
     Default("Default", FontFamily.Default), Clean("Clean", FontFamily.SansSerif), Serif("Serif", FontFamily.Serif), Mono("Mono", FontFamily.Monospace),
 }
 
-enum class ClockLayout(val label: String) { Day("Big day"), Digital("Digital"), Terminal("Terminal"), Editorial("Editorial"), Hidden("None") }
+enum class ClockLayout(val label: String) { Day("Big day"), Digital("Digital"), Terminal("Terminal"), Editorial("Editorial"), Pulse("Pulse"), Hidden("None") }
 
 enum class FavLayout(val label: String) { List("List"), Numbered("Numbered"), Grid("Grid"), Pills("Pills"), Centered("Centered") }
 
-/** The letter rail down the right edge: the liquid one that swells round the thumb, plain letters, or nothing until it is touched. */
-enum class RailStyle(val label: String) { Liquid("Liquid"), Plain("Plain letters"), Hidden("Hidden") }
+/** The letter rail down the right edge: the liquid one that swells round the thumb, a quiet slim lit edge, plain letters, or nothing until it is touched. */
+enum class RailStyle(val label: String) { Liquid("Liquid"), Slim("Slim lit"), Plain("Plain letters"), Hidden("Hidden") }
 
-enum class IconShape(val label: String, val shape: Shape) {
-    AsIs("As they are", RectangleShape), Circle("Circle", CircleShape), Squircle("Squircle", RoundedCornerShape(30)),
+enum class IconShape(val label: String, val shape: Shape, val desaturated: Boolean = false, val ringed: Boolean = false) {
+    AsIs("As they are", RectangleShape),
+    Circle("Circle", CircleShape),
+    Squircle("Squircle", RoundedCornerShape(30)),
+    Ringed("Ringed", RoundedCornerShape(24), desaturated = true, ringed = true),
 }
 
 /**
- * What everything the launcher draws reads, so that a light look can have dark text and a mono look mono type: the main and quiet
- * text colours, whether the background is [light], the search panel's colour, the typeface, the rail style and the icon shape.
+ * HUD-specific tokens carried by every look so live surfaces (Sensors, Blueprint maps, Pulse launcher HUD)
+ * read tokens rather than hardcoded one-off colours.
+ */
+@Immutable
+data class HudTokens(
+    val glow: Color,
+    val grid: Color,
+    val pulse: Color,
+    val hazard: Color,
+    val ok: Color,
+) {
+    companion object {
+        fun forLook(accent: Palette, backdrop: Backdrop): HudTokens =
+            forLight(accent, backdrop.light, backdrop.fg, isPulseBackdrop = backdrop == Backdrop.Pulse)
+
+        fun forLight(accent: Palette, light: Boolean, fg: Color, isPulseBackdrop: Boolean = false): HudTokens = if (light) {
+            HudTokens(
+                glow = accent.a.copy(alpha = 0.16f),
+                grid = fg.copy(alpha = 0.18f),
+                pulse = accent.a,
+                hazard = Color(0xFFB3261E),
+                ok = Color(0xFF1B6E43),
+            )
+        } else {
+            HudTokens(
+                glow = accent.a.copy(alpha = 0.28f),
+                grid = if (isPulseBackdrop) Color(0xFF1A2D3A) else fg.copy(alpha = 0.14f),
+                pulse = accent.a,
+                hazard = Color(0xFFFF6E6E),
+                ok = Color(0xFF56F0A8),
+            )
+        }
+    }
+}
+
+/**
+ * What everything the launcher and HUD screens draw reads, so that a light look can have dark text and a mono look mono type:
+ * the main and quiet text colours, whether the background is [light], the search panel's colour, the typeface, the rail style,
+ * the icon shape, and HUD tokens ([glow], [grid], [pulse], [hazard], [ok]).
  */
 @Immutable
 data class LookTokens(
-    val fg: Color, val dim: Color, val light: Boolean, val sheet: Color, val face: FontFamily, val rail: RailStyle, val iconShape: Shape,
+    val fg: Color,
+    val dim: Color,
+    val light: Boolean,
+    val sheet: Color,
+    val face: FontFamily,
+    val rail: RailStyle,
+    val iconShape: Shape,
+    val hud: HudTokens = HudTokens.forLook(Accent.Aurora, Backdrop.Aurora),
+    val desaturatedIcons: Boolean = false,
+    val iconRing: Boolean = false,
 ) {
-    companion object { val Default = LookTokens(Color.White, Liquid.dim, false, Color(0xF00A0E14), FontFamily.Default, RailStyle.Liquid, RectangleShape) }
+    val glow: Color get() = hud.glow
+    val grid: Color get() = hud.grid
+    val pulse: Color get() = hud.pulse
+    val hazard: Color get() = hud.hazard
+    val ok: Color get() = hud.ok
+
+    companion object {
+        val Default = LookTokens(
+            fg = Color.White,
+            dim = Liquid.dim,
+            light = false,
+            sheet = Color(0xF00A0E14),
+            face = FontFamily.Default,
+            rail = RailStyle.Liquid,
+            iconShape = RectangleShape,
+            hud = HudTokens.forLook(Accent.Aurora, Backdrop.Aurora),
+            desaturatedIcons = false,
+            iconRing = false,
+        )
+        val Pulse = LookTokens(
+            fg = Backdrop.Pulse.fg,
+            dim = Backdrop.Pulse.dim,
+            light = false,
+            sheet = Backdrop.Pulse.sheet,
+            face = Face.Clean.family,
+            rail = RailStyle.Slim,
+            iconShape = IconShape.Ringed.shape,
+            hud = HudTokens.forLook(Accent.Ice, Backdrop.Pulse),
+            desaturatedIcons = true,
+            iconRing = true,
+        )
+    }
 }
 
 /**
  * The same look as drawn on the dark panel search slides up in: a light look has dark text, which would vanish on that panel, so its text
  * becomes the paper colour (a dark look is already right).
  */
-fun LookTokens.onSheet(): LookTokens = if (light) copy(fg = Color(0xFFF7F2E8), dim = Color(0xFFB9B1A0), light = false) else this
+fun LookTokens.onSheet(): LookTokens = if (light) copy(
+    fg = Color(0xFFF7F2E8),
+    dim = Color(0xFFB9B1A0),
+    light = false,
+    hud = HudTokens.forLight(Accent.Amber, light = false, fg = Color(0xFFF7F2E8)),
+) else this
 
-fun LauncherSettings.tokens() = LookTokens(backdrop.fg, backdrop.dim, backdrop.light, backdrop.sheet, face.family, rail, iconShape.shape)
+fun LauncherSettings.tokens() = LookTokens(
+    backdrop.fg, backdrop.dim, backdrop.light, backdrop.sheet, face.family, rail, iconShape.shape,
+    HudTokens.forLook(accent, backdrop), iconShape.desaturated, iconShape.ringed,
+)
 
-internal val LocalLook = staticCompositionLocalOf { LookTokens.Default }
+val LocalLook = staticCompositionLocalOf { LookTokens.Default }
 
 /** A ready-made look: a name, a line about it, and what it sets. Only the look's own parts are compared to tell which one is in use. */
 class LookPreset(val id: String, val name: String, val blurb: String, val apply: (LauncherSettings) -> LauncherSettings)
@@ -81,6 +169,10 @@ object Looks {
         it.parts(Accent.Wallpaper, Backdrop.Wallpaper, Face.Clean, ClockLayout.Digital, FavLayout.List, RailStyle.Liquid, IconShape.Squircle).copy(drawerShowIcons = true, favouritesShown = 5)
     }
 
+    val pulse = LookPreset("pulse", "Pulse", "Dark HUD: near-black ambient glow, ice phosphor hairlines, thin seconds-arc clock and a quiet lit rail") {
+        it.parts(Accent.Ice, Backdrop.Pulse, Face.Clean, ClockLayout.Pulse, FavLayout.List, RailStyle.Slim, IconShape.Ringed).copy(drawerShowIcons = true, favouritesShown = 5)
+    }
+
     // Whole other arrangements of the home screen (see [HomeStyle]): the same parts, but the apps held in a different way.
     val pages = LookPreset("pages", "Pages", "Every app on swipeable pages in a grid, with a dock of favourites: the classic phone") {
         it.parts(Accent.Ocean, Backdrop.Midnight, Face.Clean, ClockLayout.Digital, FavLayout.Grid, RailStyle.Hidden, IconShape.Squircle, HomeStyle.Pages).copy(drawerShowIcons = true, favouritesShown = 4)
@@ -98,7 +190,7 @@ object Looks {
         it.parts(Accent.Phosphor, Backdrop.Terminal, Face.Mono, ClockLayout.Terminal, FavLayout.Numbered, RailStyle.Hidden, IconShape.AsIs, HomeStyle.Prompt).copy(drawerShowIcons = false, favouritesShown = 6)
     }
 
-    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pages, hive, dial, metro, prompt)
+    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt)
 
     private fun LauncherSettings.sameLook(o: LauncherSettings) =
         accent == o.accent && backdrop == o.backdrop && face == o.face && clockLayout == o.clockLayout && favLayout == o.favLayout && rail == o.rail && iconShape == o.iconShape && homeStyle == o.homeStyle
