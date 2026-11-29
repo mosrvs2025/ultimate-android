@@ -53,6 +53,16 @@ and shifted (`TranscriptEdit.slice`). The original file and transcript are never
 Checked: `ClipMathTest`, and `RecorderRemuxTest` on the CI emulator (a whole ADTS file, one truncated mid-frame as a crash leaves it, and a clip
 all become playable M4A of the right length).
 
+## 2.41.0: notes, asking, comparing
+
+`speech/ConversationNotes.kt`, shown by `recorder/RecordingNotes.kt` under the transcript. **Nothing is generated**: every note is a line of the
+transcript with its time. Key points and quotes: lines scored by the TF-IDF weight of their distinct words (normalised by length), at most one per
+minute so they cover the conversation. Questions, decisions and actions: wording patterns ("?", "we decided", "I'll", "by Friday", "can you").
+Chapters: a cut where a pause of 2.5 s or more meets a dip below 0.2 in the cosine similarity of the three lines either side, at least 2 minutes
+apart, at most 10. Ask: lines ranked by the IDF of the question's words they (or their neighbours) contain. `TranscriptCompare` reads SRT, WebVTT
+and "[m:ss] Name: text", lines up cues with our lines by time, and flags word similarity (word edit distance) under 70% or a different speaker
+name where we have assigned one. Tested in `ConversationNotesTest`.
+
 ## 2.40.0: around the phone, and sound tools
 
 - **Widget** (`home/QuickActions.kt`): the microphone opens the Recorder with `EXTRA_SOURCE = "start"`, which starts recording (asking for the
@@ -86,8 +96,8 @@ Whisper tiny.en quantised, about 31 MB, 697 segments in 52.4 s on a desktop CPU)
   word timestamps and multilingual come from it.
 - **Automatic speaker detection** with Sherpa-ONNX (segmentation plus embedding models, clustering), with uncertain assignments flagged and
   overlap marked. Still labels only, never identities, and no saved voice profiles.
-- **Conversation notes** with the Local AI: summary, chapters, questions, decisions and actions, each linked to timestamps and shown apart
-  from what was recorded. Comparing an imported transcript against the local one.
+- **Written summaries** by a language model. The Local AI (Cactus Needle, 35 MB) is made for turning requests into app actions, not for writing
+  summaries, so 2.41.0 picks notes out of the transcript instead (below); a summarising model would be an optional download.
 - **Waveform editor** beyond clips: zoom, split, join, rearrange, silence removal, normalisation, spectrogram.
 - **Octopus Mesh**: offering a transcription to a trusted, more powerful device, with approval before a recording leaves the phone, encrypted
   transfer, and progress and recovery when the peer goes away.
