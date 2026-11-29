@@ -46,5 +46,5 @@ class RecorderTool(val manager: RecorderManager) : Tool {
     override fun canRename(item: LibraryItem) = item.uri != null
     override suspend fun rename(id: String, typed: String) = manager.rename(id, typed)
     override suspend fun refresh() = Unit
-    @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) = RecorderScreen(this, onExit, launch.openItemId)
+    @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) = RecorderScreen(this, onExit, launch.openItemId, autoStart = (launch.source == "start" && !launch.consumed).also { if (it) launch.consumed = true })
 }

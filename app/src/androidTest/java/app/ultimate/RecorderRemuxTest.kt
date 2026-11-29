@@ -107,4 +107,14 @@ class RecorderRemuxTest {
         assertTrue(m4aMs(clip) in 2_900..3_100)
         assertTrue("the original is untouched", m4aMs(m4a) in 7_800..8_200)
     }
+
+    @Test fun stretchesAreJoinedInOrderAsOneFile() = runBlocking {
+        val dir = context.cacheDir; val adts = File(dir, "t-join.aac"); val m4a = File(dir, "t-join.m4a"); val out = File(dir, "t-joined.m4a")
+        writeAdts(adts, 10)
+        AacRemux.copy(context, Uri.fromFile(adts), m4a)
+        // Keep 0-2 s and 6-9 s, as taking out a silence between them would.
+        val ms = AacRemux.copyRanges(context, Uri.fromFile(m4a), out, listOf(0L until 2_000L, 6_000L until 9_000L))
+        assertTrue("joined length $ms", ms in 4_850..5_150)
+        assertTrue(m4aMs(out) in 4_850..5_150)
+    }
 }

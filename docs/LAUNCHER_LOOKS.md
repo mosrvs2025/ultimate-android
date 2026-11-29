@@ -267,3 +267,10 @@ Code: `core/HudMotion.kt` (`HudFrameCap`, `CriticallyDamped`, `PulseTempo`, `Hud
 
 Checked: `LauncherLooksTest`, `SettingsInkTest`, `PulseHudTest`, and renders of Pulse home, Sensors HUD, Blueprint map and
 reduced-motion variants (`PulseShotsTest`). Not yet tried on a phone.
+
+## Scan a look with the camera (2.40.0)
+
+`core/QrScanner.kt`: a CameraX preview and `ImageAnalysis` (keep only the latest frame) whose brightness plane goes to `QrLuma.decode` (zxing on
+the Y plane, padded rows repacked). Share a look, Scan with the camera accepts only text that `LookCode.apply` reads, and puts it in the draft so it
+shows in the preview before Apply. The camera permission is asked only when you open the scanner; frames are never stored. Tested by `QrLumaTest`
+on generated frames.

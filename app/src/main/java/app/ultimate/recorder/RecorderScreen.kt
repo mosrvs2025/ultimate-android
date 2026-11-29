@@ -76,7 +76,7 @@ private val RED = Color(0xFFE53935)
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null) {
+fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(openId) }
     open?.let { id -> RecordingView(tool.manager, id) { open = null }; return }
     BackHandler(onBack = onExit)
@@ -90,6 +90,13 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) m.start(quality, mic) else m.error.value = "Recorder needs the microphone. Allow it in Settings to record." }
     val withConsent = app.ultimate.core.rememberNotificationConsent()
     val recording = state as? RecorderManager.State.Recording
+    // Opened to record (from the widget, the orb or a rule): start straight away, asking for the microphone first if needed.
+    androidx.compose.runtime.LaunchedEffect(autoStart) {
+        if (autoStart && state is RecorderManager.State.Idle) {
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) withConsent { m.start(quality, mic) }
+            else ask.launch(Manifest.permission.RECORD_AUDIO)
+        }
+    }
 
     Scaffold(topBar = { TopAppBar(title = { Text("Recorder") }, navigationIcon = { ToolBackButton(onExit) }, actions = { ShellActions() }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {

@@ -248,6 +248,7 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
                             FilterChip(speed == v, { speed = v; player?.let { p -> if (p.isPlaying) runCatching { p.playbackParams = p.playbackParams.setSpeed(v) } } }, { Text(if (v == 1f) "1×" else "$v×") })
                         }
                     }
+                    SoundTools(m, rec, position)
                     if (rec.bookmarks.isNotEmpty()) {
                         Text("Bookmarks", style = MaterialTheme.typography.titleSmall)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

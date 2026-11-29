@@ -248,7 +248,14 @@ class RecorderManager(private val context: Context) {
         if (rescued > 0) notice.value = if (rescued == 1) "A recording that was interrupted has been recovered up to the moment it stopped." else "$rescued interrupted recordings have been recovered."
     }
 
-    init { scope.launch { runCatching { recoverInterrupted() } } }
+    init {
+        scope.launch { runCatching { recoverInterrupted() } }
+        // The home screen widget's microphone button starts recording, or stops it while one is running.
+        scope.launch {
+            var was = false
+            state.collect { s -> val now = s is State.Recording; if (now != was) { was = now; runCatching { app.ultimate.home.QuickActionsWidget.setRecording(context, now) } } }
+        }
+    }
 
     fun togglePause() {
         val s = _state.value as? State.Recording ?: return
@@ -318,6 +325,46 @@ class RecorderManager(private val context: Context) {
             val ult = context.applicationContext as? app.ultimate.UltimateApp
             ult?.transcripts?.doc(parent.uri)?.let { d -> app.ultimate.speech.TranscriptEdit.slice(d, from, to, rec.uri).takeIf { it.lines.isNotEmpty() }?.let { ult.transcripts.save(it) } }
             rec
+        } finally { out.delete() }
+    }
+
+    /**
+     * Makes a copy of [parent] with its long silences (1.5 s or more) shortened to a short pause, copied frame for frame so nothing is
+     * lost in quality; the original stays as it was. Bookmarks and the transcript move with the sound. Works through long recordings a
+     * few minutes at a time. Returns the new recording and how much shorter it is.
+     */
+    suspend fun removeSilences(parent: Recording, onProgress: (Float) -> Unit = {}): Result<Pair<Recording, Long>> = runCatching {
+        val uri = android.net.Uri.parse(parent.uri)
+        val source = withContext(Dispatchers.IO) { app.ultimate.audio.engine.AudioProbe.probe(context, uri).audio } ?: error("This recording has no sound")
+        val converter = app.ultimate.audio.engine.AudioConverter(context)
+        val levels = ArrayList<Float>()
+        var cursor = 0L
+        val total = source.durationMs.coerceAtLeast(1)
+        while (cursor < total) {
+            val end = minOf(cursor + app.ultimate.speech.TranscribePlan.WINDOW_MS, total)
+            val base = cursor
+            val pcm = converter.speechPcm(uri, source, base, end, maxMs = end - base + 1_000) { onProgress(((base + (end - base) * it) / total * 0.8f).toFloat()) }
+            app.ultimate.speech.Chunker.levels(pcm).forEach { levels += it }
+            cursor = end
+        }
+        val keep = SilencePlan.keep(levels.toFloatArray())
+        val shorter = total - SilencePlan.length(keep)
+        if (keep.isEmpty()) error("This recording is all silence")
+        if (shorter < 1_000) error("There are no long silences to take out")
+        val out = File(context.cacheDir, "nosilence-${UUID.randomUUID()}.m4a")
+        try {
+            onProgress(0.85f)
+            val ms = AacRemux.copyRanges(context, uri, out, keep)
+            if (ms <= 0) error("There was no sound to copy")
+            val peaks = RecorderMath.downsample(keep.flatMap { r -> (r.first / 100 until (r.last + 1) / 100).map { i -> RecorderMath.level((levels.getOrElse(i.toInt()) { 0f } * 1.4f).toInt()) } }, 400)
+            val rec = publishFile(out, "${parent.name} (silences removed)", System.currentTimeMillis(), ms, peaks, parent.bookmarks.mapNotNull { SilencePlan.map(it, keep) }, parent.preset)
+            val ult = context.applicationContext as? app.ultimate.UltimateApp
+            ult?.transcripts?.doc(parent.uri)?.let { d ->
+                val lines = d.lines.mapNotNull { l -> SilencePlan.mapSpan(l.startMs, l.endMs, keep)?.let { (a, b) -> l.copy(startMs = a, endMs = b) } }
+                if (lines.isNotEmpty()) ult.transcripts.save(d.copy(uri = rec.uri, lines = lines, durationMs = ms, coveredMs = if (d.complete) ms else lines.last().endMs))
+            }
+            onProgress(1f)
+            rec to shorter
         } finally { out.delete() }
     }
 

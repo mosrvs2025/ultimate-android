@@ -174,6 +174,16 @@ class RuleEngine(private val context: Context) {
                 context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Rule", text)); "Copied"
             }
             ActionType.Speak -> { speak(text); "Said it" }
+            ActionType.Record -> {
+                val rec = (context.applicationContext as? UltimateApp)?.takeIf { BuildConfig.HAS_RECORDER }?.recorder ?: error("this edition has no Recorder")
+                val recording = rec.state.value is app.ultimate.recorder.RecorderManager.State.Recording
+                when (a.value) {
+                    // Starting always opens the Recorder (or asks with a notification), so a rule can never record without you seeing it.
+                    1 -> if (recording) "Already recording" else open(app.ultimate.home.QuickActions.open(context, "recorder", "start"), "Start recording", "the Recorder")
+                    0 -> if (recording) { rec.stop(); "Stopped and saved the recording" } else "Nothing was recording"
+                    else -> if (recording) { rec.bookmark(); "Bookmarked the recording" } else "Nothing was recording"
+                }
+            }
         }
     }
 
