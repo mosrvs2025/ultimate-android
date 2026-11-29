@@ -125,7 +125,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     // Pinned tools come first; the rest from the shared local memory (recency, time of day, running jobs) that the orb uses too.
     val pins by HomePins.ids(app).collectAsState()
     val revision by app.insights.revision.collectAsStateWithLifecycle()
-    // With habit learning on (About and settings), the one tool the model is sure you want now goes first; otherwise nothing changes.
+    // With habit learning on (Settings, App and AI), the one tool the model is sure you want now goes first; otherwise nothing changes.
     val learning by app.habits.enabled.collectAsStateWithLifecycle()
     var turnedDown by remember { mutableStateOf(0) }
     val suggestion = remember(revision, learning, turnedDown) { if (learning) app.habits.suggest(app.tools.map { it.id }.filter { it != "orb" }) else null }

@@ -26,7 +26,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        repo = LauncherRepo(this)
+        repo = LauncherRepo.shared(this)
         // Home has nowhere to go back to, so Back on the bare home screen does nothing instead of leaving it. This is added before the screen
         // is composed, so every Back handler the screen adds later (closing search, a settings page, the edit panel) is asked first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
@@ -56,4 +56,14 @@ class HomeActivity : ComponentActivity() {
 
     /** Apps may have been installed or removed while away. */
     override fun onResume() { super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() } }
+
+    companion object {
+        /**
+         * Whether this edition has the home screen at all. The single-tool editions (Squeeze, Audio, Studio, ...) don't declare this
+         * activity, so their Settings leaves the home screen's pages out. A component that has been switched off counts as absent too.
+         */
+        fun inThisEdition(context: android.content.Context): Boolean = runCatching {
+            context.packageManager.resolveActivity(Intent().setClassName(context.packageName, HomeActivity::class.java.name), 0) != null
+        }.getOrDefault(false)
+    }
 }

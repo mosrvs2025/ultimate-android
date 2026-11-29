@@ -31,6 +31,15 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BugReport
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.ui.platform.testTag
+import app.ultimate.home.appSectionItems
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.ultimate.core.LiquidInput
@@ -76,39 +85,47 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
 /**
- * The launcher's settings, opened from the gear in the top right or from the edit-home panel. A short list of pages, like a phone's own
- * settings (themes, wallpaper, home screen, favourites, app list, gestures, search), with a box on top to find one by typing and a shortcut
- * to the phone's settings. Each choice takes effect at once and is kept on the phone. Which page is open ([page], null for the list) is owned by the
- * caller, which also handles the system Back button (page to list, list to home), so there is exactly one Back handler for all of settings.
+ * The one Settings screen. It is opened from the launcher (the gear in the top right of the home screen, or the edit-home panel) and from
+ * inside Ultimate (the settings button on Home, the info button of a single-tool edition; see [app.ultimate.home.AboutScreen]), and both
+ * draw this same composable. A short list of pages, like a phone's own settings: the home screen's (themes, wallpaper, home screen,
+ * favourites, app list, gestures, search) and the app's (about, what's new, permissions and setup, updates, app and AI, crashes and
+ * reports, open-source notices), with a box on top to find one by typing and a shortcut to the phone's settings. [launcher] false (an
+ * edition without the launcher) leaves the home screen's pages out. Which page is open ([page], null for the list) is owned by the caller,
+ * which also handles the system Back button (page to list, list to wherever settings was opened from), so there is exactly one Back handler
+ * for all of settings. [canPeek] false hides Peek where there is no real home screen behind settings to peek at (opened from inside the app).
  */
 @Composable
 internal fun LauncherSettingsSheet(
     repo: LauncherRepo, allApps: List<HomeApp>, s: LauncherSettings, page: SettingsPage?, onPage: (SettingsPage?) -> Unit, onClose: () -> Unit,
     draft: LauncherSettings? = null, onDraft: (LauncherSettings?) -> Unit = {}, onPeek: () -> Unit = {},
+    launcher: Boolean = true, canPeek: Boolean = true,
 ) {
-    // Every page edits one draft, held by the home screen so it survives moving between pages and peeking: choices change a picture first
+    // Every page edits one draft, held by the caller so it survives moving between pages and peeking: choices change a picture first
     // and the real home screen only when you tap Apply. Living-look rules and saved looks are the exceptions (they act at once).
     val shown = draft?.let { LookStudio.commit(it, s) } ?: s
     val edit: ((LauncherSettings) -> LauncherSettings) -> Unit = { f -> onDraft(f(shown)) }
     val pending = LookStudio.pending(draft, s)
     val lightTick = rememberLightTick()
     val apply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
+    val peek: (() -> Unit)? = if (canPeek) onPeek else null
+    val ultimate = androidx.compose.ui.platform.LocalContext.current.applicationContext as? app.ultimate.UltimateApp
+    val pages = remember(launcher) { SettingsPage.available(launcher, app.ultimate.BuildConfig.HAS_FILES) }
     // What the live preview of the home screen is drawn from: your own apps, favourites and cards, and the same suggestions the home shows.
     val favs by repo.favourites.collectAsState()
     val cardData by repo.cards.collectAsState()
     var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
-    androidx.compose.runtime.LaunchedEffect(allApps.size) { nowItems = runCatching { repo.now() }.getOrDefault(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(allApps.size, launcher) { if (launcher) nowItems = runCatching { repo.now() }.getOrDefault(emptyList()) }
     val live = LivePreview(repo, allApps, favs, cardData, nowItems)
-    Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding().testTag(SettingsTags.ROOT)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to launcher settings" else "Close settings", tint = Color.White) }
-            Text(page?.title ?: "Launcher settings", color = Color.White, fontSize = 20.sp)
+            IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to settings" else "Close settings", tint = Color.White) }
+            Text(page?.title ?: "Settings", color = Color.White, fontSize = 20.sp, modifier = Modifier.testTag(SettingsTags.TITLE))
         }
         val current = page
-        if (current != null) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = onPeek, edit = edit)
-        else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = onPeek)
-        if (current == null) SettingsHub(repo, shown, pending, live) { onPage(it) }
-        else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
+        if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
+        else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
+        if (current == null) SettingsHub(repo, shown, pending, live, pages, launcher) { onPage(it) }
+        else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
                 SettingsPage.Wallpaper -> wallpaperItems(repo, shown, edit)
@@ -117,10 +134,20 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(shown, edit)
                 SettingsPage.Search -> searchItems(shown, edit)
+                SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Crashes, SettingsPage.Licences ->
+                    if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB)
             }
-            item { Text("These settings are kept on this phone.", color = Liquid.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
+            if (current.launcherOnly) item { Text("These settings are kept on this phone.", color = Liquid.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
         }
     }
+}
+
+/** Test tags on the one Settings screen, so tests can tell it apart from whatever it was opened over. */
+object SettingsTags {
+    const val ROOT = "settings.root"
+    const val TITLE = "settings.title"
+    const val PAGE = "settings.page"
+    const val SEARCH = "settings.search"
 }
 
 private fun pageIcon(p: SettingsPage) = when (p) {
@@ -131,21 +158,40 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Drawer -> Icons.Rounded.Apps
     SettingsPage.Gestures -> Icons.Rounded.Gesture
     SettingsPage.Search -> Icons.Rounded.Search
+    SettingsPage.About -> Icons.Rounded.Info
+    SettingsPage.WhatsNew -> Icons.Rounded.NewReleases
+    SettingsPage.Setup -> Icons.Rounded.VerifiedUser
+    SettingsPage.Updates -> Icons.Rounded.SystemUpdate
+    SettingsPage.App -> Icons.Rounded.AutoAwesome
+    SettingsPage.Crashes -> Icons.Rounded.BugReport
+    SettingsPage.Licences -> Icons.Rounded.Description
 }
 
-/** The first screen: find a setting by typing, open the phone's own settings, or pick a page. */
+/**
+ * The first screen: find a setting by typing, open the phone's own settings, or pick a page. With the launcher, the look you wear comes
+ * first and the home screen's pages, then the app's pages under the edition's name; without it, only the app's pages.
+ */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: LauncherRepo, s: LauncherSettings, pending: Boolean, live: LivePreview, open: (SettingsPage) -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: LauncherRepo, s: LauncherSettings, pending: Boolean, live: LivePreview, pages: List<SettingsPage>, launcher: Boolean, open: (SettingsPage) -> Unit) {
     var q by remember { mutableStateOf("") }
-    val found = remember(q) { SettingsPage.matching(q) }
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { LiquidInput(q, { q = it }, "Search launcher settings", { found.firstOrNull()?.let(open) }, Modifier.fillMaxWidth(), sendLabel = "Open") }
+    val found = remember(q, pages) { SettingsPage.matching(q, pages) }
+    val edition = remember { app.ultimate.home.AboutInfo.editionName(app.ultimate.BuildConfig.FLAVOR) }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { LiquidInput(q, { q = it }, "Search settings", { found.firstOrNull()?.let(open) }, Modifier.fillMaxWidth().testTag(SettingsTags.SEARCH), sendLabel = "Open") }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 28.dp)) {
-        if (q.isBlank()) item { LookHero(s, pending, live) { open(SettingsPage.Colours) } }
+        if (q.isBlank() && launcher) item { LookHero(s, pending, live) { open(SettingsPage.Colours) } }
         if (q.isBlank()) item { HubRow(Icons.Rounded.Settings, "System settings", "Tap to open your device settings", s.ink) { repo.openSystemSettings() } }
-        items(found, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
+        val (home, appPages) = found.partition { it.launcherOnly }
+        if (home.isNotEmpty() && q.isBlank()) item { HubLabel("Home screen") }
+        items(home, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
+        if (appPages.isNotEmpty() && q.isBlank()) item { HubLabel(edition) }
+        items(appPages, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
         if (found.isEmpty()) item { Text("Nothing matches \"$q\".", color = Liquid.dim, fontSize = 14.sp, modifier = Modifier.padding(20.dp)) }
     }
 }
+
+/** A quiet heading between groups of pages on the list. */
+@Composable
+private fun HubLabel(text: String) = Text(text.uppercase(), color = Liquid.dim, fontSize = 11.sp, letterSpacing = 1.5.sp, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 2.dp))
 
 @Composable
 private fun HubRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, tint: Color, onClick: () -> Unit) {
@@ -157,6 +203,16 @@ private fun HubRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title:
         }
     }
 }
+
+/** Leaving settings with choices still waiting asks what to do with them instead of losing them. The same question wherever settings was opened from. */
+@Composable
+internal fun PendingCloseDialog(onApply: () -> Unit, onDiscard: () -> Unit, onDismiss: () -> Unit) = androidx.compose.material3.AlertDialog(
+    onDismissRequest = onDismiss,
+    title = { Text("Apply your changes?") },
+    text = { Text("You have choices in settings that your home screen doesn't have yet.") },
+    confirmButton = { androidx.compose.material3.TextButton(onApply) { Text("Apply") } },
+    dismissButton = { androidx.compose.material3.TextButton(onDiscard) { Text("Discard") } },
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 private fun androidx.compose.foundation.lazy.LazyListScope.colourItems(repo: LauncherRepo, base: LauncherSettings, s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
@@ -528,7 +584,7 @@ private fun GesturePicker(title: String, value: GestureAction, accent: Color, on
 }
 
 @Composable
-private fun Toggle(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) {
+internal fun Toggle(title: String, sub: String?, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, color = Color.White, fontSize = 15.sp)
@@ -539,7 +595,7 @@ private fun Toggle(title: String, sub: String?, on: Boolean, onChange: (Boolean)
 }
 
 @Composable
-private fun Chip(text: String, on: Boolean, accent: Color, onClick: () -> Unit) {
+internal fun Chip(text: String, on: Boolean, accent: Color, onClick: () -> Unit) {
     Text(text, color = if (on) Color(0xFF0A0E14) else Color.White, fontSize = 14.sp,
         modifier = Modifier.clip(RoundedCornerShape(50)).background(if (on) accent else Color(0x22FFFFFF)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp))
 }
@@ -748,7 +804,7 @@ private fun MiniStyle(s: LauncherSettings) {
  * and, for looks, Shuffle. The real home screen changes only on Apply.
  */
 @Composable
-internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: LauncherSettings, live: LivePreview, onApply: () -> Unit, onUndo: () -> Unit, onShuffle: () -> Unit, onPeek: () -> Unit, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: LauncherSettings, live: LivePreview, onApply: () -> Unit, onUndo: () -> Unit, onShuffle: () -> Unit, onPeek: (() -> Unit)?, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     val pending = LookStudio.pending(shown, base)
     val accent = shown.ink
     val looks = page == SettingsPage.Colours || page == SettingsPage.Wallpaper
@@ -762,7 +818,7 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
             SettingsPage.Gestures -> GesturePad(shown, 1.3f)
             // Your real home screen, with your apps, drawn small and changing as you tap; tapping it is a Peek at the full size.
             else -> Box(Modifier.border(if (pending) BorderStroke(3.dp, accent) else BorderStroke(1.dp, Color(0x33FFFFFF)), RoundedCornerShape(18.dp)).padding(if (pending) 0.dp else 0.dp)) {
-                HomePreview(live.repo, live.apps, live.favs, shown, live.cards, live.now, previewH / 760f, description = "Preview of your home screen. Tap to see it full size", onClick = onPeek)
+                HomePreview(live.repo, live.apps, live.favs, shown, live.cards, live.now, previewH / 760f, description = if (onPeek != null) "Preview of your home screen. Tap to see it full size" else "Preview of your home screen", onClick = onPeek)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -773,12 +829,12 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
                 page == SettingsPage.Drawer || page == SettingsPage.Search -> "This is how it works now. Tap anything below to try it here first."
                 else -> "This is your home screen right now. Tap anything below to try it here first."
             }, color = if (pending) accent else Liquid.dim, fontSize = 13.sp)
-            if (onHome) Text("Tap the picture to see it full size.", color = Liquid.dim, fontSize = 12.sp)
+            if (onHome && onPeek != null) Text("Tap the picture to see it full size.", color = Liquid.dim, fontSize = 12.sp)
             Text(if (pending) "Apply" else "Applied \u2713", color = if (pending) Color(0xFF0A0E14) else Liquid.dim, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(if (pending) accent else Color(0x14FFFFFF)).clickable(enabled = pending, onClick = onApply).padding(horizontal = 16.dp, vertical = 11.dp))
             @OptIn(ExperimentalLayoutApi::class)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onHome) Chip("Peek", false, accent, onPeek)
+                if (onHome && onPeek != null) Chip("Peek", false, accent, onPeek)
                 if (looks) Chip("Shuffle", false, accent, onShuffle)
                 if (pending) Chip("Undo", false, accent, onUndo)
             }
@@ -791,11 +847,11 @@ internal class LivePreview(val repo: LauncherRepo, val apps: List<HomeApp>, val 
 
 /** On the settings list, when choices are waiting: apply them, undo them, or peek at the real home screen with them. */
 @Composable
-private fun PendingBar(accent: Color, onApply: () -> Unit, onUndo: () -> Unit, onPeek: () -> Unit) {
+private fun PendingBar(accent: Color, onApply: () -> Unit, onUndo: () -> Unit, onPeek: (() -> Unit)?) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(18.dp)).background(accent.copy(alpha = 0.14f)).padding(horizontal = 14.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Changes waiting. Your home screen hasn't changed yet.", color = Color.White, fontSize = 13.sp)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Chip("Peek", false, accent, onPeek)
+            if (onPeek != null) Chip("Peek", false, accent, onPeek)
             Chip("Undo", false, accent, onUndo)
             Text("Apply", color = Color(0xFF0A0E14), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(RoundedCornerShape(50)).background(accent).clickable(onClick = onApply).padding(horizontal = 18.dp, vertical = 8.dp))
         }
