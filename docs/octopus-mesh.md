@@ -111,3 +111,17 @@ Run on the two phones (Z Fold + Z Flip): first the join alert and Record motion,
 * **Wire format `om2`**: `om2|b64(nonce)|b64(AES-256-GCM(TYPE|from|seq|sentAt|payload))`. Everything, including device ids and frame types, is inside the ciphertext; the GCM tag authenticates it; a random 96-bit nonce per frame. The sealing key is derived from the pairing key separately from the fingerprint and Bluetooth identifiers. `om1` frames are refused. PBKDF2 rounds raised from 20,000 to 120,000. Tests: nothing readable on the wire, two sealings differ, any changed character is refused, stale and replayed frames refused, wrong code refused.
 * **Still true**: no forward secrecy; a short code can be guessed offline from one captured frame (the screen now warns when a code is weaker than about 40 bits). A per-pairing key exchange (SPAKE2 or similar) is the next step.
 * **Signals**: joins, returns, losses and Bluetooth nearness crossings are published on the senses bus (`mesh:device_joined`, `device_back`, `device_lost`, `device_near`, `device_away`) and are pickable triggers in Rules.
+
+## 12. From anywhere, and control (2.42.0)
+
+`mesh/Reach.kt`: each device advertises its reachable IPv4 addresses in its profile (`DeviceProfile.addrs`, payload "addrs"): Tailscale
+(100.64.0.0/10 on a tunnel interface) first, then other VPNs, then Wi-Fi; carrier NAT and public mobile addresses are left out because nothing can
+reach them. `MeshManager.remember` stores every peer's addresses (`MeshStore.addressBook`); every 20 s the addresses of known devices that are not
+alive (and any typed by hand, `typedAddresses`) are seeded, private-network ones first. The node already listens on 0.0.0.0, so over Tailscale or a
+VPN the devices connect directly; frames stay sealed with the pairing key. Nothing goes through a server of Ultimate's. Without such a network,
+devices on different networks still cannot reach each other (no relay): the Mesh screen says so and offers Tailscale.
+
+Control: `Cmd.TORCH` and `Cmd.SAY` (text up to 300 characters, spoken with the phone's TTS), only on a device that lends itself; each shows a
+notification there. Existing: find (ping), record motion, distance, camera frames, live video and sound, sending apps, text and files.
+
+Checked: `ReachTest`. Not yet tried on phones across two networks.

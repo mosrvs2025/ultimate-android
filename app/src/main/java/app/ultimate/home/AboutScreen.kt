@@ -148,6 +148,7 @@ internal fun AboutContent(app: UltimateApp, onClose: () -> Unit) {
             }
             app.localAi?.let { ai -> item { LocalAiCard(ai) } }
             item { HabitsCard(app.habits) }
+            if (app.tools.size > 1) item { BottomBarCard(app) }
             item { Section("What's new") }
             items(Changelog.recent(BuildConfig.VERSION_NAME)) { e ->
                 Column(Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
@@ -284,5 +285,28 @@ private fun LocalAiCard(ai: LocalAi) {
             }
         }
         if (!ai.canDownload) Text("This edition never goes online. Get needle3.cact from huggingface.co/Cactus-Compute/needle3 on a computer and copy it to the phone.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** Which two tools sit on the bottom bar beside Home. Library and Activity open from Home and from every tool's top bar. */
+@Composable
+private fun BottomBarCard(app: app.ultimate.UltimateApp) {
+    val tabs by app.bottomTabs.tabs.collectAsStateWithLifecycle()
+    Column(verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)) {
+        Section("Bottom bar")
+        Text("Home, then two tools of your choice. Library and Activity are always one tap away: \"See all\" on Home, and the two icons at the top of every tool.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        tabs.forEachIndexed { slot, id ->
+            var open by remember { mutableStateOf(false) }
+            androidx.compose.foundation.layout.Box {
+                androidx.compose.material3.OutlinedButton({ open = true }, Modifier.fillMaxWidth()) {
+                    Text("Place ${slot + 2}: " + (app.tools.firstOrNull { it.id == id }?.let { tabLabel(it) } ?: id), Modifier.weight(1f))
+                }
+                androidx.compose.material3.DropdownMenu(open, { open = false }) {
+                    app.tools.sortedBy { it.title }.forEach { t ->
+                        androidx.compose.material3.DropdownMenuItem({ Text(t.title) }, { app.bottomTabs.choose(slot, t.id); open = false })
+                    }
+                }
+            }
+        }
     }
 }

@@ -1,5 +1,7 @@
 package app.ultimate.mesh
 
+import app.ultimate.R
+
 import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
@@ -53,6 +55,20 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
         }
         if (!lends()) throw IllegalStateException("this phone is not lending its sensors: turn on \"Lend this phone\" in Octopus Mesh there")
         return when (cmd) {
+            Cmd.TORCH -> {
+                val cm = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+                val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw IllegalStateException("this device has no flashlight")
+                cm.setTorchMode(id, args["on"] == "1")
+                notifyRemote("${from.name} turned the flashlight ${if (args["on"] == "1") "on" else "off"}")
+                mapOf("ok" to "1")
+            }
+            Cmd.SAY -> {
+                val text = args["text"].orEmpty().trim().take(Cmd.SAY_MAX)
+                if (text.isEmpty()) throw IllegalStateException("nothing to say")
+                speak(text)
+                notifyRemote("${from.name} said: $text")
+                mapOf("ok" to "1")
+            }
             Cmd.REC_START -> {
                 if (recorder.running) throw IllegalStateException("this phone is already recording")
                 recorder.start(args["rate"]?.toIntOrNull() ?: 50)?.let { throw IllegalStateException(it) }
@@ -150,5 +166,22 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                 PeerRange.Detection(p.getValue("otherPos").toDouble(), p.getValue("otherStr").toDouble(), p.getValue("otherNoise").toDouble()),
             )
         }.getOrNull()
+    }
+
+    private var tts: android.speech.tts.TextToSpeech? = null
+
+    /** Speaks [text] with the phone's own voice; the engine starts on first use and stays for the next message. */
+    private fun speak(text: String) {
+        val t = tts
+        if (t != null) { t.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "mesh-say"); return }
+        tts = android.speech.tts.TextToSpeech(app) { status -> if (status == android.speech.tts.TextToSpeech.SUCCESS) tts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "mesh-say") }
+    }
+
+    /** Every action another device takes here is shown on this one too, so nothing is done to a phone without its owner seeing. */
+    private fun notifyRemote(text: String) = runCatching {
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("mesh-remote", "Your devices", android.app.NotificationManager.IMPORTANCE_LOW))
+        nm.notify((System.currentTimeMillis() % 10_000).toInt() + 52_000, androidx.core.app.NotificationCompat.Builder(app, "mesh-remote").setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("Octopus Mesh").setContentText(text).setAutoCancel(true).build())
     }
 }

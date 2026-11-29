@@ -69,7 +69,9 @@
     <uses-permission android:name="android.permission.health.READ_RESPIRATORY_RATE" />
     <uses-permission android:name="android.permission.health.READ_WEIGHT" />
     <uses-permission android:name="android.permission.health.READ_BODY_FAT" />
-    <queries><package android:name="com.google.android.apps.healthdata" /></queries>
+    <queries>
+        <!-- Octopus Mesh offers to open Tailscale, the private network that lets your devices reach each other from anywhere. -->
+        <package android:name="com.tailscale.ipn" /><package android:name="com.google.android.apps.healthdata" /></queries>
     <!-- The terminal's vibrate command. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- The floating orb draws over other apps once the user allows it. -->

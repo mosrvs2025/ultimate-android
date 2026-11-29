@@ -44,6 +44,15 @@ class MeshStore(context: Context) {
         get() = prefs.getString("house", "") ?: ""
         set(v) { prefs.edit().putString("house", v).apply() }
 
+    /** Every known device's addresses (see [Reach]), so it can be found again from anywhere, and addresses typed by hand. */
+    var addressBook: String
+        get() = prefs.getString("addressBook", "") ?: ""
+        set(v) { prefs.edit().putString("addressBook", v).apply() }
+
+    var typedAddresses: String
+        get() = prefs.getString("typed", "") ?: ""
+        set(v) { prefs.edit().putString("typed", v).apply() }
+
     var roster: String
         get() = prefs.getString("roster", "") ?: ""
         set(v) { prefs.edit().putString("roster", v).apply() }
@@ -63,7 +72,7 @@ class MeshStore(context: Context) {
     }.getOrNull()
 
     /** Removes the code and the list of known devices. */
-    fun forgetAll() { prefs.edit().remove("code").remove("roster").putBoolean("wasOn", false).apply() }
+    fun forgetAll() { prefs.edit().remove("code").remove("roster").remove("addressBook").remove("typed").putBoolean("wasOn", false).apply() }
 
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
