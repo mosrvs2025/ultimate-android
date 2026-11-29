@@ -1,0 +1,61 @@
+# Recorder and transcripts
+
+Code: `recorder/RecorderManager.kt` (capture, presets, microphones, bookmarks, live warnings, tags, favourites, search),
+`recorder/RecorderScreen.kt` (record and the searchable list), `recorder/RecordingView.kt` (one recording: playback, waveform,
+bookmarks, tags, transcript), `speech/Transcriber.kt` (on-device recognition), `speech/TranscriptDoc.kt` (lines, windowing plan,
+corrections, exports), `speech/TranscriptStore.kt` (storage).
+
+## 2.38.0: what is in
+
+**Long transcription.** `AudioConverter.speechPcm` used to decode at most 20 minutes, so longer files were silently cut. `Transcriber.transcribeLines`
+now decodes `TranscribePlan.WINDOW_MS` (5 minutes, about 10 MB of 16 kHz samples) at a time, plus `OVERLAP_MS` (20 s) so the last sentence can
+end at a quiet moment. `TranscribePlan.keep` keeps the chunks that start inside the window, and the next window starts where the last kept one
+ended: nothing is recognised twice, nothing skipped, and memory does not grow with the length of the file. Lines arrive through `onLine` as they
+are recognised; the recording page saves every 15 lines, and on Stop it saves what was done with `complete = false` and `coveredMs`. Cancelling
+stops between pieces. The Library's Transcribe, Studio's captions and routines use the same path.
+
+**Transcript documents.** `TranscriptDoc` holds `Line`s (start, end, text, speaker index, confidence, edited) and speaker names. Speakers are
+labels the owner gives; nothing infers who is speaking, and no voice profile is built or kept. Confidence is the recogniser's own
+`CONFIDENCE_SCORES` when it gives one, otherwise unknown (never made up); below 0.5 a line is flagged "unsure". Each document is one JSON file
+in `files/transcript-docs/` (name: SHA-256 of the uri), written atomically; the plain text also goes into `transcripts.json` so Library search
+keeps working. Deleting a recording deletes its transcript.
+
+**Corrections** (`TranscriptEdit`): set text (marked edited), set or cycle speaker, add and rename speakers, split at the cursor (time divided in
+proportion to the text, because the recogniser gives no word times), join with the next line, speaking time per speaker, line at a playback time
+(binary search), search.
+
+**Exports** (`TranscriptExport`): TXT, Markdown (states the engine and an incomplete transcript), JSON (escaped by hand; read back by
+`TranscriptCodec`), SRT, WebVTT (speaker as `<v Name>`), CSV (RFC 4180 quoting). Shared through the app's FileProvider from
+`cache/transcripts/`, only when the owner chooses.
+
+**Recording.** Presets map to real Android audio sources: Voice and Interview `MIC`, Meeting `VOICE_COMMUNICATION` (the phone's noise
+suppression and level control, where it applies them), Music `UNPROCESSED` when `PROPERTY_SUPPORT_AUDIO_SOURCE_UNPROCESSED` says the phone has it,
+else `MIC`. Microphones come from `AudioManager.getDevices(GET_DEVICES_INPUTS)` and are chosen with `setPreferredDevice`; a Bluetooth headset only
+records while Android routes its microphone (call quality). Live warnings: an amplitude at or over 32,000 is distortion ("Too loud", shown for
+1.5 s, counted); 12 s below about -50 dB is "Very quiet". Bookmarks during recording and playback, merged within 1 s. Favourites, up to 12 tags,
+and search over names, tags and transcript text. The recording is a foreground service with a notification the whole time; it never starts by itself.
+
+## Checked
+
+Unit tests: `TranscriptDocTest` (a synthetic three-hour talk is covered whole, nothing heard twice or skipped, 30 to 45 windows; speech after
+20 minutes kept; a short file is one window; silence gives nothing; the window always moves on; corrections, splits, joins, speaking time,
+line lookup, search, SRT/VTT times, CSV/JSON escaping, Markdown notes), `TranscriptCodecTest` (round trip, damaged files), `RecorderMathTest`
+(warnings, bookmarks, tags, search, presets). A rendering of the recording page with made-up data (`RecorderShotsTest`, synthetic only).
+
+**Not measured on a phone in this version.** No physical-device or emulator test of real transcription speed, accuracy, the Bluetooth or USB
+microphones, or the Meeting and Music presets was run for 2.38.0. The desktop Whisper benchmark mentioned in planning (a 30 min 20 s recording,
+Whisper tiny.en quantised, about 31 MB, 697 segments in 52.4 s on a desktop CPU) was measured elsewhere and is not a claim about this app.
+
+## Next (not in 2.38.0)
+
+- **Whisper.cpp models** (optional, imported or downloaded in Ultimate+): needs the native build in `app/src/main/cpp` and a model manager;
+  word timestamps and multilingual come from it.
+- **Automatic speaker detection** with Sherpa-ONNX (segmentation plus embedding models, clustering), with uncertain assignments flagged and
+  overlap marked. Still labels only, never identities, and no saved voice profiles.
+- **Conversation notes** with the Local AI: summary, chapters, questions, decisions and actions, each linked to timestamps and shown apart
+  from what was recorded. Comparing an imported transcript against the local one.
+- **Waveform editor**: zoom, non-destructive trim, split, join, rearrange, silence removal, normalisation, spectrogram, exporting clips.
+- **Crash recovery** for recordings (MPEG-4 needs its index written at the end; a streamable format or periodic segments would survive a crash).
+- **Octopus Mesh**: offering a transcription to a trusted, more powerful device, with approval before a recording leaves the phone, encrypted
+  transfer, and progress and recovery when the peer goes away.
+- Watch, Orb, Rules and Activity hooks for recording.

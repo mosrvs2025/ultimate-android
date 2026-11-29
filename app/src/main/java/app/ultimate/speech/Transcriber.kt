@@ -14,6 +14,7 @@ import app.ultimate.audio.engine.AudioConverter
 import app.ultimate.audio.engine.AudioProbe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.util.Locale
 import kotlin.coroutines.resume
@@ -36,37 +37,70 @@ class Transcriber(private val context: Context) {
     @androidx.annotation.ChecksSdkIntAtLeast(api = 31)
     private fun onDevice() = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
 
-    suspend fun transcribe(uri: Uri, startMs: Long = 0, endMs: Long = -1, onProgress: (Float) -> Unit = {}): List<Segment> {
+    suspend fun transcribe(uri: Uri, startMs: Long = 0, endMs: Long = -1, onProgress: (Float) -> Unit = {}): List<Segment> =
+        transcribeLines(uri, startMs, endMs, onProgress = onProgress).map { Segment(it.startMs, it.endMs, it.text) }
+
+    /**
+     * The whole of [startMs]..[endMs] (the whole file by default) as timed lines, however long it is. The file is decoded a bounded
+     * window at a time ([TranscribePlan]), each window split at its quiet moments, so memory stays flat and nothing is cut off at the
+     * end. [onLine] hears each line as soon as it is recognised, so a long job can be saved as it goes and survives being stopped.
+     * Cancelling the coroutine stops it between pieces.
+     */
+    suspend fun transcribeLines(uri: Uri, startMs: Long = 0, endMs: Long = -1, onLine: (Line) -> Unit = {}, onProgress: (Float) -> Unit = {}): List<Line> {
         unavailableReason()?.let { throw Unavailable(it) }
         if (Build.VERSION.SDK_INT < 33) throw Unavailable("Transcribing needs Android 13 or newer.")
         val source = withContext(Dispatchers.IO) { AudioProbe.probe(context, uri).audio } ?: throw Unavailable("This file has no sound.")
-        val pcm = AudioConverter(context).speechPcm(uri, source, startMs, endMs) { onProgress(it * 0.2f) }
-        val chunks = Chunker.split(Chunker.levels(pcm))
-        val out = mutableListOf<Segment>()
+        val end = if (endMs > 0) minOf(endMs, source.durationMs) else source.durationMs
+        val converter = AudioConverter(context)
         val per = (16_000 * Chunker.WINDOW_MS / 1000).toInt()
-        chunks.forEachIndexed { i, range ->
-            val slice = pcm.copyOfRange(range.first * per, minOf(pcm.size, (range.last + 1) * per))
-            val text = recognize(slice).trim()
-            if (text.isNotEmpty()) out += Segment(startMs + range.first * Chunker.WINDOW_MS, startMs + (range.last + 1) * Chunker.WINDOW_MS, text.replaceFirstChar { it.uppercase() })
-            onProgress(0.2f + 0.8f * (i + 1) / chunks.size)
+        val out = mutableListOf<Line>()
+        var cursor = startMs
+        while (cursor < end) {
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            val windowEnd = minOf(cursor + TranscribePlan.WINDOW_MS, end)
+            val decodeEnd = minOf(windowEnd + TranscribePlan.OVERLAP_MS, end)
+            val last = decodeEnd >= end
+            val windowMs = windowEnd - cursor
+            val base = cursor
+            val pcm = converter.speechPcm(uri, source, base, decodeEnd, maxMs = decodeEnd - base + 1_000) { onProgress(TranscribePlan.progress(startMs, end, base, windowMs, it * 0.15f)) }
+            val chunks = Chunker.split(Chunker.levels(pcm))
+            val windowSteps = (windowMs / Chunker.WINDOW_MS).toInt()
+            val decodedSteps = ((pcm.size + per - 1) / per).coerceAtLeast(1)
+            val (kept, nextStep) = TranscribePlan.keep(chunks, windowSteps, decodedSteps, last)
+            kept.forEachIndexed { i, range ->
+                kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                val slice = pcm.copyOfRange(range.first * per, minOf(pcm.size, (range.last + 1) * per))
+                val (text, confidence) = recognize(slice)
+                if (text.isNotBlank()) {
+                    val line = Line(base + range.first * Chunker.WINDOW_MS, base + (range.last + 1) * Chunker.WINDOW_MS, text.trim().replaceFirstChar { it.uppercase() }, confidence = confidence)
+                    out += line; onLine(line)
+                }
+                onProgress(TranscribePlan.progress(startMs, end, base, windowMs, 0.15f + 0.85f * (i + 1) / kept.size))
+            }
+            // The decoder can return a little less than asked near the end of a file: never loop on the same spot.
+            val next = base + nextStep * Chunker.WINDOW_MS
+            cursor = if (last || next <= base) end else next
         }
+        onProgress(1f)
         return out
     }
 
     @androidx.annotation.RequiresApi(33)
-    private suspend fun recognize(pcm: ShortArray): String = withContext(Dispatchers.Main) {
+    private suspend fun recognize(pcm: ShortArray): Pair<String, Float?> = withContext(Dispatchers.Main) {
         val (read, write) = ParcelFileDescriptor.createPipe()
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         try {
             suspendCancellableCoroutine { cont ->
                 recognizer.setRecognitionListener(object : RecognitionListener {
                     override fun onResults(results: Bundle) {
-                        if (cont.isActive) cont.resume(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+                        // The recogniser's own certainty for its best guess, when it gives one (many don't: then it stays unknown, not invented).
+                        val score = results.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)?.firstOrNull()?.takeIf { it in 0f..1f }
+                        if (cont.isActive) cont.resume(results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty() to score)
                     }
                     override fun onError(error: Int) {
                         if (!cont.isActive) return
                         when (error) {
-                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> cont.resume("")
+                            SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> cont.resume("" to null)
                             SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE, SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED -> {
                                 runCatching { recognizer.triggerModelDownload(intent(read)) }
                                 cont.resumeWithException(Unavailable("The speech model for ${Locale.getDefault().displayLanguage} isn't on this phone yet. Android is downloading it; try again in a minute."))

@@ -9,5 +9,7 @@
     <cache-path name="senses" path="senses/" />
     <!-- World Scan exports (a walk's path as GeoJSON, its map as a point cloud), made only when you choose to share one. -->
     <cache-path name="worldscan" path="worldscan/" />
+    <!-- Transcripts exported from Recorder (TXT, SRT, VTT, JSON, Markdown, CSV), made only when you choose to share one. -->
+    <cache-path name="transcripts" path="transcripts/" />
     <external-path name="storage" path="." />
 </paths>
