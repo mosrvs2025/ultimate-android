@@ -348,12 +348,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (settingsOpen && !peeking) LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
             draft = draft, onDraft = { draft = it }, onPeek = { peeking = true })
         if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
-        if (confirmClose) androidx.compose.material3.AlertDialog(
-            onDismissRequest = { confirmClose = false },
-            title = { androidx.compose.material3.Text("Apply your changes?") },
-            text = { androidx.compose.material3.Text("You have choices in settings that your home screen doesn't have yet.") },
-            confirmButton = { androidx.compose.material3.TextButton({ draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null }) { androidx.compose.material3.Text("Apply") } },
-            dismissButton = { androidx.compose.material3.TextButton({ draft = null; confirmClose = false; settingsOpen = false; settingsPage = null }) { androidx.compose.material3.Text("Discard") } },
+        if (confirmClose) PendingCloseDialog(
+            onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
+            onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
+            onDismiss = { confirmClose = false },
         )
     }
     }

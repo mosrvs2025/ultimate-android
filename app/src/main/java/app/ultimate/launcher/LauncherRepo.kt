@@ -26,6 +26,18 @@ import kotlinx.coroutines.withContext
  */
 class LauncherRepo(context: Context) {
     private val app = context.applicationContext
+
+    companion object {
+        @Volatile private var one: LauncherRepo? = null
+
+        /**
+         * The one repo for the whole app, so the home screen and Settings opened from inside Ultimate edit the same settings and each sees
+         * the other's changes at once. A new one is made if the application itself is new (as in tests, where each gets its own).
+         */
+        fun shared(context: Context): LauncherRepo = synchronized(this) {
+            one?.takeIf { it.app === context.applicationContext } ?: LauncherRepo(context).also { one = it }
+        }
+    }
     private val prefs = app.getSharedPreferences("launcher", Context.MODE_PRIVATE)
     private val icons = object : LruCache<String, ImageBitmap>(160) {}
     /** Learns which apps you open when, from launches made here, to offer them at the right moment. */

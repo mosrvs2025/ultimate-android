@@ -6,7 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * Remembers which tool you open in which situation, on this phone only, and only when you turn it on in About and settings.
+ * Remembers which tool you open in which situation, on this phone only, and only when you turn it on in Settings, App and AI.
  * Off by default; turning it off or choosing Forget deletes everything it learned. Stores tool ids and a few coarse words.
  */
 class HabitStore(private val context: Context) {

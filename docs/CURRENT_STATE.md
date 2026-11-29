@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.44.0**, build (versionCode) **169** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.45.0**, build (versionCode) **170** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -97,8 +97,35 @@ Descriptions are each tool's own tagline.
 | 38 | `sensors` | Sensors | both | Every sensor in your phone, live |
 | 39 | `identities` | Identities | both | On-device environment identities (Home, Work, Car, Gym, Sleeping, Walking, custom places) with transparent evidence, duty-cycled sensing, salted radio hashes and `identity:*` Rules bus keys (`identities/`, `docs/IDENTITIES.md`, added 2.44.0) |
 
-Not tools but part of the product: the Home screen (search bar, body pulse, live cards, tools), About and settings, the
-Library and Activity tabs, the Open-with player (`PlayerActivity`, section 6.11), and background services.
+Not tools but part of the product: the Home screen (search bar, body pulse, live cards, tools), Settings (one screen since
+2.45.0, see below), the Library and Activity tabs, the Open-with player (`PlayerActivity`, section 6.11), and background services.
+
+### Settings (one screen since 2.45.0)
+
+Until 2.44.0 there were two settings screens: the launcher's (gear on the home screen) and the app's "About and settings"
+dialog. Since 2.45.0 there is one: `launcher/LauncherSettingsSheet.kt` (`LauncherSettingsSheet`) is the only settings
+composable, with the page model in `launcher/LauncherSettings.kt` (`enum class SettingsPage`, `launcherOnly`,
+`available(launcher, updates)`, `matching(query, pages)`).
+- Pages: the launcher's seven (Themes, Wallpaper, Home screen, Favourites, App list, Gestures, Search) and the app's seven
+  (About, What's new, Permissions & setup, Updates where the edition has Files, App and AI, Crashes & reports, Open-source
+  notices). The app's pages are drawn by `home/SettingsSections.kt` (`appSectionItems`), which holds everything the old
+  About screen did.
+- Entry points: the home screen gear and the edit-home panel (`LauncherHome`, which owns page, draft, Peek and Back there);
+  the settings button on Home and the info button of single-tool editions (`Shell.showAbout()` -> `UltimateRoot` ->
+  `home/AboutScreen.kt` `AppSettings`, which owns page, draft and Back there and lands on About). Both draw the same
+  composable on the same settings: `LauncherRepo.shared(context)` is one repo per process, used by `HomeActivity` and
+  `AppSettings`, so a look applied from inside the app is on the home screen at once.
+- Editions without the launcher (`HomeActivity.inThisEdition(context)` false) list only the app's pages. From inside the
+  app there is no Peek (nothing to peek at); preview, Apply, Undo and the "Apply your changes?" question work as on the
+  home screen.
+- Back: page -> list -> where it was opened (home screen, or the tool / Home in the app), one Back handler per host.
+- Tests: `launcher/SettingsUnifiedTest` (Robolectric, both entry points, Back, search, no-launcher edition),
+  `launcher/SettingsPagesTest` (page model), screenshots `shots/SettingsUnifiedShotsTest`
+  (`docs/screenshots/settings-unified-*.png`).
+- **Not tried on a phone**: the whole screen from inside the app over a real tool, edge-to-edge insets and status bar icon
+  colour over a light Material theme, the Allow buttons on Permissions & setup on Samsung/Pixel, Install on Updates with a
+  real downloaded APK, and a single-tool edition (only simulated by switching `HomeActivity` off in Robolectric; Squeeze,
+  Audio, Studio, Traffic and Pluck were not built or run here).
 
 ## 5. Architecture
 

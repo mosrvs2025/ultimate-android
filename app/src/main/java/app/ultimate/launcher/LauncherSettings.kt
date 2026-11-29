@@ -179,8 +179,12 @@ object SettingsCodec {
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
-/** The pages of the settings hub, in the order they are listed, with the words that find them when you type in the box on top. */
-enum class SettingsPage(val title: String, val subtitle: String, val words: String) {
+/**
+ * The pages of the one Settings screen, in the order they are listed, with the words that find them when you type in the box on top.
+ * The first ones are the home screen's ([launcherOnly]: hidden in editions without the launcher); the rest are about the app itself
+ * (what used to be "About and settings") and are in every edition.
+ */
+enum class SettingsPage(val title: String, val subtitle: String, val words: String, val launcherOnly: Boolean = true) {
     Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
     Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
@@ -188,22 +192,36 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
     Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
+    About("About", "Version, build, edition and this phone", "about version build edition device model android api internet offline privacy details copy installed tools info information", launcherOnly = false),
+    WhatsNew("What's new", "Recent updates, newest first", "what's whats new changelog changes recent release releases notes history", launcherOnly = false),
+    Setup("Permissions & setup", "What the app may do, and where to allow it", "permissions permission setup allow access notifications files usage overlay battery background disturb dnd", launcherOnly = false),
+    Updates("Updates", "Install a newer build you downloaded", "update updates upgrade install apk download downloaded newer", launcherOnly = false),
+    App("App and AI", "Bottom bar, learning your habits, local AI", "bottom bar tabs habits learn learning local ai needle model", launcherOnly = false),
+    Crashes("Crashes & reports", "What went wrong, and send a report", "crash crashes bug bugs error errors report reports send problem problems stack usage", launcherOnly = false),
+    Licences("Open-source notices", "The open-source parts inside, and their licences", "open source opensource licence licences license licenses notices credits libraries legal", launcherOnly = false),
     ;
 
     companion object {
-        /** The pages that match [query]: every word typed must start a word of the title, subtitle or keywords. Blank matches all. */
-        fun matching(query: String): List<SettingsPage> {
+        /** The pages that match [query] among [pages]: every word typed must start a word of the title, subtitle or keywords. Blank matches all. */
+        fun matching(query: String, pages: List<SettingsPage> = entries): List<SettingsPage> {
             val words = query.lowercase().split(' ', ',').filter { it.isNotBlank() }
-            if (words.isEmpty()) return entries.toList()
-            return entries.filter { p ->
+            if (words.isEmpty()) return pages
+            return pages.filter { p ->
                 val have = (p.title + " " + p.subtitle + " " + p.words).lowercase().split(' ', ',', '.')
                 words.all { w -> have.any { it.startsWith(w) } }
             }
         }
+
+        /**
+         * The pages this build has: without the launcher ([launcher] false, the single-tool editions) its pages are left out, and Updates
+         * only where the edition can install a build you downloaded ([updates], the editions with Files).
+         */
+        fun available(launcher: Boolean, updates: Boolean): List<SettingsPage> =
+            entries.filter { (launcher || !it.launcherOnly) && (updates || it != Updates) }
     }
 }
 
-/** What system Back does in the launcher settings: a page goes back to the list of pages, the list closes settings, and with settings closed there is nothing to undo. */
+/** What system Back does in Settings: a page goes back to the list of pages, the list closes settings, and with settings closed there is nothing to undo. */
 internal object SettingsBack {
     data class State(val open: Boolean, val page: SettingsPage?)
 

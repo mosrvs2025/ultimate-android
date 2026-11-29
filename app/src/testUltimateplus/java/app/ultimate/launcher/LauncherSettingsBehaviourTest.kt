@@ -123,7 +123,7 @@ class LauncherSettingsBehaviourTest {
         val repo = show(listOf("Gmail", "Photos", "Phone", "Maps", "Chrome"), favs = listOf("Gmail", "Photos"))
         compose.onNodeWithContentDescription("Launcher settings").performClick()
         frames(30)
-        compose.onNodeWithText("Launcher settings").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
         compose.onNodeWithText("System settings").assertIsDisplayed()
 
         // Pick a colour on Themes: stays in the preview draft until Apply is tapped.
@@ -133,14 +133,14 @@ class LauncherSettingsBehaviourTest {
         compose.onNodeWithText("Apply").assertIsDisplayed()
 
         // Move to Wallpaper and pick Black: still unapplied while navigating across pages.
-        compose.onNodeWithContentDescription("Back to launcher settings").performClick(); frames(10)
+        compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         compose.onNodeWithText("Wallpaper").performClick(); frames(10)
         compose.onNodeWithText("Black").performClick(); frames(5)
         assertEquals(Accent.Aurora, repo.settings.value.accent)
         assertEquals(Backdrop.Aurora, repo.settings.value.backdrop)
 
         // Move to Home screen and pick 12-hour: still unapplied until Apply.
-        compose.onNodeWithContentDescription("Back to launcher settings").performClick(); frames(10)
+        compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         compose.onNodeWithText("Home screen").performClick(); frames(10)
         compose.onNodeWithText("12-hour").performClick(); frames(5)
         assertEquals(ClockStyle.System, repo.settings.value.clock)
@@ -151,9 +151,9 @@ class LauncherSettingsBehaviourTest {
         assertEquals(Backdrop.Black, repo.settings.value.backdrop)
         assertEquals(ClockStyle.H12, repo.settings.value.clock)
 
-        compose.onNodeWithContentDescription("Back to launcher settings").performClick(); frames(10)
+        compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         compose.onNodeWithContentDescription("Close settings").performClick(); frames(30)
-        compose.onNodeWithText("Launcher settings").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
         compose.onNodeWithContentDescription("Launcher settings").assertExists()
     }
 
@@ -172,12 +172,12 @@ class LauncherSettingsBehaviourTest {
         // Closing settings with pending changes prompts to Apply or Discard; Discard keeps original settings.
         compose.onNodeWithContentDescription("Sunset").performClick(); frames(10)
         assertEquals(Accent.Aurora, repo.settings.value.accent)
-        compose.onNodeWithContentDescription("Back to launcher settings").performClick(); frames(10)
+        compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         compose.onNodeWithContentDescription("Close settings").performClick(); frames(10)
         compose.onNodeWithText("Apply your changes?").assertIsDisplayed()
         compose.onNodeWithText("Discard").performClick(); frames(20)
         assertEquals(Accent.Aurora, repo.settings.value.accent)
-        compose.onNodeWithText("Launcher settings").assertDoesNotExist()
+        compose.onNodeWithText("Settings").assertDoesNotExist()
     }
 
     @Test fun favouritesCanBeIconsOnly() {
