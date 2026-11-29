@@ -91,15 +91,21 @@ internal fun LauncherSettingsSheet(
     val edit: ((LauncherSettings) -> LauncherSettings) -> Unit = { f -> onDraft(f(shown)) }
     val pending = LookStudio.pending(draft, s)
     val apply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
+    // What the live preview of the home screen is drawn from: your own apps, favourites and cards, and the same suggestions the home shows.
+    val favs by repo.favourites.collectAsState()
+    val cardData by repo.cards.collectAsState()
+    var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
+    androidx.compose.runtime.LaunchedEffect(allApps.size) { nowItems = runCatching { repo.now() }.getOrDefault(emptyList()) }
+    val live = LivePreview(repo, allApps, favs, cardData, nowItems)
     Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to launcher settings" else "Close settings", tint = Color.White) }
             Text(page?.title ?: "Launcher settings", color = Color.White, fontSize = 20.sp)
         }
         val current = page
-        if (current != null) StudioHeader(current, shown, s, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = onPeek, edit = edit)
+        if (current != null) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = onPeek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = onPeek)
-        if (current == null) SettingsHub(repo, shown, pending) { onPage(it) }
+        if (current == null) SettingsHub(repo, shown, pending, live) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
@@ -127,12 +133,12 @@ private fun pageIcon(p: SettingsPage) = when (p) {
 
 /** The first screen: find a setting by typing, open the phone's own settings, or pick a page. */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: LauncherRepo, s: LauncherSettings, pending: Boolean, open: (SettingsPage) -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: LauncherRepo, s: LauncherSettings, pending: Boolean, live: LivePreview, open: (SettingsPage) -> Unit) {
     var q by remember { mutableStateOf("") }
     val found = remember(q) { SettingsPage.matching(q) }
     Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { LiquidInput(q, { q = it }, "Search launcher settings", { found.firstOrNull()?.let(open) }, Modifier.fillMaxWidth(), sendLabel = "Open") }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 28.dp)) {
-        if (q.isBlank()) item { LookHero(s, pending) { open(SettingsPage.Colours) } }
+        if (q.isBlank()) item { LookHero(s, pending, live) { open(SettingsPage.Colours) } }
         if (q.isBlank()) item { HubRow(Icons.Rounded.Settings, "System settings", "Tap to open your device settings", s.ink) { repo.openSystemSettings() } }
         items(found, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
         if (found.isEmpty()) item { Text("Nothing matches \"$q\".", color = Liquid.dim, fontSize = 14.sp, modifier = Modifier.padding(20.dp)) }
@@ -692,19 +698,21 @@ private fun MiniStyle(s: LauncherSettings) {
  * and, for looks, Shuffle. The real home screen changes only on Apply.
  */
 @Composable
-internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: LauncherSettings, onApply: () -> Unit, onUndo: () -> Unit, onShuffle: () -> Unit, onPeek: () -> Unit, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: LauncherSettings, live: LivePreview, onApply: () -> Unit, onUndo: () -> Unit, onShuffle: () -> Unit, onPeek: () -> Unit, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     val pending = LookStudio.pending(shown, base)
     val accent = shown.ink
     val looks = page == SettingsPage.Colours || page == SettingsPage.Wallpaper
     val onHome = looks || page == SettingsPage.Home || page == SettingsPage.Dock
+    // The picture takes a bit over a third of the screen's height, so there is room left below it for the choices.
+    val previewH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).coerceIn(210f, 320f)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         when (page) {
             SettingsPage.Drawer -> AppListThumb(shown, 1.3f)
             SettingsPage.Search -> SearchThumb(shown, 1.3f)
             SettingsPage.Gestures -> GesturePad(shown, 1.3f)
-            // The picture cross-fades between the settings it is given, so each state draws its own.
-            else -> androidx.compose.animation.Crossfade(shown, animationSpec = androidx.compose.animation.core.tween(260), label = "studio") { state ->
-                LookThumb(state, pending, accent, LookStudio.name(state), 1.3f)
+            // Your real home screen, with your apps, drawn small and changing as you tap; tapping it is a Peek at the full size.
+            else -> Box(Modifier.border(if (pending) BorderStroke(3.dp, accent) else BorderStroke(1.dp, Color(0x33FFFFFF)), RoundedCornerShape(18.dp)).padding(if (pending) 0.dp else 0.dp)) {
+                HomePreview(live.repo, live.apps, live.favs, shown, live.cards, live.now, previewH / 760f, description = "Preview of your home screen. Tap to see it full size", onClick = onPeek)
             }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -713,11 +721,13 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
                 pending -> "A preview. Your home screen hasn't changed yet."
                 page == SettingsPage.Gestures -> "Try the swipes, double tap and hold on the picture. It says what each would do."
                 page == SettingsPage.Drawer || page == SettingsPage.Search -> "This is how it works now. Tap anything below to try it here first."
-                else -> "This is what your home screen is wearing. Tap anything below to try it here first."
+                else -> "This is your home screen right now. Tap anything below to try it here first."
             }, color = if (pending) accent else Liquid.dim, fontSize = 13.sp)
+            if (onHome) Text("Tap the picture to see it full size.", color = Liquid.dim, fontSize = 12.sp)
             Text(if (pending) "Apply" else "Applied \u2713", color = if (pending) Color(0xFF0A0E14) else Liquid.dim, fontSize = 15.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(if (pending) accent else Color(0x14FFFFFF)).clickable(enabled = pending, onClick = onApply).padding(horizontal = 16.dp, vertical = 11.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (onHome) Chip("Peek", false, accent, onPeek)
                 if (looks) Chip("Shuffle", false, accent, onShuffle)
                 if (pending) Chip("Undo", false, accent, onUndo)
@@ -725,6 +735,9 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
         }
     }
 }
+
+/** What the live preview of the home screen is drawn from. */
+internal class LivePreview(val repo: LauncherRepo, val apps: List<HomeApp>, val favs: List<String>, val cards: CardData, val now: List<Now>)
 
 /** On the settings list, when choices are waiting: apply them, undo them, or peek at the real home screen with them. */
 @Composable
@@ -770,9 +783,9 @@ internal fun GesturePad(s: LauncherSettings, scale: Float = 1f) {
 
 /** The first thing on the settings list: the look you are wearing, as a picture, which opens Themes. */
 @Composable
-private fun LookHero(s: LauncherSettings, pending: Boolean, onClick: () -> Unit) {
+private fun LookHero(s: LauncherSettings, pending: Boolean, live: LivePreview, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        LookThumb(s, false, s.ink, LookStudio.name(s), 0.7f)
+        HomePreview(live.repo, live.apps, live.favs, s, live.cards, live.now, 0.2f, description = "Your home screen")
         Column(Modifier.weight(1f)) {
             Text(if (pending) "Your look, as previewed" else "Your look", color = Liquid.dim, fontSize = 12.sp)
             Text(LookStudio.name(s), color = Color.White, fontSize = 20.sp)
