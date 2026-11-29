@@ -37,6 +37,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,16 +74,20 @@ import app.ultimate.core.GooeyTabs
 
 private val RED = Color(0xFFE53935)
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit) {
+fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null) {
+    var open by rememberSaveable { mutableStateOf(openId) }
+    open?.let { id -> RecordingView(tool.manager, id) { open = null }; return }
     BackHandler(onBack = onExit)
     val m = tool.manager
     val state by m.state.collectAsStateWithLifecycle()
     val error by m.error.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var quality by rememberSaveable { mutableStateOf(RecordQuality.Voice) }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) m.start(quality) else m.error.value = "Recorder needs the microphone. Allow it in Settings to record." }
+    var mic by rememberSaveable { mutableStateOf<Int?>(null) }
+    val mics = androidx.compose.runtime.remember(state is RecorderManager.State.Idle) { runCatching { m.microphones() }.getOrDefault(emptyList()) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) m.start(quality, mic) else m.error.value = "Recorder needs the microphone. Allow it in Settings to record." }
     val withConsent = app.ultimate.core.rememberNotificationConsent()
     val recording = state as? RecorderManager.State.Recording
 
@@ -115,23 +120,39 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit) {
                 }
                 RecordButton(recording != null) {
                     if (recording != null) m.stop()
-                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) withConsent { m.start(quality) }
+                    else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) withConsent { m.start(quality, mic) }
                     else ask.launch(Manifest.permission.RECORD_AUDIO)
                 }
-                Spacer(Modifier.size(56.dp))
+                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    androidx.compose.animation.AnimatedVisibility(recording != null, enter = scaleIn() + fadeIn(), exit = scaleOut() + fadeOut()) {
+                        FilledTonalIconButton(m::bookmark, Modifier.size(56.dp)) { Icon(Icons.Rounded.Bookmark, "Bookmark this moment") }
+                    }
+                }
+            }
+            recording?.let { r ->
+                Text(buildString {
+                    append(r.quality.label); append(" · "); append(r.mic)
+                    if (r.bookmarks.isNotEmpty()) append(" · ${r.bookmarks.size} bookmark${if (r.bookmarks.size == 1) "" else "s"}")
+                    if (r.clips > 0) append(" · distorted ${r.clips}×")
+                }, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                r.warning?.let { Text(it, Modifier.padding(top = 6.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.errorContainer).padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
             }
             Spacer(Modifier.height(24.dp))
             AnimatedVisibility(recording == null) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    GooeyTabs(RecordQuality.entries.map { it.label }, RecordQuality.entries.indexOf(quality), { quality = RecordQuality.entries[it] })
+                    GooeyTabs(RecordQuality.entries.map { it.label }, RecordQuality.entries.indexOf(quality), { quality = RecordQuality.entries[it] }, scrollable = true)
                     Text(quality.blurb, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (mics.size > 2) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        mics.forEach { c -> androidx.compose.material3.FilterChip(mic == c.id, { mic = c.id }, { Text(c.label) }) }
+                    }
+                    if (mics.any { it.label.startsWith("Bluetooth") }) Text("A Bluetooth headset records in call quality, and only while Android routes its microphone; if it doesn't, the phone's own is used.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center)
                 }
             }
             error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
             Spacer(Modifier.height(20.dp))
-            RecentResults(tool, "Recordings", onOpenOwn = {}, limit = 8)
+            RecordingList(m) { open = it }
             Text(
-                "Tap a recording to play it, or send it to Video to audio to trim, clean up and convert, or to Studio as a soundtrack.",
+                "Tap a recording to play it, bookmark it, tag it and transcribe it on the phone. In the Library it can also go to Video to audio to trim, clean up and convert, or to Studio as a soundtrack.",
                 Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center,
             )
         }
@@ -169,6 +190,42 @@ private fun LiveWave(levels: List<Float>, paused: Boolean, modifier: Modifier) {
             val h = if (v == null) (0.03f + 0.03f * kotlin.math.sin((i / 6f + pulse * 6.28f)).let { it * it }) * size.height
             else (v.coerceAtLeast(0.03f) * size.height)
             drawRoundRect(if (v == null) idle else color, Offset(i * slot + (slot - w) / 2, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
+        }
+    }
+}
+
+/** Every recording, searchable by name, tag or what was said, with favourites on their own. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun RecordingList(m: RecorderManager, onOpen: (String) -> Unit) {
+    val all by m.recordings.collectAsStateWithLifecycle()
+    if (all.isEmpty()) return
+    val app = LocalContext.current.applicationContext as app.ultimate.UltimateApp
+    val transcripts by app.transcripts.all.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var favs by rememberSaveable { mutableStateOf(false) }
+    val shown = RecorderMath.search(all, query, favs, transcripts)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Recordings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search names, tags and what was said") })
+        androidx.compose.material3.FilterChip(favs, { favs = !favs }, { Text("Favourites only") })
+        if (shown.isEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        shown.take(50).forEach { r ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onOpen(r.id) }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Canvas(Modifier.size(width = 56.dp, height = 28.dp)) {
+                    val n = r.peaks.size.coerceAtLeast(1); val step = size.width / n
+                    r.peaks.forEachIndexed { i, v -> val h = v.coerceAtLeast(0.06f) * size.height; drawRect(RED.copy(alpha = 0.7f), Offset(i * step, (size.height - h) / 2), Size(step.coerceAtLeast(1f), h)) }
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text((if (r.favorite) "★ " else "") + r.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                    Text(buildString {
+                        append(formatDuration(r.durationMs))
+                        if (r.bookmarks.isNotEmpty()) append(" · ${r.bookmarks.size} bookmark${if (r.bookmarks.size == 1) "" else "s"}")
+                        if (transcripts.containsKey(r.uri)) append(" · transcript")
+                        if (r.tags.isNotEmpty()) append(" · " + r.tags.joinToString(" ") { "#$it" })
+                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                }
+            }
         }
     }
 }
