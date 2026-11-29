@@ -231,6 +231,19 @@ a dialog to Apply or Discard rather than dropping it; pressing Home drops the dr
 
 Checked: `LookStudioTest`, `GesturesTest`, and renders of every page, the pending bar and the peek (`StudioShotsTest`). Not tried on a phone.
 
+## Live preview of the real home screen (2.36.1)
+
+`launcher/HomePreview.kt`: `HomePreview(repo, apps, favs, settings, cards, now, scale)` composes the same building blocks the launcher draws (`ClockBlock`,
+`HomeCardsBlock`, `NowRow`, `FavouritesBlock` or `HomeStyleBlock`, `RailVisual`) with the owner's own apps, favourites, card data and suggestions, on a
+360 by 760 dp canvas laid out as on a phone and scaled down with `placeWithLayer` (the size it takes is the scaled one). It is one picture: a transparent
+layer on top takes the touches, and a tap is a Peek. `StudioHeader` uses it for Themes, Wallpaper, Home screen and Favourites (App list, Search and Gestures keep
+their own small pictures); it is about a third of the screen high (`screenHeightDp * 0.34`, between 210 and 340 dp). The settings list's "Your look" row uses it
+at a fifth of the size. The small tiles in Make it yours and the looks carousel still use the quick `LookThumb` sketch, because dozens of real home screens at
+once would be heavy. The wallpaper backdrop is stood in for by the colours picked out of it (the real wallpaper is behind the launcher's window, not in the picture).
+The header's buttons are in a `FlowRow` so they wrap instead of squeezing Undo into a column on narrow screens.
+
+Checked: renders of Themes, Home screen and the list with a dozen sample apps. Not tried on a phone.
+
 ## Pulse look and HUD visualisers (2.37.0)
 
 Code: `core/HudMotion.kt` (`HudFrameCap`, `CriticallyDamped`, `PulseTempo`, `HudMotion`, `rememberHudFrameClock`, `rememberLightTick`),

@@ -22,7 +22,7 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 161
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 162
         versionName = "2.37.0"
     }
 

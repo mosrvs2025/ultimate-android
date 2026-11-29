@@ -36,9 +36,10 @@ class StudioShotsTest {
     private fun shot(name: String, page: SettingsPage?, draft: LauncherSettings?) {
         assumeTrue(dir != null)
         val repo = LauncherRepo(ApplicationProvider.getApplicationContext())
-        repo.seed(listOf("Mail", "Phone", "Maps").map { HomeApp(it.lowercase(), it) }, listOf("mail", "phone", "maps"))
+        val apps = listOf("Gmail", "Phone", "Photos", "Maps", "Spotify", "YouTube", "Chrome", "Messages", "Camera", "Clock", "Notes", "Settings").map { HomeApp(it.lowercase(), it) }
+        repo.seed(apps, listOf("gmail", "phone", "photos", "maps", "spotify", "youtube"))
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(draft) }; LauncherSettingsSheet(repo, emptyList(), LauncherSettings(), page, {}, {}, draft = d.value, onDraft = { d.value = it }) } }
+        compose.setContent { UltimateTheme { val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(draft) }; LauncherSettingsSheet(repo, apps, LauncherSettings(), page, {}, {}, draft = d.value, onDraft = { d.value = it }) } }
         compose.mainClock.advanceTimeBy(1_500)
         compose.onRoot().captureRoboImage(dir!!.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     }
@@ -76,9 +77,10 @@ class StudioTallShotsTest {
     private fun shot(name: String, page: SettingsPage?, draft: LauncherSettings?) {
         assumeTrue(dir != null)
         val repo = LauncherRepo(ApplicationProvider.getApplicationContext())
-        repo.seed(listOf("Mail", "Phone", "Maps").map { HomeApp(it.lowercase(), it) }, listOf("mail", "phone", "maps"))
+        val apps = listOf("Gmail", "Phone", "Photos", "Maps", "Spotify", "YouTube", "Chrome", "Messages", "Camera", "Clock", "Notes", "Settings").map { HomeApp(it.lowercase(), it) }
+        repo.seed(apps, listOf("gmail", "phone", "photos", "maps", "spotify", "youtube"))
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(draft) }; LauncherSettingsSheet(repo, emptyList(), LauncherSettings(), page, {}, {}, draft = d.value, onDraft = { d.value = it }) } }
+        compose.setContent { UltimateTheme { val d = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(draft) }; LauncherSettingsSheet(repo, apps, LauncherSettings(), page, {}, {}, draft = d.value, onDraft = { d.value = it }) } }
         compose.mainClock.advanceTimeBy(1_500)
         compose.onRoot().captureRoboImage(dir!!.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     }
