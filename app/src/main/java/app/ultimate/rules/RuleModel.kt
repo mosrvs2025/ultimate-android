@@ -43,12 +43,14 @@ enum class ActionType(val label: String, val undoable: Boolean) {
     Vibrate("Vibrate", false),
     Copy("Copy text", false),
     Speak("Say something out loud", false),
+    Record("Recorder", false),
 }
 
 /**
  * [text] and [value] mean by type. Notify, Copy and Speak: [text] (variables allowed). OpenLink: [text] is the address.
  * OpenApp: [text] is the package. Volume: [value] is 0-100. Ringer: 0 silent, 1 vibrate, 2 normal. Dnd and Torch: 1 on, 0 off.
- * Vibrate: [value] is milliseconds.
+ * Vibrate: [value] is milliseconds. Record: [value] 1 starts recording (the Recorder opens, so it is never silent), 0 stops and saves,
+ * 2 bookmarks this moment.
  */
 data class Action(val type: ActionType, val text: String = "", val value: Int = 0)
 
@@ -155,6 +157,7 @@ object Describe {
         ActionType.Vibrate -> "vibrate"
         ActionType.Copy -> "copy \"${a.text}\""
         ActionType.Speak -> "say \"${a.text}\""
+        ActionType.Record -> when (a.value) { 1 -> "start recording"; 0 -> "stop and save the recording"; else -> "bookmark the recording" }
     }
 
     fun rule(r: Rule, appName: (String) -> String = { it }): String {

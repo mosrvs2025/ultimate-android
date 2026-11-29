@@ -439,7 +439,8 @@ class OrbService : Service() {
                 onOpenNote = { n -> close { openNote(n) } }, onCopy = { copy(it) },
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
-                close { launch(a.toolId) }
+                // Record starts recording at once: one tap from anywhere.
+                close { launch(a.toolId, if (a.key == "recorder") "start" else null) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE
@@ -450,10 +451,10 @@ class OrbService : Service() {
         bloomClose = { close() }
     }
 
-    private fun launch(toolId: String?) {
+    private fun launch(toolId: String?, source: String? = null) {
         // Holding "display over other apps" lets the orb open Ultimate from the background.
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .apply { toolId?.let { putExtra(MainActivity.EXTRA_TOOL, it) } })
+            .apply { toolId?.let { putExtra(MainActivity.EXTRA_TOOL, it) }; source?.let { putExtra(MainActivity.EXTRA_SOURCE, it) } })
     }
 
     // ---- Peeks: a card that slides out of the orb ----

@@ -332,6 +332,9 @@ private fun ActionParams(a: Action, appText: String, onChange: (Action) -> Unit,
             FilterChip(a.value == 1, { onChange(a.copy(value = 1)) }, { Text("On") }); FilterChip(a.value == 0, { onChange(a.copy(value = 0)) }, { Text("Off") })
         }
         ActionType.Vibrate -> Unit
+        ActionType.Record -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(1 to "Start", 0 to "Stop and save", 2 to "Bookmark").forEach { (v, l) -> FilterChip(a.value == v, { onChange(a.copy(value = v)) }, { Text(l) }) }
+        }
     }
 }
 

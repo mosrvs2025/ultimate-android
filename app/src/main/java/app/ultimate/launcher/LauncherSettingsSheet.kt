@@ -229,19 +229,23 @@ private fun androidx.compose.foundation.lazy.LazyListScope.colourItems(repo: Lau
             val scope = rememberCoroutineScope()
             val context = androidx.compose.ui.platform.LocalContext.current
             var qr by remember { mutableStateOf(false) }
+            var scanning by remember { mutableStateOf(false) }
             val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()) { uri ->
                 if (uri != null) scope.launch {
                     val found = withContext(kotlinx.coroutines.Dispatchers.IO) { readLookFromPicture(context, uri) }
                     if (found == null) note = "No look QR found in that picture." else { edit { LookCode.apply(found, it) ?: it }; note = "Showing the look from the picture in the preview at the top. Tap Apply to wear it." }
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip("Show as a QR", false, s.ink) { qr = true }
+                Chip("Scan with the camera", false, s.ink) { scanning = true }
                 Chip("Read a QR picture", false, s.ink) { picker.launch("image/*") }
             }
             if (qr) LookQrDialog("Your look", code) { qr = false }
+            if (scanning) app.ultimate.core.QrScanner("Scan a look's QR", accept = { LookCode.apply(it, s) != null }, wrongKind = "That QR isn't a look. A look's QR comes from Share a look, Show as a QR.",
+                onResult = { found -> scanning = false; edit { LookCode.apply(found, it) ?: it }; note = "Showing the scanned look in the preview at the top. Tap Apply to wear it." }) { scanning = false }
             note?.let { Text(it, color = Liquid.dim, fontSize = 12.sp) }
-            Text("Only the look is in the code: colours, type and layout. Never your apps. To pass a look on, show the QR and let them photograph or screenshot it, then they pick that picture.", color = Liquid.dim, fontSize = 12.sp)
+            Text("Only the look is in the code: colours, type and layout. Never your apps. To pass a look on, show the QR: they scan it with their camera, or photograph or screenshot it and pick that picture.", color = Liquid.dim, fontSize = 12.sp)
         }
     }
 }

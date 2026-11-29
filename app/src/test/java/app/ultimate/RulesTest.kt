@@ -106,6 +106,14 @@ class RulesTest {
         return r.rule
     }
 
+    @Test fun recordingSentencesBecomeRecorderActions() {
+        assertEquals(listOf(Action(ActionType.Record, value = 1)), ok("When I connect headphones, start recording").actions)
+        assertEquals(listOf(Action(ActionType.Record, value = 0)), ok("When I disconnect headphones, stop recording").actions)
+        assertEquals(listOf(Action(ActionType.Record, value = 2)), ok("When the battery drops below 10%, bookmark the recording").actions)
+        assertEquals("start recording", Describe.action(Action(ActionType.Record, value = 1)))
+        assertEquals("stop and save the recording", Describe.action(Action(ActionType.Record, value = 0)))
+    }
+
     @Test fun chargerSentenceBecomesARule() {
         val r = ok("When I plug in the charger, set the volume to 30% and turn on do not disturb")
         assertEquals(Trigger(TriggerType.Charging), r.trigger)

@@ -123,6 +123,8 @@ object RuleParser {
             val v = (m.groupValues[1].ifEmpty { m.groupValues[2] }).toIntOrNull() ?: return null
             return Action(ActionType.Volume, value = v.coerceIn(0, 100))
         }
+        if (has("\\b(bookmark|mark)\\b.*\\brecording\\b|\\bbookmark\\b")) return Action(ActionType.Record, value = 2)
+        if (has("\\brecord(ing)?\\b") && !has("screen")) return Action(ActionType.Record, value = if (off || has("\\bsave\\b")) 0 else 1)
         if (has("\\bmute\\b") && !has("phone|ringer")) return Action(ActionType.Volume, value = 0)
         if (has("do not disturb|don't disturb|\\bdnd\\b|\\bquiet mode\\b|\\bfocus mode\\b")) return Action(ActionType.Dnd, value = if (off) 0 else 1)
         if (has("flash ?light|\\btorch\\b")) return Action(ActionType.Torch, value = if (off) 0 else 1)

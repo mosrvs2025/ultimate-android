@@ -53,6 +53,22 @@ and shifted (`TranscriptEdit.slice`). The original file and transcript are never
 Checked: `ClipMathTest`, and `RecorderRemuxTest` on the CI emulator (a whole ADTS file, one truncated mid-frame as a crash leaves it, and a clip
 all become playable M4A of the right length).
 
+## 2.40.0: around the phone, and sound tools
+
+- **Widget** (`home/QuickActions.kt`): the microphone opens the Recorder with `EXTRA_SOURCE = "start"`, which starts recording (asking for the
+  microphone if needed). `RecorderManager` tells the widget when recording starts or stops (`QuickActionsWidget.setRecording`); while recording
+  the button sends `ACTION_STOP_RECORDING`, which stops and saves.
+- **Orb**: the Record petal opens the Recorder with the same "start".
+- **Rules**: action `Record` (value 1 start, 0 stop and save, 2 bookmark), sentences "start/stop recording", "bookmark the recording". Start
+  goes through `RuleEngine.open`, which opens the Recorder (or posts a notification to tap), so a rule never records unseen.
+- **Take out silences** (`SilencePlan`, `RecorderManager.removeSilences`): levels per 100 ms from 5-minute decoded windows; silences of 1.5 s
+  or more become 0.4 s (removed at the very start and end); `AacRemux.copyRanges` joins the kept stretches frame for frame. Bookmarks and
+  transcript lines are mapped through the cuts (`SilencePlan.map`, `mapSpan`).
+- **Spectrogram** (`Spectro`, `SoundTools`): 30 s around the playhead at 16 kHz, Hann-windowed 512-point FFT every 256 samples, -90 to -10 dB.
+- **Speed, loudness, format** opens the recording in Video to audio, which already does speed, normalise, fades, filters and formats.
+
+Checked: `SoundEditTest`, `QrLumaTest`, recording sentences in `RulesTest`, and `RecorderRemuxTest.stretchesAreJoinedInOrderAsOneFile` on the CI emulator.
+
 ## Checked (2.38.0)
 
 Unit tests: `TranscriptDocTest` (a synthetic three-hour talk is covered whole, nothing heard twice or skipped, 30 to 45 windows; speech after
