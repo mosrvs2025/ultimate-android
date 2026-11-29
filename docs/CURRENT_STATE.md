@@ -244,6 +244,13 @@ Verified by tests (pure logic) versus **not verifiable without hardware**:
   Watch Ultra (SM-L705U) and its zones, Wi-Fi scanning limits (Android throttles scans to a few per minute), the walked
   map's drift, the watch heart-rate bursts and the beacon service on Wear OS, Air mode and Playground tracking quality,
   Echo accuracy on different phones (many filter ultrasound), the new media player's folder queue.
+- **Identities (2.44.0) not yet validated on a phone**: built by Gemini and independently re-verified on the build
+  machine (1,323 Ultimate+ unit tests, 0 failures, 90 skipped incl. screenshot-only tests; lint clean; release builds;
+  Ultimate merged manifest has no INTERNET). Its motion/light/sleep fixtures are synthetic CSVs, not real recordings, so
+  classification thresholds (car vs bus, gym vs walking) are untuned. Unverified on hardware: Wi-Fi scan throttling, car
+  Bluetooth class detection, Health Connect reads, the optional mic-bands burst, survival under Doze (the engine runs
+  in-process while Ultimate is alive). The "measured self-cost" figure multiplies measured sensor-on time by the
+  manufacturer-declared `Sensor.getPower()` currents, so it is an estimate, not a battery-gauge measurement.
 - **Hardware limits**: Bluetooth channel sounding (true distance) needs Android 16 on phone and watch and supporting
   chips; the build SDK is 35, so the app only detects it. The Galaxy Watch Ultra has no UWB. Wi-Fi RTT needs 802.11mc
   routers. Wear OS 5 and Health Services give no live HRV or SpO2 to this app yet.
