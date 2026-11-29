@@ -115,6 +115,14 @@ object TranscriptEdit {
         return d.lines.indices.filter { i -> val t = d.lines[i].text.lowercase(); words.all { it in t } }
     }
 
+    /** The lines inside [startMs]..[endMs], cut to it and shifted so the clip starts at 0, for a clip saved as [uri]. */
+    fun slice(d: TranscriptDoc, startMs: Long, endMs: Long, uri: String): TranscriptDoc {
+        val lines = d.lines.filter { it.endMs > startMs && it.startMs < endMs }.map { l ->
+            l.copy(startMs = maxOf(l.startMs, startMs) - startMs, endMs = minOf(l.endMs, endMs) - startMs)
+        }
+        return d.copy(uri = uri, lines = lines, coveredMs = endMs - startMs, durationMs = endMs - startMs, complete = d.complete || d.coveredMs >= endMs)
+    }
+
     /** True when the recogniser said it was unsure (below [threshold]). */
     fun uncertain(l: Line, threshold: Float = 0.5f) = l.confidence != null && l.confidence < threshold
 }

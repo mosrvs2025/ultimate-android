@@ -116,13 +116,36 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     // ---- playback
-    val player = remember(rec.uri) { runCatching { MediaPlayer().apply { setDataSource(context, Uri.parse(rec.uri)); prepare() } }.getOrNull() }
-    DisposableEffect(player) { onDispose { runCatching { player?.release() } } }
     var playing by remember { mutableStateOf(false) }
+    // A clip being chosen: its edges in ms, and whether playback loops inside it.
+    var clip by remember(rec.uri) { mutableStateOf<Pair<Long, Long>?>(null) }
+    var clipNote by remember { mutableStateOf<String?>(null) }
+    var savingClip by remember { mutableStateOf(false) }
+    // Prepared off the main thread, so a long recording never freezes the screen while it opens.
+    var player by remember(rec.uri) { mutableStateOf<MediaPlayer?>(null) }
+    var unplayable by remember(rec.uri) { mutableStateOf(false) }
+    DisposableEffect(rec.uri) {
+        val p = MediaPlayer()
+        runCatching {
+            p.setDataSource(context, Uri.parse(rec.uri))
+            p.setOnPreparedListener { player = it }
+            p.setOnErrorListener { _, _, _ -> unplayable = true; true }
+            p.setOnCompletionListener { playing = false }
+            p.prepareAsync()
+        }.onFailure { unplayable = true }
+        onDispose { player = null; runCatching { p.release() } }
+    }
     var position by remember { mutableLongStateOf(0L) }
     var speed by remember { mutableFloatStateOf(1f) }
     val duration = (player?.duration?.toLong()?.takeIf { it > 0 } ?: rec.durationMs).coerceAtLeast(1)
-    LaunchedEffect(playing) { while (playing && isActive) { position = runCatching { player?.currentPosition?.toLong() }.getOrNull() ?: position; if (player?.isPlaying != true) playing = false; delay(50) } }
+    LaunchedEffect(playing) {
+        while (playing && isActive) {
+            position = runCatching { player?.currentPosition?.toLong() }.getOrNull() ?: position
+            clip?.let { (a, b) -> ClipMath.loop(position, a, b)?.let { back -> runCatching { player?.seekTo(back.toInt()) }; position = back } }
+            if (player?.isPlaying != true) playing = false
+            delay(50)
+        }
+    }
     fun seek(ms: Long) { val t = ms.coerceIn(0, duration); runCatching { player?.seekTo(t.toInt()) }; position = t }
     fun toggle() {
         val p = player ?: return
@@ -182,8 +205,11 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
         LazyColumn(Modifier.fillMaxSize().padding(pad), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (player == null) Text("This recording can't be played: the file may have been moved or deleted.", color = MaterialTheme.colorScheme.error)
-                    Waveform(rec.peaks, position.toFloat() / duration, rec.bookmarks.map { it.toFloat() / duration }, doc, duration, Modifier.fillMaxWidth().height(96.dp)) { seek((it * duration).toLong()) }
+                    if (unplayable) Text("This recording can't be played: the file may have been moved or deleted.", color = MaterialTheme.colorScheme.error)
+                    val sel = clip
+                    Waveform(rec.peaks, position.toFloat() / duration, rec.bookmarks.map { it.toFloat() / duration }, doc, duration, Modifier.fillMaxWidth().height(96.dp),
+                        selection = sel?.let { it.first.toFloat() / duration to it.second.toFloat() / duration },
+                        onDragSelection = { f, startOfDrag -> clip = clip?.let { (a, b) -> val ms = (f * duration).toLong(); ClipMath.drag(a, b, ms, if (startOfDrag != null) ClipMath.nearerIsStart((startOfDrag * duration).toLong(), a, b) else ClipMath.nearerIsStart(ms, a, b), duration) } }) { seek((it * duration).toLong()) }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(formatDuration(position), style = MaterialTheme.typography.labelLarge)
                         Spacer(Modifier.weight(1f))
@@ -195,6 +221,28 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
                         IconButton({ seek(position + 10_000) }) { Icon(Icons.Rounded.Forward10, "Forward 10 seconds") }
                         IconButton({ scope.launch { m.edit(rec.id) { it.copy(bookmarks = RecorderMath.bookmark(it.bookmarks, position)) } } }) { Icon(Icons.Rounded.Bookmark, "Bookmark this moment") }
                     }
+                    // ---- clip: choose a stretch, hear it loop, save it as its own recording
+                    if (sel == null) OutlinedButton({ clip = ClipMath.initial(position, duration); clipNote = null }, enabled = player != null && duration > ClipMath.MIN_MS) { Text("Make a clip") }
+                    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Clip ${formatDuration(sel.first)} – ${formatDuration(sel.second)} (${formatDuration(sel.second - sel.first)})", style = MaterialTheme.typography.titleSmall)
+                        Text("Drag on the waveform to move the nearer edge. While it plays, it loops inside the clip.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            TextButton({ clip = sel.copy(first = position.coerceAtMost(sel.second - ClipMath.MIN_MS).coerceAtLeast(0)) }) { Text("Start here") }
+                            TextButton({ clip = sel.copy(second = position.coerceIn(sel.first + ClipMath.MIN_MS, duration)) }) { Text("End here") }
+                            TextButton({ seek(sel.first); if (!playing) toggle() }) { Text("Play clip") }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.Button({
+                                savingClip = true
+                                scope.launch {
+                                    m.saveClip(rec, sel.first, sel.second).onSuccess { clipNote = "Saved as “${it.name}”. The original is unchanged."; clip = null }.onFailure { clipNote = it.message }
+                                    savingClip = false
+                                }
+                            }, enabled = !savingClip) { Text(if (savingClip) "Saving…" else "Save clip") }
+                            OutlinedButton({ clip = null }) { Text("Cancel") }
+                        }
+                    }
+                    clipNote?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(0.75f, 1f, 1.25f, 1.5f, 2f).forEach { v ->
                             FilterChip(speed == v, { speed = v; player?.let { p -> if (p.isPlaying) runCatching { p.playbackParams = p.playbackParams.setSpeed(v) } } }, { Text(if (v == 1f) "1×" else "$v×") })
@@ -347,12 +395,29 @@ private fun Tags(tags: List<String>, onChange: (List<String>) -> Unit) {
 
 /** The recording's shape: tap or drag to jump, played part coloured, bookmarks as pins, and (with a transcript) speaker colours underneath. */
 @Composable
-private fun Waveform(peaks: List<Float>, played: Float, marks: List<Float>, doc: TranscriptDoc?, duration: Long, modifier: Modifier, onSeek: (Float) -> Unit) {
+private fun Waveform(
+    peaks: List<Float>, played: Float, marks: List<Float>, doc: TranscriptDoc?, duration: Long, modifier: Modifier,
+    selection: Pair<Float, Float>? = null, onDragSelection: (Float, Float?) -> Unit = { _, _ -> }, onSeek: (Float) -> Unit,
+) {
     val base = MaterialTheme.colorScheme.outlineVariant
     val playedColour = MaterialTheme.colorScheme.primary
-    Canvas(modifier.semantics { contentDescription = "Waveform. Tap to jump to a moment." }
-        .pointerInput(Unit) { detectTapGestures { onSeek((it.x / size.width).coerceIn(0f, 1f)) } }
-        .pointerInput(Unit) { detectHorizontalDragGestures { c, _ -> onSeek((c.position.x / size.width).coerceIn(0f, 1f)) } }) {
+    val selColour = MaterialTheme.colorScheme.tertiary
+    val selecting by androidx.compose.runtime.rememberUpdatedState(selection != null)
+    val seekNow by androidx.compose.runtime.rememberUpdatedState(onSeek)
+    val dragNow by androidx.compose.runtime.rememberUpdatedState(onDragSelection)
+    Canvas(modifier.semantics { contentDescription = if (selection != null) "Waveform with a clip chosen. Drag to move its nearer edge." else "Waveform. Tap or drag to jump to a moment." }
+        .pointerInput(Unit) { detectTapGestures { seekNow((it.x / size.width).coerceIn(0f, 1f)) } }
+        .pointerInput(Unit) {
+            var from: Float? = null
+            detectHorizontalDragGestures(onDragStart = { from = (it.x / size.width).coerceIn(0f, 1f) }, onDragEnd = { from = null }) { c, _ ->
+                val f = (c.position.x / size.width).coerceIn(0f, 1f)
+                if (selecting) dragNow(f, from) else seekNow(f)
+            }
+        }) {
+        selection?.let { (a, b) ->
+            drawRect(selColour.copy(alpha = 0.18f), Offset(size.width * a, 0f), Size(size.width * (b - a), size.height))
+            drawRect(selColour, Offset(size.width * a - 2f, 0f), Size(4f, size.height)); drawRect(selColour, Offset(size.width * b - 2f, 0f), Size(4f, size.height))
+        }
         val n = peaks.size.coerceAtLeast(1)
         val slot = size.width / n
         val w = (slot * 0.7f).coerceAtLeast(1f)

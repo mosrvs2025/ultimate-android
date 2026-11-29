@@ -363,10 +363,11 @@ internal fun LookThumb(s: LauncherSettings, selected: Boolean, accent: Color, na
 
 /** The app list as a small picture: the order, whether icons show and how big, in the look's type. */
 @Composable
-internal fun AppListThumb(s: LauncherSettings, scale: Float = 1f) = ThumbFrame(s, false, s.ink, "App list", scale, null) { t ->
-    // Name and how recently it was installed (a bigger number is newer).
+internal fun AppListThumb(s: LauncherSettings, scale: Float = 1f, apps: List<HomeApp> = emptyList()) = ThumbFrame(s, false, s.ink, "App list", scale, null) { t ->
+    // Your own apps when they are known (hidden ones left out, in the order chosen); a few sample names otherwise.
     val sample = listOf("Camera" to 4, "Maps" to 1, "Mail" to 3, "Music" to 2, "Notes" to 5, "Phone" to 0)
-    val sorted = when (s.drawerSort) { AppSort.AZ -> sample.sortedBy { it.first }; AppSort.ZA -> sample.sortedByDescending { it.first }; AppSort.Newest -> sample.sortedByDescending { it.second } }
+    val sorted = if (apps.isNotEmpty()) LauncherMath.sorted(LauncherMath.visible(apps, s.hidden), s.drawerSort).map { it.label to 0 }
+        else when (s.drawerSort) { AppSort.AZ -> sample.sortedBy { it.first }; AppSort.ZA -> sample.sortedByDescending { it.first }; AppSort.Newest -> sample.sortedByDescending { it.second } }
     val dot = if (s.iconShape == IconShape.AsIs) RoundedCornerShape(3.dp) else t.iconShape
     val icon = (10 * s.drawerIcons.scale).dp
     Column(Modifier.padding(start = 10.dp, top = 12.dp, end = 10.dp)) {
@@ -374,9 +375,10 @@ internal fun AppListThumb(s: LauncherSettings, scale: Float = 1f) = ThumbFrame(s
         sorted.take(6).forEachIndexed { i, (n, _) ->
             Row(Modifier.padding(bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (s.drawerShowIcons) { Box(Modifier.size(icon).clip(dot).background((if (i % 2 == 0) s.accent.a else s.accent.b).copy(alpha = 0.7f))); Spacer(Modifier.width(6.dp)) }
-                Text(n, color = t.fg, fontSize = 10.sp, fontFamily = t.face)
+                Text(n, color = t.fg, fontSize = 10.sp, fontFamily = t.face, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
+        if (apps.isNotEmpty() && s.hidden.isNotEmpty()) Text("${s.hidden.size} hidden", color = t.dim, fontSize = 7.sp, fontFamily = t.face)
     }
 }
 
@@ -751,7 +753,7 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
     val previewH = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.34f).coerceIn(210f, 320f)
     Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
         when (page) {
-            SettingsPage.Drawer -> AppListThumb(shown, 1.3f)
+            SettingsPage.Drawer -> AppListThumb(shown, 1.3f, live.apps)
             SettingsPage.Search -> SearchThumb(shown, 1.3f)
             SettingsPage.Gestures -> GesturePad(shown, 1.3f)
             // Your real home screen, with your apps, drawn small and changing as you tap; tapping it is a Peek at the full size.
