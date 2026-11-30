@@ -12,6 +12,17 @@ object AboutInfo {
 
     fun versionLine(name: String, code: Long) = "$name (build $code)"
 
+    /** Device name without repeating the manufacturer when the model already starts with it (e.g. Robolectric). */
+    fun deviceLine(manufacturer: String?, model: String?): String {
+        val mfg = manufacturer.orEmpty().trim()
+        val mdl = model.orEmpty().trim()
+        return when {
+            mdl.isEmpty() -> mfg.ifEmpty { "Android device" }
+            mfg.isEmpty() || mdl.startsWith(mfg, ignoreCase = true) -> mdl
+            else -> "$mfg $mdl"
+        }
+    }
+
     /** One short line for a crash: when, what and where, so a list of them can be read at a glance. */
     fun crashLine(c: Crash, whenText: String): String =
         "$whenText · ${c.type.substringAfterLast('.')}" + (c.message?.takeIf { it.isNotBlank() }?.let { ": " + it.lines().first().take(90) } ?: "") + (c.frames.firstOrNull()?.let { " @ $it" } ?: "")
@@ -62,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.46.0", listOf(
+            "Settings follow-up: live status lines on the Settings hub and a cleaner About layout. On the list of pages, each app page now shows its current state at a glance: Permissions & setup counts how many permissions are allowed on this phone, Updates names a downloaded build when one is ready to install, What's new shows the current version, Crashes & reports reports whether any crashes are recorded, About shows the edition, version and device/privacy summary, and App and AI lists what this edition includes. Permissions, updates and crash counts refresh when you return to Settings.",
+            "About now opens with a circular accent icon beside the edition and accent-coloured version, a compact Device / System / Internet permission table (avoiding a repeated manufacturer when the model already starts with it, and showing \"No (offline)\" on offline editions), and side-by-side Copy details and Usage report actions. Privacy sits directly under the hero, followed by What is …? and the edition's tools. No new permissions; offline Ultimate still has no internet permission.",
+            "Checked with JVM unit tests (device-name formatting and live hub status strings), Robolectric tests of the live hub status lines and About layout, and re-rendered Roborazzi screenshots. Not yet tried on a phone.",
+        )),
         Entry("2.45.0", listOf(
             "One Settings. The home screen's settings and the app's old About and settings screen are now one screen, opened the same way from the gear on the home screen, the edit-home panel, the settings button on Home and the info button of a single-tool edition. It keeps the launcher's look, list of pages and search box, and adds the app's pages under the edition's name: About (edition, version, build, install dates, this phone, internet yes or no, Copy details, what it is, privacy, its tools), What's new, Permissions & setup, Updates (editions with Files), App and AI (bottom bar, learning your habits, local AI), Crashes & reports (read, copy or clear crashes, Copy details, usage report) and Open-source notices.",
             "Type in the box on top to find any of them: version, changelog, crash, licence or license, permissions. Opened from inside the app it lands on About; Back goes from a page to the list and from the list back to where you were. Looks changed from inside the app are previewed and applied the same way (there is no Peek there, as no home screen is behind it), and the home screen sees them at once.",

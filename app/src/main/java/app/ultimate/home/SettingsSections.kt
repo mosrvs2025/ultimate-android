@@ -22,12 +22,15 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material3.DropdownMenu
@@ -45,11 +48,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
@@ -89,10 +92,10 @@ import kotlinx.coroutines.withContext
 internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp, ink: Color, inkB: Color) {
     when (page) {
         SettingsPage.About -> {
-            item { AboutHero(app, ink, inkB) }
-            item { WhatItIsCard(app, ink) }
+            item { AboutHero(app, ink) }
             item { PrivacyCard(ink) }
-            item { ToolsCard(app, inkB) }
+            item { WhatItIsCard(app, inkB) }
+            item { ToolsCard(app, ink) }
         }
         SettingsPage.WhatsNew -> {
             val recent = Changelog.recent(BuildConfig.VERSION_NAME)
@@ -124,7 +127,7 @@ private fun rememberBuildFacts(app: UltimateApp): BuildFacts {
     return remember {
         val edition = AboutInfo.editionName(BuildConfig.FLAVOR)
         val internet = context.packageManager.checkPermission(Manifest.permission.INTERNET, context.packageName) == PackageManager.PERMISSION_GRANTED
-        val device = "${Build.MANUFACTURER} ${Build.MODEL}"
+        val device = AboutInfo.deviceLine(Build.MANUFACTURER, Build.MODEL)
         val crashes = app.insights.crashes().asReversed()
         val details = AboutInfo.details(edition, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE.toLong(), BuildConfig.BUILD_TYPE, Build.VERSION.RELEASE, Build.VERSION.SDK_INT,
             device, app.tools.map { it.title }, internet, crashes.take(3).map { AboutInfo.crashLine(it, relativeTime(it.at)) })
@@ -137,21 +140,48 @@ private fun copyDetails(context: Context, details: String) {
     Toast.makeText(context, "Copied. Paste it into a message.", Toast.LENGTH_SHORT).show()
 }
 
-/** The edition, version and build in large type, when it was installed, the phone it runs on, and whether it may use the internet. */
+/** The edition, version and build, install dates, compact device/system/internet table, and quick actions. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun AboutHero(app: UltimateApp, ink: Color, inkB: Color) {
+private fun AboutHero(app: UltimateApp, ink: Color) {
     val context = LocalContext.current
     val f = rememberBuildFacts(app)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.linearGradient(listOf(ink.copy(alpha = 0.22f), inkB.copy(alpha = 0.12f)))).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(f.edition, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-        Text("Version ${BuildConfig.VERSION_NAME}", color = Color.White, fontSize = 20.sp)
-        Text("Build ${BuildConfig.VERSION_CODE} · ${BuildConfig.BUILD_TYPE}", color = Liquid.dim, fontSize = 14.sp)
-        f.installed?.let { Text("Installed ${relativeTime(it.first)}" + if (it.second > it.first + 60_000) " · updated ${relativeTime(it.second)}" else "", color = Liquid.dim, fontSize = 13.sp) }
-        Text("${f.device} · Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})", color = Liquid.dim, fontSize = 13.sp)
-        Text("Internet permission: ${if (f.internet) "yes" else "no"}", color = if (f.internet) Color.White else ink, fontSize = 13.sp)
-        Spacer(Modifier.size(8.dp))
-        LiquidButton("Copy details", { copyDetails(context, f.details) }, Modifier.fillMaxWidth())
+    var showReport by remember { mutableStateOf(false) }
+    GlassCard(accent = ink) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.size(48.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.AutoAwesome, null, tint = ink, modifier = Modifier.size(26.dp))
+            }
+            Column(Modifier.weight(1f)) {
+                Text(f.edition, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Version ${BuildConfig.VERSION_NAME}", color = ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+        Text("Build ${BuildConfig.VERSION_CODE} · ${BuildConfig.BUILD_TYPE}", color = Liquid.dim, fontSize = 13.sp)
+        f.installed?.let {
+            Text(
+                "Installed ${relativeTime(it.first)}" + if (it.second > it.first + 60_000) " · updated ${relativeTime(it.second)}" else "",
+                color = Liquid.dim, fontSize = 12.sp,
+            )
+        }
+        Spacer(Modifier.height(2.dp))
+        AboutFactRow("Device", f.device)
+        AboutFactRow("System", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        AboutFactRow("Internet permission", if (f.internet) "Yes" else "No (offline)", valueColor = if (f.internet) Color.White else ink)
+        Spacer(Modifier.height(4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Copy details", true, ink) { copyDetails(context, f.details) }
+            Chip("Usage report", false, ink) { showReport = true }
+        }
+    }
+    if (showReport) InsightsSheet(app) { showReport = false }
+}
+
+@Composable
+private fun AboutFactRow(label: String, value: String, valueColor: Color = Color.White) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.Top) {
+        Text(label, color = Liquid.dim, fontSize = 13.sp, modifier = Modifier.padding(end = 12.dp))
+        Text(value, color = valueColor, fontSize = 13.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.End)
     }
 }
 
@@ -372,6 +402,12 @@ private fun copy(context: Context, label: String, text: String) { context.getSys
 /** When Ultimate was first installed and last updated, in milliseconds; null if Android won't say (or says 0, which is no time at all). */
 private fun packageInfo(context: Context): Pair<Long, Long>? = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).let { it.firstInstallTime to it.lastUpdateTime } }
     .getOrNull()?.takeIf { it.first > 0 }
+
+/** How many permissions this edition can use are currently allowed, and how many apply in total. */
+internal fun setupCounts(context: Context): Pair<Int, Int> {
+    val list = setupList(context)
+    return list.count { it.granted } to list.size
+}
 
 /** The permissions this edition can use, whether each is allowed now, and where to allow it. Only what the edition's tools need. */
 private fun setupList(c: Context): List<Setup> = buildList {
