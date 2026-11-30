@@ -124,7 +124,7 @@ internal fun LauncherSettingsSheet(
         val current = page
         if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
-        if (current == null) SettingsHub(repo, shown, pending, live, pages, launcher) { onPage(it) }
+        if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
@@ -168,14 +168,58 @@ private fun pageIcon(p: SettingsPage) = when (p) {
 }
 
 /**
+ * Live one-line subtitle for the Settings hub rows. Launcher pages and pages without live state keep their static [SettingsPage.subtitle]
+ * (which search and [SettingsPagesTest] also read).
+ */
+internal fun hubSubtitle(
+    page: SettingsPage,
+    edition: String,
+    versionName: String,
+    hasLocalAi: Boolean,
+    multiTool: Boolean,
+    setupGranted: Int,
+    setupTotal: Int,
+    updateVersion: String?,
+    crashCount: Int,
+): String = when (page) {
+    SettingsPage.App -> when {
+        hasLocalAi && multiTool -> "Local AI, habit learning and bottom bar"
+        hasLocalAi -> "Local AI and habit learning"
+        multiTool -> "Habit learning and bottom bar"
+        else -> "Habit learning on this phone"
+    }
+    SettingsPage.Setup -> if (setupTotal > 0) "$setupGranted of $setupTotal allowed on this phone" else page.subtitle
+    SettingsPage.Updates -> if (updateVersion != null) "Version $updateVersion ready to install" else page.subtitle
+    SettingsPage.WhatsNew -> "Recent updates · v$versionName"
+    SettingsPage.Crashes -> if (crashCount == 0) "No crashes · usage report" else "$crashCount recent · usage report"
+    SettingsPage.About -> "$edition $versionName · device and privacy"
+    else -> page.subtitle
+}
+
+/**
  * The first screen: find a setting by typing, open the phone's own settings, or pick a page. With the launcher, the look you wear comes
  * first and the home screen's pages, then the app's pages under the edition's name; without it, only the app's pages.
  */
 @Composable
-private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: LauncherRepo, s: LauncherSettings, pending: Boolean, live: LivePreview, pages: List<SettingsPage>, launcher: Boolean, open: (SettingsPage) -> Unit) {
+private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(
+    repo: LauncherRepo, ultimate: app.ultimate.UltimateApp?, s: LauncherSettings, pending: Boolean, live: LivePreview, pages: List<SettingsPage>, launcher: Boolean, open: (SettingsPage) -> Unit,
+) {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var q by remember { mutableStateOf("") }
     val found = remember(q, pages) { SettingsPage.matching(q, pages) }
     val edition = remember { app.ultimate.home.AboutInfo.editionName(app.ultimate.BuildConfig.FLAVOR) }
+    var tick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { tick++ }
+    val setupCounts = remember(tick) { app.ultimate.home.setupCounts(context) }
+    var updateVersion by remember { mutableStateOf<String?>(null) }
+    androidx.compose.runtime.LaunchedEffect(tick) {
+        updateVersion = if (app.ultimate.BuildConfig.HAS_FILES) {
+            withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { app.ultimate.files.UpdateWatcher.find(context)?.versionName }.getOrNull() }
+        } else null
+    }
+    val crashCount = remember(tick, ultimate) { ultimate?.insights?.crashes()?.size ?: 0 }
+    val hasLocalAi = ultimate?.localAi != null
+    val multiTool = (ultimate?.tools?.size ?: 0) > 1
     Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { LiquidInput(q, { q = it }, "Search settings", { found.firstOrNull()?.let(open) }, Modifier.fillMaxWidth().testTag(SettingsTags.SEARCH), sendLabel = "Open") }
     LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 28.dp)) {
         if (q.isBlank() && launcher) item { LookHero(s, pending, live) { open(SettingsPage.Colours) } }
@@ -184,7 +228,10 @@ private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(repo: Lau
         if (home.isNotEmpty() && q.isBlank()) item { HubLabel("Home screen") }
         items(home, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
         if (appPages.isNotEmpty() && q.isBlank()) item { HubLabel(edition) }
-        items(appPages, key = { it.name }) { p -> HubRow(pageIcon(p), p.title, p.subtitle, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) } }
+        items(appPages, key = { it.name }) { p ->
+            val sub = hubSubtitle(p, edition, app.ultimate.BuildConfig.VERSION_NAME, hasLocalAi, multiTool, setupCounts.first, setupCounts.second, updateVersion, crashCount)
+            HubRow(pageIcon(p), p.title, sub, if (p.ordinal % 2 == 0) s.ink else s.inkB) { open(p) }
+        }
         if (found.isEmpty()) item { Text("Nothing matches \"$q\".", color = Liquid.dim, fontSize = 14.sp, modifier = Modifier.padding(20.dp)) }
     }
 }

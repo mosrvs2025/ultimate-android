@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.45.0**, build (versionCode) **170** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.46.0**, build (versionCode) **171** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -119,15 +119,28 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
   app there is no Peek (nothing to peek at); preview, Apply, Undo and the "Apply your changes?" question work as on the
   home screen.
 - Back: page -> list -> where it was opened (home screen, or the tool / Home in the app), one Back handler per host.
+- Hub status lines and About layout (2.46.0 follow-up): app pages on the hub draw live one-line subtitles via
+  `hubSubtitle` in `launcher/LauncherSettingsSheet.kt` (static `SettingsPage.subtitle` strings stay unchanged for search
+  and tests), refreshing permissions (`setupCounts`), downloaded updates (`UpdateWatcher.find`), and crash counts
+  (`app.insights.crashes()`) on resume; launcher pages keep their static subtitles. `AboutHero` in `home/SettingsSections.kt`
+  draws a circular accent `AutoAwesome` icon beside the edition and accent-coloured version, a compact Device / System /
+  Internet permission table (`AboutFactRow`, with `AboutInfo.deviceLine` avoiding repeated manufacturer names and offline
+  editions showing `No (offline)`), side-by-side `Copy details` and `Usage report` (`InsightsSheet`) chips, and places
+  `Privacy` directly under the hero before "What is …?" and the tools card.
 - Tests: `launcher/SettingsUnifiedTest` (Robolectric, both entry points, Back, search, no-launcher edition),
-  `launcher/SettingsPagesTest` (page model), screenshots `shots/SettingsUnifiedShotsTest`
-  (`docs/screenshots/settings-unified-*.png`). Verified on the build machine (Linux, JDK 21, Robolectric, no device): Ultimate+
-  unit tests 1,338 run, 0 failures, 96 skipped (screenshot-only and hardware tests); watch 20 run, 0 failures; lint
-  (Ultimate+, watch) clean; Ultimate+, Ultimate and watch release builds; Ultimate's merged manifest has no INTERNET.
+  `launcher/SettingsPagesTest` (page model), `launcher/SettingsHubStatusTest` (JVM, `AboutInfo.deviceLine` and
+  `hubSubtitle` fixtures), `launcher/SettingsFollowupTest` (Robolectric, hub live status lines, crash count, About hero
+  facts and Usage report dialog), screenshots `shots/SettingsUnifiedShotsTest`
+  (`docs/screenshots/settings-unified-*.png`). Verified on the build machine (Linux, Robolectric, no device): Ultimate+
+  unit tests 1,348 total (1,252 executed, 96 skipped screenshot-only and hardware tests, 0 failures, 0 errors); watch 20
+  run, 0 failures; lint (Ultimate+, watch) clean; Ultimate+, Ultimate and watch release builds; Ultimate's merged and
+  packaged release manifests have no `android.permission.INTERNET`.
 - **Not tried on a phone**: the whole screen from inside the app over a real tool, edge-to-edge insets and status bar icon
-  colour over a light Material theme, the Allow buttons on Permissions & setup on Samsung/Pixel, Install on Updates with a
-  real downloaded APK, and a single-tool edition (only simulated by switching `HomeActivity` off in Robolectric; Squeeze,
-  Audio, Studio, Traffic and Pluck were not built or run here).
+  colour over a light Material theme, the Allow buttons on Permissions & setup and live permission-count refresh on resume
+  after granting/revoking on Samsung/Pixel, Install on Updates and live update-ready hub subtitle with a real downloaded
+  APK, real OEM `Build.MANUFACTURER`/`Build.MODEL` strings and non-zero install dates on About, and a single-tool edition
+  (only simulated by switching `HomeActivity` off in Robolectric; Squeeze, Audio, Studio, Traffic and Pluck were not built
+  or run here).
 
 ## 5. Architecture
 
