@@ -55,7 +55,11 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); presses.intValue++ }
 
     /** Apps may have been installed or removed while away. */
-    override fun onResume() { super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() } }
+    override fun onResume() {
+        super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() }
+        // The opportunistic battery reading: coming home is something you already do, so it costs no wakeup (throttled to 1 per 5 min).
+        app.ultimate.battery.BatterySampler.sampleAsync(this, "home")
+    }
 
     companion object {
         /**

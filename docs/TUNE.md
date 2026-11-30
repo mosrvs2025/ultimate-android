@@ -20,9 +20,16 @@ Every suggestion card carries an explicit provenance badge:
 - Never uses Accessibility Services to tap Android Settings on your behalf.
 - Never uses `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` or prompts to exempt itself from battery optimisation.
 - Never writes `Settings.Global` (such as animator scales).
-- Never fabricates missing numbers: if Usage Access is off, or thermal headroom is unsupported, or unplugged battery history is shorter than 15 minutes, Tune explicitly says so and never penalises unmeasured factors.
+- Never fabricates missing numbers: if Usage Access is off, or thermal headroom is unsupported, or unplugged battery history is shorter than 30 minutes or changed by less than 2 points (since 2.47.0; 15 minutes before), Tune explicitly says so and never penalises unmeasured factors.
 
 Shizuku-backed opt-in actions are planned for a later phase (Phase 5) and are not part of 2.43.0.
+
+## Battery Intelligence (2.47.0)
+
+The score is now called the **Battery Settings Score** and the per-app list **Usage estimates** (an index, not mAh). The
+Overview gained a 24 h / 7 day battery timeline, screen-off and overnight drain, Fix Now (Suggested / Verified / Reviewed),
+and a charging-habits card, all read from the shared battery log. Per-app battery links use `TuneTarget.AppBattery`'s
+OEM-safe chain. See `docs/BATTERY.md`.
 
 ## Architecture
 
@@ -39,7 +46,7 @@ Pure Kotlin logic is separated from Android framework readers so every calculati
 ## Android API honesty notes
 
 - **Per-app battery / wakeup ranking:** Uses `UsageStatsManager.queryAndAggregateUsageStats` (`totalTimeInForeground`, `totalTimeForegroundServiceUsed`, `totalTimeVisible`, `lastTimeUsed`) and `queryEvents` (`ACTIVITY_RESUMED`, `FOREGROUND_SERVICE_START`/`STOP`, `STANDBY_BUCKET_CHANGED`) over the last 24 hours once Usage Access is granted. Android does **not** expose per-app mAh draw or `getAppStandbyBucket(otherPackage)` to third-party apps; Tune therefore calls `getAppStandbyBucket()` for Ultimate itself only, shows other apps' standby buckets only when the OS emits a `STANDBY_BUCKET_CHANGED` event, and links directly to Android's own Battery usage screen for exact mAh.
-- **Unplugged drain/hr:** Computed strictly from persisted unplugged battery level samples spanning at least 15 minutes with no intervening charge event. Returns `null` when insufficient history exists rather than extrapolating noise.
+- **Unplugged drain/hr:** Computed strictly from the shared battery log's unplugged samples spanning at least 30 minutes and 2 percentage points, one boot, with no intervening charge (`battery/BatteryDrain.kt`). Returns `null` when insufficient history exists rather than extrapolating noise.
 - **Thermal headroom:** `PowerManager.currentThermalStatus` is read on API 29+; `PowerManager.getThermalHeadroom(10)` is read on API 30+ and treated as unavailable whenever the device returns `NaN` or throws.
 - **Settings deep links:** Uses `PackageManager.resolveActivity` over ordered candidate chains (for example, `ACTION_MANAGE_STORAGE` → `ACTION_INTERNAL_STORAGE_SETTINGS` → `ACTION_SETTINGS`, and AOSP battery intents → `com.samsung.android.sm.ACTION_BATTERY` → `ACTION_POWER_USAGE_SUMMARY` → `ACTION_SETTINGS`) so Samsung and AOSP differences degrade gracefully without crashing.
 

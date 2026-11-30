@@ -182,6 +182,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
         }
         if (BuildConfig.HAS_FILES) app.ultimate.files.UpdateWatcher.arm(this)
         if (BuildConfig.HAS_FOOTPRINT) app.ultimate.footprint.StepSampler.schedule(this)
+        // Plug/unplug are heard only while this process lives (Android 8+ never delivers them to manifest receivers).
+        if (BuildConfig.HAS_FOOTPRINT || BuildConfig.HAS_CHECKUP) app.ultimate.timeline.ChargeReceiver.register(this)
         // A focus session that was running when the phone restarted (or Ultimate was closed) picks up where it was.
         if (BuildConfig.HAS_FOCUS && focus.current.value != null) app.ultimate.focus.FocusService.start(this)
         if (BuildConfig.HAS_RULES) {

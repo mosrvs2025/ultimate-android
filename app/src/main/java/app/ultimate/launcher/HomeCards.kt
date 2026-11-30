@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
@@ -46,7 +48,11 @@ enum class HomeCard(val label: String, val sub: String) {
     Activity("Activity", "Your rings, steps and how the day is going against your usual"),
     Heart("Heart", "Your latest heart rate and resting rate, from Health Connect"),
     Cameras("Cameras", "Which of your own devices are sharing a camera right now"),
+    Battery("Battery", "Battery level and measured drain; tap for Tune, with Android's battery usage one tap away"),
 }
+
+/** What the Battery card shows: the latest reading from the shared battery log and the latest measured drain. */
+data class BatteryGlance(val levelPct: Int?, val charging: Boolean?, val latest: app.ultimate.battery.DrainResult, val readingAtMs: Long = 0L)
 
 /** What a card has to show, kept in memory only. */
 data class CardData(
@@ -54,6 +60,7 @@ data class CardData(
     val heart: HeartGlance.Result? = null,
     val cameras: List<CamNodes.Node> = emptyList(),
     val at: Long = 0,
+    val battery: BatteryGlance? = null,
 )
 
 /** Pure parts of the cards: what each one says, and the setting's storage. Tested without a phone. */
@@ -66,6 +73,17 @@ object HomeCards {
         HomeCard.Activity -> "timeline" to "activity"
         HomeCard.Heart -> "health" to null
         HomeCard.Cameras -> "mesh" to null
+        HomeCard.Battery -> "tune" to null
+    }
+
+    /** "64%", "64% · charging", or "Battery" when Android reported no level (never "0%"). */
+    fun batteryTitle(g: BatteryGlance): String = g.levelPct?.let { "$it%" + if (g.charging == true) " \u00b7 charging" else "" } ?: "Battery"
+
+    /** The drain line under it, held to the same 30 min / 2 % rule as Tune. */
+    fun batteryDetail(g: BatteryGlance): String = when (val r = g.latest) {
+        is app.ultimate.battery.DrainResult.Rate -> "using about ${String.format(java.util.Locale.US, "%.1f", r.pctPerHour)} %/h on battery"
+        is app.ultimate.battery.DrainResult.TooLittleChange -> "too little change yet to measure drain"
+        app.ultimate.battery.DrainResult.Unavailable -> if (g.charging == true) "drain is measured once it's off the charger" else "drain unavailable until there are more readings"
     }
 
     /** "Kitchen camera" for one, "3 cameras" for more; null with none. */
@@ -118,6 +136,7 @@ internal fun HomeCardsBlock(cards: Set<HomeCard>, data: CardData, nowMs: Long, o
         if (HomeCard.Activity in cards) ActivityCard(data.activity, onOpen)
         if (HomeCard.Heart in cards) HeartCard(data.heart, nowMs, onOpen)
         if (HomeCard.Cameras in cards) CamerasCard(data.cameras, onOpen)
+        if (HomeCard.Battery in cards) BatteryCard(data.battery, onOpen)
     }
 }
 
@@ -182,3 +201,21 @@ private fun CamerasCard(nodes: List<CamNodes.Node>, onOpen: (String, String?) ->
     }
 }
 
+
+@Composable
+private fun BatteryCard(g: BatteryGlance?, onOpen: (String, String?) -> Unit) {
+    val look = LocalLook.current; val th = LocalLauncherTheme.current
+    if (g == null) return
+    val (tool, source) = HomeCards.target(HomeCard.Battery)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    CardShell({ onOpen(tool, source) }) {
+        Icon(if (g.charging == true) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, null, tint = th.a, modifier = Modifier.size(30.dp))
+        Column(Modifier.weight(1f)) {
+            Text(HomeCards.batteryTitle(g), color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(HomeCards.batteryDetail(g), color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+        // Android's own battery usage screen, one tap from home; the rest of the card opens Tune.
+        Text("Usage", color = th.a, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face,
+            modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { app.ultimate.battery.BatterySettings.openBatteryUsage(context) }.padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+}

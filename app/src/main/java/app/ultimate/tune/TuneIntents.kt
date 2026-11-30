@@ -8,6 +8,11 @@ package app.ultimate.tune
  */
 sealed interface TuneTarget {
     data class AppDetails(val packageName: String) : TuneTarget
+    /**
+     * One app's battery page (Unrestricted / Optimized / Restricted). Opened only for you to decide; Ultimate never writes it.
+     * [manufacturer] picks the OEM step of the chain (Build.MANUFACTURER; empty in tests).
+     */
+    data class AppBattery(val packageName: String, val manufacturer: String = "") : TuneTarget
     data object BatteryOptimizationList : TuneTarget
     data object BatteryUsage : TuneTarget
     data object BatterySaver : TuneTarget
@@ -49,6 +54,30 @@ object TuneIntents {
     const val ACTION_WIFI_SETTINGS = "android.settings.WIFI_SETTINGS"
     const val ACTION_LOCATION_SOURCE_SETTINGS = "android.settings.LOCATION_SOURCE_SETTINGS"
     const val ACTION_SETTINGS = "android.settings.SETTINGS"
+    /** AOSP Settings' per-app battery page (Android 12+), exported by Pixel and many OEM Settings apps; resolved before use. */
+    const val ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL = "android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL"
+
+    /**
+     * Per-app battery pages that an OEM documents or ships publicly, by lower-case manufacturer. Empty on purpose for now:
+     * no Samsung per-app battery intent is public, and Tune does not guess private ones (it never reads or writes Samsung's
+     * own battery keys either). Samsung therefore goes straight to the standard pages below, then to Device Care's battery.
+     */
+    val OEM_APP_BATTERY: Map<String, (String) -> List<IntentCandidate>> = emptyMap()
+
+    /**
+     * The OEM-safe chain for one app's battery setting: OEM per-app page (if any) -> Android's per-app battery page ->
+     * App info (whose Battery entry holds the same choice on every Android 12+ phone, Samsung included) -> the OEM's battery
+     * screen -> Battery usage -> general Settings.
+     */
+    fun appBatteryChain(packageName: String, manufacturer: String): List<IntentCandidate> = buildList {
+        val oem = manufacturer.trim().lowercase()
+        OEM_APP_BATTERY[oem]?.let { addAll(it(packageName)) }
+        add(IntentCandidate(ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, "package:$packageName", "App battery"))
+        add(IntentCandidate(ACTION_APPLICATION_DETAILS_SETTINGS, "package:$packageName", "App info (tap Battery)"))
+        if (oem == "samsung") add(IntentCandidate(ACTION_SAMSUNG_BATTERY, null, "Device Care battery"))
+        add(IntentCandidate(ACTION_POWER_USAGE_SUMMARY, null, "Battery usage"))
+        add(IntentCandidate(ACTION_SETTINGS, null, "Settings"))
+    }
 
     /** Ordered candidate chain from most specific to universal Settings fallback. */
     fun candidates(target: TuneTarget): List<IntentCandidate> = when (target) {
@@ -58,6 +87,7 @@ object TuneIntents {
             IntentCandidate(ACTION_POWER_USAGE_SUMMARY, null, "Battery usage"),
             IntentCandidate(ACTION_SETTINGS, null, "Settings"),
         )
+        is TuneTarget.AppBattery -> appBatteryChain(target.packageName, target.manufacturer)
         TuneTarget.BatteryOptimizationList -> listOf(
             IntentCandidate(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null, "Battery optimisation"),
             IntentCandidate(ACTION_SAMSUNG_BATTERY, null, "Device Care battery"),
