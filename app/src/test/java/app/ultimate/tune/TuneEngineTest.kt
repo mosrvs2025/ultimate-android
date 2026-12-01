@@ -419,6 +419,8 @@ class TuneEngineTest {
             TuneTarget.BatteryUsage,
             TuneTarget.BatterySaver,
             TuneTarget.AdaptiveBattery,
+            TuneTarget.BatteryProtection,
+            TuneTarget.AppBattery("com.example.app", "samsung"),
             TuneTarget.DisplaySettings,
             TuneTarget.DeveloperOptions,
             TuneTarget.StorageManager,

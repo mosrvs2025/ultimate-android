@@ -197,6 +197,12 @@ data class RadioAndFootprint(
  * [boot] is Android's boot counter (Settings.Global.BOOT_COUNT) when it could be read, so drain is never computed across a
  * reboot; null for samples recorded before 2.47.0 or where the phone does not report it. [source] says what took the sample
  * (home, tune, charger, rules, timeline, boot), for the record only.
+ *
+ * Since 2.47.1 a sample also carries [elapsedMs] (SystemClock.elapsedRealtime, which a clock or time-zone change never moves),
+ * so samples from one boot keep their order and spacing when the wall clock jumps (see [app.ultimate.battery.BatteryLog]).
+ * The other readings are what Android reported at that moment; null always means "not reported" (never 0): [plugged] is
+ * BatteryManager's EXTRA_PLUGGED (0 = on battery), [tempDeciC] tenths of a degree C, [chargeCounterUah] the charge counter,
+ * [interactive] whether the screen was on, [powerSave] Battery Saver. Samples from before 2.47.1 have them all null.
  */
 data class BatterySample(
     val atMs: Long,
@@ -204,6 +210,12 @@ data class BatterySample(
     val charging: Boolean,
     val boot: Int? = null,
     val source: String = "",
+    val elapsedMs: Long? = null,
+    val plugged: Int? = null,
+    val tempDeciC: Int? = null,
+    val chargeCounterUah: Long? = null,
+    val interactive: Boolean? = null,
+    val powerSave: Boolean? = null,
 )
 
 /** Measured battery drain rate computed strictly from real unplugged samples; never estimated without samples. */

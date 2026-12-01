@@ -44,6 +44,18 @@ class BatterySamplerTest {
         assertNull(BatterySampler.fromBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 50).putExtra(BatteryManager.EXTRA_SCALE, 0), t0, 1, "x"))
     }
 
+    @Test fun readingsCarryTheFullerFormatAndUnreportedValuesStayUnavailable() {
+        battery(level = 64, plugged = BatteryManager.BATTERY_PLUGGED_AC, status = BatteryManager.BATTERY_STATUS_CHARGING)
+        val s = BatterySampler.read(c, t0, "test", elapsedMs = 42_000L)!!
+        assertEquals(42_000L, s.elapsedMs)
+        assertEquals(BatteryManager.BATTERY_PLUGGED_AC, s.plugged)
+        assertNull("no EXTRA_TEMPERATURE in the broadcast -> unavailable, not 0", s.tempDeciC)
+        assertTrue("charge counter is either a real reading or unavailable, never 0", s.chargeCounterUah == null || s.chargeCounterUah!! > 0)
+        val hot = BatterySampler.fromBroadcast(Intent(Intent.ACTION_BATTERY_CHANGED).putExtra(BatteryManager.EXTRA_LEVEL, 50).putExtra(BatteryManager.EXTRA_SCALE, 100)
+            .putExtra(BatteryManager.EXTRA_TEMPERATURE, 371), t0, 1, "x", elapsedMs = 9L)!!
+        assertEquals(371, hot.tempDeciC); assertEquals(9L, hot.elapsedMs); assertNull("EXTRA_PLUGGED missing -> unavailable", hot.plugged)
+    }
+
     @Test fun samplingIsThrottledAndSharedThroughOneFile() {
         battery(80)
         assertEquals(BatteryLog.Decision.Accepted, BatterySampler.sampleNow(c, "home", t0))

@@ -30,6 +30,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -96,6 +97,19 @@ import app.ultimate.timeline.TimelineReader
 import app.ultimate.timeline.TimelineMath
 import app.ultimate.timeline.Moment
 import app.ultimate.timeline.Source
+
+/** What the Today Battery glance does; pure so it is tested without a phone. */
+object TodayBattery {
+    /** The glance opens Tune whenever this edition has it; editions without Tune keep opening Android's battery usage. */
+    fun opensTune(toolIds: Set<String>) = "tune" in toolIds
+
+    fun detail(opensTune: Boolean, charging: Boolean) = when {
+        opensTune && charging -> "charging · tap for Tune"
+        opensTune -> "tap for timeline & Tune"
+        charging -> "charging"
+        else -> "tap for what's using it"
+    }
+}
 
 /** The phone's state as the dashboard sees it; anything unknown is null rather than zero. */
 data class Facts(
@@ -175,11 +189,15 @@ fun TodayDashboard(app: UltimateApp) {
         val f = facts
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
             if (f != null) {
-                // Two things, two cards: the battery (opens Android's own battery usage) and the storage (opens the storage map).
+                // Two things, two cards: the battery (opens Tune when this edition has it, with Android's own battery usage on the
+                // corner button; otherwise Android's battery usage) and the storage (opens the storage map).
                 item("battery") {
+                    val tune = TodayBattery.opensTune(ids)
+                    val systemBattery = { runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
                     Glance(Modifier.appear("g-bat", seen, 0), if (f.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, "Battery",
-                        (f.battery?.let { "$it%" } ?: "–"), if (f.charging) "charging" else "tap for what's using it", ring = f.battery?.let { it / 100f },
-                        onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+                        (f.battery?.let { "$it%" } ?: "–"), TodayBattery.detail(tune, f.charging), ring = f.battery?.let { it / 100f },
+                        cornerIcon = if (tune) Icons.AutoMirrored.Rounded.OpenInNew else null, cornerLabel = "Android battery usage", onCorner = systemBattery,
+                        onClick = { if (tune) open("tune") else systemBattery() })
                 }
                 item("storage") {
                     Glance(Modifier.appear("g-sto", seen, 1), Icons.Rounded.Storage, "Storage", formatBytes(f.free), "free · tap for the map",
@@ -262,7 +280,7 @@ fun TodayDashboard(app: UltimateApp) {
 }
 
 @Composable
-private fun Glance(modifier: Modifier, icon: ImageVector, label: String, value: String, detail: String, ring: Float? = null, small: Boolean = false, cornerIcon: ImageVector? = null, onCorner: () -> Unit = {}, onClick: () -> Unit) {
+private fun Glance(modifier: Modifier, icon: ImageVector, label: String, value: String, detail: String, ring: Float? = null, small: Boolean = false, cornerIcon: ImageVector? = null, cornerLabel: String = "Copy", onCorner: () -> Unit = {}, onClick: () -> Unit) {
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
     Column(
@@ -276,7 +294,7 @@ private fun Glance(modifier: Modifier, icon: ImageVector, label: String, value: 
             }
             Spacer(Modifier.width(8.dp))
             Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            if (cornerIcon != null) { Spacer(Modifier.weight(1f)); Icon(cornerIcon, "Copy", Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onCorner() }.padding(3.dp), tint = primary) }
+            if (cornerIcon != null) { Spacer(Modifier.weight(1f)); Icon(cornerIcon, cornerLabel, Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onCorner() }.padding(3.dp), tint = primary) }
         }
         Column {
             Text(value, style = if (small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)

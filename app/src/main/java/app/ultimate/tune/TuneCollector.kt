@@ -145,7 +145,7 @@ class TuneCollector(private val context: Context) {
                 label = resolved.candidate.label,
                 usedFallback = resolved.usedFallback,
                 message = if (resolved.usedFallback) {
-                    "Opened ${resolved.candidate.label} (fallback for this phone)."
+                    "Opened ${resolved.candidate.label} (fallback for this phone)." + (resolved.candidate.instructions?.let { " $it" } ?: "")
                 } else {
                     "Opened ${resolved.candidate.label}."
                 },
@@ -166,6 +166,7 @@ class TuneCollector(private val context: Context) {
     private fun toIntent(candidate: IntentCandidate): Intent =
         Intent(candidate.action).apply {
             candidate.dataUri?.let { data = Uri.parse(it) }
+            candidate.extras.forEach { (k, v) -> putExtra(k, v) }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 

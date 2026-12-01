@@ -4,6 +4,7 @@ import app.ultimate.battery.FixNow
 import app.ultimate.battery.FixItem
 import app.ultimate.battery.FixState
 import app.ultimate.battery.FixFacts
+import app.ultimate.battery.FixRecord
 import app.ultimate.timeline.ChargeLog
 import app.ultimate.battery.ChargeSpan
 import app.ultimate.battery.DrainResult
@@ -136,6 +137,19 @@ class TuneManager(private val app: UltimateApp) {
             val now = System.currentTimeMillis()
             withContext(Dispatchers.IO) { store.saveFixRecords(FixNow.markReviewed(store.loadFixRecords(), id, now)) }
             _state.update { s -> s.copy(fixNow = s.fixNow.map { if (it.id == id && it.canMarkReviewed) it.copy(state = FixState.Reviewed) else it }) }
+        }
+    }
+
+    /** Hides a Fix Now item; remembered, so it stays hidden after re-measuring and restarts. */
+    fun dismissFix(id: String) = updateFixRecords { r, now -> FixNow.dismiss(r, id, now) }
+
+    /** Shows every dismissed Fix Now item again. */
+    fun restoreDismissedFixes() = updateFixRecords { r, _ -> FixNow.restoreDismissed(r) }
+
+    private fun updateFixRecords(change: (Map<String, FixRecord>, Long) -> Map<String, FixRecord>) {
+        scope.launch {
+            val records = withContext(Dispatchers.IO) { change(store.loadFixRecords(), System.currentTimeMillis()).also { store.saveFixRecords(it) } }
+            _state.update { s -> s.copy(fixNow = s.fixNow.map { it.copy(dismissed = records[it.id]?.dismissed == true) }) }
         }
     }
 

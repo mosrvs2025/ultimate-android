@@ -108,14 +108,15 @@ class FixNowTest {
     @Test fun perAppBatteryChainGoesOemThenStandardThenGeneralSettings() {
         val pixel = TuneIntents.candidates(TuneTarget.AppBattery("com.example.chat", "Google"))
         assertEquals(
-            listOf(TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.ACTION_APPLICATION_DETAILS_SETTINGS, TuneIntents.ACTION_POWER_USAGE_SUMMARY, TuneIntents.ACTION_SETTINGS),
+            listOf(TuneIntents.ACTION_APP_BATTERY_SETTINGS, TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.ACTION_APPLICATION_DETAILS_SETTINGS, TuneIntents.ACTION_POWER_USAGE_SUMMARY, TuneIntents.ACTION_SETTINGS),
             pixel.map { it.action },
         )
         assertEquals("package:com.example.chat", pixel[0].dataUri)
         assertEquals("package:com.example.chat", pixel[1].dataUri)
+        assertEquals("package:com.example.chat", pixel[2].dataUri)
         val samsung = TuneIntents.candidates(TuneTarget.AppBattery("com.example.chat", "samsung"))
         assertEquals(
-            listOf(TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.ACTION_APPLICATION_DETAILS_SETTINGS, TuneIntents.ACTION_SAMSUNG_BATTERY, TuneIntents.ACTION_POWER_USAGE_SUMMARY, TuneIntents.ACTION_SETTINGS),
+            listOf(TuneIntents.ACTION_APP_BATTERY_SETTINGS, TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.ACTION_APPLICATION_DETAILS_SETTINGS, TuneIntents.ACTION_SAMSUNG_BATTERY, TuneIntents.ACTION_POWER_USAGE_SUMMARY, TuneIntents.ACTION_SETTINGS),
             samsung.map { it.action },
         )
         // Never asks Android to exempt or restrict anything: only pages for the user to decide on.
@@ -125,9 +126,11 @@ class FixNowTest {
     @Test fun perAppBatteryFallbackPicksTheFirstPageThePhoneHas() {
         val target = TuneTarget.AppBattery("com.example.chat", "samsung")
         // Phone with the per-app page.
-        assertEquals(TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.pickFirstResolvable(target) { true }!!.candidate.action)
-        // Older Samsung without it: App info.
-        val appInfo = TuneIntents.pickFirstResolvable(target) { it.action != TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL }!!
+        assertEquals(TuneIntents.ACTION_APP_BATTERY_SETTINGS, TuneIntents.pickFirstResolvable(target) { true }!!.candidate.action)
+        // Phone with only the AOSP advanced per-app page.
+        assertEquals(TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL, TuneIntents.pickFirstResolvable(target) { it.action != TuneIntents.ACTION_APP_BATTERY_SETTINGS }!!.candidate.action)
+        // Older Samsung without either per-app page: App info.
+        val appInfo = TuneIntents.pickFirstResolvable(target) { it.action != TuneIntents.ACTION_VIEW_ADVANCED_POWER_USAGE_DETAIL && it.action != TuneIntents.ACTION_APP_BATTERY_SETTINGS }!!
         assertEquals(TuneIntents.ACTION_APPLICATION_DETAILS_SETTINGS, appInfo.candidate.action)
         assertTrue(appInfo.usedFallback)
         // Only Device Care.
@@ -140,6 +143,6 @@ class FixNowTest {
         val tried = mutableListOf<String>()
         val opened = BatterySettings.launchFirst(TuneIntents.candidates(target)) { tried += it.action; it.action == TuneIntents.ACTION_POWER_USAGE_SUMMARY }
         assertEquals(TuneIntents.ACTION_POWER_USAGE_SUMMARY, opened!!.action)
-        assertEquals(4, tried.size)
+        assertEquals(5, tried.size)
     }
 }

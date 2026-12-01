@@ -30,15 +30,23 @@ data class BatteryDay(
 
 object BatteryTimeline {
     const val DAY_MS = 24L * 3_600_000L
-    /** Two samples further apart than this are not joined by a line; the time between is a gap. */
+    /** Charging readings further apart than this are not merged into one charging band (the time between is unknown). */
     const val MAX_JOIN_MS = 45L * 60_000L
+    /** On the 24 h chart, readings up to 90 min apart are joined by a line; further apart, the time between is a gap. */
+    const val DAY_LINE_JOIN_MS = 90L * 60_000L
+    /** On the 7-day chart (where a pixel is ~15 min), readings up to 6 h apart are joined. */
+    const val WEEK_LINE_JOIN_MS = 6L * 3_600_000L
+
+    /** The line-join limit for a window: 90 min for a day, 6 h for longer windows. */
+    fun lineJoinMs(windowMs: Long) = if (windowMs > DAY_MS) WEEK_LINE_JOIN_MS else DAY_LINE_JOIN_MS
 
     /**
      * Builds the window [nowMs - windowMs, nowMs]. Charging bands come from [charges] (ChargeLog sessions) merged with runs of
-     * charging samples. Lines are never drawn across a gap longer than [MAX_JOIN_MS] or across a reboot.
+     * charging samples. Lines are never drawn across a gap longer than [lineJoinMs] or across a reboot.
      */
     fun build(samples: List<BatterySample>, charges: List<ChargeSpan>, nowMs: Long, windowMs: Long = DAY_MS): BatteryDay {
         val from = nowMs - windowMs
+        val join = lineJoinMs(windowMs)
         val inWin = samples.filter { it.atMs in from..nowMs }.sortedBy { it.atMs }
         val runs = mutableListOf<TimelineRun>()
         val gaps = mutableListOf<TimelineGap>()
@@ -47,7 +55,7 @@ object BatteryTimeline {
             val prev = cur.lastOrNull()
             if (prev != null) {
                 val rebooted = prev.boot != s.boot
-                val far = s.atMs - prev.atMs > MAX_JOIN_MS
+                val far = s.atMs - prev.atMs > join
                 if (rebooted || far) {
                     runs += TimelineRun(cur); cur = mutableListOf()
                     gaps += TimelineGap(prev.atMs, s.atMs, if (rebooted) GapReason.Reboot else GapReason.NoReadings)
@@ -60,8 +68,8 @@ object BatteryTimeline {
         val first = inWin.firstOrNull(); val last = inWin.lastOrNull()
         if (first == null) gaps += TimelineGap(from, nowMs, GapReason.NoReadings)
         else {
-            if (first.atMs - from > MAX_JOIN_MS) gaps.add(0, TimelineGap(from, first.atMs, GapReason.NoReadings))
-            if (nowMs - last!!.atMs > MAX_JOIN_MS) gaps += TimelineGap(last.atMs, nowMs, GapReason.NoReadings)
+            if (first.atMs - from > join) gaps.add(0, TimelineGap(from, first.atMs, GapReason.NoReadings))
+            if (nowMs - last!!.atMs > join) gaps += TimelineGap(last.atMs, nowMs, GapReason.NoReadings)
         }
         return BatteryDay(from, nowMs, runs, chargingBands(inWin, charges, from, nowMs), gaps, inWin.size)
     }

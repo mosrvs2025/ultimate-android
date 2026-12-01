@@ -51,6 +51,13 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import app.ultimate.battery.BatteryInsightsBuilder
+import app.ultimate.battery.ChargeSpan
+import app.ultimate.battery.DrainResult
+import app.ultimate.battery.FixFacts
+import app.ultimate.battery.FixNow
+import app.ultimate.battery.ScreenEvent
+import java.time.ZoneOffset
 
 /**
  * Roborazzi renderings for Phase 2 (Tune — unrooted coach): overview, app drain list,
@@ -89,6 +96,45 @@ class TuneShotsTest {
         } finally {
             Settings.Global.putFloat(resolver, Settings.Global.ANIMATOR_DURATION_SCALE, previous)
         }
+    }
+
+
+    // 2.47.1: a realistic day for the battery cards: an evening top-up, a quiet night (a real gap), a midday charge,
+    // a short pocket gap, and screen on/off events. Same story as the bake-off fixture.
+    private val day = 24 * hour
+    private fun bs(hoursAgo: Double, pct: Int, charging: Boolean = false, src: String = "home") = BatterySample(
+        now - (hoursAgo * hour).toLong(), pct, charging, boot = 12, source = src, elapsedMs = (30 * hour) - (hoursAgo * hour).toLong(),
+        plugged = if (charging) 1 else 0, tempDeciC = if (charging) 365 else 310, interactive = !charging, powerSave = false,
+    )
+    private fun daySamples() = listOf(
+        bs(23.0, 52, true, "charger"), bs(22.0, 74, true, "rules"), bs(21.0, 88, true, "charger"),
+        bs(20.5, 88, false, "charger"), bs(11.5, 82), bs(10.5, 75), bs(9.5, 68), bs(8.5, 62),
+        bs(8.0, 60, true, "charger"), bs(7.0, 85, true, "charger"),
+        bs(6.5, 84, false, "charger"), bs(5.5, 80), bs(4.5, 76), bs(2.0, 71), bs(1.0, 67), bs(0.0, 64, false, "tune"),
+    )
+    private fun chargeLevels() = listOf(
+        Triple(ChargeSpan(now - 3 * day - 1 * hour, now - 3 * day + 7 * hour), 19, 100),
+        Triple(ChargeSpan(now - 2 * day - 1 * hour, now - 2 * day + 7 * hour), 24, 100),
+        Triple(ChargeSpan(now - 23 * hour, now - 21 * hour), 52, 88),
+        Triple(ChargeSpan(now - 8 * hour, now - 7 * hour), 60, 85),
+    )
+    private fun screenEvents() = listOf(
+        ScreenEvent(now - 21 * hour, false), ScreenEvent(now - 11 * hour - 30 * min, true),
+        ScreenEvent(now - 8 * hour, false), ScreenEvent(now - 6 * hour - 30 * min, true),
+        ScreenEvent(now - 4 * hour - 30 * min, false), ScreenEvent(now - 2 * hour, true),
+    )
+
+    /** Battery cards for [base]: insights from the fixture, and a Fix Now list where the refresh rate was changed (re-measured,
+     *  so verified), Battery Protection was reviewed, and one item was dismissed. */
+    private fun withBattery(base: TuneUiState): TuneUiState {
+        val report = base.report!!
+        val insights = BatteryInsightsBuilder.build(daySamples(), chargeLevels().map { it.first }, screenEvents(), now, ZoneOffset.UTC, chargeLevels())
+        fun facts(hz: Float) = FixFacts(false, 60_000L, true, hz, 60, 64, false, (insights.latest as? DrainResult.Rate)?.pctPerHour,
+            report.rankedApps.firstOrNull { it.score >= TuneEngine.HEAVY_BG_APP_SCORE && it.backgroundServiceMs24h > 0L }?.let { it.packageName to it.label })
+        val (_, r1) = FixNow.evaluate(facts(120f), emptyMap(), now - hour)
+        val (_, r2) = FixNow.evaluate(facts(60f), r1, now)
+        val r3 = FixNow.dismiss(FixNow.markReviewed(r2, "battery_protection", now), "adaptive_battery", now)
+        return base.copy(battery = insights, screenAccess = true, fixNow = FixNow.evaluate(facts(60f), r3, now).first)
     }
 
     private fun sampleState(withImprovedAfter: Boolean = true): TuneUiState {
@@ -153,9 +199,9 @@ class TuneShotsTest {
                 batteryPercent = 64,
                 batteryTempC = if (withImprovedAfter) 38.6f else 41.8f,
                 batteryVoltageMv = 4_180,
-                currentNowUa = 3_600_000,
-                charging = true,
-                plugged = PluggedType.Ac,
+                currentNowUa = 450_000,
+                charging = false,
+                plugged = PluggedType.Unplugged,
                 batteryHealth = "Good",
                 batteryCycles = 312,
                 powerSaveMode = false,
@@ -180,11 +226,7 @@ class TuneShotsTest {
                     ActiveSessionInfo("echo", "Echo", "Echo is listening for movement", sensitive = true, startedAt = now - 12 * min),
                 ),
             ),
-            batterySamples = listOf(
-                BatterySample(now - 3 * hour, 77, charging = false),
-                BatterySample(now - 1 * hour, 69, charging = false),
-                BatterySample(now - 15 * min, 64, charging = false),
-            ),
+            batterySamples = daySamples(),
         )
         val report = TuneEngine.analyse(input)
         val baseline = TuneSnapshot(
@@ -206,10 +248,10 @@ class TuneShotsTest {
             baseline = baseline,
             comparison = TuneEngine.compareSnapshots(baseline, report.snapshot),
             bannerMessage = null,
-        )
+        ).let(::withBattery)
     }
 
-    private fun renderTab(name: String, tab: TuneTab, look: LookTokens, animScale: Float = 1f) {
+    private fun renderTab(name: String, tab: TuneTab, look: LookTokens, animScale: Float = 1f, state: TuneUiState = sampleState()) {
         assumeTrue(dir != null)
         withAnimatorScale(animScale) {
             compose.mainClock.autoAdvance = false
@@ -217,7 +259,7 @@ class TuneShotsTest {
                 UltimateTheme {
                     CompositionLocalProvider(LocalLook provides look) {
                         TuneHudContent(
-                            state = sampleState(),
+                            state = state,
                             selectedTab = tab,
                             onSelectTab = {},
                             onRefresh = {},
@@ -236,6 +278,20 @@ class TuneShotsTest {
             compose.mainClock.advanceTimeBy(600)
             save(name)
         }
+    }
+
+    /** The whole Overview in one tall shot: score, 24 h battery chart, screen-off/overnight, habits, Fix Now. */
+    @Config(qualifiers = "+h2300dp")
+    @Test fun tuneBatteryOverviewPulse() = renderTab("tune-battery-overview-pulse", TuneTab.Overview, LookTokens.Pulse)
+
+    /** Honest empty state: one reading, no Usage Access; nothing is drawn or estimated. */
+    @Config(qualifiers = "+h1400dp")
+    @Test fun tuneBatteryEmptyPulse() {
+        val base = sampleState()
+        renderTab("tune-battery-empty-pulse", TuneTab.Overview, LookTokens.Pulse, state = base.copy(
+            battery = BatteryInsightsBuilder.build(listOf(bs(0.0, 74, false, "tune")), emptyList(), null, now, ZoneOffset.UTC),
+            screenAccess = false, fixNow = emptyList(),
+        ))
     }
 
     @Test fun tuneOverviewPulse() = renderTab("tune-overview-pulse", TuneTab.Overview, LookTokens.Pulse)

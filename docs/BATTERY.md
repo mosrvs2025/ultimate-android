@@ -1,4 +1,4 @@
-# Battery Intelligence (2.47.0)
+# Battery Intelligence (2.47.0, updated in 2.47.1)
 
 One shared, on-device battery log that Tune, Timeline and the Home battery card read, plus the analysis built on it.
 Everything here is written to be honest about what an unrooted app without background sampling can know.
@@ -24,8 +24,18 @@ A reading within 60 s of an exact plug/unplug event never undoes it (the sticky 
 ## 2. The shared log
 
 - `battery/BatteryLog.kt` (pure): throttle **1 reading per 5 minutes**, except a change of charging state or boot, which is
-  always kept; retention **7 days** and a hard cap of **3000** readings; a reading "in the future" of a new one (clock moved
-  back) is dropped so the throttle keeps working; unreadable levels are rejected, never stored as 0.
+  always kept; retention **7 days** and a hard cap of **3000** readings; unreadable levels are rejected, never stored as 0.
+- **Clock and time-zone changes (2.47.1).** Each reading also stores `elapsedMs` (`SystemClock.elapsedRealtime`, which a
+  clock or time-zone change never moves). When a reading is added, earlier readings of the **same boot** are re-timed from
+  elapsed realtime against the new reading's wall clock (`BatteryLog.reanchor`), so after the clock is set back, set forward
+  or corrected by the network, order, spacing, drain and the 5-minute throttle stay right and nothing is dropped. Readings of
+  other boots, and older readings without `elapsedMs`, are never moved; for those, a reading "in the future" of a new one is
+  still dropped (as in 2.47.0). Time zones only change chart labels, which use the phone's current zone.
+- **Fuller format (2.47.1).** A reading also carries `plugged` (`EXTRA_PLUGGED`), `tempDeciC`, `chargeCounterUah`
+  (`BATTERY_PROPERTY_CHARGE_COUNTER`; unsupported = unavailable), `interactive` and `powerSave`. Anything Android did not
+  report is stored as JSON `null` and read back as unavailable, never 0.
+- **Migration.** The file keeps 2.47.0's first five columns unchanged and appends the new ones, so a 2.47.0 file is read as-is
+  (new fields unavailable; no rewrite needed) and, if the app is ever downgraded, 2.47.0 still reads a 2.47.1 file.
 - `battery/BatteryRepository.kt`: one process-wide instance over `files/battery_samples.json` (atomic temp-file + rename),
   thread-safe, memory-cached. On first run it imports Tune's older samples (`tune` prefs), which carry no boot id.
 - `battery/BatterySampler.kt`: reads the sticky `ACTION_BATTERY_CHANGED` and `Settings.Global.BOOT_COUNT` (public AOSP
@@ -57,10 +67,15 @@ No new foreground service, wakelock, exact alarm, periodic worker or permission 
 
 ## 4. 24 h timeline (`battery/BatteryTimeline.kt`)
 
-Readings more than **45 minutes** apart are not joined; the time between is a gap ("phone idle or Ultimate not opened"),
+Readings more than **90 minutes** apart (**6 hours** on the 7-day view; 45 minutes before 2.47.1) are not joined; the time
+between is a gap ("phone idle or Ultimate not opened"),
 and a boot change is a "phone restarted" gap. Empty stretches at the start and end of the window are gaps too, so a quiet
 morning is never drawn as a flat line. Charging bands merge ChargeLog sessions with runs of charging readings (lighter when
-inferred). A 7-day view uses the same builder.
+inferred). A 7-day view uses the same builder. Charging readings are still merged into one band only within 45 minutes.
+
+Drawing (2.47.1, ported from Gemini's bake-off build): a 0/50/100 % scale, clock-time labels in the phone's current zone
+(weekday on the 7-day view), gaps shaded, restarts marked with a dashed line, charging bands with a green top edge, the line
+green while charging, and a legend. Static: nothing animates, so reduced motion needs nothing.
 
 ## 5. Screen-off and overnight drain (`battery/ScreenDrain.kt`)
 
@@ -83,15 +98,22 @@ overlaps midnight to 6 am local time.
 
 Readable (Verified possible): Battery Saver (`PowerManager.isPowerSaveMode`, suggested only when <= 30 % off the charger or
 drain >= 8 %/h), screen timeout, adaptive brightness, refresh rate (only when a lower mode exists). Unreadable (Reviewed
-only): Adaptive Battery (its key is not read), and the top background usage-estimate app's battery setting. A setting that
-was already fine is never listed or claimed as a fix; one that regresses goes back to Suggested.
+only): Adaptive Battery (its key is not read), **Battery Protection / charge limit** (2.47.1; long-term health, not today's
+runtime; opens `TuneTarget.BatteryProtection`'s fallback chain, never reads Samsung's `protect_battery` or any OEM key), and
+the top background usage-estimate app's battery setting. A setting that was already fine is never listed or claimed as a fix;
+one that regresses goes back to Suggested.
+
+**Dismiss (2.47.1).** Any item can be dismissed. The dismissal is stored with the item's record (`fix_now` prefs), so it stays
+hidden after re-measuring and restarts; its state keeps being tracked while hidden. "Show N dismissed" brings them all back.
 
 ## 7. Per-app battery settings (`TuneTarget.AppBattery`)
 
 Chain, first one the phone resolves: OEM per-app page (table intentionally empty: no public Samsung per-app battery intent
-exists and Tune does not guess private ones) -> `android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL` (AOSP per-app battery
+exists and Tune does not guess private ones) -> `android.settings.APP_BATTERY_SETTINGS` with the package (2.47.1; hidden in
+the SDK but exported by some OEM Settings apps) -> `android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL` (AOSP per-app battery
 page, Android 12+) -> App info (`APPLICATION_DETAILS_SETTINGS`; its Battery entry holds the same choice) -> Samsung Device
-Care battery (Samsung only) -> Battery usage -> Settings. Every place that opens it shows: "Restricting background can break
+Care battery (Samsung only) -> Battery usage -> Settings. Every fallback step carries a short "what to tap" line that Tune
+shows when it had to fall back (2.47.1). Every place that opens it shows: "Restricting background can break
 messaging, alarms, wearables and VPNs." Ultimate never writes the setting and never uses `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.
 
 ## 8. Not done on purpose

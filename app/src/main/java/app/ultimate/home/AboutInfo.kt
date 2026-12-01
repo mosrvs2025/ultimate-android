@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.47.1", listOf(
+            "The Today Battery glance now opens Tune (its timeline and Fix Now) whenever this edition has Tune; its corner button still opens Android's own battery usage. Editions without Tune keep opening Android's battery screen.",
+            "Clearer battery chart: a 0–100% scale, clock times along the bottom, shaded gaps where there were no readings, restarts marked, charging drawn in green, and a legend. Readings up to 90 minutes apart (6 hours on the 7-day view) are joined; anything longer stays a gap.",
+            "Fix Now: dismiss any item and it stays hidden (Show dismissed brings them back), and a new Battery Protection item opens wherever your phone keeps its charge limit. Ultimate cannot read that setting, so you mark it reviewed; it is never shown as verified.",
+            "Per-app battery pages: Tune tries Android's app battery page first and, when your phone needs a fallback page, says what to tap there.",
+            "The battery log now also stores time since boot, plug type, temperature, charge counter, screen on and Battery Saver with each reading (unreported values stay empty, never 0), so a clock or time-zone change no longer reorders or drops readings. Older readings carry over as they are.",
+        ), tries = listOf("tune")),
         Entry("2.47.0", listOf(
             "Battery Intelligence. Ultimate now keeps one shared battery log on the phone (7 days, at most 3000 readings) that Tune, Timeline and a new Home battery card all read. Readings are opportunistic: taken when you come back to the home screen, open Tune or Timeline, plug in or unplug while Ultimate is running, or while the Rules service is already watching the battery, and at most one every 5 minutes. No new foreground service, wakelock, alarm, periodic job or permission, so a phone left alone in Doze simply has no readings for that time, and the charts show it as a gap.",
             "Tune's Overview now starts with a 24-hour battery line (and a 7-day view) with charging bands and honest gaps, the latest drain and the last 24 h on battery; screen-off and overnight drain worked out from Android's own screen on/off events (with the Usage Access Tune already uses); a Fix Now list whose items are Verified only when Tune itself reads the setting again and sees it changed, Suggested until then, or Reviewed (unverified) when only you can check it; and a charging-habits card about long-term battery health (kept apart from daily runtime).",

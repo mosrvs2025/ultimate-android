@@ -141,6 +141,8 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
             onDismissBanner = { manager.dismissBanner() },
             onExit = onExit,
             onMarkReviewed = { manager.markReviewed(it) },
+            onDismissFix = { manager.dismissFix(it) },
+            onRestoreFixes = { manager.restoreDismissedFixes() },
         )
     }
 }
@@ -165,6 +167,8 @@ internal fun TuneHudContent(
     onExit: () -> Unit,
     showShellActions: Boolean = true,
     onMarkReviewed: (String) -> Unit = {},
+    onDismissFix: (String) -> Unit = {},
+    onRestoreFixes: () -> Unit = {},
 ) {
     val look = LocalLook.current
     val motion = motionOn()
@@ -296,19 +300,25 @@ internal fun TuneHudContent(
                                 )
                             }
                             if (state.battery?.habits != null) item("charging-habits") { ChargingHabitsCard(state.battery) }
+                            val shownFixes = state.fixNow.filterNot { it.dismissed }
+                            val hiddenFixes = state.fixNow.size - shownFixes.size
                             if (state.fixNow.isNotEmpty()) {
                                 item("fix-now-header") {
                                     SectionHeader(
                                         title = "FIX NOW",
-                                        trailing = "${state.fixNow.count { it.state == app.ultimate.battery.FixState.Verified }}/${state.fixNow.size} verified",
+                                        trailing = "${shownFixes.count { it.state == app.ultimate.battery.FixState.Verified }}/${shownFixes.size} verified",
                                     )
                                 }
-                                items(state.fixNow, key = { "fix-" + it.id }) { fix ->
+                                items(shownFixes, key = { "fix-" + it.id }) { fix ->
                                     FixNowCard(
                                         item = fix,
                                         onOpen = { lightTick(); onOpenTarget(fix.target) },
                                         onMarkReviewed = { lightTick(); onMarkReviewed(fix.id) },
+                                        onDismiss = { lightTick(); onDismissFix(fix.id) },
                                     )
+                                }
+                                if (hiddenFixes > 0) item("fix-now-hidden") {
+                                    HudSecondaryButton("Show $hiddenFixes dismissed") { lightTick(); onRestoreFixes() }
                                 }
                             }
                             item("before-after") {

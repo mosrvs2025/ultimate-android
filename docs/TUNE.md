@@ -31,6 +31,11 @@ Overview gained a 24 h / 7 day battery timeline, screen-off and overnight drain,
 and a charging-habits card, all read from the shared battery log. Per-app battery links use `TuneTarget.AppBattery`'s
 OEM-safe chain. See `docs/BATTERY.md`.
 
+2.47.1 (ports from Gemini's bake-off build): the Today **Battery** glance opens Tune when the edition has it (Android's
+battery usage stays on its corner button); a clearer chart (scale, clock labels, shaded gaps, legend); Fix Now items can be
+dismissed (remembered) and a Battery Protection item can be marked reviewed; per-app fallbacks say what to tap; readings carry
+elapsed realtime and more fields so clock or time-zone changes cannot reorder them.
+
 ## Architecture
 
 Pure Kotlin logic is separated from Android framework readers so every calculation, threshold, ranking rule, fallback chain, and wording invariant is unit-tested on the JVM:

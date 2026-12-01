@@ -1,6 +1,21 @@
 package app.ultimate.tune
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -19,10 +34,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -45,6 +58,10 @@ internal const val RESTRICT_WARNING =
 object BatteryWords {
     fun drain(r: DrainResult): String = BatteryDrain.words(r)
 
+    /** Chart axis label in the phone's current time zone: "18:00" on the 24 h chart, "Mon" on the 7-day one. */
+    fun axisLabel(ms: Long, week: Boolean, zone: ZoneId = ZoneId.systemDefault()): String =
+        DateTimeFormatter.ofPattern(if (week) "EEE" else "HH:mm", Locale.US).format(Instant.ofEpochMilli(ms).atZone(zone))
+
     /** "18 readings · 62% of the day covered · 2 gaps (phone idle) · 1 restart", or why there is nothing to draw. */
     fun coverage(day: BatteryDay): String {
         if (day.sampleCount == 0) return "No readings in this window yet. Readings are taken when you go home, open Tune or Timeline, or plug in."
@@ -59,9 +76,9 @@ object BatteryWords {
     }
 }
 
-/** 24 h (or 7 d) battery line with charging bands and gaps that stay gaps. */
+/** 24 h (or 7 d) battery line with charging bands and gaps that stay gaps (chart drawing ported from Gemini's 2.47.0 build). */
 @Composable
-internal fun BatteryTimelineCard(insights: BatteryInsights?, onOpenBatteryUsage: () -> Unit) {
+internal fun BatteryTimelineCard(insights: BatteryInsights?, onOpenBatteryUsage: () -> Unit, zone: ZoneId = ZoneId.systemDefault()) {
     val look = LocalLook.current
     var week by rememberSaveable { mutableStateOf(false) }
     HudCard {
@@ -75,11 +92,25 @@ internal fun BatteryTimelineCard(insights: BatteryInsights?, onOpenBatteryUsage:
         }
         val day = if (week) insights.week else insights.day
         Spacer(Modifier.height(8.dp))
-        BatteryChart(day, Modifier.fillMaxWidth().height(120.dp).semantics { contentDescription = "Battery level chart. ${BatteryWords.coverage(day)}" })
+        val axis = TextStyle(fontFeatureSettings = "tnum")
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.height(120.dp).width(30.dp), verticalArrangement = Arrangement.SpaceBetween, horizontalAlignment = Alignment.End) {
+                listOf("100%", "50%", "0%").forEach { Text(it, color = look.dim, fontSize = 9.sp, fontFamily = look.face, style = axis) }
+            }
+            Spacer(Modifier.width(6.dp))
+            BatteryChart(day, Modifier.weight(1f).height(120.dp).semantics { contentDescription = "Battery level chart. ${BatteryWords.coverage(day)}" })
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(Modifier.fillMaxWidth().padding(start = 36.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text(BatteryWords.axisLabel(day.fromMs, week, zone), color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = axis)
+            Text(BatteryWords.axisLabel(day.fromMs + (day.toMs - day.fromMs) / 2, week, zone), color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = axis)
+            Text("Now", color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = axis)
+        }
         Spacer(Modifier.height(6.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(if (week) "7 days ago" else "24 h ago", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
-            Text("now", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            LegendDot(look.pulse, "On battery")
+            LegendDot(look.ok, "Charging")
+            LegendDot(look.dim.copy(alpha = 0.5f), "Gap (no readings)")
         }
         Spacer(Modifier.height(6.dp))
         Text(BatteryWords.coverage(day), color = look.dim, fontSize = 11.sp, fontFamily = look.face)
@@ -88,7 +119,7 @@ internal fun BatteryTimelineCard(insights: BatteryInsights?, onOpenBatteryUsage:
         FactRow("Last 24 h on battery", BatteryWords.drain(insights.last24h))
         Spacer(Modifier.height(4.dp))
         Text(
-            "Green bands: charging (lighter = times worked out from readings). Blank stretches are gaps: Ultimate never wakes the phone to measure, so time in Doze has no readings and is not drawn as a line.",
+            "Lighter green = charging times worked out from readings. Shaded stretches are gaps: Ultimate never wakes the phone to measure, so time in Doze has no readings and no line.",
             color = look.dim, fontSize = 11.sp, fontFamily = look.face,
         )
         Spacer(Modifier.height(8.dp))
@@ -97,29 +128,42 @@ internal fun BatteryTimelineCard(insights: BatteryInsights?, onOpenBatteryUsage:
 }
 
 @Composable
+private fun LegendDot(color: Color, label: String) {
+    val look = LocalLook.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+        Text(label, color = look.dim, fontSize = 10.sp, fontFamily = look.face)
+    }
+}
+
+/** Static chart (no animation, so reduced motion needs nothing): grid, shaded gaps, charging bands, then the measured line. */
+@Composable
 private fun BatteryChart(day: BatteryDay, modifier: Modifier) {
     val look = LocalLook.current
     Canvas(modifier) {
+        val padY = 6.dp.toPx()
+        val plotH = (size.height - 2 * padY).coerceAtLeast(1f)
         val span = (day.toMs - day.fromMs).coerceAtLeast(1L).toFloat()
         fun x(t: Long) = ((t - day.fromMs) / span).coerceIn(0f, 1f) * size.width
-        fun y(p: Int) = size.height * (1f - p.coerceIn(0, 100) / 100f)
-        // Level grid at 25/50/75 %.
-        listOf(25, 50, 75).forEach { p -> drawLine(look.grid, Offset(0f, y(p)), Offset(size.width, y(p)), 1f) }
-        day.bands.forEach { b ->
-            drawRect(look.ok.copy(alpha = if (b.inferred) 0.10f else 0.20f), Offset(x(b.startMs), 0f), Size((x(b.endMs) - x(b.startMs)).coerceAtLeast(2f), size.height))
-        }
+        fun y(p: Int) = padY + plotH * (1f - p.coerceIn(0, 100) / 100f)
+        listOf(0, 50, 100).forEach { p -> drawLine(look.grid, Offset(0f, y(p)), Offset(size.width, y(p)), 1.dp.toPx()) }
         val dash = PathEffect.dashPathEffect(floatArrayOf(6f, 6f))
         day.gaps.forEach { g ->
-            drawLine(look.dim.copy(alpha = 0.5f), Offset(x(g.startMs), size.height - 1f), Offset(x(g.endMs), size.height - 1f), 2f, pathEffect = dash)
+            drawRect(look.dim.copy(alpha = if (look.light) 0.08f else 0.11f), Offset(x(g.startMs), padY), Size((x(g.endMs) - x(g.startMs)).coerceAtLeast(2f), plotH))
+            if (g.reason == GapReason.Reboot) drawLine(look.hazard.copy(alpha = 0.65f), Offset(x(g.startMs), padY), Offset(x(g.startMs), padY + plotH), 1.2.dp.toPx(), pathEffect = dash)
         }
+        day.bands.forEach { b ->
+            val w = (x(b.endMs) - x(b.startMs)).coerceAtLeast(3f)
+            drawRect(look.ok.copy(alpha = if (b.inferred) 0.09f else 0.18f), Offset(x(b.startMs), padY), Size(w, plotH))
+            drawLine(look.ok.copy(alpha = if (b.inferred) 0.45f else 0.85f), Offset(x(b.startMs), padY), Offset(x(b.startMs) + w, padY), 2.dp.toPx())
+        }
+        val stroke = 2.2.dp.toPx()
         day.runs.forEach { run ->
-            if (run.points.size == 1) {
-                val p = run.points.first(); drawCircle(look.pulse, 3.dp.toPx(), Offset(x(p.atMs), y(p.levelPct)))
-            } else {
-                val path = Path()
-                run.points.forEachIndexed { i, p -> if (i == 0) path.moveTo(x(p.atMs), y(p.levelPct)) else path.lineTo(x(p.atMs), y(p.levelPct)) }
-                drawPath(path, look.pulse, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round))
+            run.points.zipWithNext { a, b ->
+                drawLine(if (a.charging && b.charging) look.ok else look.pulse, Offset(x(a.atMs), y(a.levelPct)), Offset(x(b.atMs), y(b.levelPct)), stroke, cap = StrokeCap.Round)
             }
+            val r = (if (run.points.size == 1) 3.2.dp else 2.2.dp).toPx()
+            run.points.forEach { p -> drawCircle(if (p.charging) look.ok else look.pulse, r, Offset(x(p.atMs), y(p.levelPct))) }
         }
     }
 }
@@ -151,8 +195,9 @@ internal fun ScreenOffCard(insights: BatteryInsights?, screenAccess: Boolean, on
 }
 
 /** One Fix Now item with its honest state. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun FixNowCard(item: FixItem, onOpen: () -> Unit, onMarkReviewed: () -> Unit) {
+internal fun FixNowCard(item: FixItem, onOpen: () -> Unit, onMarkReviewed: () -> Unit, onDismiss: () -> Unit = {}) {
     val look = LocalLook.current
     val color = when (item.state) { FixState.Verified -> look.ok; FixState.Reviewed -> look.dim; FixState.Suggested -> look.pulse }
     HudCard(borderColor = color.copy(alpha = 0.4f)) {
@@ -165,14 +210,13 @@ internal fun FixNowCard(item: FixItem, onOpen: () -> Unit, onMarkReviewed: () ->
         Text(item.detail, color = look.dim, fontSize = 12.sp, fontFamily = look.face)
         Text(item.evidence, color = look.fg.copy(alpha = 0.8f), fontSize = 11.sp, fontFamily = look.face)
         if (item.target is TuneTarget.AppBattery) Text(RESTRICT_WARNING, color = look.hazard, fontSize = 11.sp, fontFamily = look.face)
-        if (item.state != FixState.Verified) {
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HudActionButton("Open setting", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpen)
-                if (item.canMarkReviewed) HudSecondaryButton("Mark reviewed", onClick = onMarkReviewed)
-            }
-            if (item.kind == FixKind.Readable && item.state == FixState.Suggested) Text("Re-measure after changing it; it is marked done only when Tune reads the new value.", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+        Spacer(Modifier.height(8.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (item.state != FixState.Verified) HudActionButton("Open setting", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpen)
+            if (item.canMarkReviewed) HudSecondaryButton("Mark reviewed", onClick = onMarkReviewed)
+            HudSecondaryButton("Dismiss", onClick = onDismiss)
         }
+        if (item.kind == FixKind.Readable && item.state == FixState.Suggested) Text("Re-measure after changing it; it is marked done only when Tune reads the new value.", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
     }
 }
 
