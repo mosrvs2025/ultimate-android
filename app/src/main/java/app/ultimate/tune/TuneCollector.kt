@@ -51,6 +51,8 @@ class TuneCollector(private val context: Context) {
         ownPackages: Set<String>,
         nowMs: Long = System.currentTimeMillis(),
         identitiesBudget: IdentitiesBudgetSnapshot? = null,
+        chargeSessions: List<ChargeSession> = emptyList(),
+        fixNowMemory: FixNowMemory = FixNowMemory(),
     ): TuneInput {
         val usageAccess = hasUsageAccess()
         val selfBucket = readSelfStandbyBucket()
@@ -58,6 +60,7 @@ class TuneCollector(private val context: Context) {
         val thermal = readThermalAndCharging()
         val storage = readStorage(usageAccess)
         val appUsage = if (usageAccess) readAppUsage(nowMs) else emptyList()
+        val screenEvents = if (usageAccess) readScreenEvents(nowMs) else emptyList()
         val radios = readRadiosAndFootprint(sessions, identitiesBudget)
         return TuneInput(
             measuredAtMs = nowMs,
@@ -70,19 +73,15 @@ class TuneCollector(private val context: Context) {
             radios = radios,
             batterySamples = samples,
             ownPackages = ownPackages,
+            chargeSessions = chargeSessions,
+            screenEvents = screenEvents,
+            fixNowMemory = fixNowMemory,
         )
     }
 
-    /** Current battery level sample, or null if Android did not report level. */
-    fun currentBatterySample(nowMs: Long = System.currentTimeMillis()): BatterySample? {
-        val intent = runCatching { context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull() ?: return null
-        val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-        val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-        if (level < 0) return null
-        val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
-        val charging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        return BatterySample(nowMs, (level * 100 / scale).coerceIn(0, 100), charging)
-    }
+    /** Current rich battery sample, or null if Android did not report level. */
+    fun currentBatterySample(nowMs: Long = System.currentTimeMillis()): BatterySample? =
+        BatterySampler.readSample(context, SampleSource.TuneRefresh, nowMs = nowMs)
 
     /** Actually deletes files inside Ultimate's own cache directories (`cacheDir` and `externalCacheDir`). */
     fun clearUltimateCache(): Long {
@@ -102,47 +101,55 @@ class TuneCollector(private val context: Context) {
             .sumOf { dirSize(it) }
     }
 
-    /** Opens the first resolvable system settings screen for [target], falling back gracefully across AOSP / Samsung OEMs. */
+    /** Opens the first resolvable and launchable system settings screen for [target], falling back safely across OEMs. */
     fun openTarget(target: TuneTarget): TargetLaunchResult {
-        val resolved = TuneIntents.pickFirstResolvable(target) { candidate ->
-            canResolve(toIntent(candidate))
-        } ?: return TargetLaunchResult(
-            opened = false,
+        val candidates = TuneIntents.candidates(target)
+        val tried = mutableSetOf<Int>()
+        while (true) {
+            val resolved = TuneIntents.pickFirstResolvable(target) { candidate ->
+                val idx = candidates.indexOf(candidate)
+                idx !in tried && canResolve(toIntent(candidate))
+            } ?: break
+            val idx = candidates.indexOf(resolved.candidate)
+            tried += idx
+            val launched = runCatching {
+                context.startActivity(toIntent(resolved.candidate))
+            }.isSuccess
+            if (launched) {
+                val hint = resolved.candidate.instructions?.let { " $it" }.orEmpty()
+                return TargetLaunchResult(
+                    opened = true,
+                    label = resolved.candidate.label,
+                    usedFallback = resolved.usedFallback,
+                    message = if (resolved.usedFallback) {
+                        "Opened ${resolved.candidate.label} (fallback for this phone).$hint"
+                    } else {
+                        "Opened ${resolved.candidate.label}.$hint"
+                    },
+                )
+            }
+        }
+
+        val fallback = runCatching {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }.isSuccess
+        val hint = candidates.lastOrNull()?.instructions?.let { " $it" }.orEmpty()
+        return TargetLaunchResult(
+            opened = fallback,
             label = "Settings",
             usedFallback = true,
-            message = "This phone does not expose that settings page directly — open Settings manually.",
+            message = if (fallback) {
+                "Opened Settings.$hint"
+            } else {
+                "This phone does not expose that settings page directly — open Settings manually.$hint"
+            },
         )
-
-        val launched = runCatching {
-            context.startActivity(toIntent(resolved.candidate))
-        }.isSuccess
-        return if (launched) {
-            TargetLaunchResult(
-                opened = true,
-                label = resolved.candidate.label,
-                usedFallback = resolved.usedFallback,
-                message = if (resolved.usedFallback) {
-                    "Opened ${resolved.candidate.label} (fallback for this phone)."
-                } else {
-                    "Opened ${resolved.candidate.label}."
-                },
-            )
-        } else {
-            val fallback = runCatching {
-                context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }.isSuccess
-            TargetLaunchResult(
-                opened = fallback,
-                label = "Settings",
-                usedFallback = true,
-                message = if (fallback) "Opened Settings." else "Could not open Settings on this phone.",
-            )
-        }
     }
 
     private fun toIntent(candidate: IntentCandidate): Intent =
         Intent(candidate.action).apply {
             candidate.dataUri?.let { data = Uri.parse(it) }
+            candidate.extras.forEach { (k, v) -> putExtra(k, v) }
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
 
@@ -153,7 +160,7 @@ class TuneCollector(private val context: Context) {
         } else {
             pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
         }
-        info != null
+        info != null && info.activityInfo?.exported != false
     }.getOrDefault(false)
 
     /**
@@ -255,6 +262,28 @@ class TuneCollector(private val context: Context) {
         }
     }
 
+    /**
+     * Reads `SCREEN_INTERACTIVE` / `SCREEN_NON_INTERACTIVE` events (API 28+) over the last 48 h
+     * using the existing optional Usage Access permission (no new permissions).
+     */
+    private fun readScreenEvents(nowMs: Long): List<ScreenStateEvent> {
+        val usm = context.getSystemService(UsageStatsManager::class.java) ?: return emptyList()
+        val fromMs = nowMs - TWO_DAYS_MS
+        val out = mutableListOf<ScreenStateEvent>()
+        runCatching {
+            val events = usm.queryEvents(fromMs, nowMs)
+            val e = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                when (e.eventType) {
+                    UsageEvents.Event.SCREEN_INTERACTIVE -> out += ScreenStateEvent(e.timeStamp, interactive = true)
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> out += ScreenStateEvent(e.timeStamp, interactive = false)
+                }
+            }
+        }
+        return out
+    }
+
     private fun readDisplay(): DisplayFacts {
         val dm = context.getSystemService(DisplayManager::class.java)
         val display = runCatching { dm?.getDisplay(Display.DEFAULT_DISPLAY) }.getOrNull()
@@ -352,6 +381,11 @@ class TuneCollector(private val context: Context) {
             bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
                 ?.takeIf { it != Int.MIN_VALUE && it != 0 }
         }.getOrNull()
+        val chargeCounterUah = runCatching {
+            bm?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CHARGE_COUNTER)
+                ?.takeIf { it != Int.MIN_VALUE && it > 0 }
+                ?.toLong()
+        }.getOrNull()
 
         return ThermalChargingFacts(
             thermalStatus = thermalStatus,
@@ -365,6 +399,7 @@ class TuneCollector(private val context: Context) {
             batteryHealth = health,
             batteryCycles = cycles,
             powerSaveMode = powerSave,
+            chargeCounterUah = chargeCounterUah,
         )
     }
 
@@ -461,5 +496,6 @@ class TuneCollector(private val context: Context) {
 
     private companion object {
         const val DAY_MS = 24L * 60L * 60L * 1000L
+        const val TWO_DAYS_MS = 48L * 60L * 60L * 1000L
     }
 }

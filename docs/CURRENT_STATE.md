@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.46.0**, build (versionCode) **171** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.47.0**, build (versionCode) **172** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -61,7 +61,7 @@ Descriptions are each tool's own tagline.
 | 3 | `ssh` | SSH and SFTP | Ultimate+ only | Approved computers only |
 | 4 | `hosts` | SSH hosts | Ultimate+ only | Connect to your servers |
 | 5 | `checkup` | Phone checkup | both | Security, privacy and what your apps can reach |
-| 5b | `tune` | Tune | both | Speed, battery and thermal coach — no root (`tune/`, `docs/TUNE.md`, added 2.43.0) |
+| 5b | `tune` | Tune | both | Battery timeline, heat, display & usage coach — no root (`tune/`, `docs/TUNE.md`, added 2.43.0, Battery Intelligence v1 in 2.47.0) |
 | 6 | `studio` | Studio | both | Turn your clips and music into a film. Offline. |
 | 7 | `recorder` | Recorder | both | Record voice or music, even with the screen off |
 | 8 | `photos` | Photos | both | Resize, crop and remove location from photos |
@@ -99,6 +99,16 @@ Descriptions are each tool's own tagline.
 
 Not tools but part of the product: the Home screen (search bar, body pulse, live cards, tools), Settings (one screen since
 2.45.0, see below), the Library and Activity tabs, the Open-with player (`PlayerActivity`, section 6.11), and background services.
+
+### Battery Intelligence v1 (Tune, 2.47.0)
+
+Extends `tune/` across both Ultimate+ (`app.ultimate.plus`) and offline Ultimate (`app.ultimate`) with **zero new manifest permissions** (offline Ultimate retains no `INTERNET` permission):
+- **ChargeReceiver audit & fix (`timeline/ChargeLog.kt`, `UltimateApp.kt`):** removed the broken manifest-declared implicit `ACTION_POWER_CONNECTED` / `ACTION_POWER_DISCONNECTED` receiver from both edition manifests (Android 8+ restricts manifest implicit power broadcasts) and registered `ChargeReceiver` dynamically while Ultimate's process is alive, recording observed plug/unplug transitions immediately into both `ChargeLog` and the shared `TuneStore` and reconciling stale open sessions against sticky `ACTION_BATTERY_CHANGED` without fabricating unknown unplug times.
+- **Shared opportunistic sample repository (`tune/TuneStore.kt`):** single process-wide file-backed store (`TuneStore.shared`, 7-day retention, 3,000-sample cap, source tracking, legacy SharedPreferences migration, zero disk writes on throttled reads). Opportunistic hooks in `HomeActivity.onResume` (launcher resume, ≤ 1 sample / 5 min), `Today.kt` (Home dashboard, ≤ 1 / 5 min), `RulesService.LiveTriggers` (piggyback only while already running, ≤ 1 / 5 min unless charging transitions), `ChargeReceiver` (immediate), and `TuneManager.refresh` (immediate). Uses `elapsedRealtimeMs` + `bootCount` for intra-boot durations and reboot detection.
+- **Drain math, 24 h / 7 d timeline, overnight & charging habits (`tune/TuneTimeline.kt`):** pure Kotlin math requiring ≥ 30 min and ≥ 2 pp drop for nonzero rates (with resolution-limited `0.0%/hr` support), total loss / total eligible time aggregation, charging/reboot/uncertain exclusion, 24 h and 7 d timelines with honest unmeasured gaps (never interpolated), `UsageStatsManager` `SCREEN_INTERACTIVE`/`SCREEN_NON_INTERACTIVE` screen-on/off/overnight attribution (only when evidence is confident), and a 7-day `ChargeLog` charging-habits summary kept separate as lifetime battery health.
+- **Verified Fix Now, honest labels, OEM-safe per-app navigation & Home card (`tune/TuneFixNow.kt`, `tune/TuneIntents.kt`, `tune/TuneScreen.kt`, `home/Today.kt`):** Fix Now states (`Verified setting` granted only after re-measure proves the public API fact changed, `Suggested` with trade-off/restriction warnings, `Reviewed (unverified)` for hidden toggles like Battery Protection without reading OEM keys); relabelled Battery Settings Score and usage estimates; OEM-safe `TuneTarget.AppBattery` fallback chain skipping unexported activities and forbidding `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`; Home Battery glance opens Tune Overview with Android's battery usage screen one tap away.
+- **Tests & build verification (Linux, Robolectric, no physical device):** Ultimate+ unit tests **1,367 total** (**1,269 executed**, 0 failures, 0 errors, **98 skipped** screenshot-only and hardware tests), including new JVM (`tune/TuneBatteryIntelligenceTest`: 10 tests) and Robolectric (`tune/BatteryIntegrationTest`: 7 tests) suites alongside existing `TuneEngineTest` (9), `TuneCollectorTest` (2), `ChargeLogTest` (1), and Roborazzi `TuneShotsTest` (9 shots rendered with `-Pscreenshots` under `docs/screenshots/tune-*.png`); watch (`wear`) **20 run, 0 failures**; release lint (Ultimate+, watch) clean; Ultimate+, offline Ultimate, and watch release APKs built and verified (`versionName 2.47.0`, `versionCode 172`; offline Ultimate merged and packaged APK confirmed to have **no `android.permission.INTERNET`**).
+- **Not yet tried on a phone (Galaxy Z Flip 6 target):** real 7-day battery curves and overnight Doze gaps, physical Samsung One UI / AOSP per-app battery & Battery Protection settings landing, live `UsageStatsManager` `SCREEN_INTERACTIVE` / `SCREEN_NON_INTERACTIVE` and foreground-service telemetry, `BATTERY_PROPERTY_CHARGE_COUNTER` and `PowerManager.getThermalHeadroom` hardware values, and process-survival cadence of dynamic `ChargeReceiver`.
 
 ### Settings (one screen since 2.45.0)
 

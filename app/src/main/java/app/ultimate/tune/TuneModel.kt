@@ -42,6 +42,30 @@ enum class PluggedType(val label: String) {
     Dock("Dock"),
 }
 
+/** Battery charging state mapped cleanly from BatteryManager.EXTRA_STATUS. */
+enum class ChargingStatus(val label: String) {
+    Unknown("Unknown"),
+    Charging("Charging"),
+    Discharging("Discharging"),
+    NotCharging("Not charging"),
+    Full("Full"),
+}
+
+/** Where a battery sample originated, tracked so throttle rules and audit logs stay transparent. */
+enum class SampleSource(val code: String, val label: String) {
+    TuneRefresh("tune_refresh", "Tune refresh"),
+    LauncherResume("launcher_resume", "Launcher resume"),
+    ChargeCallback("charge_callback", "Charger change"),
+    RulesCallback("rules_callback", "Rules service"),
+    HomeResume("home_resume", "Home dashboard"),
+    Legacy("legacy", "Legacy sample"),
+    ;
+
+    companion object {
+        fun fromCode(code: String?): SampleSource = entries.firstOrNull { it.code == code } ?: Legacy
+    }
+}
+
 /** App standby bucket as defined by Android UsageStatsManager. */
 enum class StandbyBucket(val label: String) {
     Exempted("Exempted"),
@@ -124,6 +148,8 @@ data class ThermalChargingFacts(
     val batteryHealth: String?,
     val batteryCycles: Int?,
     val powerSaveMode: Boolean?,
+    /** Battery charge counter in microampere-hours (BATTERY_PROPERTY_CHARGE_COUNTER); null when unsupported (never 0). */
+    val chargeCounterUah: Long? = null,
 ) {
     /** Approximate power draw or charge rate in watts when both current and voltage are reported, else null. */
     val estimatedWatts: Float?
@@ -191,19 +217,225 @@ data class RadioAndFootprint(
     val identitiesBudget: IdentitiesBudgetSnapshot? = null,
 )
 
-/** One timestamped battery level sample used to measure real unplugged drain/hour. */
+/**
+ * One timestamped battery sample stored in the shared opportunistic repository.
+ * Uses [elapsedRealtimeMs] (with [bootCount]) for intra-boot durations and reboot detection,
+ * and [wallTimeMs] for chart axis labels. Unsupported readings are null, never 0.
+ */
 data class BatterySample(
-    val atMs: Long,
-    val levelPct: Int,
+    val wallTimeMs: Long,
+    val levelPercent: Int,
     val charging: Boolean,
+    val elapsedRealtimeMs: Long? = null,
+    val pluggedType: PluggedType? = null,
+    val chargingStatus: ChargingStatus = if (charging) ChargingStatus.Charging else ChargingStatus.Discharging,
+    val temperatureDeciC: Int? = null,
+    val chargeCounterUah: Long? = null,
+    val interactive: Boolean? = null,
+    val powerSaveMode: Boolean? = null,
+    val source: SampleSource = SampleSource.TuneRefresh,
+    val bootCount: Int? = null,
+) {
+    /** Compatibility aliases for existing readers. */
+    val atMs: Long get() = wallTimeMs
+    val levelPct: Int get() = levelPercent
+
+    /**
+     * Definite charging state:
+     * - `true` when charging, full, or plugged in (including paused AC/USB/wireless charge protection).
+     * - `false` when clearly discharging / unplugged.
+     * - `null` when uncertain (e.g. [ChargingStatus.Unknown], or [ChargingStatus.NotCharging] without confirming unplugged);
+     *   uncertain intervals are excluded from discharge math.
+     */
+    val definiteChargingState: Boolean?
+        get() = when {
+            chargingStatus == ChargingStatus.Unknown -> null
+            chargingStatus == ChargingStatus.Charging || chargingStatus == ChargingStatus.Full -> true
+            pluggedType != null && pluggedType != PluggedType.Unplugged -> true
+            charging -> true
+            chargingStatus == ChargingStatus.NotCharging ->
+                if (pluggedType == PluggedType.Unplugged) false else null
+            chargingStatus == ChargingStatus.Discharging -> false
+            else -> null
+        }
+}
+
+/** Pure Android-free view of a ChargeLog charging session. */
+data class ChargeSession(
+    val startMs: Long,
+    val endMs: Long,
+    val fromPercent: Int? = null,
+    val toPercent: Int? = null,
+    val ongoing: Boolean = false,
 )
 
-/** Measured battery drain rate computed strictly from real unplugged samples; never estimated without samples. */
+/** Screen interactive / non-interactive transition from UsageStatsManager (API 28+). */
+data class ScreenStateEvent(
+    val wallTimeMs: Long,
+    val interactive: Boolean,
+)
+
+/** Measured battery drain rate computed strictly from real eligible unplugged intervals; never fabricated. */
 data class DrainEstimate(
     val pctPerHour: Float,
     val windowMinutes: Long,
     val startPct: Int,
     val endPct: Int,
+    val totalDropPct: Int = (startPct - endPct).coerceAtLeast(0),
+    val resolutionLimited: Boolean = false,
+    val eligibleIntervals: Int = 1,
+)
+
+enum class TimelineRange(val label: String, val durationMs: Long, val gapThresholdMs: Long) {
+    Last24h("24 h", 24L * 3_600_000L, 90L * 60_000L),
+    Last7d("7 d", 7L * 24L * 3_600_000L, 6L * 3_600_000L),
+}
+
+enum class GapReason(val label: String) {
+    MissingData("No samples"),
+    Reboot("Reboot"),
+}
+
+data class TimelinePoint(
+    val wallTimeMs: Long,
+    val xFraction: Float,
+    val levelPercent: Int,
+    val charging: Boolean,
+    val interactive: Boolean?,
+    val source: SampleSource,
+)
+
+/** Continuous observed segment of the battery curve; never bridges across gaps or reboots. */
+data class TimelineSegment(
+    val points: List<TimelinePoint>,
+    val charging: Boolean,
+)
+
+/** Shaded band marking missing observations (Doze, process killed, or device reboot). */
+data class TimelineGap(
+    val startMs: Long,
+    val endMs: Long,
+    val startX: Float,
+    val endX: Float,
+    val reason: GapReason,
+)
+
+/** Shaded band marking an observed charging period. */
+data class ChargingBand(
+    val startMs: Long,
+    val endMs: Long,
+    val startX: Float,
+    val endX: Float,
+    val startLevel: Int?,
+    val endLevel: Int?,
+)
+
+/** Pure drawable model for the 24 h / 7 d battery timeline, unit-tested without Compose. */
+data class BatteryTimeline(
+    val range: TimelineRange,
+    val windowStartMs: Long,
+    val windowEndMs: Long,
+    val points: List<TimelinePoint>,
+    val segments: List<TimelineSegment>,
+    val chargingBands: List<ChargingBand>,
+    val gaps: List<TimelineGap>,
+    val observedCoverageFraction: Float,
+    val drainEstimate: DrainEstimate?,
+    val minLevel: Int?,
+    val maxLevel: Int?,
+    val sampleCount: Int,
+) {
+    val hasChartableHistory: Boolean get() = points.size >= 2
+    val isEmpty: Boolean get() = points.size < 2 && chargingBands.isEmpty()
+}
+
+enum class DataCoverage(val label: String) {
+    Good("Good coverage"),
+    Partial("Partial coverage"),
+    Insufficient("Insufficient data"),
+}
+
+/** Honest overnight unplugged drain analysis; never guesses when evidence is incomplete. */
+sealed interface OvernightResult {
+    data class Measured(
+        val dropPct: Int,
+        val durationMs: Long,
+        val pctPerHour: Float,
+        val startPct: Int,
+        val endPct: Int,
+        val startWallMs: Long,
+        val endWallMs: Long,
+        val resolutionLimited: Boolean,
+    ) : OvernightResult
+
+    data class ChargedOvernight(val summary: String) : OvernightResult
+
+    data class Unavailable(val reason: String) : OvernightResult
+}
+
+/** Split of unplugged drain into screen-on, screen-off (idle), and overnight loss when UsageStats evidence is confident. */
+data class DrainBreakdown(
+    val screenOn: DrainEstimate?,
+    val screenOff: DrainEstimate?,
+    val overnight: OvernightResult,
+    val unclassifiedMinutes: Long,
+    val coverage: DataCoverage,
+    val note: String,
+)
+
+/** 7-day ChargeLog-based charging habits summary; kept clearly separate as long-term battery health (not today's runtime). */
+data class ChargingHabitsSummary(
+    val sessionCount7d: Int,
+    val overnightFullCount7d: Int,
+    val longSitAtFullCount7d: Int,
+    val chargedToFullCount7d: Int,
+    val averagePlugInPct: Int?,
+    val headline: String,
+    val detail: String,
+    val longevityNote: String,
+    val batteryProtectionReviewed: Boolean,
+)
+
+/** How Tune determines whether a Fix Now item is complete. */
+enum class FixVerificationKind {
+    /** Public Android API exposes the exact state; marked Verified only after re-measure sees it change. */
+    PublicApiVerifiable,
+    /** Actionable with user trade-offs or partial visibility; never granted Verified on faith. */
+    TradeOffSuggested,
+    /** System does not expose the toggle (e.g. OEM Battery Protection); user can only mark Reviewed. */
+    UserReviewedOnly,
+}
+
+enum class FixStatus(val badge: String) {
+    Suggested("Suggested"),
+    Verified("Verified setting"),
+    Reviewed("Reviewed (unverified)"),
+}
+
+/** One item in the curated Overview Fix Now list. */
+data class FixNowItem(
+    val id: String,
+    val title: String,
+    val detail: String,
+    val evidence: String,
+    val tradeOffNote: String? = null,
+    val provenance: Provenance,
+    val verificationKind: FixVerificationKind,
+    val status: FixStatus,
+    val priority: TunePriority,
+    val actionLabel: String? = null,
+    val target: TuneTarget? = null,
+    val ownAction: OwnAction? = null,
+) {
+    val canMarkReviewed: Boolean get() = verificationKind != FixVerificationKind.PublicApiVerifiable && status != FixStatus.Reviewed
+}
+
+/** Persisted Fix Now state: dismissed, user-reviewed, attempted (awaiting re-measure), and re-measure-verified ids. */
+data class FixNowMemory(
+    val dismissedIds: Set<String> = emptySet(),
+    val reviewedIds: Set<String> = emptySet(),
+    val attemptedIds: Set<String> = emptySet(),
+    val verifiedIds: Set<String> = emptySet(),
 )
 
 /** Pure action that acts only inside Ultimate itself. */
@@ -226,7 +458,7 @@ data class TuneSuggestion(
     val ownAction: OwnAction? = null,
 )
 
-/** One factor in the 0..100 Battery & Speed score breakdown. */
+/** One factor in the 0..100 Battery Settings Score breakdown. */
 data class ScoreFactor(
     val id: String,
     val label: String,
@@ -257,6 +489,10 @@ data class TuneInput(
     val radios: RadioAndFootprint,
     val batterySamples: List<BatterySample>,
     val ownPackages: Set<String> = emptySet(),
+    val chargeSessions: List<ChargeSession> = emptyList(),
+    val screenEvents: List<ScreenStateEvent> = emptyList(),
+    val fixNowMemory: FixNowMemory = FixNowMemory(),
+    val timeZoneId: String = java.util.TimeZone.getDefault().id,
 )
 
 /** Compact saved measurement used for Before vs After comparison. */
@@ -301,4 +537,10 @@ data class TuneReport(
     val thermalHeadline: String,
     val thermalDetail: String,
     val snapshot: TuneSnapshot,
+    val timeline24h: BatteryTimeline,
+    val timeline7d: BatteryTimeline,
+    val drainBreakdown: DrainBreakdown,
+    val fixNow: List<FixNowItem>,
+    val updatedFixNowMemory: FixNowMemory,
+    val chargingHabits: ChargingHabitsSummary,
 )

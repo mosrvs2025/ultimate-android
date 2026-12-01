@@ -11,6 +11,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,9 +30,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ShowChart
 import androidx.compose.material.icons.automirrored.rounded.TrendingDown
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CleaningServices
@@ -42,6 +46,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Sensors
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -64,7 +69,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
@@ -91,6 +99,7 @@ import app.ultimate.launcher.Backdrop
 import app.ultimate.launcher.LocalLook
 import app.ultimate.launcher.LookTokens
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.roundToInt
 
 enum class TuneTab(val label: String) {
@@ -139,6 +148,11 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
             onRunOwnAction = { manager.runOwnAction(it) },
             onClearUltimateCache = { manager.clearUltimateCache() },
             onDismissBanner = { manager.dismissBanner() },
+            onSelectTimelineRange = { manager.selectTimelineRange(it) },
+            onActOnFixNow = { manager.actOnFixNow(it) },
+            onMarkFixReviewed = { manager.markFixReviewed(it) },
+            onDismissFix = { manager.dismissFix(it) },
+            onResetDismissedFixes = { manager.resetDismissedFixes() },
             onExit = onExit,
         )
     }
@@ -162,6 +176,11 @@ internal fun TuneHudContent(
     onClearUltimateCache: () -> Unit,
     onDismissBanner: () -> Unit,
     onExit: () -> Unit,
+    onSelectTimelineRange: (TimelineRange) -> Unit = {},
+    onActOnFixNow: (FixNowItem) -> Unit = {},
+    onMarkFixReviewed: (String) -> Unit = {},
+    onDismissFix: (String) -> Unit = {},
+    onResetDismissedFixes: () -> Unit = {},
     showShellActions: Boolean = true,
 ) {
     val look = LocalLook.current
@@ -280,30 +299,64 @@ internal fun TuneHudContent(
                                     motion = motion,
                                 )
                             }
-                            item("before-after") {
-                                BeforeAfterCard(
-                                    baseline = state.baseline,
-                                    comparison = state.comparison,
-                                    onSaveBaseline = { lightTick(); onSaveBaseline() },
-                                    onClearBaseline = { lightTick(); onClearBaseline() },
-                                    onRemeasure = { lightTick(); onRefresh() },
+                            item("timeline") {
+                                val timeline = if (state.timelineRange == TimelineRange.Last7d) {
+                                    report.timeline7d
+                                } else {
+                                    report.timeline24h
+                                }
+                                BatteryTimelineCard(
+                                    timeline = timeline,
+                                    selectedRange = state.timelineRange,
+                                    timeZone = TimeZone.getTimeZone(report.input.timeZoneId),
+                                    onSelectRange = { lightTick(); onSelectTimelineRange(it) },
+                                    onOpenBatteryUsage = { lightTick(); onOpenTarget(TuneTarget.BatteryUsage) },
                                 )
                             }
-                            item("suggestions-header") {
-                                SectionHeader(
-                                    title = "COACHING SUGGESTIONS",
-                                    trailing = "${report.suggestions.size} item${if (report.suggestions.size == 1) "" else "s"}",
+                            item("drain-breakdown") {
+                                DrainBreakdownCard(
+                                    breakdown = report.drainBreakdown,
+                                    usageAccess = report.input.usageAccess,
+                                    onOpenUsageAccess = { lightTick(); onOpenTarget(TuneTarget.UsageAccess) },
                                 )
                             }
-                            if (report.suggestions.isEmpty()) {
-                                item("all-good") {
+                            item("fix-now-header") {
+                                val suggestedCount = report.fixNow.count { it.status == FixStatus.Suggested }
+                                val verifiedCount = report.fixNow.count { it.status == FixStatus.Verified }
+                                val trailing = buildList {
+                                    if (suggestedCount > 0) add("$suggestedCount to review")
+                                    if (verifiedCount > 0) add("$verifiedCount verified")
+                                }.joinToString(" · ").ifEmpty { "${report.fixNow.size} items" }
+                                Row(
+                                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("FIX NOW", color = look.dim, fontSize = 11.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(trailing, color = look.dim, fontSize = 11.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                                        if (state.hasDismissedFixes) {
+                                            Text(
+                                                "Restore",
+                                                color = look.pulse,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                fontFamily = look.face,
+                                                modifier = Modifier.clickable { lightTick(); onResetDismissedFixes() },
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                            if (report.fixNow.isEmpty()) {
+                                item("fix-now-empty") {
                                     HudCard {
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                             Icon(Icons.Rounded.CheckCircle, null, tint = look.ok, modifier = Modifier.size(22.dp))
                                             Column {
-                                                Text("Nothing urgent to tweak", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+                                                Text("Nothing urgent in Fix Now", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                                                 Text(
-                                                    "Measured inputs look calm. Re-measure after a few hours off the charger to track real drain.",
+                                                    "Measured settings look calm. Re-measure after more unplugged history to verify endurance.",
                                                     color = look.dim,
                                                     fontSize = 12.sp,
                                                     fontFamily = look.face,
@@ -313,18 +366,32 @@ internal fun TuneHudContent(
                                     }
                                 }
                             } else {
-                                items(report.suggestions, key = { it.id }) { suggestion ->
-                                    SuggestionHudCard(
-                                        suggestion = suggestion,
-                                        onAction = {
-                                            lightTick()
-                                            suggestion.target?.let(onOpenTarget)
-                                            suggestion.ownAction?.let(onRunOwnAction)
-                                        },
+                                items(report.fixNow, key = { "fix-${it.id}" }) { item ->
+                                    FixNowItemCard(
+                                        item = item,
+                                        onAct = { lightTick(); onActOnFixNow(item) },
+                                        onMarkReviewed = { lightTick(); onMarkFixReviewed(item.id) },
+                                        onDismiss = { lightTick(); onDismissFix(item.id) },
                                     )
                                 }
                             }
+                            item("before-after") {
+                                BeforeAfterCard(
+                                    baseline = state.baseline,
+                                    comparison = state.comparison,
+                                    onSaveBaseline = { lightTick(); onSaveBaseline() },
+                                    onClearBaseline = { lightTick(); onClearBaseline() },
+                                    onRemeasure = { lightTick(); onRefresh() },
+                                )
+                            }
                             item("breakdown") { ScoreBreakdownCard(report.score) }
+                            item("charging-habits") {
+                                ChargingHabitsCard(
+                                    habits = report.chargingHabits,
+                                    onOpenProtection = { lightTick(); onOpenTarget(TuneTarget.BatteryProtection) },
+                                    onMarkReviewed = { lightTick(); onMarkFixReviewed(TuneFixNow.ID_BATTERY_PROTECTION) },
+                                )
+                            }
                             item("own-footprint") {
                                 OwnFootprintCard(
                                     report = report,
@@ -375,6 +442,13 @@ internal fun TuneHudContent(
                                     report = report,
                                     onOpenBatteryUsage = { lightTick(); onOpenTarget(TuneTarget.BatteryUsage) },
                                     onOpenBatterySaver = { lightTick(); onOpenTarget(TuneTarget.BatterySaver) },
+                                )
+                            }
+                            item("display-habits-card") {
+                                ChargingHabitsCard(
+                                    habits = report.chargingHabits,
+                                    onOpenProtection = { lightTick(); onOpenTarget(TuneTarget.BatteryProtection) },
+                                    onMarkReviewed = { lightTick(); onMarkFixReviewed(TuneFixNow.ID_BATTERY_PROTECTION) },
                                 )
                             }
                             item("display-card") {
@@ -470,20 +544,27 @@ private fun ScoreHeroHud(
         score.total >= 55 -> look.pulse
         else -> look.hazard
     }
-    val drainLabel = report.drainEstimate?.let {
-        "${TuneEngine.formatDecimal(it.pctPerHour)}%/hr · ${TuneEngine.formatDuration(it.windowMinutes * 60_000L)}"
-    } ?: "Drain rate: collecting unplugged samples"
+    val drainLabel = report.drainEstimate?.let { d ->
+        val dur = TuneEngine.formatDuration(d.windowMinutes * 60_000L)
+        if (d.resolutionLimited) "Observed endurance: 0.0%/hr ($dur, resolution-limited)"
+        else "Observed endurance: ${TuneEngine.formatDecimal(d.pctPerHour)}%/hr · $dur"
+    } ?: "Observed endurance: collecting unplugged history"
 
-    val talkBack = "Battery and speed score ${score.total} out of 100. ${score.verdict}. Based on ${score.measuredCount} of ${score.totalFactors} measurable inputs. $drainLabel."
+    val conditionLabel = listOfNotNull(
+        report.input.thermal.batteryHealth?.let { "Condition: $it" },
+        report.input.thermal.batteryCycles?.let { "$it cycles" },
+    ).joinToString(" · ").ifEmpty { "Condition: Unavailable" }
+
+    val talkBack = "Battery Settings Score ${score.total} out of 100. ${score.verdict}. Based on ${score.measuredCount} of ${score.totalFactors} measurable inputs. $drainLabel. $conditionLabel."
 
     HudCard(
         borderColor = accent.copy(alpha = 0.42f),
         modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = talkBack },
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(116.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(104.dp), contentAlignment = Alignment.Center) {
                 Canvas(Modifier.fillMaxSize()) {
-                    val stroke = 10.dp.toPx()
+                    val stroke = 9.dp.toPx()
                     val inset = stroke / 2f + 4.dp.toPx()
                     val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
                     val tl = Offset(inset, inset)
@@ -495,7 +576,7 @@ private fun ScoreHeroHud(
                         useCenter = false,
                         topLeft = tl,
                         size = arcSize,
-                        style = Stroke(stroke + 6.dp.toPx(), cap = StrokeCap.Round),
+                        style = Stroke(stroke + 5.dp.toPx(), cap = StrokeCap.Round),
                     )
                     // Track
                     drawArc(
@@ -522,7 +603,7 @@ private fun ScoreHeroHud(
                     Text(
                         "${animatedScore.roundToInt()}",
                         color = look.fg,
-                        fontSize = 32.sp,
+                        fontSize = 30.sp,
                         fontWeight = FontWeight.Light,
                         fontFamily = look.face,
                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -536,24 +617,433 @@ private fun ScoreHeroHud(
                     )
                 }
             }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("BATTERY & SPEED SCORE", color = look.dim, fontSize = 10.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
-                Text(score.verdict, color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("BATTERY SETTINGS SCORE", color = look.dim, fontSize = 10.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+                Text(score.verdict, color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                 Text(
                     drainLabel,
                     color = if (report.drainEstimate != null) look.pulse else look.dim,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontFamily = look.face,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
                 Text(
-                    "Measured ${score.measuredCount}/${score.totalFactors} inputs · ${report.input.thermal.batteryPercent?.let { "$it% battery" } ?: "Battery % unknown"}",
+                    "$conditionLabel · ${report.input.thermal.batteryPercent?.let { "$it%" } ?: "Unavailable"}",
                     color = look.dim,
                     fontSize = 11.sp,
                     fontFamily = look.face,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun BatteryTimelineCard(
+    timeline: BatteryTimeline,
+    selectedRange: TimelineRange,
+    timeZone: TimeZone = TimeZone.getDefault(),
+    onSelectRange: (TimelineRange) -> Unit,
+    onOpenBatteryUsage: () -> Unit,
+) {
+    val look = LocalLook.current
+    val coveragePct = (timeline.observedCoverageFraction * 100f).roundToInt().coerceIn(0, 100)
+    HudCard {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.AutoMirrored.Rounded.ShowChart, null, tint = look.pulse, modifier = Modifier.size(16.dp))
+                Text(
+                    "BATTERY TIMELINE (${selectedRange.label.uppercase(Locale.US)})",
+                    color = look.dim,
+                    fontSize = 11.sp,
+                    letterSpacing = 1.2.sp,
+                    fontFamily = look.face,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TimelineRange.entries.forEach { r ->
+                    val active = r == selectedRange
+                    val pillShape = RoundedCornerShape(50)
+                    Box(
+                        Modifier
+                            .clip(pillShape)
+                            .background(if (active) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else cardSurface(look))
+                            .border(1.dp, if (active) look.pulse else look.grid, pillShape)
+                            .clickable { onSelectRange(r) }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                    ) {
+                        Text(
+                            r.label,
+                            color = if (active) look.fg else look.dim,
+                            fontSize = 10.sp,
+                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                            fontFamily = look.face,
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        ProvenanceBadge(Provenance.OwnAppAction)
+        Spacer(Modifier.height(8.dp))
+
+        if (!timeline.hasChartableHistory) {
+            Text(
+                "Tune needs some charge or discharge history",
+                color = look.fg,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = look.face,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                "Come back after a real session — no points are invented. Samples record opportunistically on launcher resume (≤1/5 min), charger plug/unplug, or Tune refresh, with no always-on service.",
+                color = look.dim,
+                fontSize = 12.sp,
+                fontFamily = look.face,
+            )
+            Spacer(Modifier.height(10.dp))
+            HudSecondaryButton("Android battery usage", onClick = onOpenBatteryUsage)
+        } else {
+            // Static Canvas chart (reduced-motion safe: zero looping timeline animation).
+            val startLabel = TuneTimeline.formatAxisLabel(timeline.windowStartMs, selectedRange, timeZone)
+            val midLabel = TuneTimeline.formatAxisLabel(
+                timeline.windowStartMs + (timeline.windowEndMs - timeline.windowStartMs) / 2L,
+                selectedRange,
+                timeZone,
+            )
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.height(112.dp).width(30.dp),
+                    verticalArrangement = Arrangement.SpaceBetween,
+                    horizontalAlignment = Alignment.End,
+                ) {
+                    Text("100%", color = look.dim, fontSize = 9.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                    Text("50%", color = look.dim, fontSize = 9.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                    Text("0%", color = look.dim, fontSize = 9.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                }
+                Spacer(Modifier.width(6.dp))
+                Canvas(
+                    Modifier
+                        .weight(1f)
+                        .height(112.dp)
+                        .semantics {
+                            contentDescription = "Battery timeline over ${selectedRange.label} with ${timeline.sampleCount} recorded samples, ${timeline.chargingBands.size} charging periods, and ${timeline.gaps.size} unmeasured gaps."
+                        },
+                ) {
+                    val padY = 6.dp.toPx()
+                    val plotH = (size.height - padY * 2f).coerceAtLeast(1f)
+                    val plotW = size.width.coerceAtLeast(1f)
+                    fun yOf(pct: Int): Float = padY + plotH * (1f - (pct.coerceIn(0, 100) / 100f))
+
+                    // Horizontal 0%, 50%, 100% grid hairlines.
+                    listOf(0, 50, 100).forEach { pct ->
+                        val y = yOf(pct)
+                        drawLine(look.grid, Offset(0f, y), Offset(plotW, y), strokeWidth = 1.dp.toPx())
+                    }
+
+                    // Honest unmeasured gaps (Doze, killed process, reboot): visible tinted band, never interpolated.
+                    val dashEffect = PathEffect.dashPathEffect(floatArrayOf(6f, 6f), 0f)
+                    timeline.gaps.forEach { gap ->
+                        val x0 = gap.startX * plotW
+                        val x1 = gap.endX * plotW
+                        val w = (x1 - x0).coerceAtLeast(2f)
+                        drawRect(
+                            color = look.dim.copy(alpha = if (look.light) 0.08f else 0.11f),
+                            topLeft = Offset(x0, padY),
+                            size = Size(w, plotH),
+                        )
+                        if (gap.reason == GapReason.Reboot) {
+                            drawLine(
+                                color = look.hazard.copy(alpha = 0.65f),
+                                start = Offset(x0, padY),
+                                end = Offset(x0, padY + plotH),
+                                strokeWidth = 1.2.dp.toPx(),
+                                pathEffect = dashEffect,
+                            )
+                        }
+                    }
+
+                    // Charging bands.
+                    timeline.chargingBands.forEach { band ->
+                        val x0 = band.startX * plotW
+                        val x1 = band.endX * plotW
+                        val w = (x1 - x0).coerceAtLeast(3f)
+                        drawRect(
+                            color = look.ok.copy(alpha = if (look.light) 0.16f else 0.18f),
+                            topLeft = Offset(x0, padY),
+                            size = Size(w, plotH),
+                        )
+                        drawLine(
+                            color = look.ok.copy(alpha = 0.85f),
+                            start = Offset(x0, padY),
+                            end = Offset(x0 + w, padY),
+                            strokeWidth = 2.dp.toPx(),
+                        )
+                    }
+
+                    // Observed battery curve segments (strictly discontinuous across gaps & reboots).
+                    val lineStroke = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                    timeline.segments.forEach { seg ->
+                        val color = if (seg.charging) look.ok else look.pulse
+                        if (seg.points.size >= 2) {
+                            val path = Path().apply {
+                                seg.points.forEachIndexed { idx, pt ->
+                                    val x = pt.xFraction * plotW
+                                    val y = yOf(pt.levelPercent)
+                                    if (idx == 0) moveTo(x, y) else lineTo(x, y)
+                                }
+                            }
+                            drawPath(path, color = color, style = lineStroke)
+                        }
+                        seg.points.forEach { pt ->
+                            val x = pt.xFraction * plotW
+                            val y = yOf(pt.levelPercent)
+                            val r = if (seg.points.size == 1) 3.2.dp.toPx() else 2.2.dp.toPx()
+                            drawCircle(color = color, radius = r, center = Offset(x, y))
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(4.dp))
+            Row(
+                Modifier.fillMaxWidth().padding(start = 36.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(startLabel, color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                Text(midLabel, color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+                Text("Now", color = look.dim, fontSize = 10.sp, fontFamily = look.face, style = TextStyle(fontFeatureSettings = "tnum"))
+            }
+            Spacer(Modifier.height(8.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                TimelineLegendDot(look.pulse, "Discharging")
+                TimelineLegendDot(look.ok, "Charging")
+                TimelineLegendDot(look.dim.copy(alpha = 0.5f), "Gap (no data)")
+            }
+            Spacer(Modifier.height(6.dp))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    "${timeline.sampleCount} samples · $coveragePct% coverage",
+                    color = look.dim,
+                    fontSize = 11.sp,
+                    fontFamily = look.face,
+                    style = TextStyle(fontFeatureSettings = "tnum"),
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                HudSecondaryButton("Android battery usage", onClick = onOpenBatteryUsage)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TimelineLegendDot(color: Color, label: String) {
+    val look = LocalLook.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
+        Text(label, color = look.dim, fontSize = 10.sp, fontFamily = look.face)
+    }
+}
+
+@Composable
+internal fun DrainBreakdownCard(
+    breakdown: DrainBreakdown,
+    usageAccess: Boolean,
+    onOpenUsageAccess: () -> Unit,
+) {
+    val look = LocalLook.current
+    val coverageAccent = when (breakdown.coverage) {
+        DataCoverage.Good -> look.ok
+        DataCoverage.Partial -> look.pulse
+        DataCoverage.Insufficient -> look.dim
+    }
+    fun formatEst(est: DrainEstimate?): String = when {
+        est == null -> "Unavailable"
+        est.resolutionLimited -> "0.0%/hr (${TuneEngine.formatDuration(est.windowMinutes * 60_000L)}, <1% drop)"
+        else -> "${TuneEngine.formatDecimal(est.pctPerHour)}%/hr (${TuneEngine.formatDuration(est.windowMinutes * 60_000L)})"
+    }
+    val overnightText = when (val ov = breakdown.overnight) {
+        is OvernightResult.Measured -> {
+            val dur = TuneEngine.formatDuration(ov.durationMs)
+            if (ov.resolutionLimited) {
+                "Lost ${ov.dropPct}% over $dur (resolution-limited)"
+            } else {
+                "Lost ${ov.dropPct}% (${ov.startPct}%→${ov.endPct}% · ${TuneEngine.formatDecimal(ov.pctPerHour)}%/hr)"
+            }
+        }
+        is OvernightResult.ChargedOvernight -> "Plugged in overnight"
+        is OvernightResult.Unavailable -> "Unavailable"
+    }
+
+    HudCard {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.Bedtime, null, tint = look.pulse, modifier = Modifier.size(16.dp))
+                Text("USE · IDLE · OVERNIGHT", color = look.dim, fontSize = 11.sp, letterSpacing = 1.2.sp, fontFamily = look.face)
+            }
+            HudTag(breakdown.coverage.label, coverageAccent)
+        }
+        Spacer(Modifier.height(6.dp))
+        ProvenanceBadge(if (usageAccess) Provenance.OwnAppAction else Provenance.SystemSetting)
+        Spacer(Modifier.height(8.dp))
+        FactRow("Screen-on drain", formatEst(breakdown.screenOn))
+        FactRow("Screen-off (idle)", formatEst(breakdown.screenOff))
+        FactRow("Overnight loss", overnightText)
+        if (breakdown.overnight is OvernightResult.Unavailable) {
+            Spacer(Modifier.height(4.dp))
+            Text(breakdown.overnight.reason, color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+        }
+        Spacer(Modifier.height(4.dp))
+        Text(breakdown.note, color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+        if (!usageAccess) {
+            Spacer(Modifier.height(8.dp))
+            HudActionButton("Allow usage access", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenUsageAccess)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FixNowItemCard(
+    item: FixNowItem,
+    onAct: () -> Unit,
+    onMarkReviewed: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val look = LocalLook.current
+    val statusAccent = when (item.status) {
+        FixStatus.Verified -> look.ok
+        FixStatus.Reviewed -> look.dim
+        FixStatus.Suggested -> if (item.priority == TunePriority.High) look.hazard else look.pulse
+    }
+    HudCard(
+        borderColor = when (item.status) {
+            FixStatus.Verified -> look.ok.copy(alpha = 0.45f)
+            FixStatus.Suggested -> if (item.priority == TunePriority.High) look.hazard.copy(alpha = 0.4f) else look.grid
+            FixStatus.Reviewed -> look.grid
+        },
+    ) {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            FlowRow(
+                Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                HudTag(item.status.badge, statusAccent)
+                ProvenanceBadge(item.provenance)
+            }
+            Spacer(Modifier.width(6.dp))
+            IconButton(onClick = onDismiss, modifier = Modifier.size(26.dp)) {
+                Icon(Icons.Rounded.Close, contentDescription = "Dismiss ${item.title}", tint = look.dim, modifier = Modifier.size(15.dp))
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (item.status == FixStatus.Verified) {
+                Icon(Icons.Rounded.Verified, null, tint = look.ok, modifier = Modifier.size(16.dp))
+            }
+            Text(item.title, color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+        }
+        Spacer(Modifier.height(3.dp))
+        Text(item.detail, color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+        Spacer(Modifier.height(5.dp))
+        Text(
+            "Evidence: ${item.evidence}",
+            color = look.fg.copy(alpha = 0.78f),
+            fontSize = 11.sp,
+            fontFamily = look.face,
+            style = TextStyle(fontFeatureSettings = "tnum"),
+        )
+        item.tradeOffNote?.let { note ->
+            Spacer(Modifier.height(4.dp))
+            Text(note, color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+        }
+        val label = item.actionLabel
+        if ((label != null && (item.target != null || item.ownAction != null)) || item.canMarkReviewed) {
+            Spacer(Modifier.height(9.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (label != null && (item.target != null || item.ownAction != null)) {
+                    val icon = if (item.ownAction != null) Icons.Rounded.CleaningServices else Icons.AutoMirrored.Rounded.OpenInNew
+                    HudActionButton(label, icon, onClick = onAct)
+                }
+                if (item.canMarkReviewed) {
+                    HudSecondaryButton("Mark reviewed", onClick = onMarkReviewed)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun ChargingHabitsCard(
+    habits: ChargingHabitsSummary,
+    onOpenProtection: () -> Unit,
+    onMarkReviewed: () -> Unit,
+) {
+    val look = LocalLook.current
+    HudCard {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.BatteryChargingFull, null, tint = look.ok, modifier = Modifier.size(16.dp))
+                Text("CHARGING HABITS · LIFETIME HEALTH (7 D)", color = look.dim, fontSize = 10.sp, letterSpacing = 1.1.sp, fontFamily = look.face)
+            }
+        }
+        Spacer(Modifier.height(6.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ProvenanceBadge(Provenance.SystemSetting)
+            if (habits.batteryProtectionReviewed) {
+                HudTag(FixStatus.Reviewed.badge, look.dim)
+            }
+        }
+        Spacer(Modifier.height(7.dp))
+        Text(habits.headline, color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+        Spacer(Modifier.height(3.dp))
+        Text(habits.detail, color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+        if (habits.sessionCount7d > 0) {
+            Spacer(Modifier.height(6.dp))
+            FactRow("Sessions observed (7 d)", "${habits.sessionCount7d}")
+            FactRow("Overnight ~100%", "${habits.overnightFullCount7d}")
+            FactRow("Long sits near full", "${habits.longSitAtFullCount7d}")
+            FactRow("Avg plug-in level", habits.averagePlugInPct?.let { "$it%" } ?: "Unavailable")
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(habits.longevityNote, color = look.fg.copy(alpha = 0.82f), fontSize = 11.sp, fontFamily = look.face)
+        Spacer(Modifier.height(9.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            HudActionButton("Battery settings", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenProtection)
+            if (!habits.batteryProtectionReviewed) {
+                HudSecondaryButton("Mark reviewed", onClick = onMarkReviewed)
             }
         }
     }
@@ -683,53 +1173,10 @@ internal fun BeforeAfterCard(
 }
 
 @Composable
-private fun SuggestionHudCard(
-    suggestion: TuneSuggestion,
-    onAction: () -> Unit,
-) {
-    val look = LocalLook.current
-    val priorityAccent = when (suggestion.priority) {
-        TunePriority.High -> look.hazard
-        TunePriority.Medium -> look.pulse
-        TunePriority.Low -> look.dim
-    }
-    HudCard(borderColor = if (suggestion.priority == TunePriority.High) look.hazard.copy(alpha = 0.4f) else look.grid) {
-        Text(
-            suggestion.category.label.uppercase(Locale.US),
-            color = priorityAccent,
-            fontSize = 10.sp,
-            letterSpacing = 1.2.sp,
-            fontWeight = FontWeight.SemiBold,
-            fontFamily = look.face,
-        )
-        Spacer(Modifier.height(5.dp))
-        ProvenanceBadge(suggestion.provenance)
-        Spacer(Modifier.height(7.dp))
-        Text(suggestion.title, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
-        Spacer(Modifier.height(3.dp))
-        Text(suggestion.detail, color = look.dim, fontSize = 13.sp, fontFamily = look.face)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Evidence: ${suggestion.evidence}",
-            color = look.fg.copy(alpha = 0.78f),
-            fontSize = 11.sp,
-            fontFamily = look.face,
-            style = TextStyle(fontFeatureSettings = "tnum"),
-        )
-        val label = suggestion.actionLabel
-        if (label != null && (suggestion.target != null || suggestion.ownAction != null)) {
-            Spacer(Modifier.height(10.dp))
-            val icon = if (suggestion.ownAction != null) Icons.Rounded.CleaningServices else Icons.AutoMirrored.Rounded.OpenInNew
-            HudActionButton(label, icon, onClick = onAction)
-        }
-    }
-}
-
-@Composable
 internal fun ScoreBreakdownCard(score: TuneScore) {
     val look = LocalLook.current
     HudCard {
-        Text("SCORE BREAKDOWN", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+        Text("SETTINGS SCORE BREAKDOWN", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
         Spacer(Modifier.height(8.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             score.breakdown.forEach { f ->
@@ -782,7 +1229,7 @@ private fun OwnFootprintCard(
         Spacer(Modifier.height(8.dp))
         FactRow(
             "Ultimate standby bucket",
-            bucket?.label ?: "Not reported",
+            bucket?.label ?: "Unavailable",
         )
         FactRow(
             "Ultimate own cache",
@@ -848,13 +1295,13 @@ private fun AppsHeaderCard(
 ) {
     val look = LocalLook.current
     HudCard {
-        Text("PER-APP DRAIN RANKING (24 H)", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+        Text("MOST-USED APPS — REVIEW BATTERY USAGE (24 H)", color = look.dim, fontSize = 10.sp, letterSpacing = 1.2.sp, fontFamily = look.face)
         Spacer(Modifier.height(6.dp))
         if (!report.input.usageAccess) {
             Text("Usage access is off", color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Turn on Usage Access in Android Settings so Tune can rank background service time, service wakeups and screen time. No fake numbers are shown while access is off.",
+                "Turn on Usage Access in Android Settings so Tune can show usage estimates from background service time, wakeups and screen time. No fake numbers are shown while access is off.",
                 color = look.dim,
                 fontSize = 13.sp,
                 fontFamily = look.face,
@@ -865,7 +1312,7 @@ private fun AppsHeaderCard(
             HudActionButton("Allow usage access", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenUsageAccess)
         } else {
             Text(
-                "${report.rankedApps.size} active third-party app${if (report.rankedApps.size == 1) "" else "s"} ranked",
+                "${report.rankedApps.size} active third-party app${if (report.rankedApps.size == 1) "" else "s"} — usage estimates",
                 color = look.fg,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -873,7 +1320,7 @@ private fun AppsHeaderCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Scored transparently from UsageStatsManager foreground time, foreground-service runtime, open count and service wakeups. Android does not give third-party apps per-app mAh or other apps' standby buckets — open Android's Battery usage screen for exact mAh.",
+                "0–100 usage estimates from UsageStatsManager screen time, background services and wakeups — not per-app mAh. Open Android's Battery usage screen for exact power use. Warning: restricting background apps can delay messaging, alarms, wearables, or VPNs.",
                 color = look.dim,
                 fontSize = 12.sp,
                 fontFamily = look.face,
@@ -914,7 +1361,7 @@ private fun AppDrainCard(
                     fontFamily = look.face,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
-                Text("drain index", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
+                Text("usage estimate", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -932,7 +1379,7 @@ private fun AppDrainCard(
         Spacer(Modifier.height(8.dp))
         ProvenanceBadge(Provenance.SystemSetting)
         Spacer(Modifier.height(8.dp))
-        HudActionButton("App battery settings", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenAppSettings)
+        HudActionButton("Review background battery", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenAppSettings)
     }
 }
 
@@ -963,23 +1410,33 @@ private fun ThermalChargingCard(
         Spacer(Modifier.height(3.dp))
         Text(report.thermalDetail, color = look.dim, fontSize = 13.sp, fontFamily = look.face)
         Spacer(Modifier.height(10.dp))
-        FactRow("Battery temperature", th.batteryTempC?.let { "${TuneEngine.formatDecimal(it)} °C" } ?: "Not reported")
-        FactRow("Thermal status", th.thermalStatus?.label ?: "Not reported")
+        FactRow("Battery temperature", th.batteryTempC?.let { "${TuneEngine.formatDecimal(it)} °C" } ?: "Unavailable")
+        FactRow("Thermal status", th.thermalStatus?.label ?: "Unavailable")
         FactRow(
             "Thermal headroom",
-            th.thermalHeadroom?.let { "${(it * 100f).roundToInt()}% of throttle limit" } ?: "Not reported",
+            th.thermalHeadroom?.let { "${(it * 100f).roundToInt()}% of throttle limit" } ?: "Unavailable",
         )
         FactRow(
             "Charge state",
             listOfNotNull(
                 th.batteryPercent?.let { "$it%" },
                 th.plugged?.label,
-                th.estimatedWatts?.let { "~${TuneEngine.formatDecimal(it)} W" },
-            ).joinToString(" · ").ifBlank { "Not reported" },
+            ).joinToString(" · ").ifBlank { "Unavailable" },
         )
-        FactRow("Battery health", th.batteryHealth ?: "Not reported")
-        FactRow("Cycle count", th.batteryCycles?.let { "$it cycles" } ?: "Not reported")
-        FactRow("Battery Saver", when (th.powerSaveMode) { true -> "On"; false -> "Off"; null -> "Not reported" })
+        FactRow(
+            "Live power (instantaneous)",
+            th.estimatedWatts?.let { "~${TuneEngine.formatDecimal(it)} W live reading" } ?: "Unavailable",
+        )
+        FactRow(
+            "Charge counter",
+            th.chargeCounterUah?.let { "${it / 1_000L} mAh" } ?: "Unavailable",
+        )
+        FactRow(
+            "Battery condition (Android)",
+            th.batteryHealth?.let { "$it (not retained capacity)" } ?: "Unavailable",
+        )
+        FactRow("Cycle count", th.batteryCycles?.let { "$it cycles" } ?: "Unavailable")
+        FactRow("Battery Saver", when (th.powerSaveMode) { true -> "On"; false -> "Off"; null -> "Unavailable" })
         Spacer(Modifier.height(10.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             HudActionButton("Battery saver", Icons.Rounded.BatteryChargingFull, onClick = onOpenBatterySaver)
@@ -1008,9 +1465,9 @@ private fun DisplayCoachingCard(
             display.refreshRateHz?.let { hz ->
                 val modes = display.supportedRefreshRatesHz.map { "${it.roundToInt()} Hz" }.distinct()
                 if (modes.size > 1) "${hz.roundToInt()} Hz (${modes.joinToString(", ")})" else "${hz.roundToInt()} Hz"
-            } ?: "Not reported",
+            } ?: "Unavailable",
         )
-        FactRow("Screen timeout", display.screenTimeoutMs?.let { TuneEngine.formatDuration(it) } ?: "Not reported")
+        FactRow("Screen timeout", display.screenTimeoutMs?.let { TuneEngine.formatDuration(it) } ?: "Unavailable")
         FactRow(
             "Brightness",
             display.brightnessPercent?.let { pct ->
@@ -1020,7 +1477,7 @@ private fun DisplayCoachingCard(
                     null -> "Mode unknown"
                 }
                 "$pct% · $mode"
-            } ?: "Not reported",
+            } ?: "Unavailable",
         )
         FactRow("Animator scales", TuneEngine.animatorSummary(display))
         FactRow(
@@ -1028,7 +1485,7 @@ private fun DisplayCoachingCard(
             when (display.developerOptionsEnabled) {
                 true -> "Enabled"
                 false -> "Off"
-                null -> "Not reported"
+                null -> "Unavailable"
             },
         )
         Spacer(Modifier.height(6.dp))
@@ -1054,7 +1511,7 @@ private fun RadiosCard(
     onOpenAdaptive: () -> Unit,
 ) {
     val look = LocalLook.current
-    fun stateText(v: Boolean?) = when (v) { true -> "On"; false -> "Off"; null -> "Not reported" }
+    fun stateText(v: Boolean?) = when (v) { true -> "On"; false -> "Off"; null -> "Unavailable" }
     HudCard {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text("RADIOS", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
@@ -1114,9 +1571,16 @@ private fun StorageSummaryCard(
             Spacer(Modifier.height(6.dp))
             FactRow("Internal storage", "${TuneEngine.formatSize(storage.freeBytes)} free of ${TuneEngine.formatSize(storage.totalBytes)}")
         } else {
-            FactRow("Internal storage", "Not reported")
+            FactRow("Internal storage", "Unavailable")
         }
         FactRow("Ultimate cache", TuneEngine.formatSize(storage.ultimateCacheBytes))
+        Spacer(Modifier.height(4.dp))
+        Text(
+            "Clearing cache frees storage space — it is not a battery win.",
+            color = look.dim,
+            fontSize = 11.sp,
+            fontFamily = look.face,
+        )
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             ProvenanceBadge(Provenance.OwnAppAction)
@@ -1166,7 +1630,7 @@ private fun HonestyFooterCard() {
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.Info, null, tint = look.dim, modifier = Modifier.size(16.dp).padding(top = 2.dp))
             Text(
-                "Unrooted coach: Tune never changes CPU governors, never kills or disables apps silently, never uses accessibility tricks to tap Settings, and never fabricates missing battery numbers. Every system change happens in Android Settings when you confirm it.",
+                "Unrooted coach: Tune never changes CPU governors, never kills or disables apps silently, never reads or writes OEM charge-protection keys, never uses accessibility tricks to tap Settings, and never fabricates missing battery numbers or curves. Gaps in history stay visible.",
                 color = look.dim,
                 fontSize = 11.sp,
                 fontFamily = look.face,

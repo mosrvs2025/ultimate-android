@@ -10,9 +10,14 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
+import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.core.UltimateTheme
+import app.ultimate.timeline.ChargeReceiver
+import app.ultimate.tune.BatterySampler
+import app.ultimate.tune.SampleSource
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 /**
@@ -54,8 +59,18 @@ class HomeActivity : ComponentActivity() {
     /** Home pressed while already home: close search and the letter panel. */
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); presses.intValue++ }
 
-    /** Apps may have been installed or removed while away. */
-    override fun onResume() { super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() } }
+    /** Apps may have been installed or removed while away; also takes one throttled opportunistic battery sample. */
+    override fun onResume() {
+        super.onResume()
+        presses.intValue++
+        lifecycleScope.launch { repo.load() }
+        if (BuildConfig.HAS_CHECKUP) {
+            ChargeReceiver.register(applicationContext)
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching { BatterySampler.sampleOpportunistic(applicationContext, SampleSource.LauncherResume) }
+            }
+        }
+    }
 
     companion object {
         /**

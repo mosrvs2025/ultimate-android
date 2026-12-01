@@ -1,6 +1,7 @@
 package app.ultimate.tune
 
 import java.util.Locale
+import java.util.TimeZone
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -13,8 +14,8 @@ import kotlin.math.roundToInt
  * - Never promise root/kernel/governor/silent-kill features. Every action states its honest [Provenance].
  */
 object TuneEngine {
-    const val MIN_DRAIN_WINDOW_MS = 15L * 60_000L
-    const val MAX_DRAIN_WINDOW_MS = 48L * 3_600_000L
+    const val MIN_DRAIN_WINDOW_MS = TuneTimeline.MIN_DRAIN_WINDOW_MS
+    const val MAX_DRAIN_WINDOW_MS = TuneTimeline.MAX_DRAIN_WINDOW_MS
     const val HIGH_REFRESH_HZ = 65f
     const val HIGH_TIMEOUT_MS = 60_000L
     const val VERY_HIGH_TIMEOUT_MS = 300_000L
@@ -25,11 +26,46 @@ object TuneEngine {
 
     /** Runs the full unrooted Tune analysis over [input]. */
     fun analyse(input: TuneInput): TuneReport {
-        val drain = estimateDrainPctPerHour(input.batterySamples)
+        val tz = TimeZone.getTimeZone(input.timeZoneId)
+        val drain = estimateDrainPctPerHour(input.batterySamples, input.chargeSessions)
         val rankedApps = if (input.usageAccess) rankAppDrainers(input.appUsage, input.ownPackages) else emptyList()
         val score = score(input, drain, rankedApps)
         val (thermalHeadline, thermalDetail) = thermalSummary(input.thermal)
         val suggestions = buildSuggestions(input, drain, rankedApps)
+        val timeline24h = TuneTimeline.buildTimeline(
+            samples = input.batterySamples,
+            chargeSessions = input.chargeSessions,
+            nowMs = input.measuredAtMs,
+            range = TimelineRange.Last24h,
+        )
+        val timeline7d = TuneTimeline.buildTimeline(
+            samples = input.batterySamples,
+            chargeSessions = input.chargeSessions,
+            nowMs = input.measuredAtMs,
+            range = TimelineRange.Last7d,
+        )
+        val drainBreakdown = TuneTimeline.analyseDrainBreakdown(
+            samples = input.batterySamples,
+            chargeSessions = input.chargeSessions,
+            screenEvents = input.screenEvents,
+            usageAccess = input.usageAccess,
+            nowMs = input.measuredAtMs,
+            timeZone = tz,
+        )
+        val chargingHabits = TuneTimeline.analyseChargingHabits(
+            chargeSessions = input.chargeSessions,
+            samples = input.batterySamples,
+            nowMs = input.measuredAtMs,
+            batteryProtectionReviewed = TuneFixNow.ID_BATTERY_PROTECTION in input.fixNowMemory.reviewedIds,
+            timeZone = tz,
+        )
+        val (fixNow, updatedFixMemory) = TuneFixNow.evaluate(
+            input = input,
+            drain = drain,
+            rankedApps = rankedApps,
+            habits = chargingHabits,
+            memory = input.fixNowMemory,
+        )
         val snapshot = TuneSnapshot(
             atMs = input.measuredAtMs,
             score = score.total,
@@ -53,53 +89,26 @@ object TuneEngine {
             thermalHeadline = thermalHeadline,
             thermalDetail = thermalDetail,
             snapshot = snapshot,
+            timeline24h = timeline24h,
+            timeline7d = timeline7d,
+            drainBreakdown = drainBreakdown,
+            fixNow = fixNow,
+            updatedFixNowMemory = updatedFixMemory,
+            chargingHabits = chargingHabits,
         )
     }
 
     /**
      * Estimates real unplugged drain (%/hr) from recorded [BatterySample]s.
      *
-     * Picks the latest continuous unplugged stretch spanning at least [MIN_DRAIN_WINDOW_MS] (15 min)
-     * and at most [MAX_DRAIN_WINDOW_MS] (48 h) with no intervening charge jump. Returns null rather than
-     * guessing whenever there is not enough clean unplugged history.
+     * Delegates to [TuneTimeline.estimateDrainPctPerHour]: aggregates total loss / total eligible unplugged time
+     * (never an average of rates), requires >= 30 min and >= 2 pp drop for a nonzero rate (0% drop over >= 30 min
+     * returns a resolution-limited 0.0%/hr), and excludes charging intervals, reboots, and uncertain states.
      */
-    fun estimateDrainPctPerHour(samples: List<BatterySample>): DrainEstimate? {
-        val sorted = samples
-            .filter { it.levelPct in 0..100 && it.atMs > 0L }
-            .sortedBy { it.atMs }
-        if (sorted.size < 2) return null
-
-        // Walk backward from the most recent unplugged sample to build the longest clean discharging segment.
-        val endIdx = sorted.indexOfLast { !it.charging }
-        if (endIdx <= 0) return null
-        val end = sorted[endIdx]
-
-        var bestStart: BatterySample? = null
-        var prevLevel = end.levelPct
-        for (i in (endIdx - 1) downTo 0) {
-            val s = sorted[i]
-            val span = end.atMs - s.atMs
-            if (span > MAX_DRAIN_WINDOW_MS) break
-            // A charging sample or a level increase (> +1% sensor jitter) means the phone was charged in between.
-            if (s.charging || s.levelPct < prevLevel - 1) break
-            prevLevel = maxOf(prevLevel, s.levelPct)
-            if (span >= MIN_DRAIN_WINDOW_MS) {
-                bestStart = s
-            }
-        }
-        val start = bestStart ?: return null
-        val elapsedMs = end.atMs - start.atMs
-        if (elapsedMs < MIN_DRAIN_WINDOW_MS) return null
-        val drop = (start.levelPct - end.levelPct).coerceAtLeast(0)
-        val hours = elapsedMs / 3_600_000.0
-        val rate = (drop / hours).toFloat()
-        return DrainEstimate(
-            pctPerHour = rate,
-            windowMinutes = elapsedMs / 60_000L,
-            startPct = start.levelPct,
-            endPct = end.levelPct,
-        )
-    }
+    fun estimateDrainPctPerHour(
+        samples: List<BatterySample>,
+        chargeSessions: List<ChargeSession> = emptyList(),
+    ): DrainEstimate? = TuneTimeline.estimateDrainPctPerHour(samples, chargeSessions, MAX_DRAIN_WINDOW_MS)
 
     /**
      * Ranks third-party apps by likely battery/wakeup drain over the last 24 h using a transparent,
@@ -124,7 +133,7 @@ object TuneEngine {
                     openCount24h = app.openCount24h,
                     serviceWakeups24h = app.serviceWakeups24h,
                     observedStandbyBucket = app.observedStandbyBucket,
-                    target = TuneTarget.AppDetails(app.packageName),
+                    target = TuneTarget.AppBattery(app.packageName),
                 )
             }
             .sortedWith(
@@ -193,12 +202,12 @@ object TuneEngine {
     }
 
     /**
-     * Computes the 0..100 Battery & Speed score with a full factor breakdown.
+     * Computes the 0..100 Battery Settings Score with a full factor breakdown.
      * Unmeasured inputs are kept visible with `measured = false` and contribute 0 deduction.
      */
     fun score(
         input: TuneInput,
-        drain: DrainEstimate? = estimateDrainPctPerHour(input.batterySamples),
+        drain: DrainEstimate? = estimateDrainPctPerHour(input.batterySamples, input.chargeSessions),
         rankedApps: List<AppDrainRank> = if (input.usageAccess) rankAppDrainers(input.appUsage, input.ownPackages) else emptyList(),
     ): TuneScore {
         val factors = mutableListOf<ScoreFactor>()
@@ -211,17 +220,22 @@ object TuneEngine {
                 drain.pctPerHour > 3.5f -> 5
                 else -> 0
             }
-            val summary = "${formatDecimal(drain.pctPerHour)}%/hr over ${formatDuration(drain.windowMinutes * 60_000L)}" +
-                if (d == 0) " (steady)" else " (-$d)"
-            factors += ScoreFactor("drain", "Measured drain rate", 20, d, measured = true, summary = summary)
+            val durText = formatDuration(drain.windowMinutes * 60_000L)
+            val summary = if (drain.resolutionLimited) {
+                "0.0%/hr over $durText (resolution-limited, <1% drop)"
+            } else {
+                "${formatDecimal(drain.pctPerHour)}%/hr over $durText" +
+                    if (d == 0) " (steady)" else " (-$d)"
+            }
+            factors += ScoreFactor("drain", "Observed unplugged drain", 20, d, measured = true, summary = summary)
         } else {
             factors += ScoreFactor(
                 "drain",
-                "Measured drain rate",
+                "Observed unplugged drain",
                 20,
                 0,
                 measured = false,
-                summary = "Not enough unplugged history yet (needs 15+ min off charger; not penalised)",
+                summary = "Not enough unplugged history yet (needs 30+ min & ≥ 2% drop, or a clean flat window; not penalised)",
             )
         }
 
@@ -442,7 +456,7 @@ object TuneEngine {
             }
             charging && th.batteryPercent != null && th.batteryPercent >= 95 -> {
                 "Nearly full on the charger (${th.batteryPercent}%)" to
-                    "Unplugging once charged (or using your phone's built-in 80–85% charge limit) reduces long-term cell wear."
+                    "Unplugging once charged (or using your phone's built-in 80–85% charge limit) protects lifetime battery health — it does not add runtime today."
             }
             temp == null && status == null -> {
                 "Thermal data not reported" to
@@ -491,10 +505,10 @@ object TuneEngine {
                         category = TuneCategory.Apps,
                         priority = if (app.score >= 55) TunePriority.High else TunePriority.Medium,
                         title = "Review background battery for ${app.label}",
-                        detail = "Set Battery to Restricted or Optimized in Android's app settings if you don't need it running in the background.",
+                        detail = "Restrict background activity in system Settings if you do not need it running in the background. Note: restricting apps can delay messaging, alarms, wearables, or VPNs.",
                         evidence = app.evidence,
                         provenance = Provenance.SystemSetting,
-                        actionLabel = "App battery settings",
+                        actionLabel = "Review background battery",
                         target = app.target,
                     ),
                 )
@@ -562,7 +576,7 @@ object TuneEngine {
                     category = TuneCategory.Thermal,
                     priority = TunePriority.Low,
                     title = "Battery has ${th.batteryCycles} charge cycles",
-                    detail = "Typical phone batteries hold ~80% capacity after 500–800 cycles. Enabling your phone's charge limit or Battery Saver can stretch the day.",
+                    detail = "Typical phone batteries hold ~80% capacity after 500–800 cycles. Battery Saver stretches today's runtime; an 80–85% charge limit protects long-term cell lifespan.",
                     evidence = "${th.batteryCycles} cycles reported",
                     provenance = Provenance.SystemSetting,
                     actionLabel = "Battery saver",
@@ -580,7 +594,7 @@ object TuneEngine {
                     priority = TunePriority.High,
                     title = "Measured drain is ${formatDecimal(drain.pctPerHour)}%/hr",
                     detail = "Turn on Battery Saver or Adaptive Battery while away from a charger, and check which apps used the most power in Android's own battery breakdown.",
-                    evidence = "${drain.startPct}% → ${drain.endPct}% over ${formatDuration(drain.windowMinutes * 60_000L)}",
+                    evidence = TuneFixNow.formatDrainEvidence(drain),
                     provenance = Provenance.SystemSetting,
                     actionLabel = "Open battery usage",
                     target = TuneTarget.BatteryUsage,
@@ -682,7 +696,7 @@ object TuneEngine {
                     category = TuneCategory.Storage,
                     priority = TunePriority.Medium,
                     title = "Clear Ultimate's own cache (${formatSize(st.ultimateCacheBytes)})",
-                    detail = "Deletes temporary files in Ultimate's cache folders only. Your recordings, saved looks and settings stay untouched.",
+                    detail = "Frees storage space (not a battery win) by deleting temporary files in Ultimate's cache folders only. Recordings, saved looks and settings stay untouched.",
                     evidence = "Measured in Ultimate's cache directories",
                     provenance = Provenance.OwnAppAction,
                     actionLabel = "Clear Ultimate cache",

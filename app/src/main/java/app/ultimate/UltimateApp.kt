@@ -180,6 +180,10 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             app.ultimate.home.QuickActions.publishShortcuts(this, tools.map { it.id }.toSet())
             watch.launch { senses.signals.collect { s -> app.ultimate.home.QuickActionsWidget.show(this@UltimateApp, s.label) } }
         }
+        if (BuildConfig.HAS_FOOTPRINT || BuildConfig.HAS_CHECKUP) {
+            app.ultimate.timeline.ChargeReceiver.register(this)
+            app.ultimate.timeline.ChargeLog.reconcileWithSticky(this)
+        }
         if (BuildConfig.HAS_FILES) app.ultimate.files.UpdateWatcher.arm(this)
         if (BuildConfig.HAS_FOOTPRINT) app.ultimate.footprint.StepSampler.schedule(this)
         // A focus session that was running when the phone restarted (or Ultimate was closed) picks up where it was.

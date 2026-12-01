@@ -505,12 +505,13 @@ class TuneEngineTest {
         val sparseSnap = TuneSnapshot(now, 95, null, null, null, null, null, null, null, 0L, 0)
         assertEquals(sparseSnap, TuneCodec.decodeSnapshot(TuneCodec.encodeSnapshot(sparseSnap)))
 
-        // Sample append deduplicates rapid identical reads and drops > 72h samples.
-        val old = BatterySample(now - 80 * hour, 90, false)
+        // Sample append deduplicates rapid identical reads, retains <= 7d (e.g. 80h), and drops > 7d samples.
+        val tooOld = BatterySample(now - 8 * 24 * hour, 90, false)
+        val within7d = BatterySample(now - 80 * hour, 85, false)
         val recent = BatterySample(now - 30_000L, 75, false)
         val dup = BatterySample(now, 75, false)
-        val appended = TuneCodec.appendSample(listOf(old, recent), dup)
-        assertEquals(listOf(recent), appended)
+        val appended = TuneCodec.appendSample(listOf(tooOld, within7d, recent), dup)
+        assertEquals(listOf(within7d, recent), appended)
         assertEquals(appended, TuneCodec.decodeSamples(TuneCodec.encodeSamples(appended)))
     }
 }

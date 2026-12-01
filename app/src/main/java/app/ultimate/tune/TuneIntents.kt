@@ -7,11 +7,16 @@ package app.ultimate.tune
  * every target opens a user-facing Android Settings screen that the user reviews and confirms.
  */
 sealed interface TuneTarget {
+    /** Per-app battery restriction navigation: OEM/APP_BATTERY_SETTINGS -> App info -> Battery lists -> Settings. */
+    data class AppBattery(val packageName: String) : TuneTarget
+    /** Per-app App info page (e.g. Storage & cache inspection). */
     data class AppDetails(val packageName: String) : TuneTarget
     data object BatteryOptimizationList : TuneTarget
     data object BatteryUsage : TuneTarget
     data object BatterySaver : TuneTarget
     data object AdaptiveBattery : TuneTarget
+    /** OEM-safe navigation to Battery Protection / charge-limit settings (never reads or writes OEM keys). */
+    data object BatteryProtection : TuneTarget
     data object DisplaySettings : TuneTarget
     data object DeveloperOptions : TuneTarget
     data object StorageManager : TuneTarget
@@ -25,6 +30,8 @@ data class IntentCandidate(
     val action: String,
     val dataUri: String? = null,
     val label: String,
+    val extras: Map<String, String> = emptyMap(),
+    val instructions: String? = null,
 )
 
 /** Result of resolving a [TuneTarget] against what the phone actually supports. */
@@ -34,6 +41,7 @@ data class ResolvedTarget(
 )
 
 object TuneIntents {
+    const val ACTION_APP_BATTERY_SETTINGS = "android.settings.APP_BATTERY_SETTINGS"
     const val ACTION_APPLICATION_DETAILS_SETTINGS = "android.settings.APPLICATION_DETAILS_SETTINGS"
     const val ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS = "android.settings.IGNORE_BATTERY_OPTIMIZATION_SETTINGS"
     const val ACTION_POWER_USAGE_SUMMARY = "android.intent.action.POWER_USAGE_SUMMARY"
@@ -49,11 +57,45 @@ object TuneIntents {
     const val ACTION_WIFI_SETTINGS = "android.settings.WIFI_SETTINGS"
     const val ACTION_LOCATION_SOURCE_SETTINGS = "android.settings.LOCATION_SOURCE_SETTINGS"
     const val ACTION_SETTINGS = "android.settings.SETTINGS"
+    const val EXTRA_APP_PACKAGE = "android.provider.extra.APP_PACKAGE"
 
     /** Ordered candidate chain from most specific to universal Settings fallback. */
     fun candidates(target: TuneTarget): List<IntentCandidate> = when (target) {
+        is TuneTarget.AppBattery -> listOf(
+            IntentCandidate(
+                action = ACTION_APP_BATTERY_SETTINGS,
+                dataUri = "package:${target.packageName}",
+                label = "App battery settings",
+                extras = mapOf(EXTRA_APP_PACKAGE to target.packageName),
+                instructions = "Choose Optimized or Restricted if you do not need background activity.",
+            ),
+            IntentCandidate(
+                action = ACTION_APPLICATION_DETAILS_SETTINGS,
+                dataUri = "package:${target.packageName}",
+                label = "App info (tap Battery)",
+                instructions = "Tap Battery in App info to review or restrict background activity.",
+            ),
+            IntentCandidate(
+                action = ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS,
+                dataUri = null,
+                label = "Battery optimisation list",
+                instructions = "Select the app in the list to review background battery settings.",
+            ),
+            IntentCandidate(
+                action = ACTION_POWER_USAGE_SUMMARY,
+                dataUri = null,
+                label = "Battery usage",
+                instructions = "Open the app from Battery usage to restrict background activity.",
+            ),
+            IntentCandidate(
+                action = ACTION_SETTINGS,
+                dataUri = null,
+                label = "Settings",
+                instructions = "Open Apps → select the app → Battery to restrict background activity.",
+            ),
+        )
         is TuneTarget.AppDetails -> listOf(
-            IntentCandidate(ACTION_APPLICATION_DETAILS_SETTINGS, "package:${target.packageName}", "App info & battery"),
+            IntentCandidate(ACTION_APPLICATION_DETAILS_SETTINGS, "package:${target.packageName}", "App info"),
             IntentCandidate(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null, "Battery optimisation list"),
             IntentCandidate(ACTION_POWER_USAGE_SUMMARY, null, "Battery usage"),
             IntentCandidate(ACTION_SETTINGS, null, "Settings"),
@@ -82,6 +124,32 @@ object TuneIntents {
             IntentCandidate(ACTION_POWER_USAGE_SUMMARY, null, "Battery usage"),
             IntentCandidate(ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS, null, "Battery optimisation"),
             IntentCandidate(ACTION_SETTINGS, null, "Settings"),
+        )
+        TuneTarget.BatteryProtection -> listOf(
+            IntentCandidate(
+                action = ACTION_SAMSUNG_BATTERY,
+                dataUri = null,
+                label = "Device Care battery",
+                instructions = "Open Battery protection to review the 80–85% charge limit.",
+            ),
+            IntentCandidate(
+                action = ACTION_POWER_USAGE_SUMMARY,
+                dataUri = null,
+                label = "Battery settings",
+                instructions = "Look for Battery protection or Charging optimisation to review charge limits.",
+            ),
+            IntentCandidate(
+                action = ACTION_BATTERY_SAVER_SETTINGS,
+                dataUri = null,
+                label = "Battery saver & settings",
+                instructions = "Open Battery settings to review charge-limit options.",
+            ),
+            IntentCandidate(
+                action = ACTION_SETTINGS,
+                dataUri = null,
+                label = "Settings",
+                instructions = "Open Battery → Battery protection (or Charging optimisation) to review charge limits.",
+            ),
         )
         TuneTarget.DisplaySettings -> listOf(
             IntentCandidate(ACTION_DISPLAY_SETTINGS, null, "Display settings"),

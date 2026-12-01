@@ -263,14 +263,8 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
-        <!-- Timeline: notes when the phone goes on and off the charger (time and battery level only). -->
         <receiver android:name=".social.FriendsReceiver" android:exported="false" />
-        <receiver android:name=".timeline.ChargeReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-            </intent-filter>
-        </receiver>
+        <!-- Timeline & Tune: ChargeReceiver is registered dynamically while Ultimate's process is alive (Android 8+ restricts manifest implicit ACTION_POWER_CONNECTED/DISCONNECTED). -->
         <service
             android:name=".focus.FocusService"
             android:exported="false"

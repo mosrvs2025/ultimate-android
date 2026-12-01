@@ -22,14 +22,14 @@ class TuneTool(private val manager: TuneManager) : Tool {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     override val id = "tune"
     override val title = "Tune"
-    override val tagline = "Speed, battery and thermal coach — no root"
+    override val tagline = "Battery timeline, heat, display & usage coach — no root"
     override val icon = Icons.Rounded.Tune
     override val acceptedMimePrefixes = emptyList<String>()
     override val headline: StateFlow<String> = manager.lastScore.map { last ->
         last?.let { (score, at) ->
             "$score/100 · ${TuneEngine.verdict(score).substringBefore(',')} · ${relativeTime(at)}"
-        } ?: "Battery, heat, display & app drain coach"
-    }.stateIn(scope, SharingStarted.Eagerly, "Battery, heat, display & app drain coach")
+        } ?: "Battery timeline, drain & settings coach"
+    }.stateIn(scope, SharingStarted.Eagerly, "Battery timeline, drain & settings coach")
     override val library: StateFlow<List<LibraryItem>> = MutableStateFlow<List<LibraryItem>>(emptyList()).asStateFlow()
     override fun opensOwnScreen(item: LibraryItem) = false
     override suspend fun remove(id: String, deleteFile: Boolean) = true

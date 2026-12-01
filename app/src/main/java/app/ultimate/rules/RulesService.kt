@@ -78,14 +78,46 @@ class LiveTriggers(private val context: Context, private val emit: (Event) -> Un
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
-                Intent.ACTION_POWER_CONNECTED -> charging(true)
-                Intent.ACTION_POWER_DISCONNECTED -> charging(false)
+                Intent.ACTION_POWER_CONNECTED -> {
+                    charging(true)
+                    if (BuildConfig.HAS_CHECKUP) {
+                        runCatching {
+                            app.ultimate.tune.BatterySampler.sampleOpportunistic(
+                                context = c,
+                                source = app.ultimate.tune.SampleSource.RulesCallback,
+                                transitionCharging = true,
+                            )
+                        }
+                    }
+                }
+                Intent.ACTION_POWER_DISCONNECTED -> {
+                    charging(false)
+                    if (BuildConfig.HAS_CHECKUP) {
+                        runCatching {
+                            app.ultimate.tune.BatterySampler.sampleOpportunistic(
+                                context = c,
+                                source = app.ultimate.tune.SampleSource.RulesCallback,
+                                transitionCharging = false,
+                            )
+                        }
+                    }
+                }
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
                     if (level < 0) return
                     val now = level * 100 / scale
                     lastBattery?.takeIf { it != now }?.let { emit(Event.Battery(it, now)) }
                     lastBattery = now
+                    // Piggyback opportunistic sampling only while RulesService is already running (5-min throttle unless charging changed).
+                    if (BuildConfig.HAS_CHECKUP) {
+                        runCatching {
+                            app.ultimate.tune.BatterySampler.sampleOpportunistic(
+                                context = c,
+                                source = app.ultimate.tune.SampleSource.RulesCallback,
+                                batteryIntent = i,
+                            )
+                        }
+                    }
                 }
             }
         }
