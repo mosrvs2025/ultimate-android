@@ -83,6 +83,8 @@ class LiveTriggers(private val context: Context, private val emit: (Event) -> Un
                 Intent.ACTION_BATTERY_CHANGED -> {
                     val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
                     if (level < 0) return
+                    // The service is already running for a battery rule; its reading also feeds the shared battery log (throttled).
+                    app.ultimate.battery.BatterySampler.recordAsync(c, i, "rules")
                     val now = level * 100 / scale
                     lastBattery?.takeIf { it != now }?.let { emit(Event.Battery(it, now)) }
                     lastBattery = now
@@ -140,5 +142,7 @@ class LiveTriggers(private val context: Context, private val emit: (Event) -> Un
 class RulesBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) (context.applicationContext as? UltimateApp)?.rules?.sync()
+        // One reading at boot marks the new boot in the battery log, so drain is never computed across the restart.
+        if (intent.action == Intent.ACTION_BOOT_COMPLETED) app.ultimate.battery.BatterySampler.sampleAsync(context, "boot")
     }
 }

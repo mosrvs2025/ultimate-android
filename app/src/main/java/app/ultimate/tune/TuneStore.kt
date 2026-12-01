@@ -106,6 +106,13 @@ class TuneStore(context: Context) {
         prefs.edit().putInt("last_score", score).putLong("last_at", atMs).apply()
     }
 
+    /** Fix Now item states between measurements (see [app.ultimate.battery.FixNow]). */
+    fun loadFixRecords(): Map<String, app.ultimate.battery.FixRecord> = app.ultimate.battery.FixNow.decode(prefs.getString("fix_now", null))
+
+    fun saveFixRecords(records: Map<String, app.ultimate.battery.FixRecord>) {
+        prefs.edit().putString("fix_now", app.ultimate.battery.FixNow.encode(records)).apply()
+    }
+
     fun loadLastScore(): Pair<Int, Long>? =
         prefs.getInt("last_score", -1).takeIf { it >= 0 }?.let { it to prefs.getLong("last_at", 0L) }
 }

@@ -70,7 +70,30 @@ class TuneCollector(private val context: Context) {
             radios = radios,
             batterySamples = samples,
             ownPackages = ownPackages,
+            manufacturer = Build.MANUFACTURER.orEmpty(),
         )
+    }
+
+    /**
+     * Screen on/off events from UsageStatsManager (SCREEN_INTERACTIVE / SCREEN_NON_INTERACTIVE, API 28+) in [fromMs, toMs].
+     * Needs the Usage Access Tune already uses; null when it is off, so the UI says "unavailable" instead of showing nothing.
+     */
+    fun readScreenEvents(fromMs: Long, toMs: Long): List<app.ultimate.battery.ScreenEvent>? {
+        if (!hasUsageAccess()) return null
+        val usm = context.getSystemService(UsageStatsManager::class.java) ?: return null
+        return runCatching {
+            val out = ArrayList<app.ultimate.battery.ScreenEvent>()
+            val events = usm.queryEvents(fromMs, toMs)
+            val e = UsageEvents.Event()
+            while (events.hasNextEvent()) {
+                events.getNextEvent(e)
+                when (e.eventType) {
+                    UsageEvents.Event.SCREEN_INTERACTIVE -> out += app.ultimate.battery.ScreenEvent(e.timeStamp, true)
+                    UsageEvents.Event.SCREEN_NON_INTERACTIVE -> out += app.ultimate.battery.ScreenEvent(e.timeStamp, false)
+                }
+            }
+            out
+        }.getOrNull()
     }
 
     /** Current battery level sample, or null if Android did not report level. */

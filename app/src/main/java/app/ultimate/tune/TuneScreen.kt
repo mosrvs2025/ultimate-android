@@ -140,6 +140,7 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
             onClearUltimateCache = { manager.clearUltimateCache() },
             onDismissBanner = { manager.dismissBanner() },
             onExit = onExit,
+            onMarkReviewed = { manager.markReviewed(it) },
         )
     }
 }
@@ -163,6 +164,7 @@ internal fun TuneHudContent(
     onDismissBanner: () -> Unit,
     onExit: () -> Unit,
     showShellActions: Boolean = true,
+    onMarkReviewed: (String) -> Unit = {},
 ) {
     val look = LocalLook.current
     val motion = motionOn()
@@ -279,6 +281,35 @@ internal fun TuneHudContent(
                                     frameMs = frameMs,
                                     motion = motion,
                                 )
+                            }
+                            item("battery-24h") {
+                                BatteryTimelineCard(
+                                    insights = state.battery,
+                                    onOpenBatteryUsage = { lightTick(); onOpenTarget(TuneTarget.BatteryUsage) },
+                                )
+                            }
+                            item("screen-off") {
+                                ScreenOffCard(
+                                    insights = state.battery,
+                                    screenAccess = state.screenAccess,
+                                    onOpenUsageAccess = { lightTick(); onOpenTarget(TuneTarget.UsageAccess) },
+                                )
+                            }
+                            if (state.battery?.habits != null) item("charging-habits") { ChargingHabitsCard(state.battery) }
+                            if (state.fixNow.isNotEmpty()) {
+                                item("fix-now-header") {
+                                    SectionHeader(
+                                        title = "FIX NOW",
+                                        trailing = "${state.fixNow.count { it.state == app.ultimate.battery.FixState.Verified }}/${state.fixNow.size} verified",
+                                    )
+                                }
+                                items(state.fixNow, key = { "fix-" + it.id }) { fix ->
+                                    FixNowCard(
+                                        item = fix,
+                                        onOpen = { lightTick(); onOpenTarget(fix.target) },
+                                        onMarkReviewed = { lightTick(); onMarkReviewed(fix.id) },
+                                    )
+                                }
                             }
                             item("before-after") {
                                 BeforeAfterCard(
@@ -472,9 +503,9 @@ private fun ScoreHeroHud(
     }
     val drainLabel = report.drainEstimate?.let {
         "${TuneEngine.formatDecimal(it.pctPerHour)}%/hr · ${TuneEngine.formatDuration(it.windowMinutes * 60_000L)}"
-    } ?: "Drain rate: collecting unplugged samples"
+    } ?: "Drain rate unavailable: needs 30+ min and a 2% drop off the charger"
 
-    val talkBack = "Battery and speed score ${score.total} out of 100. ${score.verdict}. Based on ${score.measuredCount} of ${score.totalFactors} measurable inputs. $drainLabel."
+    val talkBack = "Battery settings score ${score.total} out of 100. ${score.verdict}. Based on ${score.measuredCount} of ${score.totalFactors} measurable inputs. $drainLabel."
 
     HudCard(
         borderColor = accent.copy(alpha = 0.42f),
@@ -538,7 +569,7 @@ private fun ScoreHeroHud(
             }
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("BATTERY & SPEED SCORE", color = look.dim, fontSize = 10.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
+                Text("BATTERY SETTINGS SCORE", color = look.dim, fontSize = 10.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
                 Text(score.verdict, color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                 Text(
                     drainLabel,
@@ -848,7 +879,7 @@ private fun AppsHeaderCard(
 ) {
     val look = LocalLook.current
     HudCard {
-        Text("PER-APP DRAIN RANKING (24 H)", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+        Text("USAGE ESTIMATES (24 H)", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
         Spacer(Modifier.height(6.dp))
         if (!report.input.usageAccess) {
             Text("Usage access is off", color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
@@ -873,7 +904,7 @@ private fun AppsHeaderCard(
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                "Scored transparently from UsageStatsManager foreground time, foreground-service runtime, open count and service wakeups. Android does not give third-party apps per-app mAh or other apps' standby buckets — open Android's Battery usage screen for exact mAh.",
+                "Estimates, not measurements: an index scored from UsageStatsManager foreground time, foreground-service runtime, open count and service wakeups. Android does not give third-party apps per-app mAh or other apps' standby buckets — open Android's Battery usage screen for its own figures.",
                 color = look.dim,
                 fontSize = 12.sp,
                 fontFamily = look.face,
@@ -914,7 +945,7 @@ private fun AppDrainCard(
                     fontFamily = look.face,
                     style = TextStyle(fontFeatureSettings = "tnum"),
                 )
-                Text("drain index", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
+                Text("usage index", color = look.dim, fontSize = 10.sp, fontFamily = look.face)
             }
         }
         Spacer(Modifier.height(8.dp))
@@ -931,6 +962,13 @@ private fun AppDrainCard(
         Text(app.evidence, color = look.fg.copy(alpha = 0.88f), fontSize = 12.sp, fontFamily = look.face)
         Spacer(Modifier.height(8.dp))
         ProvenanceBadge(Provenance.SystemSetting)
+        Spacer(Modifier.height(6.dp))
+        Text(
+            RESTRICT_WARNING,
+            color = look.hazard,
+            fontSize = 11.sp,
+            fontFamily = look.face,
+        )
         Spacer(Modifier.height(8.dp))
         HudActionButton("App battery settings", Icons.AutoMirrored.Rounded.OpenInNew, onClick = onOpenAppSettings)
     }
@@ -1176,11 +1214,11 @@ private fun HonestyFooterCard() {
 }
 
 @Composable
-private fun cardSurface(look: LookTokens): Color =
+internal fun cardSurface(look: LookTokens): Color =
     if (look.light) look.fg.copy(alpha = 0.04f) else look.sheet.copy(alpha = 0.86f)
 
 @Composable
-private fun HudCard(
+internal fun HudCard(
     modifier: Modifier = Modifier,
     borderColor: Color? = null,
     content: @Composable () -> Unit,
@@ -1200,7 +1238,7 @@ private fun HudCard(
 }
 
 @Composable
-private fun SectionHeader(title: String, trailing: String) {
+internal fun SectionHeader(title: String, trailing: String) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = look.dim, fontSize = 11.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
@@ -1209,7 +1247,7 @@ private fun SectionHeader(title: String, trailing: String) {
 }
 
 @Composable
-private fun ProvenanceBadge(provenance: Provenance) {
+internal fun ProvenanceBadge(provenance: Provenance) {
     val look = LocalLook.current
     val accent = when (provenance) {
         Provenance.Suggestion -> look.dim
@@ -1220,7 +1258,7 @@ private fun ProvenanceBadge(provenance: Provenance) {
 }
 
 @Composable
-private fun HudTag(label: String, accent: Color) {
+internal fun HudTag(label: String, accent: Color) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(50)
     Row(
@@ -1262,7 +1300,7 @@ private fun MetricPill(label: String, value: String, valueColor: Color) {
 }
 
 @Composable
-private fun FactRow(label: String, value: String) {
+internal fun FactRow(label: String, value: String) {
     val look = LocalLook.current
     Row(
         Modifier.fillMaxWidth().padding(vertical = 3.dp),
@@ -1285,7 +1323,7 @@ private fun FactRow(label: String, value: String) {
 }
 
 @Composable
-private fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(12.dp)
     Row(
@@ -1312,7 +1350,7 @@ private fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Uni
 }
 
 @Composable
-private fun HudSecondaryButton(label: String, onClick: () -> Unit) {
+internal fun HudSecondaryButton(label: String, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(12.dp)
     Box(

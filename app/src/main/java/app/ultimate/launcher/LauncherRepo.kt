@@ -1,5 +1,10 @@
 package app.ultimate.launcher
 
+import app.ultimate.timeline.ChargeLog
+import app.ultimate.battery.ChargeSpan
+import app.ultimate.battery.BatteryDrain
+import app.ultimate.battery.BatterySampler
+import app.ultimate.battery.BatteryRepository
 import android.app.usage.UsageStatsManager
 import app.ultimate.UltimateApp
 import app.ultimate.health.ActivityGlance
@@ -84,7 +89,19 @@ class LauncherRepo(context: Context) {
         val activity = if (HomeCard.Activity in on) runCatching { ActivityRepo.load(app, history = false) }.getOrNull() else null
         val heart = if (HomeCard.Heart in on) runCatching { HeartGlance.read(app) }.getOrNull() else null
         val cams = if (HomeCard.Cameras in on) runCatching { CamNodes.list() }.getOrDefault(emptyList()) else emptyList()
-        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis())
+        val battery = if (HomeCard.Battery in on) withContext(Dispatchers.IO) { runCatching { batteryGlance() }.getOrNull() } else null
+        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis(), battery)
+    }
+
+    /** Reads the battery card from the shared battery log (taking a throttled reading first; no wakeups of its own). */
+    private fun batteryGlance(): BatteryGlance {
+        val now = System.currentTimeMillis()
+        runCatching { BatterySampler.sampleNow(app, "home-card", now) }
+        val samples = BatteryRepository.get(app).samples()
+        val charges = (ChargeLog.sessions(app) + listOfNotNull(ChargeLog.current(app, now)))
+            .map { ChargeSpan(it.start, it.end, it.inferred) }
+        val live = BatterySampler.read(app, now)
+        return BatteryGlance(live?.levelPct, live?.charging, BatteryDrain.latest(samples, charges), samples.lastOrNull()?.atMs ?: 0L)
     }
 
     /** For previews and tests: cards with fixed contents. */

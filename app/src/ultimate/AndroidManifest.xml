@@ -126,13 +126,7 @@
             </intent-filter>
         </activity-alias>
         <service android:name=".orb.OrbService" android:exported="false" />
-        <!-- Timeline: notes when the phone goes on and off the charger (time and battery level only). -->
-        <receiver android:name=".timeline.ChargeReceiver" android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-            </intent-filter>
-        </receiver>
+        <!-- Timeline: ChargeReceiver is registered at runtime in UltimateApp (Android 8+ never delivers POWER_CONNECTED to manifest receivers). -->
         <service
             android:name=".focus.FocusService"
             android:exported="false"

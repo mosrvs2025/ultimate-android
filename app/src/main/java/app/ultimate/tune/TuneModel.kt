@@ -69,7 +69,7 @@ data class AppUsageSample(
     val observedStandbyBucket: StandbyBucket? = null,
 )
 
-/** Ranked likely battery/wakeup drainer with a transparent 0..100 score and plain-language evidence. */
+/** One app's usage estimate: a transparent 0..100 index from Usage Access signals (not measured mAh), with plain evidence. */
 data class AppDrainRank(
     val packageName: String,
     val label: String,
@@ -191,11 +191,19 @@ data class RadioAndFootprint(
     val identitiesBudget: IdentitiesBudgetSnapshot? = null,
 )
 
-/** One timestamped battery level sample used to measure real unplugged drain/hour. */
+/**
+ * One timestamped battery level sample used to measure real unplugged drain/hour.
+ *
+ * [boot] is Android's boot counter (Settings.Global.BOOT_COUNT) when it could be read, so drain is never computed across a
+ * reboot; null for samples recorded before 2.47.0 or where the phone does not report it. [source] says what took the sample
+ * (home, tune, charger, rules, timeline, boot), for the record only.
+ */
 data class BatterySample(
     val atMs: Long,
     val levelPct: Int,
     val charging: Boolean,
+    val boot: Int? = null,
+    val source: String = "",
 )
 
 /** Measured battery drain rate computed strictly from real unplugged samples; never estimated without samples. */
@@ -226,7 +234,7 @@ data class TuneSuggestion(
     val ownAction: OwnAction? = null,
 )
 
-/** One factor in the 0..100 Battery & Speed score breakdown. */
+/** One factor in the 0..100 Battery Settings Score breakdown. */
 data class ScoreFactor(
     val id: String,
     val label: String,
@@ -257,6 +265,8 @@ data class TuneInput(
     val radios: RadioAndFootprint,
     val batterySamples: List<BatterySample>,
     val ownPackages: Set<String> = emptySet(),
+    /** Build.MANUFACTURER, for the OEM step of per-app battery links; empty in tests. */
+    val manufacturer: String = "",
 )
 
 /** Compact saved measurement used for Before vs After comparison. */

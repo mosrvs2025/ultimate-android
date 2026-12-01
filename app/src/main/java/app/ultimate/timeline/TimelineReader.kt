@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.battery.BatterySampler
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.focus.FocusMath
@@ -36,8 +37,12 @@ object TimelineReader {
             runCatching { addAll(photos(app, from)) }
             runCatching { addAll(installs(app, from)) }
             runCatching {
+                // Opening Timeline is one of the battery log's opportunistic reading moments; it also fills in charging
+                // sessions that happened while Ultimate was not running (see ChargeLog.reconcile).
+                BatterySampler.sampleNow(app, "timeline")
                 (ChargeLog.sessions(app) + listOfNotNull(ChargeLog.current(app))).filter { it.end >= from }.forEach { c ->
-                    add(Moment(Source.Charge, c.start, if (c.from >= 0 && c.to >= 0) "${c.from}% → ${c.to}%" else "On the charger", "", "Charging", end = c.end, level = c.from, level2 = c.to, id = c.start.toString()))
+                    add(Moment(Source.Charge, c.start, if (c.from >= 0 && c.to >= 0) "${c.from}% → ${c.to}%" else "On the charger",
+                        if (c.inferred) "Times are approximate: worked out from battery readings" else "", "Charging", end = c.end, level = c.from, level2 = c.to, id = c.start.toString()))
                 }
             }
         }
