@@ -30,7 +30,7 @@ data class FixFacts(
 )
 
 /** What is remembered between measurements for one item. */
-data class FixRecord(val id: String, val state: FixState, val sinceMs: Long, val badValue: String = "", val changedAtMs: Long = 0L)
+data class FixRecord(val id: String, val state: FixState, val sinceMs: Long, val badValue: String = "", val changedAtMs: Long = 0L, val dismissed: Boolean = false)
 
 data class FixItem(
     val id: String,
@@ -40,6 +40,8 @@ data class FixItem(
     val state: FixState,
     val target: TuneTarget,
     val evidence: String,
+    /** You hid it; it stays hidden across measurements until you show dismissed items again. Its state is still tracked. */
+    val dismissed: Boolean = false,
 ) {
     /** Only items Ultimate cannot read can be marked reviewed; readable ones are confirmed by re-measuring. */
     val canMarkReviewed get() = kind == FixKind.Unreadable && state == FixState.Suggested
@@ -98,6 +100,9 @@ object FixNow {
         add(FixItem("adaptive_battery", "Check Adaptive Battery is on",
             "Adaptive Battery learns which apps you rarely use and limits them. Ultimate does not read this setting, so it cannot verify it.",
             FixKind.Unreadable, FixState.Suggested, TuneTarget.AdaptiveBattery, "Not readable by apps"))
+        add(FixItem("battery_protection", "Review Battery Protection (charge limit)",
+            "Long-term battery health, not today's runtime: a charge limit (around 80–85 %) or adaptive charging eases wear over months. Phones name and place it differently and apps cannot read it, so Ultimate cannot verify it.",
+            FixKind.Unreadable, FixState.Suggested, TuneTarget.BatteryProtection, "Not readable by apps"))
         f.heavyBackgroundApp?.let { (pkg, label) ->
             add(FixItem("app_background:$pkg", "Review background use of $label",
                 "It has the highest background usage estimate today. Restricting background can break messaging, alarms, wearables and VPNs, so only restrict it if you don't rely on it. Ultimate never changes this; you choose in Android Settings.",
@@ -121,19 +126,19 @@ object FixNow {
                 c.bad == null -> rec?.state
                 rec == null -> if (c.bad) FixState.Suggested.also { next[c.id] = FixRecord(c.id, it, nowMs, c.value) } else null
                 rec.state == FixState.Suggested && !c.bad && nowMs > rec.sinceMs -> FixState.Verified.also { next[c.id] = rec.copy(state = it, changedAtMs = nowMs) }
-                rec.state == FixState.Verified && c.bad -> FixState.Suggested.also { next[c.id] = FixRecord(c.id, it, nowMs, c.value) }
+                rec.state == FixState.Verified && c.bad -> FixState.Suggested.also { next[c.id] = FixRecord(c.id, it, nowMs, c.value, dismissed = rec.dismissed) }
                 else -> rec.state
             }
             if (state != null) {
                 val r = next[c.id]
                 val evidence = if (state == FixState.Verified && r != null) "Was ${r.badValue}, now ${c.value} (re-measured)" else c.value
-                items += FixItem(c.id, c.title, c.detail, FixKind.Readable, state, c.target, evidence)
+                items += FixItem(c.id, c.title, c.detail, FixKind.Readable, state, c.target, evidence, dismissed = next[c.id]?.dismissed == true)
             }
         }
         for (u in unreadable(facts)) {
             val rec = records[u.id]
             if (rec == null) next[u.id] = FixRecord(u.id, FixState.Suggested, nowMs)
-            items += u.copy(state = if (rec?.state == FixState.Reviewed) FixState.Reviewed else FixState.Suggested)
+            items += u.copy(state = if (rec?.state == FixState.Reviewed) FixState.Reviewed else FixState.Suggested, dismissed = rec?.dismissed == true)
         }
         return items.sortedBy { it.state.ordinal } to next
     }
@@ -141,19 +146,26 @@ object FixNow {
     /** Marks an unreadable item reviewed. Readable items are ignored: only a re-measure can mark them done. */
     fun markReviewed(records: Map<String, FixRecord>, id: String, nowMs: Long): Map<String, FixRecord> {
         if (!isUnreadable(id)) return records
-        return records + (id to FixRecord(id, FixState.Reviewed, nowMs, changedAtMs = nowMs))
+        return records + (id to FixRecord(id, FixState.Reviewed, nowMs, changedAtMs = nowMs, dismissed = records[id]?.dismissed == true))
     }
 
-    fun isUnreadable(id: String) = id == "adaptive_battery" || id.startsWith("app_background:")
+    /** Hides an item; remembered with its record, so it stays hidden after the next measurement and a restart. */
+    fun dismiss(records: Map<String, FixRecord>, id: String, nowMs: Long): Map<String, FixRecord> =
+        records + (id to (records[id]?.copy(dismissed = true) ?: FixRecord(id, FixState.Suggested, nowMs, dismissed = true)))
+
+    /** Shows every dismissed item again (their states are unchanged). */
+    fun restoreDismissed(records: Map<String, FixRecord>): Map<String, FixRecord> = records.mapValues { it.value.copy(dismissed = false) }
+
+    fun isUnreadable(id: String) = id == "adaptive_battery" || id == "battery_protection" || id.startsWith("app_background:")
 
     fun encode(records: Map<String, FixRecord>): String = JSONObject().apply {
-        records.values.forEach { r -> put(r.id, JSONObject().put("s", r.state.name).put("t", r.sinceMs).put("v", r.badValue).put("c", r.changedAtMs)) }
+        records.values.forEach { r -> put(r.id, JSONObject().put("s", r.state.name).put("t", r.sinceMs).put("v", r.badValue).put("c", r.changedAtMs).apply { if (r.dismissed) put("d", true) }) }
     }.toString()
 
     fun decode(raw: String?): Map<String, FixRecord> = runCatching {
         val o = JSONObject(raw ?: return emptyMap())
         o.keys().asSequence().mapNotNull { k ->
-            runCatching { val r = o.getJSONObject(k); FixRecord(k, FixState.valueOf(r.getString("s")), r.getLong("t"), r.optString("v"), r.optLong("c")) }.getOrNull()
+            runCatching { val r = o.getJSONObject(k); FixRecord(k, FixState.valueOf(r.getString("s")), r.getLong("t"), r.optString("v"), r.optLong("c"), r.optBoolean("d", false)) }.getOrNull()
         }.associateBy { it.id }
     }.getOrDefault(emptyMap())
 }

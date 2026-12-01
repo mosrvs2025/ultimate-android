@@ -5,7 +5,7 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.47.0** (versionCode **172**) on `main`: Battery Intelligence v1 (Claude's build, PR #90, merged Nov 30, 2026).
+**2.47.1** (versionCode **173**) on `main`: Battery Intelligence v1 (Claude's build, PR #90) plus Gemini's best pieces ported from #91 (Nov 30, 2026).
 
 ## 2.47.0 — Battery Intelligence v1
 
@@ -35,14 +35,21 @@ written.
 
 Claude (#90, merged) and Gemini (#91, draft, comparison only, never merged) built 2.47.0 from the same spec. Both builds are green, with no test cheating. Claude: 1397 app tests, 96 skipped. Gemini: 1367, 98 skipped (+2 gated screenshot tests). Baseline: 1348, 96 skipped.
 Scored against the spec, Gemini came out ahead, 130 to 120 out of 150. Claude's build stays on `main` because it is smaller and cleaner.
-The gaps it left are below.
+Its winning pieces were ported in 2.47.1 (below).
 
-## Next (2.47.1 follow-up, ported from Gemini #91)
+## 2.47.1 — ported from Gemini #91
 
-- [ ] Home **Battery** glance on the Today dashboard opens Tune when present, with Android battery usage one tap away. Today it still opens Android's screen. This was a spec miss: the new launcher Battery card is extra and off by default.
-- [ ] Fix Now: dismiss with remembered dismissals, plus a Battery Protection "Reviewed" item using a settings fallback chain.
-- [ ] Timeline readability: % and time axes, a legend and shaded gaps. With hourly readings, the 45-min join rule currently leaves mostly dots.
-- [ ] Settings fallbacks: short per-step instructions, and try `APP_BATTERY_SETTINGS` first.
-- [ ] Sample schema: `elapsedRealtime` for durations and ordering, plus temperature, plugged type, charge counter (nullable), interactive and power save.
-- [ ] Roborazzi shots for the battery Overview and the empty-history state.
-- [ ] Real-device pass on Galaxy Z Flip 6: 7-day curve, OEM settings landing, UsageStats screen events, ChargeReceiver under Deep Sleeping.
+| Item | State | Where |
+| --- | --- | --- |
+| Home **Battery** glance on Today opens Tune when present; Android battery usage is the corner button | Done (launcher Battery card from 2.47.0 kept) | `home/Today.kt` |
+| Fix Now: Dismiss (remembered, "Show N dismissed" restores) plus a Battery Protection "Reviewed" item with its own settings chain | Done | `battery/FixNow.kt`, `tune/TuneManager.kt`, `tune/TuneIntents.kt` |
+| Timeline drawing: % and time axes, legend, shaded gaps, reboot marker; lines join up to 90 min (24 h) / 6 h (7 days); charging bands still 45 min | Done | `battery/BatteryTimeline.kt`, `tune/TuneBatteryCards.kt` |
+| Settings fallbacks: short per-step instructions, `APP_BATTERY_SETTINGS` tried first (only when it resolves) | Done | `tune/TuneIntents.kt`, `tune/TuneCollector.kt` |
+| Fuller sample format: `elapsedRealtime`, plugged type, temperature, charge counter, interactive, power save (all nullable); same-boot samples re-timed from elapsed time so clock / time-zone changes don't reorder or drop them; old files read as-is | Done | `battery/BatteryLog.kt`, `battery/BatterySampler.kt`, `docs/BATTERY.md` |
+| Roborazzi shots for the battery Overview and the empty-history state (opt-in, `-Pscreenshots`) | Done | `shots/TuneShotsTest.kt` |
+
+Claude's missed-charge backfill (`ChargeLog.reconcile`) is unchanged. Still no new permission, service, wakelock, alarm or worker.
+
+## Next
+
+- [ ] Real-device pass on Galaxy Z Flip 6: 7-day curve, OEM settings landing (incl. `APP_BATTERY_SETTINGS`), UsageStats screen events, ChargeReceiver under Deep Sleeping, clock/time-zone change while sampling.

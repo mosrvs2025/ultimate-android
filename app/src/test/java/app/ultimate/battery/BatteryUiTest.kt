@@ -104,8 +104,10 @@ class BatteryUiTest {
         val reviewed = mutableListOf<String>()
         card { s.fixNow.forEach { f -> app.ultimate.tune.FixNowCard(f, {}, { reviewed += f.id }) } }
         compose.onNodeWithText("Re-measure after changing it; it is marked done only when Tune reads the new value.").assertExists()
-        // Screen timeout (readable) has no "Mark reviewed"; Adaptive Battery and the chat app (unreadable) do.
-        assertEquals(2, compose.onAllNodesWithText("Mark reviewed").fetchSemanticsNodes().size)
+        // Screen timeout (readable) has no "Mark reviewed"; Adaptive Battery, Battery Protection (2.47.1) and the chat app (unreadable) do.
+        assertEquals(3, compose.onAllNodesWithText("Mark reviewed").fetchSemanticsNodes().size)
+        // Every item can be dismissed (2.47.1).
+        assertEquals(s.fixNow.size, compose.onAllNodesWithText("Dismiss").fetchSemanticsNodes().size)
         compose.onNodeWithText("Restricting background can break messaging, alarms, wearables and VPNs. Ultimate never changes this setting; you choose in Android Settings.").assertExists()
     }
 

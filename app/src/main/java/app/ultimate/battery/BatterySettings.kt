@@ -18,6 +18,7 @@ object BatterySettings {
 
     private fun intent(c: IntentCandidate) = Intent(c.action).apply {
         c.dataUri?.let { data = Uri.parse(it) }
+        c.extras.forEach { (k, v) -> putExtra(k, v) }
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
 
