@@ -1,13 +1,16 @@
 package app.ultimate.mesh.home
 
+import java.security.AlgorithmParameters
 import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
 import java.security.PublicKey
 import java.security.SecureRandom
+import java.security.interfaces.ECPublicKey
 import java.security.Signature
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.ECParameterSpec
 import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
@@ -50,17 +53,26 @@ object ViewerAuth {
     fun fingerprint(publicKey: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(publicKey).take(4).joinToString("") { "%02X".format(it) }.let { it.substring(0, 4) + "-" + it.substring(4) }
 
     /** Everything that is signed: which camera, which command, the arguments (as a hash, so none can be changed), when, and a one-time nonce. */
-    private fun message(cameraId: String, cmd: String, args: Map<String, String>, ts: Long, nonce: String): ByteArray {
+    private fun message(cameraId: String, cmd: String, args: Map<String, String>, ts: Long, nonce: String, name: String): ByteArray {
         val digest = MessageDigest.getInstance("SHA-256")
         for ((k, v) in args.filterKeys { it !in AUTH_KEYS }.toSortedMap()) { digest.update(k.toByteArray()); digest.update(0); digest.update(v.toByteArray()); digest.update(1) }
-        return ("ua-cam-v1|$cameraId|$cmd|$ts|$nonce|" + b64.encodeToString(digest.digest())).toByteArray()
+        // The name the viewer shows is signed too: whoever sits on the wire cannot relabel a device in the camera's notification.
+        return ("ua-cam-v2|$cameraId|$cmd|$ts|$nonce|" + b64.encodeToString(name.toByteArray()) + "|" + b64.encodeToString(digest.digest())).toByteArray()
     }
+
+    private fun cleanName(name: String) = name.filterNot(Char::isISOControl).take(40)
+
+    private val p256: ECParameterSpec by lazy { AlgorithmParameters.getInstance("EC").apply { init(ECGenParameterSpec("secp256r1")) }.getParameterSpec(ECParameterSpec::class.java) }
+
+    /** Only an ordinary P-256 key is a viewer key: nothing else can be what [fingerprint] and the grant list expect. */
+    private fun isP256(key: PublicKey): Boolean = key is ECPublicKey && key.params.order == p256.order && key.params.curve == p256.curve && key.params.generator == p256.generator && key.params.cofactor == p256.cofactor
 
     /** [args] plus the proof. [cameraId] is the mesh id of the camera the request is for, so a request meant for one camera is useless at another. */
     fun sign(signer: ViewerSigner, cameraId: String, cmd: String, args: Map<String, String>, viewerName: String, now: Long): Map<String, String> {
         val nonce = ByteArray(12).also { random.nextBytes(it) }.let { b64.encodeToString(it) }
-        val sig = signer.sign(message(cameraId, cmd, args, now, nonce))
-        return args + mapOf(K_KEY to b64.encodeToString(signer.publicKey), K_TS to now.toString(), K_NONCE to nonce, K_SIG to b64.encodeToString(sig), K_NAME to viewerName.filterNot(Char::isISOControl).take(40))
+        val name = cleanName(viewerName)
+        val sig = signer.sign(message(cameraId, cmd, args, now, nonce, name))
+        return args + mapOf(K_KEY to b64.encodeToString(signer.publicKey), K_TS to now.toString(), K_NONCE to nonce, K_SIG to b64.encodeToString(sig), K_NAME to name)
     }
 
     /** The arguments without the proof, for the code that acts on the request. */
@@ -78,8 +90,10 @@ object ViewerAuth {
             val keyBytes = Base64.getUrlDecoder().decode(keyText)
             if (keyBytes.size > 200) return null
             val key: PublicKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(keyBytes))
-            val ok = Signature.getInstance(ALGORITHM).run { initVerify(key); update(message(cameraId, cmd, args, ts, nonce)); verify(Base64.getUrlDecoder().decode(sigText)) }
-            if (ok) VerifiedViewer(fingerprint(keyBytes), keyText, args[K_NAME].orEmpty().filterNot(Char::isISOControl).take(40)) else null
+            if (!isP256(key)) return null
+            val name = args[K_NAME].orEmpty()
+            val ok = Signature.getInstance(ALGORITHM).run { initVerify(key); update(message(cameraId, cmd, args, ts, nonce, name)); verify(Base64.getUrlDecoder().decode(sigText)) }
+            if (ok) VerifiedViewer(fingerprint(keyBytes), keyText, cleanName(name)) else null
         } catch (e: Exception) { null }
     }
 }

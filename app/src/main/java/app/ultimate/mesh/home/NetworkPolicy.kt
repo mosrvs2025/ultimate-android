@@ -56,7 +56,7 @@ enum class NetworkPolicy(val label: String) {
                 if (p.size != 4) return null
                 val n = IntArray(4)
                 for ((i, part) in p.withIndex()) {
-                    if (part.isEmpty() || part.length > 3 || !part.all(Char::isDigit)) return null
+                    if (part.isEmpty() || part.length > 3 || !part.all(Char::isDigit) || (part.length > 1 && part[0] == '0')) return null   // no leading zeros: some parsers read 010 as octal 8
                     n[i] = part.toInt()
                     if (n[i] > 255) return null
                 }
@@ -82,29 +82,33 @@ enum class NetworkPolicy(val label: String) {
     }
 }
 
-/** Keeps a WebRTC session description inside a [NetworkPolicy]: public, relayed and server-reflexive addresses are removed before it is sent or used. */
+/**
+ * Keeps a WebRTC session description inside a [NetworkPolicy]: public, relayed and server-reflexive addresses are removed before it is sent or used.
+ * It fails closed: lines are split the way libwebrtc splits them (`\r\n`, `\n` or a lone `\r`), and every candidate line that is not a plain,
+ * allowed `host` candidate is dropped, however it is spelled. Connection, RTCP and origin lines with a disallowed address are blanked.
+ */
 object SdpPolicy {
-    private val candidate = Regex("^a=candidate:\\S+ \\d+ \\S+ \\d+ (\\S+) \\d+ typ (\\w+)")
-    private val connection = Regex("^c=IN IP([46]) (\\S+)")
+    private val candidate = Regex("^a=candidate:\\S+\\s+\\d+\\s+\\S+\\s+\\d+\\s+(\\S+)\\s+\\d+\\s+typ\\s+(\\w+)", RegexOption.IGNORE_CASE)
+    /** `c=IN IP4 x`, `a=rtcp:9 IN IP4 x` and `o=- 1 2 IN IP4 x`: any line that names an address after `IN IP4/IP6`. */
+    private val addressLine = Regex("^((?:c=|o=|a=rtcp:)[^\\n]*?\\bIN\\s+IP([46])\\s+)(\\S+)(.*)$", RegexOption.IGNORE_CASE)
 
     fun filter(sdp: String, policy: NetworkPolicy): String {
-        val eol = if (sdp.contains("\r\n")) "\r\n" else "\n"
         val out = ArrayList<String>()
-        for (line in sdp.split(eol)) {
-            val c = candidate.find(line)
-            if (c != null) {
-                val addr = c.groupValues[1]; val type = c.groupValues[2]
-                // srflx / prflx / relay always leave: they carry a public or relayed address.
-                if (type == "host" && policy.allowsCandidateAddress(addr)) out += line
+        for (line in sdp.replace("\r\n", "\n").replace('\r', '\n').split('\n')) {
+            val trimmed = line.trimStart()
+            if (trimmed.startsWith("a=candidate:", ignoreCase = true) || trimmed.startsWith("a=remote-candidates", ignoreCase = true)) {
+                val c = candidate.find(trimmed)
+                // srflx / prflx / relay always leave: they carry a public or relayed address. So does anything that does not parse.
+                if (c != null && trimmed.startsWith("a=candidate:") && c.groupValues[2].equals("host", ignoreCase = true) && policy.allowsCandidateAddress(c.groupValues[1])) out += line
                 continue
             }
-            val conn = connection.find(line)
-            if (conn != null && !policy.allowsCandidateAddress(conn.groupValues[2])) { out += if (conn.groupValues[1] == "4") "c=IN IP4 0.0.0.0" else "c=IN IP6 ::"; continue }
+            val a = addressLine.find(trimmed)
+            if (a != null && !policy.allowsCandidateAddress(a.groupValues[3])) { out += a.groupValues[1] + (if (a.groupValues[2] == "4") "0.0.0.0" else "::") + a.groupValues[4]; continue }
             out += line
         }
-        return out.joinToString(eol)
+        return out.joinToString("\r\n")
     }
 
     /** The addresses of the candidates in [sdp], for checks and for the camera screen. */
-    fun candidateAddresses(sdp: String): List<String> = sdp.lineSequence().mapNotNull { candidate.find(it)?.groupValues?.get(1) }.toList()
+    fun candidateAddresses(sdp: String): List<String> = sdp.replace("\r\n", "\n").replace('\r', '\n').lineSequence().mapNotNull { candidate.find(it)?.groupValues?.get(1) }.toList()
 }

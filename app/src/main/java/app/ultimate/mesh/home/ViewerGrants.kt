@@ -10,7 +10,7 @@ import java.util.Base64
  *  - A revoked device stays recorded as revoked: it gets no frames, and the same key cannot ask its way back in.
  *  - At most [MAX_PENDING] unknown devices are remembered at once, so a device that makes up keys cannot fill the screen or the disk.
  */
-class ViewerGrants(initial: String = "", private val clock: () -> Long = System::currentTimeMillis, private val persist: (String) -> Unit = {}) {
+class ViewerGrants(initial: String = "", private val clock: () -> Long = System::currentTimeMillis, private val persist: (String) -> Unit = {}, private val maxNonces: Int = MAX_NONCES) {
     enum class State { PENDING, APPROVED, REVOKED }
     data class Grant(val fingerprint: String, val name: String, val publicKeyB64: String, val state: State, val firstSeenMs: Long, val lastSeenMs: Long)
 
@@ -18,6 +18,8 @@ class ViewerGrants(initial: String = "", private val clock: () -> Long = System:
         data class Allow(val fingerprint: String, val name: String) : Decision
         data class Pending(val fingerprint: String) : Decision
         data class Revoked(val fingerprint: String) : Decision
+        /** A different key has the same short code as a listed device. Never allowed, never listed: a short code is only for showing. */
+        data class Mismatch(val fingerprint: String) : Decision
     }
 
     private val grants = LinkedHashMap<String, Grant>()
@@ -37,7 +39,7 @@ class ViewerGrants(initial: String = "", private val clock: () -> Long = System:
         val now = clock()
         val it = usedNonces.entries.iterator()
         while (it.hasNext()) { if (now - it.next().value > NONCE_KEEP_MS) it.remove() else break }   // insertion order = age order
-        if (usedNonces.size >= MAX_NONCES) return false                                              // fail closed rather than forget and allow a replay
+        if (usedNonces.size >= maxNonces) return false                                              // fail closed rather than forget and allow a replay
         return usedNonces.putIfAbsent("$fingerprint#$nonce", now) == null
     }
 
@@ -48,12 +50,15 @@ class ViewerGrants(initial: String = "", private val clock: () -> Long = System:
             val now = clock()
             val g = grants[v.fingerprint]
             decision = when {
+                // The 32-bit code is for people to compare; the key itself decides who is who.
+                g != null && g.publicKeyB64 != v.publicKeyB64 -> Decision.Mismatch(v.fingerprint)
                 g == null -> {
                     if (grants.values.count { it.state == State.PENDING } >= MAX_PENDING) grants.values.filter { it.state == State.PENDING }.minByOrNull { it.lastSeenMs }?.let { grants.remove(it.fingerprint) }
                     grants[v.fingerprint] = Grant(v.fingerprint, v.claimedName.ifBlank { "Unnamed device" }, v.publicKeyB64, State.PENDING, now, now)
                     Decision.Pending(v.fingerprint)
                 }
-                g.state == State.APPROVED -> { grants[v.fingerprint] = g.copy(lastSeenMs = now, name = v.claimedName.ifBlank { g.name }); Decision.Allow(g.fingerprint, g.name) }
+                // The name is the one the owner saw when approving: a viewer cannot rename itself afterwards.
+                g.state == State.APPROVED -> { grants[v.fingerprint] = g.copy(lastSeenMs = now); Decision.Allow(g.fingerprint, g.name) }
                 g.state == State.REVOKED -> Decision.Revoked(g.fingerprint)
                 else -> { grants[v.fingerprint] = g.copy(lastSeenMs = now); Decision.Pending(g.fingerprint) }
             }
@@ -125,24 +130,35 @@ class ViewerGate(
     private val policy: () -> NetworkPolicy,
     private val cameraId: () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** Whether the camera is live right now (armed, capturing and on the network). Viewers and the screen can only be told who is watching then, so nothing is served otherwise. */
+    private val serving: () -> Boolean = { true },
 ) {
     sealed interface Result {
         data class Allow(val viewer: ViewerGrants.Decision.Allow, val args: Map<String, String>) : Result
         data class Refuse(val reason: String, val code: Code) : Result
     }
-    enum class Code { NOT_ARMED, NETWORK, NO_PROOF, PENDING, REVOKED, REPLAY }
+    enum class Code { NOT_ARMED, NOT_READY, NETWORK, NO_PROOF, PENDING, REVOKED, REPLAY }
 
     fun check(peerHost: String?, cmd: String, args: Map<String, String>): Result {
         if (!armed()) return Result.Refuse("this camera is not on: the owner has to arm it on that phone", Code.NOT_ARMED)
+        if (!serving()) return Result.Refuse("this camera is starting or reconnecting: try again in a moment", Code.NOT_READY)
         if (!policy().allowsPeer(peerHost)) return Result.Refuse("this camera only answers devices on its own Wi-Fi network", Code.NETWORK)
         val v = ViewerAuth.verify(cameraId(), cmd, args, clock()) ?: return Result.Refuse("this device is not signed in as a viewer: update Ultimate+ on it to 2.48.0 or later", Code.NO_PROOF)
-        if (!grants.firstUse(v.fingerprint, ViewerAuth.nonceOf(args).orEmpty())) return Result.Refuse("repeated request", Code.REPLAY)
+        // Approval first: a request that is refused anyway (unknown, pending, removed) must not use up nonce slots that approved viewers need.
         return when (val d = grants.decide(v)) {
-            is ViewerGrants.Decision.Allow -> Result.Allow(d, ViewerAuth.strip(args))
+            is ViewerGrants.Decision.Allow ->
+                if (!grants.firstUse(v.fingerprint, ViewerAuth.nonceOf(args).orEmpty())) Result.Refuse("repeated request", Code.REPLAY) else Result.Allow(d, ViewerAuth.strip(args))
+            is ViewerGrants.Decision.Mismatch -> Result.Refuse("this device is not signed in as a viewer: its key does not match the one the owner approved", Code.NO_PROOF)
             is ViewerGrants.Decision.Pending -> Result.Refuse("$PENDING_PREFIX on the camera phone, approve this device (code ${d.fingerprint})", Code.PENDING)
             is ViewerGrants.Decision.Revoked -> Result.Refuse("the owner of this camera removed this device", Code.REVOKED)
         }
     }
 
-    companion object { const val PENDING_PREFIX = "waiting for approval:" }
+    companion object {
+        const val PENDING_PREFIX = "waiting for approval:"
+
+        /** Whether a refusal is the owner's answer (not approved yet, removed, camera off, wrong network, not a viewer): waiting will not change it, so a viewer stops asking and says why. */
+        fun isFinal(reason: String?): Boolean = reason != null && (reason.startsWith(PENDING_PREFIX) || "removed this device" in reason || "not signed in" in reason ||
+            "is not on" in reason || "own Wi-Fi network" in reason)
+    }
 }

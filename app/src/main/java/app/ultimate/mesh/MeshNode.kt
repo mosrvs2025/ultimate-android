@@ -275,7 +275,8 @@ class MeshNode(
                 val from = peers[f.from]; val h = commands; val cmd = f.payload["cmd"]
                 when {
                     h == null || from == null || cmd == null -> frame(MeshWire.Type.ERROR, mapOf("error" to "this device is not accepting commands"))
-                    else -> try { frame(MeshWire.Type.ACK, h.handle(from, cmd, f.payload - "cmd")) }
+                    // The address that counts is the one this very connection came from, not the one this peer last announced.
+                    else -> try { frame(MeshWire.Type.ACK, h.handle(from.copy(host = host), cmd, f.payload - "cmd")) }
                     catch (e: Exception) { frame(MeshWire.Type.ERROR, mapOf("error" to (e.message ?: "refused"))) }
                 }
             }

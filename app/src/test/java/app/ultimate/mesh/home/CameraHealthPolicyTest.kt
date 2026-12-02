@@ -126,6 +126,30 @@ class CameraHealthPolicyTest {
         assertEquals(listOf("192.168.1.20", "100.101.102.103", "fe80::1", "abcd-1234.local"), SdpPolicy.candidateAddresses(out))
     }
 
+    @Test fun mixedLineBreaksCannotSmuggleACandidateOrAddressPastTheFilter() {
+        val smuggled = "v=0\r\no=- 1 2 IN IP4 203.0.113.50\nm=video 9 UDP/TLS/RTP/SAVPF 96\nc=IN IP4 203.0.113.9\n" +
+            "a=candidate:3 1 udp 1 203.0.113.9 50000 typ srflx raddr 0.0.0.0 rport 0\na=rtcp:9 IN IP4 198.51.100.7\n" +
+            "a=candidate:2 1 udp 1 100.101.102.103 50001 typ host\ra=candidate:1 1 udp 1 192.168.1.20 50000 typ host\n"
+        val out = SdpPolicy.filter(smuggled, NetworkPolicy.LOCAL_ONLY)
+        for (bad in listOf("203.0.113", "198.51.100", "100.101.102.103", "srflx")) assertFalse(bad + " left in: " + out, out.contains(bad))
+        assertEquals(listOf("192.168.1.20"), SdpPolicy.candidateAddresses(out))
+        assertTrue(out.contains("c=IN IP4 0.0.0.0")); assertTrue(out.contains("a=rtcp:9 IN IP4 0.0.0.0")); assertTrue(out.contains("o=- 1 2 IN IP4 0.0.0.0"))
+        assertFalse("every line ends the same way", out.replace("\r\n", "").contains("\n") || out.replace("\r\n", "").contains("\r"))
+    }
+
+    @Test fun aCandidateLineThatDoesNotParseIsDroppedNotPassedThrough() {
+        val odd = listOf("a=candidate:9  1 udp 1 8.8.8.8 5 typ  HOST", "A=CANDIDATE:9 1 udp 1 8.8.8.8 5 typ host", "a=candidate:9 1 udp 1 8.8.8.8 5 TYP RELAY", "a=candidate:garbage 8.8.8.8",
+            "a=remote-candidates:1 8.8.8.8 5000", "a=candidate:1 1 udp 1 192.168.1.20 50000 typ host").joinToString("\n")
+        val out = SdpPolicy.filter(odd, NetworkPolicy.LOCAL_ONLY)
+        assertFalse(out, out.contains("8.8.8.8")); assertEquals(listOf("192.168.1.20"), SdpPolicy.candidateAddresses(out))
+    }
+
+    @Test fun anAddressWithLeadingZerosIsNotALocalAddress() {
+        for (no in listOf("010.0.0.1", "192.168.001.1", "192.168.1.01", "00.0.0.1", "0127.0.0.1")) assertFalse(no, NetworkPolicy.LOCAL_ONLY.allowsPeer(no))
+        assertTrue(NetworkPolicy.LOCAL_ONLY.allowsPeer("10.0.0.1")); assertTrue(NetworkPolicy.LOCAL_ONLY.allowsPeer("192.168.0.1"))
+        assertFalse(SdpPolicy.filter("a=candidate:1 1 udp 1 010.0.0.1 5 typ host", NetworkPolicy.LOCAL_ONLY).contains("010.0.0.1"))
+    }
+
     // ---- config ----
 
     @Test fun configRoundTripsAndSanitises() {

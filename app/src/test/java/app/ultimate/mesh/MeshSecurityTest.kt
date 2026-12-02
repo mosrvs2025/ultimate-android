@@ -3,6 +3,7 @@ package app.ultimate.mesh
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
@@ -27,6 +28,8 @@ class MeshSecurityTest {
         while (!cond()) { if (System.currentTimeMillis() > end) fail("timed out"); Thread.sleep(20) }
     }
 
+    private val endlessFailed = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val endlessWritten = AtomicLong(0)
     private val seq = AtomicLong(1_000)
     private fun sealed(type: MeshWire.Type, from: String, payload: Map<String, String>, at: Long = System.currentTimeMillis(), n: Long = seq.incrementAndGet()) =
         MeshWire.encode(MeshWire.Frame(type, from, n, at, payload), key)
@@ -146,11 +149,29 @@ class MeshSecurityTest {
     @Test fun anEndlessReplyIsNotBufferedForever() {
         val me = node()
         val s = ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1")); servers += s
-        Thread { while (!s.isClosed) { val c = try { s.accept() } catch (_: Exception) { break }; Thread { c.use { runCatching { val o = it.getOutputStream(); val junk = ByteArray(8192) { 'y'.code.toByte() }; repeat(2_000) { _ -> o.write(junk) } } } }.start() } }.start()
+        Thread { while (!s.isClosed) { val c = try { s.accept() } catch (_: Exception) { break }; Thread { c.use { try { val o = it.getOutputStream(); val junk = ByteArray(8192) { 'y'.code.toByte() }; repeat(2_000) { _ -> o.write(junk); endlessWritten.addAndGet(junk.size.toLong()) } } catch (_: java.io.IOException) { endlessFailed.set(true) } } }.start() } }.start()
         me.addSeed("127.0.0.1", s.localPort)
-        Thread.sleep(900)
+        waitFor { endlessFailed.get() }   // the node hung up on the endless line, so the server's own writes began to fail
         assertTrue(me.peers().isEmpty())
-        assertTrue("the node is still responsive", me.stats().sent >= 0)
+        assertTrue("it did ask", me.stats().sent > 0)
+        assertTrue("it never kept the endless line: ${me.stats().bytesIn} bytes counted", me.stats().bytesIn < 32_000)
+        assertTrue("the server was cut off long before it finished", endlessWritten.get() < 2_000L * 8_192)
+    }
+
+    @Test fun aCommandIsJudgedByTheAddressItArrivedFromNotTheOneThePeerLastAnnounced() {
+        val camera = node("camera"); val viewer = node("viewer")
+        val seen = java.util.concurrent.atomic.AtomicReference<String?>()
+        camera.commands = MeshNode.CommandHandler { from, _, _ -> seen.set(from.host); mapOf("ok" to "1") }
+        viewer.addSeed("127.0.0.1", camera.boundPort); camera.addSeed("127.0.0.1", viewer.boundPort)
+        waitFor { camera.peers().any { it.id == viewer.id } }
+        assertEquals("127.0.0.1", camera.peers().first { it.id == viewer.id }.host)   // what the camera has on file for that device
+        // The same device id, sealed with the right key, but arriving from another address (here 127.0.0.2, standing in for a Tailscale or public one).
+        Socket().use { s ->
+            s.bind(java.net.InetSocketAddress("127.0.0.2", 0)); s.connect(java.net.InetSocketAddress("127.0.0.1", camera.boundPort), 3_000); s.soTimeout = 3_000
+            PrintWriter(s.getOutputStream(), true).println(sealed(MeshWire.Type.CMD, viewer.id, mapOf("cmd" to "x")))
+            assertNotNull(BoundedLine.read(s.getInputStream(), 64_000, 3_000))
+        }
+        assertEquals("the command carries the live address", "127.0.0.2", seen.get())
     }
 
     @Test fun commandRepliesDoNotCarryTheInternalCorrelationField() {
