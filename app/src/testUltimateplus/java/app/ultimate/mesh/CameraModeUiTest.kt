@@ -216,7 +216,9 @@ class CameraModeUiTest {
     @Test fun theMeshServiceStartedForAnArmedCameraWithSoundOffNeverDeclaresTheMicrophone() {
         grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
         val camera = startCameraService(audio = false)
-        assertTrue("the camera is on", CameraNode.get(app).controller.state.armed)
+        val deadline = System.currentTimeMillis() + 5_000   // the controller handles Arm on its own thread
+        while (!CameraNode.get(app).controller.state.armed && System.currentTimeMillis() < deadline) { org.robolectric.shadows.ShadowLooper.idleMainLooper(); Thread.sleep(20) }
+        assertTrue("the camera is on (state ${CameraNode.get(app).controller.state})", CameraNode.get(app).controller.state.armed)
         val mesh = startMeshService()
         assertEquals("camera mode is on with sound off: no microphone type, though the permission is granted", 0, typeOf(mesh) and mic)
         assertTrue(typeOf(mesh) and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0)
