@@ -62,6 +62,9 @@ class PrefsCameraStore(context: Context) : CameraConfigStore {
  */
 class WebRtcCaptureSource(private val context: Context, private val latest: CamFrames.Latest, private val watched: () -> Boolean) : CaptureSource {
     @Volatile override var isOpen = false; private set
+    /** True from just before the camera is asked to start until release begins: the window in which a camera error is real (it can arrive before [open] returns). */
+    @Volatile private var running = false
+    private var openGen = 0
     private var capturer: CameraVideoCapturer? = null
     private var helper: SurfaceTextureHelper? = null
     private var videoSource: VideoSource? = null
@@ -82,24 +85,27 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
         this.onFailure = onFailure
         if (context.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) throw CaptureException("Camera permission is off", permission = true)
         if (audio && context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) throw CaptureException("Microphone permission is off", permission = true)
+        val thisOpen = ++openGen
         try {
             val factory = LiveRtc.factory(context)
             val enumerator = Camera2Enumerator(context)
             val name = enumerator.deviceNames.firstOrNull { enumerator.isBackFacing(it) } ?: enumerator.deviceNames.firstOrNull() ?: throw CaptureException("this phone has no camera")
             val events = object : CameraVideoCapturer.CameraEventsHandler {
-                override fun onCameraError(errorDescription: String?) { fail(errorDescription ?: "the camera reported an error") }
-                override fun onCameraDisconnected() { fail("the camera was disconnected (another app may have taken it)") }
-                override fun onCameraFreezed(errorDescription: String?) { fail(errorDescription ?: "the camera froze") }
+                override fun onCameraError(errorDescription: String?) { fail(thisOpen, errorDescription ?: "the camera reported an error") }
+                override fun onCameraDisconnected() { fail(thisOpen, "the camera was disconnected (another app may have taken it)") }
+                override fun onCameraFreezed(errorDescription: String?) { fail(thisOpen, errorDescription ?: "the camera froze") }
                 override fun onCameraOpening(cameraName: String?) {}
                 override fun onFirstFrameAvailable() {}
                 override fun onCameraClosed() {}
             }
+            // Each native object is remembered the moment it exists, so a failure part-way releases exactly what was made.
             val cap = enumerator.createCapturer(name, events) ?: throw CaptureException("the camera would not open")
-            val h = SurfaceTextureHelper.create("camera-node", LiveRtc.egl.eglBaseContext)
-            val source = factory.createVideoSource(false)
+            capturer = cap
+            val h = SurfaceTextureHelper.create("camera-node", LiveRtc.egl.eglBaseContext); helper = h
+            val source = factory.createVideoSource(false); videoSource = source
             cap.initialize(h, context, source.capturerObserver)
+            running = true
             cap.startCapture(profile.width, profile.height, profile.fps)
-            capturer = cap; helper = h; videoSource = source
             videoTrack = factory.createVideoTrack("camera", source).also { it.addSink(stills); CameraRtc.video = it }
             if (audio) {
                 audioSource = factory.createAudioSource(MediaConstraints())
@@ -111,14 +117,14 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
         } catch (e: Exception) { releaseAll(); throw CaptureException(e.message ?: "the camera would not open") }
     }
 
-    private fun fail(message: String) { if (isOpen) onFailure(message, false) }
+    private fun fail(open: Int, message: String) { if (open == openGen && running) onFailure(message, false) }
 
     @Synchronized override fun reconfigure(profile: CaptureProfile) { if (isOpen) runCatching { capturer?.changeCaptureFormat(profile.width, profile.height, profile.fps) } }
 
     @Synchronized override fun close() { releaseAll() }
 
     private fun releaseAll() {
-        isOpen = false
+        isOpen = false; running = false
         CameraRtc.closeAll(); CameraRtc.video = null; CameraRtc.audio = null
         runCatching { capturer?.stopCapture() }; runCatching { capturer?.dispose() }
         runCatching { videoTrack?.removeSink(stills) }; runCatching { videoTrack?.dispose() }; runCatching { audioTrack?.dispose() }
@@ -148,12 +154,16 @@ class MeshCameraTransport(private val context: Context, private val node: Camera
                 if (!manager.state.value.running) {
                     val code = manager.store.loadCode() ?: run { listener.onLinkDown("no pairing code saved: start Octopus Mesh once with your code"); return@execute }
                     startedByCamera = true
-                    val errBefore = manager.state.value.error
-                    manager.start(code)
+                    // One step with stop(): either stop() ran first and this attempt is over, or the start is under way before stop() looks (and stop() then cancels it).
+                    val started = synchronized(this@MeshCameraTransport) {
+                        if (gen != generation) return@execute
+                        manager.start(code).also { if (it) startedByCamera = true }   // false: the owner's own start was already under way; that mesh is theirs
+                    }
                     val end = System.currentTimeMillis() + 15_000
-                    while (gen == generation && !manager.state.value.running && (manager.state.value.error.let { it == null || it == errBefore }) && System.currentTimeMillis() < end) Thread.sleep(100)
+                    // start() clears the old error first, so any error now is this attempt's (even if the words are the same as last time).
+                    while (gen == generation && !manager.state.value.running && manager.state.value.error == null && System.currentTimeMillis() < end) Thread.sleep(100)
                     if (gen != generation) return@execute
-                    if (!manager.state.value.running) { startedByCamera = false; listener.onLinkDown(manager.state.value.error ?: "the mesh did not start"); return@execute }
+                    if (!manager.state.value.running) { if (started) startedByCamera = false; listener.onLinkDown(manager.state.value.error ?: "the mesh did not start"); return@execute }
                 }
                 if (gen != generation) return@execute
                 isRunning = true
@@ -186,7 +196,9 @@ class AndroidPowerLock(private val context: Context) : PowerLock {
     private var wake: PowerManager.WakeLock? = null
     private var wifi: WifiManager.WifiLock? = null
     @Volatile override var held = false; private set
-    private val renew = object : Runnable { override fun run() { if (held) { take(); handler.postDelayed(this, RENEW_MS) } } }
+    private val renew = object : Runnable { override fun run() { renewIfHeld() } }
+    /** Under the same lock as [acquire] and [release], so a release can never be followed by a renewal that takes the locks again. */
+    @Synchronized private fun renewIfHeld() { if (held) { take(); handler.postDelayed(renew, RENEW_MS) } }
 
     @Synchronized override fun acquire() { held = true; take(); handler.removeCallbacks(renew); handler.postDelayed(renew, RENEW_MS) }
 

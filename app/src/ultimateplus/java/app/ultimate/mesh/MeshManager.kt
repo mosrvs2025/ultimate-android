@@ -151,9 +151,15 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         store.loadCode()?.let { start(it, resumed = true) }
     }
 
-    fun start(code: String, resumed: Boolean = false) {
-        if (_state.value.running) return
-        scope.launch {
+    /** The start in progress, if any. A second start while one is under way joins it (it would only fight over the same ports). */
+    @Volatile private var startJob: Job? = null
+    private val startLock = Any()
+
+    /** Starts the mesh. Returns whether this call began a start: false if it is already running or a start is already under way (that one is not this caller's). */
+    fun start(code: String, resumed: Boolean = false): Boolean = synchronized(startLock) {
+        if (_state.value.running || startJob?.isActive == true) return@synchronized false
+        _state.update { it.copy(error = null) }   // an error shown now is about this attempt, never the last one
+        startJob = scope.launch {
             try {
                 val k = MeshWire.keyFromCode(code.trim())
                 key = k
@@ -171,6 +177,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 _state.update { State(running = true, selfId = n.id, port = n.boundPort, fingerprint = fp, capacity = cap, profile = profile(), lends = store.lends, accepts = store.accepts, code = code.trim(), known = roster.known, log = it.log) }
                 nsd = MeshNsd(app, fp, n.id, n.boundPort, ::log) { h, p -> if (n.peers().none { it.host == h && it.port == p }) n.addSeed(h, p) }.also { it.start() }
                 ble = MeshBle(app, k, n.id) { }.also { it.start() }
+                if (!isActive) { teardown(); return@launch }   // stopped while starting: release what this start made, whenever it got to it
                 if (!refreshService() && resumed) {
                     log("could not resume in the background: open Octopus Mesh and press Start")
                     teardown(); return@launch
@@ -226,6 +233,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 log("could not start: ${e.message}"); teardown(); _state.update { it.copy(error = e.message) }
             }
         }
+        true
     }
 
     // ---- who is here ----
@@ -275,6 +283,9 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private fun notifyPing(fromName: String) = announce("$fromName is looking for this phone", "Sent from Octopus Mesh")
 
     private fun onHostChange() { _state.update { it.copy(recordingFor = host.recordingFor) }; refreshService() }
+
+    /** Re-declares the running mesh service (its notification and foreground type), for when something it depends on changed, such as the camera being armed. */
+    fun refreshNotification() { if (_state.value.running) refreshService() }
 
     /** (Re)posts the mesh's ongoing notification, which carries the current status. */
     private fun refreshService(): Boolean = runCatching { app.startForegroundService(Intent(app, MeshService::class.java)) }.isSuccess
@@ -398,10 +409,12 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         data class Retry(val ranMs: Long) : Watch
         /** The camera's owner said no (not approved yet, removed, camera off): retrying cannot help. */
         data class Fatal(val why: String) : Watch
+        /** Still pictures have been working for a while on a camera that can do live video: go back and try live again (quietly). */
+        data object Upgrade : Watch
     }
 
     /** A refusal from the camera that waiting will not fix, in words fit to show; null for anything else (a dropped connection, a timeout). */
-    private fun fatalReason(e: Exception): String? = e.message?.takeIf { it.startsWith(ViewerGate.PENDING_PREFIX) || "removed this device" in it || "not signed in" in it || "is not on" in it }
+    private fun fatalReason(e: Exception): String? = e.message?.takeIf { ViewerGate.isFinal(it) }
 
     /**
      * Shows the camera of [peerId] (a device whose owner has armed it and approved this phone) on this phone, in the camera window and on the
@@ -416,12 +429,16 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         _state.update { it.copy(viewing = it.viewing + peerId) }
         viewJobs[peerId] = scope.launch {
             var attempt = 0
+            var quiet = false
             val backoff = Backoff()
             try {
                 while (isActive) {
                     val n = node ?: break
-                    when (val r = watchOnce(n, peerId, name, id, server)) {
+                    val result = watchOnce(n, peerId, name, id, server, quiet)
+                    quiet = result is Watch.Upgrade
+                    when (val r = result) {
                         is Watch.Fatal -> { notice("$name: ${r.why}"); break }
+                        Watch.Upgrade -> delay(500)
                         is Watch.Retry -> {
                             attempt = if (r.ranMs > 15_000) 1 else attempt + 1
                             if (attempt == 1) notice("Lost contact with $name's camera; trying again.")
@@ -436,20 +453,21 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         }
     }
 
-    private suspend fun watchOnce(n: MeshNode, peerId: String, name: String, id: String, server: app.ultimate.send.SendServer): Watch {
+    private suspend fun watchOnce(n: MeshNode, peerId: String, name: String, id: String, server: app.ultimate.send.SendServer, quiet: Boolean = false): Watch {
         val started = System.currentTimeMillis()
+        val canGoLive = _state.value.peers.firstOrNull { it.id == peerId }?.profile?.rtc == true
         val signer = ViewerKeys.signer()
         fun send(cmd: String, args: Map<String, String> = emptyMap(), timeoutMs: Long = 5_000) =
             n.command(peerId, cmd, ViewerAuth.sign(signer, peerId, cmd, args, Build.MODEL, System.currentTimeMillis()), timeoutMs)
         val asm = CamFrames.Assembler(); var have = -1; var misses = 0
         // Live video and sound first, if that device can do it; still pictures if it can't, or if the call won't connect.
-        if (_state.value.peers.firstOrNull { it.id == peerId }?.profile?.rtc == true) {
+        if (canGoLive) {
             val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.DEFAULT) { server.camPut(id, "$name · live", it) }
             val connected = try { live.start(); true } catch (e: kotlinx.coroutines.CancellationException) { live.stop(); throw e
             } catch (e: Exception) {
                 live.stop()
                 fatalReason(e)?.let { return Watch.Fatal(it) }
-                notice("Live video from $name did not connect (${e.message ?: "no reason given"}); showing still pictures instead."); false
+                if (!quiet) notice("Live video from $name did not connect (${e.message ?: "no reason given"}); showing still pictures instead."); false
             }
             if (connected) {
                 try { while (kotlinx.coroutines.currentCoroutineContext().isActive && live.alive()) delay(1_000) } finally { live.stop() }
@@ -457,7 +475,10 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 notice("Live video from $name stopped; showing still pictures.")
             }
         }
+        val stillsSince = System.currentTimeMillis()
         while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            // A brief drop of the live call must not leave this viewer on pictures for good: after a while on pictures, try live again.
+            if (canGoLive && System.currentTimeMillis() - stillsSince > STILLS_BEFORE_LIVE_RETRY_MS) return Watch.Upgrade
             try {
                 var part = 0; var seq = -1; var pause = 80L
                 while (true) {
@@ -745,6 +766,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
 
     /** Closes every socket and forgets every peer. Also used by the camera between link attempts, which must not turn the camera off. */
     fun teardown() {
+        startJob?.cancel()
         jobs.forEach { it.cancel() }; jobs = emptyList()
         remoteJob?.cancel(); rangeRecord?.cancel()
         host.stopRecording()
@@ -764,6 +786,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         /** Fling target ids for screens that joined through the browser. */
         const val WEB = "web:"
         const val BEACON_PORT = 47800
+        private const val STILLS_BEFORE_LIVE_RETRY_MS = 30_000L
         private const val ALERTS = "mesh-devices"
         @Volatile private var instance: MeshManager? = null
         fun get(context: Context) = instance ?: synchronized(this) { instance ?: MeshManager(context.applicationContext).also { instance = it } }

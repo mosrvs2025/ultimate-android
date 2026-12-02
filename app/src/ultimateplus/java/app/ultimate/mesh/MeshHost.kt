@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
 import app.ultimate.mesh.home.ViewerGate
+import app.ultimate.mesh.home.ViewerGrants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -55,7 +56,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                 }
                 Cmd.RTC_OFFER -> {
                     val whole = try { CameraRtc.calls.offerPiece(key, a) } catch (e: IllegalArgumentException) { throw IllegalStateException(e.message) }
-                    if (whole != null) CameraRtc.accept(app, key, name, whole, camera.controller.status.value.config.policy)
+                    if (whole != null) CameraRtc.accept(app, key, name, whole, camera.controller.status.value.config.policy, stillAllowed = { camera.grants.get(key)?.state == ViewerGrants.State.APPROVED })
                     if (whole != null) mapOf("ok" to "1", "complete" to "1") else mapOf("ok" to "1")
                 }
                 Cmd.RTC_ANSWER -> CameraRtc.calls.answerPiece(key, a["sid"].orEmpty(), a["part"]?.toIntOrNull() ?: 0)
