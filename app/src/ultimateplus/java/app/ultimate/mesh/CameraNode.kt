@@ -3,36 +3,88 @@ package app.ultimate.mesh
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import app.ultimate.mesh.home.CameraConfigStore
+import app.ultimate.mesh.home.CameraController
+import app.ultimate.mesh.home.CameraStatus
+import app.ultimate.mesh.home.ViewerActivity
+import app.ultimate.mesh.home.ViewerGate
+import app.ultimate.mesh.home.ViewerGrants
+import app.ultimate.mesh.home.NetworkPolicy
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import java.util.concurrent.Executors
 
 /**
- * This device's camera, shared with the owner's other devices through the mesh, only while the owner has switched it on here.
- * Switching on starts [CameraNodeService], which keeps a notification up for as long as the camera is shared (and says who is
- * looking), so the camera is never open without it showing. It starts only from this phone's own screen, as Android requires,
- * and is not restarted by itself after the phone restarts: the owner switches it on again.
+ * This phone as a camera (Octopus Home). One per process: it owns the [CameraController] and the list of viewers the owner approved.
+ *
+ * Arming happens only through [arm], which a screen calls after the owner tapped Arm here; it starts [CameraNodeService], which keeps the
+ * notification up and then asks the controller to open the camera. Nothing else in the app calls [arm]: not a mesh command, not boot, not
+ * a restart of the process (a test checks the host and the manifest). Anything a viewer sends goes through [gate].
  */
-object CameraNode {
-    /** The newest picture, for whoever asks (see [CamFrames]). */
+class CameraNode private constructor(private val app: Context) {
+    /** The newest picture, for viewers that cannot do live video (see [CamFrames]). */
     val latest = CamFrames.Latest()
+    val activity = ViewerActivity()
+    val store: CameraConfigStore = PrefsCameraStore(app)
+    val grants = ViewerGrants(PrefsCameraStore.grantsText(app), persist = { PrefsCameraStore.saveGrants(app, it) })
 
+    private val exec = Executors.newSingleThreadExecutor { r -> Thread(r, "camera-node").apply { isDaemon = true } }
+    val controller: CameraController = CameraController(
+        store, WebRtcCaptureSource(app, latest, ::watched), MeshCameraTransport(app, this), AndroidPowerLock(app), HandlerScheduler(), AndroidHealthSource(app),
+        System::currentTimeMillis, executor = exec,
+    )
+
+    /** The whole state of the camera for the screen. */
+    val status: StateFlow<CameraStatus> = controller.status
     private val _armed = MutableStateFlow(false)
-    /** Whether the camera is being shared right now. */
-    val armed: StateFlow<Boolean> = _armed
+    /** Whether the camera is on (armed and not failed). */
+    val armed: StateFlow<Boolean> = _armed.asStateFlow()
 
-    @Volatile var viewer: String? = null; private set
-    @Volatile private var viewerAt = 0L
+    private val _pending = MutableStateFlow(0)
+    private val _grants = MutableStateFlow(grants.all())
+    /** Viewers, pending / approved / revoked, as the owner manages them on the camera screen. */
+    val grantList: StateFlow<List<ViewerGrants.Grant>> = _grants.asStateFlow()
+    val pendingCount: StateFlow<Int> = _pending.asStateFlow()
 
-    fun setArmed(on: Boolean) { _armed.value = on; if (!on) { latest.clear(); viewer = null; viewerAt = 0L } }
+    /** The one door for viewer requests. [selfId] is this phone's mesh id (it is part of what a viewer signs). */
+    fun gate(selfId: () -> String) = ViewerGate(grants, { controller.state.armed }, { controller.status.value.config.policy }, selfId)
+
+    init {
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        scope.launch { controller.status.collect { _armed.value = it.state.armed } }
+        grants.addListener { _grants.value = grants.all(); _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING } }
+        _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING }
+        // Revoking a viewer ends its live call at once.
+        grants.onRevoked = { fp -> CameraRtc.closeViewer(fp); activity.drop(fp); _grants.value = grants.all() }
+    }
 
     /** Someone asked for a picture just now. */
-    fun noteViewer(name: String) { viewer = name; viewerAt = System.currentTimeMillis() }
+    fun noteViewer(key: String, name: String) = activity.note(key, name)
 
     /** Whether anyone has asked for a picture lately, so the camera can work hard only while it is being watched. */
-    fun watched(now: Long = System.currentTimeMillis()) = now - viewerAt < 6_000
+    fun watched(): Boolean = activity.names().isNotEmpty()
 
-    /** Starts sharing. Must be called while this app is on screen. Returns false if Android refused. */
-    fun arm(context: Context): Boolean = runCatching { ContextCompat.startForegroundService(context, Intent(context, CameraNodeService::class.java)) }.isSuccess
+    /** Names of everyone watching now (stills and live calls). */
+    fun viewerNames(): List<String> = (activity.names() + CameraRtc.viewerNames()).distinct()
 
-    fun disarm(context: Context) { runCatching { context.stopService(Intent(context, CameraNodeService::class.java)) }; setArmed(false) }
+    /** Starts camera mode. Must be called while this app is on screen, after the owner tapped Arm. Returns false if Android refused to start the service. */
+    fun arm(): Boolean = runCatching { ContextCompat.startForegroundService(app, Intent(app, CameraNodeService::class.java).setAction(CameraNodeService.ACTION_START)) }.isSuccess
+
+    /** Stops camera mode: releases the camera, microphone, network and wake lock. */
+    fun disarm() { controller.stop(); runCatching { app.startService(Intent(app, CameraNodeService::class.java).setAction(CameraNodeService.ACTION_STOP)) } }
+
+    /** The owner stopped the mesh itself: the camera has no network to serve on, so it stops too (it does not quietly restart the mesh). */
+    fun onMeshStoppedByOwner() { if (controller.state.armed) controller.stop() }
+
+    companion object {
+        @Volatile private var instance: CameraNode? = null
+        fun get(context: Context): CameraNode = instance ?: synchronized(this) { instance ?: CameraNode(context.applicationContext).also { instance = it } }
+        /** For tests that must start from a clean process. */
+        internal fun reset() { instance = null }
+    }
 }

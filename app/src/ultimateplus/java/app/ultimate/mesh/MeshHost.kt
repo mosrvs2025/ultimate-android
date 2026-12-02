@@ -5,6 +5,7 @@ import app.ultimate.R
 import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
+import app.ultimate.mesh.home.ViewerGate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -16,8 +17,11 @@ import kotlinx.coroutines.launch
  * notification for as long as it runs, so nothing is ever recorded or played here without being visible.
  */
 class MeshHost(context: Context, private val lends: () -> Boolean, private val onChange: () -> Unit, private val notifyPing: (String) -> Unit, accepts: () -> Boolean = { true },
-                private val rangeToPeer: suspend (String) -> MeshManager.Ranged = { MeshManager.Ranged.Failed("not supported") }) {
+                private val rangeToPeer: suspend (String) -> MeshManager.Ranged = { MeshManager.Ranged.Failed("not supported") },
+                /** This phone's id on the mesh: part of what a viewer signs, so a request meant for another camera is useless here. */
+                private val selfId: () -> String = { "" }) {
     private val app = context.applicationContext
+    private val camera = CameraNode.get(app)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val recorder = MotionRecorder(app)
     private val ranger = PeerRanger(app)
@@ -36,21 +40,26 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (cmd == Cmd.PING) { notifyPing(from.name); return mapOf("model" to Build.MODEL) }
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
-        if (cmd == Cmd.CAM_FRAME) {
-            if (!lends() || !CameraNode.armed.value) throw IllegalStateException("this device's camera is not shared: turn on \"Let my other devices see through this camera\" in Octopus Mesh there")
-            CameraNode.noteViewer(from.name)
-            return CamFrames.reply(CameraNode.latest.get(), args["have"]?.toIntOrNull() ?: -1, args["part"]?.toIntOrNull() ?: 0, args["seq"]?.toIntOrNull() ?: -1)
-        }
-        if (cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE) {
-            if (!lends() || !CameraNode.armed.value) throw IllegalStateException("this device's camera is not shared: turn on \"Let my other devices see through this camera\" in Octopus Mesh there")
+        if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE) {
+            // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed
+            // network, and the request signed by a viewer key the owner approved. Nothing here can turn the camera on.
+            val ok = when (val r = camera.gate(selfId).check(from.host, cmd, args)) {
+                is ViewerGate.Result.Allow -> r
+                is ViewerGate.Result.Refuse -> throw IllegalStateException(r.reason)
+            }
+            val key = ok.viewer.fingerprint; val name = ok.viewer.name; val a = ok.args
             return when (cmd) {
+                Cmd.CAM_FRAME -> {
+                    camera.noteViewer(key, name)
+                    CamFrames.reply(camera.latest.get(), a["have"]?.toIntOrNull() ?: -1, a["part"]?.toIntOrNull() ?: 0, a["seq"]?.toIntOrNull() ?: -1)
+                }
                 Cmd.RTC_OFFER -> {
-                    val whole = try { CameraRtc.calls.offerPiece(from.id, args) } catch (e: IllegalArgumentException) { throw IllegalStateException(e.message) }
-                    if (whole != null) CameraRtc.accept(app, from.id, from.name, whole, MeshStore(app).stun)
+                    val whole = try { CameraRtc.calls.offerPiece(key, a) } catch (e: IllegalArgumentException) { throw IllegalStateException(e.message) }
+                    if (whole != null) CameraRtc.accept(app, key, name, whole, camera.controller.status.value.config.policy)
                     if (whole != null) mapOf("ok" to "1", "complete" to "1") else mapOf("ok" to "1")
                 }
-                Cmd.RTC_ANSWER -> CameraRtc.calls.answerPiece(from.id, args["sid"].orEmpty(), args["part"]?.toIntOrNull() ?: 0)
-                else -> { CameraRtc.close(from.id); mapOf("ok" to "1") }
+                Cmd.RTC_ANSWER -> CameraRtc.calls.answerPiece(key, a["sid"].orEmpty(), a["part"]?.toIntOrNull() ?: 0)
+                else -> { CameraRtc.close(key); camera.activity.drop(key); mapOf("ok" to "1") }
             }
         }
         if (!lends()) throw IllegalStateException("this phone is not lending its sensors: turn on \"Lend this phone\" in Octopus Mesh there")

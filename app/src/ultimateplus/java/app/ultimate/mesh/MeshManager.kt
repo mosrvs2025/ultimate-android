@@ -17,6 +17,10 @@ import app.ultimate.MainActivity
 import app.ultimate.R
 import app.ultimate.UltimateApp
 import app.ultimate.web.WebNodes
+import app.ultimate.mesh.home.Backoff
+import app.ultimate.mesh.home.NetworkPolicy
+import app.ultimate.mesh.home.ViewerAuth
+import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.core.Signal
 import app.ultimate.movement.MovementStore
 import java.net.DatagramPacket
@@ -125,7 +129,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private var remoteJob: Job? = null
     private var udp: DatagramSocket? = null
     private var lock: WifiManager.MulticastLock? = null
-    private val host = MeshHost(app, lends = { store.lends }, onChange = ::onHostChange, notifyPing = ::notifyPing, accepts = { store.accepts }, rangeToPeer = { id -> rangeTo(id, runs = 2) })
+    private val host = MeshHost(app, lends = { store.lends }, onChange = ::onHostChange, notifyPing = ::notifyPing, accepts = { store.accepts }, rangeToPeer = { id -> rangeTo(id, runs = 2) }, selfId = { node?.id.orEmpty() })
     private val ranger = PeerRanger(app)
     private var rangeRecord: Job? = null
 
@@ -155,7 +159,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 key = k
                 log("measuring this phone…")
                 val cap = Kernels.calibrate()
-                val n = MeshNode(Build.MODEL, k, port = PORT, capacity = cap, battery = ::battery, log = ::log, profile = ::profile).start()
+                val n = MeshNode(Build.MODEL, k, id = store.nodeId, port = PORT, capacity = cap, battery = ::battery, log = ::log, profile = ::profile).start()
                 node = n
                 n.commands = MeshNode.CommandHandler { from, cmd, args -> host.handle(from, cmd, args) }
                 n.onEvent = ::onPeerEvent
@@ -169,7 +173,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 ble = MeshBle(app, k, n.id) { }.also { it.start() }
                 if (!refreshService() && resumed) {
                     log("could not resume in the background: open Octopus Mesh and press Start")
-                    stop(); return@launch
+                    teardown(); return@launch
                 }
                 jobs = listOf(
                     scope.launch { // beacon
@@ -219,7 +223,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 )
                 if (resumed) log("mesh resumed")
             } catch (e: Exception) {
-                log("could not start: ${e.message}"); stop(); _state.update { it.copy(error = e.message) }
+                log("could not start: ${e.message}"); teardown(); _state.update { it.copy(error = e.message) }
             }
         }
     }
@@ -389,49 +393,40 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private val viewJobs = HashMap<String, Job>()
     private fun camId(peerId: String) = "mesh-" + peerId.filter { it.isLetterOrDigit() }.take(12)
 
+    private sealed interface Watch {
+        /** The session ended or failed; try again after a pause. [ranMs] is how long it worked, so a long good run resets the backoff. */
+        data class Retry(val ranMs: Long) : Watch
+        /** The camera's owner said no (not approved yet, removed, camera off): retrying cannot help. */
+        data class Fatal(val why: String) : Watch
+    }
+
+    /** A refusal from the camera that waiting will not fix, in words fit to show; null for anything else (a dropped connection, a timeout). */
+    private fun fatalReason(e: Exception): String? = e.message?.takeIf { it.startsWith(ViewerGate.PENDING_PREFIX) || "removed this device" in it || "not signed in" in it || "is not on" in it }
+
     /**
-     * Shows the camera of [peerId] (a device whose owner has shared it) on this phone, in the camera window and on the Cameras page.
-     * Pulls the newest picture over and over until stopped; if the device goes quiet for a few tries it stops and says so.
+     * Shows the camera of [peerId] (a device whose owner has armed it and approved this phone) on this phone, in the camera window and on the
+     * Cameras page. Every request is signed with this phone's own key. If contact is lost it tries again with bounded backoff until the owner
+     * stops watching; a refusal from the camera (not approved, removed, off) stops it with the reason.
      */
     fun viewCamera(peerId: String) {
-        val n = node ?: return
+        if (node == null) return
         if (viewJobs[peerId]?.isActive == true) return
         val server = (app as? UltimateApp)?.sendServer ?: return
         val name = peerName(peerId); val id = camId(peerId)
         _state.update { it.copy(viewing = it.viewing + peerId) }
         viewJobs[peerId] = scope.launch {
-            val asm = CamFrames.Assembler(); var have = -1; var misses = 0
+            var attempt = 0
+            val backoff = Backoff()
             try {
-                // Live video and sound first, if that device can do it; still pictures if it can't, or if the call won't connect.
-                if (_state.value.peers.firstOrNull { it.id == peerId }?.profile?.rtc == true) {
-                    val live = LiveViewer(app, n, peerId, store.stun) { server.camPut(id, "$name · live", it) }
-                    val connected = try { live.start(); true } catch (e: kotlinx.coroutines.CancellationException) { live.stop(); throw e
-                    } catch (e: Exception) { live.stop(); notice("Live video from $name did not connect (${e.message ?: "no reason given"}); showing still pictures instead."); false }
-                    if (connected) {
-                        try { while (isActive && live.alive()) delay(1_000) } finally { live.stop() }
-                        if (!isActive) return@launch
-                        notice("Live video from $name stopped; showing still pictures.")
-                    }
-                }
                 while (isActive) {
-                    try {
-                        var part = 0; var seq = -1; var pause = 80L
-                        while (isActive) {
-                            val r = n.command(peerId, Cmd.CAM_FRAME, mapOf("have" to have.toString(), "part" to part.toString(), "seq" to seq.toString()))
-                            misses = 0
-                            when (val st = asm.accept(r)) {
-                                is CamFrames.Step.More -> { part = st.next; seq = st.seq; continue }
-                                is CamFrames.Step.Done -> { server.camPut(id, "$name · camera", st.jpeg); have = st.seq; pause = 60L }
-                                CamFrames.Step.Same -> pause = 150L
-                                CamFrames.Step.None -> pause = 400L
-                                CamFrames.Step.Gone -> pause = 30L
-                            }
-                            delay(pause); break
+                    val n = node ?: break
+                    when (val r = watchOnce(n, peerId, name, id, server)) {
+                        is Watch.Fatal -> { notice("$name: ${r.why}"); break }
+                        is Watch.Retry -> {
+                            attempt = if (r.ranMs > 15_000) 1 else attempt + 1
+                            if (attempt == 1) notice("Lost contact with $name's camera; trying again.")
+                            delay(backoff.delayMs(attempt))
                         }
-                    } catch (e: kotlinx.coroutines.CancellationException) { throw e
-                    } catch (e: Exception) {
-                        if (++misses >= 6) { notice("Lost contact with $name's camera (${e.message ?: "no answer"})."); break }
-                        delay(700)
                     }
                 }
             } finally {
@@ -439,6 +434,52 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 _state.update { it.copy(viewing = it.viewing - peerId) }
             }
         }
+    }
+
+    private suspend fun watchOnce(n: MeshNode, peerId: String, name: String, id: String, server: app.ultimate.send.SendServer): Watch {
+        val started = System.currentTimeMillis()
+        val signer = ViewerKeys.signer()
+        fun send(cmd: String, args: Map<String, String> = emptyMap(), timeoutMs: Long = 5_000) =
+            n.command(peerId, cmd, ViewerAuth.sign(signer, peerId, cmd, args, Build.MODEL, System.currentTimeMillis()), timeoutMs)
+        val asm = CamFrames.Assembler(); var have = -1; var misses = 0
+        // Live video and sound first, if that device can do it; still pictures if it can't, or if the call won't connect.
+        if (_state.value.peers.firstOrNull { it.id == peerId }?.profile?.rtc == true) {
+            val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.DEFAULT) { server.camPut(id, "$name · live", it) }
+            val connected = try { live.start(); true } catch (e: kotlinx.coroutines.CancellationException) { live.stop(); throw e
+            } catch (e: Exception) {
+                live.stop()
+                fatalReason(e)?.let { return Watch.Fatal(it) }
+                notice("Live video from $name did not connect (${e.message ?: "no reason given"}); showing still pictures instead."); false
+            }
+            if (connected) {
+                try { while (kotlinx.coroutines.currentCoroutineContext().isActive && live.alive()) delay(1_000) } finally { live.stop() }
+                if (!kotlinx.coroutines.currentCoroutineContext().isActive) return Watch.Retry(0)
+                notice("Live video from $name stopped; showing still pictures.")
+            }
+        }
+        while (kotlinx.coroutines.currentCoroutineContext().isActive) {
+            try {
+                var part = 0; var seq = -1; var pause = 80L
+                while (true) {
+                    val r = send(Cmd.CAM_FRAME, mapOf("have" to have.toString(), "part" to part.toString(), "seq" to seq.toString()))
+                    misses = 0
+                    when (val st = asm.accept(r)) {
+                        is CamFrames.Step.More -> { part = st.next; seq = st.seq; continue }
+                        is CamFrames.Step.Done -> { server.camPut(id, "$name · camera", st.jpeg); have = st.seq; pause = 60L }
+                        CamFrames.Step.Same -> pause = 150L
+                        CamFrames.Step.None -> pause = 400L
+                        CamFrames.Step.Gone -> pause = 30L
+                    }
+                    delay(pause); break
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e
+            } catch (e: Exception) {
+                fatalReason(e)?.let { return Watch.Fatal(it) }
+                if (++misses >= 6) return Watch.Retry(System.currentTimeMillis() - started)
+                delay(700)
+            }
+        }
+        return Watch.Retry(0)
     }
 
     fun stopViewingCamera(peerId: String) { viewJobs.remove(peerId)?.cancel() }
@@ -699,7 +740,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         }
     }
 
-    fun stop() {
+    /** The owner turned the mesh off (its screen or notification). The camera has nothing to serve on without it, so it stops too, instead of quietly starting the mesh again. */
+    fun stop() { CameraNode.get(app).onMeshStoppedByOwner(); teardown() }
+
+    /** Closes every socket and forgets every peer. Also used by the camera between link attempts, which must not turn the camera off. */
+    fun teardown() {
         jobs.forEach { it.cancel() }; jobs = emptyList()
         remoteJob?.cancel(); rangeRecord?.cancel()
         host.stopRecording()

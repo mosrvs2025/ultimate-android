@@ -37,6 +37,8 @@ class CameraController(
     backoff: Backoff = Backoff(),
     private val governor: ThermalGovernor = ThermalGovernor(),
     private val tickMs: Long = 1_000,
+    /** Where events are processed. Tests run them inline; the app uses one background thread so opening the camera never blocks the screen. */
+    private val executor: java.util.concurrent.Executor = java.util.concurrent.Executor { it.run() },
 ) : TransportListener {
     private val machine = CameraStateMachine(backoff)
     private val quality = LinkQualityTracker()
@@ -62,6 +64,14 @@ class CameraController(
     /** The owner tapped Stop. Releases the camera, the microphone, the network and the wake lock before it returns (unless called from inside a transport callback). */
     fun stop() = post(CameraEvent.Stop)
 
+    /** Stops and waits (up to [timeoutMs]) until everything has been released. For a service being destroyed. Never call from the controller's own executor. */
+    fun stopAndWait(timeoutMs: Long): Boolean {
+        post(CameraEvent.Stop)
+        val done = java.util.concurrent.CountDownLatch(1)
+        executor.execute { done.countDown() }
+        return done.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS)
+    }
+
     // ---- facts from the phone and the transport ----
 
     fun onNetwork(up: Boolean) = post(if (up) CameraEvent.NetworkAvailable else CameraEvent.NetworkLost)
@@ -83,7 +93,12 @@ class CameraController(
     // ---- internals ----
 
     private fun post(e: CameraEvent) {
-        synchronized(lock) { queue.addLast(e); if (draining) return; draining = true }
+        synchronized(lock) { queue.addLast(e) }
+        executor.execute(::drain)
+    }
+
+    private fun drain() {
+        synchronized(lock) { if (draining) return; draining = true }
         while (true) {
             val ev = synchronized(lock) { queue.removeFirstOrNull().also { if (it == null) draining = false } } ?: return
             try { process(ev) } catch (t: Throwable) { lastError = (t.message ?: t.javaClass.simpleName).take(CameraHealth.MAX_ERROR) }
