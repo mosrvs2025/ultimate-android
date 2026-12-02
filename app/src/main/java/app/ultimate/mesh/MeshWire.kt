@@ -100,10 +100,41 @@ object MeshWire {
     }
 }
 
-/** Remembers recent (sender, seq) pairs so a captured frame cannot be replayed inside the skew window. */
-class ReplayGuard(private val capacity: Int = 4096) {
-    private val seen = object : LinkedHashMap<String, Unit>(capacity, 0.75f, false) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Unit>?) = size > capacity
+/**
+ * Remembers every (sender, seq) pair accepted in the last [retainMs] so a captured frame cannot be replayed inside the skew window.
+ * Entries are dropped by age, never by count: the old size-limited map forgot the oldest entry once 4,096 newer frames had arrived,
+ * which let a replay of an evicted (still fresh) frame through. If the table is ever full of live entries it refuses new frames
+ * instead of forgetting old ones (only authenticated frames reach it, so only a paired device can fill it).
+ */
+class ReplayGuard(private val capacity: Int = 65_536, private val retainMs: Long = 2 * MeshWire.MAX_SKEW_MS, private val clock: () -> Long = System::currentTimeMillis) {
+    private val seen = LinkedHashMap<String, Long>()   // insertion order is age order
+    @Synchronized fun firstTime(from: String, seq: Long): Boolean {
+        val now = clock()
+        val it = seen.entries.iterator()
+        while (it.hasNext()) { if (now - it.next().value > retainMs) it.remove() else break }
+        if (seen.size >= capacity) return false
+        return seen.putIfAbsent("$from#$seq", now) == null
     }
-    @Synchronized fun firstTime(from: String, seq: Long): Boolean = seen.put("$from#$seq", Unit) == null
+}
+
+/**
+ * Reads one line from a socket without letting a stranger make this device buffer forever. The old `readLine()` ran before any
+ * authentication and had no length limit, so one unauthenticated connection could stream gigabytes without a newline.
+ * A line longer than [maxBytes], or one that takes longer than [deadlineMs] in total (a slow trickle), is refused.
+ */
+object BoundedLine {
+    /** Returns the line without its terminator, or null if the stream ended before any byte. Throws [java.io.IOException] for too long or too slow. */
+    fun read(input: java.io.InputStream, maxBytes: Int, deadlineMs: Long): String? {
+        val end = System.nanoTime() + deadlineMs * 1_000_000
+        val buf = java.io.BufferedInputStream(input, 4096)
+        val out = java.io.ByteArrayOutputStream()
+        while (true) {
+            if (System.nanoTime() > end) throw java.io.IOException("too slow")
+            val b = buf.read()
+            if (b < 0) return if (out.size() == 0) null else out.toString(Charsets.UTF_8.name())
+            if (b == '\n'.code) return out.toString(Charsets.UTF_8.name()).removeSuffix("\r")
+            if (out.size() >= maxBytes) throw java.io.IOException("line too long")
+            out.write(b)
+        }
+    }
 }
