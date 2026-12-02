@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.ContextCompat
 import app.ultimate.mesh.home.CameraConfigStore
 import app.ultimate.mesh.home.CameraController
+import app.ultimate.mesh.home.CameraState
 import app.ultimate.mesh.home.CameraStatus
 import app.ultimate.mesh.home.ViewerActivity
 import app.ultimate.mesh.home.ViewerGate
@@ -52,11 +53,18 @@ class CameraNode private constructor(private val app: Context) {
     val pendingCount: StateFlow<Int> = _pending.asStateFlow()
 
     /** The one door for viewer requests. [selfId] is this phone's mesh id (it is part of what a viewer signs). */
-    fun gate(selfId: () -> String) = ViewerGate(grants, { controller.state.armed }, { controller.status.value.config.policy }, selfId)
+    fun gate(selfId: () -> String) = ViewerGate(grants, { controller.state.armed }, { controller.status.value.config.policy }, selfId, serving = { controller.state is CameraState.Live })
 
     init {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        scope.launch { controller.status.collect { _armed.value = it.state.armed } }
+        scope.launch {
+            var wasArmed = false
+            controller.status.collect {
+                _armed.value = it.state.armed
+                // The mesh service's notification (and what it declares, e.g. the microphone) follows whether the camera is on, so tell it when that changes.
+                if (it.state.armed != wasArmed) { wasArmed = it.state.armed; MeshManager.get(app).refreshNotification() }
+            }
+        }
         grants.addListener { _grants.value = grants.all(); _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING } }
         _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING }
         // Revoking a viewer ends its live call at once.
@@ -73,7 +81,11 @@ class CameraNode private constructor(private val app: Context) {
     fun viewerNames(): List<String> = (activity.names() + CameraRtc.viewerNames()).distinct()
 
     /** Starts camera mode. Must be called while this app is on screen, after the owner tapped Arm. Returns false if Android refused to start the service. */
-    fun arm(): Boolean = runCatching { ContextCompat.startForegroundService(app, Intent(app, CameraNodeService::class.java).setAction(CameraNodeService.ACTION_START)) }.isSuccess
+    fun arm(): Boolean {
+        // Without the camera permission the service could not declare its type, and a service that was asked to run in the foreground and cannot kills the app. Never start it then.
+        if (app.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED || !CameraNodeService.notificationsUsable(app)) return false
+        return runCatching { ContextCompat.startForegroundService(app, Intent(app, CameraNodeService::class.java).setAction(CameraNodeService.ACTION_START)) }.isSuccess
+    }
 
     /** Stops camera mode: releases the camera, microphone, network and wake lock. */
     fun disarm() { controller.stop(); runCatching { app.startService(Intent(app, CameraNodeService::class.java).setAction(CameraNodeService.ACTION_STOP)) } }

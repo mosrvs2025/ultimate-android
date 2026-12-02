@@ -91,7 +91,7 @@ class MeshTool(context: Context) : Tool {
         // Arming is a local, explicit tap. Every precondition is checked here and shown if it fails; nothing is armed on a denial.
         fun tryArm() {
             val problems = app.ultimate.mesh.home.ArmPrecheck.check(granted(Manifest.permission.CAMERA), camNode.status.value.config.audio, granted(Manifest.permission.RECORD_AUDIO),
-                androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled(), manager.state.value.running || manager.store.loadCode() != null)
+                CameraNodeService.notificationsUsable(context), manager.state.value.running || manager.store.loadCode() != null)
             camProblems = problems
             if (problems.isEmpty() && !camNode.arm()) camProblems = listOf(app.ultimate.mesh.home.ArmProblem.NOTIFICATIONS_BLOCKED)
         }

@@ -85,7 +85,7 @@ sealed interface CameraEffect {
  *    and its return retries at once (so a 30-second outage is over as soon as Wi-Fi is back).
  */
 class CameraStateMachine(private val backoff: Backoff = Backoff()) {
-    var state: CameraState = CameraState.Stopped; private set
+    @Volatile var state: CameraState = CameraState.Stopped; private set
     /** Consecutive failed link attempts since the link was last up. */
     var failures = 0; private set
     private var networkUp = true
@@ -130,11 +130,14 @@ class CameraStateMachine(private val backoff: Backoff = Backoff()) {
             }
         }
         CameraEvent.LinkUp -> {
-            attemptInFlight = false; failures = 0
-            if (captureOpen) { state = CameraState.Live(viewers); emptyList() } else emptyList()
+            // Only the answer to an attempt that is still being waited for counts. A LinkUp that was queued before the network was lost (or a repeat) is stale:
+            // acting on it would call a stopped link "Live" and leave the camera deaf.
+            if (captureOpen && attemptInFlight && (s is CameraState.Starting || s is CameraState.Reconnecting)) { attemptInFlight = false; failures = 0; state = CameraState.Live(viewers) }
+            emptyList()
         }
         is CameraEvent.LinkDown -> when {
             s is CameraState.Offline || !captureOpen && s is CameraState.Starting -> emptyList()
+            s is CameraState.Reconnecting && !attemptInFlight -> emptyList()   // already backing off: a late report of the failure we already know about
             else -> {
                 attemptInFlight = false; failures++; viewers = emptyList()
                 state = CameraState.Reconnecting(failures, now + backoff.delayMs(failures), event.reason)

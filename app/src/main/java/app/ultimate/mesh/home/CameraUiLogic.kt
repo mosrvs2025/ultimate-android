@@ -18,6 +18,18 @@ object ArmPrecheck {
     }
 }
 
+/** What the camera service does with each status it sees, given the [CameraController.arm] session it started. Pure, so the "Arm again after an error" path is tested. */
+object CameraServiceLogic {
+    enum class Reaction { IGNORE, SHOW, ALERT_AND_FINISH, FINISH }
+
+    fun react(st: CameraStatus, session: Int): Reaction = when {
+        st.session < session -> Reaction.IGNORE          // left over from before this Arm (an Error or Stopped from the last run): the camera has not got to our request yet
+        st.state is CameraState.Error -> Reaction.ALERT_AND_FINISH
+        st.state is CameraState.Stopped -> Reaction.FINISH
+        else -> Reaction.SHOW
+    }
+}
+
 /** Who looked through the camera recently, by key, so the notification and the screen can name them. Entries lapse after [ttlMs] of silence. */
 class ViewerActivity(private val ttlMs: Long = 8_000, private val clock: () -> Long = System::currentTimeMillis) {
     private class Seen(val name: String, var at: Long)

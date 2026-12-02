@@ -153,4 +153,26 @@ class CameraStateMachineTest {
         assertEquals(listOf("Stopped", "Starting", "Live", "Reconnecting", "Offline", "Error"), listOf(CameraState.Stopped, CameraState.Starting, CameraState.Live(),
             CameraState.Reconnecting(1, 0, ""), CameraState.Offline(0), CameraState.Error("", ErrorKind.OTHER)).map { it.label })
     }
+
+    // ---- stale link reports ----
+
+    @Test fun aLinkUpQueuedBeforeTheNetworkWasLostDoesNotMakeAStoppedLinkLive() {
+        val m = machine(); m.handle(CameraEvent.Arm, 0); m.handle(CameraEvent.CaptureOpened, 0)   // an attempt is in flight
+        m.handle(CameraEvent.NetworkLost, 10)                                                      // the link is stopped, state Offline
+        assertTrue(m.state is CameraState.Offline)
+        m.handle(CameraEvent.LinkUp, 11)                                                           // the stale callback from before
+        assertTrue("still offline, not Live: ${m.state}", m.state is CameraState.Offline)
+        val fx = m.handle(CameraEvent.NetworkAvailable, 20)                                        // so Wi-Fi coming back still retries
+        assertTrue(m.state is CameraState.Reconnecting); assertEquals(listOf(CameraEffect.StartLink), fx)
+        m.handle(CameraEvent.LinkUp, 21); assertTrue(m.state is CameraState.Live)
+    }
+
+    @Test fun aRepeatedLinkUpOrLinkDownIsIgnored() {
+        val m = machine().live()
+        assertEquals(emptyList<CameraEffect>(), m.handle(CameraEvent.LinkUp, 5)); assertTrue(m.state is CameraState.Live)
+        m.handle(CameraEvent.LinkDown("lost"), 10); val s = m.state as CameraState.Reconnecting; val failures = m.failures
+        assertEquals(emptyList<CameraEffect>(), m.handle(CameraEvent.LinkDown("lost again"), 11))
+        assertEquals("backoff was not extended", s, m.state); assertEquals(failures, m.failures)
+        assertEquals("a LinkUp with no attempt waiting is not trusted", emptyList<CameraEffect>(), m.handle(CameraEvent.LinkUp, 12)); assertTrue(m.state is CameraState.Reconnecting)
+    }
 }

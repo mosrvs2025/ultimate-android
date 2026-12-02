@@ -174,4 +174,96 @@ class CameraModeUiTest {
         assertEquals(CameraState.Stopped, CameraNode.get(app).controller.state)
         assertFalse(CameraNode.get(app).armed.value)
     }
+
+    // ---- what the services really declare when they start ----
+
+    private fun grant(vararg p: String) = org.robolectric.Shadows.shadowOf(app).grantPermissions(*p)
+
+    private fun startCameraService(audio: Boolean): CameraNodeService {
+        CameraNode.reset()
+        CameraNode.get(app).controller.updateConfig { it.copy(audio = audio) }
+        val service = Robolectric.buildService(CameraNodeService::class.java).create().get()
+        service.onStartCommand(Intent(CameraNodeService.ACTION_START), 0, 1)
+        return service
+    }
+
+    private fun startMeshService(): MeshService {
+        val service = Robolectric.buildService(MeshService::class.java).create().get()
+        service.onStartCommand(Intent(), 0, 1)
+        return service
+    }
+
+    /** The foreground-service type the service passed to startForeground (Robolectric records it but exposes it only through its private field). */
+    private fun typeOf(service: android.app.Service): Int =
+        org.robolectric.shadows.ShadowService::class.java.getDeclaredField("foregroundServiceType").apply { isAccessible = true }.getInt(org.robolectric.Shadows.shadowOf(service))
+    private val mic = ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+    private val cam = ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA
+
+    @Test fun theCameraServiceStartsInTheForegroundWithoutTheMicrophoneTypeWhileSoundIsOff() {
+        grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)   // the microphone was allowed for some other tool: that must not matter
+        val service = startCameraService(audio = false)
+        assertEquals(cam, typeOf(service) and (cam or mic)); assertTrue(org.robolectric.Shadows.shadowOf(service).lastForegroundNotification != null)
+        service.onDestroy()
+    }
+
+    @Test fun theCameraServiceDeclaresTheMicrophoneOnlyWhenSoundIsOn() {
+        grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
+        val service = startCameraService(audio = true)
+        assertEquals(cam or mic, typeOf(service) and (cam or mic))
+        service.onDestroy()
+    }
+
+    @Test fun theMeshServiceStartedForAnArmedCameraWithSoundOffNeverDeclaresTheMicrophone() {
+        grant(android.Manifest.permission.CAMERA, android.Manifest.permission.RECORD_AUDIO)
+        val camera = startCameraService(audio = false)
+        assertTrue("the camera is on", CameraNode.get(app).controller.state.armed)
+        val mesh = startMeshService()
+        assertEquals("camera mode is on with sound off: no microphone type, though the permission is granted", 0, typeOf(mesh) and mic)
+        assertTrue(typeOf(mesh) and ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE != 0)
+        mesh.onDestroy(); camera.onDestroy()
+    }
+
+    @Test fun theMeshServiceKeepsItsMicrophoneTypeForTheOwnersOtherToolsAndForCameraSound() {
+        grant(android.Manifest.permission.RECORD_AUDIO)
+        CameraNode.reset()
+        val idle = startMeshService()
+        assertEquals("no camera on: the mesh's own ranging keeps working as before", mic, typeOf(idle) and mic)
+        idle.onDestroy()
+        grant(android.Manifest.permission.CAMERA)
+        val camera = startCameraService(audio = true)
+        val mesh = startMeshService()
+        assertEquals("camera on with sound on", mic, typeOf(mesh) and mic)
+        mesh.onDestroy(); camera.onDestroy()
+    }
+
+    @Test fun meshServiceForegroundTypeRules() {
+        val cd = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        assertEquals(cd or mic, MeshService.foregroundType(34, micGranted = true, cameraArmed = false, cameraSoundOn = false))
+        assertEquals(cd, MeshService.foregroundType(34, micGranted = true, cameraArmed = true, cameraSoundOn = false))
+        assertEquals(cd or mic, MeshService.foregroundType(34, micGranted = true, cameraArmed = true, cameraSoundOn = true))
+        assertEquals(cd, MeshService.foregroundType(34, micGranted = false, cameraArmed = true, cameraSoundOn = true))
+        assertEquals(cd, MeshService.foregroundType(34, micGranted = false, cameraArmed = false, cameraSoundOn = false))
+    }
+
+    @Test fun armingWithoutTheCameraPermissionNeverStartsTheService() {
+        CameraNode.reset()
+        assertFalse(CameraNode.get(app).arm())
+        assertEquals("no service was started, so none can be left waiting for its notification", null, org.robolectric.Shadows.shadowOf(app).nextStartedService)
+        grant(android.Manifest.permission.CAMERA)
+        assertTrue(CameraNode.get(app).arm())
+        assertEquals(CameraNodeService::class.java.name, org.robolectric.Shadows.shadowOf(app).nextStartedService.component!!.className)
+    }
+
+    @Test fun cameraModeCannotRunWhereItsNotificationIsSwitchedOff() {
+        CameraNode.reset()
+        grant(android.Manifest.permission.CAMERA)
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("camera-node", "Camera mode", android.app.NotificationManager.IMPORTANCE_NONE))
+        assertFalse(CameraNodeService.notificationsUsable(app))
+        assertFalse("not even offered the Arm", CameraNode.get(app).arm())
+        val service = Robolectric.buildService(CameraNodeService::class.java).create().get()
+        service.onStartCommand(Intent(CameraNodeService.ACTION_START), 0, 1)
+        assertEquals("the camera never opened", CameraState.Stopped, CameraNode.get(app).controller.state)
+        assertEquals(0, CameraNode.get(app).controller.status.value.session)
+    }
 }

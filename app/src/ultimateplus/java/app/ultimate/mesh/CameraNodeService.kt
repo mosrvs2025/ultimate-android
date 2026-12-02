@@ -18,6 +18,7 @@ import androidx.core.app.ServiceCompat
 import app.ultimate.MainActivity
 import app.ultimate.R
 import app.ultimate.mesh.home.CameraNotificationText
+import app.ultimate.mesh.home.CameraServiceLogic
 import app.ultimate.mesh.home.CameraState
 import app.ultimate.mesh.home.CameraStatus
 import kotlinx.coroutines.CoroutineScope
@@ -64,20 +65,25 @@ class CameraNodeService : Service() {
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Camera mode", NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
         // The notification goes up first; Android requires it within seconds of startForegroundService, and the camera never opens without it.
-        val ok = checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
-            runCatching { ServiceCompat.startForeground(this, ID, notification(node.status.value, node.pendingCount.value), foregroundTypes(audio)) }.isSuccess
-        if (!ok) { runCatching { startForeground(ID, notification(node.status.value, 0)) }; fail("Camera permission is off or Android would not start the camera service"); return }
+        // No camera permission: there is no foreground type we may declare, so none is (a type we are not allowed would throw, and a type we do not need is worse). The service just ends.
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { fail("Camera permission is off"); return }
+        val ok = runCatching { ServiceCompat.startForeground(this, ID, notification(node.status.value, node.pendingCount.value), foregroundTypes(audio)) }.isSuccess
+        if (!ok) { fail("Android would not start the camera service"); return }
+        // The camera never runs where its notification cannot be seen.
+        if (!notificationsUsable(this)) { fail("Notifications for camera mode are turned off. Turn them on to arm the camera."); return }
 
         val s = CoroutineScope(SupervisorJob() + Dispatchers.Main).also { scope = it }
         watcher = NetworkWatcher(this) { up -> node.controller.onNetwork(up) }.also { it.start() }
-        node.controller.arm()
+        val session = node.controller.arm()
         s.launch {
             combine(node.status, node.pendingCount) { st, pending -> st to pending }.collect { (st, pending) ->
-                if (st.state.armed) sawActive = true
-                when {
-                    st.state is CameraState.Error -> { alert(st); finish(node) }
-                    st.state is CameraState.Stopped && sawActive -> finish(node)
-                    else -> runCatching { nm.notify(ID, notification(st, pending)) }
+                if (st.session >= session && st.state.armed) sawActive = true
+                // The status may still be the last run's Error or Stopped until the camera thread reaches this Arm: those are not about this run.
+                when (CameraServiceLogic.react(st, session)) {
+                    CameraServiceLogic.Reaction.IGNORE -> {}
+                    CameraServiceLogic.Reaction.ALERT_AND_FINISH -> { alert(st); finish(node) }
+                    CameraServiceLogic.Reaction.FINISH -> finish(node)
+                    CameraServiceLogic.Reaction.SHOW -> runCatching { nm.notify(ID, notification(st, pending)) }
                 }
             }
         }
@@ -130,6 +136,13 @@ class CameraNodeService : Service() {
         const val ACTION_STOP = "app.ultimate.mesh.CAMERA_STOP"
         private const val CHANNEL = "camera-node"
         private const val ID = 83
+
+        /** Whether the camera's notification can actually be seen: notifications are on for the app, and the owner has not switched this channel off. */
+        fun notificationsUsable(context: android.content.Context): Boolean {
+            if (!androidx.core.app.NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
+            val channel = context.getSystemService(NotificationManager::class.java)?.getNotificationChannel(CHANNEL)
+            return channel == null || channel.importance != NotificationManager.IMPORTANCE_NONE
+        }
 
         /** The foreground-service types to declare: the camera always, the microphone only while sound is on. */
         fun foregroundTypes(audio: Boolean): Int =

@@ -193,4 +193,67 @@ class CameraControllerTest {
         assertEquals("router rebooted".take(80), h.lastError); assertNotNull(h.link)
         assertTrue("recovered but flagged fair", p.controller.status.value.health.link == LinkQuality.FAIR)
     }
+
+    // ---- re-arming after an error, and the one-second tick ----
+
+    @Test fun aNewArmHasItsSessionAtOnce_beforeTheCameraThreadGetsToIt() {
+        val p = SimPhone()
+        val queued = ArrayList<Runnable>()
+        fun runQueue() { while (queued.isNotEmpty()) queued.removeAt(0).run() }
+        p.capture.failOpenWith = CaptureException("camera busy")
+        val c = CameraController(p.store, p.capture, p.transport, p.power, p.scheduler, p.health, { p.clock.now }, executor = { queued += it })
+        val first = c.arm(); runQueue()
+        assertTrue(c.state is CameraState.Error); assertEquals(first, c.status.value.session)
+        p.capture.failOpenWith = null
+        val again = c.arm()          // "Arm camera again"
+        assertTrue(again > first)
+        assertTrue("until the camera thread runs, the status is still the old run's error", c.status.value.state is CameraState.Error && c.status.value.session < again)
+        runQueue()
+        assertTrue(c.state is CameraState.Live); assertEquals(again, c.status.value.session)
+    }
+
+    @Test fun theServiceIgnoresLeftoverStatesAndActsOnTheCurrentRun() {
+        val stale = CameraStatus(state = CameraState.Error("camera busy", ErrorKind.CAPTURE), session = 1)
+        assertEquals(CameraServiceLogic.Reaction.IGNORE, CameraServiceLogic.react(stale, session = 2))
+        assertEquals(CameraServiceLogic.Reaction.IGNORE, CameraServiceLogic.react(CameraStatus(state = CameraState.Stopped, session = 1), 2))
+        assertEquals(CameraServiceLogic.Reaction.ALERT_AND_FINISH, CameraServiceLogic.react(stale.copy(session = 2), 2))
+        assertEquals(CameraServiceLogic.Reaction.FINISH, CameraServiceLogic.react(CameraStatus(state = CameraState.Stopped, session = 2), 2))
+        assertEquals(CameraServiceLogic.Reaction.SHOW, CameraServiceLogic.react(CameraStatus(state = CameraState.Live(), session = 2), 2))
+        assertEquals("a first, fast failure is caught even if 'Starting' was never seen", CameraServiceLogic.Reaction.ALERT_AND_FINISH,
+            CameraServiceLogic.react(CameraStatus(state = CameraState.Error("x", ErrorKind.OTHER), session = 3), 2))
+    }
+
+    @Test fun armAgainAfterAnErrorWorks() {
+        val p = SimPhone()
+        p.capture.failOpenWith = CaptureException("camera busy"); p.controller.arm(); p.advance(10)
+        assertTrue(p.controller.state is CameraState.Error); assertTrue(p.released)
+        p.capture.failOpenWith = null
+        val s = p.controller.arm(); p.advance(10)
+        assertTrue(p.controller.state is CameraState.Live); assertEquals(s, p.controller.status.value.session)
+    }
+
+    @Test fun theSchedulersThreadOnlyQueuesTheTick_theWorkRunsOnTheCameraThread() {
+        val p = SimPhone()
+        val queued = ArrayList<Runnable>()
+        fun runQueue() { while (queued.isNotEmpty()) queued.removeAt(0).run() }
+        var reads = 0
+        val health = object : HealthSource { override fun read(): HealthSource.Reading { reads++; return HealthSource.Reading(80, true, 30.0, 0) } }
+        val c = CameraController(p.store, p.capture, p.transport, p.power, p.scheduler, health, { p.clock.now }, executor = { queued += it })
+        c.arm(); runQueue()
+        assertTrue(c.state is CameraState.Live)
+        val readsBefore = reads
+        p.advance(1_000)                                    // the scheduler fires the tick, on its own thread
+        assertEquals("it only queued the tick", 1, queued.size); assertEquals("and read nothing", readsBefore, reads); assertEquals("and scheduled nothing", 0, p.scheduler.pending)
+        runQueue()                                          // the camera thread does the work
+        assertTrue(reads > readsBefore); assertEquals("the next tick is scheduled, once", 1, p.scheduler.pending)
+        c.stop(); runQueue()
+        assertTrue(p.released)
+    }
+
+    @Test fun aStaleTickAfterStopDoesNotStartTheTickerAgain() {
+        val p = SimPhone().armed()
+        p.controller.stop()
+        p.advance(10_000)
+        assertEquals(0, p.scheduler.pending); assertTrue(p.released)
+    }
 }

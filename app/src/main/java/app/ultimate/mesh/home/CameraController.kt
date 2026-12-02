@@ -12,6 +12,8 @@ data class CameraStatus(
     val config: CameraConfig = CameraConfig(),
     val health: CameraHealth = CameraHealth(),
     val restore: RestoreNotice = RestoreNotice.None,
+    /** Which Arm this state belongs to (see [CameraController.arm]): lets a service tell a leftover state from an earlier run from the current one. */
+    val session: Int = 0,
 ) {
     val viewers: List<String> get() = (state as? CameraState.Live)?.viewers.orEmpty()
 }
@@ -48,8 +50,10 @@ class CameraController(
     private var ticker: Scheduler.Cancelable? = null
     private var armedAt = 0L
     private var lastError: String? = null
-    private var currentProfile: CaptureProfile? = null
-    private var config = store.load()
+    @Volatile private var currentProfile: CaptureProfile? = null
+    @Volatile private var config = store.load()
+    private var requestedSessions = 0
+    private var stateSession = 0
 
     private val _status = MutableStateFlow(snapshot())
     val status: StateFlow<CameraStatus> = _status
@@ -58,8 +62,11 @@ class CameraController(
 
     // ---- the owner's two actions ----
 
-    /** The owner tapped Arm on this phone. Ignored while already armed. */
-    fun arm() = post(CameraEvent.Arm)
+    /**
+     * The owner tapped Arm on this phone. Ignored while already armed. Returns this request's session number, taken at once (before the camera
+     * thread gets to it): every [CameraStatus] published for this run has `session >=` it, so older statuses (such as an Error from the run before) can be told apart.
+     */
+    fun arm(): Int { val n = synchronized(lock) { ++requestedSessions }; post(CameraEvent.Arm); return n }
 
     /** The owner tapped Stop. Releases the camera, the microphone, the network and the wake lock before it returns (unless called from inside a transport callback). */
     fun stop() = post(CameraEvent.Stop)
@@ -112,8 +119,11 @@ class CameraController(
         val after = machine.state
         if (after is CameraState.Error) lastError = after.message
         if (after is CameraState.Reconnecting && before !is CameraState.Reconnecting) { lastError = (after.reason).take(CameraHealth.MAX_ERROR); quality.noteDrop(now) }
-        if (ev is CameraEvent.Arm && before !is CameraState.Starting && after is CameraState.Starting) { armedAt = now; lastError = null; quality.reset() }
+        if (ev is CameraEvent.Arm && before !is CameraState.Starting && after is CameraState.Starting) { armedAt = now; lastError = null; quality.reset(); synchronized(lock) { stateSession = requestedSessions } }
+        // Say "Starting" before the (slow, blocking) camera open, so nobody sees the old state while it happens.
+        if (effects.contains(CameraEffect.OpenCapture)) publish()
         for (fx in effects) run(fx, now)
+        if (ev is CameraEvent.Tick) onTick()
         publish()
     }
 
@@ -124,11 +134,11 @@ class CameraController(
             is CameraEffect.PersistArmed -> store.saveMarker(ArmMarker(fx.armed, if (fx.armed) now else 0))
             CameraEffect.OpenCapture -> {
                 val profile = governor.profile(config.quality)
-                try { capture.open(profile, config.audio) { msg, perm -> post(CameraEvent.CaptureFailed(msg, perm)) }; currentProfile = profile; post(CameraEvent.CaptureOpened) }
+                try { capture.open(profile, config.audio) { msg, perm -> post(CameraEvent.CaptureFailed(msg, perm)) }; synchronized(lock) { currentProfile = profile }; post(CameraEvent.CaptureOpened) }
                 catch (e: CaptureException) { runCatching { capture.close() }; post(CameraEvent.CaptureFailed(e.message ?: "the camera would not open", e.permission)) }
                 catch (e: Exception) { runCatching { capture.close() }; post(CameraEvent.CaptureFailed(e.message ?: "the camera would not open")) }
             }
-            CameraEffect.CloseCapture -> { runCatching { capture.close() }; currentProfile = null }
+            CameraEffect.CloseCapture -> { runCatching { capture.close() }; synchronized(lock) { currentProfile = null } }
             CameraEffect.StartLink -> try { transport.start(config, this) } catch (e: Exception) { post(CameraEvent.LinkDown(e.message ?: "could not start the link")) }
             CameraEffect.StopLink -> runCatching { transport.stop() }
         }
@@ -137,18 +147,20 @@ class CameraController(
     private fun startTicker() { stopTicker(); ticker = scheduler.schedule(tickMs, ::tick) }
     private fun stopTicker() { ticker?.cancel(); ticker = null }
 
-    private fun tick() {
+    /** Called by the scheduler, on whatever thread it uses (the main thread in the app): it only queues. Everything else happens on [executor]. */
+    private fun tick() = post(CameraEvent.Tick)
+
+    /** One second of an armed camera, on the executor: schedule the next, and follow the phone's temperature. */
+    private fun onTick() {
         if (!machine.state.armed) return
-        ticker = scheduler.schedule(tickMs, ::tick)
-        post(CameraEvent.Tick)
-        // Thermal throttling: follow the phone's temperature, and change the capture only when the level changes.
+        stopTicker(); ticker = scheduler.schedule(tickMs, ::tick)
+        // Thermal throttling: change the capture only when the level changes.
         val r = runCatching { healthSource.read() }.getOrNull()
         if (r != null) {
             val before = governor.level
-            governor.update(r.thermalStatus, r.tempC, clock())
-            if (governor.level != before && capture.isOpen) { val p = governor.profile(config.quality); runCatching { capture.reconfigure(p) }; currentProfile = p }
+            synchronized(lock) { governor.update(r.thermalStatus, r.tempC, clock()) }
+            if (governor.level != before && capture.isOpen) { val p = governor.profile(config.quality); runCatching { capture.reconfigure(p) }; synchronized(lock) { currentProfile = p } }
         }
-        publish()
     }
 
     private fun snapshot(): CameraStatus {
@@ -161,10 +173,11 @@ class CameraController(
             link = quality.quality(st, now), uptimeMs = if (st.armed) now - armedAt else 0, lastError = lastError,
             profile = if (st.armed) currentProfile else null, throttled = st.armed && governor.level > 0,
         )
-        return CameraStatus(st, config, health, CameraRestore.notice(store.loadMarker(), st.armed))
+        return CameraStatus(st, config, health, CameraRestore.notice(store.loadMarker(), st.armed), stateSession)
     }
 
-    private fun publish() { _status.value = snapshot() }
+    /** Whoever calls (the camera thread, the screen), statuses go out whole and in order. */
+    private fun publish() { synchronized(lock) { _status.value = snapshot() } }
 
     /** For the screen on opening: refreshes the restore notice and health. */
     fun refresh() = publish()
