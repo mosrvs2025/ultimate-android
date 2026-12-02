@@ -39,7 +39,7 @@ import java.io.File
 /** The Octopus Home camera screens with made-up data: a rendering in a simulated phone, not a photo and not a real camera. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w412dp-h1500dp-notnight-xxhdpi")
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w412dp-h1150dp-notnight-xxhdpi")
 class OctopusCameraShotsTest {
     @get:Rule val compose = createComposeRule()
     private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
@@ -47,7 +47,7 @@ class OctopusCameraShotsTest {
     private fun shoot(file: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         assumeTrue(dir != null)
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0A0E14)).padding(8.dp)) { content() } } }
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFFFAFAFC)).padding(8.dp)) { content() } } }
         compose.mainClock.advanceTimeBy(1_000)
         val out = dir!!.apply { mkdirs() }.resolve(file)
         compose.onRoot().captureRoboImage(out.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
