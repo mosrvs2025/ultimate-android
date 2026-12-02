@@ -50,6 +50,22 @@ object RtcSignal {
         }
     }
 
+    /**
+     * Which call setup for a viewer is the current one. A setup takes a ticket when it starts; ending that viewer's call, starting a newer one for it
+     * (or ending every call, because the camera is being released) makes the ticket stale, and a setup whose ticket is stale must not register
+     * or answer anything. This is how a slow setup on its own thread can never outlive the viewer's removal or the camera's release.
+     */
+    class Tickets {
+        data class Ticket(val key: String, val n: Long, val epoch: Long)
+        private val latest = HashMap<String, Long>()
+        private var counter = 0L
+        private var epoch = 0L
+        @Synchronized fun begin(key: String): Ticket { latest[key] = ++counter; return Ticket(key, counter, epoch) }
+        @Synchronized fun cancel(key: String) { latest.remove(key) }
+        @Synchronized fun cancelAll() { epoch++; latest.clear() }
+        @Synchronized fun valid(t: Ticket): Boolean = t.epoch == epoch && latest[t.key] == t.n
+    }
+
     /** What the camera device is doing for one viewer's call. */
     sealed interface Call {
         data object Receiving : Call
@@ -99,6 +115,15 @@ object RtcSignal {
 
         /** Calls that have gone quiet, to be closed by the caller. */
         @Synchronized fun expired(): List<String> { val now = clock(); return calls.filter { it.value.call !is Call.Ready && now - it.value.at > IDLE_MS }.keys.toList() }
+        /**
+         * Answered calls that never got connected (ICE never reached connected, for instance because the answer carried no usable address) and
+         * have been quiet for [IDLE_MS]. [connected] says whether a viewer's media is flowing. They must not hold one of the [MAX_CALLS] places forever.
+         */
+        @Synchronized fun unconnected(connected: (String) -> Boolean): List<String> {
+            val now = clock()
+            return calls.filter { it.value.call is Call.Ready && now - it.value.at > IDLE_MS && !connected(it.key) }.keys.toList()
+        }
+
         /** A call still being set up that has been quiet for twice the limit is forgotten; one that is connected stays until it ends. */
         private fun prune() { val now = clock(); calls.entries.removeAll { it.value.call !is Call.Ready && now - it.value.at > IDLE_MS * 2 } }
     }

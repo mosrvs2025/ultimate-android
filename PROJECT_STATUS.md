@@ -5,7 +5,24 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.47.1** (versionCode **173**) on `main`: Battery Intelligence v1 (Claude's build, PR #90) plus Gemini's best pieces ported from #91 (Nov 30, 2026).
+**2.48.0** (versionCode **174**) on branch `octopus/1-reliable-cameras` (not yet merged): Octopus Home step 1, reliable cameras (Dec 1, 2026). `main` is 2.47.1 (versionCode 173).
+
+## 2.48.0 — Octopus Home, step 1: reliable cameras
+
+Full description, security audit, known limits and the two-phone hardware procedure: `docs/OCTOPUS_HOME.md`. **Nothing here is verified on a real phone.**
+
+| Item | State | Where |
+| --- | --- | --- |
+| Camera foreground service (camera type; microphone type only while sound is on), visible notification naming viewers, Stop | Done | `mesh/CameraNodeService.kt` |
+| Explicit local Arm/Stop; off on first launch; no remote, boot or restart arming; "Camera was stopped — tap to re-arm" | Done | `mesh/CameraModeCard.kt`, `mesh/home/CameraController.kt` |
+| Persistent camera config; screen-off operation (partial wake lock + Wi-Fi lock while armed) | Done | `mesh/home/CameraConfig.kt`, `mesh/CameraAndroid.kt` |
+| State machine + bounded backoff (Live/Reconnecting/Offline/Stopped/Error) | Done | `mesh/home/CameraStateMachine.kt` |
+| Health + thermal throttling, sent to viewers | Done | `mesh/home/CameraHealth.kt`, `main/.../MeshCaps.kt` |
+| Security audit; per-viewer keys, approval and revocation; wire fixes | Done; short-code offline guessing and a PAKE remain open | `mesh/home/ViewerGrants.kt`, `MeshWire.kt`, `MeshNode.kt` |
+| Local Only policy (default) | Done; private-network option is a reserved enum value | `mesh/home/NetworkPolicy.kt` |
+| Simulated camera/transport for CI; hub/detector/recorder interfaces | Done (interfaces only for the three seams) | `app/src/test/.../mesh/home/SimKit.kt`, `mesh/home/CameraSeams.kt` |
+| Flavor isolation (Ultimate has no INTERNET, no socket Mesh) | Done as a unit test of the merged manifest, next to the release workflow's aapt2 check | `FlavorIsolationTest.kt` |
+| Step 2 (remote over Tailscale/WireGuard), step 3 (multi-camera grid and registry) | Not started | see `docs/OCTOPUS_HOME.md` |
 
 ## 2.47.0 — Battery Intelligence v1
 

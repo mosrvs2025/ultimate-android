@@ -42,11 +42,20 @@ class MeshService : Service() {
         val n = NotificationCompat.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat).setContentTitle("Octopus Mesh is on").setContentText(text)
             .setOngoing(true).setContentIntent(open).addAction(0, "Stop", stop).build()
-        var type = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
-        if (Build.VERSION.SDK_INT >= 30 && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) type = type or ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        val camera = CameraNode.get(this)
+        val type = foregroundType(Build.VERSION.SDK_INT, checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED, camera.controller.state.armed, camera.controller.status.value.config.audio)
         runCatching { ServiceCompat.startForeground(this, 8, n, type) }.onFailure { runCatching { ServiceCompat.startForeground(this, 8, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) } }
         return START_NOT_STICKY
     }
 
-    private companion object { const val CHANNEL = "mesh-running"; const val ACTION_STOP = "app.ultimate.mesh.STOP" }
+    companion object {
+        private const val CHANNEL = "mesh-running"; private const val ACTION_STOP = "app.ultimate.mesh.STOP"
+
+        /**
+         * What this service declares: connected-device always; the microphone only if its permission is granted AND, while the camera is on, only
+         * if the owner turned the camera's sound on. So an armed camera with sound off never has a microphone service, whatever else the app may do.
+         */
+        fun foregroundType(sdk: Int, micGranted: Boolean, cameraArmed: Boolean, cameraSoundOn: Boolean): Int =
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE or (if (sdk >= 30 && micGranted && (!cameraArmed || cameraSoundOn)) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0)
+    }
 }

@@ -82,9 +82,36 @@ class MeshTool(context: Context) : Tool {
             if (pendingHouse && ok) manager.mapHouse(); pendingHouse = false
         }
         val askAudioForLend = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { manager.setLends(true) }
-        val camShared by CameraNode.armed.collectAsState()
-        var stunOn by remember { mutableStateOf(manager.store.stun) }
-        val askCameraForShare = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) CameraNode.arm(context) }
+        val camNode = remember { CameraNode.get(context) }
+        val camStatus by camNode.status.collectAsState()
+        val camGrants by camNode.grantList.collectAsState()
+        var camProblems by remember { mutableStateOf(emptyList<app.ultimate.mesh.home.ArmProblem>()) }
+        val viewerCode = remember { runCatching { ViewerKeys.code() }.getOrDefault("unavailable") }
+        fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+        // Arming is a local, explicit tap. Every precondition is checked here and shown if it fails; nothing is armed on a denial.
+        fun tryArm() {
+            val problems = app.ultimate.mesh.home.ArmPrecheck.check(granted(Manifest.permission.CAMERA), camNode.status.value.config.audio, granted(Manifest.permission.RECORD_AUDIO),
+                CameraNodeService.notificationsUsable(context), manager.state.value.running || manager.store.loadCode() != null)
+            camProblems = problems
+            if (problems.isEmpty() && !camNode.arm()) camProblems = listOf(app.ultimate.mesh.home.ArmProblem.NOTIFICATIONS_BLOCKED)
+        }
+        val askCameraPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tryArm() }
+        fun requestArm() {
+            val need = buildList {
+                if (!granted(Manifest.permission.CAMERA)) add(Manifest.permission.CAMERA)
+                if (camNode.status.value.config.audio && !granted(Manifest.permission.RECORD_AUDIO)) add(Manifest.permission.RECORD_AUDIO)
+                if (Build.VERSION.SDK_INT >= 33 && !granted(Manifest.permission.POST_NOTIFICATIONS)) add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            if (need.isEmpty()) tryArm() else askCameraPerms.launch(need.toTypedArray())
+        }
+        val camActions = CameraModeActions(
+            onArm = ::requestArm, onStop = { camNode.disarm(); camProblems = emptyList() },
+            onName = { n -> camNode.controller.updateConfig { it.copy(name = n) } },
+            onQuality = { q -> camNode.controller.updateConfig { it.copy(quality = q) } },
+            onAudio = { a -> camNode.controller.updateConfig { it.copy(audio = a) } },
+            onApprove = { camNode.grants.approve(it) }, onRevoke = { camNode.grants.revoke(it) }, onForget = { camNode.grants.forget(it) },
+            onOpenSettings = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+        )
         val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { manager.startBluetooth() }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { manager.start(code) }
         fun hasAudio() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
@@ -105,6 +132,7 @@ class MeshTool(context: Context) : Tool {
                     }
                 }
                 items(s.notices) { n -> NoticeCard(n) { manager.dismissNotice(n) } }
+                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Type the same pairing code on each of your devices. Only devices with the code can see this phone or send it anything, and everything they exchange is encrypted with it. Nothing listens until you press Start.",
@@ -122,8 +150,6 @@ class MeshTool(context: Context) : Tool {
                 } else {
                     item { ThisPhone(s, showCode, { showCode = !showCode },
                         onLend = { on -> if (on && !hasAudio()) askAudioForLend.launch(Manifest.permission.RECORD_AUDIO) else manager.setLends(on) },
-                        camShared = camShared, stun = stunOn, onStun = { on -> manager.store.stun = on; stunOn = on },
-                        onCam = { on -> if (!on) CameraNode.disarm(context) else if (androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) CameraNode.arm(context) else askCameraForShare.launch(Manifest.permission.CAMERA) },
                         onStopRecording = { manager.stopLocalRecording() },
                         onAccept = { manager.setAccepts(it) },
                         onBluetooth = { if (Build.VERSION.SDK_INT >= 31) askBluetooth.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE)) else askBluetooth.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) }) }
@@ -187,7 +213,7 @@ class MeshTool(context: Context) : Tool {
         }
     }
 
-    @Composable private fun ThisPhone(s: MeshManager.State, showCode: Boolean, onToggleCode: () -> Unit, onLend: (Boolean) -> Unit, onStopRecording: () -> Unit, onBluetooth: () -> Unit, onAccept: (Boolean) -> Unit = {}, camShared: Boolean = false, onCam: (Boolean) -> Unit = {}, stun: Boolean = true, onStun: (Boolean) -> Unit = {}) {
+    @Composable private fun ThisPhone(s: MeshManager.State, showCode: Boolean, onToggleCode: () -> Unit, onLend: (Boolean) -> Unit, onStopRecording: () -> Unit, onBluetooth: () -> Unit, onAccept: (Boolean) -> Unit = {}) {
         Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("This phone: ${s.selfName}", style = MaterialTheme.typography.titleSmall)
             Text(s.profile.describe(), style = MaterialTheme.typography.bodySmall)
@@ -198,22 +224,6 @@ class MeshTool(context: Context) : Tool {
                         style = MaterialTheme.typography.labelSmall)
                 }
                 Switch(s.lends, onLend)
-            }
-            if (Cap.Camera in s.profile.caps) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Let my other devices see through this camera", style = MaterialTheme.typography.bodyMedium)
-                    Text(if (!s.lends) "Turn on \"Lend this phone\" first. Then your paired devices can tap Watch camera on this phone from their Octopus Mesh screen or the recording screen. A notification stays up the whole time, says who is watching, and has Stop on it. It does not turn itself on again after a restart."
-                        else "On: your paired devices can look through the back camera now. Switch off, or tap Stop in the notification, to end it.", style = MaterialTheme.typography.labelSmall)
-                }
-                Switch(camShared, onCam, enabled = s.lends)
-            }
-            if (Cap.Camera in s.profile.caps) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Live video across different networks", style = MaterialTheme.typography.bodyMedium)
-                    Text("Asks free public servers (Google's STUN) for this device's outside address so live video and sound can connect when your devices are on different networks. Those servers see the address and nothing else, never the picture or sound. Off, live video works only on one network, and otherwise you get still pictures.",
-                        style = MaterialTheme.typography.labelSmall)
-                }
-                Switch(stun, onStun)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
@@ -264,7 +274,8 @@ class MeshTool(context: Context) : Tool {
                 }
                 Text(p.profile.describe(), style = MaterialTheme.typography.bodySmall)
                 band?.let { Text("Bluetooth: ${it.label} (estimate from signal strength)", style = MaterialTheme.typography.labelSmall) }
-                if (alive && p.profile.lends && Cap.Camera in p.profile.caps && !p.profile.camOn) Text("Its camera isn't shared. On that device, turn on \"Let my other devices see through this camera\" to watch it from here.", style = MaterialTheme.typography.labelSmall)
+                if (alive && Cap.Camera in p.profile.caps && !p.profile.camOn) Text("Its camera is off. On that phone, open Octopus Mesh and tap Arm camera to watch it from here.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                if (alive && p.profile.camOn) cameraHealthLine(p.profile.health)?.let { Text("Camera: $it", style = MaterialTheme.typography.labelSmall) }
                 if (alive && !p.profile.lends) Text("Not lending its sensors. On that phone, turn on \"Lend this phone to my other devices\".", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (alive && p.profile.canRecordMotion) FilledTonalButton(onRecord) { Text("Record motion") }

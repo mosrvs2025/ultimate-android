@@ -25,6 +25,8 @@ data class DeviceProfile(
     val model: String, val kind: Kind, val caps: Set<Cap>, val lends: Boolean, val app: String = "", val camOn: Boolean = false, val rtc: Boolean = false,
     /** Where else this device can be reached (its address on Tailscale or another VPN, then its Wi-Fi one), best first; see [Reach]. */
     val addrs: List<String> = emptyList(),
+    /** How this device's camera is doing (battery, heat, link, uptime, last error), sent to viewers while the camera is on; null otherwise. */
+    val health: app.ultimate.mesh.home.CameraHealth? = null,
 ) {
     val canRecordMotion get() = lends && Cap.Motion in caps
     /** Distance by sound needs a speaker, a microphone, and both able to reach near-ultrasound (the phone's own report). */
@@ -36,6 +38,7 @@ data class DeviceProfile(
         if (camOn) put("camon", "1")
         if (rtc) put("rtc", "1")
         if (addrs.isNotEmpty()) put("addrs", Reach.encode(addrs))
+        health?.let { putAll(it.toPayload()) }
     }
 
     /** One line for people: "foldable · motion sensors, microphone, speaker". */
@@ -46,7 +49,7 @@ data class DeviceProfile(
         fun fromPayload(p: Map<String, String>) = DeviceProfile(
             model = p["model"] ?: "?", kind = Kind.of(p["kind"]),
             caps = (p["caps"] ?: "").split(',').mapNotNull { k -> Cap.entries.firstOrNull { it.key == k } }.toSet(),
-            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1", addrs = Reach.decode(p["addrs"]),
+            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1", addrs = Reach.decode(p["addrs"]), health = app.ultimate.mesh.home.CameraHealth.fromPayload(p),
         )
     }
 }

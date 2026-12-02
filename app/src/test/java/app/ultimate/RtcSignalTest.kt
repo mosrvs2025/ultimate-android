@@ -84,4 +84,28 @@ class RtcSignalTest {
         assertEquals(setOf("up"), calls.active())                                   // the stuck one is forgotten, the connected one stays
         assertTrue(calls.bye("up"))
     }
+
+    @Test fun `a setup whose viewer was removed, replaced or whose camera was released is stale`() {
+        val t = RtcSignal.Tickets()
+        val first = t.begin("v"); assertTrue(t.valid(first))
+        val second = t.begin("v")                                   // the same viewer starts a new call: the older setup must not register
+        assertFalse(t.valid(first)); assertTrue(t.valid(second))
+        t.cancel("v"); assertFalse("the owner removed the viewer while its call was being set up", t.valid(second))
+        val a = t.begin("a"); val b = t.begin("b"); t.cancel("a")
+        assertFalse(t.valid(a)); assertTrue("another viewer is untouched", t.valid(b))
+        t.cancelAll(); assertFalse("the camera was released", t.valid(b))
+        val late = t.begin("b"); assertTrue("but a later arm can set up calls again", t.valid(late))
+    }
+
+    @Test fun `an answered call whose media never connects does not hold its place for ever`() {
+        var now = 0L; val calls = RtcSignal.Calls { now }
+        val connected = HashSet<String>()
+        for (v in listOf("up", "ghost")) { send(calls, v, "s", sdp(300)); calls.answered(v, sdp(300)) }
+        connected += "up"
+        assertEquals(emptyList<String>(), calls.unconnected { it in connected })             // not yet: the viewer is still fetching the answer
+        now += RtcSignal.IDLE_MS + 1
+        assertEquals(listOf("ghost"), calls.unconnected { it in connected })                 // quiet for a while and never connected
+        assertEquals("the older rule is unchanged: an answered call is not 'expired'", emptyList<String>(), calls.expired())
+        calls.bye("ghost"); assertTrue(send(calls, "d", "s", sdp(300)) != null)               // its place is free again
+    }
 }

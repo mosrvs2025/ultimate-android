@@ -37,6 +37,8 @@ class MeshNode(
     private val slowdownMsPerUnit: Double = 0.0,
     /** What this device is and can do, read fresh each heartbeat so a change (the owner starts lending) reaches the others at once. */
     private val profile: () -> DeviceProfile = { DeviceProfile.Unknown },
+    /** Longest a connection may take to deliver its one line (a slow trickle is cut off). Test hook; the default suits a LAN. */
+    private val lineDeadlineMs: Long = 5_000,
 ) {
     data class Peer(
         val id: String, val name: String, val host: String, val port: Int,
@@ -70,6 +72,9 @@ class MeshNode(
     private val queued = DoubleAdder()
     private val ran = AtomicLong(); private val sent = AtomicLong(); private val received = AtomicLong()
     private val bytesOut = AtomicLong(); private val bytesIn = AtomicLong(); private val rejected = AtomicLong(); private val failovers = AtomicLong()
+
+    /** At most this many connections are served at once; further ones are closed unread, so a flood cannot exhaust threads. */
+    private val inFlight = java.util.concurrent.Semaphore(MAX_IN_FLIGHT)
 
     private var server: ServerSocket? = null
     private var io = Executors.newCachedThreadPool()
@@ -177,7 +182,7 @@ class MeshNode(
         val r = request(p.host, p.port, MeshWire.Type.CMD, args + mapOf("cmd" to cmd), timeoutMs)
         if (r.type == MeshWire.Type.ERROR) throw IllegalStateException(r.payload["error"] ?: "refused")
         if (r.type != MeshWire.Type.ACK) throw IllegalStateException("unexpected reply ${r.type}")
-        return r.payload
+        return r.payload - RE
     }
 
     private fun beatTo(host: String, port: Int) {
@@ -216,20 +221,24 @@ class MeshNode(
 
     // ---- transport ----
 
-    private fun frame(type: MeshWire.Type, payload: Map<String, String>) =
-        MeshWire.encode(MeshWire.Frame(type, id, seq.incrementAndGet(), clock(), payload), key)
+    private fun frame(type: MeshWire.Type, payload: Map<String, String>, n: Long = seq.incrementAndGet()) =
+        MeshWire.encode(MeshWire.Frame(type, id, n, clock(), payload), key)
 
     private fun request(host: String, port: Int, type: MeshWire.Type, payload: Map<String, String>, timeoutMs: Long): MeshWire.Frame {
         Socket().use { s ->
             s.connect(InetSocketAddress(host, port), minOf(timeoutMs, 3_000).toInt())
             s.soTimeout = timeoutMs.toInt()
             val out = PrintWriter(s.getOutputStream(), true)
-            val line = frame(type, payload)
+            val n = seq.incrementAndGet()
+            val line = frame(type, payload, n)
             out.println(line); sent.incrementAndGet(); bytesOut.addAndGet(line.length + 1L)
-            val reply = BufferedReader(InputStreamReader(s.getInputStream())).readLine() ?: throw java.io.EOFException("no reply")
+            val reply = BoundedLine.read(s.getInputStream(), MeshWire.MAX_LINE + 16, maxOf(timeoutMs, lineDeadlineMs)) ?: throw java.io.EOFException("no reply")
             bytesIn.addAndGet(reply.length + 1L)
             val f = MeshWire.decode(reply, key, clock())
+            if (f.from == id) throw SecurityException("our own frame was sent back")   // a captured request reflected as its own reply
             if (!replay.firstTime(f.from, f.seq)) throw SecurityException("replayed reply")
+            // A genuine reply says which request it answers; a valid reply to some other request (swapped in on the wire) is refused.
+            f.payload[RE]?.let { if (it != n.toString()) throw SecurityException("reply to a different request") }
             return f
         }
     }
@@ -237,18 +246,21 @@ class MeshNode(
     private fun acceptLoop(s: ServerSocket) {
         while (running) {
             val c = try { s.accept() } catch (_: Exception) { break }
-            io.execute { c.use { handle(it) } }
+            if (!inFlight.tryAcquire()) { rejected.incrementAndGet(); runCatching { c.close() }; continue }
+            try { io.execute { try { c.use { handle(it) } } finally { inFlight.release() } } } catch (e: Exception) { inFlight.release(); runCatching { c.close() } }
         }
     }
 
     private fun handle(c: Socket) {
         c.soTimeout = 5_000
-        val line = runCatching { BufferedReader(InputStreamReader(c.getInputStream())).readLine() }.getOrNull() ?: return
+        val line = try { BoundedLine.read(c.getInputStream(), MeshWire.MAX_LINE + 16, lineDeadlineMs) } catch (e: Exception) { rejected.incrementAndGet(); log("refused connection from ${c.inetAddress.hostAddress}: ${e.message}"); return } ?: return
         bytesIn.addAndGet(line.length + 1L)
         val f = try { MeshWire.decode(line, key, clock()).also { if (!replay.firstTime(it.from, it.seq)) throw SecurityException("replay") } }
         catch (e: Exception) { rejected.incrementAndGet(); log("refused frame from ${c.inetAddress.hostAddress}: ${e.message}"); return }
         received.incrementAndGet()
         val host = c.inetAddress.hostAddress ?: return
+        // Every reply names the request it answers (see [request]).
+        fun frame(type: MeshWire.Type, payload: Map<String, String>) = this@MeshNode.frame(type, payload + (RE to f.seq.toString()))
         val reply = when (f.type) {
             MeshWire.Type.BEAT, MeshWire.Type.HELLO -> { learn(f, host, null); frame(MeshWire.Type.BEAT, beatPayload()) }
             MeshWire.Type.TASK -> {
@@ -263,7 +275,8 @@ class MeshNode(
                 val from = peers[f.from]; val h = commands; val cmd = f.payload["cmd"]
                 when {
                     h == null || from == null || cmd == null -> frame(MeshWire.Type.ERROR, mapOf("error" to "this device is not accepting commands"))
-                    else -> try { frame(MeshWire.Type.ACK, h.handle(from, cmd, f.payload - "cmd")) }
+                    // The address that counts is the one this very connection came from, not the one this peer last announced.
+                    else -> try { frame(MeshWire.Type.ACK, h.handle(from.copy(host = host), cmd, f.payload - "cmd")) }
                     catch (e: Exception) { frame(MeshWire.Type.ERROR, mapOf("error" to (e.message ?: "refused"))) }
                 }
             }
@@ -271,4 +284,6 @@ class MeshNode(
         }
         runCatching { PrintWriter(c.getOutputStream(), true).println(reply); bytesOut.addAndGet(reply.length + 1L) }
     }
+
+    private companion object { const val RE = "re"; const val MAX_IN_FLIGHT = 48 }
 }

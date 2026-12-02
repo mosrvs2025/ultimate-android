@@ -8,7 +8,7 @@
 
 | | |
 | --- | --- |
-| Version | **2.47.1**, build (versionCode) **173** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
+| Version | **2.48.0**, build (versionCode) **174** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
 | Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
 | Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
@@ -159,6 +159,16 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
   dependencies (`SpatialMath.kt`, `AirPointer.kt`, `IntentEngine.kt`, `MindCheck.kt`, ...), covered by unit tests.
 
 ## 6. Subsystems
+
+### 6.0 Octopus Home: reliable cameras (2.48.0, Ultimate+ only)
+Camera mode turns a phone into an explicitly armed home camera: a `camera` foreground service (`microphone` type only while sound is on) with
+a visible notification that names who is watching and has Stop; persistent settings but never persistent arming (no boot arming, no sticky
+restart, "Camera was stopped — tap to re-arm" after a crash or reboot); bounded-backoff recovery with Live / Reconnecting / Offline / Stopped /
+Error states; health (battery, charging, temperature, link, uptime, last error) with thermal throttling; per-viewer ECDSA identities that the
+camera's owner approves and can revoke; a Local Only network policy (default; no STUN, LAN peers only); wire hardening in `MeshWire` /
+`MeshNode` (age-based replay guard, bounded pre-auth reads, reply correlation, persistent node id). Pure logic in
+`app/src/main/java/app/ultimate/mesh/home/`, Android parts in `app/src/ultimateplus/java/app/ultimate/mesh/`. Full description, security
+audit table, known limits and the two-phone hardware procedure: `docs/OCTOPUS_HOME.md`. **Not validated on a phone.**
 
 ### 6.1 Sensor fusion (what is and is not fused)
 Fusion is done **per feature**, not in one global model:
