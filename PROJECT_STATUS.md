@@ -5,7 +5,22 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.48.0** (versionCode **174**) on branch `octopus/1-reliable-cameras` (not yet merged): Octopus Home step 1, reliable cameras (Dec 1, 2026). `main` is 2.47.1 (versionCode 173).
+**2.49.0** (versionCode **175**): Edge gestures, a battery-light replacement for Samsung One Hand Operation+ (Dec 7, 2026). Previous: 2.48.0 (174), Octopus Home step 1.
+
+## 2.49.0 — Edge gestures
+
+Full description, default map, every action's limits, battery design and permissions: `docs/EDGE_GESTURES.md`. Builders: Codex GPT-6 Luna (first draft, too thin to keep; wiring kept), Guac (rewrote the feature), Claude Sonnet 5.5 High (review + targeted fixes). **Not yet verified on a real Fold6.**
+
+| Item | State | Where |
+| --- | --- | --- |
+| Accessibility service listening to no events; thin `TYPE_ACCESSIBILITY_OVERLAY` strips; no new permissions | Done | `edge/EdgeGestureService.kt`, `res/xml/edge_gesture_service.xml`, flavor manifests |
+| Classifier: 2 edges × 3 zones × 3 directions × swipe/hold, sensitivity, vertical rejection | Done, unit-tested | `edge/EdgeClassifier.kt`, `test/.../edge/EdgeClassifierTest.kt` |
+| Goo membrane + arrow + hold circle (plain Canvas, drawn only while a finger is down) | Done, unit-tested geometry | `edge/GooGeometry.kt`, `edge/GooView.kt` |
+| 24 actions incl. flashlight without camera permission, paste, scroll to top, Quick note, Reach down | Done | `edge/EdgeAction.kt`, `edge/EdgeActions.kt` |
+| Floating app drawer (4×4), Quick tools panel, Quick note card | Done | `edge/EdgePanels.kt` |
+| Settings › Edge gestures: status + permission explainer, live preview, test pad, slot grid + action picker, feel, colours, battery self-check | Done | `edge/EdgeSettingsPage.kt` |
+| Roborazzi shots (settings, goo mid-swipe, hold circle, Quick tools, app drawer) | Done (opt-in, `-Pscreenshots`) | `shots/EdgeGestureShotsTest.kt` |
+| Hardware check on the Fold6 and a day-long battery comparison with OHO+ | Not done | see docs |
 
 ## 2.48.0 — Octopus Home, step 1: reliable cameras
 

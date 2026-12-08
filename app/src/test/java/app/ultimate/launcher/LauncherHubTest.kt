@@ -68,6 +68,7 @@ class LauncherHubTest {
 
     @Test fun everyWordTypedMustMatch() {
         assertTrue(SettingsPage.matching("swipe wallpaper").isEmpty())
-        assertEquals(listOf(SettingsPage.Gestures), SettingsPage.matching("swipe hold"))
+        assertEquals(listOf(SettingsPage.Gestures, SettingsPage.EdgeGestures), SettingsPage.matching("swipe hold"))
+        assertEquals(listOf(SettingsPage.EdgeGestures), SettingsPage.matching("edge accessibility"))
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dock
 import androidx.compose.material.icons.rounded.Gesture
+import androidx.compose.material.icons.rounded.SwipeLeft
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -109,7 +110,7 @@ internal fun LauncherSettingsSheet(
     val apply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
     val peek: (() -> Unit)? = if (canPeek) onPeek else null
     val ultimate = androidx.compose.ui.platform.LocalContext.current.applicationContext as? app.ultimate.UltimateApp
-    val pages = remember(launcher) { SettingsPage.available(launcher, app.ultimate.BuildConfig.HAS_FILES) }
+    val pages = remember(launcher) { SettingsPage.available(launcher, app.ultimate.BuildConfig.HAS_FILES, app.ultimate.BuildConfig.HAS_EDGE_GESTURES) }
     // What the live preview of the home screen is drawn from: your own apps, favourites and cards, and the same suggestions the home shows.
     val favs by repo.favourites.collectAsState()
     val cardData by repo.cards.collectAsState()
@@ -133,6 +134,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(shown, edit)
+                SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
                 SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Crashes, SettingsPage.Licences ->
                     if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB)
@@ -157,6 +159,7 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Dock -> Icons.Rounded.Dock
     SettingsPage.Drawer -> Icons.Rounded.Apps
     SettingsPage.Gestures -> Icons.Rounded.Gesture
+    SettingsPage.EdgeGestures -> Icons.Rounded.SwipeLeft
     SettingsPage.Search -> Icons.Rounded.Search
     SettingsPage.About -> Icons.Rounded.Info
     SettingsPage.WhatsNew -> Icons.Rounded.NewReleases
@@ -863,6 +866,7 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
             SettingsPage.Drawer -> AppListThumb(shown, 1.3f, live.apps)
             SettingsPage.Search -> SearchThumb(shown, 1.3f)
             SettingsPage.Gestures -> GesturePad(shown, 1.3f)
+            SettingsPage.EdgeGestures -> app.ultimate.edge.EdgeHeaderThumb(1.3f)
             // Your real home screen, with your apps, drawn small and changing as you tap; tapping it is a Peek at the full size.
             else -> Box(Modifier.border(if (pending) BorderStroke(3.dp, accent) else BorderStroke(1.dp, Color(0x33FFFFFF)), RoundedCornerShape(18.dp)).padding(if (pending) 0.dp else 0.dp)) {
                 HomePreview(live.repo, live.apps, live.favs, shown, live.cards, live.now, previewH / 760f, description = if (onPeek != null) "Preview of your home screen. Tap to see it full size" else "Preview of your home screen", onClick = onPeek)
@@ -873,6 +877,7 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
             Text(when {
                 pending -> "A preview. Your home screen hasn't changed yet."
                 page == SettingsPage.Gestures -> "Try the swipes, double tap and hold on the picture. It says what each would do."
+                page == SettingsPage.EdgeGestures -> "Swipe in from a screen edge, or swipe and hold. Light on battery: it only draws while your finger is down."
                 page == SettingsPage.Drawer || page == SettingsPage.Search -> "This is how it works now. Tap anything below to try it here first."
                 else -> "This is your home screen right now. Tap anything below to try it here first."
             }, color = if (pending) accent else Liquid.dim, fontSize = 13.sp)

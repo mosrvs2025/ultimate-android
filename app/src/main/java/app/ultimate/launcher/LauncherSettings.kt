@@ -191,6 +191,7 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
+    EdgeGestures("Edge gestures", "Swipe from the screen edges: goo, holds and quick tools", "edge swipe goo hold quick tools battery accessibility"),
     Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
     About("About", "Version, build, edition and this phone", "about version build edition device model android api internet offline privacy details copy installed tools info information", launcherOnly = false),
     WhatsNew("What's new", "Recent updates, newest first", "what's whats new changelog changes recent release releases notes history", launcherOnly = false),
@@ -216,8 +217,8 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
          * The pages this build has: without the launcher ([launcher] false, the single-tool editions) its pages are left out, and Updates
          * only where the edition can install a build you downloaded ([updates], the editions with Files).
          */
-        fun available(launcher: Boolean, updates: Boolean): List<SettingsPage> =
-            entries.filter { (launcher || !it.launcherOnly) && (updates || it != Updates) }
+        fun available(launcher: Boolean, updates: Boolean, edgeGestures: Boolean = false): List<SettingsPage> =
+            entries.filter { (launcher || !it.launcherOnly) && (updates || it != Updates) && (edgeGestures || it != EdgeGestures) }
     }
 }
 

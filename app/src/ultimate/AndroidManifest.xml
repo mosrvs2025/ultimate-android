@@ -92,6 +92,11 @@
         <service android:name="app.ultimate.player.PlaybackService" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>
+        <service android:name="app.ultimate.edge.EdgeGestureService" android:exported="true" android:label="Ultimate Edge gestures"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/edge_gesture_service" />
+        </service>
         <!-- "Open with Ultimate+": a player for any audio, video or picture opened from another app. -->
         <activity android:name="app.ultimate.player.PlayerActivity" android:exported="true" android:theme="@style/Theme.Ultimate" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
             <intent-filter>

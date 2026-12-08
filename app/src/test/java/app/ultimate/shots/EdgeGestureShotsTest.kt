@@ -1,0 +1,110 @@
+package app.ultimate.shots
+
+import android.provider.Settings
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.test.core.app.ApplicationProvider
+import app.ultimate.UltimateApp
+import app.ultimate.core.Liquid
+import app.ultimate.core.UltimateTheme
+import app.ultimate.edge.AppDrawerPanel
+import app.ultimate.edge.Direction
+import app.ultimate.edge.DrawerApp
+import app.ultimate.edge.Edge
+import app.ultimate.edge.EdgePoint
+import app.ultimate.edge.EdgeSettings
+import app.ultimate.edge.EdgeSettingsPage
+import app.ultimate.edge.GooColour
+import app.ultimate.edge.GooFrame
+import app.ultimate.edge.GooStage
+import app.ultimate.edge.QuickToolsPanel
+import app.ultimate.edge.QuickToolsState
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * Phone-sized renderings of Edge gestures (390 × 844 after the 0.5 resize): the settings page, the goo mid-swipe, the hold
+ * circle, Quick tools and the app drawer. Skips itself unless `-Pscreenshots` is passed (`screenshots.dir`).
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w390dp-h844dp-notnight-xhdpi")
+class EdgeGestureShotsTest {
+    @get:Rule val compose = createComposeRule()
+    private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
+    private val ice = Color(GooColour.ICE.argb)
+
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    private fun save(name: String) {
+        val out = dir!!.apply { mkdirs() }.resolve("$name.png")
+        compose.onRoot().captureRoboImage(out.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
+    }
+
+    private fun still(block: () -> Unit) {
+        val r = ApplicationProvider.getApplicationContext<UltimateApp>().contentResolver
+        Settings.Global.putFloat(r, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
+        try { block() } finally { Settings.Global.putFloat(r, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) }
+    }
+
+    @Test fun settingsPage() {
+        assumeTrue(dir != null)
+        still {
+            compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Liquid.bg)) {
+                Column { Text("Edge gestures", color = Color.White, fontSize = 24.sp, modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 4.dp))
+                    EdgeSettingsPage(initial = EdgeSettings(), serviceOnOverride = true, scrollable = true) }
+            } } }
+            save("edge-settings")
+        }
+    }
+
+    private fun gooShot(name: String, hold: Float, label: String?) {
+        assumeTrue(dir != null)
+        compose.setContent { UltimateTheme {
+            GooStage({ w, h -> GooFrame(Edge.RIGHT, w, h * 0.5f, EdgePoint(w * 0.62f, h * 0.36f), Direction.DIAGONAL_UP, hold = hold, label = label) }, ice, Modifier.fillMaxSize())
+            if (label != null) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopStart) {
+                Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.padding(start = 205.dp, top = 336.dp))
+            }
+        } }
+        save(name)
+    }
+
+    @Test fun gooMidSwipe() = gooShot("edge-goo-midswipe", 0f, null)
+    @Test fun holdCircle() = gooShot("edge-hold-circle", 1f, "App drawer")
+
+    @Test fun quickTools() {
+        assumeTrue(dir != null)
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).background(Color(0x66000000)).padding(18.dp), contentAlignment = Alignment.Center) {
+            QuickToolsPanel(QuickToolsState(brightness = 0.62f, torch = true, rotationLocked = true), ice)
+        } } }
+        save("edge-quick-tools")
+    }
+
+    @Test fun appDrawer() {
+        assumeTrue(dir != null)
+        val names = listOf("Camera", "Gallery", "Messages", "Phone", "Chrome", "Maps", "Spotify", "YouTube", "Gmail", "Calendar", "Notes", "Clock", "Calculator", "Settings", "Ultimate", "Discord")
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(18.dp), contentAlignment = Alignment.Center) {
+            AppDrawerPanel(names.map { DrawerApp("x.$it", it, null) }, ice)
+        } } }
+        save("edge-app-drawer")
+    }
+}

@@ -1,0 +1,130 @@
+package app.ultimate.edge
+
+import android.content.Context
+import android.content.SharedPreferences
+
+/** One gesture slot: which edge, zone, direction and variant. With "All zones same" on, [zone] is ignored. */
+data class Slot(val edge: Edge, val zone: Zone, val direction: Direction, val variant: Variant) {
+    val key get() = "${edge.name}.${zone.name}.${direction.name}.${variant.name}"
+}
+
+/** What a slot runs: an action, and for [EdgeAction.LaunchApp] the app's package. */
+data class SlotAction(val action: EdgeAction, val pkg: String? = null) {
+    fun label(appLabel: (String) -> String? = { null }): String =
+        if (action == EdgeAction.LaunchApp && pkg != null) "Open " + (appLabel(pkg) ?: pkg.substringAfterLast('.')) else action.label
+}
+
+/** The handle colours to choose from. [ACCENT] follows the home screen's accent. */
+enum class GooColour(val label: String, val argb: Long) {
+    ICE("Ice", 0xFF7FD4FF), MINT("Mint", 0xFF6CE5C2), VIOLET("Violet", 0xFFA996FF), EMBER("Ember", 0xFFFF9A6B), ROSE("Rose", 0xFFFF7FB0), LIME("Lime", 0xFFC8F25A),
+}
+
+/**
+ * Edge gestures' settings. Kept in their own small preferences file so the service reads them without loading the launcher.
+ * Everything is on the phone; nothing here is ever sent anywhere.
+ */
+data class EdgeSettings(
+    val leftOn: Boolean = true,
+    val rightOn: Boolean = true,
+    val zonesOn: Set<Zone> = Zone.entries.toSet(),
+    val split: ZoneSplit = ZoneSplit(),
+    val handleWidthDp: Int = 14,
+    val sensitivity: Float = 1f,
+    val holdMs: Int = 320,
+    val haptics: Boolean = true,
+    val showHandle: Boolean = false,
+    val colour: GooColour = GooColour.ICE,
+    val allZonesSame: Boolean = true,
+    val map: Map<String, SlotAction> = emptyMap(),
+    val drawerApps: List<String> = emptyList(),
+) {
+    /** What [slot] runs: the zone's own choice when zones differ, else the edge's shared one, else the default. */
+    fun actionFor(slot: Slot): SlotAction {
+        val shared = slot.copy(zone = Zone.MIDDLE)
+        return if (allZonesSame) map[shared.key] ?: default(shared) else map[slot.key] ?: map[shared.key] ?: default(slot)
+    }
+
+    fun with(slot: Slot, a: SlotAction): EdgeSettings = copy(map = map + ((if (allZonesSame) slot.copy(zone = Zone.MIDDLE) else slot).key to a))
+
+    fun edgeOn(e: Edge) = if (e == Edge.LEFT) leftOn else rightOn
+
+    companion object {
+        const val WIDTH_MIN = 6; const val WIDTH_MAX = 32
+        const val HOLD_MIN = 180; const val HOLD_MAX = 800
+
+        /**
+         * The starting map, after Moe's One Hand Operation+ setup: right edge straight = screenshot (hold: recents), right edge
+         * from the middle towards the top-left = flashlight (hold: floating app drawer), left edge straight = back.
+         */
+        fun default(slot: Slot): SlotAction = SlotAction(when (slot.edge) {
+            Edge.RIGHT -> when (slot.direction) {
+                Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Screenshot else EdgeAction.Recents
+                Direction.DIAGONAL_UP -> if (slot.variant == Variant.SHORT) EdgeAction.Flashlight else EdgeAction.AppDrawer
+                Direction.DIAGONAL_DOWN -> if (slot.variant == Variant.SHORT) EdgeAction.Notifications else EdgeAction.QuickTools
+            }
+            Edge.LEFT -> when (slot.direction) {
+                Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Back else EdgeAction.PreviousApp
+                Direction.DIAGONAL_UP -> if (slot.variant == Variant.SHORT) EdgeAction.Paste else EdgeAction.QuickNote
+                Direction.DIAGONAL_DOWN -> if (slot.variant == Variant.SHORT) EdgeAction.ReachDown else EdgeAction.MediaPlayPause
+            }
+        })
+
+        /** Settings as plain strings (what is stored), and back. Unknown or broken values fall back to the defaults. */
+        fun encode(s: EdgeSettings): Map<String, String> = buildMap {
+            put("leftOn", s.leftOn.toString()); put("rightOn", s.rightOn.toString())
+            put("zones", s.zonesOn.joinToString(",") { it.name })
+            put("split", listOf(s.split.start, s.split.topEnd, s.split.bottomStart, s.split.end).joinToString(","))
+            put("width", s.handleWidthDp.toString()); put("sens", s.sensitivity.toString()); put("hold", s.holdMs.toString())
+            put("haptics", s.haptics.toString()); put("showHandle", s.showHandle.toString()); put("colour", s.colour.name)
+            put("allZones", s.allZonesSame.toString())
+            put("drawer", s.drawerApps.joinToString(","))
+            s.map.forEach { (k, v) -> put("slot.$k", v.action.name + (v.pkg?.let { "|$it" } ?: "")) }
+        }
+
+        fun decode(m: Map<String, String>): EdgeSettings {
+            val d = EdgeSettings()
+            fun b(k: String, def: Boolean) = m[k]?.toBooleanStrictOrNull() ?: def
+            val split = m["split"]?.split(',')?.mapNotNull { it.toFloatOrNull() }?.takeIf { it.size == 4 }?.let { ZoneSplit(it[0], it[1], it[2], it[3]).sane() } ?: d.split
+            val slots = m.filterKeys { it.startsWith("slot.") }.mapNotNull { (k, v) ->
+                val name = v.substringBefore('|'); val pkg = v.substringAfter('|', "").ifBlank { null }
+                val a = EdgeAction.entries.firstOrNull { it.name == name } ?: return@mapNotNull null
+                k.removePrefix("slot.") to SlotAction(a, pkg)
+            }.toMap()
+            return EdgeSettings(
+                leftOn = b("leftOn", d.leftOn), rightOn = b("rightOn", d.rightOn),
+                zonesOn = m["zones"]?.split(',')?.mapNotNull { n -> Zone.entries.firstOrNull { it.name == n } }?.toSet() ?: d.zonesOn,
+                split = split,
+                handleWidthDp = (m["width"]?.toIntOrNull() ?: d.handleWidthDp).coerceIn(WIDTH_MIN, WIDTH_MAX),
+                sensitivity = (m["sens"]?.toFloatOrNull() ?: d.sensitivity).coerceIn(0.6f, 1.6f),
+                holdMs = (m["hold"]?.toIntOrNull() ?: d.holdMs).coerceIn(HOLD_MIN, HOLD_MAX),
+                haptics = b("haptics", d.haptics), showHandle = b("showHandle", d.showHandle),
+                colour = GooColour.entries.firstOrNull { it.name == m["colour"] } ?: d.colour,
+                allZonesSame = b("allZones", d.allZonesSame),
+                map = slots,
+                drawerApps = m["drawer"]?.split(',')?.filter { it.isNotBlank() }?.take(16) ?: d.drawerApps,
+            )
+        }
+    }
+}
+
+/** Where Edge gestures' settings live: a small private preferences file the service listens to (no polling). */
+object EdgeStore {
+    private const val FILE = "edge_gestures"
+    fun prefs(c: Context): SharedPreferences = c.getSharedPreferences(FILE, Context.MODE_PRIVATE)
+    fun load(c: Context): EdgeSettings = EdgeSettings.decode(prefs(c).all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap())
+    fun save(c: Context, s: EdgeSettings) {
+        val e = prefs(c).edit().clear()
+        EdgeSettings.encode(s).forEach { (k, v) -> e.putString(k, v) }
+        e.apply()
+    }
+
+    private const val NOTES = "edge_notes"
+    /** Quick notes, newest first, at most 20, kept only on this phone. */
+    fun notes(c: Context): List<String> = c.getSharedPreferences(NOTES, Context.MODE_PRIVATE).getString("notes", null)
+        ?.split('\u001E')?.filter { it.isNotBlank() }.orEmpty()
+    fun addNote(c: Context, text: String) {
+        val t = text.trim(); if (t.isEmpty()) return
+        val all = (listOf(t.replace('\u001E', ' ')) + notes(c)).take(20)
+        c.getSharedPreferences(NOTES, Context.MODE_PRIVATE).edit().putString("notes", all.joinToString("\u001E")).apply()
+    }
+}
