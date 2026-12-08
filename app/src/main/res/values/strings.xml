@@ -1,4 +1,5 @@
 <resources>
+    <string name="edge_accessibility_description">Draws thin edge handles and performs actions you assign. It reads no screen content except the focused field for Paste and scrollable content for Scroll to top; nothing leaves this phone.</string>
     <string name="channel_progress">Work in progress</string>
     <string name="channel_done">Finished work</string>
     <string name="air_cursor_summary">Control any app with your hand in the air, through the camera</string>

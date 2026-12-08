@@ -1,0 +1,47 @@
+package app.ultimate.edge
+
+/** What an action needs beyond the Edge gestures switch itself. */
+enum class Need(val label: String) {
+    NONE("Works as soon as Edge gestures is on"),
+    WRITE_SETTINGS("Needs \"Modify system settings\" (asked once, the first time)"),
+}
+
+/** How the action picker groups actions. */
+enum class ActionGroup(val label: String) { NAVIGATION("Navigation"), SYSTEM("System"), MEDIA("Media"), PANELS("Panels"), APPS("Apps"), EXTRAS("Extras") }
+
+/**
+ * Everything a gesture slot can do. [limit] is an honest note where Android or One UI limits it (shown in the picker and docs);
+ * blank means it simply works.
+ */
+enum class EdgeAction(val label: String, val group: ActionGroup, val needs: Need = Need.NONE, val limit: String = "") {
+    None("Nothing", ActionGroup.NAVIGATION),
+    Back("Back", ActionGroup.NAVIGATION),
+    Home("Home", ActionGroup.NAVIGATION),
+    Recents("Recent apps", ActionGroup.NAVIGATION),
+    PreviousApp("Previous app", ActionGroup.NAVIGATION, limit = "Opens Recents twice quickly, which most phones (One UI too) treat as \"switch to the last app\"."),
+    ScrollToTop("Scroll to top", ActionGroup.NAVIGATION, limit = "Scrolls the first list on screen back up; some apps draw their own lists and ignore it."),
+    Screenshot("Screenshot", ActionGroup.SYSTEM, limit = "Android 9 and newer."),
+    Notifications("Notifications", ActionGroup.SYSTEM),
+    QuickSettings("Quick settings", ActionGroup.SYSTEM),
+    Flashlight("Flashlight", ActionGroup.SYSTEM, limit = "No camera permission needed. Off while the camera app is using the flash."),
+    LockScreen("Lock / screen off", ActionGroup.SYSTEM, limit = "Android 9 and newer. After locking this way, fingerprint unlock still works; Smart Lock may ask for your PIN."),
+    PowerMenu("Power menu", ActionGroup.SYSTEM),
+    SplitScreen("Split screen", ActionGroup.SYSTEM, limit = "Only for apps that allow split screen."),
+    VolumePanel("Volume panel", ActionGroup.SYSTEM),
+    Brightness("Brightness", ActionGroup.SYSTEM, Need.WRITE_SETTINGS, "Opens Quick tools on the brightness slider."),
+    MediaPlayPause("Play / pause", ActionGroup.MEDIA),
+    MediaNext("Next track", ActionGroup.MEDIA),
+    MediaPrevious("Previous track", ActionGroup.MEDIA),
+    AppDrawer("Floating app drawer", ActionGroup.PANELS),
+    QuickTools("Quick tools panel", ActionGroup.PANELS),
+    LaunchApp("Open an app", ActionGroup.APPS),
+    Paste("Paste", ActionGroup.EXTRAS, limit = "Pastes into the text box you're typing in; nothing happens where no box has focus."),
+    QuickNote("Quick note", ActionGroup.EXTRAS, limit = "A small note card over any app. Notes stay on this phone."),
+    ReachDown("Reach down", ActionGroup.EXTRAS, limit = "Pulls the notifications down to your thumb; do it again within 2 seconds for quick settings."),
+    ;
+
+    companion object {
+        /** The actions in picker order, grouped. */
+        fun grouped(): List<Pair<ActionGroup, List<EdgeAction>>> = ActionGroup.entries.map { g -> g to entries.filter { it.group == g } }
+    }
+}

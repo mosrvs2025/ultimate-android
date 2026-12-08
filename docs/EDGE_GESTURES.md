@@ -1,0 +1,82 @@
+# Edge gestures (2.49.0)
+
+A battery-light replacement for Samsung Good Lock's **One Hand Operation+** (OHO+). On Moe's Galaxy Z Fold6, OHO+ was using
+46.4% of the battery. Edge gestures does the same job with thin edge handles, a gooey thumb-following animation and a
+swipe/hold action for every slot, and is built so that at rest it costs essentially nothing.
+
+Editions: **Ultimate** and **Ultimate+** (so also Ultimate Companion). Turn it on in Android Settings › Accessibility ›
+Installed apps › **Ultimate Edge gestures**, then set it up in Ultimate › Settings › **Edge gestures**.
+
+## Gestures
+
+Each edge (left, right) has three zones (top, middle, bottom; default 15–85% of the height, split at 38% and 62%). In each
+zone there are three directions (straight in, diagonal up, diagonal down) and two variants (a short swipe, or swipe and hold:
+stop for `holdMs`, default 320 ms, until the goo collapses into a solid circle). That is 36 slots; with **All zones same**
+(default on) the three zones share the six slots of their edge.
+
+Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel inward at least 36 dp ÷ sensitivity
+(0.6–1.6). Under 30° from horizontal is straight, 30–75° is diagonal, steeper is a vertical drag and is ignored.
+
+### Default map (after Moe's OHO+ setup)
+
+| Edge | Direction | Swipe | Swipe & hold |
+| --- | --- | --- | --- |
+| Right | Straight | Screenshot | Recent apps |
+| Right | Diagonal up (middle → top-left) | **Flashlight** | Floating app drawer (4×4) |
+| Right | Diagonal down | Notifications | Quick tools panel |
+| Left | Straight | Back | Previous app |
+| Left | Diagonal up | Paste (with a "Paste" pill) | Quick note |
+| Left | Diagonal down | Reach down | Play / pause |
+
+## Actions and their limits
+
+| Action | Works / limits |
+| --- | --- |
+| Back, Home, Recent apps, Notifications, Quick settings, Power menu | Global accessibility actions. Work on One UI. |
+| Screenshot | Android 9+. The goo is removed before the capture so it isn't in the picture. |
+| Lock / screen off | Android 9+. After this kind of lock, One UI may ask for the PIN instead of fingerprint once. |
+| Split screen | Only for apps that support multi-window; otherwise a "This app can't split" pill. |
+| Previous app | Recents twice, 180 ms apart. Approximate: One UI usually switches to the last app, but timing can vary. |
+| Flashlight | `CameraManager.setTorchMode`. **No camera permission.** Unavailable while the camera app owns the flash. |
+| Paste | Asks the focused text box to paste (`ACTION_PASTE`): the app pastes itself, Ultimate never reads the clipboard. Nothing happens without a focused box. |
+| Scroll to top | Scrolls the first scrollable view back up to 12 pages. Apps that draw their own lists (games, some web views) ignore it. |
+| Play / pause, Next, Previous | Media key events through `AudioManager`. Go to whichever app holds the media session. |
+| Volume panel | Shows the system volume panel. |
+| Brightness | Opens Quick tools on the brightness slider. Needs **Modify system settings** (already declared by the app; asked once). |
+| Floating app drawer | 16 apps you pick (default: first 16 A–Z). Icons load only when it opens. |
+| Quick tools | Brightness/volume slider, media row, 12 round buttons. **Wi-Fi** opens the Wi-Fi panel and **Bluetooth** opens Bluetooth settings: Android 10+/13+ don't let apps switch them. **Mute** switches ring ↔ vibrate (opens sound settings when Do Not Disturb rules forbid it). **Rotation** needs Modify system settings. **Record** opens Quick settings so the recorder tile is one tap away: there is no public API to start One UI's screen recorder. |
+| Open an app | Any launchable app. |
+| Quick note (original) | A small floating card with a text box; the last 20 notes stay in the app's private storage. |
+| Reach down (original) | One-handed pull-down: opens notifications; the same gesture again within 2 s opens quick settings. |
+
+## Battery design
+
+- **One accessibility service, listening to nothing.** `accessibilityEventTypes` is `typeAnnouncement` (practically never sent)
+  and `onAccessibilityEvent` is empty. Services that process every window-content/scroll event are a common cause of
+  accessibility battery drain.
+- **At rest: two transparent strip windows** (`TYPE_ACCESSIBILITY_OVERLAY`, so no "Display over other apps"), default 14 dp
+  wide; neighbouring zones merge into one strip. They draw nothing unless "Show handles" is on. Touches next to them go
+  straight to the app.
+- **The goo draws only while a finger is down.** It lives in a separate, untouchable full-screen window that is added on the
+  first move and removed after a ≤200 ms snap-back. The renderer is a plain Canvas `View` (no Compose, no RenderEffect) that
+  invalidates only on touch moves and during that snap-back.
+- **No polling, timers or wakelocks.** Hold detection is one `Handler.postDelayed`, replaced on each real movement.
+  Settings changes arrive via `OnSharedPreferenceChangeListener`, torch state via `TorchCallback`.
+- **Screen off:** a dynamically registered receiver cancels any gesture, closes panels and removes the strips; they come back
+  on unlock (`USER_PRESENT`, or `SCREEN_ON` with no keyguard). Fold/unfold and rotation re-lay the strips.
+- **Panels exist only while open.**
+- The settings page shows a live **battery self-check** (`EdgeBatteryCheck`) built from the actual settings and the number of
+  windows the service reports.
+
+## Permissions
+
+No new `<uses-permission>`. Edge gestures uses the **Accessibility** switch (for global actions and the overlay windows) and,
+only for Brightness/Rotation, the already-declared **Modify system settings**. `canRetrieveWindowContent` is on solely so Paste
+and Scroll to top can act on the focused/scrollable node when you trigger them.
+
+## Notes
+
+- The launcher's letter rail (Home screen › letter rail) also sits on the right edge. If you use both, turn off the right
+  edge's middle zone or the rail.
+- Not yet verified on a real Fold6: tested with JVM unit tests (classifier, geometry, settings, layout, battery facts) and
+  Roborazzi screenshots. Hardware check: turn it on, try every default slot, then compare Settings › Battery after a day.

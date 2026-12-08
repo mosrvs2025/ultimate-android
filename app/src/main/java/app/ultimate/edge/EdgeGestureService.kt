@@ -1,0 +1,407 @@
+package app.ultimate.edge
+
+import android.accessibilityservice.AccessibilityService
+import android.animation.ValueAnimator
+import android.annotation.SuppressLint
+import android.app.KeyguardManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.SharedPreferences
+import android.content.res.Configuration
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.PixelFormat
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.accessibility.AccessibilityEvent
+import android.view.animation.DecelerateInterpolator
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.ultimate.core.UltimateTheme
+import app.ultimate.orb.OverlayOwner
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlin.math.roundToInt
+
+/**
+ * Edge gestures: thin handles on the left and right edges that turn a swipe (or a swipe and hold) into an action, with an
+ * elastic goo that follows your thumb.
+ *
+ * Built to cost as close to nothing as an always-on helper can:
+ * - It is an accessibility service only so it can press Back/Home/Recents, take screenshots and lock, and draw its handles
+ *   without the "display over other apps" permission. It subscribes to no screen events ([onAccessibilityEvent] is empty).
+ * - At rest it is just a few transparent strip windows a few dp wide. Nothing draws, nothing ticks, no wakelocks.
+ * - The goo lives in a separate untouchable window that is added on the first move and removed a moment after you let go.
+ * - Hold is one Handler.postDelayed, reset as the finger moves. No loops.
+ * - With the screen off the strips are taken down; they return when you unlock.
+ */
+class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
+    private val wm by lazy { getSystemService(WindowManager::class.java) }
+    private val main = Handler(Looper.getMainLooper())
+    private val density get() = resources.displayMetrics.density
+    private var settings = EdgeSettings()
+    private val strips = mutableListOf<View>()
+    private var goo: GooView? = null
+    private var panel: View? = null
+    private var panelOwner: OverlayOwner? = null
+    private var pill: View? = null
+    private var torch: Torch? = null
+    private var releaseAnim: ValueAnimator? = null
+    private var screenOn = true
+
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { reload() } }
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(c: Context, i: Intent) {
+            when (i.action) {
+                Intent.ACTION_SCREEN_OFF -> { screenOn = false; cancelGesture(); closePanel(); removeStrips() }
+                Intent.ACTION_USER_PRESENT -> { screenOn = true; addStrips() }
+                Intent.ACTION_SCREEN_ON -> if (!getSystemService(KeyguardManager::class.java).isKeyguardLocked) { screenOn = true; addStrips() }
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        settings = EdgeStore.load(this)
+        EdgeStore.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
+        val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, f, RECEIVER_NOT_EXPORTED) else registerReceiver(screenReceiver, f)
+        torch = Torch(this).also { it.start() }
+        running.value = true
+        addStrips()
+    }
+
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    override fun onInterrupt() = Unit
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Folding, unfolding and rotating change the screen's size: put the handles where the new edges are.
+        cancelGesture(); closePanel()
+        if (screenOn) addStrips()
+    }
+
+    override fun onUnbind(intent: Intent?): Boolean { tearDown(); return super.onUnbind(intent) }
+    override fun onDestroy() { tearDown(); super.onDestroy() }
+
+    private var tornDown = false
+    private fun tearDown() {
+        if (tornDown) return
+        tornDown = true
+        runCatching { EdgeStore.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener) }
+        runCatching { unregisterReceiver(screenReceiver) }
+        torch?.stop(); torch = null
+        cancelGesture(); closePanel(); removeStrips()
+        main.removeCallbacksAndMessages(null)
+        running.value = false; handleWindows.value = -1
+    }
+
+    private fun reload() { settings = EdgeStore.load(this); if (screenOn) addStrips() }
+
+    private fun screen(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() } else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+
+    private fun overlay(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
+        gravity = Gravity.TOP or Gravity.START
+        if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+
+    // ---- handles ----
+
+    private fun addStrips() {
+        removeStrips()
+        val (sw, sh) = screen()
+        val w = (settings.handleWidthDp * density).roundToInt()
+        val spans = EdgeLayout.spans(settings.zonesOn, settings.split)
+        for (edge in Edge.entries) {
+            if (!settings.edgeOn(edge)) continue
+            for ((a, b) in spans) {
+                val v = Strip(this, edge)
+                val p = overlay(w, ((b - a) * sh).roundToInt(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
+                    x = if (edge == Edge.RIGHT) sw - w else 0; y = (a * sh).roundToInt()
+                }
+                if (runCatching { wm.addView(v, p) }.isSuccess) strips.add(v)
+            }
+        }
+        handleWindows.value = strips.size
+    }
+
+    private fun removeStrips() {
+        strips.forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        strips.clear()
+        handleWindows.value = 0
+    }
+
+    private val colourInt get() = settings.colour.argb.toInt()
+
+    /** One handle: invisible (or a faint line), and where every gesture starts. */
+    @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+    private inner class Strip(c: Context, val edge: Edge) : View(c) {
+        private val hint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private var start = EdgePoint(0f, 0f)
+        private var rest = EdgePoint(0f, 0f)
+        private var passed = false
+        private var held = false
+        private var lastDir: Direction? = null
+        private val arm = Runnable { armHold() }
+
+        init { contentDescription = "${edge.label} edge gestures handle" }
+
+        override fun onDraw(canvas: Canvas) {
+            if (!settings.showHandle) return
+            hint.color = (colourInt and 0x00FFFFFF) or (0x55 shl 24)
+            val lw = 2f * density
+            val x = if (edge == Edge.RIGHT) width - lw * 1.5f else lw * 0.5f
+            canvas.drawRoundRect(x, height * 0.2f, x + lw, height * 0.8f, lw, lw, hint)
+        }
+
+        private fun tick(armed: Boolean) {
+            if (!settings.haptics) return
+            val c = if (armed) HapticFeedbackConstants.LONG_PRESS else if (Build.VERSION.SDK_INT >= 34) HapticFeedbackConstants.GESTURE_THRESHOLD_ACTIVATE else HapticFeedbackConstants.CLOCK_TICK
+            performHapticFeedback(c)
+        }
+
+        private fun armHold() {
+            if (held || !passed) return
+            held = true; tick(true)
+            if (goo?.frame == null) return
+            val label = settings.actionFor(Slot(edge, zoneOf(start), lastDir ?: Direction.STRAIGHT, Variant.HOLD)).label(::appLabel)
+            releaseAnim?.cancel()
+            releaseAnim = ValueAnimator.ofFloat(0f, 1f).setDuration(140).apply {
+                addUpdateListener { a -> goo?.frame = goo?.frame?.copy(hold = a.animatedValue as Float, label = label) }
+                start()
+            }
+        }
+
+        private fun zoneOf(p: EdgePoint): Zone = settings.split.sane().zoneAt(p.y / screen().second) ?: Zone.MIDDLE
+
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            val now = EdgePoint(e.rawX, e.rawY)
+            val threshold = THRESHOLD_DP * density
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    closePanel()
+                    start = now; rest = now; passed = false; held = false; lastDir = null
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dir = EdgeClassifier.liveDirection(edge, start, now, 8f * density)
+                    if (dir != null) lastDir = dir
+                    if (!passed && EdgeClassifier.passed(edge, start, now, threshold, settings.sensitivity)) { passed = true; rest = now; tick(false); rearm() }
+                    else if (!held && !EdgeClassifier.stillHolding(rest, now, HOLD_SLOP_DP * density)) { rest = now; if (passed) rearm() }
+                    if (EdgeClassifier.inward(edge, start, now) > 4f * density) showGoo(edge, start, now, dir, held)
+                }
+                MotionEvent.ACTION_UP -> {
+                    removeCallbacks(arm)
+                    val g = EdgeClassifier.classify(edge, start, now, screen().second.toFloat(), held, threshold, settings.sensitivity, settings.split)
+                    val action = g?.let { settings.actionFor(Slot(it.edge, it.zone, it.direction, it.variant)) }
+                    releaseGoo(edge, start, now, then = if (action?.action == EdgeAction.Screenshot) ({ run(action) }) else null)
+                    if (action != null && action.action != EdgeAction.Screenshot) { lastPoint = now; run(action) }
+                }
+                MotionEvent.ACTION_CANCEL -> { removeCallbacks(arm); cancelGesture() }
+            }
+            return true
+        }
+        /** Starts the hold timer again from now: one delayed callback, replaced on every real move (no polling). */
+        private fun rearm() { removeCallbacks(arm); postDelayed(arm, settings.holdMs.toLong()) }
+    }
+
+    private var lastPoint = EdgePoint(0f, 0f)
+
+    private fun run(a: SlotAction) { runCatching { EdgeActions.run(this, a, torch, this) } }
+
+    // ---- goo ----
+
+    private fun showGoo(edge: Edge, start: EdgePoint, now: EdgePoint, dir: Direction?, held: Boolean) {
+        if (!held) releaseAnim?.cancel()
+        val view = goo ?: GooView(this, colourInt).also { v ->
+            val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+            if (runCatching { wm.addView(v, p) }.isFailure) return
+            goo = v
+        }
+        view.setColour(colourInt)
+        // The goo window covers the whole screen, which starts at the same origin as the raw touch coordinates.
+        val prev = view.frame
+        view.frame = GooFrame(edge, screen().first.toFloat(), start.y, now, dir, hold = if (held) prev?.hold ?: 1f else 0f, label = if (held) prev?.label else null)
+    }
+
+    private fun releaseGoo(edge: Edge, start: EdgePoint, lifted: EdgePoint, then: (() -> Unit)?) {
+        val v = goo ?: run { then?.invoke(); return }
+        val base = v.frame ?: run { removeGoo(); then?.invoke(); return }
+        releaseAnim?.cancel()
+        releaseAnim = ValueAnimator.ofFloat(0f, 1f).setDuration(RELEASE_MS).apply {
+            interpolator = DecelerateInterpolator()
+            addUpdateListener { a ->
+                val p = a.animatedValue as Float
+                goo?.frame = base.copy(finger = GooGeometry.release(edge, base.screenW, start.y, lifted, p), hold = base.hold * (1f - p), direction = null)
+            }
+            addListener(object : android.animation.AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: android.animation.Animator) { removeGoo(); then?.let { main.postDelayed(it, 60) } }
+            })
+            start()
+        }
+    }
+
+    private fun removeGoo() { goo?.let { runCatching { wm.removeViewImmediate(it) } }; goo = null }
+    private fun cancelGesture() { releaseAnim?.cancel(); releaseAnim = null; removeGoo() }
+
+    // ---- panels (only exist while open) ----
+
+    private fun openPanel(focusable: Boolean, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
+        closePanel()
+        val owner = OverlayOwner().also { it.start() }
+        val view = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
+            setContent {
+                UltimateTheme {
+                    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(MutableInteractionSource(), null) { closePanel() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                        content { closePanel() }
+                    }
+                }
+            }
+        }
+        val flags = if (focusable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, flags).apply {
+            if (focusable) softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        }
+        if (runCatching { wm.addView(view, p) }.isSuccess) { panel = view; panelOwner = owner } else owner.stop()
+    }
+
+    private fun closePanel() {
+        panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel = null
+        panelOwner?.stop(); panelOwner = null
+        torch?.onChange = null
+    }
+
+    override fun appDrawer() {
+        val apps = drawerApps()
+        val colour = Color(colourInt)
+        openPanel(false) { close -> AppDrawerPanel(apps, colour, onOpen = { pkg -> close(); packageManager.getLaunchIntentForPackage(pkg)?.let { EdgeControls.open(this, it) } }) }
+    }
+
+    override fun quickTools(brightness: Boolean) {
+        val colour = Color(colourInt)
+        val t = torch
+        openPanel(false) { close ->
+            var st by androidx.compose.runtime.remember { mutableStateOf(readTools(brightness)) }
+            androidx.compose.runtime.DisposableEffect(Unit) { t?.onChange = { st = st.copy(torch = t?.on == true) }; onDispose { t?.onChange = null } }
+            QuickToolsPanel(st, colour,
+                onSlider = { v -> if (st.sliderIsBrightness) EdgeControls.setBrightness(this, v) else EdgeControls.setVolume(this, v) },
+                onSwitchSlider = { st = st.copy(sliderIsBrightness = !st.sliderIsBrightness) },
+                onAllowBrightness = { close(); EdgeControls.open(this, EdgeControls.writeSettingsIntent(this)) },
+                onGear = { close(); openSettings() },
+                onMedia = { EdgeControls.media(this, it) },
+                onTool = { tool ->
+                    when (tool) {
+                        QuickTool.Wifi -> { close(); EdgeControls.wifiPanel(this) }
+                        QuickTool.Bluetooth -> { close(); EdgeControls.bluetooth(this) }
+                        QuickTool.Torch -> if (t?.toggle() != true) pill("Flash is busy")
+                        QuickTool.Mute -> { EdgeControls.toggleMute(this); st = st.copy(muted = EdgeControls.muted(this)) }
+                        QuickTool.Rotation -> { EdgeControls.toggleRotation(this); st = st.copy(rotationLocked = EdgeControls.rotationLocked(this)) }
+                        QuickTool.Screenshot -> { close(); main.postDelayed({ run(SlotAction(EdgeAction.Screenshot)) }, 250) }
+                        QuickTool.Lock -> { close(); run(SlotAction(EdgeAction.LockScreen)) }
+                        QuickTool.Split -> { close(); run(SlotAction(EdgeAction.SplitScreen)) }
+                        QuickTool.Notifications -> { close(); run(SlotAction(EdgeAction.Notifications)) }
+                        QuickTool.Settings, QuickTool.Record -> { close(); run(SlotAction(EdgeAction.QuickSettings)) }
+                        QuickTool.Power -> { close(); run(SlotAction(EdgeAction.PowerMenu)) }
+                    }
+                })
+        }
+    }
+
+    private fun readTools(brightness: Boolean) = QuickToolsState(
+        brightness = EdgeControls.brightness(this), volume = EdgeControls.volume(this), sliderIsBrightness = brightness,
+        canWriteSettings = EdgeControls.canWriteSettings(this), torch = torch?.on == true, muted = EdgeControls.muted(this), rotationLocked = EdgeControls.rotationLocked(this),
+    )
+
+    override fun quickNote() {
+        val colour = Color(colourInt)
+        val recent = EdgeStore.notes(this)
+        openPanel(true) { close -> QuickNoteCard(recent, colour, onSave = { EdgeStore.addNote(this, it); close(); pill("Saved") }, onClose = close) }
+    }
+
+    override fun pill(text: String) {
+        pill?.let { runCatching { wm.removeViewImmediate(it) } }
+        val owner = OverlayOwner().also { it.start() }
+        val colour = Color(colourInt)
+        val v = ComposeView(this).apply {
+            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
+            setContent { UltimateTheme { EdgePill(text, colour) } }
+        }
+        val (sw, _) = screen()
+        val p = overlay(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
+            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            y = (lastPoint.y - 90 * density).roundToInt().coerceAtLeast((48 * density).roundToInt())
+            x = 0; if (sw <= 0) x = 0
+        }
+        if (runCatching { wm.addView(v, p) }.isFailure) { owner.stop(); return }
+        pill = v
+        main.postDelayed({ if (pill === v) { runCatching { wm.removeViewImmediate(v) }; pill = null }; owner.stop() }, 1_100)
+    }
+
+    private fun openSettings() {
+        packageManager.getLaunchIntentForPackage(packageName)?.let { EdgeControls.open(this, it.putExtra(EXTRA_OPEN, true)) }
+    }
+
+    private fun appLabel(pkg: String): String? = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() }.getOrNull()
+
+    /** The drawer's apps: the ones picked in settings, or the first 16 launchable apps by name. Icons load only when it opens. */
+    private fun drawerApps(): List<DrawerApp> {
+        val pkgs = settings.drawerApps.ifEmpty { EdgeApps.launchable(this).map { it.first }.take(16) }
+        val size = (48 * density).roundToInt()
+        return pkgs.mapNotNull { p ->
+            runCatching {
+                val info = packageManager.getApplicationInfo(p, 0)
+                DrawerApp(p, packageManager.getApplicationLabel(info).toString(), packageManager.getApplicationIcon(info).toBitmap(size, size).asImageBitmap())
+            }.getOrNull()
+        }
+    }
+
+    companion object {
+        /** How far in (dp) a swipe must go at normal sensitivity. */
+        const val THRESHOLD_DP = 36f
+        const val HOLD_SLOP_DP = 12f
+        const val RELEASE_MS = 200L
+        const val EXTRA_OPEN = "app.ultimate.edge.OPEN_SETTINGS"
+        internal val running = MutableStateFlow(false)
+        internal val handleWindows = MutableStateFlow(-1)
+        /** True while Android has the service switched on and connected. */
+        val isRunning: StateFlow<Boolean> get() = running
+        val windowCount: StateFlow<Int> get() = handleWindows
+    }
+}
+
+/** Launchable apps (package to label), for the drawer and the app chooser. */
+object EdgeApps {
+    fun launchable(c: Context): List<Pair<String, String>> = runCatching {
+        val i = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        c.packageManager.queryIntentActivities(i, 0).map { it.activityInfo.packageName to it.loadLabel(c.packageManager).toString() }
+            .filter { it.first != c.packageName }.distinctBy { it.first }.sortedBy { it.second.lowercase() }
+    }.getOrDefault(emptyList())
+}

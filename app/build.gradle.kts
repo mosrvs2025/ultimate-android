@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 174
-        versionName = "2.48.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 175
+        versionName = "2.49.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -60,6 +60,7 @@ android {
             buildConfigField("boolean", "HAS_RULES", "true")
             buildConfigField("boolean", "HAS_FOOTPRINT", "true")
             buildConfigField("boolean", "HAS_FOCUS", "true")
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "true")
         }
         // The full toolbox plus the traffic inspector. Needs the internet permission, so it is a separate app from the offline Ultimate.
         create("ultimateplus") {
@@ -94,8 +95,10 @@ android {
             buildConfigField("boolean", "HAS_RULES", "true")
             buildConfigField("boolean", "HAS_FOOTPRINT", "true")
             buildConfigField("boolean", "HAS_FOCUS", "true")
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "true")
         }
         create("studio") {
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "false")
             buildConfigField("boolean", "HAS_LOCAL_AI", "false")
             dimension = "edition"
             applicationId = "app.ultimate.studio"
@@ -125,6 +128,7 @@ android {
             buildConfigField("boolean", "HAS_FOCUS", "false")
         }
         create("traffic") {
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "false")
             buildConfigField("boolean", "HAS_LOCAL_AI", "false")
             dimension = "edition"
             applicationId = "app.ultimate.traffic"
@@ -154,6 +158,7 @@ android {
             buildConfigField("boolean", "HAS_FOCUS", "false")
         }
         create("squeeze") {
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "false")
             buildConfigField("boolean", "HAS_LOCAL_AI", "false")
             dimension = "edition"
             applicationId = "app.squeeze"
@@ -183,6 +188,7 @@ android {
             buildConfigField("boolean", "HAS_FOCUS", "false")
         }
         create("audio") {
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "false")
             buildConfigField("boolean", "HAS_LOCAL_AI", "false")
             dimension = "edition"
             applicationId = "app.ultimate.audio"
@@ -212,6 +218,7 @@ android {
             buildConfigField("boolean", "HAS_FOCUS", "false")
         }
         create("pluck") {
+            buildConfigField("boolean", "HAS_EDGE_GESTURES", "false")
             buildConfigField("boolean", "HAS_LOCAL_AI", "false")
             dimension = "edition"
             applicationId = "app.pluck"
