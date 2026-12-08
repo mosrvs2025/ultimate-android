@@ -28,7 +28,7 @@ enum class EdgeAction(val label: String, val group: ActionGroup, val needs: Need
     PowerMenu("Power menu", ActionGroup.SYSTEM),
     SplitScreen("Split screen", ActionGroup.SYSTEM, limit = "Only for apps that allow split screen."),
     VolumePanel("Volume panel", ActionGroup.SYSTEM),
-    Brightness("Brightness", ActionGroup.SYSTEM, Need.WRITE_SETTINGS, "Opens Quick tools on the brightness slider."),
+    Brightness("Brightness", ActionGroup.SYSTEM, Need.WRITE_SETTINGS, "Opens Quick tools on the brightness slider. Moving it turns adaptive brightness off."),
     MediaPlayPause("Play / pause", ActionGroup.MEDIA),
     MediaNext("Next track", ActionGroup.MEDIA),
     MediaPrevious("Previous track", ActionGroup.MEDIA),

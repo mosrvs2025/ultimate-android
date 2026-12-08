@@ -73,8 +73,13 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     private var torch: Torch? = null
     private var releaseAnim: ValueAnimator? = null
     private var screenOn = true
+    /** The screen's size, read when the handles are laid out (and again on every fold, unfold or rotation), not on every move. */
+    private var screenSize = 0 to 0
 
-    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.post { reload() } }
+    // One save from the settings page changes every key at once (and a slider saves on every drag step): fold all of those
+    // into a single reload instead of re-adding the windows once per key.
+    private val reloadNow = Runnable { reload() }
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> main.removeCallbacks(reloadNow); main.post(reloadNow) }
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
@@ -87,6 +92,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        tornDown = false
         settings = EdgeStore.load(this)
         EdgeStore.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
@@ -109,7 +115,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     override fun onUnbind(intent: Intent?): Boolean { tearDown(); return super.onUnbind(intent) }
     override fun onDestroy() { tearDown(); super.onDestroy() }
 
-    private var tornDown = false
+    /** True until Android connects the service, and again once it is torn down: no windows may be added then (BadToken). */
+    private var tornDown = true
     private fun tearDown() {
         if (tornDown) return
         tornDown = true
@@ -117,25 +124,41 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         runCatching { unregisterReceiver(screenReceiver) }
         torch?.stop(); torch = null
         cancelGesture(); closePanel(); removeStrips()
+        // The pill's own removal is one of the callbacks cleared below, so take it down here or its window would stay.
+        pill?.let { runCatching { wm.removeViewImmediate(it) } }; pill = null
         main.removeCallbacksAndMessages(null)
         running.value = false; handleWindows.value = -1
     }
 
-    private fun reload() { settings = EdgeStore.load(this); if (screenOn) addStrips() }
+    private fun reload() {
+        val old = settings
+        settings = EdgeStore.load(this)
+        val relayout = old.leftOn != settings.leftOn || old.rightOn != settings.rightOn || old.zonesOn != settings.zonesOn ||
+            old.split != settings.split || old.handleWidthDp != settings.handleWidthDp
+        // Only re-add the windows when where they go changed; a new colour or "Show handles" just redraws them.
+        if (relayout) { cancelGesture(); if (screenOn) addStrips() } else strips.forEach { it.invalidate() }
+    }
 
-    private fun screen(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() } else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
+    private fun screen(): Pair<Int, Int> = screenSize
+
+    private fun measureScreen(): Pair<Int, Int> = if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.bounds.let { it.width() to it.height() } else resources.displayMetrics.let { it.widthPixels to it.heightPixels }
 
     private fun overlay(w: Int, h: Int, flags: Int) = WindowManager.LayoutParams(w, h, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
         flags or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.START
-        if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        // Window position must equal raw touch position: reach into every cutout (the Fold6 inner camera sits on a long edge
+        // in landscape, where SHORT_EDGES would push the window in) and don't let Android inset the window for the bars.
+        if (Build.VERSION.SDK_INT >= 30) { layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS; fitInsetsTypes = 0 }
+        else if (Build.VERSION.SDK_INT >= 28) layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
     }
 
     // ---- handles ----
 
     private fun addStrips() {
         removeStrips()
-        val (sw, sh) = screen()
+        if (tornDown) return
+        screenSize = measureScreen()
+        val (sw, sh) = screenSize
         val w = (settings.handleWidthDp * density).roundToInt()
         val spans = EdgeLayout.spans(settings.zonesOn, settings.split)
         for (edge in Edge.entries) {
@@ -172,6 +195,13 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
         init { contentDescription = "${edge.label} edge gestures handle" }
 
+        // Ask One UI's gesture navigation not to take swipes that start on this handle as system Back (Android 10+; the system
+        // honours up to 200 dp per edge, which covers the default middle strip).
+        override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+            super.onLayout(changed, left, top, right, bottom)
+            if (Build.VERSION.SDK_INT >= 29) systemGestureExclusionRects = listOf(android.graphics.Rect(0, 0, width, height))
+        }
+
         override fun onDraw(canvas: Canvas) {
             if (!settings.showHandle) return
             hint.color = (colourInt and 0x00FFFFFF) or (0x55 shl 24)
@@ -205,6 +235,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
             val threshold = THRESHOLD_DP * density
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    removeCallbacks(arm) // a gesture that ended without UP/CANCEL must not arm this one early
                     closePanel()
                     start = now; rest = now; passed = false; held = false; lastDir = null
                 }
@@ -272,22 +303,34 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
     // ---- panels (only exist while open) ----
 
+    private val scrimTouch = MutableInteractionSource()
+
     private fun openPanel(focusable: Boolean, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
         closePanel()
         val owner = OverlayOwner().also { it.start() }
-        val view = ComposeView(this).apply {
+        val compose = ComposeView(this).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
             setContent {
                 UltimateTheme {
-                    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(MutableInteractionSource(), null) { closePanel() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(scrimTouch, null) { closePanel() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
                         content { closePanel() }
                     }
                 }
             }
         }
-        val flags = if (focusable) 0 else WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, flags).apply {
-            if (focusable) softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+        // Panels take focus while open so Back closes them (instead of going to the app underneath).
+        val view = object : android.widget.FrameLayout(this) {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) { if (event.action == android.view.KeyEvent.ACTION_UP) closePanel(); return true }
+                return super.dispatchKeyEvent(event)
+            }
+        }.apply {
+            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
+            addView(compose)
+        }
+        val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0).apply {
+            softInputMode = if (focusable) WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE
+                else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
         }
         if (runCatching { wm.addView(view, p) }.isSuccess) { panel = view; panelOwner = owner } else owner.stop()
     }
@@ -353,12 +396,10 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
             setContent { UltimateTheme { EdgePill(text, colour) } }
         }
-        val (sw, _) = screen()
         val p = overlay(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
             y = (lastPoint.y - 90 * density).roundToInt().coerceAtLeast((48 * density).roundToInt())
-            x = 0; if (sw <= 0) x = 0
         }
         if (runCatching { wm.addView(v, p) }.isFailure) { owner.stop(); return }
         pill = v

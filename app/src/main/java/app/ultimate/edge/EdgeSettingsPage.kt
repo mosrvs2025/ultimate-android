@@ -171,10 +171,11 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
 private fun LivePreview(s: EdgeSettings, colour: Color, modifier: Modifier) {
     val d = LocalDensity.current.density
     val label = s.actionFor(Slot(Edge.RIGHT, Zone.MIDDLE, Direction.DIAGONAL_UP, Variant.HOLD)).action.label
-    // Loops only while this page is on screen and animations are on; otherwise one still frame mid-swipe.
-    val t = if (motionOn()) rememberInfiniteTransition(label = "edge-demo").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "t").value else 0.35f
+    // Loops only while this page is on screen and animations are on; otherwise one still frame mid-swipe. The time is read
+    // inside the drawing, so each frame only redraws the little canvas instead of recomposing the preview.
+    val t = if (motionOn()) rememberInfiniteTransition(label = "edge-demo").animateFloat(0f, 1f, infiniteRepeatable(tween(2600, easing = LinearEasing)), label = "t") else null
     PhoneFrame(modifier) {
-        GooStage({ w, h -> demoFrame(t, w, h, d, label) }, colour, Modifier.fillMaxSize())
+        GooStage({ w, h -> demoFrame(t?.value ?: 0.35f, w, h, d, label) }, colour, Modifier.fillMaxSize())
     }
 }
 

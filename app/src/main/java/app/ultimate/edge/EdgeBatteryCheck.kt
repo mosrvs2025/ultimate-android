@@ -9,12 +9,12 @@ object EdgeBatteryCheck {
 
     /** [windowsNow] is how many handle windows the service has open (-1 when it isn't running). */
     fun facts(s: EdgeSettings, serviceOn: Boolean, windowsNow: Int): List<Fact> {
-        val edges = listOf(s.leftOn, s.rightOn).count { it }
-        val strips = if (s.zonesOn.isEmpty()) 0 else edges
+        // Top and bottom on with middle off is two strips per edge, so count what the service actually lays out.
+        val strips = if (windowsNow >= 0) windowsNow else EdgeLayout.windowCount(s)
         val span = ((s.split.sane().end - s.split.sane().start) * 100).toInt()
         return buildList {
             if (!serviceOn) add(Fact("Off: no windows, nothing running, zero battery.", true))
-            else add(Fact("At rest: ${if (windowsNow >= 0) windowsNow else strips} thin strip${if (strips == 1) "" else "s"}, ${s.handleWidthDp} dp wide, covering $span% of the edge. Touches beside them go straight to your app."))
+            else add(Fact("At rest: $strips thin strip${if (strips == 1) "" else "s"}, ${s.handleWidthDp} dp wide, covering $span% of the edge. Touches beside them go straight to your app."))
             add(Fact("Draws only while your finger is down: the goo window is added on the first move and removed ~0.2 s after you let go."))
             add(Fact("No polling, no timers left running, no wakelocks, no location, no sensors, no network."))
             add(Fact("Listens to no screen events (other accessibility apps often process every scroll and tap)."))

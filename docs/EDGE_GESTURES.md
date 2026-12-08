@@ -34,7 +34,7 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | --- | --- |
 | Back, Home, Recent apps, Notifications, Quick settings, Power menu | Global accessibility actions. Work on One UI. |
 | Screenshot | Android 9+. The goo is removed before the capture so it isn't in the picture. |
-| Lock / screen off | Android 9+. After this kind of lock, One UI may ask for the PIN instead of fingerprint once. |
+| Lock / screen off | Android 9+. Fingerprint unlock is expected to keep working; Smart Lock may ask for the PIN once (not yet checked on One UI). |
 | Split screen | Only for apps that support multi-window; otherwise a "This app can't split" pill. |
 | Previous app | Recents twice, 180 ms apart. Approximate: One UI usually switches to the last app, but timing can vary. |
 | Flashlight | `CameraManager.setTorchMode`. **No camera permission.** Unavailable while the camera app owns the flash. |
@@ -42,7 +42,7 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | Scroll to top | Scrolls the first scrollable view back up to 12 pages. Apps that draw their own lists (games, some web views) ignore it. |
 | Play / pause, Next, Previous | Media key events through `AudioManager`. Go to whichever app holds the media session. |
 | Volume panel | Shows the system volume panel. |
-| Brightness | Opens Quick tools on the brightness slider. Needs **Modify system settings** (already declared by the app; asked once). |
+| Brightness | Opens Quick tools on the brightness slider. Needs **Modify system settings** (already declared by the app; asked once). Moving the slider switches adaptive brightness off (Android only accepts a manual level). |
 | Floating app drawer | 16 apps you pick (default: first 16 A–Z). Icons load only when it opens. |
 | Quick tools | Brightness/volume slider, media row, 12 round buttons. **Wi-Fi** opens the Wi-Fi panel and **Bluetooth** opens Bluetooth settings: Android 10+/13+ don't let apps switch them. **Mute** switches ring ↔ vibrate (opens sound settings when Do Not Disturb rules forbid it). **Rotation** needs Modify system settings. **Record** opens Quick settings so the recorder tile is one tap away: there is no public API to start One UI's screen recorder. |
 | Open an app | Any launchable app. |
@@ -64,6 +64,9 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
   Settings changes arrive via `OnSharedPreferenceChangeListener`, torch state via `TorchCallback`.
 - **Screen off:** a dynamically registered receiver cancels any gesture, closes panels and removes the strips; they come back
   on unlock (`USER_PRESENT`, or `SCREEN_ON` with no keyguard). Fold/unfold and rotation re-lay the strips.
+- **Settings changes are coalesced.** One save fires a change per key; the service folds them into one reload and only
+  re-adds the strips when their layout (edges, zones, split, width) changed.
+- **Screen size is read when the strips are laid out**, not on every touch move.
 - **Panels exist only while open.**
 - The settings page shows a live **battery self-check** (`EdgeBatteryCheck`) built from the actual settings and the number of
   windows the service reports.
@@ -80,3 +83,7 @@ and Scroll to top can act on the focused/scrollable node when you trigger them.
   edge's middle zone or the rail.
 - Not yet verified on a real Fold6: tested with JVM unit tests (classifier, geometry, settings, layout, battery facts) and
   Roborazzi screenshots. Hardware check: turn it on, try every default slot, then compare Settings › Battery after a day.
+- With One UI gesture navigation, the system Back swipe also lives on both edges. The handles ask Android to exclude their area
+  from system gestures (`systemGestureExclusionRects`, honoured up to 200 dp per edge), so the default middle strip should win;
+  check on the Fold6 and narrow the zones if the system still takes some swipes.
+- Panels take focus while open, so Back closes them. The Quick tools gear opens Ultimate (go to Settings › Edge gestures).

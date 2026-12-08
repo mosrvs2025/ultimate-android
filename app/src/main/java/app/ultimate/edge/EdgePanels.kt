@@ -183,7 +183,7 @@ fun QuickToolsPanel(
     onMedia: (Int) -> Unit = {}, onTool: (QuickTool) -> Unit = {},
 ) {
     PanelShell(colour, "Quick tools", modifier, trailing = {
-        Icon(Icons.Rounded.Settings, "Edge gestures settings", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onGear).padding(6.dp))
+        Icon(Icons.Rounded.Settings, "Open Ultimate", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onGear).padding(6.dp))
     }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val bright = state.sliderIsBrightness
