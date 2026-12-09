@@ -38,7 +38,7 @@ import java.time.LocalDate
  */
 @Composable
 internal fun WorkoutCard(store: WorkoutStore, sets: List<WorkoutSet>, onChanged: (List<WorkoutSet>) -> Unit, onCamera: (() -> Unit)?) {
-    val today = remember { LocalDate.now().toEpochDay() }
+    val today = app.ultimate.core.rememberToday()
     var adding by remember { mutableStateOf(false) }
     if (adding) LogSetDialog({ adding = false }) { s -> onChanged(store.add(s)); adding = false }
     val week = WorkoutLog.totals(sets, today - 6, today); val now = WorkoutLog.totals(sets, today, today)

@@ -15,11 +15,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.core.motionOn
 import app.ultimate.core.rememberHudFrameClock
-import kotlinx.coroutines.delay
+import app.ultimate.core.rememberWallClock
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,14 +55,19 @@ internal object ClockText {
         SimpleDateFormat(pattern, locale).apply { timeZone = tz }.format(Date(nowMs))
 }
 
+/** The Pulse clock's time on a redraw: the system clock, never earlier than the minute [now] that the big digits show. */
+internal object PulseTime {
+    fun live(now: Long, wall: Long = System.currentTimeMillis()): Long = maxOf(wall, now)
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
     val system24 = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
-    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000 - now % 60_000 + 50) } }
+    // The real time, re-read at each minute, on date/time/zone changes and whenever home comes back (never counted from when home opened).
+    val now by rememberWallClock()
     val time = ClockText.time(now, settings.clock, system24)
     val family = look.face
     when (settings.clockLayout) {
@@ -94,9 +96,10 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings) 
         }
         ClockLayout.Pulse -> {
             val motion = motionOn()
-            val startMs = remember { now }
-            val elapsedMs by rememberHudFrameClock(active = true, motion = motion)
-            val liveMs = if (motion) startMs + elapsedMs else now
+            // The frame clock only says when to redraw: it stops while the screen is off or home is behind another app, so the time
+            // itself always comes from the system clock (counting from when home opened left the date and seconds days behind).
+            val frameMs by rememberHudFrameClock(active = true, motion = motion)
+            val liveMs = if (motion) frameMs.let { PulseTime.live(now) } else now
             val seconds = ((liveMs % 60_000L) / 1000f).coerceIn(0f, 59.999f)
             val sweep = ((seconds / 60f) * 360f).coerceAtLeast(18f)
             val secText = "%02d".format(Locale.US, seconds.toInt())

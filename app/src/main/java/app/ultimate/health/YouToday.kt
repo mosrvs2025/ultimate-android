@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.rememberToday
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,17 +46,17 @@ import java.time.LocalDate
 @Composable
 fun YouToday(app: UltimateApp) {
     val c = LocalContext.current
-    val today = remember { LocalDate.now().toEpochDay() }
+    val today = rememberToday()
     var days by remember { mutableStateOf<List<HealthDay>>(emptyList()) }
     var phone by remember { mutableStateOf<List<PhoneDay>>(emptyList()) }
     var healthOk by remember { mutableStateOf<Boolean?>(null) }
     var allowed by remember { mutableStateOf<Set<String>?>(emptySet()) }
-    var mood by remember { mutableStateOf(MoodLog.get(c, today)) }
+    var mood by remember(today) { mutableStateOf(MoodLog.get(c, today)) }
     val live by LiveHeart.bpm.collectAsStateWithLifecycle()
-    val notes = remember { runCatching { app.notificationLog.today() }.getOrNull() }
+    val notes = remember(today) { runCatching { app.notificationLog.today() }.getOrNull() }
     // Money and health alerts read out of the last week's notifications.
     var facts by remember { mutableStateOf<List<NotificationFacts.Fact>>(emptyList()) }
-    LaunchedEffect(Unit) {
+    LaunchedEffect(today) {
         withContext(Dispatchers.IO) {
             val avail = HealthReader.available(c)
             val granted = if (avail) runCatching { HealthReader.readable(c) }.getOrDefault(emptySet()) else emptySet()
@@ -177,8 +178,8 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, labe
 @Composable
 fun BodyPulse(app: UltimateApp) {
     val c = LocalContext.current
-    val today = remember { LocalDate.now().toEpochDay() }
-    var mood by remember { mutableStateOf(MoodLog.get(c, today)) }
+    val today = rememberToday()
+    var mood by remember(today) { mutableStateOf(MoodLog.get(c, today)) }
     val live by LiveHeart.bpm.collectAsStateWithLifecycle()
     val beat = live?.takeIf { System.currentTimeMillis() - it.second < 60_000 }
     val you = app.tools.firstOrNull { it.id == "timeline" }

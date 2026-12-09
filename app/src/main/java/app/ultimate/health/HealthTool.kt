@@ -118,7 +118,7 @@ class HealthTool(private val context: android.content.Context) : Tool {
             phone = withContext(Dispatchers.IO) { phoneDays(c) }
             loading = false
         }
-        val today = LocalDate.now().toEpochDay()
+        val today = app.ultimate.core.rememberToday()
         val byDay = days.associateBy { it.day }
         val workoutStore = remember { WorkoutStore(c) }
         var sets by remember { mutableStateOf(workoutStore.all()) }
@@ -263,7 +263,7 @@ private fun FoodCard() {
     var entries by remember { mutableStateOf(store.entries()) }
     var water by remember { mutableStateOf(store.water()) }
     var adding by remember { mutableStateOf(false) }
-    val today = remember { LocalDate.now().toEpochDay() }
+    val today = app.ultimate.core.rememberToday()
     val now = FoodJournal.day(entries, water, today)
     val week = FoodJournal.week(entries, water, today)
     if (adding) AddFoodDialog({ adding = false }) { meal, text, kcal -> entries = store.add(FoodEntry(java.util.UUID.randomUUID().toString(), today, System.currentTimeMillis(), meal, text, kcal)); adding = false }

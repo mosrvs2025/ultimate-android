@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.49.1
+- Fixed: the Pulse clock on the home screen could show yesterday's date (and the wrong seconds) after the phone had been asleep. It counted from when the home screen was first drawn, and that count stops while the screen is off; it now always reads the phone's clock, and catches up straight away on waking, at midnight, and when the time or time zone changes.
+- The same fix for screens that stay open: You › Today, Health (food, water and workouts) and Footprint's day names move on to the new day at midnight instead of keeping the day they were opened.
+
 ## 2.49.0
 - Edge gestures (Ultimate and Ultimate+): a battery-light replacement for Samsung One Hand Operation+. Thin handles on the left and right edges turn a swipe, or a swipe and hold, into an action: straight in, diagonal up or diagonal down, in the top, middle or bottom of each edge. A see-through blue goo stretches from the edge to your thumb with an arrow pointing where you're going, and collapses into a solid circle when a hold is armed.
 - Out of the box: right edge straight takes a screenshot (hold: Recents), right edge from the middle towards the top-left toggles the flashlight (hold: a floating 4x4 app drawer), right edge diagonal down opens notifications (hold: Quick tools). Left edge straight is Back (hold: previous app), diagonal up pastes (hold: Quick note), diagonal down is Reach down (hold: play/pause). Every slot can run any of 24 actions or open any app.
