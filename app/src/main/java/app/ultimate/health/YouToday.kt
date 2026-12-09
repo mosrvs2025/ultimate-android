@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.rememberToday
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -45,7 +46,7 @@ import java.time.LocalDate
 @Composable
 fun YouToday(app: UltimateApp) {
     val c = LocalContext.current
-    val today = app.ultimate.core.rememberToday()
+    val today = rememberToday()
     var days by remember { mutableStateOf<List<HealthDay>>(emptyList()) }
     var phone by remember { mutableStateOf<List<PhoneDay>>(emptyList()) }
     var healthOk by remember { mutableStateOf<Boolean?>(null) }
@@ -177,7 +178,7 @@ private fun androidx.compose.foundation.layout.RowScope.Stat(value: String, labe
 @Composable
 fun BodyPulse(app: UltimateApp) {
     val c = LocalContext.current
-    val today = app.ultimate.core.rememberToday()
+    val today = rememberToday()
     var mood by remember(today) { mutableStateOf(MoodLog.get(c, today)) }
     val live by LiveHeart.bpm.collectAsStateWithLifecycle()
     val beat = live?.takeIf { System.currentTimeMillis() - it.second < 60_000 }
