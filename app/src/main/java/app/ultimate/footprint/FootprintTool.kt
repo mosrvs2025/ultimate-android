@@ -298,7 +298,8 @@ private fun HeatMap(heat: Array<LongArray>) {
     val label = MaterialTheme.colorScheme.onSurfaceVariant
     val reveal = remember(heat) { Animatable(0f) }
     LaunchedEffect(heat) { reveal.animateTo(1f, tween(800, easing = LinearEasing)) }
-    val names = remember { val c = Calendar.getInstance(); List(heat.size) { ago -> (c.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -ago) }.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.getDefault()).orEmpty() } }
+    val today = app.ultimate.core.rememberToday()
+    val names = remember(today) { val c = Calendar.getInstance(); List(heat.size) { ago -> (c.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -ago) }.getDisplayName(Calendar.DAY_OF_WEEK, Calendar.SHORT, Locale.getDefault()).orEmpty() } }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val hapt = androidx.compose.ui.platform.LocalHapticFeedback.current
     val ring = MaterialTheme.colorScheme.tertiary
