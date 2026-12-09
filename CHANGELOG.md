@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.50.0
+- Three new ways to use your home screen. Sketch: draw a letter anywhere and the apps that start with it bloom out; draw another to narrow it down (S then P for Spotify). It is read on the phone with no model, only letters that lead to one of your apps are considered, and the next likeliest letters sit beside it so a misread is one tap to fix. A straight swipe up still searches.
+- Bubbles: every app as a bubble on a honeycomb, your favourites in the middle. Drag anywhere to roam; bubbles grow as they reach the centre and shrink towards the edge, with the name of the one in the middle underneath. Shelves: apps sorted onto shelves for you (Talk, Watch & listen, Photos, Get around, Money, Work, Games, Shop, Tools, plus Favourites and New), from the category an app gives Android or the words in its name. Anything it can't place goes on Everything else.
+- Pinch the home screen with two fingers to see every home style side by side, each drawn live with your own apps, colours and clock; tap one to wear it, with Undo. It can also be put on a double tap, hold or swipe (Gestures: Change home style). Three new looks use the new styles: Sketchbook, Bubbles and Shelves.
+
 ## 2.49.1
 - Fixed: the Pulse clock on the home screen could show yesterday's date (and the wrong seconds) after the phone had been asleep. It counted from when the home screen was first drawn, and that count stops while the screen is off; it now always reads the phone's clock, and catches up straight away on waking, at midnight, and when the time or time zone changes.
 - The same fix for screens that stay open: You › Today, Health (food, water and workouts) and Footprint's day names move on to the new day at midnight instead of keeping the day they were opened.

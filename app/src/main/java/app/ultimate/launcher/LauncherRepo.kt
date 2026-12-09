@@ -138,7 +138,7 @@ class LauncherRepo(context: Context) {
     suspend fun load() = withContext(Dispatchers.IO) {
         val pm = app.packageManager
         val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-            .map { HomeApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), runCatching { pm.getPackageInfo(it.activityInfo.packageName, 0).firstInstallTime }.getOrDefault(0L)) }
+            .map { HomeApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), runCatching { pm.getPackageInfo(it.activityInfo.packageName, 0).firstInstallTime }.getOrDefault(0L), it.activityInfo.applicationInfo?.category ?: -1) }
             .distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
         _apps.value = list
         withContext(Dispatchers.Main) { watchWallpaper() }

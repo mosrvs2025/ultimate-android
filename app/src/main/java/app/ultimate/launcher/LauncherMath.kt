@@ -5,7 +5,7 @@ import kotlin.math.exp
 import kotlin.math.roundToInt
 
 /** An app on the home screen: what to call it and how to open it. */
-data class HomeApp(val pkg: String, val label: String, val installedAt: Long = 0L) {
+data class HomeApp(val pkg: String, val label: String, val installedAt: Long = 0L, /** Android's ApplicationInfo.category, or -1 when the app gives none. */ val category: Int = -1) {
     val letter: Char get() = LauncherMath.letterOf(label)
 }
 

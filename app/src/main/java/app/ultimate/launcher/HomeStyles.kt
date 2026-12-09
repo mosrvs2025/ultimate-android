@@ -126,6 +126,9 @@ internal fun HomeStyleBlock(style: HomeStyle, repo: LauncherRepo, apps: List<Hom
         HomeStyle.Dial -> DialStyle(repo, sorted, settings, modifier)
         HomeStyle.Tiles -> TilesStyle(repo, dock, settings, onSearch, modifier)
         HomeStyle.Prompt -> PromptStyle(repo, apps, dock, modifier)
+        HomeStyle.Sketch -> SketchStyle(repo, apps, dock, settings, onSearch, modifier)
+        HomeStyle.Bubbles -> BubblesStyle(repo, sorted, dock, settings, modifier)
+        HomeStyle.Shelves -> ShelvesStyle(repo, apps, dock, settings, modifier)
     }
 }
 

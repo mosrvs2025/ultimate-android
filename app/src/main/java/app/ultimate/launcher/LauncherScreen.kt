@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -148,8 +149,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
 
     var searching by remember { mutableStateOf(false) }
     var sticky by remember { mutableStateOf<Char?>(null) }
+    // Pinch the home screen: every home style side by side, live; and, after picking one, which it was with Undo.
+    var styles by remember { mutableStateOf(false) }
+    var undoStyle by remember { mutableStateOf<Pair<HomeStyle, HomeStyle>?>(null) }
     // Pressing Home while already home closes whatever is open, like every launcher.
-    LaunchedEffect(homePresses) { searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null }
+    LaunchedEffect(homePresses) { searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null; styles = false }
     // Leaving settings with choices still waiting asks what to do with them instead of losing them.
     fun leave(open: Boolean, page: SettingsPage?) {
         if (!open && LookStudio.pending(draft, ownSettings)) { confirmClose = true; return }
@@ -158,6 +162,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // One Back handler for all of settings: a page goes back to the list, and the list closes settings.
     BackHandler(enabled = settingsOpen && !peeking) { val next = SettingsBack.next(SettingsBack.State(settingsOpen, settingsPage)); leave(next.open, next.page) }
     BackHandler(enabled = peeking) { peeking = false }
+    BackHandler(enabled = styles) { styles = false }
     BackHandler(enabled = !settingsOpen && (searching || sticky != null)) { searching = false; sticky = null }
     fun openSettings(page: SettingsPage? = null) { editing = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
@@ -170,6 +175,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         GestureAction.Ultimate -> onOpenUltimate()
         GestureAction.SystemSettings -> repo.openSystemSettings()
         GestureAction.EditPanel -> { sticky = null; editing = true }
+        GestureAction.Styles -> { sticky = null; searching = false; styles = true }
     } }
     val performNow by androidx.compose.runtime.rememberUpdatedState<(GestureAction) -> Unit>(::perform)
 
@@ -235,6 +241,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             // Subtle architectural top/bottom HUD hairlines.
             val hairline = 1.dp.toPx()
             drawLine(look.grid.copy(alpha = 0.55f), Offset(28.dp.toPx(), size.height * 0.96f), Offset(size.width - 28.dp.toPx(), size.height * 0.96f), hairline)
+        }
+        // Two fingers pinched together anywhere on home show every style (watched before the styles' own drags, which still get one finger).
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                var zoom = 1f
+                do {
+                    val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                    if (event.changes.count { it.pressed } >= 2) {
+                        zoom *= event.calculateZoom()
+                        if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; performNow(GestureAction.Styles); break }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
         }
         // Swipe up for search: a real swipe (not the first few pixels of a scroll), and not while a letter's list is open, where
         // swiping up is how that list is scrolled.
@@ -348,6 +368,22 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (settingsOpen && !peeking) LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
             draft = draft, onDraft = { draft = it }, onPeek = { peeking = true })
         if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
+        if (styles && !settingsOpen) StylePicker(repo, apps, favs, settings, cardData,
+            onPick = { s -> val before = ownSettings.homeStyle; lightTick(); repo.update { it.copy(homeStyle = s) }; styles = false; undoStyle = if (s != before) before to s else null },
+            onClose = { styles = false })
+        undoStyle?.let { (before, now) ->
+            LaunchedEffect(undoStyle) { delay(5_000); undoStyle = null }
+            StyleToast(now.label, onUndo = { repo.update { it.copy(homeStyle = before) }; undoStyle = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp))
+        }
+        // Once, after this update: how to find the new styles.
+        val hints = remember { view.context.getSharedPreferences("launcher_hints", android.content.Context.MODE_PRIVATE) }
+        var pinchHint by remember { mutableStateOf(autoLoad && !hints.getBoolean("pinch_styles", false)) }
+        if (pinchHint && !styles && !settingsOpen && !searching && undoStyle == null) {
+            LaunchedEffect(Unit) { hints.edit().putBoolean("pinch_styles", true).apply(); delay(9_000); pinchHint = false }
+            Text("New: pinch the home screen to try styles", color = Color.White, fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp).clip(RoundedCornerShape(50)).background(Color(0xF20A0E14))
+                    .clickable { pinchHint = false; styles = true }.padding(horizontal = 18.dp, vertical = 10.dp))
+        }
         if (confirmClose) PendingCloseDialog(
             onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
             onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
