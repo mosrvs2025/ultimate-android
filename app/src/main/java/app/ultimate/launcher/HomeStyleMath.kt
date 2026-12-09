@@ -20,6 +20,9 @@ enum class HomeStyle(val label: String, val blurb: String) {
     Dial("Dial", "A ring of apps round the corner your thumb rests in: spin it"),
     Tiles("Metro", "Big coloured tiles for your favourites, wide and small, with All apps at the end"),
     Prompt("Prompt", "A command line: type a few letters and press Enter"),
+    Sketch("Sketch", "Draw a letter anywhere and the apps that start with it bloom out; draw another to narrow it down"),
+    Bubbles("Bubbles", "Every app as a bubble: drag them around, the ones in the middle grow"),
+    Shelves("Shelves", "Apps sorted onto shelves for you: talk, watch & listen, photos, money, work, games"),
 }
 
 /** The sums behind the home styles, apart from drawing, so they are tested without a phone. */

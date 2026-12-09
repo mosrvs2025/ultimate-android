@@ -71,7 +71,7 @@ enum class AppSort(val label: String) { AZ("A to Z"), ZA("Z to A"), Newest("Newe
 /** What a gesture on an empty part of the home screen can do. */
 enum class GestureAction(val label: String) {
     None("Nothing"), Search("Search apps"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
-    Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"),
+    Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"), Styles("Change home style"),
 }
 
 enum class ClockStyle(val label: String) { System("Phone's setting"), H24("24-hour"), H12("12-hour") }
@@ -185,7 +185,7 @@ object SettingsCodec {
  * (what used to be "About and settings") and are in every edition.
  */
 enum class SettingsPage(val title: String, val subtitle: String, val words: String, val launcherOnly: Boolean = true) {
-    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
+    Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt sketch draw letter bubbles shelves categories pinch grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
     Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),

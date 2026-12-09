@@ -274,3 +274,29 @@ reduced-motion variants (`PulseShotsTest`). Not yet tried on a phone.
 the Y plane, padded rows repacked). Share a look, Scan with the camera accepts only text that `LookCode.apply` reads, and puts it in the draft so it
 shows in the preview before Apply. The camera permission is asked only when you open the scanner; frames are never stored. Tested by `QrLumaTest`
 on generated frames.
+
+## New ways in: Sketch, Bubbles, Shelves and pinch for styles (2.50.0)
+
+Code: `launcher/SketchLetters.kt` (letter reading), `launcher/NewStylesMath.kt` (`BubbleMath`, `ShelfMath`, `PinchMath`),
+`launcher/NewHomeStyles.kt` (the three styles, `StylePicker`, `StyleToast`), wiring in `HomeStyles.kt` and `LauncherScreen.kt`.
+
+- **Sketch.** A drawn stroke is resampled to 48 evenly spaced points, scaled by its longer side (so an I stays a line and an O stays
+  round), centred, and compared with hand-made single-stroke shapes for A to Z by mean point distance (the "$1" method without its
+  rotation step, so N and Z, or V and A, stay apart). Only letters that would still match one of your apps are considered
+  (`nextLetters`). A second letter narrows the prefix if it leads somewhere, otherwise it starts again. The next two guesses are shown as
+  buttons to swap in. A long straight stroke upwards is the usual swipe up for search. Apps match when the name, or a later word in it,
+  starts with the letters ("I" finds Samsung Internet), names starting with them first.
+- **Bubbles.** Apps sit on a hexagonal spiral (centre, then rings of 6, 12, 18...), favourites first. Panning moves the whole comb, kept
+  within the outer ring and with fling. A bubble's size depends on its distance from the middle: full inside 55% of the half-width,
+  easing to 30% at the edge, gone just past it, and pulled in a little so the edge closes up. The app nearest the middle is named.
+- **Shelves.** Each app goes on one shelf: Android's `ApplicationInfo.category` first (game, audio/video/news, image, social, maps,
+  productivity), else key words in its name, then in its package. Shelves are shown biggest first after Favourites and New (installed in
+  the last 14 days), with "Everything else" last. A shelf over 12 apps ends in a "+N" bubble that opens it in full.
+- **Pinch.** Two fingers drawn together to 72% of their spread anywhere on home open `StylePicker`: every style rendered live with
+  `HomePreview` and your own look. Tapping one changes only the home style, with a 5 s Undo. Also available as the gesture action
+  "Change home style". A one-time hint tells you about it after the update.
+
+Checked: `NewWaysTest` (every letter read back from shaky synthetic strokes, top-3 always and top-1 at least 90%; N/Z, L, V, I kept apart;
+squashed handwriting; prefix and next-letter matching; spiral rings, scale curve, pan limit, nearest bubble; shelves and their order),
+and `NewWaysShotsTest` renderings with made-up apps, including drawing an S and pinching the home screen. Not yet tried on a phone:
+how well real handwriting is read, and how Bubbles' pan and fling feel.

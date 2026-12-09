@@ -190,7 +190,17 @@ object Looks {
         it.parts(Accent.Phosphor, Backdrop.Terminal, Face.Mono, ClockLayout.Terminal, FavLayout.Numbered, RailStyle.Hidden, IconShape.AsIs, HomeStyle.Prompt).copy(drawerShowIcons = false, favouritesShown = 6)
     }
 
-    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt)
+    val sketch = LookPreset("sketch", "Sketchbook", "Ink on paper: draw a letter anywhere and the apps that start with it bloom out") {
+        it.parts(Accent.Ink, Backdrop.Paper, Face.Serif, ClockLayout.Editorial, FavLayout.List, RailStyle.Hidden, IconShape.Circle, HomeStyle.Sketch).copy(drawerShowIcons = true, favouritesShown = 5)
+    }
+    val bubbles = LookPreset("bubbles", "Bubbles", "Every app as a bubble on black; drag them around and the ones in the middle grow") {
+        it.parts(Accent.Ice, Backdrop.Black, Face.Clean, ClockLayout.Digital, FavLayout.Grid, RailStyle.Hidden, IconShape.Circle, HomeStyle.Bubbles).copy(drawerShowIcons = true, favouritesShown = 7)
+    }
+    val shelves = LookPreset("shelves", "Shelves", "Apps sorted onto shelves for you, nothing to organise: talk, watch, photos, money, work") {
+        it.parts(Accent.Meadow, Backdrop.Graphite, Face.Clean, ClockLayout.Day, FavLayout.List, RailStyle.Hidden, IconShape.Squircle, HomeStyle.Shelves).copy(drawerShowIcons = true, favouritesShown = 8)
+    }
+
+    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt, sketch, bubbles, shelves)
 
     private fun LauncherSettings.sameLook(o: LauncherSettings) =
         accent == o.accent && backdrop == o.backdrop && face == o.face && clockLayout == o.clockLayout && favLayout == o.favLayout && rail == o.rail && iconShape == o.iconShape && homeStyle == o.homeStyle

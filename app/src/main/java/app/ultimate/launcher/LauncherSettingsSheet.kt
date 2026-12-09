@@ -843,6 +843,21 @@ private fun MiniStyle(s: LauncherSettings) {
             listOf("[1] Mail", "[2] Phone").forEach { Text(it, color = t.fg, fontSize = 8.sp, fontFamily = t.face) }
             Text("> ma_", color = a, fontSize = 9.sp, fontFamily = t.face, modifier = Modifier.padding(top = 6.dp))
         }
+        HomeStyle.Sketch -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("S", color = a, fontSize = 30.sp, fontWeight = FontWeight.Light, fontFamily = t.face)
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) { repeat(3) { Box(Modifier.size(14.dp).clip(CircleShape).background(b.copy(alpha = 0.6f))) } }
+        }
+        HomeStyle.Bubbles -> androidx.compose.foundation.Canvas(Modifier.width(72.dp).height(72.dp)) {
+            val c = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
+            BubbleMath.spiral(19).forEachIndexed { i, cell ->
+                val (x, y) = BubbleMath.position(cell, 15.dp.toPx())
+                val r = 6.dp.toPx() * BubbleMath.scale(kotlin.math.hypot(x, y), 36.dp.toPx())
+                if (r > 0f) drawCircle((if (i % 2 == 0) a else b).copy(alpha = 0.7f), r, androidx.compose.ui.geometry.Offset(c.x + x, c.y + y))
+            }
+        }
+        HomeStyle.Shelves -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(3) { r -> Column { Box(Modifier.width(26.dp).height(3.dp).background(a.copy(alpha = 0.8f))); Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(4 - r % 2) { Box(Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)).background(b.copy(alpha = 0.55f))) } } } }
+        }
     }
 }
 
