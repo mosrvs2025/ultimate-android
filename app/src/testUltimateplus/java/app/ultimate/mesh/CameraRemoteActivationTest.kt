@@ -1,5 +1,6 @@
 package app.ultimate.mesh
 
+import app.ultimate.mesh.home.ViewerGate
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
 import app.ultimate.mesh.home.CameraState
@@ -37,7 +38,7 @@ class CameraRemoteActivationTest {
         for (cmd in commands) runCatching { host.handle(peer("192.168.1.9"), cmd, signed(cmd)) }
         for (cmd in listOf(Cmd.CAM_FRAME, Cmd.RTC_OFFER, Cmd.RTC_ANSWER, Cmd.RTC_BYE)) {
             val e = runCatching { host.handle(peer("192.168.1.9"), cmd, signed(cmd)) }.exceptionOrNull()
-            assertTrue("$cmd must be refused while stopped: $e", e is IllegalStateException && "not on" in e.message!!)
+            assertTrue("$cmd must be refused while stopped: $e", e is IllegalStateException && ViewerGate.isOff(e.message))
         }
         assertEquals(CameraState.Stopped, node.controller.state)
         assertNull("no service was started by any command", shadowOf(app).nextStartedService)
