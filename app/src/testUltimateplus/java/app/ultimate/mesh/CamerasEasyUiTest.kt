@@ -28,7 +28,7 @@ class CamerasEasyUiTest {
 
     @Test fun twoBigChoices() {
         var camera = 0; var watch = 0
-        compose.setContent { UltimateTheme { MaterialTheme { CameraChoice(camOn = false, cameras = 2, onCamera = { camera++ }, onWatch = { watch++ }) } } }
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraChoice(camOn = false, cameras = 2, onCamera = { camera++ }, onWatch = { watch++ }) } } }
         compose.onNodeWithText("2 cameras on").assertExists()
         compose.onNodeWithText("Use this phone as a camera").performClick()
         compose.onNodeWithText("Watch my cameras").performClick()
@@ -36,7 +36,7 @@ class CamerasEasyUiTest {
     }
 
     @Test fun unpairedPhoneSaysWhatToDoAndOffersOnlyTheScan() {
-        compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = false, busy = null, a = actions) } } }
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = false, busy = null, a = actions) } } }
         compose.onNodeWithText("Camera off").assertExists()
         compose.onNodeWithText("Pair it with the phone you'll watch from").assertExists()
         compose.onNodeWithText("Scan its code and start").assertExists()
@@ -44,7 +44,7 @@ class CamerasEasyUiTest {
     }
 
     @Test fun pairedPhoneStartsWithOneTap() {
-        compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = true, busy = null, a = actions) } } }
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = true, busy = null, a = actions) } } }
         compose.onNodeWithText("Ready to film").assertExists()
         compose.onNodeWithText("Start camera").performClick()
         assertEquals(1, started)
@@ -53,7 +53,7 @@ class CamerasEasyUiTest {
 
     @Test fun problemsAndFailuresAreShownInWords() {
         val st = CameraStatus(state = CameraState.Error("the camera was disconnected", ErrorKind.CAPTURE))
-        compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(st, emptyList(), listOf(ArmProblem.CAMERA_PERMISSION), paired = true, busy = "Joining your mesh…", a = actions) } } }
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(st, emptyList(), listOf(ArmProblem.CAMERA_PERMISSION), paired = true, busy = "Joining your mesh…", a = actions) } } }
         compose.onNodeWithText("Camera stopped").assertExists()
         compose.onNodeWithText("It stopped: the camera was disconnected").assertExists()
         compose.onNodeWithText(ArmProblem.CAMERA_PERMISSION.message).assertExists()
