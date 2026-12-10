@@ -38,6 +38,18 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Cameras: its own icon in the watch's app list, so seeing your cameras is one tap. -->
+        <activity
+            android:name=".CamsActivity"
+            android:exported="true"
+            android:label="Cameras"
+            android:icon="@mipmap/ic_launcher"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- The watch as a trackpad for the phone; opened from the main screen. -->
         <activity android:name=".PadActivity" android:exported="false" android:theme="@style/Pad" android:taskAffinity="" />
         <!-- Receives updates the phone sends (only Ultimate+ on the phone, same package and key, can). -->

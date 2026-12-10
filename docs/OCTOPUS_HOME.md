@@ -28,11 +28,17 @@ The Mesh screen opens on two big buttons; everything from Phase 1 is still there
 * The QR carries the pairing code, so it is shown only on request on your own screen and never sent anywhere.
 * **Tailscale is optional.** On one Wi-Fi nothing else is needed. Away from home, the phones need some way to reach each other; Ultimate
   has no server of its own (by design: no mandatory cloud), so the card suggests a private network you own (Tailscale or WireGuard).
+* **Cameras on the watch** (watch 1.10.0): a *Cameras* launcher entry and a chip on the watch's main screen. While it is open the watch
+  sends `cams:on` every 4 s over the Wear OS message link; the phone (`WatchCamFeed`) opens every mesh camera that is on, and sends each
+  new picture from its camera registry, shrunk to 360 px and JPEG 60, on `/ultimate/cam` (`WatchCams.encode`: `id\tname\n` + JPEG),
+  about 3 a second for one camera. With nothing to show it sends a status (mesh off, none, connecting). It stops 10 s after the last ask
+  (or at `cams:off`) and closes only the cameras it opened. Read-only, so not behind "Watch controls the phone".
+* **Browser**: the `/cameras` page now asks to watch every mesh camera that is on, once per page load.
 * The browser join page gains **Watch the cameras** (the existing `/cameras` page). A browser can't be a camera here: it can't keep
   filming in the background, the app can.
 
 Verified: JVM tests (`CameraPairingTest`), Robolectric/Compose tests (`CamerasEasyUiTest`), the existing camera suites. **Not verified on
-a phone**: the live preview, the scan-to-pair flow between two real phones, Dim screen, and the grid with real cameras.
+a phone or watch**: the live preview, the scan-to-pair flow between two real phones, Dim screen, the grid with real cameras, and pictures arriving on a Galaxy Watch.
 
 ## What it does
 

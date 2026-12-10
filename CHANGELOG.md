@@ -8,6 +8,8 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Pairing is one scan. On the phone you'll watch from, tap Watch my cameras → Add a camera and it shows a code. On the other phone tap Use this phone as a camera → Scan its code and start: it joins your mesh, lets that phone watch without the approve-a-code step, and starts filming. Nothing to type. Other phones that ask still need your OK on the camera phone, and the camera only ever starts from a tap on that phone.
 - The camera phone shows what it is filming, full screen, with LIVE, who is watching, anyone asking to watch (Allow / No), Dim screen to leave it on quietly, and one big Stop. You can leave the screen or switch apps; it keeps filming until you press Stop, here or in the notification.
 - Watch my cameras shows all your cameras live in a grid (two side by side on a Fold), opening each one as soon as you look; tap one for full screen. The page a browser opens from the QR now has Watch the cameras too.
+- Your cameras on your watch: a new Cameras icon in the watch's app list (and a Cameras button on the Ultimate+ watch screen) shows every camera and shared screen your phone can see, live, through the phone. One camera fills the round screen; with several, scroll and tap one to fill it. It only runs while the watch screen is open, and the phone closes the cameras again a few seconds after you leave. Update the watch app from the phone's Watch tool to get it (watch 1.10.0).
+- In a browser, the Cameras page now opens every camera of yours that is on by itself, so any laptop, tablet or TV on your Wi-Fi sees them all at once.
 - Tailscale is optional and only for watching away from home: on the same Wi-Fi nothing else is needed. The card now says so.
 
 ## 2.52.0

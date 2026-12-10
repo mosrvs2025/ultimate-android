@@ -57,6 +57,8 @@ object WatchLink {
             return
         }
         if (text.startsWith("update:")) { updateStatus.value = text.removePrefix("update:"); if (text == "update:installed") watchVersion.value = null; return }
+        // Cameras on the watch: read-only, so not behind "Watch controls the phone".
+        if (WatchCamFeed.receive(app, text)) return
         if (WatchActivity.receive(app, text)) return
         // The watch as a trackpad: allowed by the same "Watch controls the phone" switch as gestures and buttons.
         WatchPad.parse(text)?.let { m ->
