@@ -79,8 +79,10 @@ private val RED = Color(0xFFE53935)
 fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false) {
     var open by rememberSaveable { mutableStateOf(openId) }
     open?.let { id -> RecordingView(tool.manager, id) { open = null }; return }
-    BackHandler(onBack = onExit)
     val m = tool.manager
+    val snack = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    val actions = rememberRecordingActions(m, snack)
+    BackHandler { if (actions.selecting) actions.clear() else onExit() }
     val state by m.state.collectAsStateWithLifecycle()
     val error by m.error.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -98,7 +100,11 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
         }
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("Recorder") }, navigationIcon = { ToolBackButton(onExit) }, actions = { ShellActions() }) }) { pad ->
+    Scaffold(
+        topBar = { TopAppBar(title = { Text("Recorder") }, navigationIcon = { ToolBackButton(onExit) }, actions = { ShellActions() }) },
+        snackbarHost = { androidx.compose.material3.SnackbarHost(snack) },
+        bottomBar = { RecordingBottomBar(actions, m) },
+    ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(16.dp))
             LiveWave(recording?.levels.orEmpty(), recording?.paused == true, Modifier.fillMaxWidth().height(140.dp))
@@ -164,9 +170,9 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
                 }
             }
             Spacer(Modifier.height(20.dp))
-            RecordingList(m) { open = it }
+            RecordingList(m, actions) { open = it }
             Text(
-                "Tap a recording to play it, bookmark it, tag it and transcribe it on the phone. In the Library it can also go to Video to audio to trim, clean up and convert, or to Studio as a soundtrack.",
+                "Tap ▶ to listen, tap a recording to open it (bookmarks, clips, transcript), or ⋮ to share, save a copy, rename or delete. Hold one to choose several and join or share them together.",
                 Modifier.padding(vertical = 16.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center,
             )
         }
@@ -204,42 +210,6 @@ private fun LiveWave(levels: List<Float>, paused: Boolean, modifier: Modifier) {
             val h = if (v == null) (0.03f + 0.03f * kotlin.math.sin((i / 6f + pulse * 6.28f)).let { it * it }) * size.height
             else (v.coerceAtLeast(0.03f) * size.height)
             drawRoundRect(if (v == null) idle else color, Offset(i * slot + (slot - w) / 2, (size.height - h) / 2), Size(w, h), CornerRadius(w / 2))
-        }
-    }
-}
-
-/** Every recording, searchable by name, tag or what was said, with favourites on their own. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun RecordingList(m: RecorderManager, onOpen: (String) -> Unit) {
-    val all by m.recordings.collectAsStateWithLifecycle()
-    if (all.isEmpty()) return
-    val app = LocalContext.current.applicationContext as app.ultimate.UltimateApp
-    val transcripts by app.transcripts.all.collectAsStateWithLifecycle()
-    var query by rememberSaveable { mutableStateOf("") }
-    var favs by rememberSaveable { mutableStateOf(false) }
-    val shown = androidx.compose.runtime.remember(all, query, favs, transcripts) { RecorderMath.search(all, query, favs, transcripts) }
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Recordings", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        androidx.compose.material3.OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Search names, tags and what was said") })
-        androidx.compose.material3.FilterChip(favs, { favs = !favs }, { Text("Favourites only") })
-        if (shown.isEmpty()) Text("Nothing matches.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        shown.take(50).forEach { r ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onOpen(r.id) }.padding(vertical = 8.dp, horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(width = 56.dp, height = 28.dp)) {
-                    val n = r.peaks.size.coerceAtLeast(1); val step = size.width / n
-                    r.peaks.forEachIndexed { i, v -> val h = v.coerceAtLeast(0.06f) * size.height; drawRect(RED.copy(alpha = 0.7f), Offset(i * step, (size.height - h) / 2), Size(step.coerceAtLeast(1f), h)) }
-                }
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Text((if (r.favorite) "★ " else "") + r.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
-                    Text(buildString {
-                        append(formatDuration(r.durationMs))
-                        if (r.bookmarks.isNotEmpty()) append(" · ${r.bookmarks.size} bookmark${if (r.bookmarks.size == 1) "" else "s"}")
-                        if (transcripts.containsKey(r.uri)) append(" · transcript")
-                        if (r.tags.isNotEmpty()) append(" · " + r.tags.joinToString(" ") { "#$it" })
-                    }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-                }
-            }
         }
     }
 }

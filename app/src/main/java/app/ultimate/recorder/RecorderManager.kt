@@ -368,6 +368,21 @@ class RecorderManager(private val context: Context) {
         } finally { out.delete() }
     }
 
+    /** Lists a file Ultimate already saved (several recordings joined into one) as a recording of its own. */
+    suspend fun adopt(uri: String, name: String, durationMs: Long, bytes: Long, peaks: List<Float>, preset: String = ""): Recording {
+        val rec = Recording(UUID.randomUUID().toString(), name, uri, System.currentTimeMillis(), durationMs, bytes, RecorderMath.downsample(peaks), preset = preset)
+        _recordings.value = listOf(rec) + _recordings.value
+        persist()
+        return rec
+    }
+
+    /** Removes a recording from the list and its transcript after its file was deleted some other way (Android's own delete prompt). */
+    suspend fun forget(id: String) {
+        val r = _recordings.value.firstOrNull { it.id == id } ?: return
+        _recordings.value = _recordings.value - r; persist()
+        runCatching { (context.applicationContext as? app.ultimate.UltimateApp)?.transcripts?.remove(r.uri) }
+    }
+
     /** Renames the recording's file and shows the new name in the list. */
     suspend fun rename(id: String, typed: String): Result<String> {
         val r = _recordings.value.firstOrNull { it.id == id } ?: return Result.failure(IllegalStateException("That recording is gone"))

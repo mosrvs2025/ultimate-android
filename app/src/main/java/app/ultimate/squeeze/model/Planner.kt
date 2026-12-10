@@ -152,7 +152,11 @@ object Planner {
         CodecChoice.Hevc, CodecChoice.Auto -> if (caps.hevc) Codec.HEVC else Codec.H264
     }
 
-    fun plan(original: Source, s: Settings, caps: Capabilities): Plan {
+    /**
+     * [calibration] is how this phone's encoder lands against plans (actual ÷ planned size, from [Calibration]); target-size plans
+     * aim that much lower or higher so the file comes out at the size asked for.
+     */
+    fun plan(original: Source, s: Settings, caps: Capabilities, calibration: Double = 1.0): Plan {
         val crop = cropBox(original.width, original.height, s.crop, s.cropOffset)
         val speed = s.speed.coerceIn(0.25f, 4f)
         // Plan against what will be encoded: the cropped frame, lasting duration / speed.
@@ -161,7 +165,7 @@ object Planner {
             height = crop?.let { (original.height * it.heightFraction).toInt() } ?: original.height,
             durationMs = (original.durationMs / speed).toLong(),
         )
-        val base = planFor(src, s, caps)
+        val base = planFor(src, s, caps, calibration.coerceIn(Calibration.MIN, Calibration.MAX))
         if (!s.edits) return base
         // Edits are wanted even when they barely shrink the file; and when sped up, frames are dropped back to the source rate.
         val fps = base.fps ?: if (speed > 1f) original.fps.coerceIn(1f, 60f).roundToInt() else null
@@ -171,7 +175,7 @@ object Planner {
         )
     }
 
-    private fun planFor(src: Source, s: Settings, caps: Capabilities): Plan {
+    private fun planFor(src: Source, s: Settings, caps: Capabilities, calibration: Double): Plan {
         val codec = resolveCodec(s.codec, caps)
         val audioBps = when {
             !src.hasAudio || s.muteAudio -> 0
@@ -181,7 +185,7 @@ object Planner {
         val seconds = max(src.durationMs / 1000.0, 0.001)
         return when (s.mode) {
             Mode.Preset -> byPreset(src, s, codec, audioBps, seconds)
-            Mode.TargetSize -> byTarget(src, s, codec, audioBps, seconds)
+            Mode.TargetSize -> byTarget(src, s, codec, audioBps, seconds, calibration)
             Mode.Exact -> byExact(src, s, codec, audioBps, seconds)
         }
     }
@@ -209,19 +213,20 @@ object Planner {
         val fps = effectiveFps(src, min(p.fpsCap, s.maxFps ?: Int.MAX_VALUE))
         val rate = fps ?: src.fps.coerceIn(1f, 120f).toDouble().roundToInt()
 
-        val wanted = p.bpp * codec.efficiency * resolutionFactor(w, h) * w * h * rate
+        val wanted = p.bpp * codec.efficiency * resolutionFactor(w, h) * w * h * temporalRate(rate.toDouble())
         // Spend at most what the source spends, translated to the new codec's efficiency.
         val ceiling = if (src.videoBitrate > 0) src.videoBitrate * (codec.efficiency / sourceEfficiency(src.mime)) * SOURCE_BITRATE_CEILING else Double.MAX_VALUE
         val video = min(wanted, ceiling).roundToInt().coerceAtLeast(MIN_VIDEO_BPS)
         return finish(src, codec, w, h, fps, video, audioBps, seconds, warning = null)
     }
 
-    private fun byTarget(src: Source, s: Settings, codec: Codec, audioBps: Int, seconds: Double): Plan {
+    private fun byTarget(src: Source, s: Settings, codec: Codec, audioBps: Int, seconds: Double, calibration: Double = 1.0): Plan {
         val targetBytes = s.targetMb * 1_000_000L
         if (targetBytes >= src.sizeBytes * (1 - MIN_SAVING)) {
             return keep(src, codec, audioBps, "Already smaller than the ${s.targetMb} MB target")
         }
-        val budgetBps = targetBytes * 8 * TARGET_HEADROOM / seconds
+        // Aim for what this phone's encoder actually delivers: one that tends to overshoot is asked for a little less.
+        val budgetBps = targetBytes * 8 * TARGET_HEADROOM / seconds / calibration
         val video = ((budgetBps - audioBps).roundToInt()).coerceAtLeast(MIN_VIDEO_BPS)
 
         val sourceFps = src.fps.coerceIn(1f, 120f)
@@ -233,15 +238,16 @@ object Planner {
             24.takeIf { sourceFps > 24.5f && (s.maxFps ?: 24) >= 24 },
         ).distinct()
 
-        for (side in sides) {
+        // Every size and rate that stays watchable at this bitrate, scored, and the best one kept: the per-title "convex hull" idea,
+        // where a smaller frame with enough bits beats a big blocky one, but a big frame wins whenever the bits can carry it.
+        val watchable = sides.flatMap { side -> rates.map { rate -> side to rate } }.mapNotNull { (side, rate) ->
             val (w, h) = scaled(src, side)
-            for (rate in rates) {
-                val bpp = video / (w.toDouble() * h * rate)
-                if (bpp >= TARGET_FLOOR_BPP * codec.efficiency * resolutionFactor(w, h)) {
-                    return finish(src, codec, w, h, fpsFor(src, rate), video, audioBps, seconds, warning = null)
-                        .warnIfOver(targetBytes, s.targetMb)
-                }
-            }
+            val bpp = video / (w.toDouble() * h * temporalRate(rate.toDouble()))
+            val floor = TARGET_FLOOR_BPP * codec.efficiency * resolutionFactor(w, h)
+            if (bpp < floor) null else Triple(w to h, rate, quality(side.toDouble() / maxSide, rate / sourceFps.toDouble(), bpp / (floor / TARGET_FLOOR_BPP * GOOD_BPP)))
+        }
+        watchable.maxByOrNull { it.third }?.let { (size, rate, _) ->
+            return finish(src, codec, size.first, size.second, fpsFor(src, rate), video, audioBps, seconds, warning = null).warnIfOver(targetBytes, s.targetMb)
         }
         val (w, h) = scaled(src, sides.last())
         val rate = rates.last()
@@ -291,6 +297,23 @@ object Planner {
 
     private fun fpsFor(src: Source, rate: Int): Int? = if (rate < src.fps - 0.5f) rate else null
 
+    /** Bits per pixel at which a frame looks clean (H.264, 1080p); the target-size scorer measures how close a plan gets to it. */
+    private const val GOOD_BPP = 0.065
+
+    /**
+     * Predicted quality, 0..1, of a plan keeping [sideShare] of the resolution and [rateShare] of the frame rate, with [clarity] the
+     * bits per pixel as a share of [GOOD_BPP]. Detail and smoothness lose little when reduced a step; clarity saturates (doubling bits
+     * on an already clean picture adds little), which is the usual rate–quality curve.
+     */
+    fun quality(sideShare: Double, rateShare: Double, clarity: Double): Double =
+        sideShare.coerceIn(0.01, 1.0).pow(0.15) * rateShare.coerceIn(0.01, 1.0).pow(0.08) * (1 - kotlin.math.exp(-2.0 * clarity.coerceAtLeast(0.0)))
+
+    /**
+     * Frames per second as the encoder feels them. At higher rates consecutive frames are more alike, so each one costs fewer bits:
+     * the bitrate needed grows about as the rate to the power 0.75 rather than in proportion (30 fps is the reference).
+     */
+    fun temporalRate(fps: Double): Double = 30.0 * (fps.coerceAtLeast(1.0) / 30.0).pow(0.75)
+
     /** Bigger frames hide artifacts better, so they need fewer bits per pixel than 1080p; smaller ones need more. */
     private fun resolutionFactor(w: Int, h: Int): Double =
         (1920.0 * 1080.0 / (w.toDouble() * h)).pow(0.25).coerceIn(0.6, 1.5)
@@ -302,4 +325,25 @@ object Planner {
     }
 
     private fun evenRound(v: Double): Int = max(2, (v / 2).roundToInt() * 2)
+}
+
+/**
+ * How this phone's hardware encoder lands compared with the plan, learned from finished compressions: the median of actual ÷ planned
+ * size over the most recent results. Hardware encoders often overshoot or undershoot by 10–20%, and they are consistent about it, so a
+ * target-size plan aims off by the same amount. Needs a few results before it trusts itself; stays within ±25%.
+ */
+object Calibration {
+    const val MIN = 0.8
+    const val MAX = 1.25
+    const val NEEDED = 3
+    const val RECENT = 12
+
+    /** [results] are (planned bytes, actual bytes), newest first. */
+    fun factor(results: List<Pair<Long, Long>>): Double {
+        val ratios = results.filter { (p, a) -> p > 0 && a > 0 }.take(RECENT).map { (p, a) -> a.toDouble() / p }.filter { it in 0.3..3.0 }.sorted()
+        if (ratios.size < NEEDED) return 1.0
+        val mid = ratios.size / 2
+        val median = if (ratios.size % 2 == 1) ratios[mid] else (ratios[mid - 1] + ratios[mid]) / 2
+        return median.coerceIn(MIN, MAX)
+    }
 }

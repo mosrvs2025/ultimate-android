@@ -33,6 +33,8 @@ import androidx.compose.material.icons.rounded.Forward10
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Replay10
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.DriveFileRenameOutline
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
@@ -192,6 +194,7 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
     var editing by remember { mutableStateOf<Int?>(null) }
     var renaming by remember { mutableStateOf<Int?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
+    var renamingFile by remember { mutableStateOf(false) }
     val current = doc?.let { TranscriptEdit.lineAt(it.lines, position) }
     val list = rememberLazyListState()
     val header = 1 // items before the transcript lines
@@ -200,6 +203,8 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
     Scaffold(topBar = {
         TopAppBar(title = { Text(rec.name, maxLines = 1) }, navigationIcon = { ToolBackButton(onBack) }, actions = {
             IconButton({ scope.launch { m.edit(rec.id) { it.copy(favorite = !it.favorite) } } }) { Icon(if (rec.favorite) Icons.Rounded.Star else Icons.Rounded.StarBorder, if (rec.favorite) "Remove from favourites" else "Add to favourites") }
+            IconButton({ shareRecording(context, rec) }) { Icon(Icons.Rounded.Share, "Share recording") }
+            IconButton({ renamingFile = true }) { Icon(Icons.Rounded.DriveFileRenameOutline, "Rename recording") }
         })
     }) { pad ->
         LazyColumn(Modifier.fillMaxSize().padding(pad), state = list, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -312,6 +317,7 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
     }
 
     editing?.let { i -> doc?.let { d -> d.lines.getOrNull(i)?.let { l -> EditLine(d, i, l, onDone = { editing = null }, onSave = { save(it); editing = null }) } } }
+    if (renamingFile) NameDialog("Rename recording", rec.name, onDone = { renamingFile = false }) { typed -> scope.launch { m.rename(rec.id, typed).onFailure { problem = it.message }; renamingFile = false } }
     renaming?.let { sp -> doc?.let { d -> NameDialog("Name this speaker", d.speakers.getOrNull(sp).orEmpty(), onDone = { renaming = null }) { save(TranscriptEdit.renameSpeaker(d, sp, it)); renaming = null } } }
 }
 
@@ -446,4 +452,12 @@ private suspend fun share(context: android.content.Context, name: String, d: Tra
     val uri = androidx.core.content.FileProvider.getUriForFile(context, context.packageName + ".files", file)
     val send = Intent(Intent.ACTION_SEND).setType(f.mime).putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, "$name transcript").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Share transcript"))
+}
+
+/** Offers the recording file itself to another app; only when you tap Share. */
+private fun shareRecording(context: android.content.Context, r: Recording) {
+    val uri = Uri.parse(r.uri)
+    val send = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, r.name)
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(r.name, uri) }
+    runCatching { context.startActivity(Intent.createChooser(send, "Share recording")) }
 }
