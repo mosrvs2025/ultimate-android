@@ -65,4 +65,21 @@ class EasyCamerasShotsTest {
             app.ultimate.mesh.DeviceCard(card(app.ultimate.mesh.home.EasyCameras.Card.OFF), null, cardActions)
         }
     }
+
+    @Test fun hub() = shoot("device-hub.png") {
+        val p = app.ultimate.mesh.MeshNode.Peer("p1", "SM-F741U", "192.168.1.20", 7000, 1.0, 0.0, 0.75, 0L, 40.0, 0,
+            app.ultimate.mesh.DeviceProfile("SM-F741U", app.ultimate.mesh.Kind.entries.first(), setOf(app.ultimate.mesh.Cap.Camera, app.ultimate.mesh.Cap.Motion), lends = true, camOn = false))
+        app.ultimate.mesh.DeviceHub(p, app.ultimate.mesh.HubView("Galaxy Z Flip6", "Connected via this Wi-Fi · 40 ms", true, false, false, false, null, null, false, false, null,
+            true, false, false, 75, "Bluetooth: in the same room", null, "Phone · Camera, Motion"),
+            app.ultimate.mesh.HubActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}))
+    }
+
+    @Test fun overviewRows() = shoot("mesh-overview.png") {
+        Column {
+            app.ultimate.mesh.DeviceRow("Galaxy Z Flip6", "Live · 75% · in the same room", alive = true, live = true) {}
+            app.ultimate.mesh.DeviceRow("Desk cam", "Camera on · 52%", alive = true, live = false) {}
+            app.ultimate.mesh.Accordion("More tools", "Add any screen · Map my devices · Away from home", open = false) {}
+            app.ultimate.mesh.Accordion("Advanced", "Developer tools: share-work tests, add by address, log", open = true) {}
+        }
+    }
 }

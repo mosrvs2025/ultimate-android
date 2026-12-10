@@ -28,7 +28,7 @@ class LiveViewer(private val context: Context, private val send: (cmd: String, a
     private val sid = java.util.UUID.randomUUID().toString().replace("-", "").take(16)
     private val sink = VideoSink { frame ->
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastPicture >= 80) { lastPicture = now; LiveRtc.jpeg(frame)?.let(onPicture) }
+        if (now - lastPicture >= 80) { lastPicture = now; LiveRtc.jpeg(frame, width = 640, quality = 70)?.let(onPicture) }
     }
 
     fun start() {
@@ -39,7 +39,12 @@ class LiveViewer(private val context: Context, private val send: (cmd: String, a
                 if (s == PeerConnection.IceConnectionState.CONNECTED || s == PeerConnection.IceConnectionState.COMPLETED) connected.complete(Unit)
                 if (s == PeerConnection.IceConnectionState.FAILED) connected.completeExceptionally(IllegalStateException("the devices could not reach each other"))
             }
-            override fun onTrack(transceiver: RtpTransceiver?) { (transceiver?.receiver?.track() as? VideoTrack)?.addSink(sink) }
+            override fun onTrack(transceiver: RtpTransceiver?) {
+                when (val t = transceiver?.receiver?.track()) {
+                    is VideoTrack -> { t.addSink(sink); LiveTracks.put(peerId, t, null) }
+                    is org.webrtc.AudioTrack -> LiveTracks.put(peerId, null, t)
+                }
+            }
         }
         val p = LiveRtc.factory(context).createPeerConnection(LiveRtc.config(policy.stunAllowed), observer) ?: throw IllegalStateException("could not start a call")
         pc = p
@@ -70,6 +75,7 @@ class LiveViewer(private val context: Context, private val send: (cmd: String, a
     fun alive() = state == PeerConnection.IceConnectionState.CONNECTED || state == PeerConnection.IceConnectionState.COMPLETED
 
     fun stop() {
+        LiveTracks.drop(peerId)   // renderers let go before the tracks are disposed with the call
         runCatching { send(Cmd.RTC_BYE, emptyMap()) }
         pc?.let { runCatching { it.close() }; runCatching { it.dispose() } }
         pc = null

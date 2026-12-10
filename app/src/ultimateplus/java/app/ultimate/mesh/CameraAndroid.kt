@@ -107,7 +107,8 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
             running = true
             cap.startCapture(profile.width, profile.height, profile.fps)
             videoTrack = factory.createVideoTrack("camera", source).also { it.addSink(stills); CameraRtc.video = it }
-            CameraRtc.flip = { capturer?.switchCamera(null) }
+            CameraRtc.flip = { CameraRtc.torchLit = false; capturer?.switchCamera(null) }   // the new lens starts with its light off
+            CameraRtc.torch = { on -> capturer?.let { SessionTorch.set(it, on) } ?: "the camera is not open" }
             if (audio) {
                 audioSource = factory.createAudioSource(MediaConstraints())
                 audioTrack = factory.createAudioTrack("mic", audioSource).also { CameraRtc.audio = it }
@@ -126,7 +127,7 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
 
     private fun releaseAll() {
         isOpen = false; running = false
-        CameraRtc.closeAll(); CameraRtc.video = null; CameraRtc.audio = null; CameraRtc.flip = null
+        CameraRtc.closeAll(); CameraRtc.video = null; CameraRtc.audio = null; CameraRtc.flip = null; CameraRtc.torch = null; CameraRtc.torchLit = false
         runCatching { capturer?.stopCapture() }; runCatching { capturer?.dispose() }
         runCatching { videoTrack?.removeSink(stills) }; runCatching { videoTrack?.dispose() }; runCatching { audioTrack?.dispose() }
         runCatching { videoSource?.dispose() }; runCatching { audioSource?.dispose() }; runCatching { helper?.dispose() }

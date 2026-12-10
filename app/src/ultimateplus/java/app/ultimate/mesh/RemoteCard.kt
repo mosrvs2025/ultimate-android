@@ -146,7 +146,7 @@ fun RemoteCard(p: MeshNode.Peer, v: RemoteView, status: String, bandNote: String
 
 /** A big square button: lit while its thing is on over there, dimmed when that device doesn't allow it. */
 @Composable
-private fun Tile(icon: ImageVector, label: String, on: Boolean, enabled: Boolean, lit: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
+internal fun Tile(icon: ImageVector, label: String, on: Boolean, enabled: Boolean, lit: Color = MaterialTheme.colorScheme.primary, onClick: () -> Unit) {
     val bg by animateColorAsState(when { on -> lit; else -> MaterialTheme.colorScheme.surfaceVariant }, label = "tile")
     val fg = when { on -> Color(0xFF1A1300); enabled -> MaterialTheme.colorScheme.onSurfaceVariant; else -> MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f) }
     Column(Modifier.width(88.dp).clip(RoundedCornerShape(18.dp)).background(bg).clickable(enabled = enabled, onClick = onClick)
@@ -158,11 +158,11 @@ private fun Tile(icon: ImageVector, label: String, on: Boolean, enabled: Boolean
 }
 
 @Composable
-private fun InlinePicture(cam: CamRegistry.Cam) {
+internal fun InlinePicture(cam: CamRegistry.Cam, fit: Boolean = false) {
     var bmp by remember(cam.id) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(cam.at) {
-        val decoded = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(cam.frame, 0, cam.frame.size, BitmapFactory.Options().apply { inSampleSize = 2 })?.asImageBitmap() }
+        val decoded = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(cam.frame, 0, cam.frame.size, BitmapFactory.Options().apply { inSampleSize = if (fit) 1 else 2 })?.asImageBitmap() }
         if (decoded != null) bmp = decoded
     }
-    bmp?.let { Image(it, "Camera: ${cam.name}", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+    bmp?.let { Image(it, "Camera: ${cam.name}", Modifier.fillMaxSize(), contentScale = if (fit) ContentScale.Fit else ContentScale.Crop) }
 }

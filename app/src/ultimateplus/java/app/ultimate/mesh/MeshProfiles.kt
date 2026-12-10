@@ -35,7 +35,7 @@ object MeshProfiles {
                 }
             }
         }
-        return torch
+        return torch || CameraRtc.torchLit
     }
 
     /** The hardware part is read once; only the owner's lend choice changes afterwards. */

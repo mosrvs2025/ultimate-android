@@ -13,6 +13,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -118,6 +120,11 @@ class MeshTool(context: Context) : Tool {
         // The simple camera screens (see CamerasEasy): "camera" = this phone films, "watch" = this phone shows the others.
         var camMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
         var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        var tools by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        // The device whose hub is open (everything you can do with that one device), or null for the overview.
+        var hubPeer by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        var camSettings by remember { mutableStateOf(false) }
+        var renaming by remember { mutableStateOf<String?>(null) }
         var joining by remember { mutableStateOf<String?>(null) }
         var armWhenUp by remember { mutableStateOf(false) }
         var askAfterJoin by remember { mutableStateOf<String?>(null) }
@@ -137,7 +144,7 @@ class MeshTool(context: Context) : Tool {
             val key = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ViewerKeys.signer().publicKey)
             app.ultimate.mesh.home.CameraPairing.encode(app.ultimate.mesh.home.CameraPairing.Ticket(c, key, Build.MODEL))
         }.getOrNull()
-        androidx.activity.compose.BackHandler(camMode != null) { camMode = null }
+        androidx.activity.compose.BackHandler(camMode != null || hubPeer != null) { if (camMode != null) camMode = null else hubPeer = null }
         var codeShown by remember { mutableStateOf(false) }
         var shownCode by remember { mutableStateOf<String?>(null) }
         // This phone's code for another phone to scan: the mesh code it is on (or remembers, or a new one, starting the mesh with it).
@@ -184,6 +191,9 @@ class MeshTool(context: Context) : Tool {
             CameraAskDialog(who, onStart = { CamAsks.pending.value = null; camMode = "camera"; startCameraHere() }, onNotNow = { CamAsks.pending.value = null })
         }
         if (codeShown) CodeDialog(pairQr, shownCode) { codeShown = false }
+        if (camSettings) CameraSettingsDialog({ camSettings = false }) { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
+        renaming?.let { id -> val p = s.peers.firstOrNull { it.id == id }
+            if (p == null) renaming = null else RenameDialog(manager.label(p), p.name, onSave = { manager.setNickname(id, it); renaming = null }, onClose = { renaming = null }) }
         if (camMode == "camera") {
             CameraPhoneScreen(camStatus, camGrants, camProblems, link,
                 busy = s.error?.takeIf { !s.running }?.let { "Couldn't start the mesh: $it" },
@@ -192,7 +202,7 @@ class MeshTool(context: Context) : Tool {
                     onStop = { camNode.disarm(); camProblems = emptyList() },
                     onPaired = { t -> joinScanned(t, thenArm = true) },
                     onApprove = { camNode.grants.approve(it) }, onDeny = { camNode.grants.forget(it) },
-                    onClose = { camMode = null }, onSettings = { camMode = null; more = true },
+                    onClose = { camMode = null }, onSettings = { camSettings = true },
                     onShowCode = ::showMyCode,
                 ))
             return
@@ -201,16 +211,67 @@ class MeshTool(context: Context) : Tool {
             val server = (context.applicationContext as app.ultimate.UltimateApp).sendServer
             // Coming back to watch: rejoin the mesh with the code this phone already has.
             LaunchedEffect(Unit) { if (!manager.state.value.running) manager.store.loadCode()?.let { startMesh(it) } }
+            Box(Modifier.fillMaxSize()) {
             WatchScreen(manager, server, link, WatchActions(
                 onClose = { camMode = null },
                 onShowCode = ::showMyCode,
                 onScanned = { t -> joinScanned(t, thenArm = false) },
                 onWatch = { manager.viewCamera(it) }, onStopWatching = { manager.stopViewingCamera(it) }, onDismissNotice = { manager.dismissNotice(it) },
+                onOpenHub = { id -> camMode = null; hubPeer = id },
             ))
+            MeshToast(s.toast) { manager.dismissToast() }
+            }
             return
         }
         val sendSrv = (context.applicationContext as app.ultimate.UltimateApp).sendServer
         val camTickNow by sendSrv.camTick.collectAsState()
+        val liveTracks by LiveTracks.tracks.collectAsState()
+        val mutedPeers by LiveTracks.muted.collectAsState()
+        hubPeer?.let { id ->
+            val p = s.peers.firstOrNull { it.id == id }
+            if (p == null) { hubPeer = null; return@let }
+            val alive = p.id in s.alive
+            val tick = camTickNow
+            val picture = if (tick >= 0 && p.id in s.viewing) sendSrv.cams.get(manager.camId(p.id)) else null
+            val r = s.remote
+            Box(Modifier.fillMaxSize()) {
+            DeviceHub(p, HubView(
+                label = manager.label(p),
+                status = if (alive) "Connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "Out of reach",
+                alive = alive, camOn = p.profile.camOn, watching = p.id in s.viewing, liveVideo = liveTracks[p.id]?.video != null, picture = picture,
+                quality = s.camQuality[p.id], muted = p.id in mutedPeers, asked = p.id in s.asked, camNote = s.camNotes[p.id],
+                torchLit = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], System.currentTimeMillis()), ringing = p.id in s.ringing,
+                recording = r != null && r.peerId == p.id && (r.phase == MeshManager.RemoteRecording.Phase.Starting || r.phase == MeshManager.RemoteRecording.Phase.Recording),
+                battery = p.battery?.let { b -> (if (b <= 1.0) b * 100 else b).toInt() },
+                distance = s.distances[p.id]?.let { "%.1f m away (measured by sound)".format(it.first) } ?: s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" },
+                health = if (p.profile.camOn) cameraHealthLine(p.profile.health) else null,
+                about = p.profile.describe(),
+            ), HubActions(
+                onClose = { hubPeer = null }, onRename = { renaming = p.id },
+                onWatch = { on -> if (on) manager.viewCamera(p.id) else manager.stopViewingCamera(p.id) },
+                onAskCamera = { manager.askCamera(p.id) }, onStopCamera = { manager.stopRemoteCamera(p.id) },
+                onQuality = { q -> manager.setCamQuality(p.id, q) }, onMute = { m -> LiveTracks.setMuted(p.id, m) },
+                onFlip = { manager.flipCamera(p.id) },
+                onSnapshot = {
+                    val cam = sendSrv.cams.get(manager.camId(p.id))
+                    val saved = cam?.let { CamSnapshot.save(context, manager.label(p), it.frame) }
+                    android.widget.Toast.makeText(context, if (saved != null) "Saved to Pictures/Ultimate" else "No picture to save yet", android.widget.Toast.LENGTH_SHORT).show()
+                },
+                onTorch = { on -> manager.torch(p.id, on) }, onRing = { on -> manager.ring(p.id, on) },
+                onSay = { t -> manager.say(p.id, t) }, onClip = { t -> manager.sendClip(p.id, t) },
+                onRange = { if (hasAudio()) manager.measureDistance(p.id) else { pendingRange = p.id; askAudioForRange.launch(Manifest.permission.RECORD_AUDIO) } },
+                onRecord = { start -> if (start) manager.recordOn(p.id) else manager.stopRemoteRecording() },
+            )) {
+                s.remote?.takeIf { it.peerId == p.id }?.let { rr -> RemotePanel(rr, onStop = { manager.stopRemoteRecording() }, onSave = {
+                    val name = manager.saveRecordingCsv()
+                    android.widget.Toast.makeText(context, if (name != null) "Saved $name to Downloads/Ultimate" else "Couldn't save the recording", android.widget.Toast.LENGTH_SHORT).show()
+                }, onDismiss = { manager.dismissRemote() }) }
+                if (s.range !is MeshManager.RangeState.Idle) RangePanel(s.range) { manager.clearRange() }
+            }
+            MeshToast(s.toast) { manager.dismissToast() }
+            }
+            return
+        }
         // A clock for the device remotes: a tapped button trusts the tap for a few seconds, then what the device reports.
         var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_000); nowMs = System.currentTimeMillis() } }
@@ -221,20 +282,13 @@ class MeshTool(context: Context) : Tool {
                 IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             })
         }) { pad ->
-            LazyColumn(Modifier.padding(pad).fillMaxSize()) {
+          Box(Modifier.padding(pad).fillMaxSize()) {
+            LazyColumn(Modifier.fillMaxSize()) {
                 if (s.running) item { LiveBar(s) { manager.stop() } }
-                item { OctopusCanvas(s, Modifier.fillMaxWidth().height(260.dp)) }
+                // The octopus: one arm per device, pointing where the device map put it and reaching as far as it really is. Tap an arm to open that device.
+                item { OctopusCanvas(s, s.peers.associate { it.id to manager.label(it) }, onTap = { hubPeer = it }, Modifier.fillMaxWidth().height(280.dp)) }
                 if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item {
                     CameraChoice(camStatus.state.armed, s.peers.count { it.id in s.alive && it.profile.camOn }, onCamera = { camMode = "camera" }, onWatch = { camMode = "watch" })
-                }
-                items(s.notices) { n -> NoticeCard(n) { manager.dismissNotice(n) } }
-                item { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { AnyScreenCard() } }
-                // The link to each connected device, as two drops joined by a flowing stream while they exchange anything.
-                if (s.running) s.peers.filter { it.id in s.alive }.take(3).forEach { p ->
-                    item(key = "link-" + p.id) {
-                        LiquidSync(s.flows.any { it.to == p.id } || s.remote?.peerId == p.id || s.range is MeshManager.RangeState.Measuring, app.ultimate.mesh.home.DeviceNames.friendly(s.selfName), manager.label(p),
-                            Modifier.padding(horizontal = 16.dp, vertical = 4.dp), status = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" } ?: "connected · ${p.rttMs.toInt()} ms")
-                    }
                 }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -251,15 +305,30 @@ class MeshTool(context: Context) : Tool {
                         Text("Works best when your phones are on the same Wi-Fi. No Wi-Fi? Turn on a hotspot on one phone and join it from the other.", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
+                    // Your devices: one compact row each. Tap to open everything you can do with it.
+                    item { Text("Your devices", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
+                    if (s.peers.isEmpty()) item { Text("No other devices yet. Start the mesh with the same code on your other phone, or use Show my code on a camera screen.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
+                    items(s.peers, key = { "row-" + it.id }) { p ->
+                        DeviceRow(manager.label(p), deviceLine(p, s, liveTracks[p.id]?.video != null), p.id in s.alive, p.id in s.viewing && p.profile.camOn) { hubPeer = p.id }
+                    }
+                    if (s.strangersNearby.isNotEmpty()) item {
+                        Text("${s.strangersNearby.size} device(s) with your code are nearby over Bluetooth (${s.strangersNearby.first().label}) but not reachable over Wi-Fi. Put both phones on the same Wi-Fi, or turn on a hotspot on one and join it from the other.",
+                            Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
+                    }
                     item { ThisPhone(s, showCode, { showCode = !showCode },
                         onLend = { on -> if (on && !hasAudio()) askAudioForLend.launch(Manifest.permission.RECORD_AUDIO) else manager.setLends(on) },
                         onStopRecording = { manager.stopLocalRecording() },
                         onAccept = { manager.setAccepts(it) },
                         onBluetooth = { if (Build.VERSION.SDK_INT >= 31) askBluetooth.launch(arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE)) else askBluetooth.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) }) }
                     item { MeshSummary(s) }
-                    item {
+                }
+                // Things you use now and then, folded away until you want them.
+                item { Accordion("More tools", "Add any screen · Map my devices · Away from home", tools) { tools = !tools } }
+                if (tools) {
+                    item { Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { AnyScreenCard() } }
+                    if (s.running) item {
                         LaunchedEffect(Unit) { manager.loadHouse() }
-                        androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                        Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
                             var tracking by remember { mutableStateOf(false) }
                             androidx.compose.runtime.DisposableEffect(tracking) { manager.trackYou(tracking); onDispose { manager.trackYou(false) } }
                             HouseMapCard(s.house, s.peers.count { it.id in s.alive }, s.peers.filter { it.id in s.alive }.all { it.profile.lends },
@@ -267,34 +336,12 @@ class MeshTool(context: Context) : Tool {
                                 you = s.you, youNote = s.youNote, tracking = tracking, onTrack = { tracking = it })
                         }
                     }
-                    if (s.peers.isEmpty()) item { Text("No other devices yet. Start the mesh with the same code on your other phone.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
-                    items(s.peers) { p ->
-                        val alive = p.id in s.alive
-                        val tick = camTickNow
-                        RemoteCard(p.copy(name = manager.label(p)), RemoteView(alive, p.id in s.viewing, RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], nowMs), p.id in s.ringing,
-                                if (tick >= 0 && p.id in s.viewing) sendSrv.cams.get(manager.camId(p.id)) else null),
-                            status = if (alive) "connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "out of reach",
-                            bandNote = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" },
-                            a = RemoteActions(
-                                onWatch = { if (p.id in s.viewing) manager.stopViewingCamera(p.id) else manager.viewCamera(p.id) },
-                                onAskCamera = { manager.askCamera(p.id) },
-                                onTorch = { on -> manager.torch(p.id, on) }, onRing = { on -> manager.ring(p.id, on) },
-                                onSay = { t -> manager.say(p.id, t) }, onClip = { t -> manager.sendClip(p.id, t) },
-                                onRange = { if (hasAudio()) manager.measureDistance(p.id) else { pendingRange = p.id; askAudioForRange.launch(Manifest.permission.RECORD_AUDIO) } },
-                                onRecord = { manager.recordOn(p.id) },
-                            ))
-                    }
-                    if (s.strangersNearby.isNotEmpty()) item {
-                        Text("${s.strangersNearby.size} device(s) with your code are nearby over Bluetooth (${s.strangersNearby.first().label}) but not reachable over Wi-Fi. Put both phones on the same Wi-Fi, or turn on a hotspot on one and join it from the other.",
-                            Modifier.padding(16.dp, 8.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
-                    }
-                    s.remote?.let { r -> item { RemotePanel(r, onStop = { manager.stopRemoteRecording() }, onSave = {
-                        val name = manager.saveRecordingCsv()
-                        android.widget.Toast.makeText(context, if (name != null) "Saved $name to Downloads/Ultimate" else "Couldn't save the recording", android.widget.Toast.LENGTH_SHORT).show()
-                    }, onDismiss = { manager.dismissRemote() }) } }
-                    if (s.range !is MeshManager.RangeState.Idle) item { RangePanel(s.range) { manager.clearRange() } }
                     item { AnywhereCard(manager) }
-                    if (more) item {
+                }
+                // Developer tools only: everyday camera settings live behind the gear on the camera screen.
+                item { Accordion("Advanced", "Developer tools: share-work tests, add by address, log", more) { more = !more } }
+                if (more) {
+                    if (s.running) item {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Share work", style = MaterialTheme.typography.titleSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -311,18 +358,22 @@ class MeshTool(context: Context) : Tool {
                                 style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                         }
                     }
-                }
-                item {
-                    TextButton({ more = !more }, Modifier.padding(horizontal = 8.dp)) {
-                        Text(if (more) "Hide advanced" else "Advanced: camera settings, approved viewers, test tools, log")
-                    }
-                }
-                if (more) {
-                    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
                     items(s.log) { Text(it, Modifier.padding(horizontal = 16.dp), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
                 }
+                item { Spacer(Modifier.height(24.dp)) }
             }
+            MeshToast(s.toast) { manager.dismissToast() }
+          }
         }
+    }
+
+    /** "Live · 75% · in the same room": one line saying how a device is right now. */
+    private fun deviceLine(p: MeshNode.Peer, s: MeshManager.State, live: Boolean): String {
+        if (p.id !in s.alive) return "Out of reach"
+        val cam = when { p.profile.camOn && p.id in s.viewing -> if (live) "Live" else "Watching"; p.profile.camOn -> "Camera on"; else -> "Connected" }
+        val battery = p.battery?.let { b -> "${(if (b <= 1.0) b * 100 else b).toInt()}%" }
+        val near = s.distances[p.id]?.let { "%.1f m".format(it.first) } ?: s.bleBands[p.id]?.label
+        return listOfNotNull(cam, battery, near).joinToString(" · ")
     }
 
     @Composable private fun NoticeCard(text: String, onDismiss: () -> Unit) {
@@ -447,39 +498,68 @@ class MeshTool(context: Context) : Tool {
         }
     }
 
-    /** The phone is the mantle; each trusted device is an arm. Live arms sway, cut arms droop and fade, work travels as light. */
-    @Composable private fun OctopusCanvas(s: MeshManager.State, modifier: Modifier) {
+    /**
+     * The phone is the mantle; each of your devices is an arm. Arms point where your device map placed that device and reach as far as it
+     * is (measured by sound, else Bluetooth); without a map an arm keeps its own place in the fan and the caption says so. The tip
+     * glows faster when the link answers quickly, work travels along the arm as light, and tapping an arm opens that device.
+     */
+    @Composable private fun OctopusCanvas(s: MeshManager.State, names: Map<String, String>, onTap: (String) -> Unit, modifier: Modifier) {
         val t by rememberInfiniteTransition(label = "sway").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(6_000, easing = LinearEasing)), label = "t")
         val skin = if (s.running) Color(0xFFFF6FA8) else Color(0xFF6B6B7A)
-        Canvas(modifier.background(Color(0xFF0D0B14))) {
-            val c = Offset(size.width / 2, size.height * 0.42f)
-            val arms = s.peers.ifEmpty { null }
-            val count = maxOf(arms?.size ?: 0, 8)
-            val now = System.currentTimeMillis()
-            for (i in 0 until count) {
-                val peer = arms?.getOrNull(i)
-                val alive = peer != null && peer.id in s.alive
-                val angle = (PI * (0.15 + 0.7 * (i + 0.5) / count)).toFloat()
-                val len = if (peer != null) size.height * 0.5f else size.height * 0.22f
-                val sway = sin(t + i * 0.9f) * (if (alive) 18f else 6f)
-                val droop = if (peer != null && !alive) size.height * 0.15f else 0f
-                val end = Offset(c.x + cos(angle) * len * 1.4f + sway, c.y + sin(angle) * len + droop)
-                val ctrl = Offset(c.x + cos(angle) * len * 0.5f - sway, c.y + sin(angle) * len * 0.2f + 30f)
-                val color = when { peer == null -> skin.copy(alpha = 0.18f); alive -> skin; else -> Color(0xFF55505E) }
-                tentacle(c, ctrl, end, color, base = 16f + (peer?.capacity?.toFloat()?.coerceIn(0f, 30f) ?: 0f) * 0.4f)
-                if (peer != null) {
-                    drawCircle(color, 10f, end)
-                    s.flows.filter { it.to == peer.id }.forEach { f ->
+        val positions = ((s.house as? MeshManager.HouseState.Done)?.result as? HouseLayout.Result.Map)?.at?.mapValues { (_, p) -> p.x to p.y }.orEmpty()
+        val arms = remember(s.peers, positions, s.distances, s.bleBands, s.selfId) {
+            OctopusMath.arms(s.selfId, s.peers.map { it.id to it.rttMs }, positions, s.distances, s.bleBands, System.currentTimeMillis())
+        }
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        BoxWithConstraints(modifier.background(Color(0xFF0D0B14))) {
+            val w = with(density) { maxWidth.toPx() }; val h = with(density) { maxHeight.toPx() }
+            val c = Offset(w / 2, h * 0.40f)
+            val longest = minOf(w / 2, h * 0.58f) * 0.88f
+            // Where each arm ends (without its sway), for the names and for taps.
+            val tips = arms.associate { a -> a.id to Offset(c.x + cos(a.angle).toFloat() * longest * a.reach.toFloat(), c.y + sin(a.angle).toFloat() * longest * a.reach.toFloat()) }
+            val reach = with(density) { 56.dp.toPx() }
+            Canvas(Modifier.fillMaxSize().pointerInput(tips) {
+                detectTapGestures { pos -> tips.minByOrNull { (it.value - pos).getDistance() }?.takeIf { (it.value - pos).getDistance() < reach }?.let { onTap(it.key) } }
+            }) {
+                val now = System.currentTimeMillis()
+                // Faint stubs fill out the octopus when you have few devices: shape only, nothing to tap.
+                for (i in arms.size until 6) {
+                    val ang = OctopusMath.slot(i, 6).toFloat()
+                    tentacle(c, Offset(c.x + cos(ang) * 40f, c.y + sin(ang) * 40f + 20f), Offset(c.x + cos(ang) * longest * 0.35f, c.y + sin(ang) * longest * 0.35f), skin.copy(alpha = 0.15f), base = 12f)
+                }
+                arms.forEachIndexed { i, a ->
+                    val peer = s.peers.firstOrNull { it.id == a.id }
+                    val alive = a.id in s.alive
+                    val tip = tips.getValue(a.id)
+                    val sway = sin(t + i * 0.9f) * (if (alive) 14f else 4f)
+                    val normal = Offset(-sin(a.angle).toFloat(), cos(a.angle).toFloat())
+                    val end = if (alive) tip + normal * sway else tip + Offset(0f, longest * 0.12f)
+                    val ctrl = Offset((c.x + end.x) / 2, (c.y + end.y) / 2) - normal * (sway * 2 + 24f)
+                    val color = if (alive) skin else Color(0xFF55505E)
+                    tentacle(c, ctrl, end, color, base = 16f + (peer?.capacity?.toFloat()?.coerceIn(0f, 30f) ?: 0f) * 0.4f)
+                    val glow = if (alive) 0.5f + 0.5f * sin(t * a.pulseHz.toFloat() * 4f) else 0f
+                    drawCircle(Color(0xFFFFF2A8).copy(alpha = 0.25f + 0.35f * glow), 18f + 6f * glow, end)
+                    drawCircle(color, 11f, end)
+                    s.flows.filter { it.to == a.id }.forEach { f ->
                         val k = ((now - f.at) / 900f).coerceIn(0f, 1f)
                         drawCircle(Color(0xFFFFF2A8).copy(alpha = 1 - k), 9f, bez(c, ctrl, end, k))
                     }
                 }
+                val pulse = 1f + 0.04f * sin(t * 2)
+                drawCircle(skin.copy(alpha = 0.25f), 70f * pulse, c)
+                drawCircle(skin, 52f * pulse, c)
+                if (s.flows.any { it.to == s.selfId }) drawCircle(Color(0xFFFFF2A8), 18f, c)
+                drawCircle(Color(0xFF0D0B14), 7f, Offset(c.x - 18f, c.y - 10f)); drawCircle(Color(0xFF0D0B14), 7f, Offset(c.x + 18f, c.y - 10f))
             }
-            val pulse = 1f + 0.04f * sin(t * 2)
-            drawCircle(skin.copy(alpha = 0.25f), 70f * pulse, c)
-            drawCircle(skin, 52f * pulse, c)
-            if (s.flows.any { it.to == s.selfId }) drawCircle(Color(0xFFFFF2A8), 18f, c)
-            drawCircle(Color(0xFF0D0B14), 7f, Offset(c.x - 18f, c.y - 10f)); drawCircle(Color(0xFF0D0B14), 7f, Offset(c.x + 18f, c.y - 10f))
+            // Names at the tips, so you know which arm is which before you tap it.
+            arms.forEach { a ->
+                val tip = tips.getValue(a.id)
+                Text(names[a.id] ?: a.id, Modifier.offset { androidx.compose.ui.unit.IntOffset((tip.x - 60.dp.toPx()).toInt(), (tip.y + 14.dp.toPx()).toInt()) }.width(120.dp),
+                    color = if (a.id in s.alive) Color.White else Color(0xFF9A94A6), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 1)
+            }
+            if (arms.isNotEmpty()) Text(if (arms.any { it.placed }) "Arms point where your device map put each device. Tap one to open it."
+                else "Arm length shows how far each device is. Map your devices (More tools) to point the arms. Tap an arm to open it.",
+                Modifier.align(Alignment.BottomCenter).padding(8.dp), color = Color(0xFF9A94A6), fontSize = 11.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 

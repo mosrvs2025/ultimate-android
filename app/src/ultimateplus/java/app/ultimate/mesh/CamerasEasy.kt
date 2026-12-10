@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Settings
 import app.ultimate.mesh.home.DeviceNames
 import androidx.compose.material.icons.rounded.VideocamOff
 import androidx.compose.material.icons.rounded.Stop
@@ -208,10 +209,10 @@ fun CameraPhoneScreen(status: CameraStatus, grants: List<ViewerGrants.Grant>, pr
                 IconButton(a.onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (armed) "Back (the camera keeps running)" else "Back", tint = Color.White) }
                 Column(Modifier.weight(1f)) {
                     Text(EasyCameras.headline(st), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                    Text(status.config.name.ifBlank { Build.MODEL }, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(status.config.name.ifBlank { DeviceNames.friendly(Build.MODEL) }, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 if (armed) LiveDot(st is CameraState.Live)
-                TextButton(a.onSettings) { Text("Settings", color = Color.White) }
+                IconButton(a.onSettings) { Icon(Icons.Rounded.Settings, "Camera settings: name, quality, sound, approved viewers", tint = Color.White) }
             }
             // Always on top: whether this phone is linked to your others, and the two ways to link one.
             ConnectStrip(link, a.onShowCode, if (armed) null else ({ scanning = true }), onDark = true, modifier = Modifier.padding(horizontal = 12.dp))
@@ -289,7 +290,9 @@ fun LivePreview(modifier: Modifier = Modifier) {
 }
 
 /** What the watching screen needs from the Mesh screen. */
-class WatchActions(val onClose: () -> Unit, val onShowCode: () -> Unit, val onScanned: (CameraPairing.Ticket) -> Unit, val onWatch: (String) -> Unit, val onStopWatching: (String) -> Unit, val onDismissNotice: (String) -> Unit)
+class WatchActions(val onClose: () -> Unit, val onShowCode: () -> Unit, val onScanned: (CameraPairing.Ticket) -> Unit, val onWatch: (String) -> Unit, val onStopWatching: (String) -> Unit, val onDismissNotice: (String) -> Unit,
+    /** Opens that device's hub (all its controls). */
+    val onOpenHub: (String) -> Unit = {})
 
 /** What one device's card shows; built from the mesh state so the card itself stays simple to test. */
 data class DeviceCardView(val id: String, val label: String, val model: String, val card: EasyCameras.Card, val note: String?, val asked: Boolean)
@@ -298,6 +301,8 @@ data class DeviceCardView(val id: String, val label: String, val model: String, 
 class DeviceCardActions(
     val onOpen: () -> Unit, val onAsk: () -> Unit, val onFlip: () -> Unit, val onSnapshot: () -> Unit,
     val onStop: () -> Unit, val onWatch: () -> Unit, val onRename: () -> Unit,
+    /** Opens the device's hub: flashlight, ring, talk, sensors, quality. */
+    val onHub: () -> Unit = {},
 )
 
 /**
@@ -381,7 +386,8 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
                     onStop = { stopped = stopped + v.id; opened -= v.id; a.onStopWatching(v.id) },
                     onWatch = { stopped = stopped - v.id; opened += v.id; a.onWatch(v.id) },
                     onRename = { renaming = v },
-                ))
+                    onHub = { a.onOpenHub(v.id) },
+                ), liveVideo = LiveTracks.tracks.collectAsState().value[v.id]?.video != null)
             }
             // Cameras that are not one of your phones (a browser or headset using the Cameras page).
             items(cams.filter { it.id !in deviceCamIds }, key = { it.id }) { cam -> CamTile(cam, onOpen = { big = cam.id }) }
@@ -391,8 +397,10 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
         big?.let { id ->
             val cam = cams.firstOrNull { it.id == id }
             val v = views.firstOrNull { manager.camId(it.id) == id }
-            if (cam == null) big = null else Box(Modifier.fillMaxSize().background(Color.Black).clickable { big = null }) {
-                CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Fit, sample = 1)
+            if (cam == null) big = null else Box(Modifier.fillMaxSize().background(Color.Black)) {
+                // Sharp live video with pinch to zoom when the call is up; the newest picture otherwise.
+                if (v != null && LiveTracks.tracks.collectAsState().value[v.id]?.video != null) LiveVideo(v.id, Modifier.fillMaxSize(), fill = false, zoomable = true)
+                else CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Fit, sample = 1)
                 Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ big = null }) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
                     Text(v?.label ?: cam.name, color = Color.White, fontSize = 16.sp)
@@ -424,7 +432,7 @@ fun AddDeviceButton(onShowCode: () -> Unit, onScan: () -> Unit) {
 
 /** One device: name and one status, the picture (or what to do), and the buttons that make sense for that state. */
 @Composable
-fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions) {
+fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions, liveVideo: Boolean = false) {
     val live = v.card == EasyCameras.Card.LIVE
     androidx.compose.material3.Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -436,6 +444,7 @@ fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions) {
                     Text(v.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(EasyCameras.cardStatus(v.card), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                TextButton(a.onHub) { Text("Controls") }
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "More for ${v.label}") }
@@ -446,8 +455,9 @@ fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions) {
             }
             Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111418))
                 .then(if (live) Modifier.clickable(onClick = a.onOpen) else Modifier), contentAlignment = Alignment.Center) {
-                if (cam != null) {
-                    CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Crop, sample = 2)
+                if (liveVideo && v.card != EasyCameras.Card.OFF && v.card != EasyCameras.Card.STOPPED) LiveVideo(v.id, Modifier.fillMaxSize(), fill = true)
+                else if (cam != null) {
+                    CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Crop, sample = 1)
                     if (!live) Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
                 }
                 when (v.card) {
