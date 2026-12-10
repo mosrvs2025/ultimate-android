@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.52.0
+- A new home style, Desktop, like the home screen phones ship with: your wallpaper, real Android widgets at the top (tap Add a widget and pick any widget your apps offer; Android asks you the first time an app's widget is placed; each widget's ⋯ makes it taller or shorter, moves it or removes it), then a dense grid of icons on pages you swipe between, with a little 3D turn, and a dock of favourites. Pull up anywhere for every app A to Z: search at the top, what you opened lately, sections by letter and an index down the side to slide along. Wear it from the new Desktop look or by pinching home.
+- Pinching home is animated now: the home screen shrinks with your fingers, and when you have pinched far enough the styles zoom in around you with the one you're wearing in front and the others landing one after another; let go early and home springs back. Picking a style zooms into it.
+
 ## 2.51.0
 - Recordings are much easier to do things with. Each one in the list has a play button that plays it right there, with its progress on the button and the waveform, and a ⋮ menu for everything else: Share (the recording as it is), Share as MP3, Save a copy to… (Downloads, Drive, a USB stick or any folder you pick), Save as WAV, Rename, favourite and Delete. Swipe a recording right to favourite it, left to delete it, with Undo. The recording's own screen gains Share and Rename too.
 - Hold a recording to choose several: share them together, favourite them, delete them (with Undo), share them as MP3s, or join them into one new recording, oldest first; the originals stay as they are. The list is grouped by day (Today, Yesterday, This week, then by month), can be sorted newest, oldest, longest or by name, and shows each file's size. If Android won't let Ultimate delete a file it no longer owns (after reinstalling), Android's own prompt asks you.

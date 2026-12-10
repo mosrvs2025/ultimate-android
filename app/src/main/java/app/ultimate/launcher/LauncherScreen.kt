@@ -61,6 +61,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.ImageBitmap
@@ -152,8 +153,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Pinch the home screen: every home style side by side, live; and, after picking one, which it was with Undo.
     var styles by remember { mutableStateOf(false) }
     var undoStyle by remember { mutableStateOf<Pair<HomeStyle, HomeStyle>?>(null) }
+    // How far a pinch has got (0..1): home shrinks with the fingers, then springs into the styles or back if let go early.
+    var livePinch by remember { mutableFloatStateOf(0f) }
+    val pinchShown by animateFloatAsState(if (styles) 1f else livePinch, if (motion) spring(0.72f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "pinch")
+    // Desktop's A–Z drawer, pulled up from anywhere on home.
+    val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
+    val drawer = remember { DrawerControl(drawerScope) }
     // Pressing Home while already home closes whatever is open, like every launcher.
-    LaunchedEffect(homePresses) { searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null; styles = false }
+    LaunchedEffect(homePresses) { searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null; styles = false; drawer.hide() }
     // Leaving settings with choices still waiting asks what to do with them instead of losing them.
     fun leave(open: Boolean, page: SettingsPage?) {
         if (!open && LookStudio.pending(draft, ownSettings)) { confirmClose = true; return }
@@ -221,7 +228,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val pulseBackdrop = settings.backdrop == Backdrop.Pulse
     val ambientMs by rememberHudFrameClock(active = pulseBackdrop, motion = motion)
     val lightTick = rememberLightTick()
-    androidx.compose.runtime.CompositionLocalProvider(LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(settings.backdrop.colors))
         .drawBehind {
             if (!pulseBackdrop) return@drawBehind
@@ -251,17 +258,24 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
                     if (event.changes.count { it.pressed } >= 2) {
                         zoom *= event.calculateZoom()
-                        if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; performNow(GestureAction.Styles); break }
+                        livePinch = PinchMath.progress(zoom)
+                        if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(GestureAction.Styles); break }
                     }
                 } while (event.changes.any { it.pressed })
+                livePinch = 0f
             }
         }
         // Swipe up for search: a real swipe (not the first few pixels of a scroll), and not while a letter's list is open, where
         // swiping up is how that list is scrolled.
         .pointerInput(Unit) {
             var total = 0f
-            detectVerticalDragGestures(onDragStart = { total = 0f }, onDragEnd = { total = 0f }, onDragCancel = { total = 0f }) { _, dy ->
-                if (!dragging && stickyNow == null) {
+            // On Desktop a swipe up pulls the A–Z drawer, following the finger, instead of the swipe-up gesture.
+            var pulling = false
+            fun end() { if (pulling) drawer.release(); total = 0f; pulling = false }
+            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
+                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
+                if (pulling) drawer.dragBy(dy)
+                else if (!dragging && stickyNow == null) {
                     total += dy
                     if (total < -72.dp.toPx()) { performNow(settingsNow.swipeUp); total = 0f }
                     else if (total > 72.dp.toPx()) { performNow(settingsNow.swipeDown); total = 0f }
@@ -284,7 +298,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // A home style other than the original holds every app itself, so it has no letter rail and uses the room the rail would have had.
         val styled = settings.homeStyle != HomeStyle.Lists
         LaunchedEffect(styled) { if (styled) { sticky = null } }
-        Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 48.dp),
+        Column(Modifier.fillMaxSize().graphicsLayer {
+                // Shrinks with a pinch on the way to the styles, and sinks back while the drawer comes up over it.
+                val sc = PinchMath.homeScale(pinchShown) * (1f - 0.06f * drawer.pull)
+                scaleX = sc; scaleY = sc; alpha = (1f - 0.45f * pinchShown) * (1f - 0.8f * drawer.pull)
+            }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 48.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             ClockBlock(onOpenUltimate, settings)
             Spacer(Modifier.height(if (settings.cards.isEmpty()) 36.dp else 24.dp))
@@ -352,11 +370,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             RailVisual(letters, follow, wave, pop.value, current, dragging)
         }
 
+        // ---- Desktop's A–Z drawer
+        if (settings.homeStyle == HomeStyle.Desktop && !settingsOpen) AppDrawer(repo, apps, settings, drawer)
+
         // ---- flinging an app to another device
         FlingLayer(repo, flingDrag)
 
         // ---- settings: a small gear in the top right
-        if (!searching && !settingsOpen) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
+        if (!searching && !settingsOpen && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
             .clickable { openSettings() }.semantics { contentDescription = "Launcher settings" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Settings, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }
@@ -368,9 +389,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (settingsOpen && !peeking) LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
             draft = draft, onDraft = { draft = it }, onPeek = { peeking = true })
         if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
-        if (styles && !settingsOpen) StylePicker(repo, apps, favs, settings, cardData,
-            onPick = { s -> val before = ownSettings.homeStyle; lightTick(); repo.update { it.copy(homeStyle = s) }; styles = false; undoStyle = if (s != before) before to s else null },
-            onClose = { styles = false })
+        // The styles zoom in as home shrinks away (the pinch carried on), and zoom past you into the one picked.
+        androidx.compose.animation.AnimatedVisibility(styles && !settingsOpen,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleIn(spring(0.8f, Spring.StiffnessMediumLow), initialScale = 1.18f),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(260), targetScale = 1.12f)) {
+            StylePicker(repo, apps, favs, settings, cardData,
+                onPick = { s -> val before = ownSettings.homeStyle; lightTick(); repo.update { it.copy(homeStyle = s) }; styles = false; undoStyle = if (s != before) before to s else null },
+                onClose = { styles = false })
+        }
         undoStyle?.let { (before, now) ->
             LaunchedEffect(undoStyle) { delay(5_000); undoStyle = null }
             StyleToast(now.label, onUndo = { repo.update { it.copy(homeStyle = before) }; undoStyle = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp))

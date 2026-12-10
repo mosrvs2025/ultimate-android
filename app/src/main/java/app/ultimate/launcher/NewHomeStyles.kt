@@ -289,7 +289,17 @@ internal fun StylePicker(repo: LauncherRepo, apps: List<HomeApp>, favs: List<Str
             LazyRow(Modifier.fillMaxWidth().weight(1f).padding(top = 12.dp), state = state, contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 items(HomeStyle.entries, key = { it.name }) { style ->
                     val on = style == settings.homeStyle
-                    Column(Modifier.width(176.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    // Cards land one after another outwards from the one you're wearing, rising and settling with a little bounce.
+                    val appear = remember { androidx.compose.animation.core.Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        kotlinx.coroutines.delay(kotlin.math.abs(HomeStyle.entries.indexOf(style) - start) * 55L)
+                        appear.animateTo(1f, androidx.compose.animation.core.spring(0.62f, androidx.compose.animation.core.Spring.StiffnessLow))
+                    }
+                    Column(Modifier.width(176.dp).graphicsLayer {
+                        val v = appear.value
+                        translationY = (1f - v) * 80.dp.toPx(); alpha = v.coerceIn(0f, 1f)
+                        val sc = 0.86f + 0.14f * v; scaleX = sc; scaleY = sc
+                    }, horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.clip(RoundedCornerShape(22.dp)).border(if (on) 2.dp else 1.dp, if (on) th.a else dim.copy(alpha = 0.35f), RoundedCornerShape(22.dp))) {
                             HomePreview(repo, apps, favs, settings.copy(homeStyle = style), cards, emptyList(), 176f / 360f, description = "${style.label} home style", onClick = { onPick(style) })
                         }

@@ -47,6 +47,9 @@ class LauncherRepo(context: Context) {
     private val icons = object : LruCache<String, ImageBitmap>(160) {}
     /** Learns which apps you open when, from launches made here, to offer them at the right moment. */
     val habits = LauncherHabits(app)
+    private val _recent = MutableStateFlow(prefs.getString("recent", null).orEmpty().split(',').filter { it.isNotBlank() })
+    /** Apps opened from here, newest first (the drawer's top row). Kept on the phone; Usage access is never asked for. */
+    val recent: StateFlow<List<String>> = _recent
 
     private val _apps = MutableStateFlow<List<HomeApp>>(emptyList())
     val apps: StateFlow<List<HomeApp>> = _apps
@@ -173,6 +176,7 @@ class LauncherRepo(context: Context) {
         val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
+        if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }
         return ok
     }
 
