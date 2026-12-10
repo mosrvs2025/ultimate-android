@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.55.0
+- My cameras shows every phone you're connected to as its own card, even when its camera is off, instead of "No cameras on yet". A phone with its camera off shows where you are (1. Connected, 2. Waiting for camera) with Ask to start camera, which pops up on that phone. When a camera turns off, its card keeps the last picture, dimmed, marked Camera off.
+- Each card says one thing at a time: Live, Connecting…, Camera off or Not watching. Problems such as lost contact show on that card instead of stacked banners. Wording speaks to you: "Camera is off on Galaxy Z Flip6. Tap Start camera on that phone, or ask it from here."
+- The live picture has Full screen, Flip camera (switches the other phone between back and front lenses), Snapshot (saves the picture to Pictures/Ultimate) and Stop watching. Once a phone is connected, Show my code and Scan a code move into a small + Add device button.
+- Devices have names you recognise, such as Galaxy Z Flip6 instead of SM-F741U, and you can rename any device (Desk cam, Living room) from the ⋮ menu on its card. When you scan a camera phone's code from My cameras, that phone is asked to start its camera as soon as it connects. If its Octopus Mesh screen is open, it asks right there: Use this phone as a camera? Start camera / Not now. The camera still only starts when you tap Start on that phone.
+
 ## 2.54.0
 - Each of your other devices on the Octopus Mesh screen is now a remote with big buttons. View camera shows its camera live right in the card (tap again to hide it). If its camera is off, Ask to start camera puts a notification on that phone which opens its camera screen; the camera still only starts when someone taps Start there.
 - The flashlight is one button that lights up yellow while the other phone's flashlight is really on, however it was turned on, and turns it off with the next tap. Your tap shows at once; a moment later the button follows what the phone itself reports.

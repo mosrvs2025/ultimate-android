@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
 import app.ultimate.MainActivity
+import app.ultimate.mesh.home.DeviceNames
 import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.mesh.home.ViewerGrants
 import kotlinx.coroutines.CoroutineScope
@@ -42,7 +43,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (cmd == Cmd.PING) { notifyPing(from.name); return mapOf("model" to Build.MODEL) }
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
-        if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE) {
+        if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed
             // network, and the request signed by a viewer key the owner approved. Nothing here can turn the camera on.
             val ok = when (val r = camera.gate(selfId).check(from.host, cmd, args)) {
@@ -61,13 +62,21 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                     if (whole != null) mapOf("ok" to "1", "complete" to "1") else mapOf("ok" to "1")
                 }
                 Cmd.RTC_ANSWER -> CameraRtc.calls.answerPiece(key, a["sid"].orEmpty(), a["part"]?.toIntOrNull() ?: 0)
+                Cmd.CAM_FLIP -> {
+                    val flip = CameraRtc.flip ?: throw IllegalStateException("this camera can't switch lenses")
+                    flip(); notifyRemote("$name switched this camera's lens"); mapOf("ok" to "1")
+                }
                 else -> { CameraRtc.close(key); camera.activity.drop(key); mapOf("ok" to "1") }
             }
         }
         // Asking only shows a notification that opens the camera screen here; the owner still taps Start. It never turns the camera on.
         if (cmd == Cmd.CAM_ASK) {
             if (camera.armed.value) return mapOf("ok" to "1", "state" to "on")
-            if (asks.allow(from.id, System.currentTimeMillis())) askForCamera(from.name)
+            if (asks.allow(from.id, System.currentTimeMillis())) {
+                val who = DeviceNames.label(DeviceNames.decode(MeshStore(app).nicknames)[from.id], from.name)
+                CamAsks.ask(who)  // the Mesh screen, if it is open, asks right there; the notification covers everywhere else
+                askForCamera(who)
+            }
             return mapOf("ok" to "1", "state" to "asked")
         }
         if (!lends()) throw IllegalStateException("this phone is not lending its sensors: turn on \"Lend this phone\" in Octopus Mesh there")

@@ -156,7 +156,7 @@ class ViewerGate(
     enum class Code { NOT_ARMED, NOT_READY, NETWORK, NO_PROOF, PENDING, REVOKED, REPLAY }
 
     fun check(peerHost: String?, cmd: String, args: Map<String, String>): Result {
-        if (!armed()) return Result.Refuse("this camera is not on: the owner has to arm it on that phone", Code.NOT_ARMED)
+        if (!armed()) return Result.Refuse(OFF_REASON, Code.NOT_ARMED)
         if (!serving()) return Result.Refuse("this camera is starting or reconnecting: try again in a moment", Code.NOT_READY)
         if (!policy().allowsPeer(peerHost)) return Result.Refuse("this camera only answers devices on its own Wi-Fi network", Code.NETWORK)
         val v = ViewerAuth.verify(cameraId(), cmd, args, clock()) ?: return Result.Refuse("this device is not signed in as a viewer: update Ultimate+ on it to 2.48.0 or later", Code.NO_PROOF)
@@ -172,9 +172,14 @@ class ViewerGate(
 
     companion object {
         const val PENDING_PREFIX = "waiting for approval:"
+        /** Said to a viewer when the camera is off. Spoken to the person holding the viewer, about the other phone. */
+        const val OFF_REASON = "Camera is off on that phone. Tap Start camera there to resume."
+
+        /** Whether [reason] says the camera is off (this version's words, or the older "this camera is not on"). */
+        fun isOff(reason: String?): Boolean = reason != null && (reason == OFF_REASON || "is not on" in reason)
 
         /** Whether a refusal is the owner's answer (not approved yet, removed, camera off, wrong network, not a viewer): waiting will not change it, so a viewer stops asking and says why. */
         fun isFinal(reason: String?): Boolean = reason != null && (reason.startsWith(PENDING_PREFIX) || "removed this device" in reason || "not signed in" in reason ||
-            "is not on" in reason || "own Wi-Fi network" in reason)
+            isOff(reason) || "own Wi-Fi network" in reason)
     }
 }

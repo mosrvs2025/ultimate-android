@@ -82,6 +82,8 @@ object Cmd {
     const val RTC_OFFER = "rtc.offer"
     const val RTC_ANSWER = "rtc.answer"
     const val RTC_BYE = "rtc.bye"
+    /** Switches the camera between back and front. A camera request like the others: only an approved viewer of a camera that is on. */
+    const val CAM_FLIP = "cam.flip"
     val FLING = setOf(FLING_APP, FLING_TEXT, FLING_BEGIN, FLING_CHUNK, FLING_END)
     /** Turns the device's flashlight on ("on" = "1") or off. Only on a device that lends itself. */
     const val TORCH = "torch"

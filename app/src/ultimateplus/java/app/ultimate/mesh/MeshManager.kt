@@ -20,6 +20,7 @@ import app.ultimate.web.WebNodes
 import app.ultimate.mesh.home.Backoff
 import app.ultimate.mesh.home.NetworkPolicy
 import app.ultimate.mesh.home.ViewerAuth
+import app.ultimate.mesh.home.DeviceNames
 import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.core.Signal
 import app.ultimate.movement.MovementStore
@@ -103,6 +104,14 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val torchTapped: Map<String, Pair<Boolean, Long>> = emptyMap(),
         /** Devices this phone is ringing right now. */
         val ringing: Set<String> = emptySet(),
+        /** One line per device for its card on My cameras (refused, lost contact, couldn't flip…), instead of stacked banners. */
+        val camNotes: Map<String, String> = emptyMap(),
+        /** Devices whose camera this phone has refused as off (the gate said so); cleared once a picture arrives. */
+        val camOff: Set<String> = emptySet(),
+        /** Devices you asked to start their camera, and when. */
+        val asked: Map<String, Long> = emptyMap(),
+        /** The names you gave your devices, by id. */
+        val nicknames: Map<String, String> = emptyMap(),
         val range: RangeState = RangeState.Idle,
         val house: HouseState = HouseState.Idle,
         /** You on the device map, from the watch beacon (null while not tracking); and which devices could not hear it. */
@@ -117,11 +126,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     init {
         // The Cameras page (in a computer's or the Quest's browser) lists these same devices and can start or stop watching them.
-        CamNodes.list = { _state.value.let { s -> s.peers.filter { it.id in s.alive && it.profile.camOn }.map { CamNodes.Node(it.id, it.name, it.id in s.viewing) } } }
+        CamNodes.list = { _state.value.let { s -> s.peers.filter { it.id in s.alive && it.profile.camOn }.map { CamNodes.Node(it.id, label(it), it.id in s.viewing) } } }
         CamNodes.watch = { id, on -> val known = _state.value.peers.any { it.id == id && it.id in _state.value.alive && it.profile.camOn }
             if (known && on) viewCamera(id) else if (!on) stopViewingCamera(id); known || !on }
     }
-    private val _state = MutableStateFlow(State(lends = MeshStore(app).lends, accepts = MeshStore(app).accepts))
+    private val _state = MutableStateFlow(State(lends = MeshStore(app).lends, accepts = MeshStore(app).accepts, nicknames = DeviceNames.decode(MeshStore(app).nicknames)))
     val state: StateFlow<State> = _state.asStateFlow()
     val store = MeshStore(app)
     private var roster = Roster.decode(store.roster)
@@ -405,8 +414,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     /** Asks [peerId]'s owner to start its camera (a notification there opens the camera screen). Nothing starts by itself. */
     fun askCamera(peerId: String) = scope.launch {
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.CAM_ASK) ?: throw IllegalStateException("Octopus Mesh is off") } }
-        notice(r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
-            { "${peerName(peerId)}: couldn't ask (${it.message})" }))
+        val text = r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
+            { "${peerName(peerId)}: couldn't ask (${it.message})" })
+        if (r.isSuccess) _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
+        else camNote(peerId, "Couldn't ask (${r.exceptionOrNull()?.message})")
+        notice(text)
     }
 
     /** Sends [text] (your clipboard) to [peerId], where it can be copied. */
@@ -424,7 +436,29 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         try { node?.command(peerId, Cmd.PING); log("pinged ${peerName(peerId)}") } catch (e: Exception) { log("ping failed: ${e.message}") }
     }
 
-    private fun peerName(id: String) = node?.peers()?.firstOrNull { it.id == id }?.name ?: id
+    private fun peerName(id: String) = label(id, node?.peers()?.firstOrNull { it.id == id }?.name ?: id)
+
+    /** What to call device [id] (model [model]) everywhere: your name for it, else "Galaxy Z Flip6" rather than "SM-F741U". */
+    fun label(id: String, model: String): String = DeviceNames.label(_state.value.nicknames[id], model)
+    fun label(p: MeshNode.Peer): String = label(p.id, p.name)
+
+    /** Names device [id]; a blank name goes back to the model name. */
+    fun setNickname(id: String, name: String) {
+        val clean = DeviceNames.clean(name)
+        _state.update { it.copy(nicknames = if (clean == null) it.nicknames - id else it.nicknames + (id to clean)) }
+        store.nicknames = DeviceNames.encode(_state.value.nicknames)
+    }
+
+    private fun camNote(peerId: String, text: String?) = _state.update { it.copy(camNotes = if (text == null) it.camNotes - peerId else it.camNotes + (peerId to text)) }
+
+    /** Switches the camera of [peerId] between back and front (an approved viewer only, like watching). */
+    fun flipCamera(peerId: String) = scope.launch {
+        val n = node ?: return@launch
+        val signer = ViewerKeys.signer()
+        val r = runCatching { n.command(peerId, Cmd.CAM_FLIP, ViewerAuth.sign(signer, peerId, Cmd.CAM_FLIP, emptyMap(), Build.MODEL, System.currentTimeMillis()), 5_000) }
+        r.onFailure { e -> camNote(peerId, if (e.message?.let { "unknown command" in it || "not lending" in it } == true) "Couldn't flip: update Ultimate+ on that phone to 2.55.0 or later." else "Couldn't flip the camera (${e.message})") }
+        log(r.fold({ "${peerName(peerId)}: switched lens" }, { "${peerName(peerId)}: ${it.message}" }))
+    }
 
     // ---- watching another device's camera ----
 
@@ -453,7 +487,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         if (viewJobs[peerId]?.isActive == true) return
         val server = (app as? UltimateApp)?.sendServer ?: return
         val name = peerName(peerId); val id = camId(peerId)
-        _state.update { it.copy(viewing = it.viewing + peerId) }
+        _state.update { it.copy(viewing = it.viewing + peerId, camOff = it.camOff - peerId) }
         viewJobs[peerId] = scope.launch {
             var attempt = 0
             var quiet = false
@@ -464,11 +498,15 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                     val result = watchOnce(n, peerId, name, id, server, quiet)
                     quiet = result is Watch.Upgrade
                     when (val r = result) {
-                        is Watch.Fatal -> { notice("$name: ${r.why}"); break }
+                        is Watch.Fatal -> {
+                            // Said on the device's own card, once; the old banner said the same thing again in the third person.
+                            if (ViewerGate.isOff(r.why)) _state.update { it.copy(camOff = it.camOff + peerId, camNotes = it.camNotes - peerId) } else camNote(peerId, r.why)
+                            break
+                        }
                         Watch.Upgrade -> delay(500)
                         is Watch.Retry -> {
                             attempt = if (r.ranMs > 15_000) 1 else attempt + 1
-                            if (attempt == 1) notice("Lost contact with $name's camera; trying again.")
+                            if (attempt == 1) camNote(peerId, "Lost contact; trying again.")
                             delay(backoff.delayMs(attempt))
                         }
                     }
@@ -489,17 +527,17 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val asm = CamFrames.Assembler(); var have = -1; var misses = 0
         // Live video and sound first, if that device can do it; still pictures if it can't, or if the call won't connect.
         if (canGoLive) {
-            val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.DEFAULT) { server.camPut(id, "$name · live", it) }
+            val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.DEFAULT) { server.camPut(id, "$name · live", it); seen(peerId) }
             val connected = try { live.start(); true } catch (e: kotlinx.coroutines.CancellationException) { live.stop(); throw e
             } catch (e: Exception) {
                 live.stop()
                 fatalReason(e)?.let { return Watch.Fatal(it) }
-                if (!quiet) notice("Live video from $name did not connect (${e.message ?: "no reason given"}); showing still pictures instead."); false
+                if (!quiet) log("live video from $name did not connect (${e.message ?: "no reason given"}); trying pictures"); false
             }
             if (connected) {
                 try { while (kotlinx.coroutines.currentCoroutineContext().isActive && live.alive()) delay(1_000) } finally { live.stop() }
                 if (!kotlinx.coroutines.currentCoroutineContext().isActive) return Watch.Retry(0)
-                notice("Live video from $name stopped; showing still pictures.")
+                log("live video from $name stopped; trying pictures")
             }
         }
         val stillsSince = System.currentTimeMillis()
@@ -513,7 +551,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                     misses = 0
                     when (val st = asm.accept(r)) {
                         is CamFrames.Step.More -> { part = st.next; seq = st.seq; continue }
-                        is CamFrames.Step.Done -> { server.camPut(id, "$name · camera", st.jpeg); have = st.seq; pause = 60L }
+                        is CamFrames.Step.Done -> { server.camPut(id, "$name · camera", st.jpeg); seen(peerId); have = st.seq; pause = 60L }
                         CamFrames.Step.Same -> pause = 150L
                         CamFrames.Step.None -> pause = 400L
                         CamFrames.Step.Gone -> pause = 30L
@@ -531,6 +569,12 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     }
 
     fun stopViewingCamera(peerId: String) { viewJobs.remove(peerId)?.cancel() }
+
+    /** A picture came from [peerId]: whatever its card said about trouble or the camera being off no longer holds. */
+    private fun seen(peerId: String) {
+        val s = _state.value
+        if (peerId in s.camNotes || peerId in s.camOff || peerId in s.asked) _state.update { it.copy(camNotes = it.camNotes - peerId, camOff = it.camOff - peerId, asked = it.asked - peerId) }
+    }
 
     // ---- remote recording ----
 
