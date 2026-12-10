@@ -76,4 +76,31 @@ object EasyCameras {
         ageMs < 6_000 -> "${ageMs / 1000} s ago"
         else -> null
     }
+
+    /**
+     * What a connected device's card on My cameras shows. One state per card, so the screen never says two things at once:
+     * LIVE (pictures arriving), CONNECTING (camera on, no picture yet or pictures paused), OFF (camera off on that phone; the last picture
+     * stays, dimmed, if there was one), STOPPED (you closed it here; the camera may still be on).
+     */
+    enum class Card { LIVE, CONNECTING, OFF, STOPPED }
+
+    /** [frameAgeMs] is the age of the newest picture from that device (null if none has come); [refused] means it said its camera is off. */
+    fun card(camOn: Boolean, frameAgeMs: Long?, stoppedHere: Boolean, refused: Boolean = false): Card = when {
+        !camOn || refused -> Card.OFF
+        stoppedHere -> Card.STOPPED
+        frameAgeMs != null && frameAgeMs < 6_000 -> Card.LIVE
+        else -> Card.CONNECTING
+    }
+
+    fun cardStatus(c: Card): String = when (c) {
+        Card.LIVE -> "Live"
+        Card.CONNECTING -> "Connecting…"
+        Card.OFF -> "Camera off"
+        Card.STOPPED -> "Not watching"
+    }
+
+    /** The one line under a card whose camera is off: says exactly what to do, to you, on which phone. */
+    fun offCue(device: String, asked: Boolean): String =
+        if (asked) "Asked. On $device, tap Start camera. It shows up here by itself."
+        else "Camera is off on $device. Tap Start camera on that phone, or ask it from here."
 }

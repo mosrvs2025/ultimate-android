@@ -32,6 +32,19 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
+import app.ultimate.mesh.home.DeviceNames
+import androidx.compose.material.icons.rounded.VideocamOff
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.HourglassTop
+import androidx.compose.material.icons.rounded.FullscreenExit
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Cameraswitch
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
@@ -278,10 +291,20 @@ fun LivePreview(modifier: Modifier = Modifier) {
 /** What the watching screen needs from the Mesh screen. */
 class WatchActions(val onClose: () -> Unit, val onShowCode: () -> Unit, val onScanned: (CameraPairing.Ticket) -> Unit, val onWatch: (String) -> Unit, val onStopWatching: (String) -> Unit, val onDismissNotice: (String) -> Unit)
 
+/** What one device's card shows; built from the mesh state so the card itself stays simple to test. */
+data class DeviceCardView(val id: String, val label: String, val model: String, val card: EasyCameras.Card, val note: String?, val asked: Boolean)
+
+/** What a device's card can do. */
+class DeviceCardActions(
+    val onOpen: () -> Unit, val onAsk: () -> Unit, val onFlip: () -> Unit, val onSnapshot: () -> Unit,
+    val onStop: () -> Unit, val onWatch: () -> Unit, val onRename: () -> Unit,
+)
+
 /**
- * Every camera of yours, live, in a grid: phones in camera mode on the mesh are opened as soon as this screen is up (and closed again
- * when it goes, unless something else was already showing them). Tap a camera to see it full screen. "Add a camera" shows the code
- * a new camera phone scans.
+ * Every device of yours that has a camera, one card each: its live picture with Full screen / Flip / Snapshot / Stop, or, when its camera
+ * is off, the last picture dimmed (or the two steps) with Ask to start camera. Cameras that are on are opened as soon as this screen is up
+ * (and closed again when it goes, unless something else was already showing them). The pairing buttons live under "+ Add device" once a
+ * phone is connected.
  */
 @Composable
 fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: WatchActions) {
@@ -290,21 +313,41 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
     var clock by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) { while (true) { delay(1_000); clock++ } }
     val cams = remember(tick, clock) { server.cams.list() }
-    val livePeers = s.peers.filter { it.id in s.alive && it.profile.camOn }
-    val idle = s.peers.filter { it.id in s.alive && !it.profile.camOn && Cap.Camera in it.profile.caps }
+    val context = LocalContext.current
+    // The newest picture from each camera, kept after it stops, so a card can show it dimmed instead of going blank.
+    val last = remember { androidx.compose.runtime.mutableStateMapOf<String, CamRegistry.Cam>() }
+    LaunchedEffect(cams) { cams.forEach { last[it.id] = it } }
+    // Cameras you closed here: not reopened by themselves until you tap Watch.
+    var stopped by remember { mutableStateOf(setOf<String>()) }
+    val stoppedNow by androidx.compose.runtime.rememberUpdatedState(stopped)
+    val devices = s.peers.filter { it.id in s.alive && (it.profile.camOn || Cap.Camera in it.profile.caps) }
     // Open every camera that is on, and close only what this screen opened.
     val opened = remember { mutableSetOf<String>() }
     // Asked again every few seconds, so a camera that was waiting for you to tap Allow on it shows up once you have.
     LaunchedEffect(Unit) {
         while (true) {
             val st = manager.state.value
-            st.peers.filter { it.id in st.alive && it.profile.camOn && it.id !in st.viewing }.forEach { p -> opened += p.id; a.onWatch(p.id) }
+            st.peers.filter { it.id in st.alive && it.profile.camOn && it.id !in st.viewing && it.id !in stoppedNow }.forEach { p -> opened += p.id; a.onWatch(p.id) }
             delay(5_000)
         }
     }
     DisposableEffect(Unit) { onDispose { opened.forEach(a.onStopWatching); opened.clear() } }
     var big by remember { mutableStateOf<String?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var renaming by remember { mutableStateOf<DeviceCardView?>(null) }
+    var toast by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(toast) { if (toast != null) { delay(2_500); toast = null } }
+    val now = System.currentTimeMillis()
+    fun snapshot(label: String, cam: CamRegistry.Cam?) {
+        toast = if (cam == null) "No picture to save yet" else CamSnapshot.save(context, label, cam.frame)?.let { "Saved to Pictures/Ultimate" } ?: "Couldn't save the picture"
+    }
+    val views = devices.map { p ->
+        val cam = cams.firstOrNull { it.id == manager.camId(p.id) }
+        DeviceCardView(p.id, manager.label(p), p.name,
+            EasyCameras.card(p.profile.camOn, cam?.let { now - it.at }, p.id in stopped, refused = p.id in s.camOff),
+            s.camNotes[p.id], p.id in s.asked)
+    }
+    val deviceCamIds = devices.map { manager.camId(it.id) }.toSet()
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyVerticalGrid(GridCells.Adaptive(300.dp), Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
@@ -313,50 +356,181 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(a.onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text("My cameras", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    if (link.phones.isNotEmpty()) AddDeviceButton(a.onShowCode) { scanning = true }
                 }
             }
-            item(span = { GridItemSpan(maxLineSpan) }) { ConnectStrip(link, a.onShowCode, { scanning = true }, onDark = false) }
-            s.notices.takeLast(2).forEach { n ->
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(12.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(n, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                        TextButton({ a.onDismissNotice(n) }) { Text("OK") }
+            // Not connected to anything yet: the two pairing buttons up front, and what to do.
+            if (link.phones.isEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }) { ConnectStrip(link, a.onShowCode, { scanning = true }, onDark = false) }
+                if (cams.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.Videocam, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+                        Text("No phones connected yet", style = MaterialTheme.typography.titleMedium)
+                        Text("Tap Show my code and scan it with the phone you want as a camera. It asks to start its camera, and appears here.",
+                            style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
                     }
                 }
             }
-            val shownIds = cams.map { it.id }.toSet()
-            items(cams, key = { it.id }) { cam -> CamTile(cam, onOpen = { big = cam.id }) }
-            // Cameras that are on but whose first picture has not arrived yet.
-            items(livePeers.filter { manager.camId(it.id) !in shownIds }, key = { "wait-" + it.id }) { p ->
-                Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(18.dp)).background(Color(0xFF111418)), contentAlignment = Alignment.Center) {
-                    Text("Connecting to ${p.name}…", color = Color.White)
-                }
+            items(views, key = { it.id }) { v ->
+                val cam = cams.firstOrNull { it.id == manager.camId(v.id) } ?: last[manager.camId(v.id)]
+                DeviceCard(v, cam, DeviceCardActions(
+                    onOpen = { big = manager.camId(v.id) },
+                    onAsk = { manager.askCamera(v.id) },
+                    onFlip = { manager.flipCamera(v.id) },
+                    onSnapshot = { snapshot(v.label, cam) },
+                    onStop = { stopped = stopped + v.id; opened -= v.id; a.onStopWatching(v.id) },
+                    onWatch = { stopped = stopped - v.id; opened += v.id; a.onWatch(v.id) },
+                    onRename = { renaming = v },
+                ))
             }
-            if (cams.isEmpty() && livePeers.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.Videocam, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
-                    Text("No cameras on yet", style = MaterialTheme.typography.titleMedium)
-                    Text("On the phone you want as a camera: Octopus Mesh → Use this phone as a camera. Connect the two phones with Show my code / Scan a code, then tap Start camera there. It appears here by itself.",
-                        style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                }
-            }
-            if (idle.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text(idle.joinToString(", ") { it.name } + (if (idle.size == 1) " is" else " are") + " connected with the camera off. On that phone tap Use this phone as a camera → Start camera.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            // Cameras that are not one of your phones (a browser or headset using the Cameras page).
+            items(cams.filter { it.id !in deviceCamIds }, key = { it.id }) { cam -> CamTile(cam, onOpen = { big = cam.id }) }
         }
         if (scanning) CodeScanner(a.onScanned) { scanning = false }
+        renaming?.let { v -> RenameDialog(v.label, v.model, onSave = { manager.setNickname(v.id, it); renaming = null }, onClose = { renaming = null }) }
         big?.let { id ->
             val cam = cams.firstOrNull { it.id == id }
+            val v = views.firstOrNull { manager.camId(it.id) == id }
             if (cam == null) big = null else Box(Modifier.fillMaxSize().background(Color.Black).clickable { big = null }) {
                 CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Fit, sample = 1)
                 Row(Modifier.align(Alignment.TopStart).statusBarsPadding().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ big = null }) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
-                    Text(cam.name, color = Color.White, fontSize = 16.sp)
+                    Text(v?.label ?: cam.name, color = Color.White, fontSize = 16.sp)
                 }
+                if (v != null) FeedToolbar(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(16.dp), full = true,
+                    onFull = { big = null }, onFlip = { manager.flipCamera(v.id) }, onSnapshot = { snapshot(v.label, cam) },
+                    onStop = { big = null; stopped = stopped + v.id; opened -= v.id; a.onStopWatching(v.id) })
             }
         }
+        toast?.let { t ->
+            Text(t, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.inverseSurface).padding(14.dp, 10.dp), color = MaterialTheme.colorScheme.inverseOnSurface)
+        }
     }
+}
+
+/** "+ Add device": the pairing buttons, out of the way once a phone is connected. */
+@Composable
+fun AddDeviceButton(onShowCode: () -> Unit, onScan: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        TextButton({ open = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add device") }
+        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+            androidx.compose.material3.DropdownMenuItem({ Text("Show my code") }, { open = false; onShowCode() }, leadingIcon = { Icon(Icons.Rounded.QrCode2, null) })
+            androidx.compose.material3.DropdownMenuItem({ Text("Scan a code") }, { open = false; onScan() }, leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) })
+        }
+    }
+}
+
+/** One device: name and one status, the picture (or what to do), and the buttons that make sense for that state. */
+@Composable
+fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions) {
+    val live = v.card == EasyCameras.Card.LIVE
+    androidx.compose.material3.Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(when (v.card) {
+                    EasyCameras.Card.LIVE -> Color(0xFFFF5252); EasyCameras.Card.CONNECTING -> Color(0xFFFFB74D); else -> MaterialTheme.colorScheme.outline }))
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(v.label, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(EasyCameras.cardStatus(v.card), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                var menu by remember { mutableStateOf(false) }
+                Box {
+                    IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "More for ${v.label}") }
+                    androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                        androidx.compose.material3.DropdownMenuItem({ Text("Rename") }, { menu = false; a.onRename() }, leadingIcon = { Icon(Icons.Rounded.Edit, null) })
+                    }
+                }
+            }
+            Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(16.dp)).background(Color(0xFF111418))
+                .then(if (live) Modifier.clickable(onClick = a.onOpen) else Modifier), contentAlignment = Alignment.Center) {
+                if (cam != null) {
+                    CamPicture(cam, Modifier.fillMaxSize(), ContentScale.Crop, sample = 2)
+                    if (!live) Box(Modifier.fillMaxSize().background(Color(0xB3000000)))
+                }
+                when (v.card) {
+                    EasyCameras.Card.LIVE -> {
+                        Row(Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color(0x99000000)).padding(8.dp, 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(7.dp).clip(CircleShape).background(Color(0xFFFF5252))); Spacer(Modifier.width(5.dp))
+                            Text("LIVE", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        FeedToolbar(Modifier.align(Alignment.BottomCenter).padding(8.dp), full = false, onFull = a.onOpen, onFlip = a.onFlip, onSnapshot = a.onSnapshot, onStop = a.onStop)
+                    }
+                    EasyCameras.Card.CONNECTING -> Text(if (cam != null) "Reconnecting…" else "Connecting to ${v.label}…", color = Color.White)
+                    EasyCameras.Card.STOPPED -> Text("Not watching", color = Color.White)
+                    EasyCameras.Card.OFF -> if (cam != null) Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(Icons.Rounded.VideocamOff, null, tint = Color.White)
+                        Text("Camera off", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    } else Steps()
+                }
+            }
+            when (v.card) {
+                EasyCameras.Card.OFF -> {
+                    Text(EasyCameras.offCue(v.label, v.asked), style = MaterialTheme.typography.bodyMedium)
+                    if (v.asked) OutlinedButton(a.onAsk, Modifier.fillMaxWidth()) { Text("Ask again") }
+                    else Button(a.onAsk, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Ask to start camera") }
+                }
+                EasyCameras.Card.STOPPED -> Button(a.onWatch, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Visibility, null); Spacer(Modifier.width(8.dp)); Text("Watch") }
+                else -> {}
+            }
+            v.note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        }
+    }
+}
+
+/** "1. Connected ✓ → 2. Waiting for camera": where you are with a phone whose camera is off. */
+@Composable
+private fun Steps() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.CheckCircle, null, Modifier.size(20.dp), tint = Color(0xFF69F0AE)); Spacer(Modifier.width(6.dp))
+            Text("1. Connected", color = Color.White)
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.HourglassTop, null, Modifier.size(20.dp), tint = Color(0xFFFFB74D)); Spacer(Modifier.width(6.dp))
+            Text("2. Waiting for camera", color = Color.White)
+        }
+    }
+}
+
+/** Full screen, Flip camera, Snapshot, Stop: on the live picture. */
+@Composable
+fun FeedToolbar(modifier: Modifier, full: Boolean, onFull: () -> Unit, onFlip: () -> Unit, onSnapshot: () -> Unit, onStop: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(24.dp)).background(Color(0x99000000)).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onFull) { Icon(if (full) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (full) "Exit full screen" else "Full screen", tint = Color.White) }
+        IconButton(onFlip) { Icon(Icons.Rounded.Cameraswitch, "Flip camera", tint = Color.White) }
+        IconButton(onSnapshot) { Icon(Icons.Rounded.PhotoCamera, "Snapshot", tint = Color.White) }
+        IconButton(onStop) { Icon(Icons.Rounded.Stop, "Stop watching", tint = Color.White) }
+    }
+}
+
+/** Your name for a device ("Desk cam"); empty goes back to its model name. */
+@Composable
+fun RenameDialog(current: String, model: String, onSave: (String) -> Unit, onClose: () -> Unit) {
+    var text by remember { mutableStateOf(current) }
+    androidx.compose.material3.AlertDialog(onClose,
+        title = { Text("Name this device") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedTextField(text, { text = it.take(DeviceNames.MAX_NICKNAME) }, singleLine = true, label = { Text("Name") }, placeholder = { Text("Desk cam, Living room…") })
+                Text("Model: ${DeviceNames.friendly(model)}. Leave empty to use it.", style = MaterialTheme.typography.bodySmall)
+            }
+        },
+        confirmButton = { TextButton({ onSave(text) }) { Text("Save") } },
+        dismissButton = { TextButton(onClose) { Text("Cancel") } })
+}
+
+/** "Galaxy Z Fold6 wants to use this phone as a camera": the in-app ask. Start is your tap on this phone; nothing starts without it. */
+@Composable
+fun CameraAskDialog(who: String, onStart: () -> Unit, onNotNow: () -> Unit) {
+    androidx.compose.material3.AlertDialog(onNotNow,
+        icon = { Icon(Icons.Rounded.Videocam, null) },
+        title = { Text("Use this phone as a camera?") },
+        text = { Text("$who wants to see this phone's camera. You'll see the picture here and who is watching, and you can stop it any time.") },
+        confirmButton = { Button(onStart) { Text("Start camera") } },
+        dismissButton = { TextButton(onNotNow) { Text("Not now") } })
 }
 
 @Composable

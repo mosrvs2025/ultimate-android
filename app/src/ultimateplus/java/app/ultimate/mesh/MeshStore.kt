@@ -55,6 +55,11 @@ class MeshStore(context: Context) {
         get() = prefs.getString("typed", "") ?: ""
         set(v) { prefs.edit().putString("typed", v).apply() }
 
+    /** The names you gave your devices ("Desk cam"), as [app.ultimate.mesh.home.DeviceNames.encode] writes them. */
+    var nicknames: String
+        get() = prefs.getString("nicknames", "") ?: ""
+        set(v) { prefs.edit().putString("nicknames", v).apply() }
+
     var roster: String
         get() = prefs.getString("roster", "") ?: ""
         set(v) { prefs.edit().putString("roster", v).apply() }

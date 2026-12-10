@@ -8,6 +8,24 @@ multi-camera grid and a registry. Neither is built here; the seams are listed at
 > tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`/`PROJECT_STATUS.md`. The hardware
 > checklist below is for the owner to run.
 
+## 2.55.0: My cameras as device cards
+
+- **One card per connected phone** with a camera, whether its camera is on or not. A card has exactly one state (`EasyCameras.card`):
+  Live, Connecting…, Camera off, or Not watching (you closed it here). A camera that turns off keeps its last picture, dimmed.
+  A phone with its camera off shows "1. Connected / 2. Waiting for camera" and **Ask to start camera** (`cam.ask`).
+- **Problems go on the card** (`MeshManager.State.camNotes`, `camOff`), not as stacked banners. The camera-off refusal is now
+  `ViewerGate.OFF_REASON` ("Camera is off on that phone. Tap Start camera there to resume."). `ViewerGate.isOff` still recognises
+  the older "this camera is not on" from phones on earlier versions. The "showing still pictures" notices are gone; the card shows what arrives.
+- **Feed toolbar:** Full screen, Flip camera, Snapshot, Stop watching. Flip is a new camera command, `cam.flip`, that goes through the same
+  `ViewerGate` as watching: the camera must be on and the viewer approved and signed. It calls `switchCamera` on the running capturer and
+  notifies the camera phone. Snapshot saves the JPEG on screen to Pictures/Ultimate (MediaStore) only when you tap it.
+- **Pairing tucks away:** once a phone is connected, Show my code / Scan a code sit under **+ Add device**.
+- **Auto-ask after scanning:** scanning a camera phone's code from My cameras sends `cam.ask` to it as soon as it connects. On that phone,
+  if the Octopus Mesh screen is open, a dialog asks "Use this phone as a camera? Start camera / Not now" (`CamAsks`); otherwise the
+  notification does. Either way, the camera starts only from a tap on that phone.
+- **Names:** `DeviceNames` turns Samsung model numbers into names people say (SM-F741U → Galaxy Z Flip6) and never guesses unknown
+  models. Your own names (⋮ → Rename) are kept on this phone (`MeshStore.nicknames`) and win everywhere: cards, remotes and the Cameras page.
+
 ## 2.53.0: the easy way (one scan, live preview, a grid)
 
 The Mesh screen opens on two big buttons; everything from Phase 1 is still there under **More**.

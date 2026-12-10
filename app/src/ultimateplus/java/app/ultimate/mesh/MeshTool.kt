@@ -120,6 +120,7 @@ class MeshTool(context: Context) : Tool {
         var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
         var joining by remember { mutableStateOf<String?>(null) }
         var armWhenUp by remember { mutableStateOf(false) }
+        var askAfterJoin by remember { mutableStateOf<String?>(null) }
         var pairQr by remember { mutableStateOf<String?>(null) }
         val uiScope = rememberCoroutineScope()
         fun startMesh(c: String) {
@@ -149,28 +150,45 @@ class MeshTool(context: Context) : Tool {
         // watch this one, and, on the camera screen, start the camera once connected.
         fun joinScanned(t: app.ultimate.mesh.home.CameraPairing.Ticket, thenArm: Boolean) {
             camNode.grants.preApprove(t.viewerKey, t.viewerName)
+            // Scanned from My cameras: the other phone is the camera, so ask it to start as soon as it is connected (it still has to tap Start).
+            if (!thenArm) askAfterJoin = t.viewerName
             if (s.running && s.code == t.code) { if (thenArm) requestArm(); return }
             uiScope.launch {
-                joining = "Connecting to ${t.viewerName}…"
+                joining = "Connecting to ${app.ultimate.mesh.home.DeviceNames.friendly(t.viewerName)}…"
                 if (manager.state.value.running) { manager.stop(); var waited = 0; while (manager.state.value.running && waited < 50) { kotlinx.coroutines.delay(100); waited++ } }
                 armWhenUp = thenArm; startMesh(t.code)
             }
         }
         LaunchedEffect(s.running, armWhenUp, s.error) { if ((s.running || s.error != null) && !armWhenUp) joining = null }
-        val link = LinkInfo(s.running, s.peers.filter { it.id in s.alive }.map { it.name }, joining)
+        val link = LinkInfo(s.running, s.peers.filter { it.id in s.alive }.map { manager.label(it) }, joining)
+        LaunchedEffect(askAfterJoin, s.alive, s.peers) {
+            val want = askAfterJoin ?: return@LaunchedEffect
+            val p = s.peers.firstOrNull { it.id in s.alive && it.name == want } ?: return@LaunchedEffect
+            askAfterJoin = null
+            if (!p.profile.camOn) manager.askCamera(p.id)
+        }
+        // Starts this phone's camera: only ever from a tap here (Start camera, or Start in the ask below).
+        fun startCameraHere() {
+            if (s.running) requestArm()
+            else {
+                // No mesh yet: start it (with the code this phone has, or a new one) and the camera right after.
+                val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
+                joining = "Starting the mesh…"; armWhenUp = true; startMesh(c)
+            }
+        }
+        // Another of your phones asked for this camera while this screen is open: ask right here.
+        val askedBy by CamAsks.pending.collectAsState()
+        val asking = askedBy?.let { CamAsks.current() }
+        LaunchedEffect(askedBy, camStatus.state.armed) { if (askedBy != null && (camStatus.state.armed || asking == null)) CamAsks.pending.value = null }
+        asking?.takeIf { !camStatus.state.armed }?.let { who ->
+            CameraAskDialog(who, onStart = { CamAsks.pending.value = null; camMode = "camera"; startCameraHere() }, onNotNow = { CamAsks.pending.value = null })
+        }
         if (codeShown) CodeDialog(pairQr, shownCode) { codeShown = false }
         if (camMode == "camera") {
             CameraPhoneScreen(camStatus, camGrants, camProblems, link,
                 busy = s.error?.takeIf { !s.running }?.let { "Couldn't start the mesh: $it" },
                 a = CameraPhoneActions(
-                    onStart = {
-                        if (s.running) requestArm()
-                        else {
-                            // No mesh yet: start it (with the code this phone has, or a new one) and the camera right after.
-                            val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
-                            joining = "Starting the mesh…"; armWhenUp = true; startMesh(c)
-                        }
-                    },
+                    onStart = ::startCameraHere,
                     onStop = { camNode.disarm(); camProblems = emptyList() },
                     onPaired = { t -> joinScanned(t, thenArm = true) },
                     onApprove = { camNode.grants.approve(it) }, onDeny = { camNode.grants.forget(it) },
@@ -214,7 +232,7 @@ class MeshTool(context: Context) : Tool {
                 // The link to each connected device, as two drops joined by a flowing stream while they exchange anything.
                 if (s.running) s.peers.filter { it.id in s.alive }.take(3).forEach { p ->
                     item(key = "link-" + p.id) {
-                        LiquidSync(s.flows.any { it.to == p.id } || s.remote?.peerId == p.id || s.range is MeshManager.RangeState.Measuring, s.selfName, p.name,
+                        LiquidSync(s.flows.any { it.to == p.id } || s.remote?.peerId == p.id || s.range is MeshManager.RangeState.Measuring, app.ultimate.mesh.home.DeviceNames.friendly(s.selfName), manager.label(p),
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), status = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" } ?: "connected · ${p.rttMs.toInt()} ms")
                     }
                 }
@@ -253,7 +271,7 @@ class MeshTool(context: Context) : Tool {
                     items(s.peers) { p ->
                         val alive = p.id in s.alive
                         val tick = camTickNow
-                        RemoteCard(p, RemoteView(alive, p.id in s.viewing, RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], nowMs), p.id in s.ringing,
+                        RemoteCard(p.copy(name = manager.label(p)), RemoteView(alive, p.id in s.viewing, RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], nowMs), p.id in s.ringing,
                                 if (tick >= 0 && p.id in s.viewing) sendSrv.cams.get(manager.camId(p.id)) else null),
                             status = if (alive) "connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "out of reach",
                             bandNote = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" },
@@ -316,7 +334,7 @@ class MeshTool(context: Context) : Tool {
 
     @Composable private fun ThisPhone(s: MeshManager.State, showCode: Boolean, onToggleCode: () -> Unit, onLend: (Boolean) -> Unit, onStopRecording: () -> Unit, onBluetooth: () -> Unit, onAccept: (Boolean) -> Unit = {}) {
         Column(Modifier.fillMaxWidth().padding(16.dp, 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("This phone: ${s.selfName}", style = MaterialTheme.typography.titleSmall)
+            Text("This phone: ${app.ultimate.mesh.home.DeviceNames.friendly(s.selfName)}", style = MaterialTheme.typography.titleSmall)
             Text(s.profile.describe(), style = MaterialTheme.typography.bodySmall)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

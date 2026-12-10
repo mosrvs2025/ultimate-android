@@ -131,7 +131,7 @@ class ViewerAccessTest {
         armed.set(false)
         val flip = SoftwareSigner()
         val r = ask(flip)
-        assertTrue(r.reason(), r.reason().contains("not on")); assertTrue(grants.all().isEmpty())
+        assertTrue(r.reason(), ViewerGate.isOff(r.reason())); assertTrue(grants.all().isEmpty())
         grants.approve(fp(flip))   // nothing to approve; and even a previously approved viewer gets nothing while stopped:
         armed.set(true); ask(flip); grants.approve(fp(flip)); armed.set(false)
         assertTrue(ask(flip).isFailure); assertTrue(served.isEmpty())

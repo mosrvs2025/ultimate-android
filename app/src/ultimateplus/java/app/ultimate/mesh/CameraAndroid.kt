@@ -107,6 +107,7 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
             running = true
             cap.startCapture(profile.width, profile.height, profile.fps)
             videoTrack = factory.createVideoTrack("camera", source).also { it.addSink(stills); CameraRtc.video = it }
+            CameraRtc.flip = { capturer?.switchCamera(null) }
             if (audio) {
                 audioSource = factory.createAudioSource(MediaConstraints())
                 audioTrack = factory.createAudioTrack("mic", audioSource).also { CameraRtc.audio = it }
@@ -125,7 +126,7 @@ class WebRtcCaptureSource(private val context: Context, private val latest: CamF
 
     private fun releaseAll() {
         isOpen = false; running = false
-        CameraRtc.closeAll(); CameraRtc.video = null; CameraRtc.audio = null
+        CameraRtc.closeAll(); CameraRtc.video = null; CameraRtc.audio = null; CameraRtc.flip = null
         runCatching { capturer?.stopCapture() }; runCatching { capturer?.dispose() }
         runCatching { videoTrack?.removeSink(stills) }; runCatching { videoTrack?.dispose() }; runCatching { audioTrack?.dispose() }
         runCatching { videoSource?.dispose() }; runCatching { audioSource?.dispose() }; runCatching { helper?.dispose() }

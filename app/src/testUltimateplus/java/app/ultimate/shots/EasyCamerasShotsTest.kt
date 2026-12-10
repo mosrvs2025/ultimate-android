@@ -52,4 +52,17 @@ class EasyCamerasShotsTest {
         androidx.compose.foundation.layout.Column { app.ultimate.mesh.RemoteCard(p, app.ultimate.mesh.RemoteView(true, false, true, false, null), "connected via this Wi-Fi · 259 ms", "Bluetooth: in the same room",
             app.ultimate.mesh.RemoteActions({}, {}, {}, {}, {}, {}, {}, {})) }
     }
+
+    private fun card(card: app.ultimate.mesh.home.EasyCameras.Card, asked: Boolean = false) = app.ultimate.mesh.DeviceCardView("p1", "Galaxy Z Flip6", "SM-F741U", card, null, asked)
+    private val cardActions = app.ultimate.mesh.DeviceCardActions({}, {}, {}, {}, {}, {}, {})
+
+    @Test fun myCameras() = shoot("my-cameras.png") {
+        Column {
+            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                androidx.compose.material3.Text("My cameras", Modifier.weight(1f), style = androidx.compose.material3.MaterialTheme.typography.titleLarge)
+                app.ultimate.mesh.AddDeviceButton({}, {})
+            }
+            app.ultimate.mesh.DeviceCard(card(app.ultimate.mesh.home.EasyCameras.Card.OFF), null, cardActions)
+        }
+    }
 }

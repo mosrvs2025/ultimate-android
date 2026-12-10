@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap
 object CameraRtc {
     val calls = RtcSignal.Calls()
     @Volatile var video: VideoTrack? = null
+    /** Switches the running camera between back and front; null while no camera is open. */
+    @Volatile var flip: (() -> Unit)? = null
     @Volatile var audio: AudioTrack? = null
 
     private class Call(val pc: PeerConnection, val name: String) {
