@@ -19,13 +19,31 @@ object MeshProfiles {
     }
 
     @Volatile private var hardware: DeviceProfile? = null
+    @Volatile private var torch = false
+    @Volatile private var torchWatched = false
+
+    /** Whether this phone's flashlight is on now, however it was turned on (here, from another device, or from quick settings). */
+    private fun torchOn(c: Context): Boolean {
+        if (!torchWatched) synchronized(this) {
+            if (!torchWatched) {
+                torchWatched = true
+                runCatching {
+                    c.getSystemService(android.hardware.camera2.CameraManager::class.java).registerTorchCallback(object : android.hardware.camera2.CameraManager.TorchCallback() {
+                        override fun onTorchModeChanged(cameraId: String, enabled: Boolean) { torch = enabled }
+                        override fun onTorchModeUnavailable(cameraId: String) { torch = false }
+                    }, android.os.Handler(android.os.Looper.getMainLooper()))
+                }
+            }
+        }
+        return torch
+    }
 
     /** The hardware part is read once; only the owner's lend choice changes afterwards. */
     fun local(c: Context, lends: Boolean): DeviceProfile {
         val cam = CameraNode.get(c)
         // The camera is on only because its owner armed it here; it no longer depends on "Lend this phone", which is about sensors.
         val on = cam.armed.value
-        return (hardware ?: read(c).also { hardware = it }).copy(lends = lends, camOn = on, rtc = on, addrs = addresses(), health = if (on) cam.status.value.health else null)
+        return (hardware ?: read(c).also { hardware = it }).copy(lends = lends, camOn = on, rtc = on, addrs = addresses(), health = if (on) cam.status.value.health else null, torch = torchOn(c))
     }
 
     /** This phone's addresses on every network it is on now (Wi-Fi, and Tailscale or another VPN when connected), best first. */

@@ -191,6 +191,13 @@ class MeshTool(context: Context) : Tool {
             ))
             return
         }
+        val sendSrv = (context.applicationContext as app.ultimate.UltimateApp).sendServer
+        val camTickNow by sendSrv.camTick.collectAsState()
+        // A clock for the device remotes: a tapped button trusts the tap for a few seconds, then what the device reports.
+        var nowMs by remember { mutableStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_000); nowMs = System.currentTimeMillis() } }
+        // A "wants to see this camera" notification opens straight on the camera screen.
+        LaunchedEffect(launch) { if (launch.source == "camera" && !launch.consumed) { launch.consumed = true; camMode = "camera" } }
         Scaffold(topBar = {
             TopAppBar(title = { Text("Octopus Mesh") }, navigationIcon = {
                 IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -244,12 +251,20 @@ class MeshTool(context: Context) : Tool {
                     }
                     if (s.peers.isEmpty()) item { Text("No other devices yet. Start the mesh with the same code on your other phone.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
                     items(s.peers) { p ->
-                        PeerCard(p, p.id in s.alive, s.bleBands[p.id],
-                            onRecord = { manager.recordOn(p.id) },
-                            onRange = { if (hasAudio()) manager.measureDistance(p.id) else { pendingRange = p.id; askAudioForRange.launch(Manifest.permission.RECORD_AUDIO) } },
-                            onPing = { manager.ping(p.id) },
-                            watching = p.id in s.viewing, onWatch = { if (p.id in s.viewing) manager.stopViewingCamera(p.id) else manager.viewCamera(p.id) },
-                            onTorch = { on -> manager.torch(p.id, on) }, onSay = { t -> manager.say(p.id, t) })
+                        val alive = p.id in s.alive
+                        val tick = camTickNow
+                        RemoteCard(p, RemoteView(alive, p.id in s.viewing, RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], nowMs), p.id in s.ringing,
+                                if (tick >= 0 && p.id in s.viewing) sendSrv.cams.get(manager.camId(p.id)) else null),
+                            status = if (alive) "connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "out of reach",
+                            bandNote = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" },
+                            a = RemoteActions(
+                                onWatch = { if (p.id in s.viewing) manager.stopViewingCamera(p.id) else manager.viewCamera(p.id) },
+                                onAskCamera = { manager.askCamera(p.id) },
+                                onTorch = { on -> manager.torch(p.id, on) }, onRing = { on -> manager.ring(p.id, on) },
+                                onSay = { t -> manager.say(p.id, t) }, onClip = { t -> manager.sendClip(p.id, t) },
+                                onRange = { if (hasAudio()) manager.measureDistance(p.id) else { pendingRange = p.id; askAudioForRange.launch(Manifest.permission.RECORD_AUDIO) } },
+                                onRecord = { manager.recordOn(p.id) },
+                            ))
                     }
                     if (s.strangersNearby.isNotEmpty()) item {
                         Text("${s.strangersNearby.size} device(s) with your code are nearby over Bluetooth (${s.strangersNearby.first().label}) but not reachable over Wi-Fi. Put both phones on the same Wi-Fi, or turn on a hotspot on one and join it from the other.",
@@ -345,43 +360,6 @@ class MeshTool(context: Context) : Tool {
                 "${live.count { it.profile.canRecordMotion } + (if (s.lends && s.profile.canRecordMotion) 1 else 0)} can record motion, ${live.count { it.profile.canRange }} can be measured by sound"
         }
         if (text.isNotEmpty()) Text(text, Modifier.padding(16.dp, 4.dp), style = MaterialTheme.typography.bodySmall)
-    }
-
-    @Composable private fun PeerCard(p: MeshNode.Peer, alive: Boolean, band: MeshBleCodec.Band?, onRecord: () -> Unit, onRange: () -> Unit, onPing: () -> Unit, watching: Boolean = false, onWatch: () -> Unit = {},
-                                       onTorch: (Boolean) -> Unit = {}, onSay: (String) -> Unit = {}) {
-        var say by androidx.compose.runtime.saveable.rememberSaveable(p.id) { androidx.compose.runtime.mutableStateOf("") }
-        Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(10.dp).background(if (alive) Color(0xFF4CAF50) else Color(0xFF9E9E9E), RoundedCornerShape(5.dp)))
-                    Spacer(Modifier.width(8.dp))
-                    Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    Text(if (alive) "connected via ${Reach.via(p.host).label} · ${p.rttMs.toInt()} ms" else "out of reach", style = MaterialTheme.typography.labelSmall)
-                }
-                Text(p.profile.describe(), style = MaterialTheme.typography.bodySmall)
-                band?.let { Text("Bluetooth: ${it.label} (estimate from signal strength)", style = MaterialTheme.typography.labelSmall) }
-                if (alive && Cap.Camera in p.profile.caps && !p.profile.camOn) Text("Its camera is off. On that phone, open Octopus Mesh and tap Arm camera to watch it from here.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                if (alive && p.profile.camOn) cameraHealthLine(p.profile.health)?.let { Text("Camera: $it", style = MaterialTheme.typography.labelSmall) }
-                if (alive && !p.profile.lends) Text("Not lending its sensors. On that phone, turn on \"Lend this phone to my other devices\".", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (alive && p.profile.canRecordMotion) FilledTonalButton(onRecord) { Text("Record motion") }
-                    if (alive && p.profile.canRange) FilledTonalButton(onRange) { Text("Distance") }
-                    if (alive && p.profile.camOn) FilledTonalButton(onWatch) { Text(if (watching) "Stop watching" else "Watch camera") }
-                    if (alive) TextButton(onPing) { Text("Find") }
-                }
-                // Control it from here: only a device that lends itself takes these, and it shows a notice for each.
-                if (alive && p.profile.lends) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TextButton({ onTorch(true) }) { Text("Flashlight on") }
-                        TextButton({ onTorch(false) }) { Text("Off") }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        OutlinedTextField(say, { say = it.take(Cmd.SAY_MAX) }, Modifier.weight(1f), singleLine = true, label = { Text("Say out loud there") })
-                        TextButton({ onSay(say); say = "" }, enabled = say.isNotBlank()) { Text("Say") }
-                    }
-                }
-            }
-        }
     }
 
     private fun clock(ms: Long) = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)

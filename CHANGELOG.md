@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.54.0
+- Each of your other devices on the Octopus Mesh screen is now a remote with big buttons. View camera shows its camera live right in the card (tap again to hide it). If its camera is off, Ask to start camera puts a notification on that phone which opens its camera screen; the camera still only starts when someone taps Start there.
+- The flashlight is one button that lights up yellow while the other phone's flashlight is really on, however it was turned on, and turns it off with the next tap. Your tap shows at once; a moment later the button follows what the phone itself reports.
+- New things two phones can do: Ring it rings the other phone loudly, even on silent, to find it (Stop ringing, or it stops after 30 seconds); Send clipboard sends what you copied here to the other phone to paste there; Say something speaks your words out loud there. Distance and Record motion are buttons too. Controls a phone hasn't allowed are dimmed, with a note saying where to turn on Lend this phone.
+
 ## 2.53.1
 - Octopus Mesh looks like itself again: the octopus, the Add any screen code, your pairing code and every connected device are back on the main screen, with the two big camera buttons under the octopus. Only test tools, the log and detailed camera settings sit under Advanced at the bottom.
 - Both camera screens now say at the top whether this phone is connected and to which phones, with Show my code and Scan a code right there: show the code on one phone, scan it with the other, either way round. Start camera always works, even before anything is connected (it starts the mesh with this phone's code), and the phone you scanned from can watch straight away.

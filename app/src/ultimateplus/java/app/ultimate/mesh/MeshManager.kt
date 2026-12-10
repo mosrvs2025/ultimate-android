@@ -99,6 +99,10 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val remote: RemoteRecording? = null,
         /** Devices whose cameras this phone is showing right now (ids). */
         val viewing: Set<String> = emptySet(),
+        /** The flashlight state you last asked each device for, and when (shown at once, until the device's own report catches up). */
+        val torchTapped: Map<String, Pair<Boolean, Long>> = emptyMap(),
+        /** Devices this phone is ringing right now. */
+        val ringing: Set<String> = emptySet(),
         val range: RangeState = RangeState.Idle,
         val house: HouseState = HouseState.Idle,
         /** You on the device map, from the watch beacon (null while not tracking); and which devices could not hear it. */
@@ -384,8 +388,31 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
 
     /** Turns another device's flashlight on or off, or has it say [text] out loud. That device shows a notice either way. */
     fun torch(peerId: String, on: Boolean) = scope.launch {
-        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.TORCH, mapOf("on" to if (on) "1" else "0")) } }
+        _state.update { it.copy(torchTapped = it.torchTapped + (peerId to (on to System.currentTimeMillis()))) }
+        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.TORCH, mapOf("on" to if (on) "1" else "0")) ?: throw IllegalStateException("Octopus Mesh is off") } }
+        r.onFailure { e -> _state.update { it.copy(torchTapped = it.torchTapped - peerId) }; notice("${peerName(peerId)}: couldn't switch the flashlight (${e.message})") }
         log(r.fold({ "${peerName(peerId)}: flashlight ${if (on) "on" else "off"}" }, { "${peerName(peerId)}: ${it.message}" }))
+    }
+
+    /** Rings [peerId] loudly to find it, or stops it ringing. It stops by itself after 30 seconds. */
+    fun ring(peerId: String, on: Boolean) = scope.launch {
+        _state.update { it.copy(ringing = if (on) it.ringing + peerId else it.ringing - peerId) }
+        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, if (on) Cmd.RING else Cmd.RING_STOP) ?: throw IllegalStateException("Octopus Mesh is off") } }
+        r.onFailure { e -> _state.update { it.copy(ringing = it.ringing - peerId) }; notice("${peerName(peerId)}: couldn't ring (${e.message})") }
+        if (on && r.isSuccess) { delay(30_000); _state.update { it.copy(ringing = it.ringing - peerId) } }
+    }
+
+    /** Asks [peerId]'s owner to start its camera (a notification there opens the camera screen). Nothing starts by itself. */
+    fun askCamera(peerId: String) = scope.launch {
+        val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.CAM_ASK) ?: throw IllegalStateException("Octopus Mesh is off") } }
+        notice(r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
+            { "${peerName(peerId)}: couldn't ask (${it.message})" }))
+    }
+
+    /** Sends [text] (your clipboard) to [peerId], where it can be copied. */
+    fun sendClip(peerId: String, text: String) = scope.launch {
+        val err = text(peerId, text)
+        notice(err?.let { "${peerName(peerId)}: $it" } ?: "Sent your clipboard to ${peerName(peerId)}.")
     }
 
     fun say(peerId: String, text: String) = scope.launch {

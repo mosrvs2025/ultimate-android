@@ -45,4 +45,11 @@ class EasyCamerasShotsTest {
     @Test fun choice() = shoot("cameras-choice.png") { Column { CameraChoice(camOn = false, cameras = 2, onCamera = {}, onWatch = {}) } }
     @Test fun unpaired() = shoot("cameras-unpaired.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), app.ultimate.mesh.LinkInfo(false, emptyList()), busy = null, a = a) }
     @Test fun ready() = shoot("cameras-ready.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), app.ultimate.mesh.LinkInfo(true, listOf("SM-F741U")), busy = null, a = a) }
+
+    @Test fun remote() = shoot("mesh-remote.png") {
+        val p = app.ultimate.mesh.MeshNode.Peer("p1", "SM-F741U", "192.168.1.20", 7000, 1.0, 0.0, 0.8, 0L, 259.0, 0,
+            app.ultimate.mesh.DeviceProfile("SM-F741U", app.ultimate.mesh.Kind.entries.first(), setOf(app.ultimate.mesh.Cap.Camera, app.ultimate.mesh.Cap.Motion), lends = true, camOn = false))
+        androidx.compose.foundation.layout.Column { app.ultimate.mesh.RemoteCard(p, app.ultimate.mesh.RemoteView(true, false, true, false, null), "connected via this Wi-Fi · 259 ms", "Bluetooth: in the same room",
+            app.ultimate.mesh.RemoteActions({}, {}, {}, {}, {}, {}, {}, {})) }
+    }
 }
