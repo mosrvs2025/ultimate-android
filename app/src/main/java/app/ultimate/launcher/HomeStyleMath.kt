@@ -23,6 +23,7 @@ enum class HomeStyle(val label: String, val blurb: String) {
     Sketch("Sketch", "Draw a letter anywhere and the apps that start with it bloom out; draw another to narrow it down"),
     Bubbles("Bubbles", "Every app as a bubble: drag them around, the ones in the middle grow"),
     Shelves("Shelves", "Apps sorted onto shelves for you: talk, watch & listen, photos, money, work, games"),
+    Desktop("Desktop", "Your widgets on top, a dense grid of icons over the wallpaper, a dock, and every app A–Z a pull away"),
 }
 
 /** The sums behind the home styles, apart from drawing, so they are tested without a phone. */

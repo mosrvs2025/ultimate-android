@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.pinch
 import androidx.test.core.app.ApplicationProvider
@@ -87,5 +88,26 @@ class NewWaysShotsTest {
         compose.mainClock.advanceTimeBy(1_500)
         compose.onNodeWithText("Home styles").assertExists()
         save("newways-style-picker")
+    }
+
+    @Test fun desktop() { assumeTrue(dir != null); home(Looks.desktop); save("desktop-home") }
+
+    @Test fun desktopDrawer() {
+        assumeTrue(dir != null); home(Looks.desktop)
+        compose.onNodeWithContentDescription("All apps: pull up").performClick()
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.onNodeWithText("Search").assertExists()
+        save("desktop-drawer")
+    }
+
+    @Test fun pinchHalfway() {
+        assumeTrue(dir != null); home(Looks.desktop)
+        compose.onRoot().performTouchInput {
+            down(0, Offset(centerX - 300f, centerY - 300f)); down(1, Offset(centerX + 300f, centerY + 300f))
+            moveTo(0, Offset(centerX - 260f, centerY - 260f)); moveTo(1, Offset(centerX + 260f, centerY + 260f))
+            moveTo(0, Offset(centerX - 255f, centerY - 255f)); moveTo(1, Offset(centerX + 255f, centerY + 255f))
+        }
+        compose.mainClock.advanceTimeBy(800)
+        save("desktop-pinch-halfway")
     }
 }

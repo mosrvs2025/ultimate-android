@@ -300,3 +300,18 @@ Checked: `NewWaysTest` (every letter read back from shaky synthetic strokes, top
 squashed handwriting; prefix and next-letter matching; spiral rings, scale curve, pan limit, nearest bubble; shelves and their order),
 and `NewWaysShotsTest` renderings with made-up apps, including drawing an S and pinching the home screen. Not yet tried on a phone:
 how well real handwriting is read, and how Bubbles' pan and fling feel.
+
+## 2.52.0: Desktop, and an animated pinch
+
+**Desktop** (`HomeStyle.Desktop`, look `desktop`) is the classic phone home screen:
+- **Widgets:** real Android widgets on top, hosted by `HomeWidgets` (an `AppWidgetHost`, id `0x0517`). A widget is placed only after you pick one in `WidgetPicker`. `bindAppWidgetIdIfAllowed` is tried first, then Android's `ACTION_APPWIDGET_BIND` prompt; the app's own setup screen runs when it has one. Ids and heights live in the `launcher_widgets` prefs.
+- **Icons:** a dense, label-free grid (`DesktopMath.cols`: 7 columns on a phone, up to 10 unfolded) on pages with a small 3D turn, and icons that pop in.
+- **Dock and drawer:** a dock, then a handle. A swipe up anywhere pulls the A–Z `AppDrawer` (`DrawerControl`), which follows the finger. The drawer has search, a recently-opened row (`LauncherRepo.recent`, Ultimate's own launches only; Usage access is never asked for), letter sections and a sliding index.
+- **Previews:** the style picker and settings draw widgets as placeholders (`LocalHomePreview`).
+
+**Pinch:**
+- `PinchMath.progress` drives the home column's scale and fade as the fingers close.
+- Past the threshold the picker enters with `scaleIn(1.18)`, and the cards land outwards from the current style with a staggered spring.
+- Picking a style zooms out of the picker (`scaleOut(1.12)`) while home springs back to full size.
+
+Checked: `DesktopTest`, plus `NewWaysShotsTest` renderings of Desktop, the drawer and a half pinch. Not yet tried on a phone: real widgets (binding prompts, resizing, Samsung widgets), and how the drawer pull and pinch feel.

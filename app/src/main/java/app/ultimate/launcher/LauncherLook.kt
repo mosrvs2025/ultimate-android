@@ -200,7 +200,11 @@ object Looks {
         it.parts(Accent.Meadow, Backdrop.Graphite, Face.Clean, ClockLayout.Day, FavLayout.List, RailStyle.Hidden, IconShape.Squircle, HomeStyle.Shelves).copy(drawerShowIcons = true, favouritesShown = 8)
     }
 
-    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt, sketch, bubbles, shelves)
+    val desktop = LookPreset("desktop", "Desktop", "Your wallpaper, widgets on top, a dense grid of icons and a dock; every app A–Z a pull away") {
+        it.parts(Accent.Wallpaper, Backdrop.Wallpaper, Face.Clean, ClockLayout.Hidden, FavLayout.Grid, RailStyle.Hidden, IconShape.AsIs, HomeStyle.Desktop).copy(drawerShowIcons = true, favouritesShown = 5, suggestions = false)
+    }
+
+    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt, sketch, bubbles, shelves, desktop)
 
     private fun LauncherSettings.sameLook(o: LauncherSettings) =
         accent == o.accent && backdrop == o.backdrop && face == o.face && clockLayout == o.clockLayout && favLayout == o.favLayout && rail == o.rail && iconShape == o.iconShape && homeStyle == o.homeStyle

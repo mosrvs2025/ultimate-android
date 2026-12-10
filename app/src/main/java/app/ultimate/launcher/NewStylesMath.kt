@@ -148,4 +148,41 @@ object ShelfMath {
 object PinchMath {
     /** Two fingers that have drawn together to [zoom] of where they started (a pinch in) open the styles. */
     fun opens(zoom: Float): Boolean = zoom in 0.01f..0.72f
+
+    /** How far a pinch at [zoom] is towards opening the styles, 0..1, so the home screen can shrink with the fingers on the way there. */
+    fun progress(zoom: Float): Float = ((1f - zoom) / (1f - 0.72f)).coerceIn(0f, 1f)
+
+    /** The home screen's size while pinching: it follows the fingers down to 86%, then the styles take over. */
+    fun homeScale(progress: Float): Float = 1f - 0.14f * progress.coerceIn(0f, 1f)
+}
+
+/** The sums behind the Desktop style: a dense grid of icons over the wallpaper, widgets on top, a dock and an A–Z drawer. */
+object DesktopMath {
+    /** Columns of icons-only cells that fit [widthDp]: about 7 on a phone, more on an unfolded Fold, never fewer than 4. */
+    fun cols(widthDp: Float, cellDp: Float = 48f): Int = kotlin.math.floor(widthDp / cellDp).toInt().coerceIn(4, 10)
+
+    /** Rows of cells that fit [heightDp] (at least one, so a short screen still shows a row). */
+    fun rows(heightDp: Float, cellDp: Float = 66f): Int = kotlin.math.floor(heightDp / cellDp).toInt().coerceAtLeast(1)
+
+    /** The drawer's sections, A to Z with everything that doesn't start with a letter under #, each sorted by name. */
+    fun sections(apps: List<HomeApp>): List<Pair<Char, List<HomeApp>>> = apps
+        .groupBy { a -> a.label.trim().firstOrNull()?.uppercaseChar()?.takeIf { it in 'A'..'Z' } ?: '#' }
+        .mapValues { (_, v) -> v.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }) }
+        .toList().sortedBy { (c, _) -> if (c == '#') '~' else c }
+
+    /** The letter under a finger at [y] on an index [height] tall listing [letters]. */
+    fun letterAt(y: Float, height: Float, letters: List<Char>): Char? {
+        if (letters.isEmpty() || height <= 0f) return null
+        val i = (y / height * letters.size).toInt().coerceIn(0, letters.size - 1)
+        return letters[i]
+    }
+
+    /** [pkg] moved to the front of the recently opened, without repeats, keeping [max]. */
+    fun pushRecent(recent: List<String>, pkg: String, max: Int = 8): List<String> = (listOf(pkg) + recent.filter { it != pkg }).take(max)
+
+    /** A widget's height: what it asks for, kept between a slim strip and a good share of the screen. */
+    fun widgetHeight(askedDp: Float, screenDp: Float): Float = askedDp.coerceIn(72f, (screenDp * 0.4f).coerceAtLeast(72f))
+
+    /** Whether the drawer, pulled up [pulled] of [height] (0..1 share) and let go at [velocity] px/s (up is negative), opens. */
+    fun drawerOpens(pulled: Float, velocity: Float): Boolean = velocity < -800f || (pulled > 0.3f && velocity < 600f)
 }

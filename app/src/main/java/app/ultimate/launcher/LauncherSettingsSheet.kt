@@ -855,6 +855,11 @@ private fun MiniStyle(s: LauncherSettings) {
                 if (r > 0f) drawCircle((if (i % 2 == 0) a else b).copy(alpha = 0.7f), r, androidx.compose.ui.geometry.Offset(c.x + x, c.y + y))
             }
         }
+        HomeStyle.Desktop -> Column(verticalArrangement = Arrangement.spacedBy(3.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.width(48.dp).height(14.dp).clip(RoundedCornerShape(4.dp)).background(a.copy(alpha = 0.6f)))
+            repeat(3) { Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(5) { i -> Box(Modifier.size(7.dp).clip(RoundedCornerShape(2.dp)).background((if (i % 2 == 0) b else a).copy(alpha = 0.7f))) } } }
+            Box(Modifier.width(48.dp).height(9.dp).clip(RoundedCornerShape(5.dp)).background(b.copy(alpha = 0.35f)))
+        }
         HomeStyle.Shelves -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(3) { r -> Column { Box(Modifier.width(26.dp).height(3.dp).background(a.copy(alpha = 0.8f))); Row(Modifier.padding(top = 3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) { repeat(4 - r % 2) { Box(Modifier.size(13.dp).clip(RoundedCornerShape(4.dp)).background(b.copy(alpha = 0.55f))) } } } }
         }

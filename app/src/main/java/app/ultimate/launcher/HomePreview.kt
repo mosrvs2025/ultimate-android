@@ -48,7 +48,7 @@ internal fun HomePreview(
     val letters = remember(visible) { LauncherMath.letters(visible) }
     val fling = remember { FlingDrag() }
     val full = Modifier.clip(RoundedCornerShape(18.dp)).semantics { contentDescription = description }
-    CompositionLocalProvider(LocalFlingDrag provides fling, LocalLauncherTheme provides s.accent, LocalLook provides look) {
+    CompositionLocalProvider(LocalFlingDrag provides fling, LocalLauncherTheme provides s.accent, LocalLook provides look, LocalHomePreview provides true) {
         // A phone-sized canvas (360 by 760 dp) laid out as it would be on a phone, then scaled down; the size it takes up is the scaled one.
         Layout(content = {
             Box(Modifier.fillMaxSize().background(
