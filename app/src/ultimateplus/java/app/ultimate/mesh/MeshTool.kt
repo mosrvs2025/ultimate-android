@@ -115,6 +115,67 @@ class MeshTool(context: Context) : Tool {
         val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { manager.startBluetooth() }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { manager.start(code) }
         fun hasAudio() = context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+        // The simple camera screens (see CamerasEasy): "camera" = this phone films, "watch" = this phone shows the others.
+        var camMode by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+        var more by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        var joining by remember { mutableStateOf<String?>(null) }
+        var armWhenUp by remember { mutableStateOf(false) }
+        var pairQr by remember { mutableStateOf<String?>(null) }
+        val uiScope = rememberCoroutineScope()
+        fun startMesh(c: String) {
+            code = c
+            if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+            else manager.start(c)
+        }
+        // A camera start that had to wait for the mesh: arm as soon as it is up (the owner tapped Start or scanned a code a moment ago).
+        LaunchedEffect(armWhenUp, s.running, s.error) {
+            if (armWhenUp && s.running) { armWhenUp = false; joining = null; requestArm() }
+            else if (armWhenUp && s.error != null) { armWhenUp = false; joining = null }
+        }
+        fun myPairingQr(c: String): String? = runCatching {
+            val key = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ViewerKeys.signer().publicKey)
+            app.ultimate.mesh.home.CameraPairing.encode(app.ultimate.mesh.home.CameraPairing.Ticket(c, key, Build.MODEL))
+        }.getOrNull()
+        androidx.activity.compose.BackHandler(camMode != null) { camMode = null }
+        if (camMode == "camera") {
+            val storedCode = remember(s.running) { s.code ?: manager.store.loadCode() }
+            CameraPhoneScreen(camStatus, camGrants, camProblems, paired = s.running || storedCode != null,
+                busy = joining ?: s.error?.takeIf { !s.running }?.let { "Couldn't join the mesh: $it" },
+                a = CameraPhoneActions(
+                    onStart = {
+                        if (s.running) requestArm()
+                        else storedCode?.let { joining = "Joining your mesh…"; armWhenUp = true; startMesh(it) }
+                    },
+                    onStop = { camNode.disarm(); camProblems = emptyList() },
+                    onPaired = { t ->
+                        camNode.grants.preApprove(t.viewerKey, t.viewerName)
+                        if (s.running && s.code == t.code) requestArm()
+                        else uiScope.launch {
+                            joining = "Pairing with ${t.viewerName}…"
+                            if (manager.state.value.running) { manager.stop(); var waited = 0; while (manager.state.value.running && waited < 50) { kotlinx.coroutines.delay(100); waited++ } }
+                            armWhenUp = true; startMesh(t.code)
+                        }
+                    },
+                    onApprove = { camNode.grants.approve(it) }, onDeny = { camNode.grants.forget(it) },
+                    onClose = { camMode = null }, onSettings = { camMode = null; more = true },
+                ))
+            return
+        }
+        if (camMode == "watch") {
+            val server = (context.applicationContext as app.ultimate.UltimateApp).sendServer
+            // Coming back to watch: rejoin the mesh with the code this phone already has.
+            LaunchedEffect(Unit) { if (!manager.state.value.running) manager.store.loadCode()?.let { startMesh(it) } }
+            WatchScreen(manager, server, pairQr, WatchActions(
+                onClose = { camMode = null },
+                onAddCamera = {
+                    val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
+                    if (!s.running) startMesh(c)
+                    pairQr = myPairingQr(c)
+                },
+                onWatch = { manager.viewCamera(it) }, onStopWatching = { manager.stopViewingCamera(it) }, onDismissNotice = { manager.dismissNotice(it) },
+            ))
+            return
+        }
         Scaffold(topBar = {
             TopAppBar(title = { Text("Octopus Mesh") }, navigationIcon = {
                 IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -122,6 +183,16 @@ class MeshTool(context: Context) : Tool {
         }) { pad ->
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
                 if (s.running) item { LiveBar(s) { manager.stop() } }
+                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item {
+                    CameraChoice(camStatus.state.armed, s.peers.count { it.id in s.alive && it.profile.camOn }, onCamera = { camMode = "camera" }, onWatch = { camMode = "watch" })
+                }
+                items(s.notices) { n -> NoticeCard(n) { manager.dismissNotice(n) } }
+                item {
+                    TextButton({ more = !more }, Modifier.padding(horizontal = 8.dp)) {
+                        Text(if (more) "Less" else "More: pairing code, devices, sensors, any screen, camera settings")
+                    }
+                }
+                if (more) {
                 item { OctopusCanvas(s, Modifier.fillMaxWidth().height(260.dp)) }
                 item { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { AnyScreenCard() } }
                 // The link to each connected device, as two drops joined by a flowing stream while they exchange anything.
@@ -131,7 +202,6 @@ class MeshTool(context: Context) : Tool {
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), status = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" } ?: "connected · ${p.rttMs.toInt()} ms")
                     }
                 }
-                items(s.notices) { n -> NoticeCard(n) { manager.dismissNotice(n) } }
                 if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,6 +272,7 @@ class MeshTool(context: Context) : Tool {
                     }
                 }
                 items(s.log) { Text(it, Modifier.padding(horizontal = 16.dp), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+                }
             }
         }
     }
@@ -426,9 +497,9 @@ class MeshTool(context: Context) : Tool {
         val tailscale = androidx.compose.runtime.remember { context.packageManager.getLaunchIntentForPackage("com.tailscale.ipn") }
         Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Reach your devices from anywhere", style = MaterialTheme.typography.titleSmall)
+                Text("Away from home (optional)", style = MaterialTheme.typography.titleSmall)
                 Text(if (onPrivate) "This phone is on a private network of yours, so your other devices on it can reach it from anywhere: cameras, live video and sound, recording and sending all work away from home. Each device remembers the others' addresses and keeps looking for them."
-                    else "On the same Wi-Fi your devices find each other by themselves. To reach them from anywhere, put them on a private network of your own: install Tailscale (free) on each device and sign in to the same account. Ultimate then finds them on it, with no server of ours in between; everything stays sealed with your pairing code.",
+                    else "Not needed at home: on the same Wi-Fi your phones find each other by themselves, with nothing else to install. Only to watch a camera from somewhere else (work, a trip), put them on a private network of your own: install Tailscale (free) on each device and sign in to the same account. Ultimate then finds them on it, with no server of ours in between; everything stays sealed with your pairing code.",
                     style = MaterialTheme.typography.bodySmall)
                 if (own.isNotEmpty()) Text("This phone: " + own.joinToString(" · ") { (a, v) -> "$a (${v.label})" }, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

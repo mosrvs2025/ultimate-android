@@ -71,6 +71,22 @@ class ViewerGrants(initial: String = "", private val clock: () -> Long = System:
     /** The owner approved this device, on the camera phone. */
     fun approve(fingerprint: String): Boolean = set(fingerprint, State.APPROVED, setOf(State.PENDING, State.REVOKED))
 
+    /**
+     * The owner scanned this viewer's pairing QR on the camera phone (see [CameraPairing]): the scan is the approval. The full key comes
+     * from the QR, so this approves exactly that device; one already listed under the same short code with another key is replaced.
+     */
+    fun preApprove(publicKeyB64: String, name: String): String {
+        val fp = ViewerAuth.fingerprint(Base64.getUrlDecoder().decode(publicKeyB64))
+        synchronized(this) {
+            val now = clock()
+            val old = grants[fp]
+            grants[fp] = Grant(fp, name.ifBlank { "Unnamed device" }, publicKeyB64, State.APPROVED, old?.takeIf { it.publicKeyB64 == publicKeyB64 }?.firstSeenMs ?: now, now)
+            save()
+        }
+        changed()
+        return fp
+    }
+
     /** The owner removed this device. Its live session is closed through [onRevoked]; from now on it gets nothing. */
     fun revoke(fingerprint: String): Boolean {
         val changed = set(fingerprint, State.REVOKED, setOf(State.PENDING, State.APPROVED))
