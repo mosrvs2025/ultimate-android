@@ -106,19 +106,73 @@ private fun ChoiceTile(icon: androidx.compose.ui.graphics.vector.ImageVector, ti
     }
 }
 
+/** Who this phone is linked to, for the camera screens: shown at the top so you always see whether the phones are connected. */
+data class LinkInfo(val running: Boolean, val phones: List<String>, val joining: String? = null)
+
 /** Everything the camera phone's screen needs from the Mesh screen, which owns the permission prompts and the mesh. */
 class CameraPhoneActions(
     val onStart: () -> Unit, val onStop: () -> Unit, val onPaired: (CameraPairing.Ticket) -> Unit,
     val onApprove: (String) -> Unit, val onDeny: (String) -> Unit, val onClose: () -> Unit, val onSettings: () -> Unit,
+    val onShowCode: () -> Unit = {},
 )
 
+/** "Connected to Z Flip6 and S21 Ultra", "Not connected to another phone yet", or what is happening right now. */
+fun linkLine(l: LinkInfo): String = when {
+    l.joining != null -> l.joining
+    !l.running -> "Not connected yet. Show your code to your other phone, or scan its code."
+    l.phones.isEmpty() -> "Waiting for your other phone: it needs this code (same Wi-Fi)."
+    else -> "Connected to " + l.phones.joinToString(", ")
+}
+
+/** The connection strip: a dot, who this phone is linked to, and the two ways to link another: show this phone's code, or scan the other's. */
+@Composable
+fun ConnectStrip(l: LinkInfo, onShowCode: () -> Unit, onScan: (() -> Unit)?, onDark: Boolean, modifier: Modifier = Modifier) {
+    val fg = if (onDark) Color.White else MaterialTheme.colorScheme.onSurface
+    val ok = l.running && l.phones.isNotEmpty()
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (onDark) Color(0x66000000) else MaterialTheme.colorScheme.surfaceVariant).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(if (ok) Color(0xFF4CAF50) else if (l.running || l.joining != null) Color(0xFFFFB300) else Color(0xFF9E9E9E)))
+            Spacer(Modifier.width(8.dp))
+            Text(linkLine(l), color = fg, fontSize = 14.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onShowCode, Modifier.weight(1f)) { Text("Show my code") }
+            if (onScan != null) OutlinedButton(onScan, Modifier.weight(1f)) { Icon(Icons.Rounded.QrCodeScanner, null, tint = fg); Spacer(Modifier.width(6.dp)); Text("Scan a code", color = fg) }
+        }
+    }
+}
+
+/** This phone's code, as a QR and as text: the other phone scans it (or types the text into the pairing code box). Shown only on request. */
+@Composable
+fun CodeDialog(qr: String?, code: String?, onClose: () -> Unit) {
+    androidx.compose.ui.window.Dialog(onClose) {
+        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Connect another phone", style = MaterialTheme.typography.titleLarge)
+            if (qr != null) Box(Modifier.size(244.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp)) { QrCode(qr, Modifier.fillMaxSize()) }
+            else Text("Couldn't make the QR on this phone; type the code below on the other phone instead.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+            code?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontFamily = FontFamily.Monospace) }
+            Text("On the other phone open Ultimate+ → Octopus Mesh → Use this phone as a camera or Watch my cameras → Scan a code, and point it here. Both phones on the same Wi-Fi.",
+                style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+            Text("This code lets a phone into your mesh: show it only to your own phones.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            TextButton(onClose) { Text("Done") }
+        }
+    }
+}
+
+/** The scanner for another phone's code, with the right words. */
+@Composable
+fun CodeScanner(onTicket: (CameraPairing.Ticket) -> Unit, onClose: () -> Unit) =
+    QrScanner("Scan the code on your other phone (Show my code)", accept = { CameraPairing.decode(it) != null },
+        wrongKind = "That isn't an Ultimate+ phone code. On the other phone: Octopus Mesh → Show my code.",
+        onResult = { text -> onClose(); CameraPairing.decode(text)?.let(onTicket) }, onClose = onClose)
+
 /**
- * This phone as a camera, full screen: what the camera sees (the same picture viewers get), who is watching, anyone asking to watch,
- * and one big Stop. Before it is on, it says exactly what to do: scan the code on the phone you'll watch from, then it starts.
- * Leaving this screen does not stop the camera; only Stop (here or in the notification) does.
+ * This phone as a camera, full screen: who it is connected to and how to connect another phone (show this phone's code, or scan
+ * the other's), one Start button, and once on, what the camera sees (the same picture viewers get), who is watching, anyone asking to
+ * watch, and one big Stop. Leaving this screen does not stop the camera; only Stop (here or in the notification) does.
  */
 @Composable
-fun CameraPhoneScreen(status: CameraStatus, grants: List<ViewerGrants.Grant>, problems: List<ArmProblem>, paired: Boolean, busy: String?, a: CameraPhoneActions) {
+fun CameraPhoneScreen(status: CameraStatus, grants: List<ViewerGrants.Grant>, problems: List<ArmProblem>, link: LinkInfo, busy: String?, a: CameraPhoneActions) {
     val st = status.state
     val armed = st.armed
     var scanning by remember { mutableStateOf(false) }
@@ -146,24 +200,21 @@ fun CameraPhoneScreen(status: CameraStatus, grants: List<ViewerGrants.Grant>, pr
                 if (armed) LiveDot(st is CameraState.Live)
                 TextButton(a.onSettings) { Text("Settings", color = Color.White) }
             }
+            // Always on top: whether this phone is linked to your others, and the two ways to link one.
+            ConnectStrip(link, a.onShowCode, if (armed) null else ({ scanning = true }), onDark = true, modifier = Modifier.padding(horizontal = 12.dp))
             Spacer(Modifier.weight(1f))
             if (!armed) Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Icon(Icons.Rounded.Videocam, null, tint = Color.White, modifier = Modifier.size(64.dp))
                 (st as? CameraState.Error)?.let { Text("It stopped: ${it.message}", color = Color(0xFFFFB4A9), textAlign = TextAlign.Center) }
                 problems.forEach { Text(it.message, color = Color(0xFFFFB4A9), textAlign = TextAlign.Center, fontSize = 14.sp) }
                 busy?.let { Text(it, color = Color.White, textAlign = TextAlign.Center) }
-                if (!paired) {
-                    Text("Pair it with the phone you'll watch from", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
-                    Text("On that phone open Ultimate+ → Octopus Mesh → Watch my cameras → Add a camera. Then scan the code it shows.", color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
-                    Button({ scanning = true }, Modifier.fillMaxWidth().height(56.dp)) { Icon(Icons.Rounded.QrCodeScanner, null); Spacer(Modifier.width(8.dp)); Text("Scan its code and start", fontSize = 17.sp) }
-                } else {
-                    Text("Ready to film", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-                    Text("Your paired phones can watch as soon as it's on. A notification stays up the whole time, with Stop.", color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
-                    Button(a.onStart, Modifier.fillMaxWidth().height(56.dp), enabled = busy == null) { Text("Start camera", fontSize = 17.sp) }
-                    TextButton({ scanning = true }) { Text("Pair another phone (scan its code)", color = Color.White) }
-                }
+                Text("Use this phone as a camera", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+                Text("1. Connect it to the phone you'll watch from (above).\n2. Tap Start camera and leave it propped up.\nYou'll see what it films here. A notification stays up the whole time, with Stop.",
+                    color = Color.White.copy(alpha = 0.8f), textAlign = TextAlign.Center)
+                Button(a.onStart, Modifier.fillMaxWidth().height(56.dp)) { Text("Start camera", fontSize = 17.sp) }
             } else Column(Modifier.fillMaxWidth().background(Color(0x99000000)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(EasyCameras.watchers(status.viewers), color = Color.White, fontSize = 16.sp)
+                if (st is CameraState.Starting) Text("Opening the camera…", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp)
                 (st as? CameraState.Reconnecting)?.let { Text("Lost the link (${it.reason}); trying again.", color = Color(0xFFFFD58A), fontSize = 13.sp) }
                 (st as? CameraState.Offline)?.let { Text("No Wi-Fi. It keeps filming and reconnects when the network is back.", color = Color(0xFFFFD58A), fontSize = 13.sp) }
                 pending.forEach { g ->
@@ -189,9 +240,7 @@ fun CameraPhoneScreen(status: CameraStatus, grants: List<ViewerGrants.Grant>, pr
             }
         }
     }
-    if (scanning) QrScanner("Scan the code from Watch my cameras → Add a camera", accept = { CameraPairing.decode(it) != null },
-        wrongKind = "That isn't a camera code. On the other phone: Octopus Mesh → Watch my cameras → Add a camera.",
-        onResult = { text -> scanning = false; CameraPairing.decode(text)?.let(a.onPaired) }, onClose = { scanning = false })
+    if (scanning) CodeScanner(a.onPaired) { scanning = false }
 }
 
 @Composable private fun LiveDot(live: Boolean) {
@@ -227,7 +276,7 @@ fun LivePreview(modifier: Modifier = Modifier) {
 }
 
 /** What the watching screen needs from the Mesh screen. */
-class WatchActions(val onClose: () -> Unit, val onAddCamera: () -> Unit, val onWatch: (String) -> Unit, val onStopWatching: (String) -> Unit, val onDismissNotice: (String) -> Unit)
+class WatchActions(val onClose: () -> Unit, val onShowCode: () -> Unit, val onScanned: (CameraPairing.Ticket) -> Unit, val onWatch: (String) -> Unit, val onStopWatching: (String) -> Unit, val onDismissNotice: (String) -> Unit)
 
 /**
  * Every camera of yours, live, in a grid: phones in camera mode on the mesh are opened as soon as this screen is up (and closed again
@@ -235,7 +284,7 @@ class WatchActions(val onClose: () -> Unit, val onAddCamera: () -> Unit, val onW
  * a new camera phone scans.
  */
 @Composable
-fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: WatchActions) {
+fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: WatchActions) {
     val s by manager.state.collectAsState()
     val tick by server.camTick.collectAsState()
     var clock by remember { mutableIntStateOf(0) }
@@ -245,12 +294,17 @@ fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: Wa
     val idle = s.peers.filter { it.id in s.alive && !it.profile.camOn && Cap.Camera in it.profile.caps }
     // Open every camera that is on, and close only what this screen opened.
     val opened = remember { mutableSetOf<String>() }
-    LaunchedEffect(livePeers.map { it.id }.toSet()) {
-        livePeers.forEach { p -> if (p.id !in manager.state.value.viewing) { opened += p.id; a.onWatch(p.id) } }
+    // Asked again every few seconds, so a camera that was waiting for you to tap Allow on it shows up once you have.
+    LaunchedEffect(Unit) {
+        while (true) {
+            val st = manager.state.value
+            st.peers.filter { it.id in st.alive && it.profile.camOn && it.id !in st.viewing }.forEach { p -> opened += p.id; a.onWatch(p.id) }
+            delay(5_000)
+        }
     }
     DisposableEffect(Unit) { onDispose { opened.forEach(a.onStopWatching); opened.clear() } }
     var big by remember { mutableStateOf<String?>(null) }
-    var showQr by rememberSaveable { mutableStateOf(false) }
+    var scanning by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         LazyVerticalGrid(GridCells.Adaptive(300.dp), Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
@@ -259,9 +313,9 @@ fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: Wa
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(a.onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
                     Text("My cameras", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                    Button({ showQr = true; a.onAddCamera() }) { Text("Add a camera") }
                 }
             }
+            item(span = { GridItemSpan(maxLineSpan) }) { ConnectStrip(link, a.onShowCode, { scanning = true }, onDark = false) }
             s.notices.takeLast(2).forEach { n ->
                 item(span = { GridItemSpan(maxLineSpan) }) {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.tertiaryContainer).padding(12.dp, 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -282,9 +336,8 @@ fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: Wa
                 Column(Modifier.fillMaxWidth().padding(vertical = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Icon(Icons.Rounded.Videocam, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
                     Text("No cameras on yet", style = MaterialTheme.typography.titleMedium)
-                    Text("Turn any phone with Ultimate+ into a camera: tap Add a camera here, then on that phone open Octopus Mesh → Use this phone as a camera and scan the code.",
+                    Text("On the phone you want as a camera: Octopus Mesh → Use this phone as a camera. Connect the two phones with Show my code / Scan a code, then tap Start camera there. It appears here by itself.",
                         style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
-                    if (!s.running) Text("Starts the mesh on this phone (same Wi-Fi as your cameras).", style = MaterialTheme.typography.labelSmall)
                 }
             }
             if (idle.isNotEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
@@ -292,6 +345,7 @@ fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: Wa
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+        if (scanning) CodeScanner(a.onScanned) { scanning = false }
         big?.let { id ->
             val cam = cams.firstOrNull { it.id == id }
             if (cam == null) big = null else Box(Modifier.fillMaxSize().background(Color.Black).clickable { big = null }) {
@@ -302,7 +356,6 @@ fun WatchScreen(manager: MeshManager, server: SendServer, pairQr: String?, a: Wa
                 }
             }
         }
-        if (showQr) PairSheet(pairQr, s.running) { showQr = false }
     }
 }
 
@@ -326,21 +379,4 @@ private fun CamPicture(cam: CamRegistry.Cam, modifier: Modifier, scale: ContentS
         if (decoded != null) bmp = decoded   // a picture that fails to read leaves the last good one up
     }
     bmp?.let { Image(it, "Camera: ${cam.name}", modifier, contentScale = scale) }
-}
-
-/** The code a new camera phone scans. It holds the mesh pairing code, so it is shown only here, on request, and never sent anywhere. */
-@Composable
-private fun PairSheet(qr: String?, running: Boolean, onClose: () -> Unit) {
-    androidx.compose.ui.window.Dialog(onClose) {
-        Column(Modifier.clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surface).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Add a camera", style = MaterialTheme.typography.titleLarge)
-            if (qr == null) Text("Getting ready…", style = MaterialTheme.typography.bodyMedium)
-            else Box(Modifier.size(244.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp)) { QrCode(qr, Modifier.fillMaxSize()) }
-            Text("On the phone you want to use as a camera:", style = MaterialTheme.typography.bodyMedium)
-            Text("1. Open Ultimate+ → Octopus Mesh\n2. Tap Use this phone as a camera\n3. Tap Scan its code and point it here", style = MaterialTheme.typography.bodyMedium)
-            Text("Both phones need to be on the same Wi-Fi. This code lets a phone join your mesh, so show it only to your own phones." + if (!running) " The mesh starts on this phone now." else "",
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
-            TextButton(onClose) { Text("Done") }
-        }
-    }
 }

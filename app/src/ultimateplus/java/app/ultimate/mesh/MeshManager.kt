@@ -134,7 +134,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private var rangeRecord: Job? = null
 
     private fun log(line: String) = _state.update { it.copy(log = (listOf("%tT  %s".format(System.currentTimeMillis(), line)) + it.log).take(80)) }
-    private fun notice(text: String) = _state.update { it.copy(notices = (listOf(text) + it.notices).take(6)) }
+    private fun notice(text: String) = _state.update { it.copy(notices = (listOf(text) + (it.notices - text)).take(6)) }
     fun dismissNotice(text: String) = _state.update { it.copy(notices = it.notices - text) }
 
     private fun battery(): Double? {

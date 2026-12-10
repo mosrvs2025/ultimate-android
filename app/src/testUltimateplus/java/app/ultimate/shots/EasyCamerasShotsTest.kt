@@ -43,6 +43,6 @@ class EasyCamerasShotsTest {
     }
 
     @Test fun choice() = shoot("cameras-choice.png") { Column { CameraChoice(camOn = false, cameras = 2, onCamera = {}, onWatch = {}) } }
-    @Test fun unpaired() = shoot("cameras-unpaired.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = false, busy = null, a = a) }
-    @Test fun ready() = shoot("cameras-ready.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = true, busy = null, a = a) }
+    @Test fun unpaired() = shoot("cameras-unpaired.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), app.ultimate.mesh.LinkInfo(false, emptyList()), busy = null, a = a) }
+    @Test fun ready() = shoot("cameras-ready.png") { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), app.ultimate.mesh.LinkInfo(true, listOf("SM-F741U")), busy = null, a = a) }
 }
