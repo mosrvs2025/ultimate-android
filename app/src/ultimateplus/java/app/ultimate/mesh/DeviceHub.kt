@@ -109,7 +109,7 @@ fun DeviceHub(p: MeshNode.Peer, v: HubView, a: HubActions, extra: @Composable ()
     var full by rememberSaveable(p.id) { mutableStateOf(false) }
     var saying by rememberSaveable(p.id) { mutableStateOf(false) }
     var say by rememberSaveable(p.id) { mutableStateOf("") }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(a.onClose) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -216,7 +216,7 @@ fun DeviceHub(p: MeshNode.Peer, v: HubView, a: HubActions, extra: @Composable ()
                 PlayerBar(Modifier, v, full = true, onFull = { full = false }, a = a)
             }
         }
-    }
+    } }
 }
 
 @Composable

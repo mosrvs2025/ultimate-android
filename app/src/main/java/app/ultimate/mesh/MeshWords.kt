@@ -5,14 +5,14 @@ package app.ultimate.mesh
  * setTorchMode:3714: …"). Each says what didn't happen and, where there is one, the one thing to do about it.
  */
 object MeshWords {
-    const val MAX = 110
+    const val MAX = 140
 
     /** "Couldn't ring Galaxy Z Flip6: it needs the newest Ultimate+. Update it there." [action] reads after "Couldn't" ("ring Galaxy Z Flip6"). */
     fun error(action: String, raw: String?, device: String): String {
         val m = raw.orEmpty()
         val why = when {
             "unknown command" in m -> "it needs the newest Ultimate+. Update it on $device."
-            "not lending" in m -> "$device hasn't allowed it. On $device: Octopus Mesh → Lend this phone."
+            "not lending" in m -> "it isn't lent. On that phone: Octopus Mesh → Lend this phone."
             "CAMERA_IN_USE" in m || "existing camera user" in m || "flashlight is busy" in m -> "its camera is busy. Try again in a moment."
             "already recording" in m -> "$device is already recording."
             "already measuring" in m -> "$device is busy measuring. Try again when it's done."

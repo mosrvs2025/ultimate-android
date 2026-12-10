@@ -354,7 +354,7 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
     }
     val deviceCamIds = devices.map { manager.camId(it.id) }.toSet()
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    androidx.compose.material3.Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Box(Modifier.fillMaxSize()) {
         LazyVerticalGrid(GridCells.Adaptive(300.dp), Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding(),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             item(span = { GridItemSpan(maxLineSpan) }) {
@@ -414,7 +414,7 @@ fun WatchScreen(manager: MeshManager, server: SendServer, link: LinkInfo, a: Wat
             Text(t, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(24.dp).clip(RoundedCornerShape(12.dp))
                 .background(MaterialTheme.colorScheme.inverseSurface).padding(14.dp, 10.dp), color = MaterialTheme.colorScheme.inverseOnSurface)
         }
-    }
+    } }
 }
 
 /** "+ Add device": the pairing buttons, out of the way once a phone is connected. */

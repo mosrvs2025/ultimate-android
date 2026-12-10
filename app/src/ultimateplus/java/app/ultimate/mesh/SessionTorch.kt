@@ -18,7 +18,7 @@ import org.webrtc.CameraVideoCapturer
  */
 object SessionTorch {
     /** Null when the request was sent; otherwise why it can't be. */
-    fun set(capturer: CameraVideoCapturer, on: Boolean): String? = try {
+    fun set(capturer: CameraVideoCapturer, on: Boolean): String? { try {
         val sessionField = Class.forName("org.webrtc.CameraCapturer").getDeclaredField("currentSession").apply { isAccessible = true }
         val session = sessionField.get(capturer) ?: return "the camera is still starting: try again in a moment"
         val c2 = Class.forName("org.webrtc.Camera2Session")
@@ -48,6 +48,6 @@ object SessionTorch {
                 CameraRtc.torchLit = on
             }
         }
-        null
-    } catch (e: ReflectiveOperationException) { "this phone's camera can't switch its flashlight while streaming (${e.javaClass.simpleName})" }
+        return null
+    } catch (e: ReflectiveOperationException) { return "this phone's camera can't switch its flashlight while streaming (${e.javaClass.simpleName})" } }
 }
