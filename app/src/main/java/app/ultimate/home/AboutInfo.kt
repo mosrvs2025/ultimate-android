@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.53.1", listOf(
+            "Octopus Mesh looks like itself again: the octopus, the Add any screen code, your pairing code and every connected device are back on the main screen, with the two big camera buttons under the octopus. Only test tools, the log and detailed camera settings sit under Advanced at the bottom.",
+            "Both camera screens now say at the top whether this phone is connected and to which phones, with Show my code and Scan a code right there: show the code on one phone, scan it with the other, either way round. Start camera always works, even before anything is connected (it starts the mesh with this phone's code), and the phone you scanned from can watch straight away.",
+            "If a phone that scanned your camera's code asks to watch, Allow appears on the camera and the picture shows up on the other phone a few seconds later, without going back.",
+        ), tries = listOf("mesh")),
         Entry("2.53.0", listOf(
             "Turning a phone into a camera is now two taps. Octopus Mesh opens on two big buttons: Use this phone as a camera, and Watch my cameras. Everything else (pairing code, devices, sensors, any screen, camera settings) moved under More.",
             "Pairing is one scan. On the phone you'll watch from, tap Watch my cameras → Add a camera and it shows a code. On the other phone tap Use this phone as a camera → Scan its code and start: it joins your mesh, lets that phone watch without the approve-a-code step, and starts filming. Nothing to type. Other phones that ask still need your OK on the camera phone, and the camera only ever starts from a tap on that phone.",

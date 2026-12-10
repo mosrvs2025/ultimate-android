@@ -35,25 +35,32 @@ class CamerasEasyUiTest {
         assertEquals(1, camera); assertEquals(1, watch)
     }
 
-    @Test fun unpairedPhoneSaysWhatToDoAndOffersOnlyTheScan() {
-        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = false, busy = null, a = actions) } } }
+    @Test fun notConnectedPhoneShowsHowToConnectAndStillOffersStart() {
+        var shown = 0
+        val a = CameraPhoneActions(onStart = { started++ }, onStop = {}, onPaired = {}, onApprove = {}, onDeny = {}, onClose = {}, onSettings = {}, onShowCode = { shown++ })
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), LinkInfo(false, emptyList()), busy = null, a = a) } } }
         compose.onNodeWithText("Camera off").assertExists()
-        compose.onNodeWithText("Pair it with the phone you'll watch from").assertExists()
-        compose.onNodeWithText("Scan its code and start").assertExists()
-        compose.onNodeWithText("Start camera").assertDoesNotExist()
+        compose.onNodeWithText(linkLine(LinkInfo(false, emptyList()))).assertExists()
+        compose.onNodeWithText("Show my code").performClick()
+        compose.onNodeWithText("Scan a code").assertExists()
+        compose.onNodeWithText("Start camera").performClick()
+        assertEquals(1, shown); assertEquals(1, started)
     }
 
-    @Test fun pairedPhoneStartsWithOneTap() {
-        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), paired = true, busy = null, a = actions) } } }
-        compose.onNodeWithText("Ready to film").assertExists()
-        compose.onNodeWithText("Start camera").performClick()
-        assertEquals(1, started)
-        compose.onNodeWithText("Pair another phone (scan its code)").assertExists()
+    @Test fun connectedPhoneSaysWhoItIsConnectedTo() {
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(CameraStatus(), emptyList(), emptyList(), LinkInfo(true, listOf("SM-F741U", "SM-F956U1")), busy = null, a = actions) } } }
+        compose.onNodeWithText("Connected to SM-F741U, SM-F956U1").assertExists()
+        compose.onNodeWithText("Start camera").assertExists()
+    }
+
+    @Test fun linkWords() {
+        assertEquals("Waiting for your other phone: it needs this code (same Wi-Fi).", linkLine(LinkInfo(true, emptyList())))
+        assertEquals("Connecting to Z Flip6…", linkLine(LinkInfo(true, listOf("A"), joining = "Connecting to Z Flip6…")))
     }
 
     @Test fun problemsAndFailuresAreShownInWords() {
         val st = CameraStatus(state = CameraState.Error("the camera was disconnected", ErrorKind.CAPTURE))
-        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(st, emptyList(), listOf(ArmProblem.CAMERA_PERMISSION), paired = true, busy = "Joining your mesh…", a = actions) } } }
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { MaterialTheme { CameraPhoneScreen(st, emptyList(), listOf(ArmProblem.CAMERA_PERMISSION), LinkInfo(true, emptyList()), busy = "Joining your mesh…", a = actions) } } }
         compose.onNodeWithText("Camera stopped").assertExists()
         compose.onNodeWithText("It stopped: the camera was disconnected").assertExists()
         compose.onNodeWithText(ArmProblem.CAMERA_PERMISSION.message).assertExists()

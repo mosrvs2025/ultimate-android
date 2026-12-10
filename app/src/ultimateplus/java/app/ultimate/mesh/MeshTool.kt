@@ -137,27 +137,45 @@ class MeshTool(context: Context) : Tool {
             app.ultimate.mesh.home.CameraPairing.encode(app.ultimate.mesh.home.CameraPairing.Ticket(c, key, Build.MODEL))
         }.getOrNull()
         androidx.activity.compose.BackHandler(camMode != null) { camMode = null }
+        var codeShown by remember { mutableStateOf(false) }
+        var shownCode by remember { mutableStateOf<String?>(null) }
+        // This phone's code for another phone to scan: the mesh code it is on (or remembers, or a new one, starting the mesh with it).
+        fun showMyCode() {
+            val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
+            if (!s.running) { joining = "Starting the mesh…"; startMesh(c) }
+            shownCode = c; pairQr = myPairingQr(c); codeShown = true
+        }
+        // Another phone's code was scanned: join its mesh (restarting with that code if this phone was on another one), let that phone
+        // watch this one, and, on the camera screen, start the camera once connected.
+        fun joinScanned(t: app.ultimate.mesh.home.CameraPairing.Ticket, thenArm: Boolean) {
+            camNode.grants.preApprove(t.viewerKey, t.viewerName)
+            if (s.running && s.code == t.code) { if (thenArm) requestArm(); return }
+            uiScope.launch {
+                joining = "Connecting to ${t.viewerName}…"
+                if (manager.state.value.running) { manager.stop(); var waited = 0; while (manager.state.value.running && waited < 50) { kotlinx.coroutines.delay(100); waited++ } }
+                armWhenUp = thenArm; startMesh(t.code)
+            }
+        }
+        LaunchedEffect(s.running, armWhenUp, s.error) { if ((s.running || s.error != null) && !armWhenUp) joining = null }
+        val link = LinkInfo(s.running, s.peers.filter { it.id in s.alive }.map { it.name }, joining)
+        if (codeShown) CodeDialog(pairQr, shownCode) { codeShown = false }
         if (camMode == "camera") {
-            val storedCode = remember(s.running) { s.code ?: manager.store.loadCode() }
-            CameraPhoneScreen(camStatus, camGrants, camProblems, paired = s.running || storedCode != null,
-                busy = joining ?: s.error?.takeIf { !s.running }?.let { "Couldn't join the mesh: $it" },
+            CameraPhoneScreen(camStatus, camGrants, camProblems, link,
+                busy = s.error?.takeIf { !s.running }?.let { "Couldn't start the mesh: $it" },
                 a = CameraPhoneActions(
                     onStart = {
                         if (s.running) requestArm()
-                        else storedCode?.let { joining = "Joining your mesh…"; armWhenUp = true; startMesh(it) }
-                    },
-                    onStop = { camNode.disarm(); camProblems = emptyList() },
-                    onPaired = { t ->
-                        camNode.grants.preApprove(t.viewerKey, t.viewerName)
-                        if (s.running && s.code == t.code) requestArm()
-                        else uiScope.launch {
-                            joining = "Pairing with ${t.viewerName}…"
-                            if (manager.state.value.running) { manager.stop(); var waited = 0; while (manager.state.value.running && waited < 50) { kotlinx.coroutines.delay(100); waited++ } }
-                            armWhenUp = true; startMesh(t.code)
+                        else {
+                            // No mesh yet: start it (with the code this phone has, or a new one) and the camera right after.
+                            val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
+                            joining = "Starting the mesh…"; armWhenUp = true; startMesh(c)
                         }
                     },
+                    onStop = { camNode.disarm(); camProblems = emptyList() },
+                    onPaired = { t -> joinScanned(t, thenArm = true) },
                     onApprove = { camNode.grants.approve(it) }, onDeny = { camNode.grants.forget(it) },
                     onClose = { camMode = null }, onSettings = { camMode = null; more = true },
+                    onShowCode = ::showMyCode,
                 ))
             return
         }
@@ -165,13 +183,10 @@ class MeshTool(context: Context) : Tool {
             val server = (context.applicationContext as app.ultimate.UltimateApp).sendServer
             // Coming back to watch: rejoin the mesh with the code this phone already has.
             LaunchedEffect(Unit) { if (!manager.state.value.running) manager.store.loadCode()?.let { startMesh(it) } }
-            WatchScreen(manager, server, pairQr, WatchActions(
+            WatchScreen(manager, server, link, WatchActions(
                 onClose = { camMode = null },
-                onAddCamera = {
-                    val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
-                    if (!s.running) startMesh(c)
-                    pairQr = myPairingQr(c)
-                },
+                onShowCode = ::showMyCode,
+                onScanned = { t -> joinScanned(t, thenArm = false) },
                 onWatch = { manager.viewCamera(it) }, onStopWatching = { manager.stopViewingCamera(it) }, onDismissNotice = { manager.dismissNotice(it) },
             ))
             return
@@ -183,17 +198,11 @@ class MeshTool(context: Context) : Tool {
         }) { pad ->
             LazyColumn(Modifier.padding(pad).fillMaxSize()) {
                 if (s.running) item { LiveBar(s) { manager.stop() } }
+                item { OctopusCanvas(s, Modifier.fillMaxWidth().height(260.dp)) }
                 if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item {
                     CameraChoice(camStatus.state.armed, s.peers.count { it.id in s.alive && it.profile.camOn }, onCamera = { camMode = "camera" }, onWatch = { camMode = "watch" })
                 }
                 items(s.notices) { n -> NoticeCard(n) { manager.dismissNotice(n) } }
-                item {
-                    TextButton({ more = !more }, Modifier.padding(horizontal = 8.dp)) {
-                        Text(if (more) "Less" else "More: pairing code, devices, sensors, any screen, camera settings")
-                    }
-                }
-                if (more) {
-                item { OctopusCanvas(s, Modifier.fillMaxWidth().height(260.dp)) }
                 item { androidx.compose.foundation.layout.Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { AnyScreenCard() } }
                 // The link to each connected device, as two drops joined by a flowing stream while they exchange anything.
                 if (s.running) s.peers.filter { it.id in s.alive }.take(3).forEach { p ->
@@ -202,7 +211,6 @@ class MeshTool(context: Context) : Tool {
                             Modifier.padding(horizontal = 16.dp, vertical = 4.dp), status = s.bleBands[p.id]?.let { "Bluetooth: ${it.label}" } ?: "connected · ${p.rttMs.toInt()} ms")
                     }
                 }
-                if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Type the same pairing code on each of your devices. Only devices with the code can see this phone or send it anything, and everything they exchange is encrypted with it. Nothing listens until you press Start.",
@@ -253,7 +261,7 @@ class MeshTool(context: Context) : Tool {
                     }, onDismiss = { manager.dismissRemote() }) } }
                     if (s.range !is MeshManager.RangeState.Idle) item { RangePanel(s.range) { manager.clearRange() } }
                     item { AnywhereCard(manager) }
-                    item {
+                    if (more) item {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("Share work", style = MaterialTheme.typography.titleSmall)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -271,7 +279,14 @@ class MeshTool(context: Context) : Tool {
                         }
                     }
                 }
-                items(s.log) { Text(it, Modifier.padding(horizontal = 16.dp), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
+                item {
+                    TextButton({ more = !more }, Modifier.padding(horizontal = 8.dp)) {
+                        Text(if (more) "Hide advanced" else "Advanced: camera settings, approved viewers, test tools, log")
+                    }
+                }
+                if (more) {
+                    if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
+                    items(s.log) { Text(it, Modifier.padding(horizontal = 16.dp), fontFamily = FontFamily.Monospace, fontSize = 11.sp, lineHeight = 14.sp) }
                 }
             }
         }
