@@ -6,6 +6,7 @@ import app.ultimate.squeeze.engine.CompressionManager
 import app.ultimate.squeeze.engine.Probed
 import app.ultimate.squeeze.engine.VideoProbe
 import app.ultimate.squeeze.model.Plan
+import app.ultimate.squeeze.model.Calibration
 import app.ultimate.squeeze.model.Planner
 import app.ultimate.squeeze.model.Settings
 import kotlinx.coroutines.CoroutineScope
@@ -39,8 +40,12 @@ class SqueezeController(private val app: UltimateApp) {
     val detailId = MutableStateFlow<String?>(null)
     val isProbing: StateFlow<Boolean> = probing.map { it > 0 }.stateIn(scope, SharingStarted.Eagerly, false)
 
-    val entries: StateFlow<List<Entry>> = combine(picked, settings) { list, s ->
-        list.map { p -> Entry(p, p.source?.let { Planner.plan(it, s, capabilities) }) }
+    /** How this phone's encoder lands against plans, learned from past results, so target sizes come out at the size asked for. */
+    val calibration: StateFlow<Double> = library.map { list -> Calibration.factor(list.sortedByDescending { it.createdAt }.map { it.plannedBytes to it.after.sizeBytes }) }
+        .stateIn(scope, SharingStarted.Eagerly, 1.0)
+
+    val entries: StateFlow<List<Entry>> = combine(picked, settings, calibration) { list, s, k ->
+        list.map { p -> Entry(p, p.source?.let { Planner.plan(it, s, capabilities, k) }) }
     }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     fun add(uris: List<Uri>) {

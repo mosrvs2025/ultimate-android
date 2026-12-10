@@ -13,6 +13,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.dp
 import android.app.Activity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
@@ -139,23 +145,65 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
             )
         },
     ) { pad ->
-        AnimatedContent(
-            route, label = "tab",
-            transitionSpec = {
-                val dir = if (tabIndex(targetState, tabIds) > tabIndex(initialState, tabIds)) 1 else -1
-                (slideInHorizontally(tween(320, easing = EaseOutCubic)) { it / 5 * dir } + fadeIn(tween(260))) togetherWith
-                    (slideOutHorizontally(tween(260)) { -it / 5 * dir } + fadeOut(tween(180)))
-            },
-        ) { r ->
-            when (r) {
-                Route.Library -> LibraryScreen(app, pad)
-                Route.Activity -> ActivityScreen(app, pad)
-                // The tool's own screen, kept clear of the bar; Back from it goes Home.
-                is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad)) {
-                    androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = shell::showHome, launch = r.launch) }
+        // Two fingers sideways move between Home and the bar's tools: the page follows the fingers, the next one is waiting beside it,
+        // and on letting go the new screen carries on from exactly where the old one was released.
+        val swipe = remember { TabSwipeState() }
+        val scope = androidx.compose.runtime.rememberCoroutineScope()
+        val here = tabIndex(route, tabIds)
+        val count = tabTools.size + 1
+        val corner = with(LocalDensity.current) { 28.dp.toPx() }
+        androidx.compose.runtime.LaunchedEffect(route) { if (swipe.handoff != null) { kotlinx.coroutines.delay(520); swipe.reset() } }
+        androidx.compose.foundation.layout.Box(
+            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainerHighest)
+                .twoFingerTabs(swipe, here, count, scope) { to -> if (to == 0) shell.showHome() else tabTools.getOrNull(to - 1)?.let { shell.open(it) } },
+        ) {
+            TabPeek(swipe, listOf("Home" to Icons.Rounded.Home) + tabTools.map { tabLabel(it) to it.icon }, Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()))
+            AnimatedContent(
+                route, label = "tab",
+                transitionSpec = {
+                    val dir = if (tabIndex(targetState, tabIds) > tabIndex(initialState, tabIds)) 1 else -1
+                    val handed = swipe.handoff
+                    if (handed != null) {
+                        // Continue the swipe: the new page starts touching the edge of the one let go and both glide on together.
+                        val glide = spring<androidx.compose.ui.unit.IntOffset>(0.88f, 420f)
+                        (slideInHorizontally(glide) { full -> full * dir + handed.toInt() } + fadeIn(tween(120))) togetherWith
+                            (slideOutHorizontally(glide) { full -> -full * dir } + fadeOut(tween(380)))
+                    } else {
+                        // A tap on the bar: the new page slides in with a soft spring while the old one sinks back.
+                        val soft = spring<androidx.compose.ui.unit.IntOffset>(0.82f, 380f)
+                        (slideInHorizontally(soft) { it / 3 * dir } + fadeIn(tween(220)) + scaleIn(spring(0.82f, 380f), initialScale = 0.96f)) togetherWith
+                            (slideOutHorizontally(tween(260, easing = EaseOutCubic)) { -it / 4 * dir } + fadeOut(tween(200)) + scaleOut(tween(260), targetScale = 0.94f))
+                    }
+                },
+            ) { r ->
+                androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().swipedPage(swipe, tabIndex(r, tabIds), corner).background(MaterialTheme.colorScheme.background)) {
+                    when (r) {
+                        Route.Library -> LibraryScreen(app, pad)
+                        Route.Activity -> ActivityScreen(app, pad)
+                        // The tool's own screen, kept clear of the bar; Back from it goes Home.
+                        is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad)) {
+                            androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = shell::showHome, launch = r.launch) }
+                        }
+                        else -> HomeScreen(app, pad)
+                    }
                 }
-                else -> HomeScreen(app, pad)
             }
+        }
+        TwoFingerHint(app)
+    }
+}
+
+/** Once, the first time the tabs show: a short note that two fingers move between them. */
+@Composable
+private fun TwoFingerHint(app: UltimateApp) {
+    val prefs = remember { app.getSharedPreferences("shell", android.content.Context.MODE_PRIVATE) }
+    var show by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(!prefs.getBoolean("hint_two_finger", false)) }
+    androidx.compose.runtime.LaunchedEffect(show) { if (show) { prefs.edit().putBoolean("hint_two_finger", true).apply(); kotlinx.coroutines.delay(5_000); show = false } }
+    androidx.compose.animation.AnimatedVisibility(show, Modifier.fillMaxSize().padding(bottom = 96.dp), enter = fadeIn() + slideInVertically { it / 4 }, exit = fadeOut()) {
+        androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.BottomCenter) {
+            Text("Tip: swipe sideways with two fingers to move between Home and the tabs", Modifier.padding(horizontal = 24.dp)
+                .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.inverseSurface).clickable { show = false }
+                .padding(horizontal = 16.dp, vertical = 10.dp), color = MaterialTheme.colorScheme.inverseOnSurface, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

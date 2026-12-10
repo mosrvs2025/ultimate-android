@@ -79,6 +79,22 @@ name where we have assigned one. Tested in `ConversationNotesTest`.
 
 Checked: `SoundEditTest`, `QrLumaTest`, recording sentences in `RulesTest`, and `RecorderRemuxTest.stretchesAreJoinedInOrderAsOneFile` on the CI emulator.
 
+## 2.51.0: doing things with recordings
+
+- **Row actions.** Every row has ▶ (plays inline through one shared `MediaPlayer`, so starting another stops the first; progress is drawn
+  on the button ring and the mini waveform) and ⋮, a bottom sheet with Open, Share (the M4A as it is, `ACTION_SEND` with a read grant),
+  Share as MP3 and Save as WAV (through `AudioConverter`, saved in Music/Ultimate), Save a copy to… (`ACTION_CREATE_DOCUMENT`, a byte copy
+  of the original), Rename (the file itself, via `renameTyped`), favourite and Delete. Nothing is sent anywhere unless you pick an app.
+- **Swipes.** Right toggles favourite and springs back; left deletes. Deletes hide the row at once and only remove the file when the
+  Undo snackbar times out (or the screen closes); a file Ultimate no longer owns goes through `MediaStore.createDeleteRequest`, so Android
+  asks you, and the row comes back if you say no.
+- **Choosing several.** A long press starts choosing; the bottom bar shares (`ACTION_SEND_MULTIPLE`), favourites, deletes (with Undo),
+  shares as MP3s, or joins them into one new M4A, oldest first (`RecorderManager.adopt` lists it as a recording). Originals stay as they are.
+- **The list.** Grouped Today / Yesterday / This week / by month when sorted by date; sorts Newest, Oldest, Longest, A–Z; shows size and
+  time. `RecordingListMath` holds the sorting, grouping, safe file names, selection and join order (tested in `RecordingListMathTest`).
+- **Checked:** unit tests and Robolectric renderings (`RecorderListShotsTest`, with `-Pscreenshots`) of the list, the ⋮ sheet and choosing
+  several. Not yet checked on a phone: sharing into specific apps, the delete prompt after a reinstall, joining long recordings.
+
 ## Checked (2.38.0)
 
 Unit tests: `TranscriptDocTest` (a synthetic three-hour talk is covered whole, nothing heard twice or skipped, 30 to 45 windows; speech after
