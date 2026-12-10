@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.53.0
+- Turning a phone into a camera is now two taps. Octopus Mesh opens on two big buttons: Use this phone as a camera, and Watch my cameras. Everything else (pairing code, devices, sensors, any screen, camera settings) moved under More.
+- Pairing is one scan. On the phone you'll watch from, tap Watch my cameras → Add a camera and it shows a code. On the other phone tap Use this phone as a camera → Scan its code and start: it joins your mesh, lets that phone watch without the approve-a-code step, and starts filming. Nothing to type. Other phones that ask still need your OK on the camera phone, and the camera only ever starts from a tap on that phone.
+- The camera phone shows what it is filming, full screen, with LIVE, who is watching, anyone asking to watch (Allow / No), Dim screen to leave it on quietly, and one big Stop. You can leave the screen or switch apps; it keeps filming until you press Stop, here or in the notification.
+- Watch my cameras shows all your cameras live in a grid (two side by side on a Fold), opening each one as soon as you look; tap one for full screen. The page a browser opens from the QR now has Watch the cameras too.
+- Your cameras on your watch: a new Cameras icon in the watch's app list (and a Cameras button on the Ultimate+ watch screen) shows every camera and shared screen your phone can see, live, through the phone. One camera fills the round screen; with several, scroll and tap one to fill it. It only runs while the watch screen is open, and the phone closes the cameras again a few seconds after you leave. Update the watch app from the phone's Watch tool to get it (watch 1.10.0).
+- In a browser, the Cameras page now opens every camera of yours that is on by itself, so any laptop, tablet or TV on your Wi-Fi sees them all at once.
+- Tailscale is optional and only for watching away from home: on the same Wi-Fi nothing else is needed. The card now says so.
+
 ## 2.52.0
 - A new home style, Desktop, like the home screen phones ship with: your wallpaper, real Android widgets at the top (tap Add a widget and pick any widget your apps offer; Android asks you the first time an app's widget is placed; each widget's ⋯ makes it taller or shorter, moves it or removes it), then a dense grid of icons on pages you swipe between, with a little 3D turn, and a dock of favourites. Pull up anywhere for every app A to Z: search at the top, what you opened lately, sections by letter and an index down the side to slide along. Wear it from the new Desktop look or by pinching home.
 - Pinching home is animated now: the home screen shrinks with your fingers, and when you have pinched far enough the styles zoom in around you with the one you're wearing in front and the others landing one after another; let go early and home springs back. Picking a style zooms into it.

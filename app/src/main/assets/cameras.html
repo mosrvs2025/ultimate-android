@@ -76,6 +76,7 @@ const h=(t,a,...k)=>{const e=document.createElement(t);for(const x in a||{}){con
 const base=location.pathname.replace(/\/cameras\/?$/,"");
 const tiles=new Map();           // id -> {el,img,live,name,url,last,frames,since}
 let cols="auto",focus=null;
+const autoTried=new Set();
 
 // Layout choice, kept for next time.
 try{cols=localStorage.getItem("camcols")||"auto"}catch(e){}
@@ -136,6 +137,8 @@ async function poll(){
     for(const c of j.cams)if(!tiles.has(c.id))addTile(c);
     for(const [id,t] of [...tiles])if(!ids.has(id)){tiles.delete(id);t.el.remove();if(t.url)URL.revokeObjectURL(t.url);if(focus===t)closeFull()}
     for(const c of j.cams){const t=tiles.get(c.id);if(t&&t.name!==c.name){t.name=c.name;t.el.querySelector(".nm").textContent=c.name}}
+    // Every camera of yours that is on opens by itself, once: turn one off with its button and it stays off while this page is open.
+    for(const n of j.nodes||[])if(!n.viewing&&!autoTried.has(n.id)){autoTried.add(n.id);fetch(base+"/cams/watch?id="+encodeURIComponent(n.id)+"&on=1",{method:"POST",headers:{"X-Ultimate":"1"}}).catch(()=>{})}
     drawNodes(j.nodes||[]);
     $("#empty").hidden=tiles.size>0;
     $("#sub").textContent=tiles.size?tiles.size+" camera"+(tiles.size>1?"s":"")+" live":"Waiting for cameras…";

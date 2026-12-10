@@ -8,6 +8,38 @@ multi-camera grid and a registry. Neither is built here; the seams are listed at
 > tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`/`PROJECT_STATUS.md`. The hardware
 > checklist below is for the owner to run.
 
+## 2.53.0: the easy way (one scan, live preview, a grid)
+
+The Mesh screen opens on two big buttons; everything from Phase 1 is still there under **More**.
+
+* **Use this phone as a camera** opens a full-screen camera page. Not paired yet: it says what to do and offers **Scan its code and
+  start**. Paired: one **Start camera** button. On: the live picture (drawn from the same WebRTC track viewers get, through a
+  `SurfaceViewRenderer`, so no second camera is opened), LIVE, who is watching, any pending viewer with **Allow / No**, **Dim screen**
+  (brightness to the minimum and a black cover, tap to wake; the screen stays on while this page is up), and **Stop**. Leaving the page
+  does not stop the camera.
+* **Watch my cameras** opens a grid of every camera shared to this phone (adaptive, 300 dp per tile), and starts watching every mesh
+  camera that is on while the page is up (and stops only the ones it started when you leave). Tap a tile for full screen.
+* **Add a camera** shows a QR: `ultimate-cam:1;c=<pairing code>;k=<this phone's full viewer public key>;n=<its name>` (base64url
+  fields; `CameraPairing`). If this phone has no code yet it makes one (`abcd-efgh-jkmn-pqrs`, about 80 bits) and starts the mesh.
+* **Scanning it** on the camera phone joins the mesh with that code (restarting the mesh if it was on with another code), approves
+  exactly that key (`ViewerGrants.preApprove`, the full key, not the short code, so nothing else with the same code is let in), and arms
+  once the mesh is up. The scan is a tap on the camera phone, so arming still only ever starts locally. Anyone else still asks and waits
+  for Allow on the camera phone.
+* The QR carries the pairing code, so it is shown only on request on your own screen and never sent anywhere.
+* **Tailscale is optional.** On one Wi-Fi nothing else is needed. Away from home, the phones need some way to reach each other; Ultimate
+  has no server of its own (by design: no mandatory cloud), so the card suggests a private network you own (Tailscale or WireGuard).
+* **Cameras on the watch** (watch 1.10.0): a *Cameras* launcher entry and a chip on the watch's main screen. While it is open the watch
+  sends `cams:on` every 4 s over the Wear OS message link; the phone (`WatchCamFeed`) opens every mesh camera that is on, and sends each
+  new picture from its camera registry, shrunk to 360 px and JPEG 60, on `/ultimate/cam` (`WatchCams.encode`: `id\tname\n` + JPEG),
+  about 3 a second for one camera. With nothing to show it sends a status (mesh off, none, connecting). It stops 10 s after the last ask
+  (or at `cams:off`) and closes only the cameras it opened. Read-only, so not behind "Watch controls the phone".
+* **Browser**: the `/cameras` page now asks to watch every mesh camera that is on, once per page load.
+* The browser join page gains **Watch the cameras** (the existing `/cameras` page). A browser can't be a camera here: it can't keep
+  filming in the background, the app can.
+
+Verified: JVM tests (`CameraPairingTest`), Robolectric/Compose tests (`CamerasEasyUiTest`), the existing camera suites. **Not verified on
+a phone or watch**: the live preview, the scan-to-pair flow between two real phones, Dim screen, the grid with real cameras, and pictures arriving on a Galaxy Watch.
+
 ## What it does
 
 * **Camera mode** (Ultimate+ only): on the camera phone, Octopus Mesh → *Camera mode* → **Arm camera**. A foreground service of type

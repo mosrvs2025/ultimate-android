@@ -402,7 +402,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     // ---- watching another device's camera ----
 
     private val viewJobs = HashMap<String, Job>()
-    private fun camId(peerId: String) = "mesh-" + peerId.filter { it.isLetterOrDigit() }.take(12)
+    fun camId(peerId: String) = "mesh-" + peerId.filter { it.isLetterOrDigit() }.take(12)
 
     private sealed interface Watch {
         /** The session ended or failed; try again after a pause. [ranMs] is how long it worked, so a long good run resets the backoff. */
