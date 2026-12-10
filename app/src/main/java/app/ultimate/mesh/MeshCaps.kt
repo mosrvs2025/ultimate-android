@@ -27,6 +27,8 @@ data class DeviceProfile(
     val addrs: List<String> = emptyList(),
     /** How this device's camera is doing (battery, heat, link, uptime, last error), sent to viewers while the camera is on; null otherwise. */
     val health: app.ultimate.mesh.home.CameraHealth? = null,
+    /** Whether its flashlight is on right now (whoever turned it on), so the other phones can show the button lit. */
+    val torch: Boolean = false,
 ) {
     val canRecordMotion get() = lends && Cap.Motion in caps
     /** Distance by sound needs a speaker, a microphone, and both able to reach near-ultrasound (the phone's own report). */
@@ -37,6 +39,7 @@ data class DeviceProfile(
         if (app.isNotEmpty()) put("app", app)
         if (camOn) put("camon", "1")
         if (rtc) put("rtc", "1")
+        if (torch) put("torch", "1")
         if (addrs.isNotEmpty()) put("addrs", Reach.encode(addrs))
         health?.let { putAll(it.toPayload()) }
     }
@@ -49,7 +52,7 @@ data class DeviceProfile(
         fun fromPayload(p: Map<String, String>) = DeviceProfile(
             model = p["model"] ?: "?", kind = Kind.of(p["kind"]),
             caps = (p["caps"] ?: "").split(',').mapNotNull { k -> Cap.entries.firstOrNull { it.key == k } }.toSet(),
-            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1", addrs = Reach.decode(p["addrs"]), health = app.ultimate.mesh.home.CameraHealth.fromPayload(p),
+            lends = p["lends"] == "1", app = p["app"] ?: "", camOn = p["camon"] == "1", rtc = p["rtc"] == "1", torch = p["torch"] == "1", addrs = Reach.decode(p["addrs"]), health = app.ultimate.mesh.home.CameraHealth.fromPayload(p),
         )
     }
 }
@@ -84,6 +87,11 @@ object Cmd {
     const val TORCH = "torch"
     /** Says "text" out loud on the device (a short message across the house, or to someone near it). Only on a device that lends itself. */
     const val SAY = "say"
+    /** Rings the device loudly (even on silent) for up to 30 seconds so you can find it; [RING_STOP] stops it. Only on a device that lends itself. */
+    const val RING = "ring"
+    const val RING_STOP = "ring.stop"
+    /** Asks the device's owner to start its camera: it shows a notification that opens the camera screen there. It never starts the camera itself. */
+    const val CAM_ASK = "cam.ask"
     /** The longest message [SAY] will speak. */
     const val SAY_MAX = 300
 }

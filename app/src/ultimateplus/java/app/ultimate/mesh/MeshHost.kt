@@ -5,6 +5,7 @@ import app.ultimate.R
 import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
+import app.ultimate.MainActivity
 import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.mesh.home.ViewerGrants
 import kotlinx.coroutines.CoroutineScope
@@ -63,6 +64,12 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                 else -> { CameraRtc.close(key); camera.activity.drop(key); mapOf("ok" to "1") }
             }
         }
+        // Asking only shows a notification that opens the camera screen here; the owner still taps Start. It never turns the camera on.
+        if (cmd == Cmd.CAM_ASK) {
+            if (camera.armed.value) return mapOf("ok" to "1", "state" to "on")
+            if (asks.allow(from.id, System.currentTimeMillis())) askForCamera(from.name)
+            return mapOf("ok" to "1", "state" to "asked")
+        }
         if (!lends()) throw IllegalStateException("this phone is not lending its sensors: turn on \"Lend this phone\" in Octopus Mesh there")
         return when (cmd) {
             Cmd.TORCH -> {
@@ -72,6 +79,12 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                 notifyRemote("${from.name} turned the flashlight ${if (args["on"] == "1") "on" else "off"}")
                 mapOf("ok" to "1")
             }
+            Cmd.RING -> {
+                (app as UltimateApp).sendServer.actions.ring()
+                notifyRemote("${from.name} is ringing this phone to find it")
+                mapOf("ok" to "1")
+            }
+            Cmd.RING_STOP -> { (app as UltimateApp).sendServer.actions.stopRing(); mapOf("ok" to "1") }
             Cmd.SAY -> {
                 val text = args["text"].orEmpty().trim().take(Cmd.SAY_MAX)
                 if (text.isEmpty()) throw IllegalStateException("nothing to say")
@@ -188,6 +201,20 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     }
 
     /** Every action another device takes here is shown on this one too, so nothing is done to a phone without its owner seeing. */
+    private val asks = RemoteMath.AskLimiter()
+
+    /** "Z Flip6 wants to see this phone's camera": tapping it opens Octopus Mesh's camera screen, where the owner can tap Start. */
+    private fun askForCamera(who: String) = runCatching {
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        nm.createNotificationChannel(android.app.NotificationChannel("mesh-ask", "Camera requests from your devices", android.app.NotificationManager.IMPORTANCE_HIGH))
+        val open = android.content.Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "mesh")
+            .putExtra(MainActivity.EXTRA_SOURCE, "camera").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pi = android.app.PendingIntent.getActivity(app, 52_100, open, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        nm.notify(52_100, androidx.core.app.NotificationCompat.Builder(app, "mesh-ask").setSmallIcon(R.drawable.ic_stat)
+            .setContentTitle("$who wants to see this camera").setContentText("Tap to open the camera screen, then Start camera.")
+            .setContentIntent(pi).setAutoCancel(true).setPriority(androidx.core.app.NotificationCompat.PRIORITY_HIGH).build())
+    }
+
     private fun notifyRemote(text: String) = runCatching {
         val nm = app.getSystemService(android.app.NotificationManager::class.java)
         nm.createNotificationChannel(android.app.NotificationChannel("mesh-remote", "Your devices", android.app.NotificationManager.IMPORTANCE_LOW))
