@@ -42,6 +42,10 @@ data class Panel(val lowerLeft: V3, val lowerRight: V3, val upperLeft: V3) {
 object HoloMath {
     /** Typical adult distance between the pupils, used to tell how far away the face is. */
     const val IPD_MM = 63f
+    /** Nearest the eye may be to a screen half (as in Tinyfolk), so the frustum stays sane. */
+    const val MIN_EYE_MM = 50f
+    /** Faces tilted further than this (radians) are ignored: the pupil gap then says little about distance. */
+    const val MAX_ROLL = 0.9f
     /** Where the eye is assumed to be until a face is found: in front of and above the fold, as when the phone stands on a desk. */
     val DEFAULT_EYE = V3(0f, 260f, 330f)
 
@@ -64,13 +68,15 @@ object HoloMath {
      * The view-projection matrix (column-major, for OpenGL) that draws the world as seen from [eye] through [panel]:
      * a point lying on the panel lands exactly where it is on the glass, whatever the eye position.
      */
-    fun offAxis(panel: Panel, eye: V3, near: Float = 5f, far: Float = 3000f): FloatArray {
+    fun offAxis(panel: Panel, eyeIn: V3, near: Float = 5f, far: Float = 3000f): FloatArray {
         val vr = panel.right; val vu = panel.up; val vn = panel.normal
+        // An eye almost on (or behind) the glass would blow the picture up; keep it at least [MIN_EYE_MM] in front.
+        val gap = (eyeIn - panel.lowerLeft) dot vn
+        val eye = if (gap < MIN_EYE_MM) eyeIn + vn * (MIN_EYE_MM - gap) else eyeIn
         val va = panel.lowerLeft - eye
         val vb = panel.lowerRight - eye
         val vc = panel.upperLeft - eye
-        // Distance from the eye to the panel's plane; keep it positive so an eye behind the glass can't flip the picture.
-        val d = (-(va dot vn)).coerceAtLeast(1f)
+        val d = -(va dot vn)
         val k = near / d
         val l = (vr dot va) * k; val r = (vr dot vb) * k
         val b = (vu dot va) * k; val t = (vu dot vc) * k
@@ -137,6 +143,7 @@ object HoloMath {
         val dx = (rightX - leftX) * w; val dy = (rightY - leftY) * h
         val gap = hypot(dx, dy)
         if (gap < 4f) return null
+        if (kotlin.math.abs(kotlin.math.atan2(dy, kotlin.math.abs(dx))) > MAX_ROLL) return null
         val depth = focalPx * IPD_MM / gap
         val u = (leftX + rightX) / 2 * w - w / 2f
         val v = (leftY + rightY) / 2 * h - h / 2f
@@ -182,9 +189,12 @@ class OneEuro(private val minCutoff: Float = 1.0f, private val beta: Float = 0.0
     private fun alpha(dt: Float, cutoff: Float): Float { val tau = 1f / (2f * PI.toFloat() * cutoff); return 1f / (1f + tau / dt) }
 }
 
-/** Smooths a 3D eye position with one [OneEuro] per axis. */
-class EyeSmoother(minCutoff: Float = 0.8f, beta: Float = 0.01f) {
-    private val fx = OneEuro(minCutoff, beta); private val fy = OneEuro(minCutoff, beta); private val fz = OneEuro(minCutoff, beta)
+/**
+ * Smooths a 3D eye position with one [OneEuro] per axis. The defaults are Tinyfolk's (0.7 Hz, β 0.45 per m/s, here in
+ * mm), and depth, the noisiest axis since it comes from the pupil gap, is smoothed twice as hard.
+ */
+class EyeSmoother(minCutoff: Float = 0.7f, beta: Float = 0.00045f) {
+    private val fx = OneEuro(minCutoff, beta); private val fy = OneEuro(minCutoff, beta); private val fz = OneEuro(minCutoff / 2, beta / 2)
     fun reset() { fx.reset(); fy.reset(); fz.reset() }
     fun filter(p: V3, tMs: Long) = V3(fx.filter(p.x, tMs), fy.filter(p.y, tMs), fz.filter(p.z, tMs))
 }

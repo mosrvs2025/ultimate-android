@@ -79,6 +79,21 @@ class HologramTest {
         assertNull(HoloMath.eyeFromPupils(0.5f, 0.5f, 0.5f, 0.5f, 480, 640, f, 90f, 70f))
     }
 
+    @Test fun anEyeTooCloseToTheGlassIsKeptAtFiveCentimetres() {
+        val floor = HoloMath.floor(66f, 78f)
+        // Right on the glass, or even below it, gives the same picture as 50 mm above that spot.
+        val m = HoloMath.offAxis(floor, V3(10f, 0f, 40f))
+        val ok = HoloMath.offAxis(floor, V3(10f, HoloMath.MIN_EYE_MM, 40f))
+        for (k in 0 until 16) near(ok[k], m[k], 1e-4f)
+        assertTrue(HoloMath.offAxis(floor, V3(10f, -20f, 40f)).all { it.isFinite() })
+    }
+
+    @Test fun aFaceTiltedOnItsSideIsIgnored() {
+        assertNull(HoloMath.eyeFromPupils(0.5f, 0.3f, 0.52f, 0.6f, 480, 640, 500f, 90f, 70f))
+        // A slight tilt is fine.
+        assertTrue(HoloMath.eyeFromPupils(0.45f, 0.5f, 0.55f, 0.52f, 480, 640, 500f, 90f, 70f) != null)
+    }
+
     @Test fun focalLengthInPixels() {
         near(640f * 2.5f / 5f, HoloMath.focalPx(2.5f, 5f, 640))
         // An 80° lens across 640 px.
@@ -87,6 +102,11 @@ class HologramTest {
 
     @Test fun oneEuroIsSteadyWhenStillAndCatchesUpWhenMoving() {
         val f = OneEuro(1f, 0.02f)
+        val s0 = EyeSmoother()
+        // Depth is smoothed harder than side to side.
+        s0.filter(V3(0f, 0f, 0f), 0L)
+        val step = s0.filter(V3(100f, 0f, 100f), 33L)
+        assertTrue("${step.z} < ${step.x}", step.z < step.x)
         var t = 0L
         repeat(30) { near(100f, f.filter(100f, t), 1e-3f); t += 33 }
         // Jitter of ±3 is cut down.

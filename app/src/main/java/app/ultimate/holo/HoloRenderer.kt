@@ -74,6 +74,7 @@ class HoloRenderer : GLSurfaceView.Renderer {
         drawBatch(shadow, GLES20.GL_TRIANGLES)
         GLES20.glDepthMask(true)
         creature(vp, layout, t)
+        motes(layout, t)
     }
 
     private val shadow = Batch()
@@ -156,6 +157,26 @@ class HoloRenderer : GLSurfaceView.Renderer {
         }
     }
 
+    /**
+     * Specks of light drifting in the air above the floor (an idea from Tinyfolk): small things at many depths make
+     * the space between the glass and your eye read as real.
+     */
+    private fun motes(l: HoloLayout, t: Float) {
+        val hw = l.widthMm / 2
+        val depth = if (l.flat) l.wallMm + l.floorMm else l.floorMm
+        val z0 = if (l.flat) -l.wallMm else 0f
+        for (i in 0 until MOTES) {
+            val fx = frac(i * 0.618034f); val fz = frac(i * 0.414214f + 0.3f); val fy = frac(i * 0.732051f + 0.1f)
+            val x = -hw * 0.85f + fx * l.widthMm * 0.85f + sin(t * 0.3f + i) * 3f
+            val y = l.floorY + 6f + frac(fy + t * 0.02f * (1 + i % 3)) * 55f
+            val z = z0 + 4f + fz * (depth - 8f) + cos(t * 0.25f + i * 1.7f) * 3f
+            val glow = 0.55f + 0.45f * sin(t * 1.3f + i * 2.1f)
+            ball(V3(x, y, z), 0.7f, floatArrayOf(0.4f * glow, 0.9f * glow, glow))
+        }
+    }
+
+    private fun frac(v: Float) = v - kotlin.math.floor(v)
+
     private fun rotY(p: V3, a: Float) = V3(p.x * cos(a) + p.z * sin(a), p.y, -p.x * sin(a) + p.z * cos(a))
 
     private fun ball(c: V3, r: Float, col: FloatArray) = sphereAt(HoloMath.mul(HoloMath.translate(c.x, c.y, c.z), HoloMath.scale(r, r, r)), col)
@@ -203,6 +224,7 @@ class HoloRenderer : GLSurfaceView.Renderer {
     }
 
     companion object {
+        const val MOTES = 24
         private const val LIT_VS = """
             uniform mat4 uVP; uniform mat4 uModel;
             attribute vec3 aPos;

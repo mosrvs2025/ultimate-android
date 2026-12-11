@@ -37,3 +37,13 @@ Stand the phone half open (Flex mode, roughly 70°–130°). The bottom half bec
   - which way the selfie image runs on the Flip; the expected way is covered by tests
   - the exact camera offset
   - how the fold behaves on screens that hide part of the picture at the crease
+
+## Credits
+
+Several details come from [Tinyfolk](https://github.com/heyobi/tinyfolk) (MIT), an iPhone head-tracked diorama:
+- its One Euro settings: 0.7 Hz with β 0.45 per m/s, and depth smoothed twice as hard
+- keeping the eye at least 5 cm from the glass
+- ignoring faces rolled more than 0.9 rad
+- the drifting specks of light used as a depth cue
+
+No Tinyfolk code is included. This version tracks the pupils (MediaPipe iris landmarks) rather than a face box, so its distance estimate comes from the pupil gap.
