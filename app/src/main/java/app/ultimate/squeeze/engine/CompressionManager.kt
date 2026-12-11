@@ -229,7 +229,7 @@ class CompressionManager(private val app: Context, private val library: LibraryS
             Mode.TargetSize -> "target ≤ ${s.targetMb} MB"
             Mode.Exact -> "exact ${s.exactKbps} kbps" + (s.exactShortSide?.let { " at ${it}p" } ?: "")
         } + " · codec ${s.codec.label}" + (if (s.crop != CropShape.Original) " · crop ${s.crop.label}" else "") + (if (s.speed != 1f) " · ${s.speed}×" else "") +
-            (s.maxShortSide?.let { " · ≤${it}p" } ?: "") + (s.maxFps?.let { " · ≤$it fps" } ?: "") + if (s.muteAudio) " · no audio" else ""
+            (s.maxShortSide?.let { " · ≤${it}p" } ?: "") + (s.maxFps?.let { " · ≤$it fps" } ?: "") + if (s.muteAudio) " · no audio" else if (s.keepOriginalSound) " · original sound" else ""
 
     private fun sourceLine(s: Source) =
         "${s.width}×${s.height} · ${String.format(Locale.US, "%.2f", s.fps)} fps · ${s.mime.substringAfter('/')} · ${formatMbps(s.videoBitrate)} · " +

@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.60.0
+- Squeeze makes videos smaller without touching how they sound: phones record sound at about 256 kbps, and Squeeze used to copy it as is. Now sound recorded far bigger than it needs is made 128 kbps stereo AAC, which sounds the same to nearly everyone and about halves it (in a 2-minute clip squeezed small, the sound can be most of the file). Sound that is already modest is still copied untouched, and Keep original sound copies it exactly.
+- Video to Audio: Smallest that still sounds right. Tap Check this file and it listens to a few short stretches (seconds, even for a long recording), says whether it is mostly talking or music and whether both channels carry the same sound, and suggests a size: Opus for talking, high-quality MP3 for music, mono when stereo is really mono. Use this applies it; the preview lets you hear it first.
+- Shorten long pauses: pauses over 1.5 seconds become 0.7 seconds, so meetings, lectures and voice notes get shorter and smaller. Words are never clipped (the start and end of each pause stay), short pauses are untouched, and your original isn't changed. New template: Meeting, shortest.
+
 ## 2.59.0
 - Desktop home has a Today page: swipe right from your apps (it is the ring-shaped dot). Put Android widgets and Ultimate's own cards there together, in the order you like: tap Add for a card or any app's widget, and Edit to move, resize or remove them. Your apps now get the whole screen instead of sitting under the widgets. Widgets you already had move to Today.
 - New Devices card (Ultimate+): your other devices on Octopus Mesh, live, with each one's camera, battery and distance. Turn a device's flashlight on or off, or ring it to find it, right from the home screen; tap a device for everything else (its camera, talk, sensors). It only works with devices that lend themselves, and a camera still only starts from a tap on that phone. With the mesh off, the card says so and a tap opens Octopus Mesh to start it.

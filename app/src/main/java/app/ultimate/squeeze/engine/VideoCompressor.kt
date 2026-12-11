@@ -10,6 +10,7 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.SonicAudioProcessor
+import androidx.media3.transformer.AudioEncoderSettings
 import androidx.media3.effect.Crop
 import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.SpeedChangeEffect
@@ -66,6 +67,8 @@ class VideoCompressor(private val context: Context) {
                         .build(),
                 )
                 .setEnableFallback(true)
+                // The sound, when it is re-encoded (shrunk, or sped up), at the planned rate as AAC: everything plays it.
+                .apply { if (plan.audioBitrate > 0) setRequestedAudioEncoderSettings(AudioEncoderSettings.Builder().setBitrate(plan.audioBitrate).build()) }
                 .build()
 
             lateinit var poll: Runnable
@@ -97,7 +100,9 @@ class VideoCompressor(private val context: Context) {
                 if (plan.speed != 1f) add(SpeedChangeEffect(plan.speed))
                 plan.fps?.let { add(FrameDropEffect.createDefaultFrameDropEffect(it.toFloat())) }
             }
-            val audio = if (plan.speed != 1f && !muteAudio) listOf<AudioProcessor>(SonicAudioProcessor().apply { setSpeed(plan.speed); setPitch(1f) }) else emptyList()
+            // Sound is copied untouched unless it has to change: sped up, or shrunk from a far bigger original. A processor in the list is
+            // what makes the transformer re-encode it (at normal speed this one passes the sound through as it is).
+            val audio = if (!muteAudio && (plan.speed != 1f || plan.reencodeAudio)) listOf<AudioProcessor>(SonicAudioProcessor().apply { setSpeed(plan.speed); setPitch(1f) }) else emptyList()
             val item = EditedMediaItem.Builder(MediaItem.fromUri(input))
                 .setRemoveAudio(muteAudio)
                 .setEffects(Effects(audio, effects))

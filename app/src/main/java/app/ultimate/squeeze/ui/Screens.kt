@@ -458,6 +458,16 @@ private fun AdvancedSection(settings: Settings, hevc: Boolean, av1: Boolean, onC
             Text("Remove audio", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             GooeySwitch(settings.muteAudio, { v -> onChange { it.copy(muteAudio = v) } })
         }
+        if (!settings.muteAudio) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Keep original sound", style = MaterialTheme.typography.bodyLarge)
+                    Text("Off: sound recorded far bigger than it needs (most phones use about 256 kbps) is made 128 kbps stereo AAC, which sounds the same to nearly everyone and about halves it. On: the sound is copied exactly.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                GooeySwitch(settings.keepOriginalSound, { v -> onChange { it.copy(keepOriginalSound = v) } })
+            }
+        }
     }
 }
 

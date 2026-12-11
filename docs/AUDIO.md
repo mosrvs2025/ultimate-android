@@ -86,7 +86,40 @@ packet, that a `MediaExtractor` sees one `audio/opus` track of the right length,
 the pause quiet, and that the preview path produces one too. Robolectric can't do any of this (no media codecs). It says nothing
 about a particular phone's encoder; that still needs a real device.
 
+## Smaller in 2.60.0
+
+**Squeeze copied the sound track as recorded.** Media3's Transformer transmuxes audio unless something forces a re-encode (an audio
+processor, a different MIME type, an encoder factory that asks). Squeeze only changed the picture, so a phone's 256 kbps AAC passed
+through untouched: in a 2-minute clip squeezed to about 10 MB that is about 3.8 MB. Now `Planner.shrinksAudio` re-encodes sound above
+160 kbps to 128 kbps stereo AAC (`SHARE_AUDIO_BPS`), unless Remove audio or Keep original sound is on; anything at or under 160 kbps
+is still copied. The re-encode is forced with a pass-through `SonicAudioProcessor` (speed 1) and the rate set through
+`DefaultEncoderFactory.setRequestedAudioEncoderSettings`. Target-size mode spends the saved bits on the picture. 128 kbps AAC-LC
+stereo is transparent to nearly everyone; it never goes lower on its own.
+
+**Smallest that still sounds right** (`SoundCheck`). Six 20-second stretches spread through the file (or the whole file when it is
+shorter) are decoded and measured in 20 ms windows:
+- *Talking or music*: the share of windows quieter than half their second's average energy (the low-energy ratio). Talking keeps
+  dropping between syllables and words; music mostly doesn't. Over 0.32 counts as talking. On synthetic speech it is 0.43 and on a
+  held chord 0.0; on real recordings it is a heuristic, which is why the result is a suggestion you can hear in the preview.
+- *Stereo that is really mono*: what differs between the channels (side) against what they share (mid); under -35 dB, mono loses
+  nothing.
+- *Long pauses*: windows under a quiet level a little above the file's own noise floor (the quietest tenth plus 9 dB, clamped to
+  -55..-30 dBFS), in runs of 1.5 s or more.
+
+Suggestion: talking as Opus 24 kbps mono (32 kbps for real stereo), or MP3 level 7 without an Opus encoder; music as MP3 level 2
+(about 190 kbps, plays everywhere); mono whenever the channels are the same sound. Trim, speed, tone and splitting are kept.
+
+**Shorten long pauses** (`SilenceShortener`). Streams through the sound in 10 ms blocks after the tone and level stages (so fades
+stay at the real ends; the quiet level moves with the normalize gain). A quiet run of at least 1.5 s keeps 0.35 s from its start and
+0.35 s from its end and the rest is left out; shorter pauses are untouched. Memory stays small however long the pause. The written
+length is reported, not the planned one. With a checked file the size estimate counts the pauses taken out.
+
+Verified: `SqueezeSoundTest`, `SoundCheckTest` (synthetic speech, chord, fake and real stereo, the shortener against the check's
+estimate, a ten-minute pause), and `ShorterAudioTest` on the CI emulator: a 12 s file with a 6 s pause comes out 6.7 s long, and a
+256 kbps AAC track is re-encoded to under 70% of its size by Squeeze while the copy path keeps it whole. Not yet tried on a phone or
+on real recordings: how the talking/music call does on them, and how shortened pauses sound.
+
 ## Next
 
-Shortening long silences, and a lower sample rate for voice (needs a proper anti-alias filter first: the resampler is plain linear
-interpolation). The speech-model route to far smaller still (a neural codec) is out of scope.
+A lower sample rate for voice (needs a proper anti-alias filter first: the resampler is plain linear interpolation). A newer Opus
+(1.5, whose machine-learning features help speech at 6 to 12 kbps) built into the app instead of the phone's encoder.

@@ -58,6 +58,8 @@ data class Settings(
     val maxShortSide: Int? = null,
     val maxFps: Int? = null,
     val muteAudio: Boolean = false,
+    /** Copy the sound exactly as it is, even when it is much bigger than it needs to be. */
+    val keepOriginalSound: Boolean = false,
     /** Playback speed of the result (0.25–4); pitch is kept. */
     val speed: Float = 1f,
     val crop: CropShape = CropShape.Original,
@@ -106,6 +108,8 @@ data class Plan(
     val warning: String? = null,
     val crop: CropBox? = null,
     val speed: Float = 1f,
+    /** The sound is re-encoded at [audioBitrate] because the original spends far more than it needs (else it is copied as is). */
+    val reencodeAudio: Boolean = false,
 ) {
     val shortSide: Int get() = min(width, height)
 }
@@ -127,6 +131,9 @@ object Planner {
     private const val TARGET_HEADROOM = 0.93
     private const val MIN_VIDEO_BPS = 120_000
     private const val DEFAULT_AUDIO_BPS = 128_000
+    /** Sound is re-encoded only above this (phones record at about 256 kbps), to [SHARE_AUDIO_BPS]: stereo AAC that sounds the same. */
+    const val REENCODE_AUDIO_ABOVE = 160_000
+    const val SHARE_AUDIO_BPS = 128_000
     private const val TARGET_FLOOR_BPP = 0.045
     private val LADDER = intArrayOf(2160, 1440, 1080, 720, 540, 480, 360, 240)
     val SPEEDS = listOf(0.25f, 0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f, 3f, 4f)
@@ -177,8 +184,10 @@ object Planner {
 
     private fun planFor(src: Source, s: Settings, caps: Capabilities, calibration: Double): Plan {
         val codec = resolveCodec(s.codec, caps)
+        val shrinkSound = shrinksAudio(src, s)
         val audioBps = when {
             !src.hasAudio || s.muteAudio -> 0
+            shrinkSound -> SHARE_AUDIO_BPS
             src.audioBitrate > 0 -> src.audioBitrate
             else -> DEFAULT_AUDIO_BPS
         }
@@ -187,8 +196,12 @@ object Planner {
             Mode.Preset -> byPreset(src, s, codec, audioBps, seconds)
             Mode.TargetSize -> byTarget(src, s, codec, audioBps, seconds, calibration)
             Mode.Exact -> byExact(src, s, codec, audioBps, seconds)
-        }
+        }.copy(reencodeAudio = shrinkSound)
     }
+
+    /** Whether the sound is worth re-encoding: it is there, kept, not asked to stay as is, and spends well over what it needs. */
+    fun shrinksAudio(src: Source, s: Settings): Boolean =
+        src.hasAudio && !s.muteAudio && !s.keepOriginalSound && src.audioBitrate > REENCODE_AUDIO_ABOVE
 
     /** Exactly the bitrate and resolution asked for, without second-guessing. */
     private fun byExact(src: Source, s: Settings, codec: Codec, audioBps: Int, seconds: Double): Plan {
