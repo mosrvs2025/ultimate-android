@@ -73,6 +73,20 @@ import app.ultimate.holo.EyeSmoother
 import app.ultimate.holo.HoloMath
 import app.ultimate.holo.HoloRenderer
 import app.ultimate.holo.HoloWords
+import app.ultimate.holo.InkMind
+import app.ultimate.holo.SqueezeBox
+import app.ultimate.echo.EchoTool
+import app.ultimate.echo.SonarState
+import app.ultimate.health.LiveHeart
+import android.media.AudioAttributes
+import android.media.AudioFormat
+import android.media.AudioTrack
+import android.os.VibrationEffect
+import android.os.Vibrator
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.Air
+import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PanTool
 import app.ultimate.holo.V3
 import app.ultimate.holo.ease
 import com.google.mediapipe.framework.image.BitmapImageBuilder
@@ -92,10 +106,10 @@ import kotlin.math.sin
  * camera, only on a tap) so it looks solid as you move your head. Open flat, it sits in a well under the glass.
  * Works on any phone; on one without a fold sensor it is shown open flat.
  */
-class HologramTool(@Suppress("unused") private val app: UltimateApp) : Tool {
+class HologramTool(private val app: UltimateApp) : Tool {
     override val id = "hologram"
     override val title = "Hologram"
-    override val tagline = "A 3D octopus that stands on your half-folded phone and follows your eyes"
+    override val tagline = "Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box"
     override val icon = Icons.Rounded.ViewInAr
     override val acceptedMimePrefixes = emptyList<String>()
     override val headline: StateFlow<String> = MutableStateFlow("Fold it half open · Follows your eyes")
@@ -142,6 +156,70 @@ class HologramTool(@Suppress("unused") private val app: UltimateApp) : Tool {
         var screenH by remember { mutableIntStateOf(0) }
 
         LaunchedEffect(angle) { renderer.hingeDeg = angle }
+
+        // Ink: hand sensing by sound (Echo), light, the fold, the watch's heart rate and the squeeze-box.
+        val mind = remember { InkMind() }
+        val box = remember { SqueezeBox() }
+        val sonar = remember { (app.tools.firstOrNull { it is EchoTool } as? EchoTool)?.sonar }
+        val sonarState by (sonar?.state ?: remember { MutableStateFlow<SonarState>(SonarState.Off) }).collectAsState()
+        var micAllowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
+        var handOn by remember { mutableStateOf(false) }
+        val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micAllowed = it; if (it) { handOn = true; sonar?.start() } }
+        DisposableEffect(Unit) { onDispose { if (handOn) sonar?.stop() } }
+        var breathe by remember { mutableStateOf(false) }
+        var squeeze by remember { mutableStateOf(false) }
+        var mood by remember { mutableStateOf(InkMind.Mood.CALM) }
+        val lux = rememberLux(context)
+        val heart by LiveHeart.bpm.collectAsState()
+        val vibrator = remember { context.getSystemService(Vibrator::class.java) }
+        LaunchedEffect(Unit) {
+            var last = System.currentTimeMillis()
+            var lastPurr = 0L
+            var wasInhaling = false
+            while (true) {
+                delay(16)
+                val t = System.currentTimeMillis()
+                box.hinge(renderer.hingeDeg, t)
+                val frame = (sonarState as? SonarState.Running)?.frame?.takeIf { handOn && !it.phoneMoving }
+                val side = frame?.lean?.toFloat() ?: frame?.bearingDeg?.let { (it / 45.0).coerceIn(-1.0, 1.0).toFloat() } ?: 0f
+                val hb = heart
+                val p = mind.step(InkMind.Senses(
+                    handM = frame?.fix?.rangeM, handConfidence = frame?.fix?.confidence ?: 0.0, handSide = side,
+                    lux = lux.value, hingeDeg = renderer.hingeDeg, heartBpm = hb?.first, heartAgeMs = hb?.let { t - it.second } ?: Long.MAX_VALUE,
+                    bellows = if (squeeze && box.chord != null) box.pressure else 0f, breatheGuide = breathe,
+                ), t - last)
+                renderer.ink = p
+                mood = p.mood
+                // A purr is a quick run of soft taps; the breathing guide taps once at the start of each breath in.
+                if (p.purr > 0.3f && t - lastPurr > 90) {
+                    lastPurr = t
+                    runCatching { vibrator?.vibrate(VibrationEffect.createOneShot(18, (40 + 120 * p.purr).toInt().coerceIn(1, 255))) }
+                }
+                val inhaling = InkMind.inhaling(mind.breathPhase)
+                if (breathe && inhaling && !wasInhaling) runCatching { vibrator?.vibrate(VibrationEffect.createOneShot(70, 90)) }
+                wasInhaling = inhaling
+                last = t
+            }
+        }
+        // The squeeze-box plays only while its mode is on.
+        DisposableEffect(squeeze) {
+            if (!squeeze) return@DisposableEffect onDispose { }
+            val rate = 44100
+            val min = AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+            val track = runCatching {
+                AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(rate).setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
+                    .setBufferSizeInBytes(maxOf(min, 4096)).setTransferMode(AudioTrack.MODE_STREAM).build()
+            }.getOrNull()
+            val playing = java.util.concurrent.atomic.AtomicBoolean(true)
+            val thread = Thread {
+                val buf = FloatArray(512)
+                runCatching { track?.play() }
+                while (playing.get() && track != null) { box.render(buf); track.write(buf, 0, buf.size, AudioTrack.WRITE_BLOCKING) }
+            }.apply { name = "squeeze-box"; start() }
+            onDispose { playing.set(false); box.chord = null; runCatching { thread.join(300) }; runCatching { track?.stop() }; runCatching { track?.release() } }
+        }
         val glView = remember { arrayOfNulls<GLSurfaceView>(1) }
         // Without a face to follow, ease the eye toward the dragged view point.
         LaunchedEffect(Unit) {
@@ -197,6 +275,16 @@ class HologramTool(@Suppress("unused") private val app: UltimateApp) : Tool {
             }
 
             Row(Modifier.align(Alignment.TopEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (sonar != null) RoundButton(Icons.Rounded.PanTool, if (handOn) "Stop sensing my hand" else "Sense my hand with sound, so Ink can feel it", on = handOn) {
+                    tipShownAt = System.currentTimeMillis()
+                    when {
+                        handOn -> { handOn = false; sonar.stop() }
+                        micAllowed -> { handOn = true; sonar.start() }
+                        else -> askMic.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+                RoundButton(Icons.Rounded.Air, if (breathe) "Stop breathing with Ink" else "Breathe with Ink", on = breathe) { breathe = !breathe; tipShownAt = System.currentTimeMillis() }
+                RoundButton(Icons.Rounded.MusicNote, if (squeeze) "Put the squeeze-box away" else "Play the squeeze-box", on = squeeze) { squeeze = !squeeze; tipShownAt = System.currentTimeMillis() }
                 RoundButton(if (tracking) Icons.Rounded.Visibility else Icons.Rounded.VisibilityOff,
                     if (tracking) "Stop following my eyes" else "Follow my eyes with the front camera", on = tracking) {
                     tipShownAt = System.currentTimeMillis()
@@ -214,10 +302,18 @@ class HologramTool(@Suppress("unused") private val app: UltimateApp) : Tool {
                 Column(Modifier.align(Alignment.TopCenter).padding(top = 64.dp, start = 16.dp, end = 16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(Color(0xCC101820)).padding(12.dp)) {
                     Text(HoloWords.tip(pose, tracking && allowed, faceSeen, dark), color = Color.White, fontSize = 14.sp)
+                    HoloWords.inkTip(handOn = handOn && sonarState !is SonarState.Failed, breathe = breathe, squeeze = squeeze, hasHinge = hinge != null, heartBpm = heart?.takeIf { now - it.second <= InkMind.HEART_FRESH_MS }?.first)?.let {
+                        Text(it, color = Color(0xFFB0C4D0), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    (sonarState as? SonarState.Failed)?.takeIf { handOn }?.let { Text(it.why, color = Color(0xFFFFB4A8), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
                     if (tracking && allowed) Text(HoloWords.CAMERA_NOTE, color = Color(0xFFB0C4D0), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            if (pose == HoloWords.Pose.NO_SENSOR && showTip) {
+            if (squeeze) ChordPads(box, hasHinge = hinge != null, modifier = Modifier.align(Alignment.BottomCenter))
+            else if (mood != InkMind.Mood.CALM) Text(InkMind.caption(mood), color = Color(0xFFCFE8F0), fontSize = 13.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 20.dp, start = 16.dp, end = 16.dp))
+
+            if (pose == HoloWords.Pose.NO_SENSOR && showTip && !squeeze) {
                 Column(Modifier.align(Alignment.BottomCenter).padding(16.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(14.dp)).background(Color(0xCC101820)).padding(horizontal = 12.dp, vertical = 6.dp)) {
                     Text("Fold angle ${manualHinge.toInt()}° (pretend)", color = Color.White, fontSize = 13.sp)
@@ -255,6 +351,50 @@ class HologramTool(@Suppress("unused") private val app: UltimateApp) : Tool {
     companion object {
         const val TIP_MS = 7000L
     }
+}
+
+/** Six chord buttons along the bottom: hold one and pump the fold to play it. */
+@Composable
+private fun ChordPads(box: SqueezeBox, hasHinge: Boolean, modifier: Modifier) {
+    var held by remember { mutableStateOf<SqueezeBox.Chord?>(null) }
+    Column(modifier.fillMaxWidth().padding(10.dp)) {
+        Text(if (hasHinge) "Hold a chord and open and close the phone to pump the bellows" else "Hold a chord to play it",
+            color = Color(0xFFCFE8F0), fontSize = 12.sp, modifier = Modifier.padding(bottom = 6.dp, start = 4.dp))
+        for (row in SqueezeBox.Chord.entries.chunked(3)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                for (c in row) {
+                    Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp))
+                        .background(if (held == c) Color(0xEE2E7D9A) else Color(0xAA1C2A36))
+                        .pointerInput(c) {
+                            detectTapGestures(onPress = {
+                                held = c; box.chord = c; if (!hasHinge) box.steady(true)
+                                tryAwaitRelease()
+                                if (held == c) { held = null; box.chord = null; if (!hasHinge) box.steady(false) }
+                            })
+                        }, contentAlignment = Alignment.Center) {
+                        Text(c.label, color = Color.White, fontSize = 18.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The ambient light in lux, or null on a phone without a light sensor. */
+@Composable
+internal fun rememberLux(context: Context): androidx.compose.runtime.State<Float?> {
+    val state = remember { mutableStateOf<Float?>(null) }
+    DisposableEffect(Unit) {
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+        val sensor = sm?.getDefaultSensor(Sensor.TYPE_LIGHT)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(e: SensorEvent) { state.value = e.values.firstOrNull() }
+            override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+        }
+        if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
+        onDispose { sm?.unregisterListener(listener) }
+    }
+    return state
 }
 
 /** The live hinge angle in degrees (0 closed, 180 flat), or null on a phone without a fold sensor. */

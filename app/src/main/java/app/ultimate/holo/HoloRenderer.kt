@@ -23,6 +23,8 @@ class HoloRenderer : GLSurfaceView.Renderer {
     @Volatile var creaseFromTop = -1
     @Volatile var xdpi = 420f
     @Volatile var ydpi = 420f
+    /** Ink's body language this moment (see [InkMind]). */
+    @Volatile var ink = InkMind.Pose()
 
     private var width = 1
     private var height = 1
@@ -113,7 +115,7 @@ class HoloRenderer : GLSurfaceView.Renderer {
         // A soft contact shadow under the creature, smaller and darker the lower it bobs.
         val c = l.anchor + V3(0f, 0.3f, 0f)
         val bob = sin(t * 1.6f)
-        val r = 20f + bob * 1.5f
+        val r = (20f + bob * 1.5f) * (1f - 0.82f * ink.duck)
         val dark = floatArrayOf(0f, 0f, 0f, 0.75f - bob * 0.08f); val clear = floatArrayOf(0f, 0f, 0f, 0f)
         val n = 28
         for (i in 0 until n) {
@@ -129,31 +131,53 @@ class HoloRenderer : GLSurfaceView.Renderer {
         while (k <= lu + 0.01f) { b.line(origin + u * k, origin + u * k + v * lv, col); k += 10f }
     }
 
-    /** A small octopus that bobs on the floor, waves its arms and turns its head and eyes to the viewer. */
+    /**
+     * Ink, the little octopus: it bobs on the floor, waves its arms and turns to the viewer, and its [ink] pose adds
+     * the rest: leaning in toward a hovering hand, squinting at bright light, ducking as the fold closes, breathing,
+     * and dancing to the squeeze-box.
+     */
     private fun creature(vp: FloatArray, l: HoloLayout, t: Float) {
         GLES20.glUseProgram(lit)
         GLES20.glUniformMatrix4fv(GLES20.glGetUniformLocation(lit, "uVP"), 1, false, vp, 0)
         GLES20.glUniform3f(GLES20.glGetUniformLocation(lit, "uEye"), l.eye.x, l.eye.y, l.eye.z)
         GLES20.glUniform3f(GLES20.glGetUniformLocation(lit, "uLight"), 0.35f, 1f, 0.55f)
-        val bob = 2f * sin(t * 1.6f)
-        val head = l.anchor + V3(0f, 27f + bob, 0f)
-        val turn = l.faceTurn
-        val body = floatArrayOf(0.62f, 0.36f, 0.95f)
-        for (k in 0 until 8) {
-            val a = (k + 0.5f) * Math.PI.toFloat() / 4 + turn
+        val p = ink
+        // Ducking shrinks Ink down onto its spot; it never vanishes completely, so you can tell where it hides.
+        val k = 1f - 0.82f * p.duck
+        val a = l.anchor
+        fun at(v: V3) = V3(a.x + (v.x - a.x) * k, a.y + (v.y - a.y) * k, a.z + (v.z - a.z) * k)
+        val sway = InkMind.idleSway(t) + p.dance * sin(t * 6.5f) * 0.6f
+        val bob = 2f * sin(t * 1.6f) + p.dance * 3f * kotlin.math.abs(sin(t * 6.5f))
+        val head = a + V3(p.lean * 8f + sway * 6f, 27f + bob - p.reach * 6f, p.reach * 10f)
+        val turn = l.faceTurn + sway * 0.4f
+        val body = floatArrayOf(0.62f + 0.2f * p.purr, 0.36f, 0.95f - 0.15f * p.purr)
+        val handAt = V3(p.lean * 25f, a.y + 40f, a.z + 45f)
+        for (k8 in 0 until 8) {
+            val ang = (k8 + 0.5f) * Math.PI.toFloat() / 4 + turn
+            // The two front arms reach out toward a hand that comes close.
+            val front = k8 == 0 || k8 == 7
             for (i in 0 until 9) {
                 val s = i / 8f
-                val reach = 7f + s * 17f + sin(t * 2.2f + s * 5f + k) * 3f * s
-                val y = head.y - 9f - s * (head.y - 9f - (l.floorY + 2.5f)) + sin(t * 2.6f + k + s * 4f) * 1.5f * s
-                ball(V3(head.x + reach * sin(a), y, head.z + reach * cos(a)), 4.2f * (1 - s) + 1.6f, body)
+                val reachArm = if (front) p.reach * s * s else 0f
+                val r = 7f + s * 17f + sin(t * 2.2f + s * 5f + k8) * 3f * s
+                val y = head.y - 9f - s * (head.y - 9f - (l.floorY + 2.5f)) + sin(t * 2.6f + k8 + s * 4f) * 1.5f * s
+                val base = V3(head.x + r * sin(ang), y, head.z + r * cos(ang))
+                ball(at(base + (handAt - base) * (reachArm * 0.6f)), (4.2f * (1 - s) + 1.6f) * k, body)
             }
         }
-        sphereAt(HoloMath.mul(HoloMath.translate(head.x, head.y, head.z), HoloMath.mul(HoloMath.rotateY(turn), HoloMath.scale(13f, 15f, 13f))), body)
+        val breathe = 1f + (if (p.mood == InkMind.Mood.BREATHING || p.mood == InkMind.Mood.SOOTHING) 0.12f else 0.04f) * p.breath
+        val h = at(head)
+        sphereAt(HoloMath.mul(HoloMath.translate(h.x, h.y, h.z), HoloMath.mul(HoloMath.rotateY(turn), HoloMath.scale(13f * k * breathe, 15f * k * breathe, 13f * k * breathe))), body)
+        val lookAt = if (p.reach > 0.2f) handAt else l.eye
         for (side in listOf(-1f, 1f)) {
-            val e = head + rotY(V3(side * 5.5f, 2.5f, 10.5f), turn)
-            ball(e, 4f, floatArrayOf(0.97f, 0.97f, 1f))
-            val look = (l.eye - e).unit()
-            ball(e + look * 2.6f, 2f, floatArrayOf(0.05f, 0.05f, 0.12f))
+            val e = h + rotY(V3(side * 5.5f, 2.5f, 10.5f), turn) * (k * breathe)
+            // Squinting flattens the eyes to slits.
+            val open = 1f - 0.85f * p.squint
+            sphereAt(HoloMath.mul(HoloMath.translate(e.x, e.y, e.z), HoloMath.scale(4f * k, 4f * k * open, 4f * k)), floatArrayOf(0.97f, 0.97f, 1f))
+            if (open > 0.35f) {
+                val look = (lookAt - e).unit()
+                ball(e + look * (2.6f * k), 2f * k * open, floatArrayOf(0.05f, 0.05f, 0.12f))
+            }
         }
     }
 

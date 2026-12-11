@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.58.0
+- The hologram's octopus is now Ink, and it reacts to you. Tap the hand button and hold your hand a few centimetres above the phone: Ink leans toward it, reaches out its front arms and purrs (soft taps you feel). It uses Echo, a sound too high to hear and its echo, so no camera is needed and nothing is recorded. Echo's usual notification shows while it listens.
+- Shine a flashlight at Ink and it squints; it gets used to a brighter room after a minute or so. Close the Flip and Ink ducks down to hide, and comes back as you open it.
+- Breathe with Ink (the breath button): it grows as you breathe in and shrinks as you breathe out, six breaths a minute, with a tap at each breath in. With the watch sharing heart rate, Ink breathes along with your heart, and slowly when it runs high (100 bpm or more), as an invitation to slow down. It is a breathing guide, not a medical device.
+- The squeeze-box (the note button): hold one of six chords (C, F, G, Am, Dm, Em) and open and close the Flip like bellows. The faster you fold, the louder it plays, and Ink dances. On a phone without a fold sensor, holding a chord plays it.
+
 ## 2.57.0
 - New: Hologram (under Senses). Stand your Galaxy Z Flip half open like a tiny laptop: the bottom half becomes a floor, the top half a wall, and a little octopus stands where they meet, bobbing, waving its arms and turning its head and eyes toward you. Both halves are drawn from where your eyes are, through each half's real corners, using the live fold angle, so the octopus looks solid instead of flat. Open flat, it sits in a well under the glass. On a phone without a fold sensor it is shown open flat, with a pretend fold angle to try.
 - Tap the eye button to follow your head with the front camera: it finds the point between your eyes and how far away you are (from the gap between your pupils), smoothed so the picture stays steady. It works for one person at a time and needs some light; it says so when it is too dark. The camera only starts from that tap, shows a small live preview while it runs, and nothing is recorded or saved. Without it, drag to look around.
