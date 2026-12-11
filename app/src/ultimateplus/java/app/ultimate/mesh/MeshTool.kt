@@ -277,6 +277,8 @@ class MeshTool(context: Context) : Tool {
         LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(1_000); nowMs = System.currentTimeMillis() } }
         // A "wants to see this camera" notification opens straight on the camera screen.
         LaunchedEffect(launch) { if (launch.source == "camera" && !launch.consumed) { launch.consumed = true; camMode = "camera" } }
+        // From the home screen's Devices card: straight to that device's controls.
+        LaunchedEffect(launch) { MeshDevices.hubOf(launch.source)?.let { id -> if (!launch.consumed) { launch.consumed = true; camMode = null; hubPeer = id } } }
         Scaffold(topBar = {
             TopAppBar(title = { Text("Octopus Mesh") }, navigationIcon = {
                 IconButton(onClick = onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }

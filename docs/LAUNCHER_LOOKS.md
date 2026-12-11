@@ -315,3 +315,21 @@ how well real handwriting is read, and how Bubbles' pan and fling feel.
 - Picking a style zooms out of the picker (`scaleOut(1.12)`) while home springs back to full size.
 
 Checked: `DesktopTest`, plus `NewWaysShotsTest` renderings of Desktop, the drawer and a half pinch. Not yet tried on a phone: real widgets (binding prompts, resizing, Samsung widgets), and how the drawer pull and pinch feel.
+
+## 2.59.0: Today page and the Devices card
+
+Desktop's first page is now **Today**: Android widgets and Ultimate's cards in one list (`HomeBoard`, stored as `board` in the
+`launcher_widgets` prefs, e.g. `c:Devices,w:12:180`). The first time Desktop shows, `HomeBoard.initial` fills it from what was set up
+before: the Devices card (Ultimate+ only), the cards switched on in Settings, then the widgets that used to sit above the app grid. App
+pages follow it and now get the full height. **Add** offers the cards not already there and any app's widget (the existing
+`WidgetPicker`/bind flow); **Edit** shows a bar on each item to move it, resize a widget or remove it. The pager opens on Today when it
+has anything on it; Today's dot is a ring.
+
+The **Devices** card reads `MeshDevices`, a small bridge in `main` that Octopus Mesh (`MeshManager`, Ultimate+) fills from its state:
+one row per device with its status line (`MeshDevices.line`: Live / Camera on / Connected, battery, distance by sound or Bluetooth band),
+flashlight and ring buttons (only for a reachable device that lends itself; they call the same `torch`/`ring` as the device hub), and a
+camera button. Tapping a row opens Octopus Mesh straight on that device's hub (`ToolLaunch` source `hub:<id>`). There is no remote
+camera start: as before, a camera starts only from a tap on that phone. Plain Ultimate has no mesh, so the card is not offered there.
+
+Checked: `HomeBoardTest` (storage, migration, edits, addable cards, device lines, hub source). Not yet tried on a phone: the Today page
+with real widgets, and the Devices card's buttons against real devices.

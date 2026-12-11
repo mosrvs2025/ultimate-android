@@ -16,6 +16,15 @@ import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.FlashlightOff
+import androidx.compose.material.icons.rounded.FlashlightOn
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -34,6 +43,7 @@ import app.ultimate.health.HeartBrief
 import app.ultimate.health.HeartGlance
 import app.ultimate.health.HeartWords
 import app.ultimate.mesh.CamNodes
+import app.ultimate.mesh.MeshDevices
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.math.roundToInt
@@ -49,6 +59,7 @@ enum class HomeCard(val label: String, val sub: String) {
     Heart("Heart", "Your latest heart rate and resting rate, from Health Connect"),
     Cameras("Cameras", "Which of your own devices are sharing a camera right now"),
     Battery("Battery", "Battery level and measured drain; tap for Tune, with Android's battery usage one tap away"),
+    Devices("Devices", "Your other devices on Octopus Mesh: battery, distance and camera, with their flashlight and ringer one tap away"),
 }
 
 /** What the Battery card shows: the latest reading from the shared battery log and the latest measured drain. */
@@ -74,7 +85,14 @@ object HomeCards {
         HomeCard.Heart -> "health" to null
         HomeCard.Cameras -> "mesh" to null
         HomeCard.Battery -> "tune" to null
+        HomeCard.Devices -> "mesh" to null
     }
+
+    /** Whether this edition has Octopus Mesh (and so the Devices card). */
+    val meshHere: Boolean get() = runCatching { app.ultimate.BuildConfig.FLAVOR == "ultimateplus" }.getOrDefault(false)
+
+    /** The cards this edition can show, in order. */
+    fun offered(mesh: Boolean = meshHere): List<HomeCard> = HomeCard.entries.filter { mesh || it != HomeCard.Devices }
 
     /** "64%", "64% · charging", or "Battery" when Android reported no level (never "0%"). */
     fun batteryTitle(g: BatteryGlance): String = g.levelPct?.let { "$it%" + if (g.charging == true) " \u00b7 charging" else "" } ?: "Battery"
@@ -137,6 +155,93 @@ internal fun HomeCardsBlock(cards: Set<HomeCard>, data: CardData, nowMs: Long, o
         if (HomeCard.Heart in cards) HeartCard(data.heart, nowMs, onOpen)
         if (HomeCard.Cameras in cards) CamerasCard(data.cameras, onOpen)
         if (HomeCard.Battery in cards) BatteryCard(data.battery, onOpen)
+        if (HomeCard.Devices in cards && HomeCards.meshHere) DevicesCard(onOpen)
+    }
+}
+
+/** One card, by itself: what the Today page of Desktop draws for each card you placed there. */
+@Composable
+internal fun HomeCardView(card: HomeCard, data: CardData, nowMs: Long, onOpen: (tool: String, source: String?) -> Unit) {
+    // On the Today page a card always takes its place: one with nothing to show yet says so, instead of leaving a gap.
+    @Composable fun waiting(line: String) {
+        val look = LocalLook.current
+        val (tool, source) = HomeCards.target(card)
+        CardShell({ onOpen(tool, source) }) {
+            Column {
+                Text(card.label, color = look.fg, fontSize = 16.sp, fontFamily = look.face)
+                Text(line, color = look.dim, fontSize = 13.sp, fontFamily = look.face)
+            }
+        }
+    }
+    when (card) {
+        HomeCard.Activity -> if (data.activity == null) waiting("Loading\u2026") else ActivityCard(data.activity, onOpen)
+        HomeCard.Heart -> if (data.heart == null) waiting("Loading\u2026") else HeartCard(data.heart, nowMs, onOpen)
+        HomeCard.Cameras -> if (data.cameras.isEmpty()) waiting("None of your devices is sharing a camera right now") else CamerasCard(data.cameras, onOpen)
+        HomeCard.Battery -> if (data.battery == null) waiting("Loading\u2026") else BatteryCard(data.battery, onOpen)
+        HomeCard.Devices -> DevicesCard(onOpen)
+    }
+}
+
+/**
+ * Your other devices on Octopus Mesh, live: a line each (camera, battery, how far), the flashlight and the ringer right there, and a tap
+ * on a device opens everything else you can do with it. It only shows what the mesh already knows, and does nothing until you tap.
+ */
+@Composable
+private fun DevicesCard(onOpen: (String, String?) -> Unit) {
+    val look = LocalLook.current; val th = LocalLauncherTheme.current
+    val preview = LocalHomePreview.current
+    val all by app.ultimate.mesh.MeshDevices.devices.collectAsState()
+    val running by app.ultimate.mesh.MeshDevices.running.collectAsState()
+    val list = if (preview && all.isEmpty()) emptyList() else app.ultimate.mesh.MeshDevices.forCard(all)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(look.fg.copy(alpha = 0.06f)).border(BorderStroke(1.dp, look.pulse.copy(alpha = 0.34f)), RoundedCornerShape(18.dp)).padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onOpen("mesh", null) }.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Devices, null, tint = th.a, modifier = Modifier.size(22.dp))
+            Text("  My devices", color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, modifier = Modifier.weight(1f))
+            if (all.size > list.size) Text("+${all.size - list.size} more", color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+        }
+        when {
+            !running && all.isEmpty() -> Text("Octopus Mesh is off. Tap to start it and see your other devices here.", color = look.dim, fontSize = 13.sp, fontFamily = look.face,
+                modifier = Modifier.clickable { onOpen("mesh", null) })
+            list.isEmpty() -> Text("No other devices yet. Pair one in Octopus Mesh.", color = look.dim, fontSize = 13.sp, fontFamily = look.face,
+                modifier = Modifier.clickable { onOpen("mesh", null) })
+            else -> list.forEach { d -> DeviceRowHome(d, onOpen) }
+        }
+    }
+}
+
+@Composable
+private fun DeviceRowHome(d: app.ultimate.mesh.MeshDevices.Device, onOpen: (String, String?) -> Unit) {
+    val look = LocalLook.current; val th = LocalLauncherTheme.current
+    val M = MeshDevices
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Open ${d.name}") { onOpen("mesh", M.hubSource(d.id)) }.padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(8.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (d.online) th.a else look.dim.copy(alpha = 0.5f)))
+        Column(Modifier.weight(1f)) {
+            Text(d.name, color = if (d.online) look.fg else look.dim, fontSize = 15.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(d.line, color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        // Flashlight and ringer only where that device lends itself and can be reached; anything else is in its hub, a tap away.
+        if (d.online && d.lends) {
+            DeviceButton(if (d.torchOn) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff, if (d.torchOn) "Turn off ${d.name}'s flashlight" else "Turn on ${d.name}'s flashlight", d.torchOn, Color(0xFFFFC107)) {
+                M.act(d.id, if (d.torchOn) MeshDevices.Action.TorchOff else MeshDevices.Action.TorchOn)
+            }
+            DeviceButton(Icons.Rounded.NotificationsActive, if (d.ringing) "Stop ringing ${d.name}" else "Ring ${d.name}", d.ringing, Color(0xFFFF7043)) {
+                M.act(d.id, if (d.ringing) MeshDevices.Action.StopRinging else MeshDevices.Action.Ring)
+            }
+        }
+        if (d.online && d.camOn) DeviceButton(Icons.Rounded.Videocam, "Watch ${d.name}'s camera", false, th.a) { onOpen("mesh", M.hubSource(d.id)) }
+    }
+}
+
+@Composable
+private fun DeviceButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, lit: Boolean, litColor: Color, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(if (lit) litColor.copy(alpha = 0.3f) else look.fg.copy(alpha = 0.08f)).clickable(onClickLabel = label, onClick = onClick)
+        .semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = if (lit) litColor else look.fg.copy(alpha = 0.85f), modifier = Modifier.size(20.dp))
     }
 }
 

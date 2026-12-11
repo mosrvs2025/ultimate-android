@@ -87,7 +87,8 @@ class LauncherRepo(context: Context) {
     /** Reads what the switched-on cards need (activity, heart, shared cameras). Each read is throttled by its own source; call about every minute. */
     suspend fun refreshCards() {
         if (cardsFixed) return
-        val on = _settings.value.cards
+        // Desktop's Today page shows its own cards; the others show the ones switched on in Settings.
+        val on = if (_settings.value.homeStyle == HomeStyle.Desktop) HomeWidgets.get(app).board.value?.let { HomeBoard.cards(it) } ?: _settings.value.cards else _settings.value.cards
         if (on.isEmpty()) { if (_cards.value != CardData()) _cards.value = CardData(); return }
         val activity = if (HomeCard.Activity in on) runCatching { ActivityRepo.load(app, history = false) }.getOrNull() else null
         val heart = if (HomeCard.Heart in on) runCatching { HeartGlance.read(app) }.getOrNull() else null

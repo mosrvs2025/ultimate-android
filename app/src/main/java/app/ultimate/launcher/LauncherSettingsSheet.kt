@@ -535,7 +535,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
     }
     item {
         GlassCard(title = "Cards", accent = s.ink) {
-            HomeCard.entries.forEach { c -> Toggle(c.label, c.sub, c in s.cards) { on -> edit { it.copy(cards = if (on) it.cards + c else it.cards - c) } } }
+            HomeCards.offered().forEach { c -> Toggle(c.label, c.sub, c in s.cards) { on -> edit { it.copy(cards = if (on) it.cards + c else it.cards - c) } } }
+            if (s.homeStyle == HomeStyle.Desktop) Text("On Desktop, cards live on the Today page (swipe right from your apps) next to your widgets: add, move and remove them there.", color = Liquid.dim, fontSize = 12.sp)
             Text("Cards sit under the clock in the look you are wearing, and a tap opens the matching page of Ultimate. Heart and Activity read only what Ultimate already may read from Health Connect: the launcher never asks. The cameras card lists only your own devices that chose to share a camera and never shows video.", color = Liquid.dim, fontSize = 12.sp)
         }
     }
