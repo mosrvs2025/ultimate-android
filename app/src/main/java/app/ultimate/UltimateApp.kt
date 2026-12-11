@@ -118,6 +118,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             // The Health screen counts workouts from the camera where this build has body tracking.
             if (BuildConfig.HAS_SOUND) runCatching { Class.forName("app.ultimate.vision.WorkoutCameraInstall") }
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.PlaygroundTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
+            // A 3D hologram on the half-folded phone; eye tracking needs MediaPipe, so it ships with src/vision only.
+            if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.HologramTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.HandCalibrationTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.TeachEchoTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_TRAFFIC) add(TrafficTool(this@UltimateApp))
