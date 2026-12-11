@@ -84,6 +84,10 @@ object Cmd {
     const val RTC_BYE = "rtc.bye"
     /** Switches the camera between back and front. A camera request like the others: only an approved viewer of a camera that is on. */
     const val CAM_FLIP = "cam.flip"
+    /** Changes the picture quality ("q" = LOW, STANDARD or HIGH) while the camera runs. A camera request: approved viewers only. */
+    const val CAM_QUALITY = "cam.quality"
+    /** Stops the camera. A camera request: approved viewers only. There is deliberately no command that starts it. */
+    const val CAM_STOP = "cam.stop"
     val FLING = setOf(FLING_APP, FLING_TEXT, FLING_BEGIN, FLING_CHUNK, FLING_END)
     /** Turns the device's flashlight on ("on" = "1") or off. Only on a device that lends itself. */
     const val TORCH = "torch"

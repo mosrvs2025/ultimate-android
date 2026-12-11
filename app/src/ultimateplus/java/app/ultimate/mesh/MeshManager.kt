@@ -93,6 +93,12 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val strangersNearby: List<MeshBleCodec.Band> = emptyList(),
         val bleNote: String? = null,
         val notices: List<String> = emptyList(),
+        /** The newest short message (what just happened, or what didn't), and when: shown for a few seconds, then gone. */
+        val toast: Pair<String, Long>? = null,
+        /** The last distance measured by sound to each device (metres, when). */
+        val distances: Map<String, Pair<Double, Long>> = emptyMap(),
+        /** The picture quality you last set for each device's camera. */
+        val camQuality: Map<String, app.ultimate.mesh.home.CameraQuality> = emptyMap(),
         val flows: List<Flow> = emptyList(),
         val log: List<String> = emptyList(),
         val stats: MeshNode.Stats? = null,
@@ -147,7 +153,9 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private var rangeRecord: Job? = null
 
     private fun log(line: String) = _state.update { it.copy(log = (listOf("%tT  %s".format(System.currentTimeMillis(), line)) + it.log).take(80)) }
-    private fun notice(text: String) = _state.update { it.copy(notices = (listOf(text) + (it.notices - text)).take(6)) }
+    private fun notice(text: String) { log(text); _state.update { it.copy(toast = text to System.currentTimeMillis()) } }
+    fun dismissToast() = _state.update { it.copy(toast = null) }
+    private fun fail(peerId: String, action: String, e: Throwable) = notice(MeshWords.error("$action ${peerName(peerId)}", e.message, peerName(peerId)))
     fun dismissNotice(text: String) = _state.update { it.copy(notices = it.notices - text) }
 
     private fun battery(): Double? {
@@ -399,7 +407,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     fun torch(peerId: String, on: Boolean) = scope.launch {
         _state.update { it.copy(torchTapped = it.torchTapped + (peerId to (on to System.currentTimeMillis()))) }
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.TORCH, mapOf("on" to if (on) "1" else "0")) ?: throw IllegalStateException("Octopus Mesh is off") } }
-        r.onFailure { e -> _state.update { it.copy(torchTapped = it.torchTapped - peerId) }; notice("${peerName(peerId)}: couldn't switch the flashlight (${e.message})") }
+        r.onFailure { e -> _state.update { it.copy(torchTapped = it.torchTapped - peerId) }; fail(peerId, if (on) "turn on the flashlight on" else "turn off the flashlight on", e) }
         log(r.fold({ "${peerName(peerId)}: flashlight ${if (on) "on" else "off"}" }, { "${peerName(peerId)}: ${it.message}" }))
     }
 
@@ -407,7 +415,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     fun ring(peerId: String, on: Boolean) = scope.launch {
         _state.update { it.copy(ringing = if (on) it.ringing + peerId else it.ringing - peerId) }
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, if (on) Cmd.RING else Cmd.RING_STOP) ?: throw IllegalStateException("Octopus Mesh is off") } }
-        r.onFailure { e -> _state.update { it.copy(ringing = it.ringing - peerId) }; notice("${peerName(peerId)}: couldn't ring (${e.message})") }
+        r.onFailure { e -> _state.update { it.copy(ringing = it.ringing - peerId) }; fail(peerId, "ring", e) }
         if (on && r.isSuccess) { delay(30_000); _state.update { it.copy(ringing = it.ringing - peerId) } }
     }
 
@@ -415,21 +423,44 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     fun askCamera(peerId: String) = scope.launch {
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.CAM_ASK) ?: throw IllegalStateException("Octopus Mesh is off") } }
         val text = r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
-            { "${peerName(peerId)}: couldn't ask (${it.message})" })
+            { MeshWords.error("ask ${peerName(peerId)}", it.message, peerName(peerId)) })
         if (r.isSuccess) _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
-        else camNote(peerId, "Couldn't ask (${r.exceptionOrNull()?.message})")
+        else camNote(peerId, text)
         notice(text)
     }
 
     /** Sends [text] (your clipboard) to [peerId], where it can be copied. */
     fun sendClip(peerId: String, text: String) = scope.launch {
         val err = text(peerId, text)
-        notice(err?.let { "${peerName(peerId)}: $it" } ?: "Sent your clipboard to ${peerName(peerId)}.")
+        notice(err?.let { MeshWords.error("send your clipboard to ${peerName(peerId)}", it, peerName(peerId)) } ?: "Sent your clipboard to ${peerName(peerId)}.")
     }
 
     fun say(peerId: String, text: String) = scope.launch {
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.SAY, mapOf("text" to text.take(Cmd.SAY_MAX))) } }
+        r.onFailure { fail(peerId, "speak on", it) }
         log(r.fold({ "${peerName(peerId)} said it" }, { "${peerName(peerId)}: ${it.message}" }))
+    }
+
+    private fun signedCamera(peerId: String, cmd: String, args: Map<String, String> = emptyMap()): Map<String, String> {
+        val n = node ?: throw IllegalStateException("Octopus Mesh is off")
+        return n.command(peerId, cmd, ViewerAuth.sign(ViewerKeys.signer(), peerId, cmd, args, Build.MODEL, System.currentTimeMillis()), 5_000)
+    }
+
+    /** Sets [peerId]'s camera to Low, Standard or High while it runs (you must be one of its approved viewers). */
+    fun setCamQuality(peerId: String, q: app.ultimate.mesh.home.CameraQuality) = scope.launch {
+        val before = _state.value.camQuality[peerId]
+        _state.update { it.copy(camQuality = it.camQuality + (peerId to q)) }
+        runCatching { signedCamera(peerId, Cmd.CAM_QUALITY, mapOf("q" to q.name)) }.onFailure { e ->
+            _state.update { it.copy(camQuality = if (before == null) it.camQuality - peerId else it.camQuality + (peerId to before)) }
+            fail(peerId, "change the quality on", e)
+        }
+    }
+
+    /** Stops [peerId]'s camera from here. Starting it needs a tap on that phone, so there is no remote start; ask instead. */
+    fun stopRemoteCamera(peerId: String) = scope.launch {
+        runCatching { signedCamera(peerId, Cmd.CAM_STOP) }
+            .onSuccess { stopViewingCamera(peerId); notice("Stopped ${peerName(peerId)}'s camera.") }
+            .onFailure { fail(peerId, "stop the camera on", it) }
     }
 
     fun ping(peerId: String) = scope.launch {
@@ -453,10 +484,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
 
     /** Switches the camera of [peerId] between back and front (an approved viewer only, like watching). */
     fun flipCamera(peerId: String) = scope.launch {
-        val n = node ?: return@launch
-        val signer = ViewerKeys.signer()
-        val r = runCatching { n.command(peerId, Cmd.CAM_FLIP, ViewerAuth.sign(signer, peerId, Cmd.CAM_FLIP, emptyMap(), Build.MODEL, System.currentTimeMillis()), 5_000) }
-        r.onFailure { e -> camNote(peerId, if (e.message?.let { "unknown command" in it || "not lending" in it } == true) "Couldn't flip: update Ultimate+ on that phone to 2.55.0 or later." else "Couldn't flip the camera (${e.message})") }
+        val r = runCatching { signedCamera(peerId, Cmd.CAM_FLIP) }
+        r.onFailure { e -> fail(peerId, "flip the camera on", if (e.message?.contains("not lending") == true) IllegalStateException("unknown command") else e) }
         log(r.fold({ "${peerName(peerId)}: switched lens" }, { "${peerName(peerId)}: ${it.message}" }))
     }
 
@@ -585,7 +614,12 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         _state.update { it.copy(remote = RemoteRecording(peerId, name)) }
         remoteJob = scope.launch {
             try {
-                n.command(peerId, Cmd.REC_START, mapOf("rate" to "50"))
+                try { n.command(peerId, Cmd.REC_START, mapOf("rate" to "50")) }
+                catch (e: Exception) {
+                    // Already recording (for this phone, from a moment ago): follow that recording instead of failing.
+                    if (e.message?.contains("already recording") != true) throw e
+                    log("$name was already recording; following it")
+                }
                 setRemote { it.copy(phase = RemoteRecording.Phase.Recording) }
                 log("recording motion on $name")
                 while (isActive && _state.value.remote?.phase == RemoteRecording.Phase.Recording) {
@@ -706,7 +740,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
             _state.update { it.copy(range = when (r) {
                 is Ranged.Failed -> RangeState.Failed(name, r.why)
                 is Ranged.Ok -> RangeState.Result(name, r.metres, r.spread, r.runs, r.confidence, r.note)
-            }) }
+            }, distances = if (r is Ranged.Ok) it.distances + (peerId to (r.metres to System.currentTimeMillis())) else it.distances) }
         }
     }
 

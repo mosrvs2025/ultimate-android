@@ -34,6 +34,10 @@ object CameraRtc {
     @Volatile var video: VideoTrack? = null
     /** Switches the running camera between back and front; null while no camera is open. */
     @Volatile var flip: (() -> Unit)? = null
+    /** Turns the flashlight on or off through the running camera (null while no camera is open); returns why not, or null when sent. */
+    @Volatile var torch: ((Boolean) -> String?)? = null
+    /** Whether the flashlight is on through the running camera (the system's flashlight callback doesn't see that). */
+    @Volatile var torchLit = false
     @Volatile var audio: AudioTrack? = null
 
     private class Call(val pc: PeerConnection, val name: String) {

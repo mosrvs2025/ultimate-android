@@ -97,6 +97,18 @@ class CameraController(
         return true
     }
 
+    /**
+     * Changes only the picture quality, also while the camera runs (a viewer fixing a blurry picture). Unlike [updateConfig] this is
+     * allowed while armed: quality changes what is already shared, never whether sound or the camera is on.
+     */
+    fun setQuality(q: CameraQuality) {
+        synchronized(lock) { config = config.copy(quality = q); store.save(config) }
+        executor.execute {
+            if (capture.isOpen) { val p = synchronized(lock) { governor.profile(q) }; runCatching { capture.reconfigure(p) }; synchronized(lock) { currentProfile = p } }
+            publish()
+        }
+    }
+
     // ---- internals ----
 
     private fun post(e: CameraEvent) {

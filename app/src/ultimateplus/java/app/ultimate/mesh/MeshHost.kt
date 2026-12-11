@@ -6,6 +6,7 @@ import android.content.Context
 import android.os.Build
 import app.ultimate.UltimateApp
 import app.ultimate.MainActivity
+import app.ultimate.mesh.home.CameraQuality
 import app.ultimate.mesh.home.DeviceNames
 import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.mesh.home.ViewerGrants
@@ -43,7 +44,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (cmd == Cmd.PING) { notifyPing(from.name); return mapOf("model" to Build.MODEL) }
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
-        if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP) {
+        if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed
             // network, and the request signed by a viewer key the owner approved. Nothing here can turn the camera on.
             val ok = when (val r = camera.gate(selfId).check(from.host, cmd, args)) {
@@ -62,6 +63,12 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                     if (whole != null) mapOf("ok" to "1", "complete" to "1") else mapOf("ok" to "1")
                 }
                 Cmd.RTC_ANSWER -> CameraRtc.calls.answerPiece(key, a["sid"].orEmpty(), a["part"]?.toIntOrNull() ?: 0)
+                Cmd.CAM_QUALITY -> {
+                    val q = CameraQuality.of(a["q"])
+                    camera.controller.setQuality(q); notifyRemote("$name set this camera to ${q.label.substringBefore(" (")} quality"); mapOf("ok" to "1", "q" to q.name)
+                }
+                // Stopping is always allowed to an approved viewer (it only ever turns the camera off); starting needs a tap on this phone.
+                Cmd.CAM_STOP -> { camera.disarm(); notifyRemote("$name stopped this camera"); mapOf("ok" to "1") }
                 Cmd.CAM_FLIP -> {
                     val flip = CameraRtc.flip ?: throw IllegalStateException("this camera can't switch lenses")
                     flip(); notifyRemote("$name switched this camera's lens"); mapOf("ok" to "1")
@@ -82,9 +89,15 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
         if (!lends()) throw IllegalStateException("this phone is not lending its sensors: turn on \"Lend this phone\" in Octopus Mesh there")
         return when (cmd) {
             Cmd.TORCH -> {
-                val cm = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
-                val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw IllegalStateException("this device has no flashlight")
-                cm.setTorchMode(id, args["on"] == "1")
+                val on = args["on"] == "1"
+                // While this phone streams its camera, Android won't switch the flashlight the usual way: ask the running camera instead.
+                val viaCamera = CameraRtc.torch
+                if (viaCamera != null) viaCamera(on)?.let { throw IllegalStateException(it) }
+                else {
+                    val cm = app.getSystemService(android.hardware.camera2.CameraManager::class.java)
+                    val id = cm.cameraIdList.firstOrNull { cm.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true } ?: throw IllegalStateException("this device has no flashlight")
+                    try { cm.setTorchMode(id, on) } catch (e: android.hardware.camera2.CameraAccessException) { throw IllegalStateException("the flashlight is busy: another app is using the camera") }
+                }
                 notifyRemote("${from.name} turned the flashlight ${if (args["on"] == "1") "on" else "off"}")
                 mapOf("ok" to "1")
             }

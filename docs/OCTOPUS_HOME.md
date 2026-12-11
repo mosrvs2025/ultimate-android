@@ -8,6 +8,24 @@ multi-camera grid and a registry. Neither is built here; the seams are listed at
 > tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`/`PROJECT_STATUS.md`. The hardware
 > checklist below is for the owner to run.
 
+## 2.56.0: device hub, sharp video, working flashlight
+
+- **Overview → hub:** a compact `DeviceRow` per device under the octopus. Tapping a row, an octopus arm, or Controls on a My cameras card opens
+  `DeviceHub`, with Camera, Controls, Talk and Sensors sections. Remote-recording and distance results show in that device's hub.
+- **Sharp video:** `LiveViewer` publishes its received tracks to `LiveTracks`. `LiveVideo` draws them with WebRTC's `EglRenderer` on a
+  `TextureView`, so it can crop to fill or fit, and supports pinch-zoom and pan (TextureView can be scaled; SurfaceView cannot). Renderers
+  are detached before a call's tracks are disposed. JPEG pictures, now 640 px at quality 70, remain for the watch, the Cameras page,
+  snapshots and the dimmed last frame.
+- **Camera commands through the gate:** `cam.quality` (Low/Standard/High while running, via `CameraController.setQuality`; sound and name
+  still need the camera stopped) and `cam.stop`. There is deliberately no remote start.
+- **Flashlight while streaming:** Android refuses `setTorchMode` while our camera is open (CAMERA_IN_USE). `SessionTorch` instead
+  re-issues WebRTC's repeating request on its own `Camera2Session`, with `FLASH_MODE_TORCH` added. Those fields are reached by reflection,
+  which works because `org.webrtc.**` is kept by keep rules. The torch state is reported in the device profile.
+- **Errors:** `MeshWords.error` turns raw failures into one short line. Messages are a single `toast` shown for 4 s, not a list of banners.
+  Record motion follows a recording that is already running.
+- **Octopus:** `OctopusMath.arms` takes direction from the device map only, and reach from a measured distance, else the Bluetooth band.
+  The tip pulse follows the link's round-trip time. Arms are labelled and tappable.
+
 ## 2.55.0: My cameras as device cards
 
 - **One card per connected phone** with a camera, whether its camera is on or not. A card has exactly one state (`EasyCameras.card`):
