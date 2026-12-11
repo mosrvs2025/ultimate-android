@@ -12,7 +12,7 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -29,7 +29,8 @@ jobs:
       - name: Fetch the local AI engine (Cactus Needle, Apache-2.0)
         run: ./scripts/fetch-models.sh
       - name: Test, lint and build minified release
-        run: gradle --no-daemon :app:testUltimateplusDebugUnitTest :app:lintUltimateplusRelease :app:assembleUltimateplusRelease :app:assembleUltimateRelease :wear:testReleaseUnitTest :wear:lintRelease :wear:assembleRelease
+        # One task at a time: the debug and release Kotlin compiles share one compiler heap and ran out of it when run together.
+        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:lintUltimateplusRelease :app:assembleUltimateplusRelease :app:assembleUltimateRelease :wear:testReleaseUnitTest :wear:lintRelease :wear:assembleRelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:

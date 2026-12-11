@@ -18,7 +18,10 @@ import app.ultimate.audio.model.Mp3VbrTag
 import app.ultimate.audio.model.OutFormat
 import app.ultimate.audio.model.PcmMixer
 import app.ultimate.audio.model.PeakTracker
+import app.ultimate.audio.model.SilenceShortener
+import app.ultimate.audio.model.SoundCheck
 import app.ultimate.audio.model.SplitPlan
+import app.ultimate.audio.model.quietAfterGain
 import app.ultimate.audio.model.Stretcher
 import app.ultimate.audio.model.ToneShaper
 import app.ultimate.core.JobLog
@@ -93,10 +96,12 @@ class AudioConverter(private val context: Context) {
             values.put(MediaStore.Audio.Media.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
             val bytes = size(uri)
-            log.detail("  wrote   ${formatBytes(bytes)} · ${bytes * 8 / outMs} kbps average · ${facts.sampleRate} Hz · ${if (facts.channels == 1) "mono" else "stereo"}")
+            // Shortened pauses make the file shorter than planned: report what was really written.
+            val wroteMs = (outMs - facts.removedMs).coerceAtLeast(1)
+            log.detail("  wrote   ${formatBytes(bytes)} · ${bytes * 8 / wroteMs} kbps average · ${facts.sampleRate} Hz · ${if (facts.channels == 1) "mono" else "stereo"}")
             Converted(
-                uri, displayName(uri) ?: "$base.${format.ext}", bytes, outMs, facts.sampleRate, facts.channels,
-                (bytes * 8000 / outMs).toInt(), facts.peaks, format,
+                uri, displayName(uri) ?: "$base.${format.ext}", bytes, wroteMs, facts.sampleRate, facts.channels,
+                (bytes * 8000 / wroteMs).toInt(), facts.peaks, format,
             )
         } catch (e: Throwable) {
             // Includes cancellation: never leave a half-written file behind.
@@ -105,7 +110,10 @@ class AudioConverter(private val context: Context) {
         }
     }
 
-    private data class Facts(val sampleRate: Int, val channels: Int, val peaks: List<Float>)
+    /** The last whole-file check, so previews with shortened pauses don't listen again each time. */
+    @Volatile private var checked: Pair<Uri, SoundCheck.Result>? = null
+
+    private data class Facts(val sampleRate: Int, val channels: Int, val peaks: List<Float>, val removedMs: Long = 0)
 
     // ─────────────────────────── decode → mix → stretch → encode ───────────────────────────
 
@@ -152,6 +160,13 @@ class AudioConverter(private val context: Context) {
             gain = (AudioPlanner.NORMALIZE_PEAK.toFloat() / peak).coerceIn(0.1f, 8f)
             log.detail("  level   peak ${String.format(java.util.Locale.US, "%.1f", 20 * kotlin.math.log10(peak / 32768.0))} dBFS → gain ${String.format(java.util.Locale.US, "%.1f", 20 * kotlin.math.log10(gain.toDouble()))} dB")
         }
+        // Pauses are shortened last, after the tone and the level, so fades still land at the real start and end. Where quiet starts
+        // is heard from a few stretches of the first file (a little above its own noise floor), then moved by the level change.
+        val shortener = if (s.shortenPauses) {
+            val quiet = runCatching { (checked?.takeIf { it.first == inputs[0].uri }?.second ?: check(inputs[0]).also { r -> checked = inputs[0].uri to r }).quietDb }.getOrDefault(-45f).let { quietAfterGain(it, gain) }
+            log.detail("  pauses  shortening those over ${SilenceShortener.MIN_RUN_MS / 1000.0} s to ${SilenceShortener.KEEP_MS / 1000.0} s · quiet below ${String.format(java.util.Locale.US, "%.0f", quiet)} dBFS")
+            SilenceShortener(rate, channels, quiet)
+        } else null
         val tracker = PeakTracker(totalFrames = totalFrames)
         val sink: PcmSink = when (s.format) {
             OutFormat.Mp3 -> Mp3Sink(ParcelFileDescriptor.AutoCloseOutputStream(fd), rate, channels, s.kbps, s.vbr)
@@ -162,13 +177,18 @@ class AudioConverter(private val context: Context) {
         log.detail("  encoder ${sink.describe()}")
         try {
             val start = if (s.normalize) 0.4f else 0f
-            chain(gain, 1f - start, start + 1e-6f) { samples, n -> tracker.add(samples, n, channels); sink.write(samples, n) }
+            fun write(samples: ShortArray, n: Int) { if (n > 0) { tracker.add(samples, n, channels); sink.write(samples, n) } }
+            chain(gain, 1f - start, start + 1e-6f) { samples, n ->
+                if (shortener == null) write(samples, n) else { val (o, m) = shortener.process(samples, n); write(o, m) }
+            }
+            shortener?.finish()?.let { (o, m) -> write(o, m) }
+            shortener?.let { if (it.pauses > 0) log.detail("  pauses  ${it.pauses} shortened · ${formatDuration(it.removedMs)} taken out") }
             sink.finish()
         } finally {
             sink.close()
         }
         onProgress(1f, tracker.snapshot())
-        return Facts(sink.actualRate() ?: rate, channels, tracker.snapshot())
+        return Facts(sink.actualRate() ?: rate, channels, tracker.snapshot(), shortener?.removedMs ?: 0)
     }
 
     /**
@@ -186,6 +206,31 @@ class AudioConverter(private val context: Context) {
         ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { fd ->
             out to transcode(listOf(input), s, outMs, fd) { _, _ -> }.peaks
         }
+    }
+
+    /**
+     * A quick listen ([SoundCheck]): a few 20-second stretches spread through the file are decoded and measured, so even an
+     * eight-hour recording is checked in seconds. Within the trim, if there is one.
+     */
+    suspend fun check(input: ConvertInput, trimStartMs: Long = 0, trimEndMs: Long = -1): SoundCheck.Result = withContext(Dispatchers.IO) {
+        val from = trimStartMs.coerceAtLeast(0)
+        val to = if (trimEndMs > 0) trimEndMs.coerceAtMost(input.source.durationMs) else input.source.durationMs
+        // Measured in the layout the decoder really hands over, which can differ from what the probe said.
+        var meter: SoundCheck.Meter? = null
+        val saved = log
+        log = JobLog()
+        try {
+            for (start in SoundCheck.sampleStarts(to - from)) {
+                val a = from + start
+                decode(input.uri, input.source, AudioSettings(trimStartMs = a, trimEndMs = (a + SoundCheck.SAMPLE_MS).coerceAtMost(to)), {}) { pcm, count, rate, channels ->
+                    (meter ?: SoundCheck.Meter(rate, channels).also { meter = it }).feed(pcm, count)
+                }
+                meter?.gap()
+            }
+        } finally {
+            log = saved
+        }
+        meter?.result() ?: throw IOException("Couldn't hear this file")
     }
 
     /**

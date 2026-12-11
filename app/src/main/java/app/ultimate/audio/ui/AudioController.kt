@@ -10,6 +10,7 @@ import app.ultimate.audio.engine.OpusSupport
 import app.ultimate.audio.engine.PickedVideo
 import app.ultimate.audio.model.AudioPlanner
 import app.ultimate.audio.model.AudioSettings
+import app.ultimate.audio.model.SoundCheck
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,6 +63,29 @@ class AudioController(private val app: UltimateApp) {
         }
     }
 
+    /** The quick listen to the single picked file ([SoundCheck]), for the smallest setting that still sounds right. */
+    data class Check(val uri: Uri? = null, val result: SoundCheck.Result? = null, val running: Boolean = false, val error: String? = null)
+    val check = MutableStateFlow(Check())
+    private var checkJob: Job? = null
+
+    fun checkSound() {
+        val v = picked.value.singleOrNull()?.takeIf { it.audio != null } ?: return
+        val s = settings.value
+        checkJob?.cancel()
+        check.value = Check(v.uri, running = true)
+        checkJob = scope.launch {
+            check.value = runCatching { Check(v.uri, previewer.check(ConvertInput(v.uri, v.name, v.audio!!), s.trimStartMs, s.trimEndMs)) }
+                .getOrElse { if (it is kotlinx.coroutines.CancellationException) throw it else Check(v.uri, error = it.message ?: "Couldn't listen to this file") }
+        }
+    }
+
+    /** Takes the suggested format, rate and channels; everything else stays as set. */
+    fun useSuggestion() {
+        val r = check.value.result ?: return
+        app.insights.count("audio.suggestion")
+        settings.update { SoundCheck.suggest(r, it, OpusSupport.available) }
+    }
+
     /** Starts from a template: its options, then the matching picker. */
     fun applyTemplate(t: app.ultimate.audio.model.AudioTemplate) {
         app.insights.count("audio.template.${t.title}")
@@ -82,7 +106,7 @@ class AudioController(private val app: UltimateApp) {
         }
     }
 
-    fun remove(uri: Uri) = picked.update { list -> list.filterNot { it.uri == uri } }
+    fun remove(uri: Uri) { picked.update { list -> list.filterNot { it.uri == uri } }; if (check.value.uri == uri) { checkJob?.cancel(); check.value = Check() } }
 
     /** Moves a file one place earlier, for the order of a joined file. */
     fun moveUp(uri: Uri) = picked.update { list ->
@@ -92,6 +116,7 @@ class AudioController(private val app: UltimateApp) {
 
     fun clear() {
         original = null
+        checkJob?.cancel(); check.value = Check()
         previewJob?.cancel()
         preview.value = Preview()
         picked.value = emptyList()
@@ -102,6 +127,7 @@ class AudioController(private val app: UltimateApp) {
     fun start() {
         manager.submit(picked.value, settings.value)
         previewJob?.cancel()
+        checkJob?.cancel(); check.value = Check()
         preview.value = Preview()
         picked.value = emptyList()
         // Trim points belong to one file; do not carry them into the next pick.

@@ -87,6 +87,7 @@ import app.ultimate.audio.model.AudioPlanner
 import app.ultimate.audio.model.AudioSettings
 import app.ultimate.audio.model.AudioSource
 import app.ultimate.audio.model.OutFormat
+import app.ultimate.audio.model.SoundCheck
 import app.ultimate.audio.model.SplitPlan
 import app.ultimate.core.AudioPlayerBar
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -119,6 +120,7 @@ fun AudioScreen(c: AudioController, onExit: () -> Unit, launch: ToolLaunch, tool
     val probing by c.probing.collectAsStateWithLifecycle()
     val settings by c.settings.collectAsStateWithLifecycle()
     val preview by c.preview.collectAsStateWithLifecycle()
+    val checked by c.check.collectAsStateWithLifecycle()
     val withConsent = rememberNotificationConsent()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { c.add(it) }
     val onPick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
@@ -138,6 +140,7 @@ fun AudioScreen(c: AudioController, onExit: () -> Unit, launch: ToolLaunch, tool
         picked.isNotEmpty() || probing > 0 -> ConfigureScreen(
             picked, probing > 0, settings, onChange = c::update, onAdd = onPick, onAddAudio = onPickAudio, onRemove = c::remove, onMoveUp = c::moveUp,
             preview = preview, onPreview = c::renderPreview, onBack = c::clear, onStart = { withConsent { c.start() } },
+            checked = checked, onCheck = c::checkSound, onUseSuggestion = c::useSuggestion,
         )
         else -> HomeScreen(tool, onPick, onPickAudio, onExit, onTemplate = { t -> c.applyTemplate(t); if (t.audioFiles) onPickAudio() else onPick() })
     }
@@ -221,11 +224,14 @@ private fun ConfigureScreen(
     onPreview: () -> Unit,
     onBack: () -> Unit,
     onStart: () -> Unit,
+    checked: AudioController.Check = AudioController.Check(),
+    onCheck: () -> Unit = {},
+    onUseSuggestion: () -> Unit = {},
 ) {
     BackHandler(onBack = onBack)
     val usable = picked.filter { it.audio != null }
     // The preview follows every change by itself, a moment after the last one, so the waveform always shows the sound as set.
-    val soundKey = listOf(settings.pitch, settings.bassDb, settings.trebleDb, settings.highCutHz, settings.fadeInMs, settings.fadeOutMs, settings.normalize, settings.speed, settings.trimStartMs, settings.trimEndMs, settings.mono, settings.format, settings.kbps, settings.vbr)
+    val soundKey = listOf(settings.pitch, settings.bassDb, settings.trebleDb, settings.highCutHz, settings.fadeInMs, settings.fadeOutMs, settings.normalize, settings.speed, settings.trimStartMs, settings.trimEndMs, settings.mono, settings.format, settings.kbps, settings.vbr, settings.shortenPauses)
     LaunchedEffect(soundKey, usable.size == 1, usable.firstOrNull()?.uri) {
         if (usable.size != 1) return@LaunchedEffect
         kotlinx.coroutines.delay(if (preview.edited == null) 0 else 700)
@@ -234,7 +240,10 @@ private fun ConfigureScreen(
     val single = usable.size == 1
     val joining = settings.join && usable.size > 1
     val effective = (if (single) settings else settings.copy(trimStartMs = 0, trimEndMs = -1)).copy(join = joining)
-    val total = usable.sumOf { AudioPlanner.estimateBytes(it.audio!!, effective) }
+    // What the quick listen heard about this file, if it was checked.
+    val heard = checked.result?.takeIf { single && checked.uri == usable[0].uri }
+    fun estimate(st: AudioSettings) = usable.sumOf { AudioPlanner.estimateBytes(it.audio!!, st) }.let { b -> if (st.shortenPauses && heard != null) (b * (1 - heard.pauseShare)).toLong() else b }
+    val total = estimate(effective)
     val anyCopyable = usable.any { AudioPlanner.copies(it.audio!!, effective) }
     // Splitting turns each file into several; joining makes one.
     val fileCount = if (joining) 1 else usable.sumOf { AudioPlanner.parts(it.audio!!, effective).size }
@@ -274,7 +283,9 @@ private fun ConfigureScreen(
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             item { EstimateCard(total, fileCount, variable) }
+            if (single) item { SmallestCard(checked.takeIf { it.uri == usable[0].uri } ?: AudioController.Check(), heard?.let { estimate(SoundCheck.suggest(it, effective, OpusSupport.available)) }, total, heard?.let { SoundCheck.suggest(it, settings, OpusSupport.available) == settings } == true, onCheck, onUseSuggestion) }
             item { FormatSection(settings, anyCopyable, onChange) }
+            item { PausesRow(settings, heard, onChange) }
             if (usable.isNotEmpty() && !joining) item { SplitSection(settings, if (single) usable[0].audio else null, onChange) }
             item { SpeedSection(settings, onChange) }
             item { SoundSection(settings, onChange) }
@@ -311,6 +322,46 @@ private fun EstimateCard(bytes: Long, count: Int, variable: Boolean = false) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
+    }
+}
+
+/** "Smallest that still sounds right": a quick listen to the file, then one tap to use the suggested setting. */
+@Composable
+private fun SmallestCard(c: AudioController.Check, suggestedBytes: Long?, nowBytes: Long, inUse: Boolean, onCheck: () -> Unit, onUse: () -> Unit) {
+    Card(shape = RoundedCornerShape(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Smallest that still sounds right", style = MaterialTheme.typography.titleMedium)
+            val r = c.result
+            when {
+                c.running -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Sub("Listening to a few stretches of the file…")
+                }
+                r == null -> {
+                    Sub(c.error ?: "Listens to a few short stretches of this file (a few seconds) and suggests a size: Opus for talking, MP3 for music, and mono when both channels carry the same sound. You can hear it in the preview before you convert.")
+                    OutlinedButton(onCheck) { Text("Check this file") }
+                }
+                else -> {
+                    Text(SoundCheck.describe(r), style = MaterialTheme.typography.bodyMedium)
+                    val pick = if (r.speech) (if (OpusSupport.available) "Opus" else "MP3, small") else "MP3, high quality"
+                    val saving = suggestedBytes?.takeIf { nowBytes > 0 }?.let { ((1 - it.toDouble() / nowBytes) * 100).toInt() }
+                    Sub("Suggested: $pick${if (!r.stereo || r.sameChannels) ", mono" else ""} · about ${suggestedBytes?.let { formatBytes(it) } ?: "…"}" +
+                        (if (saving != null && saving > 0) " ($saving% smaller than now)" else ""))
+                    if (inUse) Sub("That's what is set now.") else Button(onUse) { Text("Use this") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PausesRow(settings: AudioSettings, heard: SoundCheck.Result?, onChange: ((AudioSettings) -> AudioSettings) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Shorten long pauses", style = MaterialTheme.typography.bodyLarge)
+            Sub("Pauses over 1.5 seconds become 0.7 seconds, so meetings, lectures and voice notes get shorter and smaller. Not for music. Your original isn't changed." +
+                (heard?.let { if (it.pauseShare >= 0.02) " This file: about ${Math.round(it.pauseShare * 100)}% long pauses." else " This file has few long pauses." } ?: ""))
+        }
+        GooeySwitch(settings.shortenPauses, { v -> onChange { it.copy(shortenPauses = v) } })
     }
 }
 
