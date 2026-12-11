@@ -127,7 +127,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     LaunchedEffect(homePresses, settings.rules.size) { while (true) { repo.refreshSignals(); delay(30_000) } }
     // Cards that show something from Ultimate (activity, heart, shared cameras): only the ones switched on are read, about every minute.
     val cardData by repo.cards.collectAsState()
-    LaunchedEffect(homePresses, settings.cards) { while (true) { repo.refreshCards(); delay(60_000) } }
+    // The cards on Desktop's Today page are read as well as the ones switched on for the home screen.
+    val todayBoard by androidx.compose.ui.platform.LocalContext.current.let { c -> remember { HomeWidgets.get(c) } }.board.collectAsState()
+    LaunchedEffect(homePresses, settings.cards, settings.homeStyle, todayBoard?.let { HomeBoard.cards(it) }) { while (true) { repo.refreshCards(); delay(60_000) } }
     // Apps the owner hid stay out of the rail, the lists and search.
     val apps = remember(allApps, settings.hidden) { LauncherMath.visible(allApps, settings.hidden) }
     var settingsOpen by remember { mutableStateOf(false) }
@@ -305,8 +307,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 48.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             ClockBlock(onOpenUltimate, settings)
-            Spacer(Modifier.height(if (settings.cards.isEmpty()) 36.dp else 24.dp))
-            if (current == null) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
+            Spacer(Modifier.height(if (settings.cards.isEmpty() || settings.homeStyle == HomeStyle.Desktop) 36.dp else 24.dp))
+            // Desktop keeps its cards on its Today page, with your widgets.
+            if (current == null && settings.homeStyle != HomeStyle.Desktop) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
             // What is worth offering right now: refreshed every half minute and whenever you come home.
             var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
             LaunchedEffect(homePresses, apps.size) { while (true) { nowItems = repo.now(); delay(30_000) } }
@@ -314,7 +317,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val favAlpha = (1f - (if (current != null) 1f else 0f)).coerceIn(0f, 1f)
                 val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)
-                if (styled) HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
+                if (styled) androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData) {
+                    HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
+                }
                 else FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha))
             }
         }

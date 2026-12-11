@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.59.0
+- Desktop home has a Today page: swipe right from your apps (it is the ring-shaped dot). Put Android widgets and Ultimate's own cards there together, in the order you like: tap Add for a card or any app's widget, and Edit to move, resize or remove them. Your apps now get the whole screen instead of sitting under the widgets. Widgets you already had move to Today.
+- New Devices card (Ultimate+): your other devices on Octopus Mesh, live, with each one's camera, battery and distance. Turn a device's flashlight on or off, or ring it to find it, right from the home screen; tap a device for everything else (its camera, talk, sensors). It only works with devices that lend themselves, and a camera still only starts from a tap on that phone. With the mesh off, the card says so and a tap opens Octopus Mesh to start it.
+- The Devices card can also go under the clock in the other home styles (Settings, Home screen, Cards).
+
 ## 2.58.0
 - The hologram's octopus is now Ink, and it reacts to you. Tap the hand button and hold your hand a few centimetres above the phone: Ink leans toward it, reaches out its front arms and purrs (soft taps you feel). It uses Echo, a sound too high to hear and its echo, so no camera is needed and nothing is recorded. Echo's usual notification shows while it listens.
 - Shine a flashlight at Ink and it squints; it gets used to a brighter room after a minute or so. Close the Flip and Ink ducks down to hide, and comes back as you open it.

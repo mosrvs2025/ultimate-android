@@ -89,11 +89,39 @@ class HomeWidgets private constructor(context: Context) {
 
     fun providers(): List<AppWidgetProviderInfo> = runCatching { manager?.installedProviders.orEmpty() }.getOrDefault(emptyList())
 
-    fun add(id: Int, heightDp: Int) { save(_placed.value.filter { it.id != id } + PlacedWidget(id, heightDp)) }
+    fun add(id: Int, heightDp: Int) {
+        save(_placed.value.filter { it.id != id } + PlacedWidget(id, heightDp))
+        _board.value?.let { saveBoard(HomeBoard.add(it, BoardItem.Widget(id, heightDp))) }
+    }
 
-    fun remove(id: Int) { runCatching { host.deleteAppWidgetId(id) }; save(_placed.value.filter { it.id != id }) }
+    fun remove(id: Int) {
+        runCatching { host.deleteAppWidgetId(id) }; save(_placed.value.filter { it.id != id })
+        _board.value?.let { saveBoard(HomeBoard.remove(it, BoardItem.Widget(id, 0).key)) }
+    }
 
-    fun resize(id: Int, by: Int) { save(_placed.value.map { if (it.id == id) it.copy(heightDp = (it.heightDp + by).coerceIn(72, 420)) else it }) }
+    fun resize(id: Int, by: Int) {
+        save(_placed.value.map { if (it.id == id) it.copy(heightDp = (it.heightDp + by).coerceIn(72, 420)) else it })
+        _board.value?.let { saveBoard(HomeBoard.resize(it, id, by)) }
+    }
+
+    private val _board = MutableStateFlow(prefs.getString("board", null)?.let { HomeBoard.decode(it) })
+    /** The Today page: widgets and cards in your order. Null until [seedBoard] sets it up the first time from what was already placed. */
+    val board: StateFlow<List<BoardItem>?> = _board
+
+    /** Sets the Today page up once, from the widgets already placed and the cards already switched on. */
+    fun seedBoard(cards: Set<HomeCard>, mesh: Boolean) { if (_board.value == null) saveBoard(HomeBoard.initial(_placed.value, cards, mesh)) }
+
+    fun addCard(card: HomeCard) { saveBoard(HomeBoard.add(_board.value.orEmpty(), BoardItem.Card(card))) }
+
+    /** Takes a card or a widget off the Today page (a widget is let go of, as with [remove]). */
+    fun removeItem(item: BoardItem) = when (item) {
+        is BoardItem.Widget -> remove(item.id)
+        is BoardItem.Card -> saveBoard(HomeBoard.remove(_board.value.orEmpty(), item.key))
+    }
+
+    fun moveItem(item: BoardItem, by: Int) { saveBoard(HomeBoard.move(_board.value.orEmpty(), item.key, by)) }
+
+    private fun saveBoard(l: List<BoardItem>) { _board.value = l; prefs.edit().putString("board", HomeBoard.encode(l)).apply() }
 
     fun move(id: Int, by: Int) {
         val l = _placed.value.toMutableList(); val i = l.indexOfFirst { it.id == id }; val j = i + by
@@ -154,7 +182,7 @@ internal fun WidgetStack(widgets: HomeWidgets, onAdd: () -> Unit, modifier: Modi
 }
 
 @Composable
-private fun WidgetView(widgets: HomeWidgets, w: PlacedWidget) {
+internal fun WidgetView(widgets: HomeWidgets, w: PlacedWidget) {
     val info = remember(w.id) { widgets.info(w.id) }
     val density = LocalDensity.current
     if (info == null) {

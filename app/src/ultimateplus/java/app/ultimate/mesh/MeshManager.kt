@@ -138,6 +138,24 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     }
     private val _state = MutableStateFlow(State(lends = MeshStore(app).lends, accepts = MeshStore(app).accepts, nicknames = DeviceNames.decode(MeshStore(app).nicknames)))
     val state: StateFlow<State> = _state.asStateFlow()
+    init {
+        // The home screen's Devices card: your other devices, one line each, with their flashlight and ringer.
+        MeshDevices.act = { id, a -> when (a) {
+            MeshDevices.Action.TorchOn -> torch(id, true); MeshDevices.Action.TorchOff -> torch(id, false)
+            MeshDevices.Action.Ring -> ring(id, true); MeshDevices.Action.StopRinging -> ring(id, false)
+        } }
+        scope.launch {
+            _state.collect { s ->
+                val now = System.currentTimeMillis()
+                MeshDevices.publish(s.peers.map { p ->
+                    val on = p.id in s.alive
+                    MeshDevices.Device(p.id, label(p), on,
+                        MeshDevices.line(on, p.profile.camOn, p.id in s.viewing, p.battery, s.distances[p.id]?.first, s.bleBands[p.id]?.label),
+                        camOn = p.profile.camOn, torchOn = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], now), ringing = p.id in s.ringing, lends = p.profile.lends)
+                }, s.running)
+            }
+        }
+    }
     val store = MeshStore(app)
     private var roster = Roster.decode(store.roster)
     private var node: MeshNode? = null

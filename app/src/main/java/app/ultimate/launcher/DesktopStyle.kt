@@ -5,6 +5,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -99,8 +100,8 @@ class DrawerControl(private val scope: CoroutineScope?) {
 internal val LocalDrawer = compositionLocalOf { DrawerControl(null) }
 
 /**
- * Desktop: the home screen most phones ship with, done Ultimate's way. Your widgets at the top, a dense grid of icons over the wallpaper
- * on pages you swipe between, a dock of favourites, and an A–Z drawer that pulls up from anywhere.
+ * Desktop: the home screen most phones ship with, done Ultimate's way. A Today page first (widgets and Ultimate's cards, such as
+ * your other devices), then a dense grid of icons over the wallpaper on pages you swipe between, a dock of favourites, and an A–Z drawer that pulls up from anywhere.
  */
 @Composable
 internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<HomeApp>, settings: LauncherSettings, modifier: Modifier) {
@@ -120,21 +121,27 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
         }
     }
     val density = LocalDensity.current
+    val boardNow by widgets.board.collectAsState()
+    LaunchedEffect(Unit) { if (!preview) widgets.seedBoard(settings.cards, HomeCards.meshHere) }
+    val board = boardNow ?: if (preview) HomeBoard.initial(emptyList(), settings.cards, HomeCards.meshHere) else emptyList()
     BoxWithConstraints(modifier) {
         val dockH = 76.dp; val handleH = 26.dp; val dotsH = 16.dp
         val cols = DesktopMath.cols(maxWidth.value)
         val cell = maxWidth / cols
         Column(Modifier.fillMaxSize()) {
-            WidgetStack(widgets, onAdd = { if (!preview) picking = true }, Modifier.fillMaxWidth().padding(bottom = 12.dp))
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val rows = DesktopMath.rows(maxHeight.value - dotsH.value, 66f)
                 val perPage = cols * rows
-                val count = StyleMath.pages(apps.size, perPage)
-                val pager = rememberPagerState(pageCount = { count })
+                val appPages = StyleMath.pages(apps.size, perPage)
+                // Page 0 is Today (widgets and cards); the apps follow. Opens on Today once something is on it.
+                val count = appPages + 1
+                val pager = rememberPagerState(initialPage = if (board.isEmpty() && !preview) 1.coerceAtMost(count - 1) else 0, pageCount = { count })
                 Column(Modifier.fillMaxSize()) {
-                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 0) { page ->
+                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 0) { at ->
+                        if (at == 0) { TodayPage(widgets, board, onAddWidget = { if (!preview) picking = true }, Modifier.fillMaxSize()); return@HorizontalPager }
+                        val page = at - 1
                         // Icons pop in one after another when a page first shows, from the top left like ink spreading.
-                        val pageOffset = (pager.currentPage - page) + pager.currentPageOffsetFraction
+                        val pageOffset = (pager.currentPage - at) + pager.currentPageOffsetFraction
                         Column(Modifier.fillMaxSize().graphicsLayer {
                             val f = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
                             val s = 1f - 0.08f * f
@@ -155,10 +162,12 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                             }
                         }
                     }
-                    if (count > 1) Row(Modifier.fillMaxWidth().height(dotsH), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().height(dotsH), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         repeat(count) { i ->
                             val on = i == pager.currentPage
-                            Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (on) 16.dp else 6.dp).clip(CircleShape).background(if (on) th.a else look.fg.copy(alpha = 0.35f)))
+                            // Today's dot is a ring, so you can tell it from the app pages.
+                            if (i == 0) Box(Modifier.padding(horizontal = 3.dp).size(if (on) 9.dp else 7.dp).clip(CircleShape).border(1.5.dp, if (on) th.a else look.fg.copy(alpha = 0.45f), CircleShape))
+                            else Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (on) 16.dp else 6.dp).clip(CircleShape).background(if (on) th.a else look.fg.copy(alpha = 0.35f)))
                         }
                     }
                 }
