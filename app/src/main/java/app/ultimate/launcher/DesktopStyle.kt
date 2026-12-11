@@ -133,12 +133,12 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                 val rows = DesktopMath.rows(maxHeight.value - dotsH.value, 66f)
                 val perPage = cols * rows
                 val appPages = StyleMath.pages(apps.size, perPage)
-                // Page 0 is Today (widgets and cards); the apps follow. Opens on Today once something is on it.
+                // Page 0 is Today (widgets and cards); the apps follow. Opens on Today once something is on it (small previews show the apps).
                 val count = appPages + 1
-                val pager = rememberPagerState(initialPage = if (board.isEmpty() && !preview) 1.coerceAtMost(count - 1) else 0, pageCount = { count })
+                val pager = rememberPagerState(initialPage = if (board.isEmpty() || preview) 1.coerceAtMost(count - 1) else 0, pageCount = { count })
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 0) { at ->
-                        if (at == 0) { TodayPage(widgets, board, onAddWidget = { if (!preview) picking = true }, Modifier.fillMaxSize()); return@HorizontalPager }
+                        if (at == 0) TodayPage(widgets, board, onAddWidget = { if (!preview) picking = true }, Modifier.fillMaxSize()) else {
                         val page = at - 1
                         // Icons pop in one after another when a page first shows, from the top left like ink spreading.
                         val pageOffset = (pager.currentPage - at) + pager.currentPageOffsetFraction
@@ -161,7 +161,7 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                                 }
                             }
                         }
-                    }
+                    } }
                     Row(Modifier.fillMaxWidth().height(dotsH), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         repeat(count) { i ->
                             val on = i == pager.currentPage
