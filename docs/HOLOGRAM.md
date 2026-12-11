@@ -28,6 +28,21 @@ Stand the phone half open (Flex mode, roughly 70°–130°). The bottom half bec
   - The floor and wall are dark, with a darker strip at the fold (ambient occlusion) and a 10 mm grid.
   - Under the octopus is a soft contact shadow. The octopus is lit spheres with a rim light.
 
+## Ink (2.58.0)
+
+The octopus is now Ink, phase 1 of the Constellation proposal: one companion whose body language shows what the phone senses. `app/src/main/java/app/ultimate/holo/InkMind.kt` is pure and tested in `InkTest`; the renderer draws its `Pose`.
+
+| Sense | Source | What Ink does |
+| --- | --- | --- |
+| A hand nearby | Echo sonar (`SonarEngine`, shared with the Echo tool), started from the hand button | Within 45 cm, at Echo confidence 5 or more, it leans toward the hand's side and reaches its front arms out. Within 15 cm it purrs: 18 ms vibration taps every 90 ms. |
+| Light | `Sensor.TYPE_LIGHT` | It squints at 4,000 lux or more, or at a jump to 4× the room's level, such as a torch. It gets used to a new level over about a minute. |
+| The fold | `TYPE_HINGE_ANGLE` | Below 60° it starts to duck, and below 25° it is fully hidden (shrunk onto its spot). |
+| Heart rate | `LiveHeart` from the watch, used if under 3 minutes old | It breathes at bpm/4 per minute (0.18–0.35 Hz). At 100 bpm or more it slows to the 6-per-minute guide. |
+| Breathe guide | the breath button | 0.1 Hz: 4 s in, 6 s out, with a 70 ms tap at each breath in. |
+| Squeeze-box | the note button plus the fold (`SqueezeBox`) | Hinge speed is bellows pressure, where 150°/s is a full push. Three-note chords, each note played on two reeds detuned 10 cents, with five harmonics. Ink dances with the pressure. |
+
+Not in this release: the cover-screen peek, because Samsung gates apps there (to check on the Flip6), and the watch pulse for the breathing guide, which needs a watch-app update.
+
 ## Privacy and limits
 
 - **Camera:** it starts only when you tap the eye button. A live thumbnail and "Camera on · eyes only" show while it runs, and frames are analysed and dropped; nothing is recorded or saved. Camera permission is asked only on that tap.
