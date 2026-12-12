@@ -1,8 +1,10 @@
 package app.ultimate.launcher
 
-/** One thing on the Today page: an Android app widget, or one of Ultimate's own cards. */
+/** One thing on a Desktop page: an Android app widget, one of Ultimate's own cards, or a search bar. */
 sealed interface BoardItem {
     val key: String
+    /** A search bar: tap to search every app, or the mic to say it. */
+    data object Search : BoardItem { override val key get() = "s" }
     data class Widget(val id: Int, val heightDp: Int) : BoardItem { override val key get() = "w$id" }
     data class Card(val card: HomeCard) : BoardItem { override val key get() = "c${card.name}" }
 }
@@ -17,7 +19,7 @@ object HomeBoard {
 
     /** "c:Devices,w:12:180" — cards by name, widgets by id and height. */
     fun encode(items: List<BoardItem>): String = items.joinToString(",") { i ->
-        when (i) { is BoardItem.Widget -> "w:${i.id}:${i.heightDp}"; is BoardItem.Card -> "c:${i.card.name}" }
+        when (i) { is BoardItem.Widget -> "w:${i.id}:${i.heightDp}"; is BoardItem.Card -> "c:${i.card.name}"; BoardItem.Search -> "s" }
     }
 
     /** Back from [encode]; unreadable parts and repeats are dropped. */
@@ -26,6 +28,7 @@ object HomeBoard {
         when (f.firstOrNull()) {
             "w" -> f.getOrNull(1)?.toIntOrNull()?.let { id -> BoardItem.Widget(id, f.getOrNull(2)?.toIntOrNull()?.coerceIn(MIN_H, MAX_H) ?: 160) }
             "c" -> HomeCard.entries.firstOrNull { it.name == f.getOrNull(1) }?.let { BoardItem.Card(it) }
+            "s" -> BoardItem.Search
             else -> null
         }
     }.distinctBy { it.key }
@@ -52,6 +55,9 @@ object HomeBoard {
         if (i < 0 || j !in l.indices) return items
         l.add(j, l.removeAt(i)); return l
     }
+
+    /** Whether a search bar can still go on this page (one per page). */
+    fun canAddSearch(items: List<BoardItem>): Boolean = items.none { it is BoardItem.Search }
 
     fun resize(items: List<BoardItem>, widgetId: Int, by: Int): List<BoardItem> =
         items.map { if (it is BoardItem.Widget && it.id == widgetId) it.copy(heightDp = (it.heightDp + by).coerceIn(MIN_H, MAX_H)) else it }

@@ -89,20 +89,54 @@ class HomeWidgets private constructor(context: Context) {
 
     fun providers(): List<AppWidgetProviderInfo> = runCatching { manager?.installedProviders.orEmpty() }.getOrDefault(emptyList())
 
+    /** Which Desktop page the next widget picked goes on: 0 is Today, 1 and on are the pages of apps. */
+    var addTo = 0
+
     fun add(id: Int, heightDp: Int) {
         save(_placed.value.filter { it.id != id } + PlacedWidget(id, heightDp))
-        _board.value?.let { saveBoard(HomeBoard.add(it, BoardItem.Widget(id, heightDp))) }
+        val w = BoardItem.Widget(id, heightDp)
+        if (addTo >= 1) saveDesk(DeskPages.edit(_desk.value, addTo) { HomeBoard.add(it, w) })
+        else _board.value?.let { saveBoard(HomeBoard.add(it, w)) }
     }
 
     fun remove(id: Int) {
         runCatching { host.deleteAppWidgetId(id) }; save(_placed.value.filter { it.id != id })
         _board.value?.let { saveBoard(HomeBoard.remove(it, BoardItem.Widget(id, 0).key)) }
+        if (id in DeskPages.widgetIds(_desk.value)) saveDesk(DeskPages.dropWidget(_desk.value, id))
     }
 
     fun resize(id: Int, by: Int) {
         save(_placed.value.map { if (it.id == id) it.copy(heightDp = (it.heightDp + by).coerceIn(72, 420)) else it })
         _board.value?.let { saveBoard(HomeBoard.resize(it, id, by)) }
+        if (id in DeskPages.widgetIds(_desk.value)) saveDesk(DeskPages.resizeWidget(_desk.value, id, by))
     }
+
+    private val _desk = MutableStateFlow(DeskPages.decode(prefs.getString("desk", null)))
+    /** The pages after Today: what sits on top of each, and which page Home opens. */
+    val desk: StateFlow<Desk> = _desk
+
+    private fun saveDesk(d: Desk) { _desk.value = d; prefs.edit().putString("desk", DeskPages.encode(d)).apply() }
+
+    /** What sits on top of [page] (0 is Today). */
+    fun boardOf(page: Int): List<BoardItem> = if (page == 0) _board.value.orEmpty() else DeskPages.boardOf(_desk.value, page)
+
+    private fun editPage(page: Int, f: (List<BoardItem>) -> List<BoardItem>) {
+        if (page == 0) saveBoard(f(_board.value.orEmpty())) else saveDesk(DeskPages.edit(_desk.value, page, f))
+    }
+
+    /** A new empty page after the [shown] pages of apps there are now; returns its number. */
+    fun addPage(shown: Int): Int { val (d, n) = DeskPages.addPage(_desk.value, shown); saveDesk(d); return n }
+
+    /** Takes a page of apps away, letting go of its widgets; its apps move on to the pages left. */
+    fun removePage(page: Int) {
+        DeskPages.boardOf(_desk.value, page).filterIsInstance<BoardItem.Widget>().forEach { w ->
+            runCatching { host.deleteAppWidgetId(w.id) }; save(_placed.value.filter { it.id != w.id })
+        }
+        saveDesk(DeskPages.removePage(_desk.value, page))
+    }
+
+    /** Which page Home opens on ([Desk.AUTO] for Today when it has something, else the first page of apps). */
+    fun setHome(page: Int) = saveDesk(_desk.value.copy(home = page))
 
     private val _board = MutableStateFlow(prefs.getString("board", null)?.let { HomeBoard.decode(it) })
     /** The Today page: widgets and cards in your order. Null until [seedBoard] sets it up the first time from what was already placed. */
@@ -111,15 +145,17 @@ class HomeWidgets private constructor(context: Context) {
     /** Sets the Today page up once, from the widgets already placed and the cards already switched on. */
     fun seedBoard(cards: Set<HomeCard>, mesh: Boolean) { if (_board.value == null) saveBoard(HomeBoard.initial(_placed.value, cards, mesh)) }
 
-    fun addCard(card: HomeCard) { saveBoard(HomeBoard.add(_board.value.orEmpty(), BoardItem.Card(card))) }
+    fun addCard(card: HomeCard, page: Int = 0) = editPage(page) { HomeBoard.add(it, BoardItem.Card(card)) }
 
-    /** Takes a card or a widget off the Today page (a widget is let go of, as with [remove]). */
-    fun removeItem(item: BoardItem) = when (item) {
+    fun addSearch(page: Int) = editPage(page) { HomeBoard.add(it, BoardItem.Search) }
+
+    /** Takes a card, search bar or widget off a page (a widget is let go of, as with [remove]). */
+    fun removeItem(item: BoardItem, page: Int = 0) = when (item) {
         is BoardItem.Widget -> remove(item.id)
-        is BoardItem.Card -> saveBoard(HomeBoard.remove(_board.value.orEmpty(), item.key))
+        else -> editPage(page) { HomeBoard.remove(it, item.key) }
     }
 
-    fun moveItem(item: BoardItem, by: Int) { saveBoard(HomeBoard.move(_board.value.orEmpty(), item.key, by)) }
+    fun moveItem(item: BoardItem, by: Int, page: Int = 0) = editPage(page) { HomeBoard.move(it, item.key, by) }
 
     private fun saveBoard(l: List<BoardItem>) { _board.value = l; prefs.edit().putString("board", HomeBoard.encode(l)).apply() }
 

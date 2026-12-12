@@ -128,13 +128,17 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Cards that show something from Ultimate (activity, heart, shared cameras): only the ones switched on are read, about every minute.
     val cardData by repo.cards.collectAsState()
     // The cards on Desktop's Today page are read as well as the ones switched on for the home screen.
-    val todayBoard by androidx.compose.ui.platform.LocalContext.current.let { c -> remember { HomeWidgets.get(c) } }.board.collectAsState()
-    LaunchedEffect(homePresses, settings.cards, settings.homeStyle, todayBoard?.let { HomeBoard.cards(it) }) { while (true) { repo.refreshCards(); delay(60_000) } }
+    val homeWidgets = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { HomeWidgets.get(c) } }
+    val todayBoard by homeWidgets.board.collectAsState()
+    val deskNow by homeWidgets.desk.collectAsState()
+    LaunchedEffect(homePresses, settings.cards, settings.homeStyle, todayBoard?.let { HomeBoard.cards(it) }, DeskPages.cards(deskNow)) { while (true) { repo.refreshCards(); delay(60_000) } }
     // Apps the owner hid stay out of the rail, the lists and search.
     val apps = remember(allApps, settings.hidden) { LauncherMath.visible(allApps, settings.hidden) }
     var settingsOpen by remember { mutableStateOf(false) }
     var settingsPage by remember { mutableStateOf<SettingsPage?>(null) }
     var editing by remember { mutableStateOf(false) }
+    // Desktop's overview (its pages small, with Add widgets, Wallpaper, Home styles and Settings), in place of the edit panel there.
+    val deskOverview = remember { DeskOverview() }
     LaunchedEffect(Unit) { if (autoLoad) repo.load() }
     val letters = remember(apps) { LauncherMath.letters(apps) }
     val haptic = LocalHapticFeedback.current
@@ -162,7 +166,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
     val drawer = remember { DrawerControl(drawerScope) }
     // Pressing Home while already home closes whatever is open, like every launcher.
-    LaunchedEffect(homePresses) { searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null; styles = false; drawer.hide() }
+    LaunchedEffect(homePresses) { deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; sticky = null; settingsOpen = false; editing = false; peeking = false; draft = null; styles = false; drawer.hide() }
     // Leaving settings with choices still waiting asks what to do with them instead of losing them.
     fun leave(open: Boolean, page: SettingsPage?) {
         if (!open && LookStudio.pending(draft, ownSettings)) { confirmClose = true; return }
@@ -173,7 +177,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = peeking) { peeking = false }
     BackHandler(enabled = styles) { styles = false }
     BackHandler(enabled = !settingsOpen && (searching || sticky != null)) { searching = false; sticky = null }
-    fun openSettings(page: SettingsPage? = null) { editing = false; settingsPage = page; settingsOpen = true }
+    fun openSettings(page: SettingsPage? = null) { editing = false; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { when (g) {
@@ -183,7 +187,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         GestureAction.QuickSettings -> repo.pullShade(true)
         GestureAction.Ultimate -> onOpenUltimate()
         GestureAction.SystemSettings -> repo.openSystemSettings()
-        GestureAction.EditPanel -> { sticky = null; editing = true }
+        GestureAction.EditPanel -> { sticky = null; if (settings.homeStyle == HomeStyle.Desktop) { drawer.hide(); deskOverview.open = true } else editing = true }
         GestureAction.Styles -> { sticky = null; searching = false; styles = true }
     } }
     val performNow by androidx.compose.runtime.rememberUpdatedState<(GestureAction) -> Unit>(::perform)
@@ -261,7 +265,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     if (event.changes.count { it.pressed } >= 2) {
                         zoom *= event.calculateZoom()
                         livePinch = PinchMath.progress(zoom)
-                        if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(GestureAction.Styles); break }
+                        if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(if (settingsNow.homeStyle == HomeStyle.Desktop) GestureAction.EditPanel else GestureAction.Styles); break }
                     }
                 } while (event.changes.any { it.pressed })
                 livePinch = 0f
@@ -275,7 +279,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             var pulling = false
             fun end() { if (pulling) drawer.release(); total = 0f; pulling = false }
             detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
-                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
+                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && !deskOverview.open && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
                 if (pulling) drawer.dragBy(dy)
                 else if (!dragging && stickyNow == null) {
                     total += dy
@@ -317,7 +321,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val favAlpha = (1f - (if (current != null) 1f else 0f)).coerceIn(0f, 1f)
                 val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)
-                if (styled) androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData) {
+                if (styled) androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData, LocalDeskOverview provides deskOverview,
+                    LocalHomeActions provides HomeActions(
+                        wallpaper = { deskOverview.open = false; repo.changeWallpaper() },
+                        styles = { deskOverview.open = false; sticky = null; searching = false; styles = true },
+                        settings = { openSettings() },
+                        longPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(settingsNow.longPress) })) {
                     HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
                 }
                 else FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha))
@@ -382,7 +391,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         FlingLayer(repo, flingDrag)
 
         // ---- settings: a small gear in the top right
-        if (!searching && !settingsOpen && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
+        if (!searching && !settingsOpen && !deskOverview.open && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
             .clickable { openSettings() }.semantics { contentDescription = "Launcher settings" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Settings, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }

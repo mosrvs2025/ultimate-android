@@ -333,3 +333,26 @@ camera start: as before, a camera starts only from a tap on that phone. Plain Ul
 
 Checked: `HomeBoardTest` (storage, migration, edits, addable cards, device lines, hub source). Not yet tried on a phone: the Today page
 with real widgets, and the Devices card's buttons against real devices.
+
+## 2.61.0: widgets on any page, a search bar, and the overview
+
+Asked for after a recording of a phone launcher: widgets and icons on the same page, a search bar on home, and a press-and-hold overview
+with Add widgets, Wallpaper and Launcher settings.
+
+- **Pages** (`DeskPages`, pure; stored as `desk` in the `launcher_widgets` prefs, e.g. `h:1|s,c:Battery||w:21:180`): each page after
+  Today can carry a board (widgets, cards, a search bar) at the top. `DeskPages.flow` lays the apps out page after page in the rows each
+  board leaves (`rowsFor`: a board's measured height, a guess from its items until it is drawn), with at least the pages you made.
+  Apps are never removed: removing a page takes only what sits on it (widgets are let go of) and its apps move on. Home opens on the
+  page you chose (`h:`), else Today when it has something, else the first page of apps; pressing Home while home goes back to it.
+- **Search bar** (`BoardItem.Search`, one per page): opens the A–Z drawer with the keyboard up (`DrawerControl.search`); the mic opens
+  the phone's own voice typing (`RecognizerIntent`) only on a tap, and is hidden when the phone has none. Nothing listens otherwise.
+- **Overview** (`DeskOverview`): press and hold on bare page space (whatever press-and-hold is set to; by default it is this on
+  Desktop instead of the edit panel) or pinch. Pages shrink into cards with neighbours peeking; each has a house (make it the home
+  page) and, when removing would do something, a bin (asks first if the page has widgets or cards). A last plus page adds an empty
+  page. Items show their edit bar laid over them, so editing never changes where the apps fall. Add widgets (to the page you are on:
+  a widget, a card or a search bar), Wallpaper (the system picker), Home styles (the pinch picker) and Settings replace the dock.
+  Tapping a page's icons picks that page and closes the overview; Done and Back close it too.
+
+Checked: `DeskPagesTest` (storage, flow, add/remove pages, home page, widgets across pages) and `DesktopPagesShotsTest` renderings
+(a page with a search bar and a card above its apps; the overview after press-and-hold). Not yet tried on a phone: real widgets on
+app pages, the mic on a real phone, and how the overview feels under the finger.
