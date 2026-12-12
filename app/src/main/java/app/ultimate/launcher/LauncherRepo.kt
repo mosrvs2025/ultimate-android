@@ -88,7 +88,7 @@ class LauncherRepo(context: Context) {
     suspend fun refreshCards() {
         if (cardsFixed) return
         // Desktop's Today page shows its own cards; the others show the ones switched on in Settings.
-        val on = if (_settings.value.homeStyle == HomeStyle.Desktop) HomeWidgets.get(app).board.value?.let { HomeBoard.cards(it) } ?: _settings.value.cards else _settings.value.cards
+        val on = if (_settings.value.homeStyle == HomeStyle.Desktop) HomeWidgets.get(app).let { w -> (w.board.value?.let { HomeBoard.cards(it) } ?: _settings.value.cards) + DeskPages.cards(w.desk.value) } else _settings.value.cards
         if (on.isEmpty()) { if (_cards.value != CardData()) _cards.value = CardData(); return }
         val activity = if (HomeCard.Activity in on) runCatching { ActivityRepo.load(app, history = false) }.getOrNull() else null
         val heart = if (HomeCard.Heart in on) runCatching { HeartGlance.read(app) }.getOrNull() else null

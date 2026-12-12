@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.61.0
+- Desktop home works like the phone launchers you know: put widgets, Ultimate cards and a search bar on any page, above your apps. The apps flow around them onto the next pages; none are ever removed.
+- Press and hold an empty part of home, or pinch, for the overview: your pages shrink into cards you swipe between. Tap the house to choose the page Home opens on, the bin to remove a page (its apps stay), and the plus page to add one. Add widgets, Wallpaper, Home styles and Settings sit where the dock was. Tap a page or Done to go back.
+- The search bar: tap it and every app comes up with the keyboard ready, or tap the mic to say an app's name (it uses your phone's own voice typing, only when you tap it). Pressing Home while home takes you back to your home page.
+
 ## 2.60.0
 - Squeeze makes videos smaller without touching how they sound: phones record sound at about 256 kbps, and Squeeze used to copy it as is. Now sound recorded far bigger than it needs is made 128 kbps stereo AAC, which sounds the same to nearly everyone and about halves it (in a 2-minute clip squeezed small, the sound can be most of the file). Sound that is already modest is still copied untouched, and Keep original sound copies it exactly.
 - Video to Audio: Smallest that still sounds right. Tap Check this file and it listens to a few short stretches (seconds, even for a long recording), says whether it is mostly talking or music and whether both channels carry the same sound, and suggests a size: Opus for talking, high-quality MP3 for music, mono when stereo is really mono. Use this applies it; the preview lets you hear it first.

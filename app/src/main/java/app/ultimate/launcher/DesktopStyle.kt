@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -36,6 +37,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Dashboard
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -50,6 +61,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -93,11 +105,38 @@ class DrawerControl(private val scope: CoroutineScope?) {
         val v = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
         if (DesktopMath.drawerOpens(anim.value, v)) show() else hide()
     }
+    /** What the drawer's search box holds; cleared each time the drawer shuts. */
+    var query by mutableStateOf("")
+    /** Goes up each time the keyboard should come up with the drawer (a search bar on a page was tapped). */
+    var focusAsk by mutableStateOf(0)
+        private set
+
+    /** Opens the drawer searching for [text] (from a page's search bar, or what was said into its mic). */
+    fun search(text: String, keyboard: Boolean) { query = text; if (keyboard) focusAsk++; show() }
+
     fun show() { scope?.launch { anim.animateTo(1f, spring(0.86f, Spring.StiffnessMediumLow)) } }
     fun hide() { scope?.launch { anim.animateTo(0f, spring(1f, Spring.StiffnessMedium)) } }
 }
 
 internal val LocalDrawer = compositionLocalOf { DrawerControl(null) }
+
+/**
+ * The Desktop overview, as on most phone launchers: press and hold an empty part of home, or pinch, and the pages shrink into cards you
+ * swipe between, each with a home button and a bin, a plus page at the end, and Add widgets, Wallpaper, Home styles and Settings where
+ * the dock was. [homeTick] goes up each time Home is pressed while home, which takes Desktop back to its home page.
+ */
+@Stable
+class DeskOverview {
+    var open by mutableStateOf(false)
+    var homeTick by mutableStateOf(0)
+}
+
+internal val LocalDeskOverview = compositionLocalOf { DeskOverview() }
+
+/** What the overview's buttons do, given by the home screen that owns the wallpaper, the styles and the settings. */
+internal class HomeActions(val wallpaper: () -> Unit = {}, val styles: () -> Unit = {}, val settings: () -> Unit = {}, val longPress: () -> Unit = {})
+
+internal val LocalHomeActions = compositionLocalOf { HomeActions() }
 
 /**
  * Desktop: the home screen most phones ship with, done Ultimate's way. A Today page first (widgets and Ultimate's cards, such as
@@ -124,56 +163,99 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
     val boardNow by widgets.board.collectAsState()
     LaunchedEffect(Unit) { if (!preview) widgets.seedBoard(settings.cards, HomeCards.meshHere) }
     val board = boardNow ?: if (preview) HomeBoard.initial(emptyList(), settings.cards, HomeCards.meshHere) else emptyList()
+    val deskNow by widgets.desk.collectAsState()
+    val desk = if (preview) Desk() else deskNow
+    val ov = LocalDeskOverview.current
+    val overview = ov.open && !preview
+    val actions = LocalHomeActions.current
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    var addingTo by remember { mutableStateOf<Int?>(null) }
+    var removing by remember { mutableStateOf<Int?>(null) }
+    // Which page the overview's "Add widgets" adds to: the one you are on (making a new page first when you are on the plus).
+    val addHere = remember { mutableStateOf<() -> Int>({ 0 }) }
+    val shown by androidx.compose.animation.core.animateFloatAsState(if (overview) 1f else 0f, spring(0.8f, Spring.StiffnessMediumLow), label = "overview")
+    if (overview) BackHandler { ov.open = false }
+    val longPressNow by androidx.compose.runtime.rememberUpdatedState(actions.longPress)
+    // Press and hold on the bare part of a page does what press-and-hold on home is set to (the overview, unless you changed it).
+    val holdHere = if (preview) Modifier else Modifier.pointerInput(Unit) { detectTapGestures(onLongPress = { longPressNow() }) }
     BoxWithConstraints(modifier) {
         val dockH = 76.dp; val handleH = 26.dp; val dotsH = 16.dp
         val cols = DesktopMath.cols(maxWidth.value)
         val cell = maxWidth / cols
         Column(Modifier.fillMaxSize()) {
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
-                val rows = DesktopMath.rows(maxHeight.value - dotsH.value, 66f)
-                val perPage = cols * rows
-                val appPages = StyleMath.pages(apps.size, perPage)
-                // Page 0 is Today (widgets and cards); the apps follow. Opens on Today once something is on it (small previews show the apps).
-                val count = appPages + 1
-                val pager = rememberPagerState(initialPage = if (board.isEmpty() || preview) 1.coerceAtMost(count - 1) else 0, pageCount = { count })
+                val rowDp = 66f
+                val rows = DesktopMath.rows(maxHeight.value - dotsH.value, rowDp)
+                val pageW = constraints.maxWidth.toFloat()
+                // How tall each page's widgets and cards really are, once drawn (a guess from their sizes until then). Kept as it was
+                // while the overview is open, so the apps never hop between pages under your finger.
+                val measured = remember { androidx.compose.runtime.mutableStateMapOf<Int, Float>() }
+                LaunchedEffect(desk.pages.size) { measured.clear() }
+                val boardRows = (1..desk.pages.size).map { p ->
+                    val b = DeskPages.boardOf(desk, p)
+                    if (b.isEmpty()) 0 else DeskPages.rowsFor(measured[p] ?: DeskPages.guessHeight(b))
+                }
+                val slices = DeskPages.flow(apps.size, cols, rows, boardRows, desk.pages.size)
+                val appPages = slices.size
+                // Page 0 is Today (widgets and cards); the apps follow, with whatever you put on top of each. The overview adds a last
+                // page that makes a new one.
+                val count = appPages + 1 + (if (overview) 1 else 0)
+                val homeAt = DeskPages.homePage(desk, board.isEmpty(), appPages + 1)
+                val pager = rememberPagerState(initialPage = if (preview) 1.coerceAtMost(appPages) else homeAt, pageCount = { count })
+                val homeNow by androidx.compose.runtime.rememberUpdatedState(homeAt)
+                // Pressing Home while home goes back to the home page, like every launcher.
+                LaunchedEffect(ov.homeTick) { if (ov.homeTick > 0 && !preview) pager.animateScrollToPage(homeNow) }
                 Column(Modifier.fillMaxSize()) {
-                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 0) { at ->
-                        if (at == 0) TodayPage(widgets, board, onAddWidget = { if (!preview) picking = true }, Modifier.fillMaxSize()) else {
-                        val page = at - 1
-                        // Icons pop in one after another when a page first shows, from the top left like ink spreading.
+                    HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1) { at ->
                         val pageOffset = (pager.currentPage - at) + pager.currentPageOffsetFraction
-                        Column(Modifier.fillMaxSize().graphicsLayer {
-                            val f = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
-                            val s = 1f - 0.08f * f
-                            scaleX = s; scaleY = s; alpha = 1f - 0.5f * f
-                            rotationY = pageOffset * -12f
-                            cameraDistance = 12f * density.density
-                        }) {
-                            StyleMath.pageSlice(apps, page, perPage).chunked(cols).forEachIndexed { r, row ->
-                                Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    row.forEachIndexed { c, a ->
-                                        val pop = remember { Animatable(if (preview) 1f else 0f) }
-                                        LaunchedEffect(Unit) { if (pop.value < 1f) { delay(((r + c) * 18L).coerceAtMost(400)); pop.animateTo(1f, spring(0.55f, Spring.StiffnessMediumLow)) } }
-                                        Box(Modifier.width(cell).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
-                                            AppCell(repo, a, 42.dp * settings.drawerIcons.scale, look.iconShape, label = false)
-                                        }
-                                    }
+                        Box(Modifier.fillMaxSize()) {
+                            // In the overview every page is shown small, as a card, with its neighbours peeking in from the sides.
+                            Box(Modifier.fillMaxSize().graphicsLayer {
+                                val f = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+                                val s = (1f - 0.08f * f * (1f - shown)) * (1f - 0.2f * shown)
+                                scaleX = s; scaleY = s; alpha = 1f - 0.5f * f * (1f - shown)
+                                rotationY = pageOffset * -12f * (1f - shown)
+                                translationX = pageOffset * pageW * 0.17f * shown
+                                cameraDistance = 12f * density.density
+                            }.then(if (shown > 0.01f) Modifier.clip(RoundedCornerShape(28.dp)).background(look.fg.copy(alpha = 0.07f * shown))
+                                .border(1.5.dp, (if (at == pager.currentPage) th.a else look.fg).copy(alpha = 0.5f * shown), RoundedCornerShape(28.dp)) else Modifier)) {
+                                if (!overview) Box(Modifier.fillMaxSize().then(holdHere))
+                                when {
+                                    at == 0 -> TodayPage(widgets, board, onAddWidget = { if (!preview) picking = true }, Modifier.fillMaxSize().then(if (overview) Modifier else holdHere).padding(horizontal = (10 * shown).dp, vertical = (10 * shown).dp), overview = overview)
+                                    at > appPages -> AddPageCard { val n = widgets.addPage(appPages); scope.launch { delay(60); pager.animateScrollToPage(n) } }
+                                    else -> AppPage(repo, apps, slices[at - 1], DeskPages.boardOf(desk, at), at, widgets, cols, cell, settings, look.iconShape, overview,
+                                        onBoardHeight = { h -> if (!overview && kotlin.math.abs((measured[at] ?: -1f) - h) > 1f) measured[at] = h },
+                                        onPick = { ov.open = false; scope.launch { pager.animateScrollToPage(at) } })
                                 }
                             }
+                            if (overview && at <= appPages) PageBar(
+                                home = at == homeAt, canRemove = at >= 1 && (DeskPages.boardOf(desk, at).isNotEmpty() || slices[at - 1].isEmpty()),
+                                onHome = { widgets.setHome(at) }, onRemove = { if (DeskPages.boardOf(desk, at).isEmpty()) widgets.removePage(at) else removing = at },
+                                modifier = Modifier.align(Alignment.TopCenter).graphicsLayer { translationX = pageOffset * pageW * 0.17f; alpha = shown },
+                            )
                         }
-                    } }
+                    }
                     Row(Modifier.fillMaxWidth().height(dotsH), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
                         repeat(count) { i ->
                             val on = i == pager.currentPage
-                            // Today's dot is a ring, so you can tell it from the app pages.
-                            if (i == 0) Box(Modifier.padding(horizontal = 3.dp).size(if (on) 9.dp else 7.dp).clip(CircleShape).border(1.5.dp, if (on) th.a else look.fg.copy(alpha = 0.45f), CircleShape))
-                            else Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (on) 16.dp else 6.dp).clip(CircleShape).background(if (on) th.a else look.fg.copy(alpha = 0.35f)))
+                            when {
+                                // Today's dot is a ring, so you can tell it from the app pages; the overview's last one is a plus.
+                                i == 0 -> Box(Modifier.padding(horizontal = 3.dp).size(if (on) 9.dp else 7.dp).clip(CircleShape).border(1.5.dp, if (on) th.a else look.fg.copy(alpha = 0.45f), CircleShape))
+                                i > appPages -> Icon(Icons.Rounded.Add, null, tint = if (on) th.a else look.fg.copy(alpha = 0.5f), modifier = Modifier.padding(horizontal = 2.dp).size(12.dp))
+                                else -> Box(Modifier.padding(horizontal = 3.dp).height(6.dp).width(if (on) 16.dp else 6.dp).clip(CircleShape).background(if (on) th.a else look.fg.copy(alpha = 0.35f)))
+                            }
                         }
                     }
                 }
+                LaunchedEffect(overview) { if (!overview) { addingTo = null } }
+                if (overview) androidx.compose.runtime.SideEffect { addHere.value = { if (pager.currentPage > appPages) widgets.addPage(appPages).also { n -> scope.launch { pager.scrollToPage(n) } } else pager.currentPage } }
             }
-            // The handle and the dock: pull up (or tap the handle) for every app, A to Z.
-            Column(Modifier.fillMaxWidth().pointerInput(Unit) {
+            if (shown > 0.5f) {
+                // The overview's actions, where the dock was.
+                OverviewActions(Modifier.fillMaxWidth().height(handleH + dockH),
+                    onAdd = { addingTo = addHere.value() }, onWallpaper = actions.wallpaper, onStyles = actions.styles, onSettings = actions.settings, onDone = { ov.open = false })
+            } else Column(Modifier.fillMaxWidth().pointerInput(Unit) {
+                // The handle and the dock: pull up (or tap the handle) for every app, A to Z.
                 detectVerticalDragGestures(
                     onDragStart = { drawer.dragStart(size.height * 6f) }, onDragEnd = { drawer.release() }, onDragCancel = { drawer.release() },
                 ) { change, dy -> change.consume(); drawer.dragBy(dy) }
@@ -188,11 +270,111 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
             }
         }
     }
+    addingTo?.let { p ->
+        val b = if (p == 0) board else DeskPages.boardOf(desk, p)
+        AddChooser(if (p == 0) "Add to Today" else "Add to page $p", HomeBoard.addableCards(b, HomeCards.meshHere), HomeBoard.canAddSearch(b),
+            onCard = { widgets.addCard(it, p); addingTo = null }, onSearch = { widgets.addSearch(p); addingTo = null },
+            onWidget = { widgets.addTo = p; addingTo = null; picking = true }, onClose = { addingTo = null })
+    }
+    removing?.let { p ->
+        androidx.compose.material3.AlertDialog({ removing = null },
+            confirmButton = { androidx.compose.material3.TextButton({ widgets.removePage(p); removing = null }) { Text("Remove page") } },
+            dismissButton = { androidx.compose.material3.TextButton({ removing = null }) { Text("Keep it") } },
+            title = { Text("Remove page $p?") },
+            text = { Text("Its widgets, cards and search bar come off. Its apps stay: they move on to the other pages.") })
+    }
     if (picking) {
         BackHandler { picking = false }
         androidx.compose.ui.window.Dialog({ picking = false }, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
             WidgetPicker(widgets, onPick = { picking = false; add(it) }, onClose = { picking = false })
         }
+    }
+}
+
+/** One page of apps: what you put on top of it (widgets, cards, a search bar), then its share of the icons in the room left. */
+@Composable
+private fun AppPage(
+    repo: LauncherRepo, apps: List<HomeApp>, slice: IntRange, board: List<BoardItem>, page: Int, widgets: HomeWidgets, cols: Int, cell: androidx.compose.ui.unit.Dp,
+    settings: LauncherSettings, shape: androidx.compose.ui.graphics.Shape, overview: Boolean, onBoardHeight: (Float) -> Unit, onPick: () -> Unit,
+) {
+    val preview = LocalHomePreview.current
+    val density = LocalDensity.current
+    Column(Modifier.fillMaxSize()) {
+        if (board.isNotEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp).onSizeChanged { onBoardHeight(it.height / density.density) }, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                board.forEachIndexed { i, item -> androidx.compose.runtime.key(item.key) { BoardItemView(item, widgets, page, overview, i == 0, i == board.lastIndex) } }
+            }
+            Spacer(Modifier.height(10.dp))
+        }
+        Box(Modifier.fillMaxWidth().weight(1f)) {
+            Column(Modifier.fillMaxSize()) {
+                apps.subList(slice.first.coerceAtMost(apps.size), (slice.last + 1).coerceIn(0, apps.size)).chunked(cols).forEachIndexed { r, row ->
+                    Row(Modifier.fillMaxWidth().height(66.dp), verticalAlignment = Alignment.CenterVertically) {
+                        row.forEachIndexed { c, a ->
+                            // Icons pop in one after another when a page first shows, from the top left like ink spreading.
+                            val pop = remember { Animatable(if (preview) 1f else 0f) }
+                            LaunchedEffect(Unit) { if (pop.value < 1f) { delay(((r + c) * 18L).coerceAtMost(400)); pop.animateTo(1f, spring(0.55f, Spring.StiffnessMediumLow)) } }
+                            Box(Modifier.width(cell).graphicsLayer { scaleX = pop.value; scaleY = pop.value; alpha = pop.value.coerceIn(0f, 1f) }, contentAlignment = Alignment.Center) {
+                                AppCell(repo, a, 42.dp * settings.drawerIcons.scale, shape, label = false)
+                            }
+                        }
+                    }
+                }
+            }
+            // In the overview the icons are a picture of the page: a tap there picks the page and closes the overview.
+            if (overview) Box(Modifier.fillMaxSize().clickable(onClickLabel = "Go to page $page", onClick = onPick))
+        }
+    }
+}
+
+/** Above each page in the overview: make it the page Home opens, or remove it. */
+@Composable
+private fun PageBar(home: Boolean, canRemove: Boolean, onHome: () -> Unit, onRemove: () -> Unit, modifier: Modifier) {
+    val th = LocalLauncherTheme.current
+    Row(modifier.padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x99101620)).clickable(onClickLabel = if (home) "This is the home page" else "Make this the home page", onClick = onHome)
+            .semantics { contentDescription = if (home) "Home page" else "Make this the home page" }, contentAlignment = Alignment.Center) {
+            Icon(if (home) Icons.Rounded.Home else Icons.Outlined.Home, null, tint = if (home) th.a else Color.White, modifier = Modifier.size(22.dp))
+        }
+        if (canRemove) Box(Modifier.size(40.dp).clip(CircleShape).background(Color(0x99101620)).clickable(onClickLabel = "Remove this page", onClick = onRemove)
+            .semantics { contentDescription = "Remove this page" }, contentAlignment = Alignment.Center) {
+            Icon(Icons.Rounded.DeleteOutline, null, tint = Color.White, modifier = Modifier.size(22.dp))
+        }
+    }
+}
+
+/** The overview's last page: tap to make a new, empty page. */
+@Composable
+private fun AddPageCard(onAdd: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.fillMaxSize().clickable(onClickLabel = "Add a page", onClick = onAdd), contentAlignment = Alignment.Center) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(72.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
+                Icon(Icons.Rounded.Add, null, tint = look.fg, modifier = Modifier.size(36.dp))
+            }
+            Text("Add a page", color = look.fg, fontSize = 16.sp, fontFamily = look.face, modifier = Modifier.padding(top = 12.dp))
+            Text("Put widgets, cards or a search bar on it", color = look.dim, fontSize = 13.sp, fontFamily = look.face, modifier = Modifier.padding(top = 4.dp))
+        }
+    }
+}
+
+/** Where the dock was, while the overview is open: add to this page, the wallpaper, the home styles, the settings, and Done. */
+@Composable
+private fun OverviewActions(modifier: Modifier, onAdd: () -> Unit, onWallpaper: () -> Unit, onStyles: () -> Unit, onSettings: () -> Unit, onDone: () -> Unit) {
+    Row(modifier.clip(RoundedCornerShape(26.dp)).background(Color(0xE6101620)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+        OverviewAction(Icons.Rounded.Widgets, "Add widgets", onAdd)
+        OverviewAction(Icons.Rounded.Image, "Wallpaper", onWallpaper)
+        OverviewAction(Icons.Rounded.Dashboard, "Home styles", onStyles)
+        OverviewAction(Icons.Rounded.Tune, "Settings", onSettings)
+        OverviewAction(Icons.Rounded.Check, "Done", onDone)
+    }
+}
+
+@Composable
+private fun OverviewAction(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, onClick: () -> Unit) {
+    Column(Modifier.clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+        Text(label, color = Color.White, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 4.dp))
     }
 }
 
@@ -205,8 +387,11 @@ internal fun AppDrawer(repo: LauncherRepo, apps: List<HomeApp>, settings: Launch
     val p = drawer.pull
     if (p <= 0.001f) return
     BackHandler { drawer.hide() }
-    var q by remember { mutableStateOf("") }
-    LaunchedEffect(drawer.open) { if (!drawer.open) q = "" }
+    val q = drawer.query
+    LaunchedEffect(drawer.open) { if (!drawer.open) drawer.query = "" }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    LaunchedEffect(drawer.focusAsk) { if (drawer.focusAsk > 0) { delay(120); runCatching { focus.requestFocus(); keyboard?.show() } } }
     val recentIds by repo.recent.collectAsState()
     val recent = remember(recentIds, apps) { recentIds.mapNotNull { id -> apps.firstOrNull { it.pkg == id } }.take(4) }
     val sections = remember(apps, q) { DesktopMath.sections(if (q.isBlank()) apps else LauncherMath.search(apps, q)) }
@@ -229,7 +414,7 @@ internal fun AppDrawer(repo: LauncherRepo, apps: List<HomeApp>, settings: Launch
                     Icon(Icons.Rounded.Search, null, tint = look.dim)
                     Box(Modifier.weight(1f).padding(start = 12.dp)) {
                         if (q.isEmpty()) Text("Search", color = look.dim, fontSize = 17.sp, fontFamily = look.face)
-                        BasicTextField(q, { q = it }, singleLine = true, textStyle = TextStyle(color = look.fg, fontSize = 17.sp, fontFamily = look.face), cursorBrush = SolidColor(th.a), modifier = Modifier.fillMaxWidth())
+                        BasicTextField(q, { drawer.query = it }, singleLine = true, textStyle = TextStyle(color = look.fg, fontSize = 17.sp, fontFamily = look.face), cursorBrush = SolidColor(th.a), modifier = Modifier.fillMaxWidth().focusRequester(focus))
                     }
                 }
                 Row(Modifier.weight(1f)) {
