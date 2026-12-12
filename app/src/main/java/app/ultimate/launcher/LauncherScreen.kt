@@ -279,7 +279,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             var pulling = false
             fun end() { if (pulling) drawer.release(); total = 0f; pulling = false }
             detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
-                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
+                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && !deskOverview.open && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
                 if (pulling) drawer.dragBy(dy)
                 else if (!dragging && stickyNow == null) {
                     total += dy
