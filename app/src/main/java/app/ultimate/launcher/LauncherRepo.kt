@@ -10,6 +10,8 @@ import app.ultimate.UltimateApp
 import app.ultimate.health.ActivityGlance
 import app.ultimate.health.ActivityRepo
 import app.ultimate.health.HeartGlance
+import app.ultimate.health.MoodLogMigration
+import app.ultimate.health.YouJournalMath
 import app.ultimate.mesh.CamNodes
 import android.content.Context
 import android.content.Intent
@@ -94,7 +96,18 @@ class LauncherRepo(context: Context) {
         val heart = if (HomeCard.Heart in on) runCatching { HeartGlance.read(app) }.getOrNull() else null
         val cams = if (HomeCard.Cameras in on) runCatching { CamNodes.list() }.getOrDefault(emptyList()) else emptyList()
         val battery = if (HomeCard.Battery in on) withContext(Dispatchers.IO) { runCatching { batteryGlance() }.getOrNull() } else null
-        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis(), battery)
+        val you = if (HomeCard.You in on) withContext(Dispatchers.IO) { runCatching { youGlance() }.getOrNull() } else null
+        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis(), battery, you)
+    }
+
+    private fun youGlance(): YouGlance {
+        val uApp = app as? UltimateApp ?: return YouGlance(0, null)
+        MoodLogMigration.migrateIfNeeded(app, uApp.youJournal)
+        val today = java.time.LocalDate.now().toEpochDay()
+        val entries = uApp.youJournal.read().entries
+        val todayEntries = YouJournalMath.forDayNewestFirst(entries, today)
+        val latestMood = YouJournalMath.latestMoodForDay(entries, today)
+        return YouGlance(todayEntries.size, latestMood)
     }
 
     /** Reads the battery card from the shared battery log (taking a throttled reading first; no wakeups of its own). */

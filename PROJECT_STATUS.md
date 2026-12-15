@@ -5,9 +5,26 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.62.0** (versionCode **190**, in progress): **Declutter v1** — one merged cleanup screen combining unused apps and apps an Ultimate tool already replaces (Dec 14, 2026). Previous release on `main`: **2.61.0** (versionCode **189**, Dec 11, 2026), Desktop pages.
+**2.63.0** (versionCode **191**, in progress): **Ultimate You v1 (Phase 1B)** — fast encrypted health journal check-in on You › Today, one-tap Chakra day reflection view, verified MoodLog migration, passive Health Connect overlays, `FLAG_SECURE`, You launcher card, and Check-in Quick Settings tile (Dec 14, 2026). Previous shipped release on `main`: **2.62.0** (versionCode **190**, PR #110, Dec 14, 2026), Declutter v1.
 
-## 2.62.0 — Declutter v1 (Phase 1A)
+## 2.63.0 — Ultimate You v1 (Phase 1B)
+
+Builders: **Gemini 4 Neon** (draft implementation, encrypted store & verified migration, Chakra Canvas day view, unit/manifest tests, opt-in Roborazzi shots); **Codex** (review, data-safety fixes and added tests); **Claude Opus 5.5 Medium** (review and targeted fixes: mood Rules signal kept on failed saves, delete confirmation, TalkBack selection states, safer Keystore key handling). **Not yet verified on a real Galaxy Z Fold6.**
+
+| Item | State | Where |
+| --- | --- | --- |
+| You › Today overhaul: 1-tap **Just mood** + 4-dial **Full check-in** (Mental, Emotional + feeling, Physical + soreness, Spiritual + practice, optional short note), several entries/day list with delete, wipe-all with confirmation | Drafted, unit-tested (Gradle); device check pending | `health/YouToday.kt`, `health/YouJournalModel.kt`, `timeline/YouTool.kt` |
+| Dedicated encrypted journal store (`you_journal.enc.json`) with per-entry AES-256-GCM under non-exportable Android Keystore key, AAD binding, atomic write (`.tmp` + fsync + rename), non-crashing corruption preservation | Drafted, unit-tested (Gradle); device check pending | `health/YouJournalStore.kt`, `UltimateApp.kt` |
+| Idempotent, verified `MoodLog` + `BodyPulse` migration into encrypted journal (deletes legacy `mood_log` prefs only after read-back comparison; preserves `Signal("body", "mood_*")` for Rules) | Drafted, unit-tested (Gradle); device check pending | `health/MoodLogMigration.kt`, `health/MindCheck.kt`, `health/YouToday.kt` |
+| One-tap **Chakra day view** (Today stays default): Compose Canvas hand-inked meditative figure, seven lights Crown→Root with distinct geometric glyphs & traditional colors, slow breathing pulse respecting reduced motion, documented dial→chakra mapping + direct 1–5 center ratings, strictly separate from clinical Health Connect data | Drafted, unit-tested (Gradle); device check pending | `health/ChakraEngine.kt`, `health/ChakraView.kt` |
+| Gentle optional support card (3+ low days in 5-day window with recent low, 3d snooze / 7d dismiss cooldown, 988 `ACTION_DIAL` + `findahelpline.com` `ACTION_VIEW` intents, zero INTERNET needed) | Drafted, unit-tested (Gradle); device check pending | `health/SupportCardEngine.kt`, `health/YouToday.kt` |
+| Passive Health Connect overlays (sleep, steps, resting HR, HRV, exercise; existing grants only, no new prompt, honest "Unavailable") & `notificationsNormal` baseline from `NotificationLog` | Drafted, unit-tested (Gradle); device check pending | `health/YouToday.kt`, `health/HealthFill.kt`, `inbox/NotificationLog.kt` |
+| `FLAG_SECURE` while You is open (restoring exact prior flag state on exit); excluded from `AboutMe` ("For your AI") and backups | Drafted, unit-tested (Gradle); device check pending | `timeline/YouTool.kt`, `health/YouToday.kt`, `test/.../FlavorIsolationTest.kt` |
+| Launcher Today `You` card (`HomeCard.You`) & Quick Settings `Check in` tile (`BIND_QUICK_SETTINGS_TILE`, no new permissions) | Drafted, unit-tested (Gradle); device check pending | `launcher/HomeCards.kt`, `launcher/LauncherRepo.kt`, `health/YouCheckInTileService.kt`, `ultimate/AndroidManifest.xml`, `ultimateplus/AndroidManifest.xml` |
+| Unit tests & opt-in Roborazzi shots (`-Pscreenshots`): Today dials, Chakra day view, logging flows, Fold cover screen (`344×882 dp`) | Done, rendered | `test/.../health/YouJournalTest.kt`, `test/.../shots/YouTodayShotsTest.kt`, `test/.../FlavorIsolationTest.kt` |
+| Real Fold6 hardware check | Not done | — |
+
+## 2.62.0 — Declutter v1 (Phase 1A, shipped — PR #110)
 
 Builders: **Gemini 4 Neon** (draft implementation, first unit tests, opt-in Roborazzi shots); **Codex** (review, bug fixes and added tests); **Claude Opus 5.5 Medium** (review and targeted fixes: deck card scroll cue and collapsible "What it doesn't do" list, neutral "Still installed" wording, unbroken summary/done headlines, session kept across leaving the screen, Summary unchecks remembered). **Not yet verified on a real Galaxy Z Fold6.**
 

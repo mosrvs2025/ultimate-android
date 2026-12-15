@@ -55,6 +55,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val pluckReplacements: ReplacementStore by lazy { ReplacementStore(this) }
     val pluckManager: ExtractManager by lazy { ExtractManager(this, pluckHistory, work) }
     val declutterKept: app.ultimate.declutter.KeptAppsStore by lazy { app.ultimate.declutter.KeptAppsStore(this) }
+    val youJournal: app.ultimate.health.YouJournalStore by lazy { app.ultimate.health.YouJournalStore(this) }
+    val youSupportPrefs: app.ultimate.health.SupportCardPrefs by lazy { app.ultimate.health.SupportCardPrefs(this) }
 
     // Video to audio
     val audioStore: AudioStore by lazy { AudioStore(this) }

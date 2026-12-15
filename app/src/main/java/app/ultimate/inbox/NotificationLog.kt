@@ -118,6 +118,12 @@ class NotificationLog(private val context: Context) : SQLiteOpenHelper(context, 
         return readableDatabase.rawQuery("SELECT COUNT(*) FROM n WHERE at >= ?", arrayOf(start.toString())).use { it.moveToFirst(); it.getInt(0) }
     }
 
+    /** Notification timestamps in `[fromMs, beforeMs)`, used to compute an honest daily notification baseline. */
+    fun recentTimestamps(fromMs: Long, beforeMs: Long): List<Long> =
+        readableDatabase.rawQuery("SELECT at FROM n WHERE at >= ? AND at < ?", arrayOf(fromMs.toString(), beforeMs.toString())).use { c ->
+            buildList { while (c.moveToNext()) add(c.getLong(0)) }
+        }
+
     fun add(pkg: String, app: String, at: Long, title: String, text: String, convo: String?, key: String, category: String? = null, who: String? = null, progress: Boolean = false) {
         val fp = LogRules.fingerprint(pkg, title, text)
         val db = writableDatabase

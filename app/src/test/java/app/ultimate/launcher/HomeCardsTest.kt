@@ -76,9 +76,21 @@ class HomeCardsTest {
 
     @Test fun eachCardOpensItsOwnPage() {
         assertEquals("timeline" to "activity", HomeCards.target(HomeCard.Activity))
+        assertEquals("timeline" to "checkin", HomeCards.target(HomeCard.You))
         assertEquals("health" to null, HomeCards.target(HomeCard.Heart))
         assertEquals("mesh" to null, HomeCards.target(HomeCard.Cameras))
         assertTrue(HomeCard.entries.all { it.label.isNotBlank() && it.sub.isNotBlank() })
+    }
+
+    @Test fun youCardShowsOnlyMoodOrNeutralCheckedInNeverDialsChakrasOrNotes() {
+        assertEquals("How do you feel?", HomeCards.youHeadline(latestMoodIndex = null, todayCount = 0))
+        assertEquals("😞 Low today", HomeCards.youHeadline(latestMoodIndex = 0, todayCount = 1))
+        assertEquals("🙂 Good today", HomeCards.youHeadline(latestMoodIndex = 2, todayCount = 2))
+        // Non-mood check-in (e.g. direct chakra rating or dial-only entry) stays neutral on the non-FLAG_SECURE home screen.
+        assertEquals("Checked in today", HomeCards.youHeadline(latestMoodIndex = null, todayCount = 1))
+        assertEquals("Checked in today", HomeCards.youHeadline(latestMoodIndex = null, todayCount = 4))
+        val glance = YouGlance(todayCount = 2, latestMoodIndex = null)
+        assertEquals("Checked in today", HomeCards.youHeadline(glance.latestMoodIndex, glance.todayCount))
     }
 
     @Test fun theChoiceOfCardsIsStoredAndNobodyHasAnyUntilTheySwitchThemOn() {

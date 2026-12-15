@@ -1,6 +1,7 @@
 package app.ultimate.timeline
 
 import app.ultimate.health.ActivityScreen
+import app.ultimate.health.SecureWindowEffect
 import app.ultimate.health.YouToday
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
@@ -80,12 +81,15 @@ class YouTool(private val app: UltimateApp) : Tool {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, source: String? = null, lateNight: Boolean = false) {
+    // Protect private journal entries from Recents screenshots while You is open; restores prior state on exit.
+    SecureWindowEffect()
     // Today first: body, mind and phone life together.
     val tabs = if (BuildConfig.HAS_FOOTPRINT) listOf("Today", "Activity", "Days", "Patterns", "Privacy") else listOf("Today", "Activity", "Days")
-    // The Home activity card lands on Activity, a search lands on Days, and otherwise it opens on Today.
-    var tab by remember {
+    // The Home activity card lands on Activity, check-in shortcuts land on Today, a search lands on Days, and otherwise Today.
+    var tab by remember(source, query, lateNight) {
         mutableIntStateOf(when {
             source == "activity" -> tabs.indexOf("Activity")
+            source == "checkin" || source == "today" -> 0
             query.isNullOrBlank() && source == null && !lateNight -> 0
             else -> tabs.indexOf("Days")
         })
@@ -100,7 +104,7 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
         Column(Modifier.padding(pad)) {
             if (tabs.size > 1) GooeyTabs(tabs, tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             when (tabs[tab]) {
-                "Today" -> YouToday(app)
+                "Today" -> YouToday(app, initialFocusFullCheckIn = source == "checkin")
                 "Activity" -> ActivityScreen(onOpenHealth = { app.tools.firstOrNull { it.id == "health" }?.let { h -> app.shell.open(h) } })
                 "Days" -> TimelineScreen(app, query.orEmpty(), onExit, embedded = true, initialSource = source?.let { s -> Source.entries.firstOrNull { it.name == s } }, initialLate = lateNight)
                 "Patterns" -> FootprintScreen(app, onExit, part = FootprintPart.Patterns)
