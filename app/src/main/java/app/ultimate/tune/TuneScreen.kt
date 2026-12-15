@@ -80,6 +80,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.core.HudMotion
+import app.ultimate.core.LocalShellNav
 import app.ultimate.core.PulseTempo
 import app.ultimate.core.ShellActions
 import app.ultimate.core.ToolBackButton
@@ -126,6 +127,8 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
     }
 
     // Pulse is the default HUD surface for Tune when no outer look overrides LocalLook.
+    val nav = LocalShellNav.current
+    val declutterTool = nav?.tools?.firstOrNull { it.id == "declutter" }
     val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
     CompositionLocalProvider(LocalLook provides look) {
         TuneHudContent(
@@ -143,6 +146,7 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
             onMarkReviewed = { manager.markReviewed(it) },
             onDismissFix = { manager.dismissFix(it) },
             onRestoreFixes = { manager.restoreDismissedFixes() },
+            onOpenDeclutter = declutterTool?.let { t -> { nav.send(t, emptyList()) } },
         )
     }
 }
@@ -169,6 +173,7 @@ internal fun TuneHudContent(
     onMarkReviewed: (String) -> Unit = {},
     onDismissFix: (String) -> Unit = {},
     onRestoreFixes: () -> Unit = {},
+    onOpenDeclutter: (() -> Unit)? = null,
 ) {
     val look = LocalLook.current
     val motion = motionOn()
@@ -321,6 +326,18 @@ internal fun TuneHudContent(
                                     HudSecondaryButton("Show $hiddenFixes dismissed") { lightTick(); onRestoreFixes() }
                                 }
                             }
+                            if (onOpenDeclutter != null) {
+                                item("fix-now-declutter") {
+                                    HudCard(borderColor = look.pulse.copy(alpha = 0.35f)) {
+                                        Text("DECLUTTER APPS", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("Review unused apps and ones Ultimate already does", color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                                        Text("One-tap review deck with APK backup and Android's uninstall confirmation.", color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+                                        Spacer(Modifier.height(8.dp))
+                                        HudActionButton("Open Declutter", Icons.Rounded.CleaningServices) { lightTick(); onOpenDeclutter() }
+                                    }
+                                }
+                            }
                             item("before-after") {
                                 BeforeAfterCard(
                                     baseline = state.baseline,
@@ -442,6 +459,17 @@ internal fun TuneHudContent(
                                     onClearOwnCache = { lightTick(); onClearUltimateCache() },
                                     onOpenStorageManager = { lightTick(); onOpenTarget(TuneTarget.StorageManager) },
                                 )
+                            }
+                            if (onOpenDeclutter != null) {
+                                item("storage-declutter") {
+                                    HudCard(borderColor = look.pulse.copy(alpha = 0.35f)) {
+                                        Text("DECLUTTER APPS", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("Free space from unused or replaced apps", color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                                        Spacer(Modifier.height(8.dp))
+                                        HudActionButton("Open Declutter", Icons.Rounded.CleaningServices) { lightTick(); onOpenDeclutter() }
+                                    }
+                                }
                             }
                             item("cache-header") {
                                 SectionHeader(

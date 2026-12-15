@@ -75,7 +75,8 @@ fun UltimateRoot(app: UltimateApp) {
 
     incoming?.let { pending -> HandSheet(app, pending) }
     val showAbout by shell.about.collectAsStateWithLifecycle()
-    if (showAbout) AboutScreen(app, onClose = shell::hideAbout)
+    val settingsStart by shell.settingsStart.collectAsStateWithLifecycle()
+    if (showAbout) AppSettings(app, settingsStart, onClose = shell::hideAbout)
     WhatsNewOnUpdate(app)
 
 }

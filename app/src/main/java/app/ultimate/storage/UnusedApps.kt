@@ -38,7 +38,7 @@ object UnusedApps {
                 covered -> "${a.coveredBy} in Ultimate does this" + if (days >= 7) " · not opened in ${if (atLeast) "at least " else ""}$days days" else ""
                 else -> "Not opened in ${if (atLeast) "at least " else ""}$days days"
             }
-            Droppable(a, days, atLeast, reason, careful(a.label, a.pkg))
+            Droppable(a, days, atLeast, reason, careful(a.label, a.pkg) || app.ultimate.pluck.model.Replacements.isNotesApp(a.label, a.pkg))
         }.sortedWith(compareByDescending<Droppable> { it.app.coveredBy != null }.thenByDescending { it.atLeast || it.idleDays >= WINDOW_DAYS }.thenByDescending { it.app.sizeBytes }.thenByDescending { it.idleDays })
     }
 

@@ -174,9 +174,46 @@ class ReplacementsTest {
 
     @Test fun everyKnownEntryPointsAtARealToolAndNeverAtOurOwnPackage() {
         app.ultimate.pluck.model.Replacements.known.forEach {
-            assertTrue(it.toolId in setOf("squeeze", "audio", "pluck", "studio", "sound-meter"))
+            assertTrue(it.toolId in setOf("squeeze", "audio", "pluck", "studio", "sound-meter", "edge-gestures", "launcher"))
             assertTrue(it.originalPackage !in app.ultimate.pluck.model.Replacements.ours)
         }
+    }
+
+    @Test fun protectedAppsOverrideKnownGuessesAndAcceptedMarksInPluck() {
+        val r = app.ultimate.pluck.model.Replacements
+        val known = original.copy(label = "Private Notes")
+        val guessed = app("com.example.quick", "QuickMemo Voice Recorder")
+        val marked = listOf(app("com.google.android.keep", "Local"), app("com.bank.mobile", "Wallet"))
+        val custom = marked.associate { it.packageName to r.known.first().copy(originalPackage = it.packageName) }
+        val tools = r.availability(setOf("pluck", "recorder", "squeeze"), emptySet())
+        assertTrue(r.find(marked + known + guessed, tools, custom, custom.keys).isEmpty())
+        assertTrue(r.guess(guessed) == null)
+        assertTrue(!r.isNotesApp("Memory Game", "com.game"))
+    }
+
+    @Test fun oneHandOperationFlashlightAndLaunchersAreRecognisedWhileNotesAndOurVariantsAreExcluded() {
+        val r = app.ultimate.pluck.model.Replacements
+        assertTrue("app.ultimate.orbitpreview" in r.ours)
+        assertTrue("app.ultimate.companion" in r.ours)
+
+        val av = r.availability(setOf("edge-gestures", "launcher", "recorder"), emptySet())
+        val oho = app("com.samsung.android.sidegesturepad", "One Hand Operation +")
+        val homeUp = app("com.samsung.android.app.homestar", "Home Up")
+        val torch = app("com.example.torch", "Super Bright Flashlight")
+        val pyTorch = app("org.pytorch.mobile", "PyTorch")
+        val nova = app("com.teslacoilsw.launcher", "Nova Launcher")
+        val samsungNotes = app("com.samsung.android.app.notes", "Samsung Notes")
+        val keep = app("com.google.android.keep", "Google Keep")
+        val memo = app("com.example.memo", "Simple Memo")
+        val orbit = app("app.ultimate.orbitpreview", "Ultimate Orbit Preview")
+        val companion = app("app.ultimate.companion", "Ultimate Companion")
+
+        val found = r.find(listOf(oho, homeUp, torch, pyTorch, nova, samsungNotes, keep, memo, orbit, companion), av, emptyMap(), emptySet())
+        assertEquals(listOf("com.samsung.android.sidegesturepad", "com.example.torch", "com.teslacoilsw.launcher"), found.map { it.app.packageName })
+        assertTrue(found.none { it.safe })
+        assertTrue(r.isNotesApp("Samsung Notes", "com.samsung.android.app.notes"))
+        assertTrue(r.isNotesApp("Google Keep", "com.google.android.keep"))
+        assertTrue(r.isNotesApp("My Memo Pad", "com.example.pad"))
     }
 }
 

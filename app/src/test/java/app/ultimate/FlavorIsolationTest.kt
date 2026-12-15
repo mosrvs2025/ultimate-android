@@ -1,5 +1,6 @@
 package app.ultimate
 
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
@@ -38,5 +39,9 @@ class FlavorIsolationTest {
 
     @Test fun everyEditionOtherThanUltimatePlusLacksTheMeshCameraService() {
         assertEquals(BuildConfig.FLAVOR == "ultimateplus", meshPresent)
+    }
+
+    @Test fun cloudBackupStaysDisabledInEveryEdition() {
+        assertEquals(0, ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
     }
 }

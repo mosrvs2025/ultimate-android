@@ -45,6 +45,7 @@ class ScreensSmokeTest {
     @Test fun hostsScreenDraws() = show("hosts", "SSH hosts")
     @Test fun storageScreenDraws() = show("storage", "Storage")
     @Test fun cleanupScreenDraws() = show("cleanup", "Clean up")
+    @Test fun declutterScreenDraws() = show("declutter", "Declutter")
     @Test fun everyEditionStartsAndHasItsTools() {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
         check(app.tools.isNotEmpty()) { "no tools" }

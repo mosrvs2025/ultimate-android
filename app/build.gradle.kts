@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 189
-        versionName = "2.61.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 190
+        versionName = "2.62.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -403,8 +403,11 @@ tasks.withType<Test>().configureEach {
     maxHeapSize = "2g"
     systemProperty("robolectric.offline", "true")
     systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
-    // `-Pscreenshots` renders the README screenshots into docs/screenshots; otherwise those tests skip themselves.
-    if (project.hasProperty("screenshots")) systemProperty("screenshots.dir", rootProject.layout.projectDirectory.dir("docs/screenshots").asFile.path)
+    // `-Pscreenshots` renders screenshots into docs/screenshots (or `-PscreenshotsDir=...` / `-Dscreenshots.dir=...`); otherwise those tests skip themselves.
+    if (project.hasProperty("screenshots")) {
+        val custom = providers.gradleProperty("screenshotsDir").orNull ?: System.getProperty("screenshots.dir")
+        systemProperty("screenshots.dir", custom ?: rootProject.layout.projectDirectory.dir("docs/screenshots").asFile.path)
+    }
 }
 
 // Ultimate+ carries the watch app, so "Install on my watch" needs nothing downloaded. Release builds only: debug builds and
