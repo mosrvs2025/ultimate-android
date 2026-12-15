@@ -11,7 +11,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
-import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -20,7 +19,6 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
@@ -85,8 +83,8 @@ class SettingsUnifiedTest {
      * long list over the live home screen never settles in the simulator, so each page is brought up by search instead), and then the
      * box is emptied again.
      */
-    private fun hubPages(): List<String> {
-        val pages = SettingsPage.available(hasLauncher(), BuildConfig.HAS_FILES).map { p ->
+    private fun hubPages(launcher: Boolean = hasLauncher()): List<String> {
+        val pages = SettingsPage.available(launcher, BuildConfig.HAS_FILES).map { p ->
             searchBox().performTextClearance(); searchBox().performTextInput(p.title); frames(5)
             compose.onNode(inSettings(p.title)).assertExists()
             p.title
@@ -215,11 +213,8 @@ class SettingsUnifiedTest {
             s.onActivity { pressBack(it) }
             title().assertTextEquals("Settings")
 
-            val list = compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag(SettingsTags.ROOT)))
-            SettingsPage.available(launcher = false, updates = BuildConfig.HAS_FILES).forEach { p ->
-                list.performScrollToNode(hasText(p.title)); frames(3)
-                compose.onNode(inSettings(p.title)).assertExists()
-            }
+            // Use search to surface each page (performScrollToNode spins with autoAdvance = false once rows extend past the viewport).
+            hubPages(launcher = false)
             SettingsPage.entries.filter { it.launcherOnly }.forEach { p -> compose.onNode(inSettings(p.title)).assertDoesNotExist() }
             compose.onNode(inSettings("Your look")).assertDoesNotExist()
             // Nor does typing find them.

@@ -7,7 +7,7 @@ import org.junit.Test
 
 /** The page model of the one Settings screen: the app's pages are found by typing, and an edition without the launcher has no launcher pages. */
 class SettingsPagesTest {
-    private val appPages = listOf(SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Crashes, SettingsPage.Licences)
+    private val appPages = listOf(SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences)
 
     @Test fun theSearchBoxFindsTheAppsPagesByKeyword() {
         assertEquals(listOf(SettingsPage.About), SettingsPage.matching("version"))
@@ -22,6 +22,8 @@ class SettingsPagesTest {
         assertTrue(SettingsPage.Updates in SettingsPage.matching("install"))
         assertTrue(SettingsPage.App in SettingsPage.matching("bottom bar"))
         assertTrue(SettingsPage.App in SettingsPage.matching("local ai"))
+        assertEquals(listOf(SettingsPage.Export), SettingsPage.matching("export"))
+        assertEquals(listOf(SettingsPage.Export), SettingsPage.matching("json"))
     }
 
     @Test fun theLauncherPagesComeFirstAndTheAppsPagesAreInEveryEdition() {

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,14 +29,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.core.rememberLightTick
@@ -130,25 +126,29 @@ internal fun CheckInCard(
                 }
             }
         } else {
-            // Four 1-5 quick dials
-            DialRow(
+            // Four 1-5 interactive glowing orbs (drag vertically or tap/slide step beads)
+            GlowingOrbControl(
                 title = "Mental",
                 scaleHint = "Foggy / stressed ↔ Clear",
                 value = state.draftMental,
                 valueWord = CheckInPresets.mentalWord(state.draftMental),
                 accent = Color(if (look.light) 0xFF3730A3 else 0xFF818CF8),
                 look = look,
-                onSelect = { tick(); onDraftMental(it) },
+                phaseOffsetRad = 0.0f,
+                compact = compact,
+                onSelect = onDraftMental,
             )
 
-            DialRow(
+            GlowingOrbControl(
                 title = "Emotional",
                 scaleHint = "Mood",
                 value = state.draftEmotional,
                 valueWord = CheckInPresets.emotionalWord(state.draftEmotional),
                 accent = Color(if (look.light) 0xFFC2410C else 0xFFFB923C),
                 look = look,
-                onSelect = { tick(); onDraftEmotional(it) },
+                phaseOffsetRad = 1.4f,
+                compact = compact,
+                onSelect = onDraftEmotional,
             )
             TagChipRow(
                 label = "Feeling (optional)",
@@ -159,14 +159,16 @@ internal fun CheckInCard(
                 onToggle = { tick(); onDraftFeeling(it) },
             )
 
-            DialRow(
+            GlowingOrbControl(
                 title = "Physical",
                 scaleHint = "Energy & body",
                 value = state.draftPhysical,
                 valueWord = CheckInPresets.physicalWord(state.draftPhysical),
                 accent = Color(if (look.light) 0xFFB45309 else 0xFFFBBF24),
                 look = look,
-                onSelect = { tick(); onDraftPhysical(it) },
+                phaseOffsetRad = 2.8f,
+                compact = compact,
+                onSelect = onDraftPhysical,
             )
             TagChipRow(
                 label = "Soreness (optional)",
@@ -177,14 +179,16 @@ internal fun CheckInCard(
                 onToggle = { tick(); onDraftSoreness(it) },
             )
 
-            DialRow(
+            GlowingOrbControl(
                 title = "Spiritual",
                 scaleHint = "Disconnected ↔ Connected",
                 value = state.draftSpiritual,
                 valueWord = CheckInPresets.spiritualWord(state.draftSpiritual),
                 accent = Color(if (look.light) 0xFF6D28D9 else 0xFFA78BFA),
                 look = look,
-                onSelect = { tick(); onDraftSpiritual(it) },
+                phaseOffsetRad = 4.2f,
+                compact = compact,
+                onSelect = onDraftSpiritual,
             )
             TagChipRow(
                 label = "Practice (optional)",
@@ -253,62 +257,6 @@ private fun ModeChip(
             fontFamily = look.face,
             maxLines = 1,
         )
-    }
-}
-
-@Composable
-private fun DialRow(
-    title: String,
-    scaleHint: String,
-    value: Int,
-    valueWord: String,
-    accent: Color,
-    look: LookTokens,
-    onSelect: (Int) -> Unit,
-) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(title, color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
-            Text(" · $scaleHint", color = look.dim, fontSize = 11.sp, fontFamily = look.face, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(valueWord, color = accent, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            for (n in 1..5) {
-                val active = value == n
-                val filled = n <= value
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .height(40.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(
-                            when {
-                                active -> accent.copy(alpha = if (look.light) 0.26f else 0.34f)
-                                filled -> accent.copy(alpha = if (look.light) 0.10f else 0.13f)
-                                else -> look.fg.copy(alpha = 0.04f)
-                            },
-                        )
-                        .border(
-                            BorderStroke(1.dp, if (active) accent else look.grid.copy(alpha = 0.45f)),
-                            RoundedCornerShape(11.dp),
-                        )
-                        .clickable(role = Role.RadioButton, onClickLabel = "$title $n of 5") { onSelect(n) }
-                        .semantics {
-                            contentDescription = "$title $n of 5"
-                            selected = active
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "$n",
-                        color = if (active) accent else if (filled) look.fg else look.dim,
-                        fontSize = 14.sp,
-                        fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
-            }
-        }
     }
 }
 

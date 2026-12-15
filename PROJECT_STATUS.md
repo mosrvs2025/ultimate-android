@@ -5,7 +5,19 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.63.0** (versionCode **191**, in progress): **Ultimate You v1 (Phase 1B)** — fast encrypted health journal check-in on You › Today, one-tap Chakra day reflection view, verified MoodLog migration, passive Health Connect overlays, `FLAG_SECURE`, You launcher card, and Check-in Quick Settings tile (Dec 14, 2026). Previous shipped release on `main`: **2.62.0** (versionCode **190**, PR #110, Dec 14, 2026), Declutter v1.
+**2.64.0** (versionCode **192**, in progress): **Magic You + JSON export** — draggable glowing orb dials with haptic ticks, breathing chakra figure with ripple and drag-to-rate, rising line of light on save, background color mix from today's ratings, weekly constellation view, and versioned JSON export (everything or per section, Copy for AI, share sheet / file picker, one-time plain-text warning) (Dec 15, 2026). Previous shipped release on `main`: **2.63.0** (versionCode **191**, PR #111, Dec 15, 2026), Ultimate You v1.
+
+## 2.64.0 — Magic You + JSON export
+
+Builders: **Gemini 4 Neon** (draft: magic You UI and JSON export); **Codex (GPT 6.3 Astra)** (tests and fixes); **Claude Opus 5.5 Medium** (review and fixes); **Gemini 4 Neon** (cross-review of Claude's changes). **Not yet verified on a real Galaxy Z Fold6.** Local checks: targeted You/export tests 87 tests, 0 failures; `testUltimateplusDebugUnitTest` 1841 tests, 0 failures (145 skipped opt-in shots); `lintUltimateplusRelease` 0 errors.
+
+| Item | State | Where |
+| --- | --- | --- |
+| Glowing orb dials you drag to set, haptic tick per step, reduced-motion fallback, TalkBack semantics | Drafted, reviewed, unit-tested (Gradle) | `health/YouOrbs.kt`, `health/YouCheckInCard.kt` |
+| Breathing chakra figure, ripple on rating, drag a center to rate it | Drafted, reviewed, unit-tested (Gradle) | `health/ChakraView.kt` |
+| Rising line of light on save, background color mix from today's ratings, weekly constellation view | Drafted, reviewed, unit-tested (Gradle) | `health/YouToday.kt`, `health/YouConstellation.kt` |
+| JSON export: versioned "Export everything", per-section exports, "Copy for AI" header, share sheet / SAF, one-time unencrypted warning, secret filtering, private FileProvider exports path | Drafted, reviewed, unit-tested (Gradle) | `health/YouExport.kt`, `health/YouExportScreen.kt`, `res/xml/file_paths.xml` |
+| Opt-in Roborazzi shots (orbs, chakra glow, save animation, constellation, export, warning) | Drafted | `shots/YouMagicShotsTest.kt` |
 
 ## 2.63.0 — Ultimate You v1 (Phase 1B)
 

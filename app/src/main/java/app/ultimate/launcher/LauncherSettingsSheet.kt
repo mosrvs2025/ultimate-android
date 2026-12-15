@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.ui.platform.testTag
 import app.ultimate.home.appSectionItems
 import androidx.compose.material3.DropdownMenu
@@ -136,7 +137,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Gestures -> gestureItems(shown, edit)
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
-                SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Crashes, SettingsPage.Licences ->
+                SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
                     if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB)
             }
             if (current.launcherOnly) item { Text("These settings are kept on this phone.", color = Liquid.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
@@ -166,6 +167,7 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Setup -> Icons.Rounded.VerifiedUser
     SettingsPage.Updates -> Icons.Rounded.SystemUpdate
     SettingsPage.App -> Icons.Rounded.AutoAwesome
+    SettingsPage.Export -> Icons.Rounded.SaveAlt
     SettingsPage.Crashes -> Icons.Rounded.BugReport
     SettingsPage.Licences -> Icons.Rounded.Description
 }
