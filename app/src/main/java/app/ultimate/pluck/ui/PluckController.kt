@@ -1,5 +1,7 @@
 package app.ultimate.pluck.ui
 
+import app.ultimate.BuildConfig
+import app.ultimate.declutter.KeptRules
 import app.ultimate.core.*
 import app.ultimate.UltimateApp
 import app.ultimate.pluck.model.FeatureGap
@@ -83,13 +85,17 @@ class PluckController(private val app: UltimateApp) {
 
     /** Tools usable right now (built in, or in an installed edition), by tool id. */
     private val available: StateFlow<Map<String, String>> = apps.map { all ->
-        Replacements.availability(app.tools.map { it.id }.toSet(), all.map { it.packageName }.toSet())
+        val own = app.tools.map { it.id }.toSet() + if (BuildConfig.HAS_EDGE_GESTURES) setOf("edge-gestures") else emptySet()
+        Replacements.availability(own, all.map { it.packageName }.toSet())
     }.stateIn(scope, SharingStarted.Eagerly, emptyMap())
 
     val marks = app.pluckReplacements.marks
 
     /** Installed apps one of our tools can stand in for, newest decisions applied. */
-    val cleanup: StateFlow<List<Cleanup>> = combine(apps, available, marks) { all, av, m -> Replacements.find(all, av, m.custom, m.accepted) }
+    val cleanup: StateFlow<List<Cleanup>> = combine(apps, available, marks, app.declutterKept.records) { all, av, m, records ->
+        val kept = KeptRules.active(records, System.currentTimeMillis())
+        Replacements.find(all, av, m.custom, m.accepted).filterNot { it.app.packageName in kept }
+    }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     /** Tools a user can pick when marking an app as replaced. */
@@ -211,6 +217,13 @@ class PluckController(private val app: UltimateApp) {
 
     fun openPage(p: Page) {
         page.value = p
+    }
+
+    /** Opens the merged Declutter tool when present in this edition (returns false in standalone Pluck). */
+    fun openDeclutter(pile: String? = null): Boolean {
+        val tool = app.tools.firstOrNull { it.id == "declutter" } ?: return false
+        app.shell.open(tool, ToolLaunch(query = pile?.let { "pile:$it" }))
+        return true
     }
 
     val log get() = app.pluckManager.log

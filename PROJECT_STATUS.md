@@ -5,83 +5,56 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.49.0** (versionCode **175**): Edge gestures, a battery-light replacement for Samsung One Hand Operation+ (Dec 7, 2026). Previous: 2.48.0 (174), Octopus Home step 1.
+**2.62.0** (versionCode **190**, in progress): **Declutter v1** — one merged cleanup screen combining unused apps and apps an Ultimate tool already replaces (Dec 14, 2026). Previous release on `main`: **2.61.0** (versionCode **189**, Dec 11, 2026), Desktop pages.
 
-## 2.49.0 — Edge gestures
+## 2.62.0 — Declutter v1 (Phase 1A)
 
-Full description, default map, every action's limits, battery design and permissions: `docs/EDGE_GESTURES.md`. Builders: Codex GPT-6 Luna (first draft, too thin to keep; wiring kept), Guac (rewrote the feature), Claude Sonnet 5.5 High (review + targeted fixes). **Not yet verified on a real Fold6.**
-
-| Item | State | Where |
-| --- | --- | --- |
-| Accessibility service listening to no events; thin `TYPE_ACCESSIBILITY_OVERLAY` strips; no new permissions | Done | `edge/EdgeGestureService.kt`, `res/xml/edge_gesture_service.xml`, flavor manifests |
-| Classifier: 2 edges × 3 zones × 3 directions × swipe/hold, sensitivity, vertical rejection | Done, unit-tested | `edge/EdgeClassifier.kt`, `test/.../edge/EdgeClassifierTest.kt` |
-| Goo membrane + arrow + hold circle (plain Canvas, drawn only while a finger is down) | Done, unit-tested geometry | `edge/GooGeometry.kt`, `edge/GooView.kt` |
-| 24 actions incl. flashlight without camera permission, paste, scroll to top, Quick note, Reach down | Done | `edge/EdgeAction.kt`, `edge/EdgeActions.kt` |
-| Floating app drawer (4×4), Quick tools panel, Quick note card | Done | `edge/EdgePanels.kt` |
-| Settings › Edge gestures: status + permission explainer, live preview, test pad, slot grid + action picker, feel, colours, battery self-check | Done | `edge/EdgeSettingsPage.kt` |
-| Roborazzi shots (settings, goo mid-swipe, hold circle, Quick tools, app drawer) | Done (opt-in, `-Pscreenshots`) | `shots/EdgeGestureShotsTest.kt` |
-| Hardware check on the Fold6 and a day-long battery comparison with OHO+ | Not done | see docs |
-
-## 2.48.0 — Octopus Home, step 1: reliable cameras
-
-Full description, security audit, known limits and the two-phone hardware procedure: `docs/OCTOPUS_HOME.md`. **Nothing here is verified on a real phone.**
+Builders: **Gemini 4 Neon** (draft implementation, first unit tests, opt-in Roborazzi shots); **Codex** (review, bug fixes and added tests); **Claude Opus 5.5 Medium** (review and targeted fixes: deck card scroll cue and collapsible "What it doesn't do" list, neutral "Still installed" wording, unbroken summary/done headlines, session kept across leaving the screen, Summary unchecks remembered). **Not yet verified on a real Galaxy Z Fold6.**
 
 | Item | State | Where |
 | --- | --- | --- |
-| Camera foreground service (camera type; microphone type only while sound is on), visible notification naming viewers, Stop | Done | `mesh/CameraNodeService.kt` |
-| Explicit local Arm/Stop; off on first launch; no remote, boot or restart arming; "Camera was stopped — tap to re-arm" | Done | `mesh/CameraModeCard.kt`, `mesh/home/CameraController.kt` |
-| Persistent camera config; screen-off operation (partial wake lock + Wi-Fi lock while armed) | Done | `mesh/home/CameraConfig.kt`, `mesh/CameraAndroid.kt` |
-| State machine + bounded backoff (Live/Reconnecting/Offline/Stopped/Error) | Done | `mesh/home/CameraStateMachine.kt` |
-| Health + thermal throttling, sent to viewers | Done | `mesh/home/CameraHealth.kt`, `main/.../MeshCaps.kt` |
-| Security audit; per-viewer keys, approval and revocation; wire fixes | Done; short-code offline guessing and a PAKE remain open | `mesh/home/ViewerGrants.kt`, `MeshWire.kt`, `MeshNode.kt` |
-| Local Only policy (default) | Done; private-network option is a reserved enum value | `mesh/home/NetworkPolicy.kt` |
-| Simulated camera/transport for CI; hub/detector/recorder interfaces | Done (interfaces only for the three seams) | `app/src/test/.../mesh/home/SimKit.kt`, `mesh/home/CameraSeams.kt` |
-| Flavor isolation (Ultimate has no INTERNET, no socket Mesh) | Done as a unit test of the merged manifest, next to the release workflow's aapt2 check | `FlavorIsolationTest.kt` |
-| Step 2 (remote over Tailscale/WireGuard), step 3 (multi-camera grid and registry) | Not started | see `docs/OCTOPUS_HOME.md` |
+| Merged Declutter tool & screen, wired from Home (Phone), Storage › Apps to drop, Pluck › Cleanup (standalone Pluck keeps `CleanupScreen`), Tune, and Home search commands | Done, unit-tested; device check pending | `declutter/DeclutterTool.kt`, `declutter/DeclutterScreen.kt`, `storage/StorageTool.kt`, `pluck/ui/MainScreens.kt`, `tune/TuneScreen.kt`, `home/HomeScreen.kt`, `home/Commands.kt` |
+| Piles: **Not used** (30+ days idle or never opened, reusing `UnusedApps` + honest "at least N days" wording; empty without Usage access) and **Ultimate already does this** (`Replacements.known` + guess + custom marks, honest missing list, "Try it first", "Back up APK first") | Done, unit-tested; device check pending | `declutter/DeclutterModel.kt`, `declutter/DeclutterEngine.kt`, `declutter/DeclutterLoader.kt` |
+| Review deck (index cards on a drafting desk, left-edge filing slot, filling freed-space vessel, swipe right = Keep 90d / left = Remove / up = Later, visible buttons + TalkBack + Undo, reduced motion & cover-screen layout) | Done, unit-tested; device check pending | `declutter/DeclutterScreen.kt`, `declutter/DeclutterVisuals.kt`, `declutter/KeptAppsStore.kt` |
+| Summary ("Remove N apps · free about X", editable list, Pluck "Back up APKs first" toggle), sequential `ACTION_DELETE` verified by `PackageManager.getPackageInfo` (ignoring `EXTRA_RETURN_RESULT` / `resultCode`), Done screen with Reinstall links and Kept list | Done, unit-tested; device check pending | `declutter/DeclutterScreen.kt`, `declutter/DeclutterEngine.kt`, `declutter/DeclutterLoader.kt` |
+| Extended `Replacements`: One Hand Operation+ (`com.samsung.android.sidegesturepad`) → Edge gestures, flashlight apps → Edge gestures, third-party launchers → Home screen (layout note), `orbitpreview`/`companion` in `ours`, strict notes/memo exclusion | Done, unit-tested; device check pending | `pluck/model/Replacements.kt`, `home/Shell.kt`, `home/UltimateRoot.kt` |
+| Honest sizes (cache subtracted from `dataBytes`, never double-counted; APK-only fallback labeled without Usage access); no new permissions; offline Ultimate stays without `INTERNET`; backup stays disabled | Done, unit-tested; device check pending | `declutter/DeclutterEngine.kt`, `test/.../FlavorIsolationTest.kt` |
+| Unit tests (pile classification, precious rules, notes exclusion, 90-day kept expiry, uninstall verifier, freed-space math, deck undo, extended replacements) | Done, passing (Gradle) | `test/.../declutter/DeclutterTest.kt`, `test/.../pluck/TrackerScannerTest.kt`, `test/.../ScreensSmokeTest.kt` |
+| Opt-in Roborazzi shots (`-Pscreenshots`): phone overview, deck, summary, done, no-usage-access, and Fold cover-screen deck (`344×882 dp`) | Done, rendered | `test/.../shots/DeclutterShotsTest.kt` |
+| Gradle unit tests (ultimateplus + ultimate) | Done | — |
+| Real Fold6 hardware check | Not done | — |
 
-## 2.47.0 — Battery Intelligence v1
+## 2.50.0 – 2.61.0 — Recent releases (Dec 9–11, 2026)
 
-| Item | State | Where |
-| --- | --- | --- |
-| ChargeReceiver audit (Android 8+ manifest broadcast limits) | Done: manifest receiver removed (it was never called), runtime registration while the process lives, missed charges filled in from readings and marked approximate | `timeline/ChargeLog.kt`, `docs/BATTERY.md` §1 |
-| Shared battery sample repository (7 days, cap 3000) | Done; used by Tune, Timeline and the Home card | `battery/BatteryLog.kt`, `battery/BatteryRepository.kt` |
-| Opportunistic sampling (launcher resume, charger, Rules if running), 1 per 5 min | Done; no new service, wakelock, alarm, worker or permission | `battery/BatterySampler.kt`, `launcher/HomeActivity.kt`, `rules/RulesService.kt` |
-| 24 h drain timeline with charging bands and gaps | Done (plus 7-day view) | `battery/BatteryTimeline.kt`, `tune/TuneBatteryCards.kt` |
-| Screen-off and overnight drain (UsageStats screen events) | Done; needs Usage Access, else "unavailable" | `battery/ScreenDrain.kt` |
-| Fix Now: Verified / Suggested / Reviewed | Done | `battery/FixNow.kt` |
-| Honest labels | Done: "Battery Settings Score", "Usage estimates" | `tune/TuneScreen.kt` |
-| Per-app battery settings fallback chain + warning | Done; never writes the setting | `tune/TuneIntents.kt`, `battery/BatterySettings.kt` |
-| Home Battery card -> Tune, Android battery usage one tap away | Done (off by default, Settings > Home screen cards) | `launcher/HomeCards.kt`, `launcher/LauncherRepo.kt` |
-| Stretch: 7-day chart | Done | `tune/TuneBatteryCards.kt` |
-| Stretch: charging-habits summary (long-term health) | Done, separate card from daily runtime | `battery/BatteryInsights.kt` |
+| Version | Highlights |
+| --- | --- |
+| **2.61.0** (189) | Desktop pages: Android widgets, Ultimate cards and search bar on any page; press-and-hold/pinch page overview (`DeskPages.kt`, `DesktopStyle.kt`, `TodayPage.kt`). |
+| **2.60.0** (188) | Smaller audio: Squeeze shrinks oversized sound tracks to 128 kbps AAC; Video to Audio "Smallest that still sounds right" check and long-pause shortening (`SoundCheck.kt`). |
+| **2.59.0** (187) | Desktop Today page with mixed Android widgets and Ultimate cards; live Devices card for Octopus Mesh (Ultimate+). |
+| **2.58.0** (186) | Ink comes alive: Echo sonar hand reaction, light squint, fold hide, heart-paced breathing guide, and fold squeeze-box chords. |
+| **2.57.0** (185) | Hologram for folding phones: hinge-aware off-axis 3D room with optional front-camera eye tracking. |
+| **2.56.0** (184) | Device-centric Octopus Mesh hubs, sharp live video stream (zoom/pan/quality), flashlight while streaming fix, and live mapped octopus arms. |
+| **2.54.0 – 2.55.0** | Octopus Mesh device remotes (live camera, synced flashlight, ring, clipboard, speak), per-device camera cards and friendly device names. |
+| **2.53.0 – 2.53.1** | Two-tap Octopus Mesh cameras, one-scan QR pairing, multi-camera grid, watch Cameras screen (watch 1.10.0), browser grid, Tailscale optional. |
+| **2.52.0** | Desktop home style (wallpaper, Android widgets, paged icon grid, A–Z drawer) and animated pinch overview. |
+| **2.51.0** | Recorder list overhaul (inline playback, multi-select, MP3/WAV export, join), two-finger tab swipe, and smarter Squeeze bitrate/encoder learning. |
+| **2.50.0** | Three new home styles (Sketch, Bubbles, Shelves) and live pinch style picker. |
+| **2.49.1** | Fixed Pulse clock and day rollovers (You › Today, Health, Footprint) after sleep and midnight. |
 
-Tested on the JVM and Robolectric only. Needs a real Galaxy Z Flip 6: see `docs/BATTERY.md` §9.
+## Earlier milestones (2.47.0 – 2.49.0)
+
+- **2.49.0 (175) — Edge gestures** (`docs/EDGE_GESTURES.md`): battery-light replacement for Samsung One Hand Operation+. No-event accessibility service, thin `TYPE_ACCESSIBILITY_OVERLAY` strips, gooey swipe/hold Canvas view, 24 actions (incl. no-camera-permission flashlight, Quick tools, floating app drawer, Quick note, Reach down), Settings › Edge gestures with preview, test pad and battery check. Builders: Codex (wiring), Guac (rewrite), Claude (review).
+- **2.48.0 (174) — Octopus Home, step 1: reliable cameras** (`docs/OCTOPUS_HOME.md`): camera foreground service, explicit local Arm/Stop, bounded backoff, thermal throttling, per-viewer grants, Local Only default, flavor isolation manifest test.
+- **2.47.0 – 2.47.1 — Battery Intelligence v1** (`docs/BATTERY.md`): shared opportunistic battery log (no new service/wakelock/permission), 24 h / 7 d timeline with charging bands and honest gaps, UsageStats screen-off/overnight drain, Fix Now (Verified / Suggested / Reviewed + Dismiss), per-app battery fallback chain.
 
 ## Rules kept
 
-Drain needs >= 30 min and >= 2 points, never across charging or reboot; unsupported readings say "unavailable", never 0.
-No OEM battery keys read (Samsung "Protect battery" included), no RAM cleaner, no root/Shizuku, no secure/OEM settings
-written.
-
-## Bake-off result (Nov 30, 2026)
-
-Claude (#90, merged) and Gemini (#91, draft, comparison only, never merged) built 2.47.0 from the same spec. Both builds are green, with no test cheating. Claude: 1397 app tests, 96 skipped. Gemini: 1367, 98 skipped (+2 gated screenshot tests). Baseline: 1348, 96 skipped.
-Scored against the spec, Gemini came out ahead, 130 to 120 out of 150. Claude's build stays on `main` because it is smaller and cleaner.
-Its winning pieces were ported in 2.47.1 (below).
-
-## 2.47.1 — ported from Gemini #91
-
-| Item | State | Where |
-| --- | --- | --- |
-| Home **Battery** glance on Today opens Tune when present; Android battery usage is the corner button | Done (launcher Battery card from 2.47.0 kept) | `home/Today.kt` |
-| Fix Now: Dismiss (remembered, "Show N dismissed" restores) plus a Battery Protection "Reviewed" item with its own settings chain | Done | `battery/FixNow.kt`, `tune/TuneManager.kt`, `tune/TuneIntents.kt` |
-| Timeline drawing: % and time axes, legend, shaded gaps, reboot marker; lines join up to 90 min (24 h) / 6 h (7 days); charging bands still 45 min | Done | `battery/BatteryTimeline.kt`, `tune/TuneBatteryCards.kt` |
-| Settings fallbacks: short per-step instructions, `APP_BATTERY_SETTINGS` tried first (only when it resolves) | Done | `tune/TuneIntents.kt`, `tune/TuneCollector.kt` |
-| Fuller sample format: `elapsedRealtime`, plugged type, temperature, charge counter, interactive, power save (all nullable); same-boot samples re-timed from elapsed time so clock / time-zone changes don't reorder or drop them; old files read as-is | Done | `battery/BatteryLog.kt`, `battery/BatterySampler.kt`, `docs/BATTERY.md` |
-| Roborazzi shots for the battery Overview and the empty-history state (opt-in, `-Pscreenshots`) | Done | `shots/TuneShotsTest.kt` |
-
-Claude's missed-charge backfill (`ChargeLog.reconcile`) is unchanged. Still no new permission, service, wakelock, alarm or worker.
+- No root or Shizuku; never write secure or OEM settings; never uninstall silently; never claim speed boosts or RAM cleaning.
+- Anything unreadable says "unavailable" rather than 0; `dataBytes` already includes `cacheBytes` (never double-counted).
+- Plain `ultimate` flavor has no `INTERNET` permission; cloud backup stays disabled (`allowBackup="false"`, `data_extraction_rules.xml`).
+- No private details in the repository.
 
 ## Next
 
-- [ ] Real-device pass on Galaxy Z Flip 6: 7-day curve, OEM settings landing (incl. `APP_BATTERY_SETTINGS`), UsageStats screen events, ChargeReceiver under Deep Sleeping, clock/time-zone change while sampling.
+- [ ] Real-device pass on Galaxy Z Fold6: Declutter review deck (inner & cover screen), `ACTION_DELETE` + `getPackageInfo` verification, Pluck APK backup before uninstall, Edge gestures battery check, and Battery Intelligence 7-day curve.
+- [ ] Declutter follow-ups: don't offer the current default launcher as replaceable; let swipe-up (Later) work while a card's content can still scroll; restore per-card tracker report and custom unmark links; check the uninstall result again shortly after a slow commit.

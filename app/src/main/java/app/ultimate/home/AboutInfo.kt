@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.62.0", listOf(
+            "New: Declutter merges Storage › Apps to drop and Pluck › Cleanup into one review screen, reachable from Home (Phone), Storage, Pluck and Tune. It groups apps into two piles: Not used (idle 30+ days or never opened, with honest \"at least N days\" wording) and Ultimate already does this (showing the Ultimate tool, what it does not do yet, Try it first, and Back up APK first).",
+            "One-tap review deck: index cards on a drafting desk showing icon, name, size, last opened, plain reason and any replacement. Swipe right to Keep (remembered for 90 days), left to file for removal into the filling freed-space vessel, or up for Later — with visible Remove, Later and Keep buttons for TalkBack and the cover screen, plus Undo.",
+            "Summary and verified removal: edit the list before continuing, optionally toggle Back up APKs first (reusing Pluck's backup), and answer Android's own uninstall confirmation one app at a time. After each prompt closes, Declutter checks PackageManager directly so Removed, Kept and Failed counts are accurate. The Done screen shows space freed, a Reinstall link per removed app, and the Kept list to change your mind later.",
+            "More built-in replacements: Samsung One Hand Operation+ (Edge gestures), flashlight apps (Edge gestures flashlight / Quick tools), and third-party launchers (Home screen, noting that launchers hold your layout). Notes and memo apps are never suggested as replaceable, and precious apps (authenticators, wallets, banks, Signal) carry a warning and are never preselected. Without Usage access, nothing usage-based is offered and sizes are labeled APK only. No new permissions; offline Ultimate stays without internet.",
+        ), tries = listOf("declutter")),
         Entry("2.61.0", listOf(
             "Desktop home works like the phone launchers you know: put widgets, Ultimate cards and a search bar on any page, above your apps. The apps flow around them onto the next pages; none are ever removed.",
             "Press and hold an empty part of home, or pinch, for the overview: your pages shrink into cards you swipe between. Tap the house to choose the page Home opens on, the bin to remove a page (its apps stay), and the plus page to add one. Add widgets, Wallpaper, Home styles and Settings sit where the dock was. Tap a page or Done to go back.",

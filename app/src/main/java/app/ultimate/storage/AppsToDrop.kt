@@ -1,5 +1,6 @@
 package app.ultimate.storage
 
+import app.ultimate.BuildConfig
 import android.app.Activity
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -54,7 +55,10 @@ internal fun loadInstalledApps(context: Context, app: UltimateApp, sizes: Map<St
     return infos.map { i ->
         InstalledApp(i.packageName, pm.getApplicationLabel(i).toString(), sizes[i.packageName] ?: runCatching { java.io.File(i.sourceDir).length() }.getOrDefault(0L),
             stats[i.packageName]?.lastTimeUsed ?: 0L, runCatching { pm.getPackageInfo(i.packageName, 0).firstInstallTime }.getOrDefault(now),
-            Replacements.forPackage(i.packageName)?.let { r -> app.tools.firstOrNull { it.id == r.toolId }?.title })
+            Replacements.forPackage(i.packageName)?.let { r ->
+                app.tools.firstOrNull { it.id == r.toolId }?.title
+                    ?: if (r.toolId == "edge-gestures" && BuildConfig.HAS_EDGE_GESTURES) Replacements.toolName(r.toolId) else null
+            })
     } to stats.isNotEmpty()
 }
 

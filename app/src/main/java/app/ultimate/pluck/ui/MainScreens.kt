@@ -248,7 +248,7 @@ private fun AppsTab(vm: PluckController, onExtract: (List<AppItem>) -> Unit, onE
                     )
                     DropdownMenuItem(
                         text = { Text("Clean up replaced apps (${cleanup.size})") }, leadingIcon = { Icon(Icons.Rounded.CleaningServices, null) },
-                        onClick = { moreMenu = false; vm.openPage(Page.Cleanup) }, enabled = cleanup.isNotEmpty(),
+                        onClick = { moreMenu = false; if (!vm.openDeclutter("replaceable")) vm.openPage(Page.Cleanup) }, enabled = cleanup.isNotEmpty(),
                     )
                     DropdownMenuItem(
                         text = { Text("Scan apps for trackers") }, leadingIcon = { Icon(Icons.Rounded.Radar, null) },
@@ -299,7 +299,7 @@ private fun AppsTab(vm: PluckController, onExtract: (List<AppItem>) -> Unit, onE
             val ready = cleanup.filter { it.safe }
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(20.dp)).clickable { vm.openPage(Page.Cleanup) },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(RoundedCornerShape(20.dp)).clickable { if (!vm.openDeclutter("replaceable")) vm.openPage(Page.Cleanup) },
             ) {
                 Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CleaningServices, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -511,7 +511,7 @@ private fun InsightsTab(vm: PluckController, onExit: () -> Unit) {
         item {
             val cleanup by vm.cleanup.collectAsStateWithLifecycle()
             if (cleanup.isNotEmpty()) {
-                InsightCard("Clean up", "Review", { vm.openPage(Page.Cleanup) }) {
+                InsightCard("Clean up", "Review", { if (!vm.openDeclutter("replaceable")) vm.openPage(Page.Cleanup) }) {
                     Text(
                         "${cleanup.size} installed app${if (cleanup.size == 1) " has" else "s have"} a cleaner version here. " +
                             "Uninstalling them frees ${formatBytes(cleanup.sumOf { it.app.apkBytes })}.",

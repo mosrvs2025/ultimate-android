@@ -39,6 +39,13 @@ class UnusedAppsTest {
         assertEquals(listOf("Magic Piano"), UnusedApps.suggested(list).map { it.app.label })
     }
 
+    @Test fun fallbackBulkPickSkipsIdleNotesEvenWithLocalizedLabels() {
+        val apps = listOf(app("QuickMemo"), app("Local", pkg = "com.google.android.keep"), app("Game"))
+        val idle = UnusedApps.candidates(apps, now, true)
+        assertEquals(3, idle.size)
+        assertEquals(listOf("Game"), UnusedApps.suggested(idle).map { it.app.label })
+    }
+
     @Test fun biggestIdleAppsComeFirstAndTheTotalAddsUp() {
         val list = UnusedApps.candidates(listOf(app("Small", size = 5_000_000), app("Large", size = 400_000_000), app("Medium", size = 90_000_000)), now, true)
         assertEquals(listOf("Large", "Medium", "Small"), list.map { it.app.label })

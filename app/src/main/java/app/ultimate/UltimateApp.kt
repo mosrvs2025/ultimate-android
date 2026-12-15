@@ -54,6 +54,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val identitiesManager by lazy { app.ultimate.identities.IdentityManager(this) }
     val pluckReplacements: ReplacementStore by lazy { ReplacementStore(this) }
     val pluckManager: ExtractManager by lazy { ExtractManager(this, pluckHistory, work) }
+    val declutterKept: app.ultimate.declutter.KeptAppsStore by lazy { app.ultimate.declutter.KeptAppsStore(this) }
 
     // Video to audio
     val audioStore: AudioStore by lazy { AudioStore(this) }
@@ -129,6 +130,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_INBOX) add(app.ultimate.inbox.InboxTool(this@UltimateApp))
             if (BuildConfig.HAS_CLIPS) add(app.ultimate.clips.ClipsTool(clips))
             if (BuildConfig.HAS_FILES) add(app.ultimate.files.CleanupTool(this@UltimateApp))
+            if (BuildConfig.HAS_PLUCK && BuildConfig.HAS_FILES) add(app.ultimate.declutter.DeclutterTool(this@UltimateApp))
             if (BuildConfig.HAS_FILES) add(app.ultimate.storage.StorageTool(this@UltimateApp))
             if (BuildConfig.HAS_TERMINAL) add(app.ultimate.terminal.TerminalTool(this@UltimateApp, terminal))
             if (BuildConfig.HAS_ORB) add(app.ultimate.orb.OrbTool())

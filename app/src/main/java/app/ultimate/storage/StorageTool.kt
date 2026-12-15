@@ -279,7 +279,7 @@ internal fun StorageScreen(app: UltimateApp, tool: StorageTool, onExit: () -> Un
             }
             item {
                 Text("Biggest apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                TextButton({ dropOpen = true }) { Text("Apps you could drop…") }
+                TextButton({ app.tools.firstOrNull { it.id == "declutter" }?.let { app.shell.open(it) } ?: run { dropOpen = true } }) { Text("Apps you could drop (Declutter)…") }
                 if (r.apps == null) TextButton({ context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Allow usage access to see app sizes") }
             }
             items(r.apps.orEmpty().take(12), key = { "a" + it.pkg }) { a ->
