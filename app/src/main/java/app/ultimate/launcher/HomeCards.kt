@@ -17,12 +17,17 @@ import androidx.compose.material.icons.rounded.BatteryStd
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Devices
+import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.material3.Icon
@@ -36,15 +41,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.UltimateApp
 import app.ultimate.health.ActivityLoaded
 import app.ultimate.health.ActivityMath
 import app.ultimate.health.ActivityRings
+import app.ultimate.health.CheckInMode
 import app.ultimate.health.HeartBrief
 import app.ultimate.health.HeartGlance
 import app.ultimate.health.HeartWords
+import app.ultimate.health.JournalEntry
+import app.ultimate.health.JournalWriteResult
+import app.ultimate.health.MindCheck
+import app.ultimate.health.YouJournalMath
 import app.ultimate.mesh.CamNodes
 import app.ultimate.mesh.MeshDevices
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.roundToInt
 
@@ -60,7 +75,11 @@ enum class HomeCard(val label: String, val sub: String) {
     Cameras("Cameras", "Which of your own devices are sharing a camera right now"),
     Battery("Battery", "Battery level and measured drain; tap for Tune, with Android's battery usage one tap away"),
     Devices("Devices", "Your other devices on Octopus Mesh: battery, distance and camera, with their flashlight and ringer one tap away"),
+    You("You", "One-tap mood and quick check-in for your private health journal"),
 }
+
+/** What the You Today card shows on the home screen (never dial, chakra, tag or note values). */
+data class YouGlance(val todayCount: Int, val latestMoodIndex: Int?)
 
 /** What the Battery card shows: the latest reading from the shared battery log and the latest measured drain. */
 data class BatteryGlance(val levelPct: Int?, val charging: Boolean?, val latest: app.ultimate.battery.DrainResult, val readingAtMs: Long = 0L)
@@ -72,6 +91,7 @@ data class CardData(
     val cameras: List<CamNodes.Node> = emptyList(),
     val at: Long = 0,
     val battery: BatteryGlance? = null,
+    val you: YouGlance? = null,
 )
 
 /** Pure parts of the cards: what each one says, and the setting's storage. Tested without a phone. */
@@ -86,6 +106,7 @@ object HomeCards {
         HomeCard.Cameras -> "mesh" to null
         HomeCard.Battery -> "tune" to null
         HomeCard.Devices -> "mesh" to null
+        HomeCard.You -> "timeline" to "checkin"
     }
 
     /** Whether this edition has Octopus Mesh (and so the Devices card). */
@@ -93,6 +114,19 @@ object HomeCards {
 
     /** The cards this edition can show, in order. */
     fun offered(mesh: Boolean = meshHere): List<HomeCard> = HomeCard.entries.filter { mesh || it != HomeCard.Devices }
+
+    /**
+     * Headline for the home screen You card (visible in Recents; not FLAG_SECURE).
+     * Shows only today's mood (as in 2.62.0) or a neutral "Checked in today" — never dial, chakra, tag or note values.
+     */
+    fun youHeadline(latestMoodIndex: Int?, todayCount: Int): String = when {
+        latestMoodIndex != null -> {
+            val (emoji, name) = MindCheck.MOODS[latestMoodIndex.coerceIn(0, MindCheck.MOODS.lastIndex)]
+            "$emoji $name today"
+        }
+        todayCount > 0 -> "Checked in today"
+        else -> "How do you feel?"
+    }
 
     /** "64%", "64% · charging", or "Battery" when Android reported no level (never "0%"). */
     fun batteryTitle(g: BatteryGlance): String = g.levelPct?.let { "$it%" + if (g.charging == true) " \u00b7 charging" else "" } ?: "Battery"
@@ -156,6 +190,7 @@ internal fun HomeCardsBlock(cards: Set<HomeCard>, data: CardData, nowMs: Long, o
         if (HomeCard.Cameras in cards) CamerasCard(data.cameras, onOpen)
         if (HomeCard.Battery in cards) BatteryCard(data.battery, onOpen)
         if (HomeCard.Devices in cards && HomeCards.meshHere) DevicesCard(onOpen)
+        if (HomeCard.You in cards) YouCard(data.you, onOpen)
     }
 }
 
@@ -179,6 +214,7 @@ internal fun HomeCardView(card: HomeCard, data: CardData, nowMs: Long, onOpen: (
         HomeCard.Cameras -> if (data.cameras.isEmpty()) waiting("None of your devices is sharing a camera right now") else CamerasCard(data.cameras, onOpen)
         HomeCard.Battery -> if (data.battery == null) waiting("Loading\u2026") else BatteryCard(data.battery, onOpen)
         HomeCard.Devices -> DevicesCard(onOpen)
+        HomeCard.You -> YouCard(data.you, onOpen)
     }
 }
 
@@ -322,5 +358,77 @@ private fun BatteryCard(g: BatteryGlance?, onOpen: (String, String?) -> Unit) {
         // Android's own battery usage screen, one tap from home; the rest of the card opens Tune.
         Text("Usage", color = th.a, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face,
             modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { app.ultimate.battery.BatterySettings.openBatteryUsage(context) }.padding(horizontal = 8.dp, vertical = 6.dp))
+    }
+}
+
+@Composable
+private fun YouCard(g: YouGlance?, onOpen: (String, String?) -> Unit) {
+    val look = LocalLook.current
+    val th = LocalLauncherTheme.current
+    val preview = LocalHomePreview.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val (tool, source) = HomeCards.target(HomeCard.You)
+    var localMood by remember(g) { mutableStateOf(g?.latestMoodIndex) }
+    var localCount by remember(g) { mutableStateOf(g?.todayCount ?: 0) }
+
+    CardShell({ onOpen(tool, source) }) {
+        Icon(Icons.Rounded.Face, null, tint = th.a, modifier = Modifier.size(28.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            val moodIdx = localMood
+            val headline = HomeCards.youHeadline(moodIdx, localCount)
+            if (moodIdx != null || localCount > 0) {
+                Text(headline, color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (localCount > 1) "$localCount check-ins today · tap for You" else "Tap for full check-in or Chakra view",
+                    color = look.dim,
+                    fontSize = 12.sp,
+                    fontFamily = look.face,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text(headline, color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1)
+                Text("One-tap mood or tap for 4 dials", color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 1)
+            }
+        }
+        if (localMood == null && localCount == 0) {
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                MindCheck.MOODS.forEachIndexed { i, (emoji, name) ->
+                    Text(
+                        emoji,
+                        fontSize = 20.sp,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable(enabled = !preview, onClickLabel = "Log mood $name") {
+                                val uApp = context.applicationContext as? UltimateApp ?: return@clickable
+                                localMood = i
+                                localCount = 1
+                                scope.launch {
+                                    val today = LocalDate.now().toEpochDay()
+                                    val entry = JournalEntry(
+                                        id = uApp.youJournal.newId(),
+                                        day = today,
+                                        atMs = System.currentTimeMillis(),
+                                        mode = CheckInMode.QuickMood,
+                                        legacyMoodIndex = i,
+                                        emotional = YouJournalMath.moodIndexToEmotional(i),
+                                    )
+                                    val res = withContext(Dispatchers.IO) { uApp.youJournal.upsert(entry) }
+                                    // Rules still hear the mood even if the journal could not save it (as in 2.62.0).
+                                    uApp.senses.publish(YouJournalMath.moodSignal(i))
+                                    if (res !is JournalWriteResult.Ok) {
+                                        localMood = null
+                                        localCount = 0
+                                    }
+                                }
+                            }
+                            .padding(horizontal = 4.dp, vertical = 4.dp),
+                    )
+                }
+            }
+        } else {
+            Text("Check in", color = th.a, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+        }
     }
 }

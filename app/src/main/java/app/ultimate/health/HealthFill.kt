@@ -1,6 +1,7 @@
 package app.ultimate.health
 
 import androidx.health.connect.client.permission.HealthPermission
+import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateVariabilityRmssdRecord
 import androidx.health.connect.client.records.RestingHeartRateRecord
 import androidx.health.connect.client.records.SleepSessionRecord
@@ -26,6 +27,7 @@ object HealthFill {
         Sleep("sleep", HealthPermission.getReadPermission(SleepSessionRecord::class)),
         RestingHr("resting heart rate", HealthPermission.getReadPermission(RestingHeartRateRecord::class)),
         Hrv("heart rate variability", HealthPermission.getReadPermission(HeartRateVariabilityRmssdRecord::class)),
+        Exercise("exercise", HealthPermission.getReadPermission(ExerciseSessionRecord::class)),
     }
 
     /** The one-line reason a metric is empty. [allowed] is what Health Connect has granted; null means Health Connect itself is unavailable. */

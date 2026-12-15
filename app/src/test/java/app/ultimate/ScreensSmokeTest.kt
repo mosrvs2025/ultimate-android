@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasText
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.core.ToolLaunch
 import app.ultimate.home.AboutScreen
@@ -39,7 +41,18 @@ class ScreensSmokeTest {
         compose.onNodeWithText("Copy details").assertIsDisplayed()
     }
 
-    @Test fun youScreenDraws() = show("timeline", "You")
+    @Test fun youScreenDraws() {
+        val app = ApplicationProvider.getApplicationContext<UltimateApp>()
+        if (app.tools.none { it.id == "timeline" }) return
+        show("timeline", "You")
+        compose.onNodeWithText("Just mood").assertIsDisplayed()
+        compose.onNodeWithText("Seven centers · Today").assertDoesNotExist()
+        // The breathing lights continuously request frames while the screen is resumed.
+        compose.mainClock.autoAdvance = false
+        compose.onNode(hasText("Chakra view") or hasText("Chakras")).performClick()
+        compose.mainClock.advanceTimeBy(250)
+        compose.onNodeWithText("Seven centers · Today").assertIsDisplayed()
+    }
 
     @Test fun rulesScreenDraws() = show("rules", "Rules")
     @Test fun hostsScreenDraws() = show("hosts", "SSH hosts")

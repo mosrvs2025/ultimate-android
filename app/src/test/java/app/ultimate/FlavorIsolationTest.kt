@@ -1,5 +1,6 @@
 package app.ultimate
 
+import android.content.ComponentName
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
@@ -10,6 +11,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.xmlpull.v1.XmlPullParser
 
 /**
  * The merged manifest of this build, as Android will see it (Robolectric reads the real merge for the variant under test).
@@ -43,5 +45,106 @@ class FlavorIsolationTest {
 
     @Test fun cloudBackupStaysDisabledInEveryEdition() {
         assertEquals(0, ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
+    }
+
+    @Test fun phase1bAddsNoNewPermissions() {
+        assertFalse("READ_CALENDAR is phase 2 only", "android.permission.READ_CALENDAR" in requested)
+        assertFalse("USE_BIOMETRIC is phase 2 only", "android.permission.USE_BIOMETRIC" in requested)
+        assertFalse("READ_HEALTH_DATA_HISTORY is not requested in 1B", "android.permission.health.READ_HEALTH_DATA_HISTORY" in requested)
+    }
+
+    @Test fun fullEditionsRequestOnlyExistingPermissions() {
+        if (BuildConfig.FLAVOR !in setOf("ultimate", "ultimateplus")) return
+        // Permission ceiling from the unchanged 2.62 manifests, including library additions.
+        val allowed = mutableSetOf(
+            "ACCESS_COARSE_LOCATION",
+            "ACCESS_FINE_LOCATION",
+            "ACCESS_MEDIA_LOCATION",
+            "ACCESS_NOTIFICATION_POLICY",
+            "ACTIVITY_RECOGNITION",
+            "BLUETOOTH",
+            "BLUETOOTH_ADMIN",
+            "BLUETOOTH_SCAN",
+            "CALL_PHONE",
+            "CAMERA",
+            "EXPAND_STATUS_BAR",
+            "FOREGROUND_SERVICE",
+            "FOREGROUND_SERVICE_CAMERA",
+            "FOREGROUND_SERVICE_CONNECTED_DEVICE",
+            "FOREGROUND_SERVICE_DATA_SYNC",
+            "FOREGROUND_SERVICE_LOCATION",
+            "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            "FOREGROUND_SERVICE_MICROPHONE",
+            "FOREGROUND_SERVICE_SPECIAL_USE",
+            "MANAGE_EXTERNAL_STORAGE",
+            "PACKAGE_USAGE_STATS",
+            "POST_NOTIFICATIONS",
+            "QUERY_ALL_PACKAGES",
+            "READ_CONTACTS",
+            "READ_EXTERNAL_STORAGE",
+            "READ_MEDIA_IMAGES",
+            "READ_MEDIA_VIDEO",
+            "RECEIVE_BOOT_COMPLETED",
+            "RECORD_AUDIO",
+            "REQUEST_DELETE_PACKAGES",
+            "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS",
+            "REQUEST_INSTALL_PACKAGES",
+            "SYSTEM_ALERT_WINDOW",
+            "VIBRATE",
+            "WAKE_LOCK",
+            "WRITE_EXTERNAL_STORAGE",
+            "WRITE_SETTINGS",
+            "health.READ_ACTIVE_CALORIES_BURNED",
+            "health.READ_BODY_FAT",
+            "health.READ_DISTANCE",
+            "health.READ_EXERCISE",
+            "health.READ_FLOORS_CLIMBED",
+            "health.READ_HEART_RATE",
+            "health.READ_HEART_RATE_VARIABILITY",
+            "health.READ_OXYGEN_SATURATION",
+            "health.READ_RESPIRATORY_RATE",
+            "health.READ_RESTING_HEART_RATE",
+            "health.READ_SLEEP",
+            "health.READ_STEPS",
+            "health.READ_TOTAL_CALORIES_BURNED",
+            "health.READ_WEIGHT",
+        )
+        if (BuildConfig.FLAVOR == "ultimateplus") allowed += setOf(
+            "ACCESS_NETWORK_STATE",
+            "ACCESS_WIFI_STATE",
+            "BLUETOOTH_ADVERTISE",
+            "BLUETOOTH_CONNECT",
+            "CHANGE_WIFI_MULTICAST_STATE",
+            "INTERNET",
+            "READ_PHONE_STATE",
+        )
+        val baseline = allowed.map { "android.permission.$it" } + "${ctx.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertEquals(emptySet<String>(), requested - baseline.toSet())
+    }
+
+    @Test fun dataExtractionRulesExcludeJournalFilesAndPrefs() {
+        val sections = setOf("cloud-backup", "device-transfer")
+        val exclusions = sections.associateWith { mutableSetOf<String>() }
+        ctx.resources.getXml(R.xml.data_extraction_rules).use { parser ->
+            var section: String? = null
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                if (parser.depth == 2) section = if (parser.eventType == XmlPullParser.START_TAG) parser.name else null
+                if (parser.eventType == XmlPullParser.START_TAG && parser.depth == 3 && parser.name == "exclude" &&
+                    parser.getAttributeValue(null, "path") in listOf(null, ".")) {
+                    val domain = parser.getAttributeValue(null, "domain") ?: continue
+                    section?.let { exclusions[it]?.add(domain) }
+                }
+            }
+        }
+        for ((section, domains) in exclusions) {
+            assertTrue("$section must exclude whole domains", domains.containsAll(setOf("file", "sharedpref", "root", "database")))
+        }
+    }
+
+    @Test fun checkInQuickSettingsTileRequiresBindPermissionInFullEditions() {
+        if (BuildConfig.FLAVOR != "ultimate" && BuildConfig.FLAVOR != "ultimateplus") return
+        val info = ctx.packageManager.getServiceInfo(ComponentName(ctx.packageName, "app.ultimate.health.YouCheckInTileService"), 0)
+        assertEquals("android.permission.BIND_QUICK_SETTINGS_TILE", info.permission)
+        assertTrue(info.exported)
     }
 }

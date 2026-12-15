@@ -53,4 +53,23 @@ object MoodLog {
     fun set(c: Context, day: Long, mood: Int) = prefs(c).edit().putInt("d$day", mood).apply()
     fun get(c: Context, day: Long): Int? = prefs(c).getInt("d$day", -1).takeIf { it >= 0 }
     fun all(c: Context): Map<Long, Int> = prefs(c).all.mapNotNull { (k, v) -> k.removePrefix("d").toLongOrNull()?.let { d -> (v as? Int)?.let { d to it } } }.toMap()
+
+    /**
+     * Removes only keys whose current stored value still matches [verified], flushed synchronously with `commit()`.
+     * Called exclusively by [MoodLogMigration] after reading back and decrypting the migrated encrypted journal.
+     */
+    internal fun removeVerified(c: Context, verified: Map<Long, Int>): Int {
+        if (verified.isEmpty()) return 0
+        val p = prefs(c)
+        val editor = p.edit()
+        var removed = 0
+        for ((day, expectedMood) in verified) {
+            val key = "d$day"
+            if (p.contains(key) && p.getInt(key, -1) == expectedMood) {
+                editor.remove(key)
+                removed++
+            }
+        }
+        return if (removed > 0 && editor.commit()) removed else 0
+    }
 }
