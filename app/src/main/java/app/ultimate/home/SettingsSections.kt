@@ -61,6 +61,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
+import app.ultimate.health.YouExportScreen
 import app.ultimate.ai.LocalAi
 import app.ultimate.checkup.engine.Collector
 import app.ultimate.core.GlassCard
@@ -109,6 +110,7 @@ internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp,
             item { HabitsCard(app.habits, inkB) }
             if (app.tools.size > 1) item { BottomBarCard(app, ink) }
         }
+        SettingsPage.Export -> item { YouExportScreen(app = app, embedded = true) }
         SettingsPage.Crashes -> {
             item { CrashesCard(app, ink) }
             item { ReportCard(app, inkB) }

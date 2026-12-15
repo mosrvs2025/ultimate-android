@@ -7,6 +7,9 @@ import android.content.Intent
 import android.net.Uri
 import android.view.Window
 import android.view.WindowManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -59,10 +62,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -73,6 +80,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
+import app.ultimate.core.motionOn
 import app.ultimate.core.rememberLightTick
 import app.ultimate.core.rememberToday
 import app.ultimate.launcher.Backdrop
@@ -87,10 +95,11 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Active lens on You > Today. Today is ALWAYS the default; Chakra view is one tap away. */
+/** Active lens on You > Today. Today is ALWAYS the default; Chakra and Weekly Constellation are one tap away. */
 enum class YouTodayLens {
     Today,
     Chakra,
+    Constellation,
 }
 
 /** Quick-logging mode inside the check-in card. */
@@ -127,6 +136,11 @@ data class YouTodayUiState(
     val draftPractice: String? = null,
     val draftNote: String = "",
     val initialChakraSelected: ChakraCenter? = null,
+    val risingLightProgressOverride: Float? = null,
+    val chakraRippleOverride: Pair<ChakraCenter, Float>? = null,
+    val chakraBreathOverride: Float? = null,
+    val initialConstellationMode: ConstellationMode = ConstellationMode.Overall,
+    val constellationTimeMsOverride: Long? = null,
 )
 
 /**
@@ -185,8 +199,21 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = rememberToday()
+    val motion = motionOn()
     val journalVersion by app.youJournal.version.collectAsStateWithLifecycle()
     val live by LiveHeart.bpm.collectAsStateWithLifecycle()
+
+    var saveLightSeq by remember { mutableIntStateOf(0) }
+    val saveLightAnim = remember { Animatable(0f) }
+    LaunchedEffect(saveLightSeq, motion) {
+        if (saveLightSeq == 0 || !motion) {
+            saveLightAnim.snapTo(0f)
+            return@LaunchedEffect
+        }
+        saveLightAnim.snapTo(0.01f)
+        saveLightAnim.animateTo(1f, tween(durationMillis = RisingLightMath.DURATION_MS, easing = LinearEasing))
+        saveLightAnim.snapTo(0f)
+    }
 
     var lens by rememberSaveable { mutableStateOf(YouTodayLens.Today) }
     var checkInMode by rememberSaveable(initialFocusFullCheckIn) {
@@ -290,7 +317,12 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
         draftNote = draftNote,
     )
 
-    fun persistEntry(entry: JournalEntry, moodIndexForSignal: Int?, resetDraft: Boolean = false) {
+    fun persistEntry(entry: JournalEntry, moodIndexForSignal: Int?, resetDraft: Boolean = false, triggerRisingLight: Boolean = false) {
+        // Trigger non-blocking rising light immediately without delaying saving or Rules signals,
+        // unless the journal is already known to be corrupted; cancel cleanly if the write fails.
+        if (triggerRisingLight && motion && !readResult.fileCorrupted) {
+            saveLightSeq++
+        }
         scope.launch {
             val res = withContext(Dispatchers.IO) { app.youJournal.upsert(entry) }
             // Rules hear the mood the person just gave even if the journal could not save it (as in 2.62.0).
@@ -308,8 +340,14 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
                         checkInMode = YouCheckInPanelMode.JustMood
                     }
                 }
-                is JournalWriteResult.BlockedByCorruption -> writeWarning = res.reason
-                is JournalWriteResult.Failed -> writeWarning = res.reason
+                is JournalWriteResult.BlockedByCorruption -> {
+                    if (triggerRisingLight) saveLightSeq = 0
+                    writeWarning = res.reason
+                }
+                is JournalWriteResult.Failed -> {
+                    if (triggerRisingLight) saveLightSeq = 0
+                    writeWarning = res.reason
+                }
             }
         }
     }
@@ -321,6 +359,7 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
 
     YouTodayContent(
         state = uiState,
+        risingLightProgress = saveLightAnim.value,
         onSelectLens = { lens = it },
         onSelectCheckInMode = { checkInMode = it },
         onQuickMood = { moodIdx ->
@@ -333,7 +372,7 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
                 legacyMoodIndex = moodIdx,
                 emotional = YouJournalMath.moodIndexToEmotional(moodIdx),
             )
-            persistEntry(entry, moodIndexForSignal = moodIdx)
+            persistEntry(entry, moodIndexForSignal = moodIdx, triggerRisingLight = true)
         },
         onDraftMental = { draftMental = it },
         onDraftEmotional = { draftEmotional = it },
@@ -361,7 +400,7 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
                 practice = draftPractice,
                 note = draftNote.trim().takeIf { it.isNotEmpty() },
             )
-            persistEntry(entry, moodIndexForSignal = moodIdx, resetDraft = true)
+            persistEntry(entry, moodIndexForSignal = moodIdx, resetDraft = true, triggerRisingLight = true)
         },
         onRateChakra = { center, level ->
             val now = System.currentTimeMillis()
@@ -460,6 +499,7 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
 @Composable
 fun YouTodayContent(
     state: YouTodayUiState,
+    risingLightProgress: Float = 0f,
     onSelectLens: (YouTodayLens) -> Unit = {},
     onSelectCheckInMode: (YouCheckInPanelMode) -> Unit = {},
     onQuickMood: (Int) -> Unit = {},
@@ -484,22 +524,61 @@ fun YouTodayContent(
     modifier: Modifier = Modifier,
 ) {
     val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val motion = motionOn()
     CompositionLocalProvider(LocalLook provides look) {
         val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
         val ruleColor = look.grid.copy(alpha = if (look.light) 0.30f else 0.35f)
         val todayEntries = remember(state.entries, state.today) { YouJournalMath.forDayNewestFirst(state.entries, state.today) }
         val latestMood = remember(state.entries, state.today) { YouJournalMath.latestMoodForDay(state.entries, state.today) }
         val chakraReadings = remember(state.entries, state.today) { ChakraEngine.computeDay(state.entries, state.today) }
+        val atmosphere = remember(chakraReadings, look.light) {
+            YouAtmosphere.computeMixFromReadings(chakraReadings, look.light)
+        }
+        val activeRisingProgress = state.risingLightProgressOverride ?: if (motion) risingLightProgress else 0f
+        val risingReducedMotion = !motion && state.risingLightProgressOverride == null
 
         BoxWithConstraints(
             modifier
                 .fillMaxSize()
                 .background(Brush.verticalGradient(bgColors))
                 .drawBehind {
+                    // Restrained, hand-inked background tint wash derived from today's reflective ratings
+                    if (atmosphere.hasReadings && atmosphere.washAlpha > 0f) {
+                        drawRect(
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    atmosphere.primary.copy(alpha = atmosphere.washAlpha),
+                                    atmosphere.secondary.copy(alpha = atmosphere.washAlpha * 0.52f),
+                                    Color.Transparent,
+                                ),
+                                startY = 0f,
+                                endY = size.height * 0.85f,
+                            ),
+                        )
+                        // Subtle hand-inked meridian arc along the upper margin
+                        val arcR = size.width * 0.68f
+                        drawArc(
+                            color = atmosphere.lineTint.copy(alpha = if (look.light) 0.14f else 0.16f),
+                            startAngle = 15f,
+                            sweepAngle = 150f,
+                            useCenter = false,
+                            topLeft = Offset(size.width * 0.5f - arcR, -arcR * 0.82f),
+                            size = Size(arcR * 2f, arcR * 1.1f),
+                            style = Stroke(
+                                width = 0.9.dp.toPx(),
+                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 7.dp.toPx()), 0f),
+                            ),
+                        )
+                    }
                     val step = 44.dp.toPx()
+                    val tintedRule = if (atmosphere.hasReadings) {
+                        atmosphere.lineTint.copy(alpha = ruleColor.alpha * 0.34f)
+                    } else {
+                        ruleColor.copy(alpha = ruleColor.alpha * 0.4f)
+                    }
                     var y = step
                     while (y < size.height) {
-                        drawLine(ruleColor.copy(alpha = ruleColor.alpha * 0.4f), Offset(0f, y), Offset(size.width, y), 0.75.dp.toPx())
+                        drawLine(tintedRule, Offset(0f, y), Offset(size.width, y), 0.75.dp.toPx())
                         y += step * 2f
                     }
                 },
@@ -513,7 +592,7 @@ fun YouTodayContent(
                     .padding(horizontal = padH, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Top Lens Switcher: Today (default) vs Chakra view (one tap away)
+                // Top Lens Switcher: Today (default), Chakra view, and 7-day Constellation sky
                 YouLensBar(
                     lens = state.lens,
                     todayCount = todayEntries.size,
@@ -534,113 +613,143 @@ fun YouTodayContent(
                     )
                 }
 
-                if (state.lens == YouTodayLens.Chakra) {
-                    ChakraDayView(
-                        readings = chakraReadings,
-                        onRateChakra = onRateChakra,
-                        onBackToToday = { onSelectLens(YouTodayLens.Today) },
-                        initialSelected = state.initialChakraSelected,
-                    )
-                } else {
-                    // Check-in card: 1-tap "Just mood" or 4-dial "Full check-in"
-                    CheckInCard(
-                        state = state,
-                        latestMood = latestMood,
-                        compact = compact,
-                        look = look,
-                        onSelectMode = onSelectCheckInMode,
-                        onQuickMood = onQuickMood,
-                        onDraftMental = onDraftMental,
-                        onDraftEmotional = onDraftEmotional,
-                        onDraftFeeling = onDraftFeeling,
-                        onDraftPhysical = onDraftPhysical,
-                        onDraftSoreness = onDraftSoreness,
-                        onDraftSpiritual = onDraftSpiritual,
-                        onDraftPractice = onDraftPractice,
-                        onDraftNote = onDraftNote,
-                        onSaveFull = onSaveFullCheckIn,
-                    )
-
-                    // Optional gentle support card (only after sustained low scores, dismissible/snoozable)
-                    if (state.showSupportCard) {
-                        SupportCard(
-                            look = look,
-                            onCall988 = onCallHelpline,
-                            onOpenWeb = onOpenHelplineWeb,
-                            onSnooze = onSnoozeSupport,
-                            onDismiss = onDismissSupport,
+                when (state.lens) {
+                    YouTodayLens.Chakra -> {
+                        ChakraDayView(
+                            readings = chakraReadings,
+                            onRateChakra = onRateChakra,
+                            onBackToToday = { onSelectLens(YouTodayLens.Today) },
+                            onOpenConstellation = { onSelectLens(YouTodayLens.Constellation) },
+                            initialSelected = state.initialChakraSelected,
+                            risingLightProgress = activeRisingProgress,
+                            rippleOverride = state.chakraRippleOverride,
+                            breathOverride = state.chakraBreathOverride,
                         )
                     }
-
-                    // Today's check-ins list (several per day, with time and single-entry delete)
-                    if (todayEntries.isNotEmpty()) {
-                        TodayCheckInsCard(
-                            entries = todayEntries,
-                            look = look,
-                            onDelete = onDeleteEntry,
+                    YouTodayLens.Constellation -> {
+                        YouConstellationView(
+                            entries = state.entries,
+                            today = state.today,
+                            onOpenChakras = { onSelectLens(YouTodayLens.Chakra) },
+                            onBackToToday = { onSelectLens(YouTodayLens.Today) },
+                            initialMode = state.initialConstellationMode,
+                            animationTimeMsOverride = state.constellationTimeMsOverride,
                         )
                     }
+                    YouTodayLens.Today -> {
+                        // Check-in card: 1-tap "Just mood" or 4 glowing orbs "Full check-in"
+                        CheckInCard(
+                            state = state,
+                            latestMood = latestMood,
+                            compact = compact,
+                            look = look,
+                            onSelectMode = onSelectCheckInMode,
+                            onQuickMood = onQuickMood,
+                            onDraftMental = onDraftMental,
+                            onDraftEmotional = onDraftEmotional,
+                            onDraftFeeling = onDraftFeeling,
+                            onDraftPhysical = onDraftPhysical,
+                            onDraftSoreness = onDraftSoreness,
+                            onDraftSpiritual = onDraftSpiritual,
+                            onDraftPractice = onDraftPractice,
+                            onDraftNote = onDraftNote,
+                            onSaveFull = onSaveFullCheckIn,
+                        )
 
-                    // MindCheck read (now with notificationsNormal from existing NotificationLog)
-                    MindCheckCard(
-                        state = state,
-                        latestMood = latestMood,
-                        look = look,
-                    )
+                        // Optional gentle support card (only after sustained low scores, dismissible/snoozable)
+                        if (state.showSupportCard) {
+                            SupportCard(
+                                look = look,
+                                onCall988 = onCallHelpline,
+                                onOpenWeb = onOpenHelplineWeb,
+                                onSnooze = onSnoozeSupport,
+                                onDismiss = onDismissSupport,
+                            )
+                        }
 
-                    // Passive Health Connect overlays (visually and mathematically separate from journal/chakras)
-                    PassiveBodySignalsCard(
-                        state = state,
-                        look = look,
-                        onOpenHealth = onOpenHealth,
-                    )
+                        // Today's check-ins list (several per day, with time and single-entry delete)
+                        if (todayEntries.isNotEmpty()) {
+                            TodayCheckInsCard(
+                                entries = todayEntries,
+                                look = look,
+                                onDelete = onDeleteEntry,
+                            )
+                        }
 
-                    // Money this week (preserved from existing YouToday)
-                    val money = remember(state.facts) { NotificationFacts.money(state.facts) }
-                    if (money.recent.isNotEmpty()) {
-                        YouSurfaceCard("Your money this week", look = look) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                                YouStat("$%,.2f".format(money.spent), "spent (from notifications)", look)
-                                YouStat("$%,.2f".format(money.received), "received", look)
-                            }
-                            money.declined.firstOrNull()?.let {
-                                Text("⚠️ A payment didn't go through: ${it.text}", color = look.hazard, fontSize = 13.sp, fontFamily = look.face)
-                            }
-                            money.bills.firstOrNull()?.let {
-                                Text("🧾 ${it.text}", color = look.fg, fontSize = 13.sp, fontFamily = look.face)
-                            }
-                            money.recent.filter { it.kind == NotificationFacts.Kind.Spent || it.kind == NotificationFacts.Kind.Received }.take(3).forEach {
+                        // MindCheck read (now with notificationsNormal from existing NotificationLog)
+                        MindCheckCard(
+                            state = state,
+                            latestMood = latestMood,
+                            look = look,
+                        )
+
+                        // Passive Health Connect overlays (visually and mathematically separate from journal/chakras)
+                        PassiveBodySignalsCard(
+                            state = state,
+                            look = look,
+                            onOpenHealth = onOpenHealth,
+                        )
+
+                        // Money this week (preserved from existing YouToday)
+                        val money = remember(state.facts) { NotificationFacts.money(state.facts) }
+                        if (money.recent.isNotEmpty()) {
+                            YouSurfaceCard("Your money this week", look = look) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                                    YouStat("$%,.2f".format(money.spent), "spent (from notifications)", look)
+                                    YouStat("$%,.2f".format(money.received), "received", look)
+                                }
+                                money.declined.firstOrNull()?.let {
+                                    Text("⚠️ A payment didn't go through: ${it.text}", color = look.hazard, fontSize = 13.sp, fontFamily = look.face)
+                                }
+                                money.bills.firstOrNull()?.let {
+                                    Text("🧾 ${it.text}", color = look.fg, fontSize = 13.sp, fontFamily = look.face)
+                                }
+                                money.recent.filter { it.kind == NotificationFacts.Kind.Spent || it.kind == NotificationFacts.Kind.Received }.take(3).forEach {
+                                    Text(
+                                        "${if (it.kind == NotificationFacts.Kind.Received) "＋" else "－"} ${it.amount?.let { a -> "$%,.2f".format(a) } ?: ""} · ${it.app}",
+                                        color = look.fg,
+                                        fontSize = 13.sp,
+                                        fontFamily = look.face,
+                                    )
+                                }
                                 Text(
-                                    "${if (it.kind == NotificationFacts.Kind.Received) "＋" else "－"} ${it.amount?.let { a -> "$%,.2f".format(a) } ?: ""} · ${it.app}",
-                                    color = look.fg,
-                                    fontSize = 13.sp,
+                                    "Only what your banking and payment apps already told you in notifications. Nothing is sent anywhere.",
+                                    color = look.dim,
+                                    fontSize = 11.sp,
                                     fontFamily = look.face,
                                 )
                             }
-                            Text(
-                                "Only what your banking and payment apps already told you in notifications. Nothing is sent anywhere.",
-                                color = look.dim,
-                                fontSize = 11.sp,
-                                fontFamily = look.face,
-                            )
                         }
+
+                        // Phone life card (now shows notification daily normal too)
+                        PhoneLifeCard(state = state, look = look)
+
+                        // Patterns & learning card
+                        LearningCard(state = state, look = look)
+
+                        // Encrypted privacy footer + Wipe all
+                        PrivacyFooterCard(
+                            totalEntries = state.entries.size,
+                            look = look,
+                            onWipeAll = onRequestWipeAll,
+                        )
                     }
-
-                    // Phone life card (now shows notification daily normal too)
-                    PhoneLifeCard(state = state, look = look)
-
-                    // Patterns & learning card
-                    LearningCard(state = state, look = look)
-
-                    // Encrypted privacy footer + Wipe all
-                    PrivacyFooterCard(
-                        totalEntries = state.entries.size,
-                        look = look,
-                        onWipeAll = onRequestWipeAll,
-                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
+            }
+
+            // Brief, non-blocking rising seven-center light shimmer along the right edge when saving on Today
+            if (state.lens == YouTodayLens.Today && activeRisingProgress > 0f && activeRisingProgress < 1f) {
+                TodayRisingShimmerOverlay(
+                    progress = activeRisingProgress,
+                    look = look,
+                    reducedMotion = risingReducedMotion,
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .height(340.dp)
+                        .padding(end = 2.dp),
+                )
             }
         }
     }
@@ -680,14 +789,14 @@ private fun YouLensBar(
                 )
                 .clickable(role = Role.Tab, onClickLabel = "Today check-in view") { tick(); onSelect(YouTodayLens.Today) }
                 .semantics { selected = todaySelected }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (todayCount > 0 && !compact) "Today · $todayCount" else "Today",
                 color = if (todaySelected) look.fg else look.dim,
-                fontSize = 13.sp,
+                fontSize = if (compact) 12.sp else 13.sp,
                 fontWeight = if (todaySelected) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = look.face,
                 maxLines = 1,
@@ -698,7 +807,7 @@ private fun YouLensBar(
         val chakraSelected = lens == YouTodayLens.Chakra
         Row(
             Modifier
-                .weight(1f)
+                .weight(1.1f)
                 .heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (chakraSelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
@@ -708,26 +817,60 @@ private fun YouLensBar(
                 )
                 .clickable(role = Role.Tab, onClickLabel = "Chakra day reflection view") { tick(); onSelect(YouTodayLens.Chakra) }
                 .semantics { selected = chakraSelected }
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Tiny 7-light preview bar
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
                 chakraReadings.forEach { r ->
                     Box(
                         Modifier
-                            .size(5.dp)
+                            .size(if (compact) 4.dp else 4.5.dp)
                             .clip(CircleShape)
                             .background(chakraColor(r.center, look).copy(alpha = if (r.level != null) r.brightness else 0.35f)),
                     )
                 }
             }
             Text(
-                if (compact) "Chakras" else "Chakra view",
+                "Chakras",
                 color = if (chakraSelected) look.fg else look.dim,
-                fontSize = 13.sp,
+                fontSize = if (compact) 12.sp else 13.sp,
                 fontWeight = if (chakraSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontFamily = look.face,
+                maxLines = 1,
+            )
+        }
+
+        val skySelected = lens == YouTodayLens.Constellation
+        Row(
+            Modifier
+                .weight(0.95f)
+                .heightIn(min = 42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (skySelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
+                .border(
+                    BorderStroke(1.dp, if (skySelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
+                    RoundedCornerShape(14.dp),
+                )
+                .clickable(role = Role.Tab, onClickLabel = "Weekly constellation sky view") { tick(); onSelect(YouTodayLens.Constellation) }
+                .semantics { selected = skySelected }
+                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "✦",
+                color = if (skySelected) look.pulse else look.dim,
+                fontSize = 11.sp,
+                // Decorative; keep TalkBack from reading the glyph name before "7d Sky".
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            Text(
+                if (compact) "Sky" else "7d Sky",
+                color = if (skySelected) look.fg else look.dim,
+                fontSize = if (compact) 12.sp else 13.sp,
+                fontWeight = if (skySelected) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = look.face,
                 maxLines = 1,
             )

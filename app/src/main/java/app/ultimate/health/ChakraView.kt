@@ -1,11 +1,19 @@
 package app.ultimate.health
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitVerticalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.verticalDrag
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -16,14 +24,16 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,8 +48,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -58,13 +73,14 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 internal fun chakraColor(center: ChakraCenter, look: LookTokens): Color =
     Color(if (look.light) center.lightColorArgb else center.darkColorArgb)
 
 /**
- * Calm slow breathing wave (one full breath every 6 seconds = 10 breaths/min) for the seven chakra lights.
+ * Calm slow breathing wave (one full breath every 6 seconds = 10 breaths/min) for the chakra figure and lights.
  * Holds completely still at [PulseTempo.STATIC_LEVEL] whenever reduced motion is enabled.
  */
 internal fun chakraBreathPhase(elapsedMs: Long, reducedMotion: Boolean): Float {
@@ -73,10 +89,36 @@ internal fun chakraBreathPhase(elapsedMs: Long, reducedMotion: Boolean): Float {
     return (0.5 * (1.0 - cos(2.0 * PI * cycles))).toFloat().coerceIn(0f, 1f)
 }
 
+/** Subtle body scale for the meditative ink figure on the ~6 s breath cycle; strictly 1.0f under reduced motion. */
+internal fun chakraFigureBreathScale(breath: Float, reducedMotion: Boolean): Float {
+    if (reducedMotion) return 1f
+    return 1f + (breath.coerceIn(0f, 1f) - 0.5f) * 0.032f
+}
+
+/** Soft ink glow behind the meditative silhouette on inhale; 0f under reduced motion. */
+internal fun chakraFigureGlowAlpha(breath: Float, reducedMotion: Boolean, light: Boolean): Float {
+    if (reducedMotion) return 0f
+    val b = breath.coerceIn(0f, 1f)
+    return if (light) 0.06f + b * 0.14f else 0.10f + b * 0.24f
+}
+
+/** Expanding radius of a soft rating ripple originating at a center of radius [coreR]. */
+internal fun chakraRippleRadiusPx(coreR: Float, progress: Float): Float =
+    coreR + progress.coerceIn(0f, 1f) * coreR * 3.4f
+
+/** Eased fade-out alpha for a center rating ripple (`0f` at endpoints). */
+internal fun chakraRippleAlpha(progress: Float): Float {
+    val p = progress.coerceIn(0f, 1f)
+    if (p <= 0f || p >= 1f) return 0f
+    val inv = 1f - p
+    return (inv * inv * 0.78f).coerceIn(0f, 0.78f)
+}
+
 /**
- * Chakra day view: a fine hand-inked Compose Canvas silhouette with a vertical column of seven glowing
- * lights (Crown to Root), distinct geometric glyphs inside every center, slow breathing pulse that holds
- * still under reduced motion, and one-tap direct 1-5 rating for anyone who reflects in chakras.
+ * Chakra day view: a breathing hand-inked Compose Canvas silhouette with a vertical column of seven glowing
+ * lights (Crown to Root), distinct geometric glyphs inside every center, in-place vertical drag rating (1-5)
+ * with haptic ticks, expanding light ripples on rate, staggered rising light beam on check-in save, and
+ * one-tap direct 1-5 rating panel.
  *
  * Strictly reflective: clinical Health Connect numbers are never shown or mixed here.
  */
@@ -85,15 +127,51 @@ internal fun ChakraDayView(
     readings: List<ChakraReading>,
     onRateChakra: (ChakraCenter, Int) -> Unit,
     onBackToToday: () -> Unit,
+    onOpenConstellation: () -> Unit = {},
     modifier: Modifier = Modifier,
     initialSelected: ChakraCenter? = null,
+    risingLightProgress: Float = 0f,
+    rippleOverride: Pair<ChakraCenter, Float>? = null,
+    breathOverride: Float? = null,
 ) {
     val look = LocalLook.current
     val motion = motionOn()
     val tick = rememberLightTick()
-    val elapsedMs by rememberHudFrameClock(active = true, motion = motion)
-    val breath = chakraBreathPhase(elapsedMs, reducedMotion = !motion)
+    val elapsedMs by rememberHudFrameClock(active = breathOverride == null, motion = motion)
+    val breath = { breathOverride ?: chakraBreathPhase(elapsedMs, reducedMotion = !motion) }
+    val effectiveReducedMotion = !motion && breathOverride == null
     var selected by remember(initialSelected) { mutableStateOf(initialSelected) }
+
+    // Active ripple animation when a center is rated (disabled under reduced motion unless explicitly overridden).
+    var rippleCenter by remember { mutableStateOf<ChakraCenter?>(null) }
+    var rippleSeq by remember { mutableIntStateOf(0) }
+    val rippleAnim = remember { Animatable(0f) }
+
+    LaunchedEffect(rippleSeq, motion) {
+        if (rippleSeq == 0 || !motion) {
+            rippleAnim.snapTo(0f)
+            return@LaunchedEffect
+        }
+        rippleAnim.snapTo(0f)
+        rippleAnim.animateTo(1f, tween(durationMillis = 720, easing = FastOutSlowInEasing))
+    }
+
+    // Active in-place drag state on the figure.
+    var draggingState by remember { mutableStateOf<Pair<ChakraCenter, Int>?>(null) }
+
+    fun triggerRate(center: ChakraCenter, level: Int) {
+        onRateChakra(center, level)
+        if (motion) {
+            rippleCenter = center
+            rippleSeq++
+        }
+    }
+
+    val activeRipple: Pair<ChakraCenter, Float>? = rippleOverride
+        ?: rippleCenter?.let { c ->
+            val p = rippleAnim.value
+            if (p > 0f && p < 1f) c to p else null
+        }
 
     val cardBg = if (look.light) Color(0xFFFFFDF8) else Color(0xFF0E1621)
     val cardBorder = look.grid.copy(alpha = if (look.light) 0.55f else 0.7f)
@@ -110,7 +188,7 @@ internal fun ChakraDayView(
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Column(Modifier.weight(1f)) {
                     Text(
                         "Seven centers · Today",
@@ -119,21 +197,39 @@ internal fun ChakraDayView(
                         fontWeight = FontWeight.SemiBold,
                         fontFamily = look.face,
                     )
+                    val drag = draggingState
                     Text(
-                        "Tap a light to rate it from 1 to 5.",
-                        color = look.dim,
+                        if (drag != null) {
+                            "${drag.first.title} · ${drag.second}/5 ${ChakraEngine.toneWordFor(drag.second.toDouble())}"
+                        } else {
+                            "Tap or drag any center up/down to rate 1–5."
+                        },
+                        color = if (drag != null) chakraColor(drag.first, look) else look.dim,
                         fontSize = 12.sp,
+                        fontWeight = if (drag != null) FontWeight.SemiBold else FontWeight.Normal,
                         fontFamily = look.face,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
                 Box(
                     Modifier
                         .clip(RoundedCornerShape(14.dp))
+                        .background(look.fg.copy(alpha = 0.08f))
+                        .border(BorderStroke(1.dp, look.grid.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
+                        .clickable(onClickLabel = "Open 7-day star constellation") { tick(); onOpenConstellation() }
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                ) {
+                    Text("✦ Sky", color = look.fg, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, modifier = Modifier.clearAndSetSemantics { contentDescription = "7-day sky" })
+                }
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(14.dp))
                         .background(look.pulse.copy(alpha = 0.14f))
-                        .clickable(onClickLabel = "Return to Today dials") { tick(); onBackToToday() }
+                        .clickable(onClickLabel = "Return to Today orbs") { tick(); onBackToToday() }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {
-                    Text("Dials", color = look.pulse, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                    Text("Orbs", color = look.pulse, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
                 }
             }
 
@@ -146,8 +242,17 @@ internal fun ChakraDayView(
                             readings = readings,
                             selected = selected,
                             breath = breath,
+                            reducedMotion = effectiveReducedMotion,
+                            activeRipple = activeRipple,
+                            risingLightProgress = risingLightProgress,
+                            draggingState = draggingState,
                             look = look,
                             onSelect = { c -> tick(); selected = if (selected == c) null else c },
+                            onDraggingChange = { draggingState = it },
+                            onDragCommit = { center, level ->
+                                selected = center
+                                triggerRate(center, level)
+                            },
                             modifier = Modifier.fillMaxWidth().height(276.dp),
                         )
                         ChakraCompactLegend(
@@ -168,8 +273,17 @@ internal fun ChakraDayView(
                             readings = readings,
                             selected = selected,
                             breath = breath,
+                            reducedMotion = effectiveReducedMotion,
+                            activeRipple = activeRipple,
+                            risingLightProgress = risingLightProgress,
+                            draggingState = draggingState,
                             look = look,
                             onSelect = { c -> tick(); selected = if (selected == c) null else c },
+                            onDraggingChange = { draggingState = it },
+                            onDragCommit = { center, level ->
+                                selected = center
+                                triggerRate(center, level)
+                            },
                             modifier = Modifier.weight(0.95f).height(316.dp),
                         )
                         Column(
@@ -196,7 +310,7 @@ internal fun ChakraDayView(
                     look = look,
                     onRate = { level ->
                         tick()
-                        onRateChakra(selectedReading.center, level)
+                        triggerRate(selectedReading.center, level)
                     },
                     onClose = { selected = null },
                 )
@@ -217,33 +331,83 @@ internal fun ChakraDayView(
 private fun ChakraInkFigureCanvas(
     readings: List<ChakraReading>,
     selected: ChakraCenter?,
-    breath: Float,
+    breath: () -> Float,
+    reducedMotion: Boolean,
+    activeRipple: Pair<ChakraCenter, Float>?,
+    risingLightProgress: Float,
+    draggingState: Pair<ChakraCenter, Int>?,
     look: LookTokens,
     onSelect: (ChakraCenter) -> Unit,
+    onDraggingChange: (Pair<ChakraCenter, Int>?) -> Unit,
+    onDragCommit: (ChakraCenter, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptic = LocalHapticFeedback.current
+    val density = LocalDensity.current
+    val stepPx = with(density) { 24.dp.toPx() }
     val inkColor = look.fg.copy(alpha = if (look.light) 0.78f else 0.72f)
     val guideColor = look.grid.copy(alpha = if (look.light) 0.65f else 0.75f)
     val byCenter = remember(readings) { readings.associateBy { it.center } }
 
+    val latestByCenter by rememberUpdatedState(byCenter)
+    val latestOnSelect by rememberUpdatedState(onSelect)
+    val latestOnDraggingChange by rememberUpdatedState(onDraggingChange)
+    val latestOnDragCommit by rememberUpdatedState(onDragCommit)
+
+    fun hitTestCenter(pos: Offset, width: Float, height: Float): ChakraCenter? {
+        val cx = width * 0.5f
+        val hitRadius = minOf(width * 0.25f, height * 0.095f)
+        val nearest = ChakraCenter.entries.minByOrNull { c ->
+            val cy = height * c.spineYFraction
+            hypot(pos.x - cx, pos.y - cy)
+        } ?: return null
+        val cy = height * nearest.spineYFraction
+        return if (abs(pos.y - cy) <= height * 0.085f && abs(pos.x - cx) <= hitRadius) nearest else null
+    }
+
     Canvas(
         modifier
             .semantics {
-                contentDescription = "Hand-inked seated figure with seven chakra lights from Crown to Root. Tap a center to reflect."
+                contentDescription = "Hand-inked seated figure with seven chakra lights from Crown to Root. Tap or drag a center vertically to rate it from 1 to 5."
             }
-            .pointerInput(readings) {
-                detectTapGestures { tap ->
-                    val cx = size.width * 0.5f
-                    val hitRadius = (size.width * 0.34f).coerceAtLeast(48f)
-                    val nearest = ChakraCenter.entries.minByOrNull { c ->
-                        val cy = size.height * c.spineYFraction
-                        hypot(tap.x - cx, tap.y - cy)
-                    }
-                    if (nearest != null) {
-                        val cy = size.height * nearest.spineYFraction
-                        if (abs(tap.y - cy) <= size.height * 0.08f && abs(tap.x - cx) <= hitRadius) {
-                            onSelect(nearest)
+            .pointerInput(stepPx) {
+                awaitEachGesture {
+                    // Hit-test before slop. A swipe through the surrounding ink belongs to the page.
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val center = hitTestCenter(down.position, size.width.toFloat(), size.height.toFloat())
+                        ?: return@awaitEachGesture
+                    val start = latestByCenter[center]?.level?.roundToInt() ?: 3
+                    var level = start
+                    var distance = 0f
+                    fun update(delta: Float) {
+                        distance += delta
+                        val next = OrbMath.verticalDragToLevel(start, distance, stepPx)
+                        if (level != next) {
+                            level = next
+                            runCatching { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
                         }
+                        latestOnDraggingChange(center to level)
+                    }
+                    val drag = awaitVerticalTouchSlopOrCancellation(down.id) { change, over ->
+                        change.consume()
+                        update(over)
+                    } ?: return@awaitEachGesture
+                    try {
+                        val completed = verticalDrag(drag.id) { change ->
+                            update(change.positionChange().y)
+                            change.consume()
+                        }
+                        if (completed) latestOnDragCommit(center, level)
+                    } finally {
+                        latestOnDraggingChange(null)
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                detectTapGestures { tap ->
+                    val hit = hitTestCenter(tap, size.width.toFloat(), size.height.toFloat())
+                    if (hit != null) {
+                        latestOnSelect(hit)
                     }
                 }
             },
@@ -254,6 +418,9 @@ private fun ChakraInkFigureCanvas(
         val figScale = minOf(w, h * 0.72f)
         val fineStroke = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
         val hairStroke = Stroke(width = 0.85.dp.toPx(), cap = StrokeCap.Round)
+        val breath = breath()
+        val bodyScale = chakraFigureBreathScale(breath, reducedMotion)
+        val bodyGlowAlpha = chakraFigureGlowAlpha(breath, reducedMotion, look.light)
 
         // Subtle drafting registration frame and vertical spine plumb line
         val dash = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 6.dp.toPx()), 0f)
@@ -265,18 +432,74 @@ private fun ChakraInkFigureCanvas(
             pathEffect = dash,
         )
 
-        // Quiet aura oval framing the figure (hand-inked arc)
-        val auraW = figScale * 0.86f
-        val auraH = h * 0.90f
-        drawOval(
-            color = guideColor.copy(alpha = guideColor.alpha * 0.55f),
-            topLeft = Offset(cx - auraW / 2f, h * 0.04f),
-            size = Size(auraW, auraH),
-            style = hairStroke,
-        )
+        // Breathing quiet aura oval + meditative seated ink figure (scales gently around torso center)
+        withTransform({
+            scale(scaleX = bodyScale, scaleY = bodyScale, pivot = Offset(cx, h * 0.56f))
+        }) {
+            val auraW = figScale * 0.86f
+            val auraH = h * 0.90f
+            drawOval(
+                color = guideColor.copy(alpha = guideColor.alpha * (0.50f + (if (reducedMotion) 0f else breath * 0.25f))),
+                topLeft = Offset(cx - auraW / 2f, h * 0.04f),
+                size = Size(auraW, auraH),
+                style = hairStroke,
+            )
 
-        // Seated meditative figure drawn in continuous hand-inked Bezier lines
-        drawMeditativeInkFigure(cx = cx, h = h, scale = figScale, ink = inkColor, stroke = fineStroke)
+            // Soft luminous ink halo behind the figure on the breath cycle
+            if (bodyGlowAlpha > 0.005f) {
+                val glowStroke = Stroke(width = 4.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                drawMeditativeInkFigure(
+                    cx = cx,
+                    h = h,
+                    scale = figScale,
+                    ink = look.pulse.copy(alpha = bodyGlowAlpha),
+                    stroke = glowStroke,
+                )
+            }
+
+            // Seated meditative figure drawn in continuous hand-inked Bezier lines
+            drawMeditativeInkFigure(cx = cx, h = h, scale = figScale, ink = inkColor, stroke = fineStroke)
+        }
+
+        // Rising line of light from Root up to Crown when saving a check-in
+        val risingActive = risingLightProgress > 0f && risingLightProgress < 1f
+        if (risingActive) {
+            val env = RisingLightMath.beamAlpha(risingLightProgress, reducedMotion = false)
+            if (env > 0.001f) {
+                val rootY = h * ChakraCenter.Root.spineYFraction
+                val crownY = h * ChakraCenter.Crown.spineYFraction
+                val headY = h * RisingLightMath.headYFraction(risingLightProgress)
+                drawLine(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            look.pulse.copy(alpha = 0.92f * env),
+                            look.glow.copy(alpha = 0.55f * env),
+                            Color.Transparent,
+                        ),
+                        startY = headY,
+                        endY = rootY,
+                    ),
+                    start = Offset(cx, rootY),
+                    end = Offset(cx, headY.coerceIn(crownY, rootY)),
+                    strokeWidth = 3.2.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                // Bright spearhead spark at the leading edge of the rising light
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = 0.85f * env),
+                            look.pulse.copy(alpha = 0.45f * env),
+                            Color.Transparent,
+                        ),
+                        center = Offset(cx, headY),
+                        radius = 16.dp.toPx(),
+                    ),
+                    radius = 16.dp.toPx(),
+                    center = Offset(cx, headY),
+                )
+            }
+        }
 
         // Horizontal subtle registration ticks at each center plane
         for (center in ChakraCenter.entries) {
@@ -290,23 +513,26 @@ private fun ChakraInkFigureCanvas(
         // Seven lights along the spine
         for (center in ChakraCenter.entries) {
             val reading = byCenter[center]
+            val isDraggingThis = draggingState?.first == center
             val cy = h * center.spineYFraction
             val color = chakraColor(center, look)
-            val isSelected = selected == center
-            val level = reading?.level
-            val baseBrightness = reading?.brightness ?: 0.16f
+            val isSelected = selected == center || isDraggingThis
+            val level: Double? = if (isDraggingThis) draggingState!!.second.toDouble() else reading?.level
+            val riseGlow = if (risingActive) RisingLightMath.centerGlow(center, risingLightProgress, reducedMotion = false) else 0f
+            val baseBrightness = (if (isDraggingThis) ChakraEngine.brightnessFor(level) else (reading?.brightness ?: 0.16f))
+                .coerceAtLeast(if (riseGlow > 0f) 0.35f + riseGlow * 0.65f else 0f)
             // Gentle breathing modulation: stronger when lit, subtle when unlogged
-            val pulseScale = if (level != null) 0.92f + breath * 0.16f else 1.0f
+            val pulseScale = if (level != null || riseGlow > 0f) 0.92f + breath * 0.16f + riseGlow * 0.22f else 1.0f
             val coreR = (if (level != null) 7.5f + ((level - 1.0) / 4.0).toFloat() * 4.5f else 7.0f).dp.toPx()
-            val haloR = coreR * (if (level != null) 2.5f else 1.45f) * pulseScale
+            val haloR = coreR * (if (level != null || riseGlow > 0f) 2.5f else 1.45f) * pulseScale
 
-            // Outer soft radial bloom (only crisp atmospheric halo, no muddy blobs)
-            if (level != null) {
+            // Outer soft radial bloom (crisp atmospheric halo, no muddy blobs)
+            if (level != null || riseGlow > 0f) {
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            color.copy(alpha = (0.48f * baseBrightness).coerceIn(0.12f, 0.56f)),
-                            color.copy(alpha = (0.16f * baseBrightness).coerceIn(0.04f, 0.22f)),
+                            color.copy(alpha = (0.48f * baseBrightness + riseGlow * 0.22f).coerceIn(0.12f, 0.72f)),
+                            color.copy(alpha = (0.16f * baseBrightness + riseGlow * 0.10f).coerceIn(0.04f, 0.30f)),
                             Color.Transparent,
                         ),
                         center = Offset(cx, cy),
@@ -317,26 +543,82 @@ private fun ChakraInkFigureCanvas(
                 )
             }
 
-            // Selection precision ring
+            // Soft expanding ripple when this center was just rated
+            if (activeRipple != null && activeRipple.first == center) {
+                val p = activeRipple.second
+                val ripR = chakraRippleRadiusPx(coreR, p)
+                val ripAlpha = chakraRippleAlpha(p)
+                if (ripAlpha > 0.005f) {
+                    drawCircle(
+                        color = color.copy(alpha = ripAlpha),
+                        radius = ripR,
+                        center = Offset(cx, cy),
+                        style = Stroke(width = (2.2f * (1f - p * 0.55f)).dp.toPx()),
+                    )
+                    // Delicate trailing inner echo ring
+                    val echoP = (p - 0.18f).coerceAtLeast(0f)
+                    val echoAlpha = chakraRippleAlpha(echoP) * 0.55f
+                    if (echoAlpha > 0.005f) {
+                        drawCircle(
+                            color = color.copy(alpha = echoAlpha),
+                            radius = chakraRippleRadiusPx(coreR, echoP),
+                            center = Offset(cx, cy),
+                            style = Stroke(width = 1.1.dp.toPx()),
+                        )
+                    }
+                }
+            }
+
+            // Selection / drag precision ring
             if (isSelected) {
                 drawCircle(
-                    color = look.fg.copy(alpha = 0.85f),
+                    color = if (isDraggingThis) color else look.fg.copy(alpha = 0.85f),
                     radius = coreR + 5.dp.toPx(),
                     center = Offset(cx, cy),
-                    style = Stroke(width = 1.4.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()), 0f)),
+                    style = Stroke(
+                        width = if (isDraggingThis) 1.8.dp.toPx() else 1.4.dp.toPx(),
+                        pathEffect = if (isDraggingThis) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()), 0f),
+                    ),
                 )
             }
 
+            // Live 5-dot vertical drag gauge next to the center while dragging in place
+            if (isDraggingThis) {
+                val dragLvl = draggingState!!.second
+                val gx = (cx + coreR + 18.dp.toPx()).coerceAtMost(w - 10.dp.toPx())
+                val span = 44.dp.toPx()
+                val topY = (cy - span / 2f).coerceAtLeast(10.dp.toPx())
+                val botY = (topY + span).coerceAtMost(h - 10.dp.toPx())
+                drawLine(
+                    color = look.grid.copy(alpha = 0.65f),
+                    start = Offset(gx, topY),
+                    end = Offset(gx, botY),
+                    strokeWidth = 1.4.dp.toPx(),
+                    cap = StrokeCap.Round,
+                )
+                for (step in 1..5) {
+                    val frac = 1f - (step - 1) / 4f
+                    val sy = topY + (botY - topY) * frac
+                    val activeStep = step == dragLvl
+                    val litStep = step <= dragLvl
+                    drawCircle(
+                        color = if (litStep) color else look.grid.copy(alpha = 0.6f),
+                        radius = if (activeStep) 3.8.dp.toPx() else 2.0.dp.toPx(),
+                        center = Offset(gx, sy),
+                    )
+                }
+            }
+
             // Core light orb + ink contour
-            if (level != null) {
+            if (level != null || riseGlow > 0.1f) {
                 drawCircle(
-                    color = color.copy(alpha = (0.24f + 0.68f * baseBrightness).coerceIn(0.25f, 0.95f)),
-                    radius = coreR * (0.96f + 0.08f * breath),
+                    color = color.copy(alpha = (0.24f + 0.68f * baseBrightness).coerceIn(0.25f, 0.96f)),
+                    radius = coreR * (0.96f + 0.08f * breath + riseGlow * 0.10f),
                     center = Offset(cx, cy),
                 )
                 drawCircle(
                     color = color,
-                    radius = coreR * (0.96f + 0.08f * breath),
+                    radius = coreR * (0.96f + 0.08f * breath + riseGlow * 0.10f),
                     center = Offset(cx, cy),
                     style = Stroke(width = 1.3.dp.toPx()),
                 )
@@ -350,7 +632,7 @@ private fun ChakraInkFigureCanvas(
             }
 
             // Distinct geometric glyph inside each center so color is never the only indicator
-            val glyphTint = if (level != null) {
+            val glyphTint = if (level != null || riseGlow > 0.25f) {
                 if (look.light) Color.White else Color(0xFF0A111A)
             } else {
                 color.copy(alpha = 0.72f)

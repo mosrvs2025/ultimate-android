@@ -69,7 +69,9 @@ object HealthReader {
     }
 
     /** The last [count] days, oldest first, for the kinds in [kinds]. Each part fails on its own, so one missing type doesn't hide the rest. */
-    suspend fun days(c: Context, kinds: Set<HealthKind>, count: Int = 60): List<HealthDay> {
+    suspend fun days(c: Context, kinds: Set<HealthKind>, count: Int = 60, grantedPermissions: Set<String>? = null): List<HealthDay> {
+        fun canRead(record: KClass<out androidx.health.connect.client.records.Record>) =
+            grantedPermissions == null || HealthPermission.getReadPermission(record) in grantedPermissions
         val client = HealthConnectClient.getOrCreate(c); val zone = ZoneId.systemDefault()
         val start = LocalDate.now(zone).minusDays(count - 1L)
         val from = start.atStartOfDay(zone).toInstant(); val now = Instant.now()
@@ -80,8 +82,15 @@ object HealthReader {
 
         if (HealthKind.Activity in kinds) runCatching {
             // Health Connect's own daily totals merge overlapping sources (phone and watch both counting steps) properly.
+            val metrics = setOfNotNull(
+                StepsRecord.COUNT_TOTAL.takeIf { canRead(StepsRecord::class) },
+                DistanceRecord.DISTANCE_TOTAL.takeIf { canRead(DistanceRecord::class) },
+                ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL.takeIf { canRead(ActiveCaloriesBurnedRecord::class) },
+                FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL.takeIf { canRead(FloorsClimbedRecord::class) },
+            )
+            if (metrics.isEmpty()) return@runCatching
             val r = client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(
-                setOf(StepsRecord.COUNT_TOTAL, DistanceRecord.DISTANCE_TOTAL, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, FloorsClimbedRecord.FLOORS_CLIMBED_TOTAL),
+                metrics,
                 TimeRangeFilter.between(start.atStartOfDay(), now.atZone(zone).toLocalDateTime()), Period.ofDays(1)))
             r.forEach { p ->
                 val d = p.startTime.toLocalDate().toEpochDay()
@@ -90,15 +99,15 @@ object HealthReader {
             }
         }
         if (HealthKind.Heart in kinds) {
-            runCatching {
+            if (canRead(HeartRateRecord::class)) runCatching {
                 val byDay = HashMap<Long, MutableList<Long>>()
                 client.readRecords(ReadRecordsRequest(HeartRateRecord::class, range, pageSize = 5000)).records.forEach { r -> r.samples.forEach { byDay.getOrPut(dayOf(it.time)) { ArrayList() }.add(it.beatsPerMinute) } }
                 byDay.forEach { (d, v) -> put(d) { it.copy(avgHr = v.average().toLong(), maxHr = v.max()) } }
             }
-            runCatching { client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, range, pageSize = 1000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(restingHr = v.minOf { r -> r.beatsPerMinute }) } } }
-            runCatching { client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(hrvMs = v.map { r -> r.heartRateVariabilityMillis }.average()) } } }
+            if (canRead(RestingHeartRateRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(RestingHeartRateRecord::class, range, pageSize = 1000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(restingHr = v.minOf { r -> r.beatsPerMinute }) } } }
+            if (canRead(HeartRateVariabilityRmssdRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(HeartRateVariabilityRmssdRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(hrvMs = v.map { r -> r.heartRateVariabilityMillis }.average()) } } }
         }
-        if (HealthKind.Sleep in kinds) runCatching {
+        if (HealthKind.Sleep in kinds && canRead(SleepSessionRecord::class)) runCatching {
             client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range, pageSize = 500)).records.forEach { s ->
                 // A night counts for the day you wake up.
                 val d = dayOf(s.endTime)
@@ -109,18 +118,18 @@ object HealthReader {
                 put(d) { it.copy(sleepMin = (it.sleepMin ?: 0) + total, deepMin = (it.deepMin ?: 0) + deep, remMin = (it.remMin ?: 0) + rem) }
             }
         }
-        if (HealthKind.Workouts in kinds) runCatching {
+        if (HealthKind.Workouts in kinds && canRead(ExerciseSessionRecord::class)) runCatching {
             client.readRecords(ReadRecordsRequest(ExerciseSessionRecord::class, range, pageSize = 500)).records.forEach { w ->
                 put(dayOf(w.startTime)) { it.copy(workouts = it.workouts + 1, workoutMin = it.workoutMin + (w.endTime.toEpochMilli() - w.startTime.toEpochMilli()) / 60_000) }
             }
         }
         if (HealthKind.Vitals in kinds) {
-            runCatching { client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } } }
-            runCatching { client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(breathsPerMin = v.map { r -> r.rate }.average()) } } }
+            if (canRead(OxygenSaturationRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(spo2 = v.map { r -> r.percentage.value }.average()) } } }
+            if (canRead(RespiratoryRateRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(RespiratoryRateRecord::class, range, pageSize = 2000)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(breathsPerMin = v.map { r -> r.rate }.average()) } } }
         }
         if (HealthKind.Body in kinds) {
-            runCatching { client.readRecords(ReadRecordsRequest(WeightRecord::class, range, pageSize = 500)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(weightKg = v.last().weight.inKilograms) } } }
-            runCatching { client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range, pageSize = 500)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(bodyFatPct = v.last().percentage.value) } } }
+            if (canRead(WeightRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(WeightRecord::class, range, pageSize = 500)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(weightKg = v.last().weight.inKilograms) } } }
+            if (canRead(BodyFatRecord::class)) runCatching { client.readRecords(ReadRecordsRequest(BodyFatRecord::class, range, pageSize = 500)).records.groupBy { dayOf(it.time) }.forEach { (d, v) -> put(d) { it.copy(bodyFatPct = v.last().percentage.value) } } }
         }
         return days.values.sortedBy { it.day }
     }

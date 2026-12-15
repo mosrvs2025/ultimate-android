@@ -11,5 +11,7 @@
     <cache-path name="worldscan" path="worldscan/" />
     <!-- Transcripts exported from Recorder (TXT, SRT, VTT, JSON, Markdown, CSV), made only when you choose to share one. -->
     <cache-path name="transcripts" path="transcripts/" />
+    <!-- User-initiated JSON exports ("Export everything" or single section), cleared before each new share. -->
+    <cache-path name="exports" path="exports/" />
     <external-path name="storage" path="." />
 </paths>

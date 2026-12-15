@@ -2,9 +2,12 @@ package app.ultimate.timeline
 
 import app.ultimate.health.ActivityScreen
 import app.ultimate.health.SecureWindowEffect
+import app.ultimate.health.YouExportScreen
 import app.ultimate.health.YouToday
 import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,9 +20,14 @@ import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Face
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material3.Button
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -95,10 +103,34 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
         })
     }
     var aboutMe by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var showExport by remember { mutableStateOf(false) }
+
+    if (showExport) {
+        BackHandler { showExport = false }
+        YouExportScreen(app = app, embedded = false, onClose = { showExport = false })
+        return
+    }
+
     Scaffold(topBar = {
         TopAppBar(title = { Text("You") }, navigationIcon = { ToolBackButton(onExit) }, actions = {
             TextButton({ aboutMe = true }) { Icon(Icons.Rounded.AutoAwesome, null); Text("  For your AI") }
             ShellActions()
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(Icons.Rounded.MoreVert, "More options")
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Export everything") },
+                        leadingIcon = { Icon(Icons.Rounded.SaveAlt, null) },
+                        onClick = {
+                            menuOpen = false
+                            showExport = true
+                        },
+                    )
+                }
+            }
         })
     }) { pad ->
         Column(Modifier.padding(pad)) {

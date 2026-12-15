@@ -47,6 +47,23 @@ class FlavorIsolationTest {
         assertEquals(0, ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
     }
 
+    @Test fun jsonSharingUsesPrivateProviderWithUriGrantsAndNoHealthHistoryAccess() {
+        val provider = requireNotNull(ctx.packageManager.resolveContentProvider("${ctx.packageName}.files", 0))
+        assertFalse(provider.exported)
+        assertTrue(provider.grantUriPermissions)
+        assertFalse("android.permission.health.READ_HEALTH_DATA_HISTORY" in requested)
+        assertFalse("android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND" in requested)
+        val paths = mutableListOf<Pair<String, String?>>()
+        ctx.resources.getXml(R.xml.file_paths).use { parser ->
+            while (parser.next() != XmlPullParser.END_DOCUMENT) {
+                if (parser.eventType == XmlPullParser.START_TAG && parser.getAttributeValue(null, "name") == "exports") {
+                    paths += parser.name to parser.getAttributeValue(null, "path")
+                }
+            }
+        }
+        assertEquals(listOf("cache-path" to "exports/"), paths)
+    }
+
     @Test fun phase1bAddsNoNewPermissions() {
         assertFalse("READ_CALENDAR is phase 2 only", "android.permission.READ_CALENDAR" in requested)
         assertFalse("USE_BIOMETRIC is phase 2 only", "android.permission.USE_BIOMETRIC" in requested)
