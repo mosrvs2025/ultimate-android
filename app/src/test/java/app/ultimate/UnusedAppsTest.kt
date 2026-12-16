@@ -40,9 +40,10 @@ class UnusedAppsTest {
     }
 
     @Test fun fallbackBulkPickSkipsIdleNotesEvenWithLocalizedLabels() {
-        val apps = listOf(app("QuickMemo"), app("Local", pkg = "com.google.android.keep"), app("Game"))
+        val apps = listOf(app("QuickMemo"), app("Local", pkg = "com.google.android.keep"),
+            app("Local", pkg = "org.example.notes"), app("Game"))
         val idle = UnusedApps.candidates(apps, now, true)
-        assertEquals(3, idle.size)
+        assertEquals(listOf("Game"), idle.map { it.app.label })
         assertEquals(listOf("Game"), UnusedApps.suggested(idle).map { it.app.label })
     }
 

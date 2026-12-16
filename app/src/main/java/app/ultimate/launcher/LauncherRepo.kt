@@ -102,6 +102,7 @@ class LauncherRepo(context: Context) {
 
     private fun youGlance(): YouGlance {
         val uApp = app as? UltimateApp ?: return YouGlance(0, null)
+        if (uApp.youLock.locked) return YouGlance(0, null)
         MoodLogMigration.migrateIfNeeded(app, uApp.youJournal)
         val today = java.time.LocalDate.now().toEpochDay()
         val entries = uApp.youJournal.read().entries

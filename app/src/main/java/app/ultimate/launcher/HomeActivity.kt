@@ -5,7 +5,8 @@ import android.os.Build
 import android.os.Bundle
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import app.ultimate.UltimateApp
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +20,7 @@ import kotlinx.coroutines.launch
  * The home screen activity Android shows when you press Home, once you have chosen Ultimate as your home app. It is separate from
  * Ultimate's own window, so opening Ultimate from home and pressing Home again comes back here as with any launcher.
  */
-class HomeActivity : ComponentActivity() {
+class HomeActivity : FragmentActivity() {
     private val presses = mutableIntStateOf(0)
     private lateinit var repo: LauncherRepo
 
@@ -45,6 +46,12 @@ class HomeActivity : ComponentActivity() {
     }
 
     private var platformBack: OnBackInvokedCallback? = null
+
+    // Launcher Settings also hosts You export.
+    override fun onStop() {
+        (application as UltimateApp).youLock.onAppBackgrounded()
+        super.onStop()
+    }
 
     override fun onDestroy() {
         if (Build.VERSION.SDK_INT >= 33) platformBack?.let { onBackInvokedDispatcher.unregisterOnBackInvokedCallback(it) }

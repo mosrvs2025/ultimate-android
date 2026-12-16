@@ -24,6 +24,7 @@ import app.ultimate.UltimateApp
 import app.ultimate.declutter.DeckDecision
 import app.ultimate.declutter.DeclutterTool
 import app.ultimate.declutter.KeptRecord
+import app.ultimate.declutter.KeptRules
 import app.ultimate.pluck.model.Replacement
 import app.ultimate.rules.Describe
 import app.ultimate.rules.Rule
@@ -48,7 +49,7 @@ enum class ExportSection(
     Journal(
         key = "journal",
         title = "Journal",
-        subtitle = "Decrypted check-ins, moods, feelings, practices, notes & direct chakra ratings",
+        subtitle = "Decrypted check-ins, moods, feelings, practices, notes, direct chakra ratings & trends",
     ),
     Chakra(
         key = "chakra",
@@ -73,7 +74,7 @@ enum class ExportSection(
     Settings(
         key = "settings",
         title = "Settings",
-        subtitle = "User preferences (keys, tokens, ciphertexts & credentials excluded)",
+        subtitle = "User preferences and You lock status (keys, tokens, ciphertexts & credentials excluded)",
     ),
 }
 
@@ -139,6 +140,7 @@ data class ExportSnapshot(
     val declutter: DeclutterExportInput = DeclutterExportInput(),
     val rules: List<Rule> = emptyList(),
     val rawSettingsByFile: Map<String, Map<String, Any?>> = emptyMap(),
+    val youLockEnabled: Boolean = false,
 )
 
 /** Output of [YouExportBuilder.build], carrying the JSON payload plus honest warnings (e.g. journal corruption). */
@@ -197,7 +199,7 @@ object ExportSecretFilter {
     private val SENSITIVE_KEY_SUBSTRINGS = listOf(
         "secret", "token", "password", "passwd", "apikey", "api_key", "keystore",
         "ciphertext", "credential", "privatekey", "private_key", "bearer", "mnemonic",
-        "oauth", "anthropic", "openai", "passphrase", "passcode", "authorization",
+        "oauth", "anthropic", "openai", "passphrase", "passcode", "authorization", "biometric", "fingerprint",
     )
 
     private val CACHE_BLOB_KEYS_BY_FILE: Map<String, Set<String>> = mapOf(
@@ -342,12 +344,16 @@ object YouExportBuilder {
         val sectionsObj = JSONObject()
         for (section in ordered) {
             when (section) {
-                ExportSection.Journal -> sectionsObj.put(section.key, buildJournalSection(snapshot.journal, snapshot.zone))
+                ExportSection.Journal -> sectionsObj.put(section.key, buildJournalSection(snapshot.journal, snapshot.zone)
+                    .put("trends", buildTrends(snapshot, ExportSection.HealthConnect in sections)))
                 ExportSection.Chakra -> sectionsObj.put(section.key, buildChakraSection(snapshot.journal))
                 ExportSection.HealthConnect -> sectionsObj.put(section.key, buildHealthSection(snapshot.health))
                 ExportSection.Declutter -> sectionsObj.put(section.key, buildDeclutterSection(snapshot.declutter, snapshot.zone))
                 ExportSection.Rules -> sectionsObj.put(section.key, buildRulesSection(snapshot.rules))
-                ExportSection.Settings -> sectionsObj.put(section.key, buildSettingsSection(snapshot.rawSettingsByFile))
+                ExportSection.Settings -> sectionsObj.put(section.key, buildSettingsSection(snapshot.rawSettingsByFile)
+                    .put("you_lock", JSONObject()
+                        .put("enabled", snapshot.youLockEnabled)
+                        .put("method", if (snapshot.youLockEnabled) "biometric_or_device_credential" else "none")))
             }
         }
         // Whole free-text fields (notes, rule text, labels) are replaced when they look like a credential.
@@ -410,17 +416,50 @@ object YouExportBuilder {
 
     private fun aiSectionGuide(section: ExportSection): String = when (section) {
         ExportSection.Journal ->
-            "decrypted reflective check-ins (status, entry_count, unreadable_entries, entries[] with date, mode, mental/emotional/physical/spiritual on 1-5 scale, feeling, soreness, practice, note, chakra_ratings 1-5)."
+            "decrypted reflective check-ins (status, entry_count, unreadable_entries, entries[] with date, mode, mental/emotional/physical/spiritual on 1-5 scale, feeling, soreness, practice, note, chakra_ratings 1-5). trends[] contains 7/30/90-day daily means and observations. With Health Connect, Pearson r pairs same-day readings (sleep by wake date) over at least 10 days. Correlation does not imply cause."
         ExportSection.Chakra ->
             "per-day computed seven-center reflections from ChakraEngine (days[] with date and centers[] Crown->Root, level 1.0-5.0 or null, source FromDials/DirectRating/None, tone)."
         ExportSection.HealthConnect ->
             "daily summaries for granted metrics only. days[] uses steps, distance_m, active_kcal, floors, sleep_min, deep_sleep_min, rem_sleep_min, resting_hr_bpm, avg_hr_bpm, max_hr_bpm, hrv_ms, workouts (count), workout_min, spo2_pct, breaths_per_min, weight_kg and body_fat_pct. Missing values are unknown."
         ExportSection.Declutter ->
-            "app cleanup decisions (kept apps with 90-day keep timestamps, session removals, session later queue, custom_replacements, accepted_replacements)."
+            "app cleanup decisions (kept apps with 90-day keep timestamps, session removals (status Kept means still installed and does not add a 90-day keep), session later queue, custom_replacements, accepted_replacements)."
         ExportSection.Rules ->
             "user automation rules (rules[] with name, enabled, undo_when_ends, plain-English summary, trigger, actions)."
         ExportSection.Settings ->
-            "non-secret app and launcher preferences grouped by preference file (sensitive settings filtered)."
+            "non-secret app and launcher preferences grouped by preference file, plus you_lock (enabled and method only)."
+    }
+
+    private fun buildTrends(snapshot: ExportSnapshot, includeHealth: Boolean): JSONArray {
+        val today = Instant.ofEpochMilli(snapshot.exportedAtMs).atZone(snapshot.zone).toLocalDate().toEpochDay()
+        // Filter before generating prose. Lowercasing or embedding a secret can defeat whole-value checks.
+        val entries = snapshot.journal.entries.filter { it.day in (today - 89)..today }.map { e ->
+            e.copy(practice = e.practice?.takeUnless(ExportSecretFilter::isSensitiveValue),
+                soreness = e.soreness?.takeUnless(ExportSecretFilter::isSensitiveValue))
+        }
+        val health = snapshot.health
+        val shared = YouTrendsMath.sharedSignals(includeHealth && health.available, health.grantedPermissions)
+        return JSONArray().apply {
+            for (range in TrendRange.entries) {
+                val averages = JSONObject()
+                for (series in TrendSeries.entries) {
+                    val summary = YouTrendsMath.summarize(entries, series, range, today)
+                    averages.put(series.id, summary.average ?: JSONObject.NULL)
+                }
+                val correlations = JSONArray()
+                YouTrendsMath.correlations(entries, health.days, shared, range, today).forEach { c ->
+                    correlations.put(JSONObject().put("series", c.series.id).put("signal", c.signal.id)
+                        .put("paired_days", c.pairedDays).put("pearson_r", c.r))
+                }
+                val insights = JSONArray()
+                YouTrendsMath.insights(entries, health.days, shared, range, today).forEach { insight ->
+                    insights.put(JSONObject().put("text", ExportSecretFilter.exportText(insight.text))
+                        .put("paired_days", insight.pairedDays)
+                        .put("factors", JSONArray(insight.factors.map(ExportSecretFilter::exportText))))
+                }
+                put(JSONObject().put("range_days", range.days).put("averages", averages)
+                    .put("correlations", correlations).put("insights", insights))
+            }
+        }
     }
 
     internal fun buildJournalSection(journal: JournalReadResult, zone: ZoneId): JSONObject {
@@ -589,6 +628,8 @@ object YouExportBuilder {
                     put("package_name", r.packageName)
                     put("label", ExportSecretFilter.exportText(r.label))
                     put("status", r.status)
+                    // Keep the legacy status for readers of schema 1.
+                    if (r.status == "Kept") put("still_installed", true)
                     put("backed_up", r.backedUp)
                 },
             )
@@ -740,7 +781,7 @@ object YouExportCollector {
         val hcAllowed = if (hcAvail) runCatching { HealthReader.allowed(app) }.getOrDefault(emptySet()) else emptySet()
         val grantedCount = if (hcAvail) ExportHealthMetric.entries.count { it.permission in hcAllowed } else 0
 
-        val keptCount = app.declutterKept.records.value.size
+        val keptCount = KeptRules.active(app.declutterKept.records.value, System.currentTimeMillis()).size
         val marks = app.pluckReplacements.marks.value
         val rulesCount = if (BuildConfig.HAS_RULES) app.rules.rules.value.size else 0
         val settingsFiles = ExportSecretFilter.filterSettings(readAllowedPrefs(app)).size
@@ -806,7 +847,7 @@ object YouExportCollector {
         }
 
         val declutter = if (ExportSection.Declutter in sections) {
-            val kept = app.declutterKept.records.value.values.toList()
+            val kept = KeptRules.active(app.declutterKept.records.value, nowMs).values.toList()
             val marks = app.pluckReplacements.marks.value
             val sessionUi = app.tools.filterIsInstance<DeclutterTool>().firstOrNull()?.session?.ui?.value
             val removals = buildList {
@@ -872,6 +913,7 @@ object YouExportCollector {
             declutter = declutter,
             rules = rules,
             rawSettingsByFile = rawSettings,
+            youLockEnabled = ExportSection.Settings in sections && app.youLock.enabled,
         )
         YouExportBuilder.build(snapshot, sections)
     }

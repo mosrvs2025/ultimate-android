@@ -30,6 +30,7 @@ object UnusedApps {
     fun candidates(apps: List<InstalledApp>, now: Long, usageKnown: Boolean, minIdleDays: Long = 30): List<Droppable> {
         if (!usageKnown) return emptyList()
         return apps.mapNotNull { a ->
+            if (app.ultimate.pluck.model.Replacements.isNotesApp(a.label, a.pkg)) return@mapNotNull null
             val (days, atLeast) = idle(a, now)
             val covered = a.coveredBy != null
             // An app that an Ultimate tool already does is offered once it has not been opened for a week; any other after a month.
@@ -38,7 +39,7 @@ object UnusedApps {
                 covered -> "${a.coveredBy} in Ultimate does this" + if (days >= 7) " · not opened in ${if (atLeast) "at least " else ""}$days days" else ""
                 else -> "Not opened in ${if (atLeast) "at least " else ""}$days days"
             }
-            Droppable(a, days, atLeast, reason, careful(a.label, a.pkg) || app.ultimate.pluck.model.Replacements.isNotesApp(a.label, a.pkg))
+            Droppable(a, days, atLeast, reason, careful(a.label, a.pkg))
         }.sortedWith(compareByDescending<Droppable> { it.app.coveredBy != null }.thenByDescending { it.atLeast || it.idleDays >= WINDOW_DAYS }.thenByDescending { it.app.sizeBytes }.thenByDescending { it.idleDays })
     }
 

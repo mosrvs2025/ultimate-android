@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 192
-        versionName = "2.64.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 193
+        versionName = "2.65.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -314,8 +314,6 @@ dependencies {
     "ultimateplusImplementation"("com.google.ar:core:1.44.0")
     // Watch: Wear OS's own phone-watch link (Bluetooth, Wi-Fi or the internet), for Ultimate+ on a Galaxy Watch.
     "ultimateplusImplementation"("com.google.android.gms:play-services-wearable:18.2.0")
-    // play-services-wearable brings androidx.fragment 1.0; activity-result APIs need 1.3 or later.
-    "ultimateplusImplementation"("androidx.fragment:fragment-ktx:1.8.5")
     // "Install on my watch": pairs with the watch over wireless debugging and installs the bundled watch app.
     "ultimateplusImplementation"("com.github.MuntashirAkon:libadb-android:3.1.1")
     // Its own Bouncy Castle (MIT), used directly to make the phone's pairing certificate.
@@ -336,6 +334,10 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.github.termux.termux-app:terminal-view:v0.118.1")
     implementation("androidx.activity:activity-compose:1.9.3")
+    // FragmentActivity for MainActivity (required by BiometricPrompt for optional You app lock) and modern activity-result APIs across every edition.
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
+    // Optional biometric / device-credential app lock for You (uses USE_BIOMETRIC normal permission, fully offline).
+    implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     // Air mode: the camera runs in a service while you use other apps.

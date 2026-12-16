@@ -57,6 +57,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     val declutterKept: app.ultimate.declutter.KeptAppsStore by lazy { app.ultimate.declutter.KeptAppsStore(this) }
     val youJournal: app.ultimate.health.YouJournalStore by lazy { app.ultimate.health.YouJournalStore(this) }
     val youSupportPrefs: app.ultimate.health.SupportCardPrefs by lazy { app.ultimate.health.SupportCardPrefs(this) }
+    val youLock: app.ultimate.health.YouLockManager by lazy { app.ultimate.health.YouLockManager(this) }
 
     // Video to audio
     val audioStore: AudioStore by lazy { AudioStore(this) }

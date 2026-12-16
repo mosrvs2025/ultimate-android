@@ -20,6 +20,29 @@ import app.ultimate.health.YouCheckInPanelMode
 import app.ultimate.health.YouExportContent
 import app.ultimate.health.YouExportUiState
 import app.ultimate.health.YouTodayContent
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import app.ultimate.health.TrendRange
+import app.ultimate.health.PassiveSignal
+import app.ultimate.health.YouLockManager
+import app.ultimate.health.YouLockScreen
+import app.ultimate.health.YouTrendsUiState
+import app.ultimate.health.YouTrendsView
 import app.ultimate.health.YouTodayLens
 import app.ultimate.health.YouTodayUiState
 import app.ultimate.launcher.LocalLook
@@ -280,5 +303,91 @@ class YouMagicShotsTest {
                 pendingActionDescription = "Ultimate full export",
             ),
         )
+    }
+
+    private fun trendEntries(): List<JournalEntry> = (0 until 30).map { i ->
+        val day = today - 29 + i
+        val swim = i % 3 == 0
+        JournalEntry(
+            "t-$i", day, morningMs + (day - today) * 86_400_000L, CheckInMode.FullCheckIn, 2,
+            mental = 3 + (i % 4) / 2, emotional = 3 + (i % 5) / 3, physical = if (swim) 5 else 3 + (i % 2),
+            spiritual = if (swim) 5 else 3, practice = if (swim) "Swim" else null,
+        )
+    }
+
+    private fun trendHealth(): List<HealthDay> = (0 until 30).map { i ->
+        HealthDay(day = today - 29 + i, steps = 4_000L + (i % 7) * 900L, sleepMin = 380L + (i % 5) * 28L, restingHr = 58L - (i % 3), hrvMs = 48.0 + (i % 6) * 3)
+    }
+
+    private fun renderTrends(name: String, offsetDp: Int = 0, overlay: PassiveSignal? = null) {
+        assumeTrue(dir != null)
+        withAnimatorScale(0f) {
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                UltimateTheme {
+                    CompositionLocalProvider(LocalLook provides LookTokens.Pulse) {
+                        Box(Modifier.fillMaxSize().clipToBounds().padding(horizontal = 12.dp)) { Box(Modifier.wrapContentHeight(align = Alignment.Top, unbounded = true).offset(y = (-offsetDp).dp)) {
+                            YouTrendsView(
+                                state = YouTrendsUiState(
+                                    today = today,
+                                    entries = trendEntries(),
+                                    healthAvailable = true,
+                                    healthAllowed = allAllowed,
+                                    healthDays = trendHealth(),
+                                    initialRange = TrendRange.Month,
+                                    initialOverlay = overlay,
+                                    drawProgressOverride = 1f,
+                                ),
+                                compact = false,
+                                onBackToToday = {},
+                            )
+                        } }
+                    }
+                }
+            }
+            compose.mainClock.advanceTimeBy(400)
+            save(name)
+        }
+    }
+
+    @Test fun youTrends265() = renderTrends("you-265-trends", offsetDp = 560, overlay = PassiveSignal.entries.first())
+
+    @Test fun youTrendsInsight265() = renderTrends("you-265-insight")
+
+    @Test fun youLockScreen265() {
+        assumeTrue(dir != null)
+        withAnimatorScale(0f) {
+            compose.mainClock.autoAdvance = false
+            val lock = YouLockManager(ApplicationProvider.getApplicationContext<UltimateApp>())
+            compose.setContent {
+                UltimateTheme {
+                    CompositionLocalProvider(LocalLook provides LookTokens.Pulse) {
+                        YouLockScreen(lock, onExit = {})
+                    }
+                }
+            }
+            compose.mainClock.advanceTimeBy(400)
+            save("you-265-lock-screen")
+        }
+    }
+
+    /** Same row as You's overflow menu ("Lock You", off by default), shown on its own. */
+    @Test fun youLockSetting265() {
+        assumeTrue(dir != null)
+        withAnimatorScale(0f) {
+            compose.mainClock.autoAdvance = false
+            compose.setContent {
+                UltimateTheme {
+                    CompositionLocalProvider(LocalLook provides LookTokens.Pulse) {
+                        androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(16.dp)) {
+                            DropdownMenuItem(text = { Text("Lock You") }, trailingIcon = { Switch(checked = false, onCheckedChange = null) }, onClick = {})
+                            DropdownMenuItem(text = { Text("Export everything") }, onClick = {})
+                        } }
+                    }
+                }
+            }
+            compose.mainClock.advanceTimeBy(400)
+            save("you-265-lock-setting")
+        }
     }
 }

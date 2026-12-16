@@ -1,6 +1,8 @@
 package app.ultimate.storage
 
 import app.ultimate.BuildConfig
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import android.app.Activity
 import android.app.usage.UsageStatsManager
 import android.content.Context
@@ -42,6 +44,8 @@ import androidx.compose.ui.unit.dp
 import app.ultimate.UltimateApp
 import app.ultimate.core.AppIcon
 import app.ultimate.core.formatBytes
+import app.ultimate.declutter.KeptRules
+import app.ultimate.pluck.engine.AppRepository
 import app.ultimate.pluck.model.Replacements
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -49,16 +53,31 @@ import kotlinx.coroutines.withContext
 /** Reads the installed apps and what the phone knows about their use. The second value is whether usage history was available at all (it needs Usage access). */
 internal fun loadInstalledApps(context: Context, app: UltimateApp, sizes: Map<String, Long>): Pair<List<InstalledApp>, Boolean> {
     val pm = context.packageManager; val now = System.currentTimeMillis()
-    val infos = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).mapNotNull { it.activityInfo?.applicationInfo }.distinctBy { it.packageName }
-        .filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != context.packageName && it.packageName !in Replacements.ours }
+    val defaultHome = AppRepository.defaultHomePackage(pm)
+    val allLaunchers = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0).mapNotNull { it.activityInfo?.applicationInfo }.distinctBy { it.packageName }
+    val infos = allLaunchers.filter { it.flags and ApplicationInfo.FLAG_SYSTEM == 0 && it.packageName != context.packageName && it.packageName !in Replacements.ours }
+    val launchablePkgs = allLaunchers.map { it.packageName }.toSet()
+    val ownTools = app.tools.map { it.id }.toSet() + if (BuildConfig.HAS_EDGE_GESTURES) setOf("edge-gestures") else emptySet()
+    val availableTools = Replacements.availability(ownTools, launchablePkgs + context.packageName)
+    val customMarks = app.pluckReplacements.marks.value.custom
+    val activeKept = KeptRules.active(app.declutterKept.records.value, now).keys
     val stats = runCatching { context.getSystemService(UsageStatsManager::class.java).queryAndAggregateUsageStats(now - UnusedApps.WINDOW_DAYS * UnusedApps.DAY, now) }.getOrDefault(emptyMap())
-    return infos.map { i ->
-        InstalledApp(i.packageName, pm.getApplicationLabel(i).toString(), sizes[i.packageName] ?: runCatching { java.io.File(i.sourceDir).length() }.getOrDefault(0L),
+    return infos.filter { it.packageName !in activeKept && it.packageName != defaultHome }.mapNotNull { i ->
+        val label = pm.getApplicationLabel(i).toString()
+        if (Replacements.isNotesApp(label, i.packageName)) return@mapNotNull null
+        val rep = Replacements.resolveReplacement(
+            packageName = i.packageName,
+            label = label,
+            isSystem = false,
+            available = availableTools,
+            custom = customMarks,
+            defaultHomePackage = defaultHome,
+            launchable = launchablePkgs,
+            ownPackageName = context.packageName,
+        )
+        InstalledApp(i.packageName, label, sizes[i.packageName] ?: runCatching { java.io.File(i.sourceDir).length() }.getOrDefault(0L),
             stats[i.packageName]?.lastTimeUsed ?: 0L, runCatching { pm.getPackageInfo(i.packageName, 0).firstInstallTime }.getOrDefault(now),
-            Replacements.forPackage(i.packageName)?.let { r ->
-                app.tools.firstOrNull { it.id == r.toolId }?.title
-                    ?: if (r.toolId == "edge-gestures" && BuildConfig.HAS_EDGE_GESTURES) Replacements.toolName(r.toolId) else null
-            })
+            rep?.let { Replacements.toolName(it.toolId) })
     } to stats.isNotEmpty()
 }
 
@@ -72,7 +91,11 @@ internal fun loadInstalledApps(context: Context, app: UltimateApp, sizes: Map<St
 internal fun AppsToDropSheet(app: UltimateApp, sizes: List<AppSize>?, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var loaded by remember { mutableStateOf<Pair<List<Droppable>, Boolean>?>(null) }
-    LaunchedEffect(sizes) {
+    var home by remember { mutableStateOf<String?>(null) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        home = AppRepository.defaultHomePackage(context.packageManager)
+    }
+    LaunchedEffect(sizes, home) {
         loaded = withContext(Dispatchers.IO) {
             val (apps, known) = loadInstalledApps(context, app, sizes.orEmpty().associate { it.pkg to it.total })
             UnusedApps.candidates(apps, System.currentTimeMillis(), known) to known
@@ -89,7 +112,10 @@ internal fun AppsToDropSheet(app: UltimateApp, sizes: List<AppSize>?, onDismiss:
     // One app at a time: Android shows its own confirmation for each and cannot be asked for several at once.
     LaunchedEffect(queue, current) {
         if (current == null && queue.isNotEmpty()) {
-            val next = queue.first(); queue = queue.drop(1); current = next
+            val next = queue.first()
+            queue = queue.drop(1)
+            if (next == AppRepository.defaultHomePackage(context.packageManager)) return@LaunchedEffect
+            current = next
             launcher.launch(Intent(Intent.ACTION_DELETE, Uri.parse("package:$next")).putExtra(Intent.EXTRA_RETURN_RESULT, true))
         }
     }
@@ -104,7 +130,7 @@ internal fun AppsToDropSheet(app: UltimateApp, sizes: List<AppSize>?, onDismiss:
                     Button({ context.startActivity(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)) }) { Text("Allow usage access") }
                 }
                 else -> {
-                    val shown = data.first.filter { it.app.pkg !in removed }
+                    val shown = data.first.filter { it.app.pkg !in removed && it.app.pkg != home }
                     if (shown.isEmpty()) Text(if (removed.isEmpty()) "Nothing here: everything you have installed was opened in the last month." else "Done. ${removed.size} app${if (removed.size == 1) "" else "s"} removed.", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     else {
                         val chosen = shown.filter { it.app.pkg in picked }

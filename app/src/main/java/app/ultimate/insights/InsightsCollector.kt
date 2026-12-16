@@ -9,6 +9,7 @@ import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.checkup.engine.Collector
 import app.ultimate.pluck.model.Replacements
+import app.ultimate.pluck.engine.AppRepository
 import app.ultimate.screentime.ScreenTime
 import app.ultimate.speech.Transcriber
 import kotlinx.coroutines.Dispatchers
@@ -71,12 +72,14 @@ object InsightsCollector {
             val longer = usm.queryAndAggregateUsageStats(now - 60 * DAY, now)
             (week.keys + longer.keys).associateWith { (week[it]?.totalTimeInForeground ?: 0L) to (longer[it]?.lastTimeUsed ?: 0L) }
         }.getOrDefault(emptyMap()) else emptyMap()
+        val defaultHome = AppRepository.defaultHomePackage(pm)
         return found.filter { it.packageName !in Replacements.ours }.map { info ->
             val t = time[info.packageName]
+            val label = pm.getApplicationLabel(info).toString()
             OtherApp(
-                label = pm.getApplicationLabel(info).toString(), packageName = info.packageName, category = category(info),
+                label = label, packageName = info.packageName, category = category(info),
                 minutes7d = if (usage) (t?.first ?: 0L) / 60_000 else null, lastUsedAt = if (usage) t?.second ?: 0L else null,
-                coveredBy = Replacements.forPackage(info.packageName)?.let { r -> app(context).tools.firstOrNull { it.id == r.toolId }?.title },
+                coveredBy = if (info.packageName == defaultHome || Replacements.isNotesApp(label, info.packageName)) null else Replacements.forPackage(info.packageName)?.let { r -> app(context).tools.firstOrNull { it.id == r.toolId }?.title },
             )
         }
     }

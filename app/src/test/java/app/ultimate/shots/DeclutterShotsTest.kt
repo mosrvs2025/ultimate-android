@@ -261,4 +261,28 @@ class DeclutterShotsTest {
             ),
         )
     }
+
+    @Test fun declutterFix265() {
+        val ov = sampleOverview(usageKnown = true)
+        val picked = ov.allCandidates.take(4)
+        val outcomes = listOf(
+            RemovalEntry(picked[0], RemovalStatus.Removed, backedUp = true),
+            RemovalEntry(picked[1], RemovalStatus.Removed, backedUp = true),
+            RemovalEntry(picked[2], RemovalStatus.Removed, backedUp = false),
+            RemovalEntry(picked[3], RemovalStatus.Kept, detail = "Still installed"),
+        )
+        render(
+            name = "declutter-265-fix",
+            state = DeclutterUiState(
+                loading = false,
+                usageAccess = true,
+                usageKnown = true,
+                overview = ov,
+                stage = DeclutterStage.Done,
+                history = listOf(DeckStep(ov.allCandidates.last(), DeckDecision.Keep)),
+                removalEntries = outcomes,
+                nowMs = now,
+            ),
+        )
+    }
 }
