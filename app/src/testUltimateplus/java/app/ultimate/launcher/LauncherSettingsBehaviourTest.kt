@@ -40,6 +40,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = UltimateApp::class, qualifiers = "w352dp-h780dp-notnight-xxhdpi")
 class LauncherSettingsBehaviourTest {
     @get:Rule val compose = createComposeRule()
+    private var lastRepo: LauncherRepo? = null
 
     @Before fun clearLockPrefs() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -56,6 +57,7 @@ class LauncherSettingsBehaviourTest {
 
     private fun show(apps: List<String>, favs: List<String> = emptyList()): LauncherRepo {
         val repo = LauncherRepo(ApplicationProvider.getApplicationContext())
+        lastRepo = repo
         repo.seed(apps.map { HomeApp(it.lowercase(), it) }, favs.map { it.lowercase() })
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
@@ -87,7 +89,7 @@ class LauncherSettingsBehaviourTest {
         }
         } catch (e: Throwable) {
             val tree = compose.onRoot().printToString(maxDepth = 60)
-            val repo = LauncherRepo(ApplicationProvider.getApplicationContext<Context>())
+            val repo = lastRepo!!
             println("DIAG-TREE for $text:\n$tree")
             println("DIAG-APPS " + repo.apps.value.map { it.label })
             println("DIAG-SETTINGS " + repo.settings.value)
