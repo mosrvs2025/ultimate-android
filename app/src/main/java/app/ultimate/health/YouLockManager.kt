@@ -1,6 +1,7 @@
 package app.ultimate.health
 
 import android.content.Context
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
@@ -17,7 +18,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
 import app.ultimate.launcher.LocalLook
 import app.ultimate.launcher.LookTokens
 
@@ -41,23 +44,54 @@ class YouLockManager(context: Context) {
 
     fun unlock(context: Context) {
         val activity = WindowSecureHelper.findActivity(context) as? FragmentActivity ?: return
-        if (!available(context)) return
+        when (BiometricManager.from(context).canAuthenticate(AUTH)) {
+            BiometricManager.BIOMETRIC_SUCCESS -> Unit
+            BiometricManager.BIOMETRIC_ERROR_NONE_ENROLLED -> {
+                // The screen lock was removed after You was locked. Nothing can verify the owner any more, so never strand
+                // the journal behind a prompt that cannot appear: let them in and switch the lock off.
+                releaseWithoutCredential(context)
+                return
+            }
+            else -> {
+                Toast.makeText(context, "Your screen lock isn't available right now. Try again in a moment.", Toast.LENGTH_LONG).show()
+                return
+            }
+        }
         val prompt = BiometricPrompt(activity, activity.mainExecutor,
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
-                    // A late callback must not unlock a backgrounded window.
-                    if (!activity.isFinishing && activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    if (activity.isDestroyed) return
+                    if (activity.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
                         onAuthenticated()
+                    } else {
+                        // The PIN/pattern/password screen is its own activity on some devices, so the result can land just
+                        // before this window starts again. Apply it on that start, but not after a long absence.
+                        val at = SystemClock.elapsedRealtime()
+                        activity.lifecycle.addObserver(object : DefaultLifecycleObserver {
+                            override fun onStart(owner: LifecycleOwner) {
+                                owner.lifecycle.removeObserver(this)
+                                if (SystemClock.elapsedRealtime() - at < LATE_RESULT_MS) onAuthenticated()
+                            }
+                        })
                     }
                 }
                 override fun onAuthenticationError(errorCode: Int, errString: CharSequence) {
-                    Toast.makeText(context, errString, Toast.LENGTH_SHORT).show()
+                    when (errorCode) {
+                        BiometricPrompt.ERROR_USER_CANCELED, BiometricPrompt.ERROR_CANCELED, BiometricPrompt.ERROR_NEGATIVE_BUTTON -> Unit
+                        BiometricPrompt.ERROR_NO_DEVICE_CREDENTIAL -> releaseWithoutCredential(context)
+                        else -> Toast.makeText(context, errString, Toast.LENGTH_SHORT).show()
+                    }
                 }
             })
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock You")
             .setAllowedAuthenticators(AUTH)
             .build())
+    }
+
+    private fun releaseWithoutCredential(context: Context) {
+        setEnabled(false)
+        Toast.makeText(context, "No screen lock is set, so Lock You is now off. Set one up in Android Settings to lock You again.", Toast.LENGTH_LONG).show()
     }
 
     fun available(context: Context): Boolean {
@@ -67,6 +101,7 @@ class YouLockManager(context: Context) {
     }
 
     private companion object {
+        const val LATE_RESULT_MS = 60_000L
         const val AUTH = BiometricManager.Authenticators.BIOMETRIC_WEAK or
             BiometricManager.Authenticators.DEVICE_CREDENTIAL
     }
