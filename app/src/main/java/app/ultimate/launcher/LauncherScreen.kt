@@ -156,6 +156,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
 
     var searching by remember { mutableStateOf(false) }
     var sticky by remember { mutableStateOf<Char?>(null) }
+    androidx.compose.runtime.SideEffect { println("DIAG-STATE sticky=$sticky letters=$letters homeStyle=${settings.homeStyle} searching=$searching apps=${apps.size}") }
     // Pinch the home screen: every home style side by side, live; and, after picking one, which it was with Undo.
     var styles by remember { mutableStateOf(false) }
     var undoStyle by remember { mutableStateOf<Pair<HomeStyle, HomeStyle>?>(null) }
@@ -358,6 +359,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
+                    println("DIAG-RAIL down y=${down.position.y} x=${down.position.x}")
                     dragging = true; sticky = null; searching = false
                     fingerY = down.position.y; fingerX = down.position.x
                     var id = down.id
@@ -377,8 +379,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     }
                     val open = hovered
                     val letter = lettersNow.getOrNull(indexNow)
+                    println("DIAG-RAIL release letter=$letter index=$indexNow letters=$lettersNow open=$open fy=$fingerY fx=$fingerX apps=${appsNow.size}")
                     dragging = false; hovered = null
                     if (open != null) repo.launch(open) else sticky = letter
+                    println("DIAG-RAIL after sticky=$sticky")
                 }
             }) {
             RailVisual(letters, follow, wave, pop.value, current, dragging)
