@@ -87,7 +87,10 @@ class LauncherSettingsBehaviourTest {
         }
         } catch (e: Throwable) {
             val tree = compose.onRoot().printToString(maxDepth = 60)
+            val repo = LauncherRepo(ApplicationProvider.getApplicationContext<Context>())
             println("DIAG-TREE for $text:\n$tree")
+            println("DIAG-APPS " + repo.apps.value.map { it.label })
+            println("DIAG-SETTINGS " + repo.settings.value)
             throw e
         }
     }
