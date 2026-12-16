@@ -64,9 +64,9 @@ class FlavorIsolationTest {
         assertEquals(listOf("cache-path" to "exports/"), paths)
     }
 
-    @Test fun phase1bAddsNoNewPermissions() {
+    @Test fun phase2AddsOnlyUseBiometric() {
         assertFalse("READ_CALENDAR is phase 2 only", "android.permission.READ_CALENDAR" in requested)
-        assertFalse("USE_BIOMETRIC is phase 2 only", "android.permission.USE_BIOMETRIC" in requested)
+        assertTrue("USE_BIOMETRIC (normal permission) backs the optional You app lock in 2.65.0", "android.permission.USE_BIOMETRIC" in requested)
         assertFalse("READ_HEALTH_DATA_HISTORY is not requested in 1B", "android.permission.health.READ_HEALTH_DATA_HISTORY" in requested)
     }
 
@@ -77,6 +77,7 @@ class FlavorIsolationTest {
             "ACCESS_COARSE_LOCATION",
             "ACCESS_FINE_LOCATION",
             "ACCESS_MEDIA_LOCATION",
+            "USE_BIOMETRIC",
             "ACCESS_NOTIFICATION_POLICY",
             "ACTIVITY_RECOGNITION",
             "BLUETOOTH",

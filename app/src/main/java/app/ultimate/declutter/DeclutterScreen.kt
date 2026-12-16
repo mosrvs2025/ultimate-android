@@ -14,7 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,6 +34,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -83,9 +84,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
@@ -99,9 +104,11 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
+import app.ultimate.pluck.engine.AppRepository
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -200,21 +207,32 @@ internal fun DeclutterScreen(
             customReplacements = marks.custom,
             acceptedReplacements = marks.accepted,
             kept = keptRecords,
+            defaultHomePackage = data.defaultHomePackage,
+            ownPackageName = context.packageName,
         )
         // Refresh any candidate details currently in the deck or summary (e.g. after accepting missing features),
         // without dropping cards during in-flight Undo of a Keep decision.
         val byPkg = overview.allCandidates.associateBy { it.packageName }
-        val updatedQueue = ui.deckQueue.map { byPkg[it.packageName] ?: it }
-        val updatedSummary = ui.summaryItems.map { byPkg[it.packageName] ?: it }
+        val home = data.defaultHomePackage
+        val updatedQueue = ui.deckQueue.filterNot { it.packageName == home }.map { byPkg[it.packageName] ?: it }
+        val updatedSummary = ui.summaryItems.filterNot { it.packageName == home }.map { byPkg[it.packageName] ?: it }
         var next = ui.copy(
             loading = false,
             usageAccess = data.usageAccess,
             usageKnown = data.usageKnown,
             overview = overview,
             deckQueue = updatedQueue,
+            history = ui.history.filterNot { it.candidate.packageName == home },
             summaryItems = updatedSummary,
+            summarySelected = ui.summarySelected.filterNot { it == home }.toSet(),
             nowMs = data.nowMs,
         )
+        if (next.stage is DeclutterStage.Deck && updatedQueue.isEmpty()) {
+            next = if (next.queuedRemoveCandidates.isEmpty()) next.copy(stage = DeclutterStage.Overview)
+                else DeclutterEngine.toSummary(next)
+        } else if (next.stage == DeclutterStage.Summary && updatedSummary.isEmpty()) {
+            next = next.copy(stage = DeclutterStage.Overview)
+        }
         if (initialPile != null && !autoOpenedPile && next.stage is DeclutterStage.Overview) {
             autoOpenedPile = true
             val pileDeck = DeclutterEngine.deckFor(overview, initialPile)
@@ -349,6 +367,11 @@ internal fun DeclutterScreen(
     // activity recreation dropped the uninstall prompt callback while staying resumed in the foreground.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         isResumed = true
+        val current = loaded
+        if (current != null && ui.stage != DeclutterStage.Removing) {
+            val home = AppRepository.defaultHomePackage(context.packageManager)
+            if (current.defaultHomePackage != home) loaded = current.copy(defaultHomePackage = home)
+        }
         if (sawUsageJump) {
             sawUsageJump = false
             reload()
@@ -369,6 +392,11 @@ internal fun DeclutterScreen(
             ?.candidate?.packageName ?: return@LaunchedEffect
         activeUninstallPkg = pkg
         handledResultPkg = null
+        // Home can change during backup or while a previous prompt is open.
+        if (pkg == AppRepository.defaultHomePackage(context.packageManager)) {
+            recordPromptResult(pkg, RemovalStatus.Kept, "Skipped current Home app")
+            return@LaunchedEffect
+        }
         try {
             uninstallLauncher.launch(
                 Intent(Intent.ACTION_DELETE, Uri.parse("package:$pkg"))
@@ -406,23 +434,26 @@ internal fun DeclutterScreen(
 
     fun decide(decision: DeckDecision) {
         val top = ui.deckQueue.firstOrNull() ?: return
-        val prevKept = keptRecords[top.packageName]
-        ui = DeclutterEngine.applyDecision(ui, decision, previousKept = prevKept)
-        if (decision == DeckDecision.Keep) {
-            scope.launch { app.declutterKept.keep(top.packageName, top.label, System.currentTimeMillis()) }
+        val prevKept = app.declutterKept.records.value[top.packageName]
+        if (decision == DeckDecision.Keep && !app.declutterKept.keepDurable(top.packageName, top.label)) {
+            ui = ui.copy(bannerMessage = "Could not save Keep. Check available storage and try again.")
+            return
         }
+        ui = DeclutterEngine.applyDecision(ui, decision, previousKept = prevKept)
     }
 
     fun undoDecision() {
         val (restored, undone) = DeclutterEngine.undoLastDecision(ui)
         if (undone == null) return
-        ui = restored
         if (undone.decision == DeckDecision.Keep) {
-            scope.launch {
-                val prev = undone.previousKept
-                if (prev != null) app.declutterKept.restore(prev) else app.declutterKept.unkeep(undone.candidate.packageName)
+            val saved = undone.previousKept?.let(app.declutterKept::restoreDurable)
+                ?: app.declutterKept.unkeepDurable(undone.candidate.packageName)
+            if (!saved) {
+                ui = ui.copy(bannerMessage = "Could not undo Keep. Check available storage and try again.")
+                return
             }
         }
+        ui = restored
     }
 
     fun backupSingleApk(candidate: DeclutterCandidate) {
@@ -546,8 +577,12 @@ internal fun DeclutterScreen(
             onReinstall = { pkg -> DeclutterLoader.openReinstall(context, pkg) },
             onOpenKeptList = { ui = ui.copy(keptSheetOpen = true) },
             onCloseKeptList = { ui = ui.copy(keptSheetOpen = false) },
-            onUnkeep = { pkg -> scope.launch { app.declutterKept.unkeep(pkg) } },
-            onClearKept = { scope.launch { app.declutterKept.clear() } },
+            onUnkeep = { pkg ->
+                if (!app.declutterKept.unkeepDurable(pkg)) ui = ui.copy(bannerMessage = "Could not update the Kept list.")
+            },
+            onClearKept = {
+                if (!app.declutterKept.clearDurable()) ui = ui.copy(bannerMessage = "Could not clear the Kept list.")
+            },
             onOpenPluck = { app.tools.firstOrNull { it.id == "pluck" }?.let { app.shell.open(it) } },
             onDismissBanner = { ui = ui.copy(bannerMessage = null) },
         )
@@ -1181,6 +1216,8 @@ private fun DeckStage(
     // Gesture state keyed to the top card so each new card starts cleanly centered.
     val dx = remember(top.packageName) { Animatable(0f) }
     val dy = remember(top.packageName) { Animatable(0f) }
+    var rawDx by remember(top.packageName) { mutableFloatStateOf(0f) }
+    var rawDy by remember(top.packageName) { mutableFloatStateOf(0f) }
     var cardWidth by remember { mutableFloatStateOf(1f) }
     var cardHeight by remember { mutableFloatStateOf(1f) }
     var committing by remember(top.packageName) { mutableStateOf(false) }
@@ -1189,17 +1226,56 @@ private fun DeckStage(
         if (committing) return
         committing = true
         lightTick()
-        if (!motion) {
+        // Never defer a Keep to the end of a cancellable exit animation.
+        if (!motion || decision == DeckDecision.Keep) {
             onDecide(decision)
+            committing = false
+            if (decision == DeckDecision.Keep) scope.launch { dx.snapTo(0f) }
             return
         }
         scope.launch {
-            when (decision) {
-                DeckDecision.Remove -> dx.animateTo(-cardWidth * 1.35f, tween(200))
-                DeckDecision.Keep -> dx.animateTo(cardWidth * 1.35f, tween(200))
-                DeckDecision.Later -> dy.animateTo(-cardHeight * 1.15f, tween(200))
-            }
+            if (decision == DeckDecision.Remove) dx.animateTo(-cardWidth * 1.35f, tween(200))
+            else dy.animateTo(-cardHeight * 1.15f, tween(200))
             onDecide(decision)
+        }
+    }
+
+    // Nested-scroll bridge for swipe-up (Later): lets tall cards scroll first; once at the bottom
+    // (or when a card doesn't scroll), continued upward drag lifts the card and commits Later past threshold.
+    val laterNestedScroll = remember(top.packageName, motion) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || committing) return Offset.Zero
+                val consumedY = LaterSwipeMath.preScrollConsumeY(rawDy, available.y)
+                if (consumedY == 0f) return Offset.Zero
+                rawDy = (rawDy + consumedY).coerceAtMost(0f)
+                scope.launch { dy.snapTo(rawDy) }
+                return Offset(0f, consumedY)
+            }
+
+            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+                if (source != NestedScrollSource.UserInput || committing) return Offset.Zero
+                val consumedY = LaterSwipeMath.postScrollConsumeY(rawDy, available.y)
+                if (consumedY == 0f) return Offset.Zero
+                rawDy = (rawDy + consumedY).coerceAtMost(0f)
+                scope.launch { dy.snapTo(rawDy) }
+                return Offset(0f, consumedY)
+            }
+
+            override suspend fun onPreFling(available: Velocity): Velocity {
+                if (committing || rawDy >= 0f) return Velocity.Zero
+                if (LaterSwipeMath.shouldCommitLater(rawDy, cardHeight, available.y)) {
+                    commitDecision(DeckDecision.Later)
+                    return available
+                }
+                rawDy = 0f
+                if (motion) {
+                    dy.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+                } else {
+                    dy.snapTo(0f)
+                }
+                return available
+            }
         }
     }
 
@@ -1360,41 +1436,38 @@ private fun DeckStage(
                             CustomAccessibilityAction("Decide later") { commitDecision(DeckDecision.Later); true },
                         )
                     }
+                    .nestedScroll(laterNestedScroll)
                     .pointerInput(top.packageName) {
-                        detectDragGestures(
+                        detectHorizontalDragGestures(
+                            onDragStart = {
+                                rawDx = dx.value
+                            },
                             onDragEnd = {
-                                val absX = abs(dx.value)
-                                val absY = abs(dy.value)
+                                if (committing) return@detectHorizontalDragGestures
                                 when {
-                                    absX >= absY && dx.value > cardWidth * 0.25f -> commitDecision(DeckDecision.Keep)
-                                    absX >= absY && dx.value < -cardWidth * 0.25f -> commitDecision(DeckDecision.Remove)
-                                    dy.value < -cardHeight * 0.18f && absY > absX -> commitDecision(DeckDecision.Later)
-                                    else -> scope.launch {
-                                        if (motion) {
-                                            launch { dx.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
-                                            launch { dy.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
-                                        } else {
-                                            dx.snapTo(0f)
-                                            dy.snapTo(0f)
+                                    rawDx > cardWidth * 0.25f -> commitDecision(DeckDecision.Keep)
+                                    rawDx < -cardWidth * 0.25f -> commitDecision(DeckDecision.Remove)
+                                    else -> {
+                                        rawDx = 0f
+                                        scope.launch {
+                                            if (motion) {
+                                                dx.animateTo(0f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium))
+                                            } else {
+                                                dx.snapTo(0f)
+                                            }
                                         }
                                     }
                                 }
                             },
                             onDragCancel = {
-                                scope.launch {
-                                    dx.snapTo(0f)
-                                    dy.snapTo(0f)
-                                }
+                                rawDx = 0f
+                                scope.launch { dx.snapTo(0f) }
                             },
-                        ) { change, drag ->
-                            if (committing) return@detectDragGestures
+                        ) { change, dragAmount ->
+                            if (committing) return@detectHorizontalDragGestures
                             change.consume()
-                            scope.launch {
-                                dx.snapTo(dx.value + drag.x)
-                                // Allow upward drag freely; damp downward drag so card doesn't pull off bottom.
-                                val nextY = dy.value + drag.y
-                                dy.snapTo(if (nextY > 0f) nextY * 0.25f else nextY)
-                            }
+                            rawDx += dragAmount
+                            scope.launch { dx.snapTo(rawDx) }
                         }
                     },
             ) {
@@ -1507,7 +1580,7 @@ private fun DeckIndexCard(
         accent = if (candidate.precious) look.hazard else pileAccent,
         borderColor = if (candidate.precious) look.hazard.copy(alpha = 0.65f) else pileAccent.copy(alpha = 0.45f),
     ) {
-        val cardScroll = rememberScrollState()
+        val cardScroll = remember(candidate.packageName) { ScrollState(0) }
         val bodyBg = declutterCardBg(look)
         Box(Modifier.fillMaxSize()) {
         Column(
@@ -2107,9 +2180,16 @@ private fun DoneStage(
                         )
                         Text(
                             when {
-                                summary.removedCount == 0 -> "No apps were removed. Kept apps won't be asked again for 90 days."
-                                summary.anyApkOnlyRemoved -> "Freed total uses APK size where Usage access was off. Tap Reinstall on any app below if you ever want it back."
-                                else -> "Measured from app + data before removal. Tap Reinstall on any removed app if you ever want it back."
+                                summary.removedCount == 0 && summary.stillInstalledCount > 0 ->
+                                    "No apps were removed. Apps still installed after Android's prompt stay reviewable and aren't added to your 90-day Kept list."
+                                summary.removedCount == 0 ->
+                                    "No apps were removed. Apps kept in review won't be asked again for 90 days."
+                                summary.stillInstalledCount > 0 ->
+                                    "Apps still installed after Android's prompt aren't added to your 90-day Kept list. Tap Reinstall on any removed app if you ever want it back."
+                                summary.anyApkOnlyRemoved ->
+                                    "Freed total uses APK size where Usage access was off. Tap Reinstall on any app below if you ever want it back."
+                                else ->
+                                    "Measured from app + data before removal. Tap Reinstall on any removed app if you ever want it back."
                             },
                             color = look.dim,
                             fontFamily = look.face,
@@ -2167,7 +2247,7 @@ private fun RemovalOutcomeRow(
         RemovalStatus.BackingUp -> Triple("BACKING UP", look.pulse, Icons.Rounded.Download)
         RemovalStatus.Asking -> Triple("ASKING…", amber, Icons.AutoMirrored.Rounded.OpenInNew)
         RemovalStatus.Removed -> Triple("REMOVED", look.ok, Icons.Rounded.CheckCircle)
-        RemovalStatus.Kept -> Triple("KEPT", look.pulse, Icons.Rounded.Bookmark)
+        RemovalStatus.Kept -> Triple("STILL INSTALLED", look.pulse, Icons.Rounded.Bookmark)
         RemovalStatus.Failed -> Triple("FAILED", look.hazard, Icons.Rounded.Error)
     }
 

@@ -44,6 +44,75 @@ class DeclutterTest {
         installedAt = now - installedDaysAgo * day,
     )
 
+    @Test fun currentHomeCannotMatchKnownCustomOrGuessedLauncher() {
+        for (pkg in listOf("com.teslacoilsw.launcher", "example.launcher", "com.toralabs.apkextractor")) {
+            val input = appInput(pkg, "Test Launcher", usedDaysAgo = 80)
+            val custom = mapOf(pkg to Replacement(pkg, input.label, "launcher", Coverage.Full))
+            assertNull(Replacements.resolveReplacement(pkg, input.label, false, fullTools, defaultHomePackage = pkg))
+            assertNull(Replacements.resolveReplacement(pkg, input.label, false, fullTools, custom, pkg))
+            assertTrue(DeclutterEngine.classify(listOf(input), now, true, fullTools,
+                customReplacements = custom, defaultHomePackage = pkg).allCandidates.isEmpty())
+        }
+    }
+
+    @Test fun pluckAndDeclutterAgreeOnVisibilityNotesAndKeeps() {
+        val inputs = listOf(
+            appInput("example.visible", "Bright Flashlight"),
+            appInput("example.hidden", "Bright Flashlight").copy(isLaunchable = false),
+            appInput("example.notes", "Notes"),
+            appInput("example.kept", "Bright Flashlight"),
+            appInput("com.toralabs.apkextractor", "Apk Extractor").copy(isLaunchable = false),
+        )
+        val items = inputs.map { a ->
+            app.ultimate.pluck.model.AppItem(a.packageName, a.label, "1", 1L, false, true,
+                emptyList(), 0L, 0L, 0L, null, 29, 35, 0, 0)
+        }
+        val custom = mapOf("example.notes" to Replacement("example.notes", "Notes", "launcher", Coverage.Full))
+        val kept = mapOf("example.kept" to KeptRecord("example.kept", "Bright Flashlight", now))
+        val pluck = Replacements.find(items, fullTools, custom, emptySet(), kept.keys,
+            launchable = inputs.filter { it.isLaunchable }.map { it.packageName }.toSet())
+        val deck = DeclutterEngine.classify(inputs, now, false, fullTools, custom, kept = kept)
+        assertEquals(setOf("example.visible", "com.toralabs.apkextractor"), pluck.map { it.app.packageName }.toSet())
+        assertEquals(pluck.map { it.app.packageName }.toSet(), deck.replaceable.map { it.packageName }.toSet())
+    }
+
+    @Test fun laterConsumesOnlyRemainderAndReversesBeforeBodyScroll() {
+        assertEquals(0f, LaterSwipeMath.preScrollConsumeY(0f, -150f), 0f)
+        assertEquals(0f, LaterSwipeMath.postScrollConsumeY(0f, 0f), 0f)
+        assertEquals(-100f, LaterSwipeMath.postScrollConsumeY(0f, -100f), 0f)
+        assertEquals(100f, LaterSwipeMath.preScrollConsumeY(-100f, 160f), 0f)
+        assertFalse(LaterSwipeMath.shouldCommitLater(-30f, 500f, -2000f))
+        assertTrue(LaterSwipeMath.shouldCommitLater(-100f, 500f))
+    }
+
+    @Test fun failedKeepDoesNotPublishAnUnsavedRecord() {
+        val invalidParent = java.io.File.createTempFile("kept", ".tmp")
+        try {
+            val store = KeptAppsStore(java.io.File(invalidParent, "kept.json"))
+            assertFalse(store.keepDurable("example", "Example", now))
+            assertTrue(store.records.value.isEmpty())
+        } finally {
+            invalidParent.delete()
+        }
+    }
+
+    @Test fun keepAndUndoSurviveImmediateReopen() {
+        val file = java.io.File.createTempFile("kept", ".json")
+        try {
+            val store = KeptAppsStore(file)
+            store.keepDurable("example", "Example", now)
+            val original = KeptAppsStore(file).records.value.getValue("example")
+            assertEquals(now, original.keptAt)
+            store.keepDurable("example", "Example", now + day)
+            store.restoreDurable(original)
+            assertEquals(original, KeptAppsStore(file).records.value["example"])
+            store.unkeepDurable("example")
+            assertTrue(KeptAppsStore(file).records.value.isEmpty())
+        } finally {
+            file.delete()
+        }
+    }
+
     // ───────────────────────────── Pile classification ─────────────────────────────
 
     @Test fun withoutUsageAccessOffersNothingBasedOnUsageButStillFindsReplacementsWithApkOnly() {
@@ -172,12 +241,8 @@ class DeclutterTest {
         )
 
         assertTrue("No notes/memo app may appear in Replaceable", ov.replaceable.isEmpty())
-        // Recently used notes apps appear in neither pile; only the 75-day-idle one appears in NotUsed, never preselected.
-        assertEquals(listOf("com.socialnmobile.dictapps.notepad.color.note"), ov.notUsed.map { it.packageName })
-        val item = ov.notUsed.single()
-        assertTrue(item.notesApp)
-        assertTrue(item.protectedApp)
-        assertTrue("Idle notes app must never be preselected", DeclutterEngine.suggestedForRemoval(ov.notUsed).isEmpty())
+        assertTrue("Idle notes must stay out of the removal deck", ov.allCandidates.isEmpty())
+        assertTrue(ov.notUsed.isEmpty())
     }
 
     // ───────────────────────────── Extended replacements ─────────────────────────────
@@ -313,9 +378,10 @@ class DeclutterTest {
         val summary = DeclutterEngine.sessionSummary(entries, keptInDeckCount = 2)
         assertEquals(300 * mb, summary.freedBytes) // ONLY App A (100 + 200)
         assertEquals(1, summary.removedCount)
-        assertEquals(3, summary.keptCount) // 2 in deck + 1 cancelled in removal
+        assertEquals(2, summary.keptCount)
+        assertEquals(1, summary.stillInstalledCount)
         assertEquals(1, summary.failedCount)
-        assertEquals("Freed 300 MB · 1 removed · 3 kept · 1 failed", DeclutterEngine.doneHeadline(summary))
+        assertEquals("Freed 300 MB · 1 removed · 2 kept in review · 1 still installed · 1 failed", DeclutterEngine.doneHeadline(summary))
 
         assertEquals("market://details?id=com.a", ReinstallLinks.marketUri("com.a"))
         assertEquals("https://play.google.com/store/apps/details?id=com.a", ReinstallLinks.webUrl("com.a"))
@@ -377,7 +443,8 @@ class DeclutterTest {
         for (usage in listOf(false, true)) {
             val ov = DeclutterEngine.classify(apps, now, usage, fullTools, custom, custom.keys)
             assertTrue(ov.replaceable.isEmpty())
-            assertEquals(if (usage) apps.size else 0, ov.notUsed.size)
+            assertEquals(if (usage) setOf("com.ex.wallet", "org.thoughtcrime.securesms") else emptySet(),
+                ov.notUsed.map { it.packageName }.toSet())
             assertTrue(ov.allCandidates.all { it.protectedApp && it.replacement == null })
             assertTrue(DeclutterEngine.suggestedForRemoval(ov.allCandidates).isEmpty())
         }

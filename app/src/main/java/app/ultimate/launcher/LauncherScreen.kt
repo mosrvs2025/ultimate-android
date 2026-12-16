@@ -376,7 +376,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         } else null
                     }
                     val open = hovered
-                    val letter = lettersNow.getOrNull(indexNow)
+                    // The last move may not have recomposed yet.
+                    val releaseLetters = lettersNow
+                    val releaseUsable = (railHeight - 2 * inset).coerceAtLeast(1f)
+                    val releasePos = LauncherMath.position(fingerY, inset, releaseUsable, releaseLetters.size)
+                    val letter = releaseLetters.getOrNull(LauncherMath.indexSticky(releasePos, held, releaseLetters.size))
                     dragging = false; hovered = null
                     if (open != null) repo.launch(open) else sticky = letter
                 }

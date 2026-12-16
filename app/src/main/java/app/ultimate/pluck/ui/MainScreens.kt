@@ -71,7 +71,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -119,9 +120,8 @@ fun PluckScreen(c: PluckController, onExit: () -> Unit) {
     var sheetFor by remember { mutableStateOf<List<AppItem>?>(null) }
     val onExtract: (List<AppItem>) -> Unit = { sheetFor = it }
 
-    DisposableEffect(Unit) {
-        c.reload() // an app may have been installed or uninstalled while Pluck was closed
-        onDispose {}
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        c.reload() // Installed apps and the default Home choice can change while away.
     }
     when {
         extraction.jobs.isNotEmpty() -> ExtractScreen(c, extraction)

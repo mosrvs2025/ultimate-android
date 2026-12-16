@@ -105,7 +105,7 @@ object Replacements {
     /** True for notes and memo apps (Samsung Notes, Google Keep, and apps named notes/memo), which must never be offered as replaceable. */
     fun isNotesApp(label: String, pkg: String): Boolean =
         pkg.lowercase() in notesPackages || notesPattern.containsMatchIn(label) ||
-            compoundNotes.containsMatchIn(label)
+            compoundNotes.containsMatchIn(label) || notesPattern.containsMatchIn(pkg) || compoundNotes.containsMatchIn(pkg)
 
     private val compoundNotes = Regex("notes|notepad|notebook|memo(?!ry|ries|rial)", RegexOption.IGNORE_CASE)
 
@@ -161,10 +161,16 @@ object Replacements {
     /** A guess from the app's name, for apps not in [known]. */
     fun guess(a: AppItem): Replacement? = guessByName(a.packageName, a.label, a.isSystem)
 
-    /** Pure name-based guess without requiring a full [AppItem]. Never matches system apps, our own packages, notes/memo apps or precious apps. */
-    fun guessByName(packageName: String, label: String, isSystem: Boolean = false): Replacement? {
+    /** Pure name-based guess without requiring a full [AppItem]. Never matches system apps, our own packages, the current default launcher, notes/memo apps or precious apps. */
+    fun guessByName(
+        packageName: String,
+        label: String,
+        isSystem: Boolean = false,
+        defaultHomePackage: String? = null,
+    ): Replacement? {
         if (isSystem) return null
         if (packageName in ours) return null
+        if (defaultHomePackage != null && packageName == defaultHomePackage) return null
         if (isNotesApp(label, packageName)) return null
         if (UnusedApps.careful(label, packageName)) return null
         val name = label.lowercase().trim()
@@ -215,13 +221,58 @@ object Replacements {
             }
         }.toMap()
 
-    fun find(apps: List<AppItem>, available: Map<String, String>, custom: Map<String, Replacement>, accepted: Set<String>): List<Cleanup> =
+    /**
+     * Single source of truth for whether an installed app is replaceable by an available Ultimate tool.
+     * Shared across Declutter, Pluck Cleanup, and Storage so all three agree on eligibility:
+     * - Excludes system apps, Ultimate's own packages, and the current default Home (launcher) app.
+     * - Excludes notes/memo apps and precious apps (authenticators, wallets, banks, Signal, etc.).
+     * - When [launchable] is supplied, name-based guesses apply only to launchable apps while known/custom entries still match.
+     */
+    fun resolveReplacement(
+        packageName: String,
+        label: String,
+        isSystem: Boolean,
+        available: Map<String, String>,
+        custom: Map<String, Replacement> = emptyMap(),
+        defaultHomePackage: String? = null,
+        launchable: Set<String>? = null,
+        ownPackageName: String? = null,
+    ): Replacement? {
+        if (isSystem) return null
+        if (packageName in ours || (ownPackageName != null && packageName == ownPackageName)) return null
+        if (defaultHomePackage != null && packageName == defaultHomePackage) return null
+        if (isNotesApp(label, packageName) || UnusedApps.careful(label, packageName)) return null
+        val raw = custom[packageName]
+            ?: byPackage[packageName]
+            ?: (if (launchable == null || packageName in launchable) guessByName(packageName, label, isSystem, defaultHomePackage) else null)
+            ?: return null
+        if (raw.toolId !in available) return null
+        return effective(raw, available)
+    }
+
+    fun find(
+        apps: List<AppItem>,
+        available: Map<String, String>,
+        custom: Map<String, Replacement>,
+        accepted: Set<String>,
+        keptPackages: Set<String> = emptySet(),
+        defaultHomePackage: String? = null,
+        launchable: Set<String>? = null,
+        ownPackageName: String? = null,
+    ): List<Cleanup> =
         apps.mapNotNull { a ->
-            if (a.packageName in ours) return@mapNotNull null
-            if (isNotesApp(a.label, a.packageName) || UnusedApps.careful(a.label, a.packageName)) return@mapNotNull null
-            val r = custom[a.packageName] ?: byPackage[a.packageName] ?: guess(a) ?: return@mapNotNull null
-            if (r.toolId !in available) return@mapNotNull null
-            Cleanup(a, effective(r, available), via(r, available), a.packageName in accepted)
+            if (a.packageName in keptPackages) return@mapNotNull null
+            val eff = resolveReplacement(
+                packageName = a.packageName,
+                label = a.label,
+                isSystem = a.isSystem,
+                available = available,
+                custom = custom,
+                defaultHomePackage = defaultHomePackage,
+                launchable = launchable,
+                ownPackageName = ownPackageName,
+            ) ?: return@mapNotNull null
+            Cleanup(a, eff, via(eff, available), a.packageName in accepted)
         }
 
     /** A helper that is not available here leaves its features missing, so the cleanup advice matches what is actually installed. */

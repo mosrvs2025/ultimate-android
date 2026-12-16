@@ -15,6 +15,7 @@ import app.ultimate.UltimateApp
 import app.ultimate.checkup.engine.Collector
 import app.ultimate.core.openApp
 import app.ultimate.launcher.SettingsPage
+import app.ultimate.pluck.engine.AppRepository
 import app.ultimate.pluck.engine.SdkKind
 import app.ultimate.pluck.engine.TrackerScanner
 import app.ultimate.pluck.model.Replacements
@@ -26,6 +27,7 @@ import kotlinx.coroutines.withContext
 internal data class DeclutterLoadedData(
     val inputs: List<DeclutterAppInput>,
     val availableTools: Map<String, String>,
+    val defaultHomePackage: String?,
     val usageAccess: Boolean,
     val usageKnown: Boolean,
     val nowMs: Long,
@@ -53,11 +55,8 @@ internal object DeclutterLoader {
         val availableTools = Replacements.availability(ownToolIds(app), installedPkgs)
         val customMarks = app.pluckReplacements.marks.value.custom
 
-        val launchable = runCatching {
-            pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
-                .mapNotNull { it.activityInfo?.packageName }
-                .toSet()
-        }.getOrDefault(emptySet())
+        val launchable = AppRepository.launchablePackages(pm)
+        val defaultHome = AppRepository.defaultHomePackage(pm)
 
         val usageAccess = hasUsageAccess(context)
         val usageStats = if (usageAccess) {
@@ -108,11 +107,13 @@ internal object DeclutterLoader {
                 trackerCount = trackerCount,
                 adSdkCount = adSdkCount,
                 appItem = item,
+                isLaunchable = item.packageName in launchable,
             )
         }
         DeclutterLoadedData(
             inputs = inputs,
             availableTools = availableTools,
+            defaultHomePackage = defaultHome,
             usageAccess = usageAccess,
             usageKnown = usageKnown,
             nowMs = now,

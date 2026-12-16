@@ -79,6 +79,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import app.ultimate.UltimateApp
 import app.ultimate.core.motionOn
 import app.ultimate.core.rememberLightTick
@@ -95,11 +97,12 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Active lens on You > Today. Today is ALWAYS the default; Chakra and Weekly Constellation are one tap away. */
+/** Active lens on You > Today. Today is ALWAYS the default; Chakra, Weekly Constellation, and Trends are one tap away. */
 enum class YouTodayLens {
     Today,
     Chakra,
     Constellation,
+    Trends,
 }
 
 /** Quick-logging mode inside the check-in card. */
@@ -141,6 +144,9 @@ data class YouTodayUiState(
     val chakraBreathOverride: Float? = null,
     val initialConstellationMode: ConstellationMode = ConstellationMode.Overall,
     val constellationTimeMsOverride: Long? = null,
+    val initialTrendsRange: TrendRange = TrendRange.Month,
+    val initialTrendsOverlay: PassiveSignal? = null,
+    val trendsDrawProgressOverride: Float? = null,
 )
 
 /**
@@ -256,16 +262,31 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
         }
     }
 
-    // Load passive signals (Health Connect only where already granted, phone usage, notification baseline & facts).
+    // Discard stale data on pause. Permissions can change in Health Connect while we are away.
+    var resumed by remember { mutableStateOf(false) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumed = true }
+    LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) {
+        resumed = false
+        allowed = emptySet()
+        days = emptyList()
+    }
+    LaunchedEffect(today, resumed) {
+        if (!resumed) return@LaunchedEffect
+        val perms = withContext(Dispatchers.IO) {
+            if (HealthReader.available(c)) HealthReader.allowed(c) else null
+        }
+        healthAvail = perms != null
+        allowed = perms
+        if (perms.isNullOrEmpty()) return@LaunchedEffect
+        val granted = HealthKind.entries.filter { k -> k.permissions.any { it in perms } }.toSet()
+        if (granted.isEmpty()) return@LaunchedEffect
+        days = withContext(Dispatchers.IO) {
+            runCatching { HealthReader.days(c, granted, 90, grantedPermissions = perms) }.getOrDefault(emptyList())
+        }
+    }
+
     LaunchedEffect(today) {
         withContext(Dispatchers.IO) {
-            val avail = HealthReader.available(c)
-            healthAvail = avail
-            val granted = if (avail) runCatching { HealthReader.readable(c) }.getOrDefault(emptySet()) else emptySet()
-            allowed = if (avail) HealthReader.allowed(c) else null
-            if (granted.isNotEmpty()) {
-                days = runCatching { HealthReader.days(c, granted, 30) }.getOrDefault(emptyList())
-            }
             phone = phoneDays(c, 30)
 
             val now = System.currentTimeMillis()
@@ -636,6 +657,22 @@ fun YouTodayContent(
                             animationTimeMsOverride = state.constellationTimeMsOverride,
                         )
                     }
+                    YouTodayLens.Trends -> {
+                        YouTrendsView(
+                            state = YouTrendsUiState(
+                                today = state.today,
+                                entries = state.entries,
+                                healthAvailable = state.healthAvailable,
+                                healthAllowed = state.healthAllowed,
+                                healthDays = state.healthDays,
+                                initialRange = state.initialTrendsRange,
+                                initialOverlay = state.initialTrendsOverlay,
+                                drawProgressOverride = state.trendsDrawProgressOverride,
+                            ),
+                            compact = compact,
+                            onBackToToday = { onSelectLens(YouTodayLens.Today) },
+                        )
+                    }
                     YouTodayLens.Today -> {
                         // Check-in card: 1-tap "Just mood" or 4 glowing orbs "Full check-in"
                         CheckInCard(
@@ -779,7 +816,7 @@ private fun YouLensBar(
         val todaySelected = lens == YouTodayLens.Today
         Row(
             Modifier
-                .weight(1f)
+                .weight(0.95f)
                 .heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (todaySelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
@@ -789,14 +826,14 @@ private fun YouLensBar(
                 )
                 .clickable(role = Role.Tab, onClickLabel = "Today check-in view") { tick(); onSelect(YouTodayLens.Today) }
                 .semantics { selected = todaySelected }
-                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
+                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 if (todayCount > 0 && !compact) "Today · $todayCount" else "Today",
                 color = if (todaySelected) look.fg else look.dim,
-                fontSize = if (compact) 12.sp else 13.sp,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = if (todaySelected) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = look.face,
                 maxLines = 1,
@@ -807,7 +844,7 @@ private fun YouLensBar(
         val chakraSelected = lens == YouTodayLens.Chakra
         Row(
             Modifier
-                .weight(1.1f)
+                .weight(1.08f)
                 .heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (chakraSelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
@@ -817,35 +854,38 @@ private fun YouLensBar(
                 )
                 .clickable(role = Role.Tab, onClickLabel = "Chakra day reflection view") { tick(); onSelect(YouTodayLens.Chakra) }
                 .semantics { selected = chakraSelected }
-                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // Tiny 7-light preview bar
-            Row(horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
-                chakraReadings.forEach { r ->
-                    Box(
-                        Modifier
-                            .size(if (compact) 4.dp else 4.5.dp)
-                            .clip(CircleShape)
-                            .background(chakraColor(r.center, look).copy(alpha = if (r.level != null) r.brightness else 0.35f)),
-                    )
+            if (!compact) {
+                // Tiny 7-light preview bar
+                Row(horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    chakraReadings.forEach { r ->
+                        Box(
+                            Modifier
+                                .size(3.5.dp)
+                                .clip(CircleShape)
+                                .background(chakraColor(r.center, look).copy(alpha = if (r.level != null) r.brightness else 0.35f)),
+                        )
+                    }
                 }
             }
             Text(
                 "Chakras",
                 color = if (chakraSelected) look.fg else look.dim,
-                fontSize = if (compact) 12.sp else 13.sp,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = if (chakraSelected) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = look.face,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
         val skySelected = lens == YouTodayLens.Constellation
         Row(
             Modifier
-                .weight(0.95f)
+                .weight(0.85f)
                 .heightIn(min = 42.dp)
                 .clip(RoundedCornerShape(14.dp))
                 .background(if (skySelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
@@ -855,24 +895,53 @@ private fun YouLensBar(
                 )
                 .clickable(role = Role.Tab, onClickLabel = "Weekly constellation sky view") { tick(); onSelect(YouTodayLens.Constellation) }
                 .semantics { selected = skySelected }
-                .padding(horizontal = if (compact) 6.dp else 8.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 "✦",
                 color = if (skySelected) look.pulse else look.dim,
-                fontSize = 11.sp,
-                // Decorative; keep TalkBack from reading the glyph name before "7d Sky".
+                fontSize = 10.sp,
+                // Decorative; keep TalkBack from reading the glyph name before "Sky".
                 modifier = Modifier.clearAndSetSemantics {},
             )
             Text(
-                if (compact) "Sky" else "7d Sky",
+                "Sky",
                 color = if (skySelected) look.fg else look.dim,
-                fontSize = if (compact) 12.sp else 13.sp,
+                fontSize = if (compact) 11.sp else 12.sp,
                 fontWeight = if (skySelected) FontWeight.SemiBold else FontWeight.Medium,
                 fontFamily = look.face,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
+        val trendsSelected = lens == YouTodayLens.Trends
+        Row(
+            Modifier
+                .weight(1.02f)
+                .heightIn(min = 42.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (trendsSelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
+                .border(
+                    BorderStroke(1.dp, if (trendsSelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
+                    RoundedCornerShape(14.dp),
+                )
+                .clickable(role = Role.Tab, onClickLabel = "Trends and insights view") { tick(); onSelect(YouTodayLens.Trends) }
+                .semantics { selected = trendsSelected }
+                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "Trends",
+                color = if (trendsSelected) look.fg else look.dim,
+                fontSize = if (compact) 11.sp else 12.sp,
+                fontWeight = if (trendsSelected) FontWeight.SemiBold else FontWeight.Medium,
+                fontFamily = look.face,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -1116,6 +1185,12 @@ internal fun RowScope.YouStat(
  */
 @Composable
 fun BodyPulse(app: UltimateApp) {
+    if (app.youLock.locked) {
+        TextButton(onClick = { app.tools.firstOrNull { it.id == "timeline" }?.let { app.shell.open(it) } }) {
+            Text("Unlock You")
+        }
+        return
+    }
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = rememberToday()

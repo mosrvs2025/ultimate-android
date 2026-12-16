@@ -8,6 +8,7 @@ import app.ultimate.pluck.model.FeatureGap
 import app.ultimate.pluck.model.GapScan
 import app.ultimate.pluck.model.GapMark
 import app.ultimate.pluck.engine.GapReader
+import app.ultimate.pluck.engine.AppRepository
 import app.ultimate.pluck.engine.GapMarks
 import app.ultimate.pluck.engine.ScanStore
 import app.ultimate.pluck.engine.TrackerScanner
@@ -57,6 +58,13 @@ class PluckController(private val app: UltimateApp) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val repository = app.pluckRepository
 
+    private data class AppSnapshot(
+        val apps: List<AppItem> = emptyList(),
+        val launchable: Set<String> = emptySet(),
+        val defaultHome: String? = null,
+    )
+
+    private val snapshot = MutableStateFlow(AppSnapshot())
     val apps = MutableStateFlow<List<AppItem>>(emptyList())
     val loading = MutableStateFlow(true)
     val query = MutableStateFlow("")
@@ -91,10 +99,19 @@ class PluckController(private val app: UltimateApp) {
 
     val marks = app.pluckReplacements.marks
 
-    /** Installed apps one of our tools can stand in for, newest decisions applied. */
-    val cleanup: StateFlow<List<Cleanup>> = combine(apps, available, marks, app.declutterKept.records) { all, av, m, records ->
-        val kept = KeptRules.active(records, System.currentTimeMillis())
-        Replacements.find(all, av, m.custom, m.accepted).filterNot { it.app.packageName in kept }
+    /** Installed apps one of our tools can stand in for, newest decisions applied (same rules as Declutter). */
+    val cleanup: StateFlow<List<Cleanup>> = combine(snapshot, available, marks, app.declutterKept.records) { snap, av, m, records ->
+        val kept = KeptRules.active(records, System.currentTimeMillis()).keys
+        Replacements.find(
+            apps = snap.apps,
+            available = av,
+            custom = m.custom,
+            accepted = m.accepted,
+            keptPackages = kept,
+            defaultHomePackage = snap.defaultHome,
+            launchable = snap.launchable,
+            ownPackageName = app.packageName,
+        )
     }
         .stateIn(scope, SharingStarted.Eagerly, emptyList())
 
@@ -141,9 +158,19 @@ class PluckController(private val app: UltimateApp) {
 
     fun reload() {
         scope.launch {
-            apps.value = repository.loadAll()
+            val loaded = withContext(Dispatchers.IO) {
+                val all = repository.loadAll()
+                val pm = app.packageManager
+                AppSnapshot(
+                    apps = all,
+                    launchable = AppRepository.launchablePackages(pm),
+                    defaultHome = AppRepository.defaultHomePackage(pm),
+                )
+            }
+            apps.value = loaded.apps
+            snapshot.value = loaded
             loading.value = false
-            val present = apps.value.map { it.packageName }.toSet()
+            val present = loaded.apps.map { it.packageName }.toSet()
             selection.update { it.filter(present::contains).toSet() }
             if (detailPackage.value != null && detailPackage.value !in present) closeDetail()
         }

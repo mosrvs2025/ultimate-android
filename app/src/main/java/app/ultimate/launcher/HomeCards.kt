@@ -369,6 +369,10 @@ private fun YouCard(g: YouGlance?, onOpen: (String, String?) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val (tool, source) = HomeCards.target(HomeCard.You)
+    if ((context.applicationContext as? UltimateApp)?.youLock?.locked == true) {
+        CardShell({ onOpen(tool, source) }) { Text("Unlock You", color = look.fg) }
+        return
+    }
     var localMood by remember(g) { mutableStateOf(g?.latestMoodIndex) }
     var localCount by remember(g) { mutableStateOf(g?.todayCount ?: 0) }
 

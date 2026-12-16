@@ -4,6 +4,8 @@ import app.ultimate.health.ActivityScreen
 import app.ultimate.health.SecureWindowEffect
 import app.ultimate.health.YouExportScreen
 import app.ultimate.health.YouToday
+import app.ultimate.health.YouLockScreen
+import androidx.compose.material3.Switch
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
@@ -45,6 +47,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,6 +95,19 @@ class YouTool(private val app: UltimateApp) : Tool {
 internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, source: String? = null, lateNight: Boolean = false) {
     // Protect private journal entries from Recents screenshots while You is open; restores prior state on exit.
     SecureWindowEffect()
+    var showExport by remember { mutableStateOf(false) }
+
+    if (showExport) {
+        BackHandler { showExport = false }
+        YouExportScreen(app = app, embedded = false, onClose = { showExport = false })
+        return
+    }
+
+    if (app.youLock.locked) {
+        YouLockScreen(app.youLock, onExit)
+        return
+    }
+    val context = LocalContext.current
     // Today first: body, mind and phone life together.
     val tabs = if (BuildConfig.HAS_FOOTPRINT) listOf("Today", "Activity", "Days", "Patterns", "Privacy") else listOf("Today", "Activity", "Days")
     // The Home activity card lands on Activity, check-in shortcuts land on Today, a search lands on Days, and otherwise Today.
@@ -104,14 +121,6 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
     }
     var aboutMe by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
-    var showExport by remember { mutableStateOf(false) }
-
-    if (showExport) {
-        BackHandler { showExport = false }
-        YouExportScreen(app = app, embedded = false, onClose = { showExport = false })
-        return
-    }
-
     Scaffold(topBar = {
         TopAppBar(title = { Text("You") }, navigationIcon = { ToolBackButton(onExit) }, actions = {
             TextButton({ aboutMe = true }) { Icon(Icons.Rounded.AutoAwesome, null); Text("  For your AI") }
@@ -121,6 +130,19 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
                     Icon(Icons.Rounded.MoreVert, "More options")
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    DropdownMenuItem(
+                        text = { Text("Lock You") },
+                        modifier = Modifier.semantics {
+                            stateDescription = if (app.youLock.enabled) "On" else "Off"
+                        },
+                        trailingIcon = { Switch(checked = app.youLock.enabled, onCheckedChange = null) },
+                        onClick = {
+                            menuOpen = false
+                            if (app.youLock.enabled || app.youLock.available(context)) {
+                                app.youLock.setEnabled(!app.youLock.enabled)
+                            }
+                        },
+                    )
                     DropdownMenuItem(
                         text = { Text("Export everything") },
                         leadingIcon = { Icon(Icons.Rounded.SaveAlt, null) },

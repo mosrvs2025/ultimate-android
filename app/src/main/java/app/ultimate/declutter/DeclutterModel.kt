@@ -52,6 +52,8 @@ data class DeclutterAppInput(
     val adSdkCount: Int? = null,
     /** Optional Pluck AppItem so APK backup can reuse Pluck's ExtractManager directly. */
     val appItem: AppItem? = null,
+    /** Whether the app has a launcher activity; non-launchable apps are never put in NotUsed or name-guessed. */
+    val isLaunchable: Boolean = true,
 )
 
 /** Replacement details for a candidate that an Ultimate tool can stand in for. */
@@ -133,13 +135,17 @@ data class RemovalEntry(
 data class DeclutterSessionSummary(
     val freedBytes: Long,
     val removed: List<RemovalEntry>,
+    /** Apps that stayed installed after Android's uninstall prompt (cancelled or stopped before asking); NOT added to the 90-day Kept list. */
     val keptInRemoval: List<RemovalEntry>,
     val failed: List<RemovalEntry>,
+    /** Apps explicitly chosen Keep (90-day Kept list) during the review deck in this session. */
     val keptInDeckCount: Int,
     val anyApkOnlyRemoved: Boolean,
 ) {
     val removedCount: Int get() = removed.size
-    val keptCount: Int get() = keptInDeckCount + keptInRemoval.size
+    /** Unified Kept count: only apps actually kept in review (persisted to the 90-day Kept list), never prompt-still-installed apps. */
+    val keptCount: Int get() = keptInDeckCount
+    val stillInstalledCount: Int get() = keptInRemoval.size
     val failedCount: Int get() = failed.size
 }
 

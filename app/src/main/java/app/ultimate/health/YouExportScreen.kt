@@ -132,15 +132,6 @@ fun YouExportScreen(
     var pendingWarningRequest by remember { mutableStateOf<PendingExportRequest?>(null) }
     var pendingSavePayload by remember { mutableStateOf<Pair<String, ExportResult>?>(null) }
 
-    LaunchedEffect(Unit) {
-        loading = true
-        summaries = runCatching { YouExportCollector.loadSummaries(app) }.getOrElse {
-            errorMessage = "Could not inspect local data: ${it.message ?: "unknown error"}"
-            emptyList()
-        }
-        loading = false
-    }
-
     val saveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json"),
     ) { uri ->
@@ -169,6 +160,20 @@ fun YouExportScreen(
             }
             busyLabel = null
         }
+    }
+
+    if (app.youLock.locked) {
+        YouLockScreen(app.youLock, if (embedded) null else onClose)
+        return
+    }
+
+    LaunchedEffect(Unit) {
+        loading = true
+        summaries = runCatching { YouExportCollector.loadSummaries(app) }.getOrElse {
+            errorMessage = "Could not inspect local data: ${it.message ?: "unknown error"}"
+            emptyList()
+        }
+        loading = false
     }
 
     fun executeRequest(req: PendingExportRequest) {

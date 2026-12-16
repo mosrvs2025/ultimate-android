@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import android.content.Context
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -23,6 +24,7 @@ import app.ultimate.core.UltimateTheme
 import app.ultimate.mesh.DeviceFling
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -38,7 +40,13 @@ import org.robolectric.annotation.Config
 class LauncherSettingsBehaviourTest {
     @get:Rule val compose = createComposeRule()
 
+    @Before fun clearLockPrefs() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        context.getSharedPreferences("you_lock", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
     @After fun cleanup() {
+        clearLockPrefs()
         WallpaperInk.backdropLight(false)
         WallpaperInk.set(emptyList())
         DeviceFling.provider = null
@@ -68,7 +76,17 @@ class LauncherSettingsBehaviourTest {
         }
     }
 
-    private fun frames(n: Int) = repeat(n) { compose.mainClock.advanceTimeByFrame() }
+    private fun frames(n: Int) = repeat(n) {
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+    }
+
+    private fun waitUntilDisplayed(text: String) {
+        compose.waitUntil(timeoutMillis = 5_000) {
+            frames(1)
+            runCatching { compose.onNodeWithText(text).assertIsDisplayed() }.isSuccess
+        }
+    }
 
     @Test fun aLetterWithManyAppsScrollsInsteadOfOpeningSearch() {
         show(listOf("Alpha", "Zed") + (1..24).map { "Mapper %02d".format(it) })
@@ -80,14 +98,14 @@ class LauncherSettingsBehaviourTest {
         }
         frames(12)
         rail.performTouchInput { up() }
-        frames(40)
+        waitUntilDisplayed("Mapper 01")
         compose.onNodeWithText("Mapper 01").assertIsDisplayed()
         compose.onNodeWithText("Mapper 24").assertIsNotDisplayed()
         val row = compose.onNodeWithText("Mapper 05")
         var from = Offset.Zero
         row.performTouchInput { from = center }
         drag(row, from, Offset(from.x, from.y - 900f), steps = 10)
-        frames(30)
+        waitUntilDisplayed("Mapper 24")
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
         compose.onAllNodesWithText("Search apps").assertCountEquals(0)
     }

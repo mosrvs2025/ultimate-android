@@ -77,7 +77,7 @@ object UninstallVerifier {
         }
         return try {
             if (isStillInstalled()) {
-                RemovalStatus.Kept to "Still installed"
+                RemovalStatus.Kept to "Not removed at prompt"
             } else {
                 RemovalStatus.Removed to null
             }
@@ -91,6 +91,44 @@ object UninstallVerifier {
 object ReinstallLinks {
     fun marketUri(pkg: String): String = "market://details?id=$pkg"
     fun webUrl(pkg: String): String = "https://play.google.com/store/apps/details?id=$pkg"
+}
+
+/**
+ * Pure nested-scroll math for swipe-up (Later) on scrollable review cards.
+ * While the card body can still scroll down, vertical upward drags scroll the body; once the body
+ * is at its bottom (or doesn't scroll), remaining upward delta lifts the card toward Later.
+ */
+object LaterSwipeMath {
+    const val COMMIT_HEIGHT_FRACTION = 0.18f
+    const val FLICK_HEIGHT_FRACTION = 0.08f
+    const val FLICK_VELOCITY_PX_S = -1200f
+
+    /**
+     * When the card is already lifted upward ([currentDy] < 0), dragging downward ([availableY] > 0)
+     * lowers the card back toward 0 before letting the inner scroll view scroll back up.
+     * Continuing to drag upward while already lifted also moves the card directly.
+     */
+    fun preScrollConsumeY(currentDy: Float, availableY: Float): Float {
+        if (currentDy >= 0f || availableY == 0f) return 0f
+        return if (availableY > 0f) minOf(availableY, -currentDy) else availableY
+    }
+
+    /**
+     * Leftover upward drag ([availableY] < 0) unconsumed by the scrollable card body lifts the card.
+     * Downward overscroll at the top of the card is never consumed here.
+     */
+    fun postScrollConsumeY(currentDy: Float, availableY: Float): Float {
+        if (availableY >= 0f) return 0f
+        return availableY
+    }
+
+    /** True when the lifted offset [currentDy] (negative = up) and release [velocityY] should commit Later. */
+    fun shouldCommitLater(currentDy: Float, cardHeightPx: Float, velocityY: Float = 0f): Boolean {
+        if (cardHeightPx <= 0f || currentDy >= 0f) return false
+        val pastDistance = currentDy <= -cardHeightPx * COMMIT_HEIGHT_FRACTION
+        val briskFlick = currentDy <= -cardHeightPx * FLICK_HEIGHT_FRACTION && velocityY <= FLICK_VELOCITY_PX_S
+        return pastDistance || briskFlick
+    }
 }
 
 /**
@@ -109,11 +147,14 @@ object DeclutterEngine {
         acceptedReplacements: Set<String> = emptySet(),
         kept: Map<String, KeptRecord> = emptyMap(),
         minIdleDays: Long = DEFAULT_MIN_IDLE_DAYS,
+        defaultHomePackage: String? = null,
+        ownPackageName: String? = null,
     ): DeclutterOverview {
         val activeKeptMap = KeptRules.active(kept, now)
         val candidates = apps.mapNotNull { input ->
             if (input.isSystem) return@mapNotNull null
-            if (input.packageName in Replacements.ours) return@mapNotNull null
+            if (input.packageName == defaultHomePackage) return@mapNotNull null
+            if (input.packageName in Replacements.ours || (ownPackageName != null && input.packageName == ownPackageName)) return@mapNotNull null
             if (input.packageName in activeKeptMap) return@mapNotNull null
 
             val size = DeclutterSizes.compute(
@@ -124,29 +165,31 @@ object DeclutterEngine {
             )
             val precious = UnusedApps.careful(input.label, input.packageName)
             val notesApp = Replacements.isNotesApp(input.label, input.packageName)
+            if (notesApp) return@mapNotNull null
 
-            // 1. Replacement pile ("Ultimate already does this"): works even without Usage access (with APK-only sizes).
-            // Notes apps are strictly excluded from being offered as replaceable.
-            val replacementInfo: DeclutterReplacement? = if (notesApp || precious) {
-                null
-            } else {
-                val rawCustom = customReplacements[input.packageName]
-                val raw = rawCustom ?: Replacements.forPackage(input.packageName)
-                    ?: Replacements.guessByName(input.packageName, input.label, input.isSystem)
-                if (raw != null && raw.toolId in availableTools) {
-                    DeclutterReplacement(
-                        replacement = Replacements.effective(raw, availableTools),
-                        via = Replacements.via(raw, availableTools),
-                        accepted = input.packageName in acceptedReplacements,
-                        isCustom = rawCustom != null,
-                    )
-                } else {
-                    null
-                }
+            // 1. Replacement pile ("Ultimate already does this"): uses the exact single source of truth shared with Pluck Cleanup.
+            // Excludes system apps, our own packages, the current default launcher, notes apps and precious apps.
+            val effectiveReplacement = Replacements.resolveReplacement(
+                packageName = input.packageName,
+                label = input.label,
+                isSystem = input.isSystem,
+                available = availableTools,
+                custom = customReplacements,
+                defaultHomePackage = defaultHomePackage,
+                launchable = if (input.isLaunchable) setOf(input.packageName) else emptySet(),
+                ownPackageName = ownPackageName,
+            )
+            val replacementInfo: DeclutterReplacement? = effectiveReplacement?.let { eff ->
+                DeclutterReplacement(
+                    replacement = eff,
+                    via = Replacements.via(eff, availableTools),
+                    accepted = input.packageName in acceptedReplacements,
+                    isCustom = customReplacements.containsKey(input.packageName),
+                )
             }
 
-            // 2. Not used pile: strictly requires Usage access; offers nothing based on usage without it.
-            val idlePair: Pair<Long, Boolean>? = if (usageKnown) {
+            // 2. Not used pile: strictly requires Usage access and a launchable app; offers nothing based on usage without it.
+            val idlePair: Pair<Long, Boolean>? = if (usageKnown && input.isLaunchable) {
                 val stub = InstalledApp(
                     pkg = input.packageName,
                     label = input.label,
@@ -353,7 +396,13 @@ object DeclutterEngine {
     }
 
     fun doneHeadline(summary: DeclutterSessionSummary): String = buildString {
-        append("Freed ${formatBytes(summary.freedBytes)} · ${summary.removedCount} removed · ${summary.keptCount} kept")
+        append("Freed ${formatBytes(summary.freedBytes)} · ${summary.removedCount} removed")
+        if (summary.keptInDeckCount > 0 || summary.stillInstalledCount == 0) {
+            append(" · ${summary.keptInDeckCount} kept in review")
+        }
+        if (summary.stillInstalledCount > 0) {
+            append(" · ${summary.stillInstalledCount} still installed")
+        }
         if (summary.failedCount > 0) append(" · ${summary.failedCount} failed")
     }
 

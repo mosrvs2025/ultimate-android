@@ -2,6 +2,7 @@ package app.ultimate.pluck.engine
 
 import app.ultimate.core.*
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.content.pm.PermissionInfo
@@ -112,5 +113,29 @@ class AppRepository(private val context: Context) {
     companion object {
         fun sha256Hex(bytes: ByteArray): String = hex(MessageDigest.getInstance("SHA-256").digest(bytes))
         fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02X".format(it) }
+
+        /** Resolves the package name of the current default Home (launcher) app, or null if none / system resolver. */
+        @Suppress("DEPRECATION")
+        fun defaultHomePackage(pm: PackageManager): String? = runCatching {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+            val resolved = if (Build.VERSION.SDK_INT >= 33) {
+                pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
+            } else {
+                pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+            }
+            resolved?.activityInfo?.packageName?.takeIf { it.isNotBlank() && it != "android" }
+        }.getOrNull()
+
+        /** Package names that expose a launcher icon (`ACTION_MAIN` + `CATEGORY_LAUNCHER`). */
+        @Suppress("DEPRECATION")
+        fun launchablePackages(pm: PackageManager): Set<String> = runCatching {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            val list = if (Build.VERSION.SDK_INT >= 33) {
+                pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0L))
+            } else {
+                pm.queryIntentActivities(intent, 0)
+            }
+            list.mapNotNull { it.activityInfo?.packageName }.toSet()
+        }.getOrDefault(emptySet())
     }
 }

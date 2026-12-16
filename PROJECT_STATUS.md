@@ -5,7 +5,18 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.64.0** (versionCode **192**, in progress): **Magic You + JSON export** — draggable glowing orb dials with haptic ticks, breathing chakra figure with ripple and drag-to-rate, rising line of light on save, background color mix from today's ratings, weekly constellation view, and versioned JSON export (everything or per section, Copy for AI, share sheet / file picker, one-time plain-text warning) (Dec 15, 2026). Previous shipped release on `main`: **2.63.0** (versionCode **191**, PR #111, Dec 15, 2026), Ultimate You v1.
+**2.65.0** (versionCode **193**, in progress): **Ultimate You phase 2, slice 1**: You Trends (7/30/90-day charts of the four dials and seven chakra centers, overlays and plain-language insights from already-granted Health Connect signals), optional biometric / device-credential You lock (off by default, only the on/off choice stored), Declutter leftovers from 2.62.0, and JSON export of trend summaries and the lock setting (Dec 15, 2026). Previous shipped release on main: **2.64.0** (versionCode **192**, PR #112, Dec 15, 2026), Magic You + JSON export. Calendar and Declutter v2 are left for 2.66.0.
+
+## 2.65.0: You Trends, You lock, Declutter fixes
+
+Builders: **Claude Opus 5.5 Medium** (started the Trends math, then hit its usage limit); **Gemini 4 Neon** (drafted Trends UI, Declutter fixes and the biometric dependency, then stalled); **Codex (GPT 6.3 Astra)** (finished the lock, wiring, export and tests, then a partial self-review cut off by its usage limit). **No cross-review ran**: Gemini's quota was exhausted and Claude and Codex were out of usage. **Not yet verified on a real Galaxy Z Fold6** (biometric prompt, tile and launcher gating, TalkBack, scroll physics).
+
+| Item | State | Where |
+| --- | --- | --- |
+| Trends: range 7/30/90, dials + chakra charts, granted-only overlays, insights with paired-day thresholds | Drafted, unit-tested | `health/YouTrends.kt`, `health/YouTrendsMath.kt` |
+| You lock (USE_BIOMETRIC, androidx.biometric, MainActivity is a FragmentActivity) | Drafted, unit-tested; device check pending | `health/YouLockManager.kt`, `timeline/YouTool.kt` |
+| Declutter: current Home excluded, swipe-up vs scroll, review-kept vs still-installed counts, immediate durable Keep, one eligibility source for Pluck/Declutter/Storage, notes apps never listed | Fixed, unit-tested | `declutter/*`, `pluck/*`, `storage/*` |
+| Export: `journal.trends` and `settings.you_lock` | Done, unit-tested | `health/YouExport.kt` |
 
 ## 2.64.0 — Magic You + JSON export
 
@@ -86,4 +97,4 @@ Builders: **Gemini 4 Neon** (draft implementation, first unit tests, opt-in Robo
 ## Next
 
 - [ ] Real-device pass on Galaxy Z Fold6: Declutter review deck (inner & cover screen), `ACTION_DELETE` + `getPackageInfo` verification, Pluck APK backup before uninstall, Edge gestures battery check, and Battery Intelligence 7-day curve.
-- [ ] Declutter follow-ups: don't offer the current default launcher as replaceable; let swipe-up (Later) work while a card's content can still scroll; restore per-card tracker report and custom unmark links; check the uninstall result again shortly after a slow commit.
+- [ ] Declutter follow-ups: restore per-card tracker report and custom unmark links; check the uninstall result again shortly after a slow commit. Next slice (2.66.0): Calendar (READ_CALENDAR) and Declutter v2.

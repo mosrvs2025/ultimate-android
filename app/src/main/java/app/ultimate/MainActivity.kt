@@ -4,13 +4,13 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.fragment.app.FragmentActivity
 import app.ultimate.core.UltimateTheme
 import app.ultimate.home.UltimateRoot
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES" }
 
     private val ultimate get() = application as UltimateApp
@@ -30,8 +30,17 @@ class MainActivity : ComponentActivity() {
         setContent { UltimateTheme { UltimateRoot(ultimate) } }
     }
 
-    override fun onStart() { super.onStart(); ultimate.inApp.value = true }
-    override fun onStop() { ultimate.inApp.value = false; app.ultimate.orb.OrbSettings.onLeftApp(this); super.onStop() }
+    override fun onStart() {
+        super.onStart()
+        ultimate.inApp.value = true
+    }
+
+    override fun onStop() {
+        ultimate.inApp.value = false
+        ultimate.youLock.onAppBackgrounded()
+        app.ultimate.orb.OrbSettings.onLeftApp(this)
+        super.onStop()
+    }
 
     // Android lets an app read the clipboard only while it has focus, so each return to Ultimate keeps whatever was copied.
     override fun onWindowFocusChanged(hasFocus: Boolean) {

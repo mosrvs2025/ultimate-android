@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.65.0
+- You Trends: a new Trends view charts your four dials and seven chakra ratings over 7, 30 and 90 days, with gaps for days you didn't check in. Where Health Connect access is already granted, you can overlay sleep, steps, resting heart rate or HRV, and short plain-language observations such as "Spiritual is higher on swim days" appear once there are enough paired days. They describe patterns, not causes. Charts hold still under reduced motion and have TalkBack descriptions.
+- Optional You lock: turn on Lock You from You's overflow menu to ask for your fingerprint, face or screen lock before You opens, including from the tile, the check-in card and the Home glance. It is off by default, and only the on/off choice is stored.
+- Declutter fixes: your current Home app is never offered as replaceable, swiping up for Later works on long cards once you've scrolled to the end, a Keep is saved to disk the moment you make it, "kept in review" and "still installed after Android's prompt" are counted separately, Pluck, Declutter and Storage now agree on which apps qualify, and notes apps are never suggested for removal.
+- JSON export now includes trend summaries and the lock on/off setting, and still leaves out keys, tokens and anything secret. The only new permission is the normal USE_BIOMETRIC. Not yet tried on a Galaxy Z Fold6.
+
 ## 2.64.0
 - Magic You: the four check-in dials become glowing orbs you drag to set, with a small haptic tick on each step. The chakra figure breathes slowly, a center lights up with a soft ripple when you rate it, and you can drag a center up or down to rate it right there.
 - Saving a check-in sends a line of light rising through the seven centers, today's background takes on a soft color mix from your ratings, and a weekly constellation view links your check-ins across the week. Animations hold still under reduced motion, and every control works with TalkBack.
