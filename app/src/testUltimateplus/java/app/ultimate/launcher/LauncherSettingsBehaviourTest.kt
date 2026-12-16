@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -79,9 +80,15 @@ class LauncherSettingsBehaviourTest {
     private fun frames(n: Int) = repeat(n) { compose.mainClock.advanceTimeByFrame() }
 
     private fun waitUntilDisplayed(text: String) {
+        try {
         compose.waitUntil(timeoutMillis = 5_000) {
             compose.mainClock.advanceTimeByFrame()
             runCatching { compose.onNodeWithText(text).assertIsDisplayed() }.isSuccess
+        }
+        } catch (e: Throwable) {
+            val tree = compose.onRoot().printToString(maxDepth = 60)
+            println("DIAG-TREE for $text:\n$tree")
+            throw e
         }
     }
 
