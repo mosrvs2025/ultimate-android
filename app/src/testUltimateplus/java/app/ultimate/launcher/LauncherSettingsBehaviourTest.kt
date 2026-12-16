@@ -15,7 +15,6 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
@@ -40,7 +39,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34], application = UltimateApp::class, qualifiers = "w352dp-h780dp-notnight-xxhdpi")
 class LauncherSettingsBehaviourTest {
     @get:Rule val compose = createComposeRule()
-    private var lastRepo: LauncherRepo? = null
 
     @Before fun clearLockPrefs() {
         val context = ApplicationProvider.getApplicationContext<Context>()
@@ -57,7 +55,6 @@ class LauncherSettingsBehaviourTest {
 
     private fun show(apps: List<String>, favs: List<String> = emptyList()): LauncherRepo {
         val repo = LauncherRepo(ApplicationProvider.getApplicationContext())
-        lastRepo = repo
         repo.seed(apps.map { HomeApp(it.lowercase(), it) }, favs.map { it.lowercase() })
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
@@ -79,21 +76,15 @@ class LauncherSettingsBehaviourTest {
         }
     }
 
-    private fun frames(n: Int) = repeat(n) { compose.mainClock.advanceTimeByFrame() }
+    private fun frames(n: Int) = repeat(n) {
+        Snapshot.sendApplyNotifications()
+        compose.mainClock.advanceTimeByFrame()
+    }
 
     private fun waitUntilDisplayed(text: String) {
-        try {
         compose.waitUntil(timeoutMillis = 5_000) {
-            compose.mainClock.advanceTimeByFrame()
+            frames(1)
             runCatching { compose.onNodeWithText(text).assertIsDisplayed() }.isSuccess
-        }
-        } catch (e: Throwable) {
-            val tree = compose.onRoot().printToString(maxDepth = 60)
-            val repo = lastRepo!!
-            println("DIAG-TREE for $text:\n$tree")
-            println("DIAG-APPS " + repo.apps.value.map { it.label })
-            println("DIAG-SETTINGS " + repo.settings.value)
-            throw e
         }
     }
 
