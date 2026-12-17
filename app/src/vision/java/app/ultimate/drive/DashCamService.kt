@@ -182,30 +182,34 @@ class DashCamService : LifecycleService() {
                 overlay = fx
             }
         } else null
-        fun group(withWatch: Boolean) = UseCaseGroup.Builder().addUseCase(vc).apply {
-            if (withWatch) addUseCase(watchUseCase(rotation))
+        fun group(frames: ImageAnalysis?) = UseCaseGroup.Builder().addUseCase(vc).apply {
+            frames?.let { addUseCase(it) }
             fx?.let { addEffect(it) }
         }.build()
         p.unbindAll()
-        // Frames for the live view in Drive mode and for road watch. Some cameras can't record and hand out frames together:
-        // then it only records, and says so.
-        val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(true)) }.getOrElse { err ->
+        // Frames for the live view in Drive mode and for road watch: a small copy the shape of the video, or else whatever size
+        // the camera offers. Some cameras can't record and hand out frames together: then it only records, and says so.
+        val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = true))) }.recoverCatching { first ->
+            android.util.Log.w("DashCam", "recording with 16:9 frames failed", first)
+            p.unbindAll()
+            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = false)))
+        }.getOrElse { err ->
             android.util.Log.w("DashCam", "recording with frames failed", err)
             p.unbindAll(); analysis = null
             DashCam.road.value = DashCam.road.value.copy(available = false, why = "This phone's camera can't record and watch the road at the same time (${err.message ?: err.javaClass.simpleName}).")
-            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(false))
+            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(null))
         }
         readLens(camera)
         nextClip(sound)
     }
 
     /** A small copy of the picture, the same shape as the video, for the live view and road watch. Only the newest frame is kept. */
-    private fun watchUseCase(rotation: Int): ImageAnalysis {
-        val sel = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
-            .setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
-        return ImageAnalysis.Builder().setResolutionSelector(sel).setTargetRotation(rotation)
-            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
-            .also { a -> a.setAnalyzer(analysisRun, ::look); analysis = a }
+    private fun watchUseCase(rotation: Int, shaped: Boolean): ImageAnalysis {
+        val b = ImageAnalysis.Builder().setTargetRotation(rotation).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+        if (shaped) b.setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build())
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+        return b.build().also { a -> a.setAnalyzer(analysisRun, ::look); analysis = a }
     }
 
     /** The lens's focal length and the sensor's size, to turn a box's width into metres. */

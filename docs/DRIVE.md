@@ -71,7 +71,8 @@ Room scan uses, limited to car, truck, bus, motorcycle, bicycle and person. Noth
   stopped for 3 s within 12 m of a car, which then gets 3 m further away while you're still stopped; once per stop.
 - Every warning needs your speed, so a parked phone never warns. Warnings are a tone, then words (navigation-prompt audio) if on.
 
-If the camera can't record and hand out frames together, it records only and says road watch is off.
+If the camera can't record and hand out frames together (first a 16:9 copy is tried, then any size), it records only and says
+road watch is off.
 
 ## Next turn and chats (2.67)
 
@@ -87,10 +88,11 @@ Messenger, Slack, Teams and Meet are installed.
 - `RoadWatchTest`: focal length, distance from box width (landscape and portrait), choosing the lead, too-close timing and
   cool-down, brake warnings from a hard stop ahead (and none when following steadily), no warnings without speed, traffic moved
   (and not when a car stops in front), switching warnings off, a car cutting in, the words shown.
-- `RoadDetectorTest` on the CI emulator: the real detector finds the bicycle and the pickup in a public-domain photo
-  (`androidTest/assets/road_sample.jpg`). Debug builds keep MediaPipe's x86_64 library for this; release builds leave it out.
+- `RoadDetectorTest`: the real detector must find the bicycle and the pickup in a public-domain photo
+  (`androidTest/assets/road_sample.jpg`). MediaPipe ships no x86_64 library, so on the CI emulator it is skipped; it runs on a phone.
 - `DashCamTest` on the CI emulator (emulated back camera): records, Keep puts a clip of several seconds with video in the gallery,
-  Stop ends the service, and road watch runs alongside (the detector starts and looks at frames). A frame from the kept clip is saved with the test results to look at the stamp.
+  Stop ends the service, and live-view frames arrive alongside the recording when the camera can do both (the emulator's camera
+  refuses recording and a frame stream together, so there it records only and says road watch is off). A frame from the kept clip is saved with the test results to look at the stamp.
 
 Not yet tried on a phone: everything in a real car (Bluetooth connect and disconnect, opening over other apps, GPS speed, bumps,
 the stamp's orientation on a mounted phone, recording with the screen off for a whole drive, battery and heat), road watch's

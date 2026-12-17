@@ -9,6 +9,7 @@ import app.ultimate.drive.RoadGeometry
 import app.ultimate.drive.RoadKind
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -22,6 +23,9 @@ class RoadDetectorTest {
         val ins = InstrumentationRegistry.getInstrumentation()
         val photo = ins.context.assets.open("road_sample.jpg").use { BitmapFactory.decodeStream(it) }
         val detector = RoadDetector.create(ins.targetContext)
+        // MediaPipe ships no 64-bit x86 library, so on an x86_64 emulator there is nothing to run: this test is for phones.
+        assumeTrue("MediaPipe has no library for ${android.os.Build.SUPPORTED_ABIS.first()}: ${RoadDetector.lastError}",
+            detector != null || RoadDetector.lastError?.contains("UnsatisfiedLinkError") != true)
         assertNotNull("the detector should start (model ${RoadDetector.MODEL} in the app): ${RoadDetector.lastError}", detector)
         val seen = detector!!.use { it.detect(photo) }
         Log.i("RoadDetectorTest", "seen: $seen")

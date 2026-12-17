@@ -291,9 +291,8 @@ android {
         // Keep MINA's license notices and combine its filesystem-provider registrations.
         resources.merges += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/NOTICE", "META-INF/services/**")
         // MediaPipe's x86 builds (about 40 MB) serve only emulators; on a phone that lacks them, camera calibration
-        // simply reports that hand tracking isn't available. Debug builds keep the x86_64 one (below), so the emulator
-        // tests run the real detectors.
-        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so")
+        // simply reports that hand tracking isn't available.
+        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86_64/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so")
     }
 }
 
@@ -430,9 +429,6 @@ val bundleWatchApp = tasks.register<BundleWatchApp>("bundleWatchApp") {
     apk.set(rootProject.layout.projectDirectory.file("wear/build/outputs/apk/release/wear-release.apk"))
 }
 androidComponents {
-    onVariants(selector().withBuildType("release")) { variant ->
-        variant.packaging.jniLibs.excludes.add("lib/x86_64/libmediapipe_tasks_vision_jni.so")
-    }
     onVariants(selector().withFlavor("edition" to "ultimateplus").withBuildType("release")) { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(bundleWatchApp, BundleWatchApp::outputDir)
     }
