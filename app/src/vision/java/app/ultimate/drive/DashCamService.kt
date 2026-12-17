@@ -189,9 +189,10 @@ class DashCamService : LifecycleService() {
         p.unbindAll()
         // Frames for the live view in Drive mode and for road watch. Some cameras can't record and hand out frames together:
         // then it only records, and says so.
-        val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(true)) }.getOrElse {
+        val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(true)) }.getOrElse { err ->
+            android.util.Log.w("DashCam", "recording with frames failed", err)
             p.unbindAll(); analysis = null
-            DashCam.road.value = DashCam.road.value.copy(available = false, why = "This phone's camera can't record and watch the road at the same time.")
+            DashCam.road.value = DashCam.road.value.copy(available = false, why = "This phone's camera can't record and watch the road at the same time (${err.message ?: err.javaClass.simpleName}).")
             p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(false))
         }
         readLens(camera)

@@ -30,13 +30,17 @@ class RoadDetector private constructor(private val od: ObjectDetector) : AutoClo
     companion object {
         const val MODEL = "efficientdet_lite0.tflite"
 
+        /** Why the detector last failed to start, for the message and the tests. */
+        @Volatile var lastError: String? = null
+
         /** The detector, or null when this phone can't run it (or the model is missing from this build). */
         fun create(context: Context): RoadDetector? = runCatching {
             ObjectDetector.createFromOptions(context, ObjectDetector.ObjectDetectorOptions.builder()
                 .setBaseOptions(BaseOptions.builder().setModelAssetPath(MODEL).build())
                 .setRunningMode(RunningMode.IMAGE).setMaxResults(12).setScoreThreshold(0.4f)
                 .setCategoryAllowlist(RoadKind.entries.map { it.label }).build())
-        }.getOrNull()?.let { RoadDetector(it) }
+        }.onFailure { lastError = "${it.javaClass.simpleName}: ${it.message}"; android.util.Log.w("RoadDetector", "detector didn't start", it) }
+            .getOrNull()?.let { lastError = null; RoadDetector(it) }
 
         /** The camera's frame turned the right way up (the sensor's frames come sideways on most phones). */
         fun upright(frame: Bitmap, rotationDegrees: Int): Bitmap =

@@ -22,7 +22,7 @@ class RoadDetectorTest {
         val ins = InstrumentationRegistry.getInstrumentation()
         val photo = ins.context.assets.open("road_sample.jpg").use { BitmapFactory.decodeStream(it) }
         val detector = RoadDetector.create(ins.targetContext)
-        assertNotNull("the detector should start (model ${RoadDetector.MODEL} in the app)", detector)
+        assertNotNull("the detector should start (model ${RoadDetector.MODEL} in the app): ${RoadDetector.lastError}", detector)
         val seen = detector!!.use { it.detect(photo) }
         Log.i("RoadDetectorTest", "seen: $seen")
         assertTrue("a bicycle should be found: $seen", seen.any { it.kind == RoadKind.Bike })
