@@ -151,16 +151,24 @@ class DashCamService : LifecycleService() {
     private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
         val l = lastLoc
-        val line = DriveText.stamp(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
+        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
         val swap = rotation % 180 != 0
         val w = if (swap) crop.height() else crop.width(); val h = if (swap) crop.width() else crop.height()
-        val size = h * 0.034f
+        var size = h * 0.034f
+        text.textSize = size
+        val margin = size * 0.8f
+        // One line when it fits (a landscape video); otherwise time and speed above, the place below, smaller if still too wide.
+        val lines = if (text.measureText(parts.joinToString("  ")) <= w - 2 * margin) listOf(parts.joinToString("  ")) else parts
+        val widest = lines.maxOf { text.measureText(it) }
+        if (widest > w - 2 * margin) size *= (w - 2 * margin) / widest
         text.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.16f
         canvas.save()
         canvas.rotate(-rotation.toFloat(), crop.exactCenterX(), crop.exactCenterY())
-        val x = crop.exactCenterX() - w / 2f + size * 0.8f
-        val y = crop.exactCenterY() + h / 2f - size * 0.9f
-        canvas.drawText(line, x, y, edge); canvas.drawText(line, x, y, text)
+        val x = crop.exactCenterX() - w / 2f + margin
+        lines.forEachIndexed { i, line ->
+            val y = crop.exactCenterY() + h / 2f - size * 0.9f - (lines.size - 1 - i) * size * 1.25f
+            canvas.drawText(line, x, y, edge); canvas.drawText(line, x, y, text)
+        }
         canvas.restore()
     }
 

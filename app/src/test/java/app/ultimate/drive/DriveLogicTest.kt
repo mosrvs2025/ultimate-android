@@ -110,6 +110,8 @@ class DriveLogicTest {
         val st = DriveText.stamp(0, 13.4f, true, 51.5007, -0.1246)
         assertTrue(st, st.contains("30 mph") && st.contains("51.50070, -0.12460"))
         assertFalse(DriveText.stamp(0, null, true, null, null).contains("mph"))
+        assertEquals(2, DriveText.stampLines(0, 13.4f, true, 51.5, -0.12).size)
+        assertEquals(1, DriveText.stampLines(0, 13.4f, true, null, null).size)
     }
 
     @Test fun navigationLinks() {

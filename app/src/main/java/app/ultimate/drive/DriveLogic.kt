@@ -163,12 +163,15 @@ object DriveText {
     /** "1.4 GB" / "350 MB". */
     fun size(bytes: Long): String = if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "${bytes / 1_000_000} MB"
 
-    /** What is burned into the video: the time, the speed and where. */
-    fun stamp(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?): String {
+    /** What is burned into the video: the time, the speed and where, on one line. */
+    fun stamp(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?): String = stampLines(atMs, mps, mph, lat, lon).joinToString("  ")
+
+    /** The stamp in two parts (time and speed; where), so a narrow (portrait) video can show it on two lines. */
+    fun stampLines(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?): List<String> {
         val t = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(atMs))
         val v = if (mps == null) "" else "  ${speed(mps, mph)} ${unit(mph)}"
-        val p = if (lat == null || lon == null) "" else "  %.5f, %.5f".format(Locale.US, lat, lon)
-        return t + v + p
+        val p = if (lat == null || lon == null) null else "%.5f, %.5f".format(Locale.US, lat, lon)
+        return listOfNotNull(t + v, p)
     }
 
     /** Whether this country drives in miles (the US, the UK and a few others). */
