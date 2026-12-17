@@ -291,7 +291,7 @@ class DashCamService : LifecycleService() {
     private fun fail(message: String) {
         getSystemService(NotificationManager::class.java)?.notify(ID + 1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)
             .setContentTitle("Dash cam did not start").setContentText(message).setStyle(NotificationCompat.BigTextStyle().bigText(message)).setContentIntent(open(this)).setAutoCancel(true).build())
-        DashCam.state.value = DashCam.state.value.copy(recording = false, error = message)
+        DashCam.state.value = DashCam.state.value.copy(recording = false, startedMs = 0, error = message)
         running = false
         cleanup()
         stopForeground(STOP_FOREGROUND_REMOVE)

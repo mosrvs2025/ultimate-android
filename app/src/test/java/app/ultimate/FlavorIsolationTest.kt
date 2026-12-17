@@ -82,6 +82,8 @@ class FlavorIsolationTest {
             "ACTIVITY_RECOGNITION",
             "BLUETOOTH",
             "BLUETOOTH_ADMIN",
+            // 2.66.0 Drive: both full editions list paired devices to pick the car, and hear it connect (no network involved).
+            "BLUETOOTH_CONNECT",
             "BLUETOOTH_SCAN",
             "CALL_PHONE",
             "CAMERA",
@@ -131,7 +133,6 @@ class FlavorIsolationTest {
             "ACCESS_NETWORK_STATE",
             "ACCESS_WIFI_STATE",
             "BLUETOOTH_ADVERTISE",
-            "BLUETOOTH_CONNECT",
             "CHANGE_WIFI_MULTICAST_STATE",
             "INTERNET",
             "READ_PHONE_STATE",
