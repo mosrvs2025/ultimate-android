@@ -1,0 +1,521 @@
+package app.ultimate.drive
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Looper
+import android.provider.Settings
+import android.speech.RecognizerIntent
+import android.view.KeyEvent
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import app.ultimate.UltimateApp
+import app.ultimate.core.LibraryItem
+import app.ultimate.core.Thumb
+import app.ultimate.core.Tool
+import app.ultimate.core.ToolLaunch
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+/**
+ * Drive mode: a screen for the car with big buttons (home, work, say where to go, music, phone), your speed, and the dash cam. It
+ * notices you are driving from your car's Bluetooth, and from GPS while it is open.
+ */
+class DriveTool(private val app: UltimateApp) : Tool {
+    override val id = "drive"
+    override val title = "Drive"
+    override val tagline = "Drive mode with big buttons, your speed and a dash cam that keeps the clip when something happens"
+    override val icon = Icons.Rounded.DirectionsCar
+    override val acceptedMimePrefixes = emptyList<String>()
+    private val store by lazy { DriveStore.get(app) }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+
+    override val headline: StateFlow<String> by lazy {
+        store.kept.map { k -> if (k.isEmpty()) "Drive mode · Dash cam" else "${k.size} kept dash cam clip${if (k.size == 1) "" else "s"}" }
+            .stateIn(scope, SharingStarted.Eagerly, "Drive mode · Dash cam")
+    }
+
+    override val library: StateFlow<List<LibraryItem>> by lazy {
+        store.kept.map { k -> k.map { c ->
+            LibraryItem("drive:${c.uri}", id, "Dash cam · ${c.why}", when0(c.atMs), c.atMs, c.bytes, 0, c.uri, Thumb.Image(c.uri),
+                listOf("Kept because" to c.why, "Recorded" to when0(c.atMs), "Size" to DriveText.size(c.bytes)), "video/mp4")
+        } }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    }
+
+    override fun opensOwnScreen(item: LibraryItem) = false
+    override suspend fun remove(id: String, deleteFile: Boolean): Boolean {
+        val uri = id.removePrefix("drive:")
+        if (deleteFile) { val gone = withContext(Dispatchers.IO) { runCatching { app.contentResolver.delete(Uri.parse(uri), null, null) }.isSuccess }; if (!gone) return false }
+        store.removeKept(uri); return true
+    }
+
+    override suspend fun refresh() {
+        // Clips deleted in the gallery are dropped from the list.
+        val gone = withContext(Dispatchers.IO) { store.kept.value.filter { c -> runCatching { app.contentResolver.openFileDescriptor(Uri.parse(c.uri), "r")?.close(); false }.getOrDefault(true) } }
+        gone.forEach { store.removeKept(it.uri) }
+    }
+
+    @Composable
+    override fun Screen(onExit: () -> Unit, launch: ToolLaunch) = DriveScreen(store, launch, onExit)
+}
+
+private fun when0(ms: Long) = SimpleDateFormat("EEE d MMM, HH:mm", Locale.getDefault()).format(Date(ms))
+
+private val Bg = Color(0xFF05070A)
+private val Card = Color(0xFF141A22)
+private val Dim = Color(0xFFA9B3C1)
+private val Accent = Color(0xFF39D0C3)
+private val Rec = Color(0xFFFF4757)
+
+private enum class Page { Drive, Settings, Clips }
+
+private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
+
+@SuppressLint("MissingPermission")
+@Composable
+private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Unit) {
+    val context = LocalContext.current
+    val view = LocalView.current
+    val s by store.settings.collectAsState()
+    val dash by DashCam.state.collectAsState()
+    var page by remember { mutableStateOf(Page.Drive) }
+    BackHandler { if (page != Page.Drive) page = Page.Drive else onExit() }
+
+    // The screen stays on while Drive mode shows, and Do Not Disturb (if you chose it) is on only while it is open.
+    DisposableEffect(s.quiet) {
+        view.keepScreenOn = true
+        if (s.quiet) DriveQuiet.on(context)
+        onDispose { view.keepScreenOn = false; DriveQuiet.restore(context) }
+    }
+
+    // GPS while Drive mode is open: the speed, and noticing a drive when the car's Bluetooth is not known.
+    var located by remember { mutableStateOf(context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    var mps by remember { mutableStateOf<Float?>(null) }
+    val detector = remember { DriveDetector() }
+    var driving by remember { mutableStateOf(CarLink.connected) }
+    LaunchedEffect(Unit) { detector.onCar(CarLink.connected); driving = detector.state.driving }
+    DisposableEffect(located) {
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val l = LocationListener { loc -> if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
+        if (located) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, l, Looper.getMainLooper()) }
+        onDispose { runCatching { lm.removeUpdates(l) } }
+    }
+
+    // Asking for what the dash cam needs, only when you tap Record (or tapped the "start the dash cam" notification).
+    var wantCam by remember { mutableStateOf<Boolean?>(null) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        located = context.granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val byDrive = wantCam == true
+        wantCam = null
+        if (context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive)
+    }
+    fun record(byDrive: Boolean) {
+        val need = buildList {
+            add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_FINE_LOCATION)
+            if (s.sound) add(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.filterNot { context.granted(it) }
+        if (need.isEmpty()) DashCamService.start(context, byDrive) else { wantCam = byDrive; ask.launch(need.toTypedArray()) }
+    }
+
+    // Opened from the car's notification with the dash cam: start it (once).
+    LaunchedEffect(launch) {
+        if (!launch.consumed && launch.source == CarLink.SOURCE_CAM && !DashCamService.on) record(byDrive = true)
+        launch.consumed = true
+    }
+    // "Start automatically": as soon as Drive mode can tell you are driving.
+    var offered by remember { mutableStateOf(false) }
+    LaunchedEffect(driving, s.dashStart) {
+        if (driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
+    }
+
+    Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
+        when (page) {
+            Page.Drive -> DrivePage(s, dash, mps, driving, located, offered,
+                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
+                onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
+                onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
+            Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
+            Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
+        }
+    }
+}
+
+private fun navigate(context: Context, dest: String, app: NavApp) {
+    val i = Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, app))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    DriveNav.pkg(app)?.let { p -> if (runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess) i.setPackage(p) }
+    runCatching { context.startActivity(i) }.onFailure {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, NavApp.Any))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+}
+
+private fun mediaKey(context: Context, code: Int) {
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+    am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+}
+
+@Composable
+private fun DrivePage(
+    s: DriveSettings, dash: DashState, mps: Float?, driving: Boolean, located: Boolean, offered: Boolean,
+    onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.takeIf { it.isNotBlank() }?.let(onGo)
+    }
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.Rounded.Close, "Leave Drive mode", onExit)
+            Text("Drive", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
+            RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
+        }
+        // Speed, big enough to read at a glance.
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(DriveText.speed(mps, s.mph), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
+                    Text(" ${DriveText.unit(s.mph)}", color = Dim, fontSize = 20.sp, modifier = Modifier.padding(bottom = 14.dp))
+                }
+                Text(when {
+                    !located -> "Allow location to see your speed"
+                    CarLink.connected -> "Driving · ${CarLink.carName ?: "your car"} connected"
+                    driving -> "Driving"
+                    mps == null -> "Waiting for GPS…"
+                    else -> "Not moving much"
+                }, color = Dim, fontSize = 15.sp)
+            }
+            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Color.White, fontSize = 30.sp)
+        }
+        if (!located) Pill("Allow location", onAllowGps)
+
+        DashPanel(s, dash, driving, offered, onRecord, onDismissOffer)
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Icons.Rounded.Home, if (s.home.isBlank()) "Set home" else "Home", Modifier.weight(1f)) { if (s.home.isBlank()) onSettings() else onGo(s.home) }
+            Tile(Icons.Rounded.Work, if (s.work.isBlank()) "Set work" else "Work", Modifier.weight(1f)) { if (s.work.isBlank()) onSettings() else onGo(s.work) }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Tile(Icons.Rounded.Mic, "Say where", Modifier.weight(1f)) {
+                runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }
+            }
+            Tile(Icons.Rounded.Phone, "Phone", Modifier.weight(1f)) { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }
+        // Music: whatever is playing (Spotify, YouTube Music…), the same as the buttons on headphones.
+        Row(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(24.dp)).background(Card), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
+            BigIcon(Icons.Rounded.SkipPrevious, "Previous track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
+            BigIcon(Icons.Rounded.PlayArrow, "Play or pause music") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
+            BigIcon(Icons.Rounded.SkipNext, "Next track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
+        }
+        Tile(Icons.Rounded.Map, "Open ${if (s.nav == NavApp.Any) "maps" else s.nav.label}", Modifier.fillMaxWidth()) {
+            val pkg = DriveNav.pkg(s.nav)
+            val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
+            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        }
+        if (s.recent.isNotEmpty()) {
+            Text("Recent", color = Dim, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
+            s.recent.forEach { d ->
+                Row(Modifier.fillMaxWidth().height(60.dp).clip(RoundedCornerShape(18.dp)).background(Card).clickable { onGo(d) }.padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(d, color = Color.White, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashPanel(s: DriveSettings, dash: DashState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
+    val context = LocalContext.current
+    val on = dash.startedMs > 0
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(on) { while (on) { now = System.currentTimeMillis(); delay(500) } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(14.dp).clip(CircleShape).background(if (dash.recording) Rec.copy(alpha = if ((now / 500) % 2 == 0L) 1f else 0.35f) else Dim.copy(alpha = 0.4f)))
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(if (dash.recording) "Dash cam · ${DriveText.elapsed(now - dash.startedMs)}" else if (on) "Dash cam starting…" else "Dash cam", color = Color.White, fontSize = 20.sp)
+                Text(when {
+                    dash.keptJustNow != null -> "Kept: ${dash.keptJustNow}. It's in your gallery."
+                    dash.error != null -> dash.error
+                    dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
+                    else -> "Records in a loop and keeps the clip after a bump or a sudden stop"
+                }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
+            }
+        }
+        if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            BigButton("Keep last minute", Accent, Modifier.weight(1.4f)) { DashCamService.keep(context) }
+            BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
+        } else {
+            if (driving && s.dashStart == DashStart.Ask && !offered) Text("You're driving. Start the dash cam?", color = Color.White, fontSize = 16.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                BigButton("Record", Rec, Modifier.weight(1f), icon = Icons.Rounded.FiberManualRecord, onClick = onRecord)
+                if (driving && s.dashStart == DashStart.Ask && !offered) BigButton("Not now", Color(0xFF2A323D), Modifier.weight(1f), onClick = onDismissOffer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
+    val context = LocalContext.current
+    var btAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 31 || context.granted(Manifest.permission.BLUETOOTH_CONNECT)) }
+    val askBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { btAllowed = it }
+    var tick by remember { mutableStateOf(0) }
+    val paired = remember(btAllowed, tick) {
+        if (!btAllowed) emptyList() else runCatching {
+            @SuppressLint("MissingPermission")
+            val l = (context.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter?.bondedDevices.orEmpty()
+                .map { d -> Triple(d.address, d.name ?: d.address, CarGuess.looksLikeCar(d.bluetoothClass?.deviceClass, d.name)) }
+            l.sortedWith(compareByDescending<Triple<String, String, Boolean>> { it.third }.thenBy { it.second.lowercase() })
+        }.getOrDefault(emptyList())
+    }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
+            Text("Drive settings", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        Section("Your car")
+        Note("Drive mode notices you're driving when your car's Bluetooth connects. Pick your car (you can pick more than one).")
+        if (!btAllowed) Pill("Show my Bluetooth devices") { if (Build.VERSION.SDK_INT >= 31) askBt.launch(Manifest.permission.BLUETOOTH_CONNECT) }
+        else if (paired.isEmpty()) Note("No paired Bluetooth devices. Pair your car in the phone's Bluetooth settings first.")
+        paired.forEach { (addr, name, car) ->
+            val on = addr in s.cars
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).clickable {
+                store.update { st -> st.copy(cars = if (on) st.cars - addr else st.cars + (addr to name)) }
+            }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(name, color = Color.White, fontSize = 16.sp)
+                    if (car) Text("Looks like a car", color = Accent, fontSize = 12.sp)
+                }
+                Switch(on, { store.update { st -> st.copy(cars = if (on) st.cars - addr else st.cars + (addr to name)) } })
+            }
+        }
+
+        Section("When you start driving")
+        WhenDriving.entries.forEach { w -> Choice(w.label, w.sub, s.whenDriving == w) { store.update { it.copy(whenDriving = w) } } }
+        if (!Settings.canDrawOverlays(context)) {
+            Note("To open Drive mode (and start the dash cam) by itself when the car connects, Android needs \"Display over other apps\" for Ultimate. Without it, you get a notification to tap.")
+            Pill("Allow opening by itself") { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }
+
+        Section("Dash cam")
+        DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
+        Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
+        Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
+        Toggle("1080p", "Sharper, about twice the space of 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
+        Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(2, 4, 8, 16).forEach { gb -> Chip("$gb GB", s.limitGb == gb) { store.update { it.copy(limitGb = gb) } } }
+        }
+
+        Section("Places")
+        Field("Home address", s.home) { v -> store.update { it.copy(home = v) } }
+        Field("Work address", s.work) { v -> store.update { it.copy(work = v) } }
+        if (s.recent.isNotEmpty()) Pill("Forget recent places") { store.update { it.copy(recent = emptyList()) } }
+
+        Section("Navigation app")
+        NavApp.entries.forEach { n -> Choice(n.label, null, s.nav == n) { store.update { it.copy(nav = n) } } }
+
+        Section("Speed in")
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("mph", s.mph) { store.update { it.copy(mph = true) } }
+            Chip("km/h", !s.mph) { store.update { it.copy(mph = false) } }
+        }
+
+        Section("Quiet")
+        Toggle("Do Not Disturb while Drive mode is open", "Calls from starred contacts still ring, as your phone's Do Not Disturb allows", s.quiet) { v ->
+            if (v && !DriveQuiet.allowed(context)) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            store.update { it.copy(quiet = v) }
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+    LaunchedEffect(Unit) { tick++ }
+}
+
+@Composable
+private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val kept by store.kept.collectAsState()
+    val scope = rememberCoroutineScope()
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
+            Text("Kept clips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
+        }
+        Note(if (dash.loopClips > 0) "Loop: ${dash.loopClips} clips, ${DriveText.size(dash.loopBytes)}. Kept clips are in your gallery under Movies/Ultimate Dash Cam." else "Kept clips are in your gallery under Movies/Ultimate Dash Cam.")
+        if (kept.isEmpty()) Note("Nothing kept yet. A bump, a sudden stop or Keep last minute saves the clip here.")
+        kept.forEach { c ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(c.why, color = Color.White, fontSize = 16.sp)
+                    Text("${when0(c.atMs)} · ${DriveText.size(c.bytes)}", color = Dim, fontSize = 13.sp)
+                }
+                RoundButton(Icons.Rounded.Close, "Delete this clip") {
+                    scope.launch0 { runCatching { context.contentResolver.delete(Uri.parse(c.uri), null, null) }; store.removeKept(c.uri) }
+                }
+            }
+        }
+    }
+}
+
+private fun CoroutineScope.launch0(block: suspend () -> Unit) { launch { withContext(Dispatchers.IO) { block() } } }
+
+@Composable private fun Section(t: String) = Text(t, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
+@Composable private fun Note(t: String) = Text(t, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+
+@Composable
+private fun Choice(label: String, sub: String?, on: Boolean, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        RadioButton(on, onClick)
+        Column { Text(label, color = Color.White, fontSize = 16.sp); sub?.let { Text(it, color = Dim, fontSize = 12.sp) } }
+    }
+}
+
+@Composable
+private fun Toggle(label: String, sub: String, on: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).clickable { onChange(!on) }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(label, color = Color.White, fontSize = 16.sp); Text(sub, color = Dim, fontSize = 12.sp) }
+        Switch(on, onChange)
+    }
+}
+
+@Composable
+private fun Field(label: String, value: String, onChange: (String) -> Unit) {
+    var v by remember { mutableStateOf(value) }
+    OutlinedTextField(v, { v = it; onChange(it) }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+        keyboardOptions = KeyboardOptions(capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Words),
+        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White, focusedLabelColor = Accent, unfocusedLabelColor = Dim, focusedBorderColor = Accent))
+}
+
+@Composable
+private fun Chip(t: String, on: Boolean, onClick: () -> Unit) {
+    Box(Modifier.height(44.dp).clip(RoundedCornerShape(22.dp)).background(if (on) Accent.copy(alpha = 0.3f) else Card).clickable(onClick = onClick).padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+        Text(t, color = Color.White, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun Pill(t: String, onClick: () -> Unit) {
+    Box(Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(Accent.copy(alpha = 0.25f)).clickable(onClick = onClick).padding(horizontal = 20.dp), contentAlignment = Alignment.Center) {
+        Text(t, color = Color.White, fontSize = 15.sp)
+    }
+}
+
+@Composable
+private fun Tile(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(modifier.height(112.dp).clip(RoundedCornerShape(24.dp)).background(Card).clickable(onClickLabel = label, onClick = onClick).padding(16.dp), verticalArrangement = Arrangement.SpaceBetween) {
+        Icon(icon, null, tint = Accent, modifier = Modifier.size(34.dp))
+        Text(label, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+private fun BigButton(t: String, color: Color, modifier: Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+    Row(modifier.height(64.dp).clip(RoundedCornerShape(20.dp)).background(color).clickable(onClick = onClick).padding(horizontal = 14.dp),
+        horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(t, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun BigIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(80.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(44.dp))
+    }
+}
+
+@Composable
+private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
+    }
+}
