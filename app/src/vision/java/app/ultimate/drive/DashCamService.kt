@@ -11,6 +11,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -32,7 +33,24 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
 import android.view.Display
+import android.graphics.RectF
+import android.hardware.camera2.CameraCharacteristics
+import android.media.AudioAttributes
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.os.SystemClock
+import android.speech.tts.TextToSpeech
+import android.util.Size
+import androidx.annotation.OptIn
+import androidx.camera.camera2.interop.Camera2CameraInfo
+import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.core.Camera
 import androidx.camera.core.CameraEffect
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.UseCaseGroup
 import androidx.camera.effects.OverlayEffect
@@ -63,6 +81,10 @@ import java.util.concurrent.Executors
  * (and always leaving 1 GB free). A bump (2.5 g twice in a row), a sudden stop (25 km/h lost within 2.5 s) or Keep copies the clips
  * around that moment to the gallery (Movies/Ultimate Dash Cam), where the loop never touches them. Time, speed and place are burned
  * into the picture when Stamp is on. Sound is recorded only when you turned it on.
+ *
+ * Road watch (on unless turned off) looks at a small copy of the picture four times a second with an on-phone object detector:
+ * the car ahead, its distance and your gap to it, people and bikes. It warns (a tone, and words if you like) when you follow
+ * too close, when you close in fast on the car ahead, and when the car ahead moves off while you wait. Nothing leaves the phone.
  */
 class DashCamService : LifecycleService() {
     private val main = Handler(Looper.getMainLooper())
@@ -83,6 +105,19 @@ class DashCamService : LifecycleService() {
     @Volatile private var lastLoc: Location? = null
     @Volatile private var settings = DriveSettings()
     private var slowSince = -1L
+
+    // Road watch.
+    private val analysisRun = Executors.newSingleThreadExecutor()
+    private var analysis: ImageAnalysis? = null
+    @Volatile private var roadDetector: RoadDetector? = null
+    @Volatile private var triedDetector = false
+    private var roadWatch = RoadWatch()
+    private var lastFrameMs = 0L
+    @Volatile private var focalMm: Float? = null
+    @Volatile private var sensorLongMm: Float? = null
+    private var tts: TextToSpeech? = null
+    @Volatile private var ttsReady = false
+    private var tone: ToneGenerator? = null
 
     private val loopDir by lazy { File(getExternalFilesDir(Environment.DIRECTORY_MOVIES) ?: filesDir, "dashcam").apply { mkdirs() } }
 
@@ -114,6 +149,14 @@ class DashCamService : LifecycleService() {
         if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) { fail("Turn on notifications for Ultimate to use the dash cam: it always shows while it records."); return }
         running = true
         DashCam.state.value = DashState(recording = false, startedMs = System.currentTimeMillis(), sound = sound)
+        DashCam.road.value = RoadState(on = settings.watch)
+        if (settings.watch) {
+            roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved)
+            tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
+            if (settings.speak) tts = TextToSpeech(this) { ok -> ttsReady = ok == TextToSpeech.SUCCESS }.apply {
+                setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+            }
+        }
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultimate:dashcam").apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }
         if (located) startLocation()
         startSensors()
@@ -132,28 +175,145 @@ class DashCamService : LifecycleService() {
         val rotation = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
         val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation).build()
         capture = vc
-        val group = UseCaseGroup.Builder().addUseCase(vc)
-        if (settings.stamp) {
+        val fx = if (settings.stamp || (settings.watch && settings.boxes)) {
             val t = HandlerThread("dash-stamp").apply { start() }; drawThread = t
-            val fx = OverlayEffect(CameraEffect.VIDEO_CAPTURE, 0, Handler(t.looper)) { }
-            fx.setOnDrawListener { frame -> drawStamp(frame.overlayCanvas, frame.cropRect, frame.rotationDegrees); true }
-            overlay = fx; group.addEffect(fx)
-        }
+            OverlayEffect(CameraEffect.VIDEO_CAPTURE, 0, Handler(t.looper)) { }.also { fx ->
+                fx.setOnDrawListener { frame -> drawOverlay(frame.overlayCanvas, frame.cropRect, frame.rotationDegrees); true }
+                overlay = fx
+            }
+        } else null
+        fun group(withWatch: Boolean) = UseCaseGroup.Builder().addUseCase(vc).apply {
+            if (withWatch) addUseCase(watchUseCase(rotation))
+            fx?.let { addEffect(it) }
+        }.build()
         p.unbindAll()
-        p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group.build())
+        // Frames for the live view in Drive mode and for road watch. Some cameras can't record and hand out frames together:
+        // then it only records, and says so.
+        val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(true)) }.getOrElse {
+            p.unbindAll(); analysis = null
+            DashCam.road.value = DashCam.road.value.copy(available = false, why = "This phone's camera can't record and watch the road at the same time.")
+            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(false))
+        }
+        readLens(camera)
         nextClip(sound)
+    }
+
+    /** A small copy of the picture, the same shape as the video, for the live view and road watch. Only the newest frame is kept. */
+    private fun watchUseCase(rotation: Int): ImageAnalysis {
+        val sel = ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+            .setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()
+        return ImageAnalysis.Builder().setResolutionSelector(sel).setTargetRotation(rotation)
+            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST).setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
+            .also { a -> a.setAnalyzer(analysisRun, ::look); analysis = a }
+    }
+
+    /** The lens's focal length and the sensor's size, to turn a box's width into metres. */
+    @OptIn(ExperimentalCamera2Interop::class)
+    private fun readLens(camera: Camera) = runCatching {
+        val info = Camera2CameraInfo.from(camera.cameraInfo)
+        focalMm = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
+        sensorLongMm = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.let { maxOf(it.width, it.height) }
+    }
+
+    /** One look at the road (at most four a second). */
+    private fun look(image: ImageProxy) {
+        try {
+            val now = System.currentTimeMillis()
+            if (!running || stopping || now - lastFrameMs < 250) return
+            lastFrameMs = now
+            val frame = image.toBitmap()
+            val upright = RoadDetector.upright(frame, image.imageInfo.rotationDegrees)
+            // The live view in Drive mode: a small copy, never saved.
+            DashCam.frame.value = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
+            if (!settings.watch) { if (upright !== frame) upright.recycle(); frame.recycle(); return }
+            if (!triedDetector) {
+                triedDetector = true
+                roadDetector = RoadDetector.create(this)
+                DashCam.road.value = DashCam.road.value.copy(available = roadDetector != null,
+                    why = if (roadDetector == null) "Road watch can't run on this phone (its object detector didn't start)." else null)
+            }
+            val det = roadDetector ?: run { if (upright !== frame) upright.recycle(); frame.recycle(); return }
+            val seen = det.detect(upright)
+            val long = maxOf(upright.width, upright.height)
+            val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
+            val l = lastLoc
+            val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
+            val v = roadWatch.feed(now, speed, seen, upright.width, f)
+            if (upright !== frame) upright.recycle()
+            frame.recycle()
+            val r = DashCam.road.value
+            DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
+            v.alert?.let { a -> main.post { warn(a) } }
+        } catch (_: Throwable) {
+        } finally { image.close() }
+    }
+
+    private fun warn(a: RoadAlert) {
+        if (!running) return
+        val r = DashCam.road.value
+        DashCam.road.value = r.copy(alert = a, alertAtMs = System.currentTimeMillis(),
+            tooClose = r.tooClose + if (a == RoadAlert.TooClose) 1 else 0, brakes = r.brakes + if (a == RoadAlert.Brake) 1 else 0, moved = r.moved + if (a == RoadAlert.TrafficMoved) 1 else 0)
+        runCatching {
+            when (a) {
+                RoadAlert.Brake -> tone?.startTone(ToneGenerator.TONE_CDMA_HIGH_L, 700)
+                RoadAlert.TooClose -> tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
+                RoadAlert.TrafficMoved -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
+            }
+        }
+        if (ttsReady) main.postDelayed({ runCatching { tts?.speak(a.say, TextToSpeech.QUEUE_FLUSH, null, "road") } }, if (a == RoadAlert.Brake) 750 else 350)
+        if (a == RoadAlert.Brake && settings.keepNearMiss) keep("Near miss (braking warning)")
     }
 
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; typeface = android.graphics.Typeface.MONOSPACE }
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.BLACK; style = Paint.Style.STROKE; typeface = android.graphics.Typeface.MONOSPACE }
 
-    /** Draws the stamp upright in the finished video: the buffer is turned by [rotation] when played, so the text is turned back. */
-    private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int) {
+    private val boxPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+
+    /**
+     * Draws the stamp and what road watch sees, upright in the finished video: the buffer is turned by [rotation] when played,
+     * so the drawing is turned back.
+     */
+    private fun drawOverlay(canvas: Canvas, crop: android.graphics.Rect, rotation: Int) {
         canvas.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        val l = lastLoc
-        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
         val swap = rotation % 180 != 0
         val w = if (swap) crop.height() else crop.width(); val h = if (swap) crop.width() else crop.height()
+        if (settings.stamp) drawStamp(canvas, crop, rotation, w, h)
+        if (settings.watch && settings.boxes) drawRoad(canvas, crop, rotation, w, h)
+    }
+
+    /** Boxes round what road watch found (the car ahead brighter, with its distance), and a warning while it is fresh. */
+    private fun drawRoad(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
+        val r = DashCam.road.value
+        val v = r.view?.takeIf { System.currentTimeMillis() - it.atMs < 800 } ?: return
+        canvas.save()
+        canvas.rotate(-rotation.toFloat(), crop.exactCenterX(), crop.exactCenterY())
+        val x0 = crop.exactCenterX() - w / 2f; val y0 = crop.exactCenterY() - h / 2f
+        val size = h * 0.03f
+        text.textSize = size; edge.textSize = size; edge.strokeWidth = size * 0.16f
+        v.seen.forEach { s ->
+            val lead = v.lead?.box == s
+            boxPaint.color = if (!lead) Color.argb(150, 255, 255, 255) else when {
+                (v.lead?.gapS ?: 9f) < 1f -> Color.rgb(255, 82, 82)
+                (v.lead?.gapS ?: 9f) < 2f -> Color.rgb(255, 196, 0)
+                else -> Color.rgb(0, 230, 118)
+            }
+            boxPaint.strokeWidth = if (lead) size * 0.22f else size * 0.08f
+            val rect = RectF(x0 + s.left * w, y0 + s.top * h, x0 + s.right * w, y0 + s.bottom * h)
+            canvas.drawRect(rect, boxPaint)
+            if (lead) v.lead?.let { l -> val t = RoadText.distance(l.distanceM, settings.mph); canvas.drawText(t, rect.left, rect.top - size * 0.3f, edge); canvas.drawText(t, rect.left, rect.top - size * 0.3f, text) }
+        }
+        r.alert?.takeIf { System.currentTimeMillis() - r.alertAtMs < 2_500 }?.let { a ->
+            val big = size * 1.8f
+            text.textSize = big; edge.textSize = big; edge.strokeWidth = big * 0.16f
+            val t = a.say.uppercase(); val tx = crop.exactCenterX() - text.measureText(t) / 2f; val ty = y0 + big * 1.6f
+            canvas.drawText(t, tx, ty, edge); canvas.drawText(t, tx, ty, text)
+        }
+        canvas.restore()
+    }
+
+    private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
+        val l = lastLoc
+        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
         var size = h * 0.034f
         text.textSize = size
         val margin = size * 0.8f
@@ -290,6 +450,12 @@ class DashCamService : LifecycleService() {
         runCatching { (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(sensorListener) }
         runCatching { recording?.close() }; recording = null
         runCatching { provider?.unbindAll() }
+        runCatching { analysis?.clearAnalyzer() }; analysis = null
+        runCatching { tts?.shutdown() }; tts = null; ttsReady = false
+        runCatching { tone?.release() }; tone = null
+        roadDetector?.let { d -> analysisRun.execute { d.close() } }; roadDetector = null; triedDetector = false
+        DashCam.road.value = DashCam.road.value.copy(on = false, view = null)
+        DashCam.frame.value = null
         runCatching { overlay?.close() }; overlay = null
         drawThread?.quitSafely(); drawThread = null
         runCatching { wake?.release() }; wake = null
@@ -327,6 +493,7 @@ class DashCamService : LifecycleService() {
         if (!finished) { running = false; runCatching { recording?.stop() }; cleanup() }
         DashCam.state.value = DashCam.state.value.copy(recording = false)
         io.shutdown()
+        analysisRun.shutdown()
         super.onDestroy()
     }
 

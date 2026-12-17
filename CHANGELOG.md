@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.67.0
+- The home screen notices you're driving: while it shows, your car's Bluetooth or GPS speed (if Ultimate already has location) brings up a big "You're driving" card with Drive mode and Drive mode + dash cam. If you chose "Open Drive mode", it opens by itself instead. A car stereo you haven't marked counts too, and Drive mode offers to remember it.
+- Road watch: while the dash cam records, the phone looks at the road four times a second, on the phone itself, and finds the car ahead, its distance and your gap in seconds, plus people and bikes. It warns with a tone (and spoken words if you like) when you follow under a second behind at road speed, when you close in fast on a car braking ahead, and when the car ahead moves off while you wait. A braking warning keeps the clip. Boxes can be drawn into the video. It's a helper, not a safety system: distances are estimates.
+- Drive mode shows what the dash cam sees, live, with road watch's boxes, and Stop right under it. Your next turn from Google Maps or Waze shows big at the top (with notification access, which Inbox uses too). One tap for Phone, Messages, Discord, WhatsApp and other chat apps you have. Not yet tried in a car.
+
 ## 2.66.0
 - New: Drive. A screen for the car with big buttons: Home, Work, Say where (speak a destination), music controls, Phone, and your recent places, sent to Google Maps, Waze or any maps app. Your speed shows large, with the time. The screen stays on, and Do Not Disturb can be on while it is open.
 - Drive notices you are driving when your car's Bluetooth connects: pick your car once in Drive settings. Then it asks with a notification (Drive mode, or Drive mode with the dash cam), or opens Drive mode by itself if you allow Ultimate to open over other apps. While Drive mode is open it also notices driving from GPS speed.

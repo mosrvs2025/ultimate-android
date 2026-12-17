@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 194
-        versionName = "2.66.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 195
+        versionName = "2.67.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -285,14 +285,15 @@ android {
     }
     // MediaPipe maps its .task models straight out of the APK, which only works when they are stored uncompressed
     // (on a Fold, 1.61-1.62 compressed them and hand tracking failed to start).
-    androidResources { noCompress += "task" }
+    androidResources { noCompress += listOf("task", "tflite") }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // Keep MINA's license notices and combine its filesystem-provider registrations.
         resources.merges += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/NOTICE", "META-INF/services/**")
         // MediaPipe's x86 builds (about 40 MB) serve only emulators; on a phone that lacks them, camera calibration
-        // simply reports that hand tracking isn't available.
-        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86_64/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so")
+        // simply reports that hand tracking isn't available. Debug builds keep the x86_64 one (below), so the emulator
+        // tests run the real detectors.
+        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so")
     }
 }
 
@@ -429,6 +430,9 @@ val bundleWatchApp = tasks.register<BundleWatchApp>("bundleWatchApp") {
     apk.set(rootProject.layout.projectDirectory.file("wear/build/outputs/apk/release/wear-release.apk"))
 }
 androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        variant.packaging.jniLibs.excludes.add("lib/x86_64/libmediapipe_tasks_vision_jni.so")
+    }
     onVariants(selector().withFlavor("edition" to "ultimateplus").withBuildType("release")) { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(bundleWatchApp, BundleWatchApp::outputDir)
     }

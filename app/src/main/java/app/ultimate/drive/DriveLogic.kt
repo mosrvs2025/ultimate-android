@@ -200,7 +200,7 @@ object DriveNav {
 
 /** Whether a paired Bluetooth device looks like a car (its class says car audio or hands-free), so Drive mode can suggest it. */
 object CarGuess {
-    private const val CAR_AUDIO = 0x0420
+    const val CAR_AUDIO = 0x0420
     private const val HANDSFREE = 0x0408
     fun looksLikeCar(deviceClass: Int?, name: String?): Boolean {
         if (deviceClass == CAR_AUDIO || deviceClass == HANDSFREE) return true

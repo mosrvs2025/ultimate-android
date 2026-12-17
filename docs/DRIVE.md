@@ -44,12 +44,54 @@ country), the time, and the drive status. Keeps the screen on; optional Do Not D
   turned back by the buffer's rotation so it is upright in the video.
 - A drive-started dash cam stops when the car disconnects, or after 10 minutes stopped with no car connected.
 
+## Home screen (2.67)
+
+While Ultimate's home screen shows (`DrivingCard`), it notices a drive from your car's Bluetooth (`DriveSignal.car`, set by `CarLink`)
+or GPS speed through `DriveDetector`, only when Ultimate already has location (it never asks there). Then "When you start driving"
+decides: *Open Drive mode* opens it (with the dash cam when the dash cam is set to start automatically), *Ask me* shows a big card
+(Drive mode, + dash cam, Not now), *Do nothing* shows nothing. A Bluetooth device whose class says car audio counts even when it
+isn't marked; Drive mode then asks "Is this your car?" and remembers it.
+
+## Road watch (2.67)
+
+While the dash cam records, an `ImageAnalysis` use case hands a 640×360 copy of the picture (the same shape as the video) to
+`DashCamService.look` at most four times a second. It is turned upright, shown small in Drive mode (`LiveView`, in memory only), and,
+with road watch on, given to `RoadDetector`: MediaPipe's object detector with EfficientDet-Lite0 (Apache-2.0, COCO), the model
+Room scan uses, limited to car, truck, bus, motorcycle, bicycle and person. Nothing leaves the phone.
+
+`RoadWatch` (pure, in `main`) turns boxes into readings. Ideas from openpilot (MIT, Copyright (c) 2018 Comma.ai, Inc.):
+
+- The lead is the nearest vehicle in your path: centred within half a lane (1.75 m at its own distance) of the middle of the picture.
+- Distance from box width: typical width (car 1.8 m, truck 2.5 m, bus 2.55 m, motorbike 0.8 m, bike 0.6 m) × focal length in pixels
+  ÷ box width in pixels. The focal length comes from the lens and sensor size (Camera2), else a 70° field of view is assumed.
+- Smoothed distance, closing speed from the slope over the last 1.5 s, gap = distance ÷ your GPS speed, time to collision = distance
+  ÷ closing speed. A new vehicle (or a jump no car makes) starts the history again.
+- Too close: gap under 1 s at 8 m/s or more, for 3 s; at most every 30 s. Brake: you at 5 m/s or more, lead under 40 m, closing at
+  2.5 m/s or more with under 2 s left, on two frames in a row; at most every 10 s, and it keeps the clip (switchable). Traffic moved:
+  stopped for 3 s within 12 m of a car, which then gets 3 m further away while you're still stopped; once per stop.
+- Every warning needs your speed, so a parked phone never warns. Warnings are a tone, then words (navigation-prompt audio) if on.
+
+If the camera can't record and hand out frames together, it records only and says road watch is off.
+
+## Next turn and chats (2.67)
+
+With notification access (the same as Inbox), the navigation notification of Google Maps, Waze, HERE, OsmAnd, Organic Maps, Sygic,
+MapQuest or TomTom is shown big at the top of Drive mode (`DriveSignal.turn`, in memory only, never logged). The map itself stays in
+the navigation app. A row of one-tap apps holds your dialer, your SMS app and whichever of Discord, WhatsApp, Telegram, Signal,
+Messenger, Slack, Teams and Meet are installed.
+
 ## Checked
 
 - `DriveLogicTest`: drive detection (car, speed, gaps, long stops, nonsense fixes), bumps and sudden stops, the loop's deletions,
   which clips a Keep takes, clip names, speed/size/stamp text, navigation links and recent places, car guessing.
+- `RoadWatchTest`: focal length, distance from box width (landscape and portrait), choosing the lead, too-close timing and
+  cool-down, brake warnings from a hard stop ahead (and none when following steadily), no warnings without speed, traffic moved
+  (and not when a car stops in front), switching warnings off, a car cutting in, the words shown.
+- `RoadDetectorTest` on the CI emulator: the real detector finds the bicycle and the pickup in a public-domain photo
+  (`androidTest/assets/road_sample.jpg`). Debug builds keep MediaPipe's x86_64 library for this; release builds leave it out.
 - `DashCamTest` on the CI emulator (emulated back camera): records, Keep puts a clip of several seconds with video in the gallery,
-  Stop ends the service. A frame from the kept clip is saved with the test results to look at the stamp.
+  Stop ends the service, and road watch runs alongside (the detector starts and looks at frames). A frame from the kept clip is saved with the test results to look at the stamp.
 
 Not yet tried on a phone: everything in a real car (Bluetooth connect and disconnect, opening over other apps, GPS speed, bumps,
-the stamp's orientation on a mounted phone, recording with the screen off for a whole drive, battery and heat).
+the stamp's orientation on a mounted phone, recording with the screen off for a whole drive, battery and heat), road watch's
+distances and warnings on real roads, the home screen card while driving, and next turns from Maps and Waze.
