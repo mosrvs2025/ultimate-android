@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.66.0", listOf(
+            "New: Drive. A screen for the car with big buttons: Home, Work, Say where (speak a destination), music controls, Phone, and your recent places, sent to Google Maps, Waze or any maps app. Your speed shows large, with the time. The screen stays on, and Do Not Disturb can be on while it is open.",
+            "Drive notices you are driving when your car's Bluetooth connects: pick your car once in Drive settings. Then it asks with a notification (Drive mode, or Drive mode with the dash cam), or opens Drive mode by itself if you allow Ultimate to open over other apps. While Drive mode is open it also notices driving from GPS speed.",
+            "Dash cam: records the back camera in one-minute clips in a loop (2 to 16 GB; the oldest are overwritten, and 1 GB is always left free), with the time, speed and place stamped on the video. A bump or a sudden stop keeps the clips around that moment, and so does Keep last minute; kept clips go to your gallery in Movies/Ultimate Dash Cam. Choose Off, Ask each drive or Start automatically. A notification always shows while it records, with Keep and Stop, and sound is off unless you turn it on.",
+        ), tries = listOf("drive")),
         Entry("2.65.0", listOf(
             "You Trends: a new Trends view charts your four dials and seven chakra ratings over 7, 30 and 90 days, with gaps for days you didn't check in. Where Health Connect access is already granted, you can overlay sleep, steps, resting heart rate or HRV, and short plain-language observations such as \"Spiritual is higher on swim days\" appear once there are enough paired days. They describe patterns, not causes. Charts hold still under reduced motion and have TalkBack descriptions.",
             "Optional You lock: turn on Lock You from You's overflow menu to ask for your fingerprint, face or screen lock before You opens, including from the tile, the check-in card and the Home glance. It is off by default, and only the on/off choice is stored.",

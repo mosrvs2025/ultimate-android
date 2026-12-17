@@ -124,6 +124,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.PlaygroundTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             // A 3D hologram on the half-folded phone; eye tracking needs MediaPipe, so it ships with src/vision only.
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.HologramTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
+            // Drive mode and the dash cam: the camera, GPS and your car's Bluetooth, so only the two full editions (src/vision).
+            if (BuildConfig.FLAVOR == "ultimateplus" || BuildConfig.FLAVOR == "ultimate") runCatching { add(Class.forName("app.ultimate.drive.DriveTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.HandCalibrationTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_SOUND) runCatching { add(Class.forName("app.ultimate.vision.TeachEchoTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_TRAFFIC) add(TrafficTool(this@UltimateApp))

@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 193
-        versionName = "2.65.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 194
+        versionName = "2.66.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -364,6 +364,8 @@ dependencies {
     // Live video and sound between the owner's devices (see docs/LIVE_VIDEO.md): Google's WebRTC, packaged for Android.
     implementation("io.getstream:stream-webrtc-android:1.3.10")
     implementation("androidx.camera:camera-video:$camerax")
+    // Dash cam: time, speed and place drawn onto the recorded video.
+    implementation("androidx.camera:camera-effects:$camerax")
     implementation("androidx.camera:camera-view:$camerax")
 
     // Pure-Java port of the LAME MP3 encoder (LGPL 2.1+). See app/src/main/java/javax/sound for the Android shim it needs.
