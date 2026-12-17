@@ -34,6 +34,8 @@ class NotificationCatcher : NotificationListenerService() {
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         runCatching { LiveNotifications.put(sbn.key, sbn.notification.contentIntent) }
+        // Your navigation app's next turn, for Drive mode (kept in memory, never logged).
+        runCatching { app.ultimate.drive.DriveSignal.onPosted(this, sbn.packageName, sbn.notification) }
         runCatching {
             val log = log
             if (log.paused) return
@@ -75,6 +77,7 @@ class NotificationCatcher : NotificationListenerService() {
     // the sender unsent the message). Insights uses this to tell the notifications you want from the noise.
     override fun onNotificationRemoved(sbn: StatusBarNotification, rankingMap: RankingMap, reason: Int) {
         LiveNotifications.remove(sbn.key)
+        runCatching { app.ultimate.drive.DriveSignal.onRemoved(sbn.packageName) }
         runCatching { if (!log.paused) log.markFate(sbn.key, Fate.fromReason(reason), System.currentTimeMillis()) }
     }
 }

@@ -23,6 +23,17 @@ data class DriveSettings(
     /** Do Not Disturb while Drive mode is open (needs Android's permission for it). */
     val quiet: Boolean = false,
     val recent: List<String> = emptyList(),
+    /** Road watch: while the dash cam records, find the car ahead, people and bikes, on the phone. */
+    val watch: Boolean = true,
+    val warnClose: Boolean = true,
+    val warnBrake: Boolean = true,
+    val warnMoved: Boolean = true,
+    /** Say warnings out loud (like a navigation prompt) after the tone. */
+    val speak: Boolean = true,
+    /** Draw what road watch sees (boxes, the distance to the car ahead) into the video. */
+    val boxes: Boolean = false,
+    /** Keep the clip when a braking warning goes off. */
+    val keepNearMiss: Boolean = true,
 )
 
 /** A clip kept from the dash cam (a bump, a sudden stop, or you tapped Keep): saved to the gallery, in Movies/Ultimate Dash Cam. */
@@ -43,7 +54,9 @@ class DriveStore private constructor(context: Context) {
             .putString("cars", s.cars.entries.joinToString("\n") { "${it.key}\t${it.value.replace('\n', ' ').replace('\t', ' ')}" })
             .putString("when", s.whenDriving.name).putString("dash", s.dashStart.name).putBoolean("sound", s.sound).putInt("limit", s.limitGb)
             .putBoolean("fhd", s.fullHd).putBoolean("stamp", s.stamp).putString("home", s.home).putString("work", s.work).putString("nav", s.nav.name)
-            .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n")).apply()
+            .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
+            .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
+            .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).apply()
     }
 
     private fun read(): DriveSettings {
@@ -57,6 +70,9 @@ class DriveStore private constructor(context: Context) {
             stamp = prefs.getBoolean("stamp", true), home = prefs.getString("home", "").orEmpty(), work = prefs.getString("work", "").orEmpty(),
             nav = runCatching { NavApp.valueOf(prefs.getString("nav", "")!!) }.getOrDefault(NavApp.Maps), mph = prefs.getBoolean("mph", d.mph),
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
+            watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
+            warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false),
+            keepNearMiss = prefs.getBoolean("keepNear", true),
         )
     }
 
@@ -85,8 +101,29 @@ data class DashState(
     val error: String? = null,
 )
 
+/**
+ * What road watch sees right now. [available] is null while it gets ready, false when this phone (or camera) can't run it,
+ * with [why]. The counts are this recording's warnings.
+ */
+data class RoadState(
+    val on: Boolean = false,
+    val available: Boolean? = null,
+    val why: String? = null,
+    val frames: Int = 0,
+    val view: RoadView? = null,
+    val alert: RoadAlert? = null,
+    val alertAtMs: Long = 0,
+    val tooClose: Int = 0,
+    val brakes: Int = 0,
+    val moved: Int = 0,
+    val fovDeg: Double? = null,
+)
+
 object DashCam {
     val state = MutableStateFlow(DashState())
+    val road = MutableStateFlow(RoadState())
+    /** The newest small frame from the dash cam, for the live view in Drive mode (in memory only). */
+    val frame = MutableStateFlow<android.graphics.Bitmap?>(null)
     /** Whether the dash cam was started by Drive noticing a drive (so it may stop itself when the drive ends). */
     @Volatile var startedByDrive = false
 }

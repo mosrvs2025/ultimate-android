@@ -35,7 +35,7 @@ class DashCamTest {
     @Test fun recordsKeepsAndStops() {
         listOf(Manifest.permission.CAMERA, Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.POST_NOTIFICATIONS)
             .forEach { runCatching { ins.uiAutomation.grantRuntimePermission(ctx.packageName, it) } }
-        DriveStore.get(ctx).update { it.copy(sound = false, stamp = true, fullHd = false) }
+        DriveStore.get(ctx).update { it.copy(sound = false, stamp = true, fullHd = false, watch = true, boxes = true, speak = false) }
         val loop = File(ctx.getExternalFilesDir(Environment.DIRECTORY_MOVIES), "dashcam")
         loop.listFiles()?.forEach { it.delete() }
         val keptBefore = DriveStore.get(ctx).kept.value.size
@@ -45,6 +45,14 @@ class DashCamTest {
             DashCamService.start(ctx, byDrive = false)
             assertTrue("dash cam should start recording: ${DashCam.state.value.error}", waitFor(30_000) { DashCam.state.value.recording })
             Thread.sleep(6_000)
+            // Road watch runs alongside: the detector started and looked at frames from the camera.
+            val road = DashCam.road.value
+            Log.i("DashCamTest", "road watch: available=${road.available} frames=${road.frames} fov=${road.fovDeg} why=${road.why} view=${road.view}")
+            // The live view gets frames whenever the camera can record and hand out frames together. (The detector itself
+            // can't run on an x86_64 emulator: MediaPipe has no library for it; RoadDetectorTest covers it on a phone.)
+            val sharedCamera = road.why?.contains("can't record and watch") != true
+            Log.i("DashCamTest", "frames with recording: $sharedCamera, live frame ${DashCam.frame.value?.let { "${it.width}x${it.height}" }}")
+            if (sharedCamera) assertTrue("live view frames should arrive while recording", DashCam.frame.value != null)
             DashCamService.keep(ctx)
             Thread.sleep(1_000)
             DashCamService.stop(ctx)

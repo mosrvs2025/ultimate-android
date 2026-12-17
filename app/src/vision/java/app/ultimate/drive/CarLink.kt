@@ -1,5 +1,7 @@
 package app.ultimate.drive
 
+import android.annotation.SuppressLint
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,10 +31,22 @@ class CarLink : BroadcastReceiver() {
         val store = DriveStore.get(context)
         val s = store.settings.value
         val address = runCatching { device.address }.getOrNull() ?: return
-        if (address !in s.cars) return
+        if (address !in s.cars) {
+            // Not marked as your car, but it says it is a car stereo: the home screen and Drive mode
+            // may ask "driving?" and offer to remember it. Nothing opens or records by itself for it.
+            @SuppressLint("MissingPermission")
+            val name = runCatching { device.name }.getOrNull()
+            @SuppressLint("MissingPermission")
+            val cls = runCatching { device.bluetoothClass?.deviceClass }.getOrNull()
+            if (cls == CarGuess.CAR_AUDIO) when (intent.action) {
+                BluetoothDevice.ACTION_ACL_CONNECTED -> DriveSignal.car.value = DriveSignal.CarSeen(address, name, marked = false)
+                BluetoothDevice.ACTION_ACL_DISCONNECTED -> if (DriveSignal.car.value?.address == address) DriveSignal.car.value = null
+            }
+            return
+        }
         when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> { connected = true; carName = s.cars[address]; started(context, s) }
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> { connected = false; ended(context) }
+            BluetoothDevice.ACTION_ACL_CONNECTED -> { connected = true; carName = s.cars[address]; DriveSignal.car.value = DriveSignal.CarSeen(address, carName, marked = true); started(context, s) }
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> { connected = false; if (DriveSignal.car.value?.address == address) DriveSignal.car.value = null; ended(context) }
         }
     }
 

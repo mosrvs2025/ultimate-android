@@ -162,6 +162,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     val view = LocalView.current
     val s by store.settings.collectAsState()
     val dash by DashCam.state.collectAsState()
+    val road by DashCam.road.collectAsState()
     var page by remember { mutableStateOf(Page.Drive) }
     BackHandler { if (page != Page.Drive) page = Page.Drive else onExit() }
 
@@ -215,7 +216,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(s, dash, mps, driving, located, offered,
+            Page.Drive -> DrivePage(store, s, dash, road, mps, driving, located, offered,
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
@@ -240,7 +241,7 @@ private fun mediaKey(context: Context, code: Int) {
 
 @Composable
 private fun DrivePage(
-    s: DriveSettings, dash: DashState, mps: Float?, driving: Boolean, located: Boolean, offered: Boolean,
+    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, driving: Boolean, located: Boolean, offered: Boolean,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -256,6 +257,13 @@ private fun DrivePage(
             RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
             RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
         }
+        val openMaps = {
+            val pkg = DriveSignal.turn.value?.pkg ?: DriveNav.pkg(s.nav)
+            val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
+            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit
+        }
+        // The next turn from Google Maps or Waze, biggest of all.
+        NextTurnCard(onOpenNav = openMaps)
         // Speed, big enough to read at a glance.
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
@@ -274,8 +282,10 @@ private fun DrivePage(
             Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Color.White, fontSize = 30.sp)
         }
         if (!located) Pill("Allow location", onAllowGps)
+        CarGuessCard(store, s)
 
-        DashPanel(s, dash, driving, offered, onRecord, onDismissOffer)
+        DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
+        if (s.watch) RoadPanel(s, dash, road, onSettings)
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Home, if (s.home.isBlank()) "Set home" else "Home", Modifier.weight(1f)) { if (s.home.isBlank()) onSettings() else onGo(s.home) }
@@ -285,18 +295,15 @@ private fun DrivePage(
             Tile(Icons.Rounded.Mic, "Say where", Modifier.weight(1f)) {
                 runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }
             }
-            Tile(Icons.Rounded.Phone, "Phone", Modifier.weight(1f)) { runCatching { context.startActivity(Intent(Intent.ACTION_DIAL).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            Tile(Icons.Rounded.Map, "Open ${if (s.nav == NavApp.Any) "maps" else s.nav.label}", Modifier.weight(1f)) { openMaps() }
         }
+        // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
+        TalkRow()
         // Music: whatever is playing (Spotify, YouTube Music…), the same as the buttons on headphones.
         Row(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(24.dp)).background(Card), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             BigIcon(Icons.Rounded.SkipPrevious, "Previous track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
             BigIcon(Icons.Rounded.PlayArrow, "Play or pause music") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
             BigIcon(Icons.Rounded.SkipNext, "Next track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
-        }
-        Tile(Icons.Rounded.Map, "Open ${if (s.nav == NavApp.Any) "maps" else s.nav.label}", Modifier.fillMaxWidth()) {
-            val pkg = DriveNav.pkg(s.nav)
-            val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
         if (s.recent.isNotEmpty()) {
             Text("Recent", color = Dim, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
@@ -310,7 +317,7 @@ private fun DrivePage(
 }
 
 @Composable
-private fun DashPanel(s: DriveSettings, dash: DashState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
+private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
     val context = LocalContext.current
     val on = dash.startedMs > 0
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -328,6 +335,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, driving: Boolean, offer
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
+        if (on) LiveView(road, s.mph)
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("Keep last minute", Accent, Modifier.weight(1.4f)) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
@@ -338,6 +346,42 @@ private fun DashPanel(s: DriveSettings, dash: DashState, driving: Boolean, offer
                 if (driving && s.dashStart == DashStart.Ask && !offered) BigButton("Not now", Color(0xFF2A323D), Modifier.weight(1f), onClick = onDismissOffer)
             }
         }
+    }
+}
+
+/** Road watch, live: the car ahead and your gap, what else is in view, and a big warning while one is fresh. */
+@Composable
+private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSettings: () -> Unit) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val live = dash.startedMs > 0
+    LaunchedEffect(live) { while (live) { now = System.currentTimeMillis(); delay(250) } }
+    val alert = road.alert?.takeIf { live && now - road.alertAtMs < 4_000 }
+    val v = road.view?.takeIf { now - it.atMs < 1_500 }
+    val gap = v?.lead?.gapS
+    val tint = when {
+        alert != null -> Rec
+        gap == null -> Card
+        gap < 1f -> Rec.copy(alpha = 0.55f)
+        gap < 2f -> Color(0xFF6B5300)
+        else -> Card
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(tint).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text("Road watch", color = Dim, fontSize = 14.sp)
+        when {
+            alert != null -> Text(alert.text, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+            !live -> Text("Watches the road while the dash cam records: the car ahead, your gap to it, people and bikes. Face the phone forward through the windscreen.", color = Color.White, fontSize = 16.sp)
+            road.available == false -> Text(road.why ?: "Road watch isn't available on this phone.", color = Color.White, fontSize = 16.sp)
+            road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
+            v?.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            else -> Text("Nothing close ahead", color = Color.White, fontSize = 22.sp)
+        }
+        if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
+        val told = road.tooClose + road.brakes + road.moved
+        if (live && told > 0) Text(buildList {
+            if (road.tooClose > 0) add("${road.tooClose} too close")
+            if (road.brakes > 0) add("${road.brakes} braking")
+            if (road.moved > 0) add("${road.moved} traffic moved")
+        }.joinToString(" · ", prefix = "This drive: "), color = Dim, fontSize = 14.sp)
     }
 }
 
@@ -392,6 +436,19 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(2, 4, 8, 16).forEach { gb -> Chip("$gb GB", s.limitGb == gb) { store.update { it.copy(limitGb = gb) } } }
+        }
+
+        Section("Road watch")
+        Note("While the dash cam records, the phone looks at the road four times a second, on the phone itself: the car ahead, how far it is and your gap in seconds, people and bikes. It's a helper, not a safety system: distances are estimates from the size of what it sees, and a phone sees less than you do.")
+        Toggle("Watch the road", "Needs the phone facing forward through the windscreen", s.watch) { v -> store.update { it.copy(watch = v) } }
+        if (s.watch) {
+            Toggle("Warn when too close", "Under a second behind the car ahead, for three seconds, at road speed", s.warnClose) { v -> store.update { it.copy(warnClose = v) } }
+            Toggle("Warn when closing in fast", "When the car ahead slows hard and there are under two seconds left", s.warnBrake) { v -> store.update { it.copy(warnBrake = v) } }
+            Toggle("Tell me when traffic moves", "When you're stopped and the car ahead pulls away", s.warnMoved) { v -> store.update { it.copy(warnMoved = v) } }
+            Toggle("Say warnings out loud", "After the tone, like a navigation prompt", s.speak) { v -> store.update { it.copy(speak = v) } }
+            Toggle("Keep the clip after a braking warning", "Saved to your gallery, like after a bump", s.keepNearMiss) { v -> store.update { it.copy(keepNearMiss = v) } }
+            Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }
+            Note("Changes apply the next time the dash cam starts.")
         }
 
         Section("Places")
