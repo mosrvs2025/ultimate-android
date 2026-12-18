@@ -84,6 +84,8 @@ fun DrivingCard(onOpenDrive: (source: String) -> Unit) {
             when (e) {
                 Lifecycle.Event.ON_RESUME -> {
                     resumed = true
+                    // A car already connected (before Ultimate started, or before an update) is noticed too.
+                    if (DriveSignal.whenDriving(context) != WhenDriving.Nothing) DriveSignal.checkConnected(context)
                     val located = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     if (located && DriveSignal.whenDriving(context) != WhenDriving.Nothing) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 2_000L, 0f, l, Looper.getMainLooper()) }
                 }

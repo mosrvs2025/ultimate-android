@@ -39,6 +39,38 @@ object DriveSignal {
 
     fun onRemoved(pkg: String) { if (turn.value?.pkg == pkg) turn.value = null }
 
+    /**
+     * Asks Android which Bluetooth devices are connected now (for audio or calls), so a car that connected before Ultimate was
+     * running (or before an update restarted it) is still noticed. Needs Bluetooth permission (asked in Drive settings); without it,
+     * nothing happens.
+     */
+    @android.annotation.SuppressLint("MissingPermission")
+    fun checkConnected(context: Context) {
+        if (android.os.Build.VERSION.SDK_INT >= 31 && context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return
+        if (!adapter.isEnabled) return
+        val cars = prefs(context).getString("cars", "").orEmpty().lines().mapNotNull { l -> l.split('\t').takeIf { it.size == 2 }?.let { it[0] to it[1] } }.toMap()
+        listOf(android.bluetooth.BluetoothProfile.A2DP, android.bluetooth.BluetoothProfile.HEADSET).forEach { profile ->
+            runCatching {
+                adapter.getProfileProxy(context.applicationContext, object : android.bluetooth.BluetoothProfile.ServiceListener {
+                    override fun onServiceConnected(p: Int, proxy: android.bluetooth.BluetoothProfile) {
+                        runCatching {
+                            val devices = proxy.connectedDevices
+                            val marked = devices.firstOrNull { it.address in cars }
+                            val stereo = devices.firstOrNull { runCatching { it.bluetoothClass?.deviceClass }.getOrNull() == CarGuess.CAR_AUDIO }
+                            when {
+                                marked != null -> car.value = CarSeen(marked.address, cars[marked.address], marked = true)
+                                stereo != null && car.value == null -> car.value = CarSeen(stereo.address, runCatching { stereo.name }.getOrNull(), marked = false)
+                            }
+                        }
+                        runCatching { adapter.closeProfileProxy(p, proxy) }
+                    }
+                    override fun onServiceDisconnected(p: Int) {}
+                }, profile)
+            }
+        }
+    }
+
     /** Drive mode's choices, read from its own settings (the home screen lives in every edition; Drive only in the full ones). */
     fun whenDriving(context: Context): WhenDriving =
         runCatching { WhenDriving.valueOf(prefs(context).getString("when", null)!!) }.getOrDefault(WhenDriving.Ask)

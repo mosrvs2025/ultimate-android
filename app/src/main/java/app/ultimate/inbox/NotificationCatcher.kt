@@ -36,6 +36,8 @@ class NotificationCatcher : NotificationListenerService() {
         runCatching { LiveNotifications.put(sbn.key, sbn.notification.contentIntent) }
         // Your navigation app's next turn, for Drive mode (kept in memory, never logged).
         runCatching { app.ultimate.drive.DriveSignal.onPosted(this, sbn.packageName, sbn.notification) }
+        // Which app plays your music, learned from its player notification (only the app's name and a count are kept).
+        runCatching { if (sbn.notification.extras.containsKey(Notification.EXTRA_MEDIA_SESSION)) app.ultimate.drive.MusicApp.heard(this, sbn.packageName) }
         runCatching {
             val log = log
             if (log.paused) return
