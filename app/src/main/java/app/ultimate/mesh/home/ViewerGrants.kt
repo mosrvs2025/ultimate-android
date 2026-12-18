@@ -153,7 +153,7 @@ class ViewerGate(
         data class Allow(val viewer: ViewerGrants.Decision.Allow, val args: Map<String, String>) : Result
         data class Refuse(val reason: String, val code: Code) : Result
     }
-    enum class Code { NOT_ARMED, NOT_READY, NETWORK, NO_PROOF, PENDING, REVOKED, REPLAY }
+    enum class Code { NOT_ARMED, NOT_READY, NETWORK, NO_PROOF, PENDING, REVOKED, REPLAY, NO_START }
 
     fun check(peerHost: String?, cmd: String, args: Map<String, String>): Result {
         if (!armed()) return Result.Refuse(OFF_REASON, Code.NOT_ARMED)
@@ -170,7 +170,29 @@ class ViewerGate(
         }
     }
 
+    /**
+     * The one check for starting a camera that is off: the asker must be an approved viewer, signed and fresh, AND the owner must have
+     * switched on "Can start this camera" for that viewer on this phone ([mayStart]). Without that switch nothing starts, however the request
+     * is signed. Network policy still applies.
+     */
+    fun checkStart(peerHost: String?, args: Map<String, String>, mayStart: (String) -> Boolean): Result {
+        if (!policy().allowsPeer(peerHost)) return Result.Refuse("this camera only answers devices on its own Wi-Fi network", Code.NETWORK)
+        val v = ViewerAuth.verify(cameraId(), app.ultimate.mesh.Cmd.CAM_START, args, clock()) ?: return Result.Refuse("this device is not signed in as a viewer: update Ultimate+ on it", Code.NO_PROOF)
+        return when (val d = grants.decide(v)) {
+            is ViewerGrants.Decision.Allow -> when {
+                !mayStart(v.fingerprint) -> Result.Refuse(NO_START_REASON, Code.NO_START)
+                !grants.firstUse(v.fingerprint, ViewerAuth.nonceOf(args).orEmpty()) -> Result.Refuse("repeated request", Code.REPLAY)
+                else -> Result.Allow(d, ViewerAuth.strip(args))
+            }
+            is ViewerGrants.Decision.Mismatch -> Result.Refuse("this device is not signed in as a viewer: its key does not match the one the owner approved", Code.NO_PROOF)
+            is ViewerGrants.Decision.Pending -> Result.Refuse("$PENDING_PREFIX on the camera phone, approve this device (code ${d.fingerprint})", Code.PENDING)
+            is ViewerGrants.Decision.Revoked -> Result.Refuse("the owner of this camera removed this device", Code.REVOKED)
+        }
+    }
+
     companion object {
+        /** Said when a viewer may watch but was not allowed to start the camera. */
+        const val NO_START_REASON = "This phone can't start that camera yet. On that phone, open Camera settings and turn on \"Can start this camera\" for this phone once."
         const val PENDING_PREFIX = "waiting for approval:"
         /** Said to a viewer when the camera is off. Spoken to the person holding the viewer, about the other phone. */
         const val OFF_REASON = "Camera is off on that phone. Tap Start camera there to resume."
@@ -180,6 +202,6 @@ class ViewerGate(
 
         /** Whether a refusal is the owner's answer (not approved yet, removed, camera off, wrong network, not a viewer): waiting will not change it, so a viewer stops asking and says why. */
         fun isFinal(reason: String?): Boolean = reason != null && (reason.startsWith(PENDING_PREFIX) || "removed this device" in reason || "not signed in" in reason ||
-            isOff(reason) || "own Wi-Fi network" in reason)
+            isOff(reason) || "own Wi-Fi network" in reason || "Can start this camera" in reason)
     }
 }

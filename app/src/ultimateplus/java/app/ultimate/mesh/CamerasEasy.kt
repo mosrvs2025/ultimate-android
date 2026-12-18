@@ -479,8 +479,8 @@ fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions, l
             when (v.card) {
                 EasyCameras.Card.OFF -> {
                     Text(EasyCameras.offCue(v.label, v.asked), style = MaterialTheme.typography.bodyMedium)
-                    if (v.asked) OutlinedButton(a.onAsk, Modifier.fillMaxWidth()) { Text("Ask again") }
-                    else Button(a.onAsk, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Ask to start camera") }
+                    if (v.asked) OutlinedButton(a.onAsk, Modifier.fillMaxWidth()) { Text("Try again") }
+                    else Button(a.onAsk, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text("Start its camera") }
                 }
                 EasyCameras.Card.STOPPED -> Button(a.onWatch, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Visibility, null); Spacer(Modifier.width(8.dp)); Text("Watch") }
                 else -> {}

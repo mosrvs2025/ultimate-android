@@ -77,6 +77,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     data class State(
         val running: Boolean = false,
         val selfId: String = "",
+        /** Devices whose live camera picture has arrived here. */
+        val liveIds: Set<String> = emptySet(),
         val selfName: String = Build.MODEL,
         val profile: DeviceProfile = DeviceProfile.Unknown,
         val lends: Boolean = false,
@@ -143,7 +145,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         MeshDevices.act = { id, a -> when (a) {
             MeshDevices.Action.TorchOn -> torch(id, true); MeshDevices.Action.TorchOff -> torch(id, false)
             MeshDevices.Action.Ring -> ring(id, true); MeshDevices.Action.StopRinging -> ring(id, false)
+            MeshDevices.Action.StartCamera -> askCamera(id)
+            MeshDevices.Action.Watch -> viewCamera(id); MeshDevices.Action.StopWatching -> stopViewingCamera(id)
         } }
+        MeshDevices.liveView = { id, m -> LiveVideo(id, m, fill = true) }
+        scope.launch { LiveTracks.tracks.collect { t -> _state.update { it.copy(liveIds = t.filterValues { v -> v.video != null }.keys) } } }
         scope.launch {
             _state.collect { s ->
                 val now = System.currentTimeMillis()
@@ -151,7 +157,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                     val on = p.id in s.alive
                     MeshDevices.Device(p.id, label(p), on,
                         MeshDevices.line(on, p.profile.camOn, p.id in s.viewing, p.battery, s.distances[p.id]?.first, s.bleBands[p.id]?.label),
-                        camOn = p.profile.camOn, torchOn = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], now), ringing = p.id in s.ringing, lends = p.profile.lends)
+                        camOn = p.profile.camOn, torchOn = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], now), ringing = p.id in s.ringing, lends = p.profile.lends,
+                        watching = p.id in s.viewing, live = p.id in s.liveIds)
                 }, s.running)
             }
         }
@@ -195,6 +202,17 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private val startLock = Any()
 
     /** Starts the mesh. Returns whether this call began a start: false if it is already running or a start is already under way (that one is not this caller's). */
+    @Volatile private var carNet: CarNetwork? = null
+    @Volatile private var carHost: String? = null
+
+    /** A car network was joined (or left, with null): reach the phone that made it over that network. */
+    fun useCarNetwork(c: CarNetwork?, host: String?) {
+        carNet = c; carHost = host
+        val n = node ?: return
+        n.bindFor = c?.let { net -> { sock: java.net.Socket, h: String -> net.bind(sock, h) } }
+        if (c != null && host != null) scope.launch { runCatching { n.addSeed(host, PORT) } }
+    }
+
     fun start(code: String, resumed: Boolean = false): Boolean = synchronized(startLock) {
         if (_state.value.running || startJob?.isActive == true) return@synchronized false
         _state.update { it.copy(error = null) }   // an error shown now is about this attempt, never the last one
@@ -207,6 +225,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 val n = MeshNode(Build.MODEL, k, id = store.nodeId, port = PORT, capacity = cap, battery = ::battery, log = ::log, profile = ::profile).start()
                 node = n
                 n.commands = MeshNode.CommandHandler { from, cmd, args -> host.handle(from, cmd, args) }
+                carNet?.let { c -> n.bindFor = { sock, h -> c.bind(sock, h) } }
                 n.onEvent = ::onPeerEvent
                 lock = (app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("ultimate-mesh").apply { setReferenceCounted(false); acquire() }
                 val sock = DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(BEACON_PORT)) }
@@ -246,6 +265,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                             val peers = n.peers()
                             peers.forEach { if (n.alive(it)) remember(it) }
                             val alive = peers.filter(n::alive).map { it.id }.toSet()
+                            carHost?.let { h -> if (peers.none { it.host == h && n.alive(it) }) n.addSeed(h, PORT) }
                             Reach.toTry(Reach.decodeBook(store.addressBook), alive, Reach.decode(store.typedAddresses)).forEach { h ->
                                 if (peers.none { it.host == h && n.alive(it) }) n.addSeed(h, PORT)
                             }
@@ -437,13 +457,36 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         if (on && r.isSuccess) { delay(30_000); _state.update { it.copy(ringing = it.ringing - peerId) } }
     }
 
-    /** Asks [peerId]'s owner to start its camera (a notification there opens the camera screen). Nothing starts by itself. */
+    /**
+     * Starts [peerId]'s camera if its owner allowed this phone there ("Can start this camera"), then watches it. Otherwise asks: a
+     * notification there opens the camera screen.
+     */
     fun askCamera(peerId: String) = scope.launch {
+        val started = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { signedCamera(peerId, Cmd.CAM_START) } }
+        val st = started.getOrNull()?.get("state")
+        if (st == "on" || st == "starting") {
+            notice(if (st == "on") "${peerName(peerId)}'s camera is already on." else "Starting ${peerName(peerId)}'s camera…")
+            _state.update { it.copy(camNotes = it.camNotes - peerId, camOff = it.camOff - peerId) }
+            // The camera takes a few seconds to open; watch once it says it is on (or after 12 s, and let the viewer say why).
+            val until = System.currentTimeMillis() + 12_000
+            while (System.currentTimeMillis() < until && _state.value.peers.firstOrNull { it.id == peerId }?.profile?.camOn != true) delay(500)
+            viewCamera(peerId)
+            return@launch
+        }
+        if (st == "asked") {
+            _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
+            started.getOrNull()?.get("why")?.let { camNote(peerId, it) }
+            notice("Asked ${peerName(peerId)}: tap the notification there.")
+            return@launch
+        }
+        // Not allowed to start it (or an older version there): ask instead, and say how to skip asking next time.
+        val canAllow = started.exceptionOrNull()?.message?.contains("Can start this camera") == true
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.CAM_ASK) ?: throw IllegalStateException("Octopus Mesh is off") } }
         val text = r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
             { MeshWords.error("ask ${peerName(peerId)}", it.message, peerName(peerId)) })
         if (r.isSuccess) _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
         else camNote(peerId, text)
+        if (r.isSuccess && canAllow) camNote(peerId, "To start it from here next time without asking, turn on \"Can start this camera\" for this phone in that phone's Camera settings.")
         notice(text)
     }
 
@@ -474,7 +517,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         }
     }
 
-    /** Stops [peerId]'s camera from here. Starting it needs a tap on that phone, so there is no remote start; ask instead. */
+    /** Stops [peerId]'s camera from here. */
     fun stopRemoteCamera(peerId: String) = scope.launch {
         runCatching { signedCamera(peerId, Cmd.CAM_STOP) }
             .onSuccess { stopViewingCamera(peerId); notice("Stopped ${peerName(peerId)}'s camera.") }

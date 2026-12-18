@@ -159,7 +159,7 @@ fun DeviceHub(p: MeshNode.Peer, v: HubView, a: HubActions, extra: @Composable ()
                         OutlinedButton(a.onStopCamera) { Icon(Icons.Rounded.Stop, null); Spacer(Modifier.width(6.dp)); Text("Stop its camera") }
                     } else if (hasCam) {
                         Text(app.ultimate.mesh.home.EasyCameras.offCue(v.label, v.asked), style = MaterialTheme.typography.bodyMedium)
-                        Button(a.onAskCamera, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text(if (v.asked) "Ask again" else "Ask to start camera") }
+                        Button(a.onAskCamera, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Videocam, null); Spacer(Modifier.width(8.dp)); Text(if (v.asked) "Try again" else "Start its camera") }
                         Text("Only someone at ${v.label} can start its camera: that's on purpose, so a phone never starts filming without a tap on it.",
                             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }

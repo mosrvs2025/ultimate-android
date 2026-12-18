@@ -39,7 +39,7 @@ class DeviceHubUiTest {
 
     @Test fun cameraOffAsksAndExplainsWhyThereIsNoRemoteStart() {
         show(peer(false), view(false))
-        compose.onNodeWithText("Ask to start camera").performClick()
+        compose.onNodeWithText("Start its camera").performClick()
         compose.onNodeWithText("Only someone at Galaxy Z Flip6 can start its camera", substring = true).assertExists()
         assertEquals(listOf("ask"), done)
     }

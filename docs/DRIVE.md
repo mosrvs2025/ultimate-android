@@ -91,9 +91,13 @@ Messenger, Slack, Teams and Meet are installed.
 - `RoadDetectorTest`: the real detector must find the bicycle and the pickup in a public-domain photo
   (`androidTest/assets/road_sample.jpg`). MediaPipe ships no x86_64 library, so on the CI emulator it is skipped; it runs on a phone.
 - `DashCamTest` on the CI emulator (emulated back camera): records, Keep puts a clip of several seconds with video in the gallery,
-  Stop ends the service, and live-view frames arrive alongside the recording when the camera can do both (the emulator's camera
-  refuses recording and a frame stream together, so there it records only and says road watch is off). A frame from the kept clip is saved with the test results to look at the stamp.
+  Stop ends the service, and live-view frames arrive alongside the recording (the emulator's camera refuses recording plus
+  analysis frames, so there they come from a preview). A frame from the kept clip is saved with the test results to look at the stamp.
 
-Not yet tried on a phone: everything in a real car (Bluetooth connect and disconnect, opening over other apps, GPS speed, bumps,
+- `PhonesStripTest`: Drive mode's "Your phones" shows each phone's live picture, or exactly one button (Watch, or Start its camera).
+- `YuvTest`: preview frames (padded rows, interleaved colour) turn into the right colours. When the camera refuses recording plus
+  analysis frames, road watch takes frames from a preview into a small `ImageReader`. `DashCamTest` checks this path on the emulator.
+
+Not yet tried on a phone: the car network and starting another phone's camera from Drive mode, and everything in a real car (Bluetooth connect and disconnect, opening over other apps, GPS speed, bumps,
 the stamp's orientation on a mounted phone, recording with the screen off for a whole drive, battery and heat), road watch's
 distances and warnings on real roads, the home screen card while driving, and next turns from Maps and Waze.

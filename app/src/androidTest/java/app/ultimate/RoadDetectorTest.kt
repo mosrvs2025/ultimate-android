@@ -25,7 +25,7 @@ class RoadDetectorTest {
         val detector = RoadDetector.create(ins.targetContext)
         // MediaPipe ships no 64-bit x86 library, so on an x86_64 emulator there is nothing to run: this test is for phones.
         assumeTrue("MediaPipe has no library for ${android.os.Build.SUPPORTED_ABIS.first()}: ${RoadDetector.lastError}",
-            detector != null || RoadDetector.lastError?.contains("UnsatisfiedLinkError") != true)
+            detector != null || RoadDetector.lastError.let { e -> e == null || ("UnsatisfiedLinkError" !in e && "NoClassDefFoundError" !in e) })
         assertNotNull("the detector should start (model ${RoadDetector.MODEL} in the app): ${RoadDetector.lastError}", detector)
         val seen = detector!!.use { it.detect(photo) }
         Log.i("RoadDetectorTest", "seen: $seen")

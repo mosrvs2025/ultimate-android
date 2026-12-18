@@ -289,6 +289,8 @@ private fun DrivePage(
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (s.watch) RoadPanel(s, dash, road, onSettings)
+        // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
+        PhonesStrip()
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Home, if (s.home.isBlank()) "Set home" else "Home", Modifier.weight(1f)) { if (s.home.isBlank()) onSettings() else onGo(s.home) }

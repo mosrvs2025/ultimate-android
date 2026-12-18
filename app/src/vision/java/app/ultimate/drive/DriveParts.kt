@@ -174,3 +174,52 @@ internal fun MusicAppTile() {
         Text("Open ${app.label}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(start = 14.dp))
     }
 }
+
+/** What the "Your phones" strip shows for one of your other devices: the picture, a Watch button, or a Start its camera button. */
+internal enum class PhoneTile { Live, Connecting, Watch, Start, Away }
+
+internal fun phoneTile(d: app.ultimate.mesh.MeshDevices.Device): PhoneTile = when {
+    !d.online -> PhoneTile.Away
+    d.camOn && d.watching && d.live -> PhoneTile.Live
+    d.camOn && d.watching -> PhoneTile.Connecting
+    d.camOn -> PhoneTile.Watch
+    else -> PhoneTile.Start
+}
+
+/**
+ * Your other phones on Octopus Mesh (Ultimate+), for a rear or side camera while driving: each one's live picture, or one big button to
+ * watch it or start its camera (it starts right away if you allowed this phone on it, otherwise that phone is asked). Hidden without the mesh.
+ */
+@Composable
+internal fun PhonesStrip() {
+    if (!app.ultimate.mesh.MeshDevices.available) return
+    val devices by app.ultimate.mesh.MeshDevices.devices.collectAsState()
+    val running by app.ultimate.mesh.MeshDevices.running.collectAsState()
+    val shown = app.ultimate.mesh.MeshDevices.forCard(devices, max = 3).filter { it.online }
+    if (!running || shown.isEmpty()) return
+    val act = app.ultimate.mesh.MeshDevices.act
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(PartCard).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Your phones", color = PartAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        shown.forEach { d ->
+            val tile = phoneTile(d)
+            if (tile == PhoneTile.Live || tile == PhoneTile.Connecting) {
+                Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
+                    val view = app.ultimate.mesh.MeshDevices.liveView
+                    if (tile == PhoneTile.Live && view != null) view(d.id, Modifier.fillMaxSize())
+                    else Text("Connecting to ${d.name}…", color = PartDim, fontSize = 15.sp, modifier = Modifier.align(Alignment.Center))
+                    Text(d.name, color = Color.White, fontSize = 13.sp, modifier = Modifier.align(Alignment.TopStart).background(Color(0x99000000), RoundedCornerShape(bottomEnd = 10.dp)).padding(8.dp, 4.dp))
+                    Text("Hide", color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.TopEnd).clip(RoundedCornerShape(bottomStart = 10.dp)).background(Color(0x99000000))
+                        .clickable { act(d.id, app.ultimate.mesh.MeshDevices.Action.StopWatching) }.padding(12.dp, 8.dp))
+                }
+            } else Row(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF1C2430))
+                .clickable { act(d.id, if (tile == PhoneTile.Watch) app.ultimate.mesh.MeshDevices.Action.Watch else app.ultimate.mesh.MeshDevices.Action.StartCamera) }
+                .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(d.name, color = Color.White, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(d.line, color = PartDim, fontSize = 13.sp, maxLines = 1)
+                }
+                Text(if (tile == PhoneTile.Watch) "Watch" else "Start its camera", color = PartAccent, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+        }
+    }
+}

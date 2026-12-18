@@ -40,6 +40,10 @@ class CameraModeActions(
     val onName: (String) -> Unit = {}, val onQuality: (CameraQuality) -> Unit = {}, val onAudio: (Boolean) -> Unit = {},
     val onApprove: (String) -> Unit = {}, val onRevoke: (String) -> Unit = {}, val onForget: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
+    /** Approved viewers allowed to start this camera from their phone, and the switch that changes it (a tap here only). */
+    val starters: Set<String> = emptySet(), val onMayStart: (String, Boolean) -> Unit = { _, _ -> },
+    /** Whether Android lets this phone start its camera from the background ("Display over other apps"), and the button that opens that setting. */
+    val canStartInBackground: Boolean = true, val onAllowBackgroundStart: () -> Unit = {},
 )
 
 /**
@@ -56,7 +60,7 @@ fun CameraModeCard(status: CameraStatus, grants: List<ViewerGrants.Grant>, probl
             Text("Camera mode", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             StateChip(st)
         }
-        Text("Turns this phone into a camera your other phones can watch. It starts only when you tap Arm here, never from another device and never by itself after a restart. A notification stays up while it is on, says who is watching, and has Stop.",
+        Text("Turns this phone into a camera your other phones can watch. It starts when you tap Arm here, or from one of your phones you allow below; never by itself after a restart. A notification stays up while it is on, says who is watching, and has Stop.",
             style = MaterialTheme.typography.labelSmall)
 
         if (!armed && status.restore is RestoreNotice.Interrupted) Banner("Camera was stopped — tap to re-arm. It was running when Ultimate+ or the phone was shut down, and it never restarts by itself.", MaterialTheme.colorScheme.tertiaryContainer, MaterialTheme.colorScheme.onTertiaryContainer) {
@@ -156,6 +160,21 @@ fun CameraModeCard(status: CameraStatus, grants: List<ViewerGrants.Grant>, probl
                 ViewerGrants.State.PENDING -> { TextButton({ actions.onForget(g.fingerprint) }) { Text("Deny") }; Button({ actions.onApprove(g.fingerprint) }) { Text("Approve") } }
                 ViewerGrants.State.APPROVED -> OutlinedButton({ actions.onRevoke(g.fingerprint) }) { Text("Remove") }
                 ViewerGrants.State.REVOKED -> TextButton({ actions.onForget(g.fingerprint) }) { Text("Forget") }
+            }
+        }
+        if (g.state == ViewerGrants.State.APPROVED) {
+            val on = g.fingerprint in actions.starters
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Can start this camera", style = MaterialTheme.typography.bodySmall)
+                    Text(if (on) "${g.name} can turn this camera on without asking. The notification still shows here." else "Off: ${g.name} has to ask, and you tap Start here.",
+                        style = MaterialTheme.typography.labelSmall)
+                }
+                Switch(on, { actions.onMayStart(g.fingerprint, it) })
+            }
+            if (on && !actions.canStartInBackground) Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("While Ultimate+ is closed, Android also needs \"Display over other apps\" for this.", Modifier.weight(1f), style = MaterialTheme.typography.labelSmall)
+                TextButton(actions.onAllowBackgroundStart) { Text("Allow") }
             }
         }
     }

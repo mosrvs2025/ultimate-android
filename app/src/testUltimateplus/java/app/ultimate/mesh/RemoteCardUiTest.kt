@@ -46,7 +46,7 @@ class RemoteCardUiTest {
 
     @Test fun cameraOffOffersToAskAndOnOffersToView() {
         show(peer(camOn = false), RemoteView(true, false, false, false, null))
-        compose.onNodeWithText("Ask to start camera").performClick()
+        compose.onNodeWithText("Start its camera").performClick()
         assertEquals(1, asked)
     }
 

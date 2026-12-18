@@ -136,6 +136,7 @@ class CameraModeUiTest {
     @Test fun serviceDeclaresCameraAndIsNotExportedAndNothingAtBootStartsIt() {
         val info = app.packageManager.getServiceInfo(ComponentName(app, CameraNodeService::class.java), 0)
         assertFalse(info.exported)
+        assertFalse("only this app can open the start screen", app.packageManager.getActivityInfo(ComponentName(app, CameraArmActivity::class.java), 0).exported)
         assertTrue(info.foregroundServiceType and ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA != 0)
         val boot = app.packageManager.queryBroadcastReceivers(Intent(Intent.ACTION_BOOT_COMPLETED), 0).map { it.activityInfo.name }
         assertTrue(boot.toString(), boot.none { it.contains("Camera", ignoreCase = true) })

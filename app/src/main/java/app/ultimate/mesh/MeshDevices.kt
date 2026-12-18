@@ -19,9 +19,15 @@ object MeshDevices {
         val ringing: Boolean,
         /** Whether that device lends its flashlight and ringer (Lend this phone is on there). */
         val lends: Boolean,
+        /** Whether this phone is watching its camera now, and whether the live picture has arrived. */
+        val watching: Boolean = false,
+        val live: Boolean = false,
     )
 
-    enum class Action { TorchOn, TorchOff, Ring, StopRinging }
+    enum class Action { TorchOn, TorchOff, Ring, StopRinging, StartCamera, Watch, StopWatching }
+
+    /** Draws a device's live camera picture (Ultimate+ only); null where there is no mesh. */
+    @Volatile var liveView: (@androidx.compose.runtime.Composable (id: String, modifier: androidx.compose.ui.Modifier) -> Unit)? = null
 
     private val _devices = MutableStateFlow<List<Device>>(emptyList())
     val devices: StateFlow<List<Device>> = _devices

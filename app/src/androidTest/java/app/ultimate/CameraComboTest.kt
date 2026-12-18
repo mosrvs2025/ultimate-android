@@ -40,6 +40,7 @@ class CameraComboTest {
             "video SD + analysis" to { listOf(video(Quality.SD), analysis()) to false },
             "video HD + analysis + overlay" to { listOf(video(Quality.HD), analysis()) to true },
             "video HD + preview" to { listOf(video(Quality.HD), Preview.Builder().build()) to false },
+            "video HD + preview + overlay" to { listOf(video(Quality.HD), Preview.Builder().build()) to true },
         )
         ins.runOnMainSync {
             val owner = object : LifecycleOwner { val r = LifecycleRegistry(this); override val lifecycle: Lifecycle get() = r }

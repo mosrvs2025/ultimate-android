@@ -46,7 +46,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
         if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed
-            // network, and the request signed by a viewer key the owner approved. Nothing here can turn the camera on.
+            // network, and the request signed by a viewer key the owner approved. Only CAM_START below can turn it on, and only for viewers allowed to.
             val ok = when (val r = camera.gate(selfId).check(from.host, cmd, args)) {
                 is ViewerGate.Result.Allow -> r
                 is ViewerGate.Result.Refuse -> throw IllegalStateException(r.reason)
@@ -67,13 +67,30 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
                     val q = CameraQuality.of(a["q"])
                     camera.controller.setQuality(q); notifyRemote("$name set this camera to ${q.label.substringBefore(" (")} quality"); mapOf("ok" to "1", "q" to q.name)
                 }
-                // Stopping is always allowed to an approved viewer (it only ever turns the camera off); starting needs a tap on this phone.
+                // Stopping is always allowed to an approved viewer (it only ever turns the camera off).
                 Cmd.CAM_STOP -> { camera.disarm(); notifyRemote("$name stopped this camera"); mapOf("ok" to "1") }
                 Cmd.CAM_FLIP -> {
                     val flip = CameraRtc.flip ?: throw IllegalStateException("this camera can't switch lenses")
                     flip(); notifyRemote("$name switched this camera's lens"); mapOf("ok" to "1")
                 }
                 else -> { CameraRtc.close(key); camera.activity.drop(key); mapOf("ok" to "1") }
+            }
+        }
+        // Starting: only an approved viewer the owner allowed on this phone ("Can start this camera"). Everyone else is told to ask instead.
+        if (cmd == Cmd.CAM_START) {
+            val ok = when (val r = camera.gate(selfId).checkStart(from.host, args, camera::mayStart)) {
+                is ViewerGate.Result.Allow -> r
+                is ViewerGate.Result.Refuse -> throw IllegalStateException(r.reason)
+            }
+            if (camera.armed.value) return mapOf("ok" to "1", "state" to "on")
+            val name = ok.viewer.name
+            return when (startFor(ok.viewer.fingerprint)) {
+                Start.STARTED -> { notifyRemote("$name started this camera"); mapOf("ok" to "1", "state" to "starting") }
+                Start.NEEDS_OVERLAY -> {
+                    askForCamera(name)
+                    mapOf("ok" to "1", "state" to "asked", "why" to "Android needs \"Display over other apps\" turned on for Ultimate+ on that phone to start its camera from here. It got a notification instead.")
+                }
+                Start.FAILED -> throw IllegalStateException("that phone could not start its camera: open Ultimate+ there once and check the camera and notification permissions")
             }
         }
         // Asking only shows a notification that opens the camera screen here; the owner still taps Start. It never turns the camera on.
@@ -220,6 +237,19 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
         val t = tts
         if (t != null) { t.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "mesh-say"); return }
         tts = android.speech.tts.TextToSpeech(app) { status -> if (status == android.speech.tts.TextToSpeech.SUCCESS) tts?.speak(text, android.speech.tts.TextToSpeech.QUEUE_ADD, null, "mesh-say") }
+    }
+
+    private enum class Start { STARTED, NEEDS_OVERLAY, FAILED }
+
+    /** Starts camera mode for an allowed viewer: directly while Ultimate+ is in front, else through [CameraArmActivity] (Android allows that only with "Display over other apps"). */
+    private fun startFor(fingerprint: String): Start {
+        val mine = android.app.ActivityManager.RunningAppProcessInfo().also { android.app.ActivityManager.getMyMemoryState(it) }
+        if (mine.importance <= android.app.ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND) return if (camera.arm()) Start.STARTED else Start.FAILED
+        if (!android.provider.Settings.canDrawOverlays(app)) return Start.NEEDS_OVERLAY
+        return runCatching {
+            app.startActivity(android.content.Intent(app, CameraArmActivity::class.java).putExtra(CameraArmActivity.EXTRA_VIEWER, fingerprint)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK or android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION))
+        }.fold({ Start.STARTED }, { Start.FAILED })
     }
 
     /** Every action another device takes here is shown on this one too, so nothing is done to a phone without its owner seeing. */

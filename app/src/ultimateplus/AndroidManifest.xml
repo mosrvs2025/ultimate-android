@@ -14,6 +14,10 @@
     <!-- Network scanner: listening for mDNS and UPnP announcements on the local Wi-Fi. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The car network (Octopus Mesh): this phone makes a small Wi-Fi network for your own phones, or joins one. Never used for location. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="tiramisu" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Home search: find people by name. Only asked for when "Search your contacts too" is tapped. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
@@ -322,6 +326,9 @@
         <!-- Movement recording: keeps the sensors and GPS running with the screen off; shown with Stop the whole time. -->
         <service android:name=".movement.MovementService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".mesh.MeshService" android:exported="false" android:foregroundServiceType="connectedDevice|microphone" />
+        <!-- Starts camera mode when one of the owner's own phones asks and the owner allowed that phone on this one. Not exported. -->
+        <activity android:name="app.ultimate.mesh.CameraArmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
+            android:taskAffinity="app.ultimate.camarm" android:theme="@android:style/Theme.Translucent.NoTitleBar" />
         <service android:name=".mesh.CameraNodeService" android:exported="false" android:foregroundServiceType="camera|microphone" />
         <service
             android:name=".echo.EchoService"

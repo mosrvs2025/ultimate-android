@@ -117,7 +117,7 @@ fun RemoteCard(p: MeshNode.Peer, v: RemoteView, status: String, bandNote: String
             else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (p.profile.camOn) Tile(if (v.watching) Icons.Rounded.VideocamOff else Icons.Rounded.Videocam, if (v.watching) "Hide camera" else "View camera", v.watching, true, onClick = a.onWatch)
-                    else if (hasCam) Tile(Icons.Rounded.Videocam, "Ask to start camera", false, true, onClick = a.onAskCamera)
+                    else if (hasCam) Tile(Icons.Rounded.Videocam, "Start its camera", false, true, onClick = a.onAskCamera)
                     Tile(if (v.torchLit) Icons.Rounded.FlashlightOn else Icons.Rounded.FlashlightOff, if (v.torchLit) "Flashlight on" else "Flashlight", v.torchLit, lends,
                         lit = Color(0xFFFFC107)) { a.onTorch(!v.torchLit) }
                     Tile(Icons.Rounded.NotificationsActive, if (v.ringing) "Stop ringing" else "Ring it", v.ringing, lends, lit = Color(0xFFFF7043)) { a.onRing(!v.ringing) }
