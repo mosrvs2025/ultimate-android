@@ -133,6 +133,10 @@ class FlavorIsolationTest {
             "ACCESS_NETWORK_STATE",
             "ACCESS_WIFI_STATE",
             "BLUETOOTH_ADVERTISE",
+            // The car network: make a small Wi-Fi network for your own phones, or join one (no location use).
+            "CHANGE_NETWORK_STATE",
+            "CHANGE_WIFI_STATE",
+            "NEARBY_WIFI_DEVICES",
             "CHANGE_WIFI_MULTICAST_STATE",
             "INTERNET",
             "READ_PHONE_STATE",

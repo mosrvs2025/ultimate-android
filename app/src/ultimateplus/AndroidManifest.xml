@@ -14,6 +14,10 @@
     <!-- Network scanner: listening for mDNS and UPnP announcements on the local Wi-Fi. -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- The car network (Octopus Mesh): this phone makes a small Wi-Fi network for your own phones, or joins one. Never used for location. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="tiramisu" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Home search: find people by name. Only asked for when "Search your contacts too" is tapped. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />

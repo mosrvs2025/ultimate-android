@@ -298,6 +298,8 @@ class MeshTool(context: Context) : Tool {
                 if (context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) item {
                     CameraChoice(camStatus.state.armed, s.peers.count { it.id in s.alive && it.profile.camOn }, onCamera = { camMode = "camera" }, onWatch = { camMode = "watch" })
                 }
+                // No shared Wi-Fi (in the car): one phone makes a network, the others join it.
+                item { CarNetworkSection() }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Type the same pairing code on each of your devices. Only devices with the code can see this phone or send it anything, and everything they exchange is encrypted with it. Nothing listens until you press Start.",
@@ -310,7 +312,7 @@ class MeshTool(context: Context) : Tool {
                         s.code?.let { Text("This phone remembers a code. Start with it by typing it again, or forget it.", style = MaterialTheme.typography.labelSmall) }
                         s.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                         if (s.known.isNotEmpty()) TextButton({ manager.forgetEverything() }) { Text("Forget the code and ${s.known.size} known device(s)") }
-                        Text("Works best when your phones are on the same Wi-Fi. No Wi-Fi? Turn on a hotspot on one phone and join it from the other.", style = MaterialTheme.typography.labelSmall)
+                        Text("Works best when your phones are on the same Wi-Fi. No Wi-Fi? Use Car network above.", style = MaterialTheme.typography.labelSmall)
                     }
                 } else {
                     // Your devices: one compact row each. Tap to open everything you can do with it.

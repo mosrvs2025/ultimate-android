@@ -221,11 +221,15 @@ class MeshNode(
 
     // ---- transport ----
 
+    /** Lets the app send a request over a particular network (a car network with no internet) before it connects; null uses the default. */
+    @Volatile var bindFor: ((Socket, String) -> Unit)? = null
+
     private fun frame(type: MeshWire.Type, payload: Map<String, String>, n: Long = seq.incrementAndGet()) =
         MeshWire.encode(MeshWire.Frame(type, id, n, clock(), payload), key)
 
     private fun request(host: String, port: Int, type: MeshWire.Type, payload: Map<String, String>, timeoutMs: Long): MeshWire.Frame {
         Socket().use { s ->
+            bindFor?.invoke(s, host)
             s.connect(InetSocketAddress(host, port), minOf(timeoutMs, 3_000).toInt())
             s.soTimeout = timeoutMs.toInt()
             val out = PrintWriter(s.getOutputStream(), true)

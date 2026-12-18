@@ -202,6 +202,17 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     private val startLock = Any()
 
     /** Starts the mesh. Returns whether this call began a start: false if it is already running or a start is already under way (that one is not this caller's). */
+    @Volatile private var carNet: CarNetwork? = null
+    @Volatile private var carHost: String? = null
+
+    /** A car network was joined (or left, with null): reach the phone that made it over that network. */
+    fun useCarNetwork(c: CarNetwork?, host: String?) {
+        carNet = c; carHost = host
+        val n = node ?: return
+        n.bindFor = c?.let { net -> { sock: java.net.Socket, h: String -> net.bind(sock, h) } }
+        if (c != null && host != null) scope.launch { runCatching { n.addSeed(host, PORT) } }
+    }
+
     fun start(code: String, resumed: Boolean = false): Boolean = synchronized(startLock) {
         if (_state.value.running || startJob?.isActive == true) return@synchronized false
         _state.update { it.copy(error = null) }   // an error shown now is about this attempt, never the last one
@@ -214,6 +225,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 val n = MeshNode(Build.MODEL, k, id = store.nodeId, port = PORT, capacity = cap, battery = ::battery, log = ::log, profile = ::profile).start()
                 node = n
                 n.commands = MeshNode.CommandHandler { from, cmd, args -> host.handle(from, cmd, args) }
+                carNet?.let { c -> n.bindFor = { sock, h -> c.bind(sock, h) } }
                 n.onEvent = ::onPeerEvent
                 lock = (app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("ultimate-mesh").apply { setReferenceCounted(false); acquire() }
                 val sock = DatagramSocket(null).apply { reuseAddress = true; broadcast = true; bind(InetSocketAddress(BEACON_PORT)) }
@@ -253,6 +265,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                             val peers = n.peers()
                             peers.forEach { if (n.alive(it)) remember(it) }
                             val alive = peers.filter(n::alive).map { it.id }.toSet()
+                            carHost?.let { h -> if (peers.none { it.host == h && n.alive(it) }) n.addSeed(h, PORT) }
                             Reach.toTry(Reach.decodeBook(store.addressBook), alive, Reach.decode(store.typedAddresses)).forEach { h ->
                                 if (peers.none { it.host == h && n.alive(it) }) n.addSeed(h, PORT)
                             }
