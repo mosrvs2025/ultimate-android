@@ -35,6 +35,7 @@ object Commands {
 
     /** Keyword families for typed requests; each family's first match wins, so order is ranking. */
     private val phrases: List<Pair<List<String>, Action>> = listOf(
+        listOf("orb", "floating button", "bubble") to Action("orb", "Turn on the floating orb", "Floating orb", "orb"),
         listOf("smaller", "compress", "shrink", "squeeze", "size", "mb", "space", "storage") to Action("squeeze", "Make a video smaller", "Squeeze", "squeeze"),
         listOf("edit", "trim video", "cut video", "caption", "subtitle", "tiktok", "reel", "short", "montage", "film") to Action("studio", "Edit a video", "Studio", "studio"),
         listOf("mp3", "audio", "sound out", "music from", "ringtone", "podcast", "pitch", "bass", "wav", "m4a", "convert") to Action("audio", "Convert or edit audio", "Video to audio", "audio"),
