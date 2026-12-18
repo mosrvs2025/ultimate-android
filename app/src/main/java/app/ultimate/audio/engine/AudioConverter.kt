@@ -110,6 +110,74 @@ class AudioConverter(private val context: Context) {
         }
     }
 
+    /**
+     * Decodes all of [uri]'s audio for the editor. [sink] is handed interleaved 16-bit samples (a count of shorts, not frames) with
+     * their sample rate and channel count, as the phone's decoder gives them.
+     */
+    suspend fun decodeAll(uri: Uri, source: AudioSource, onProgress: (Float) -> Unit, sink: (pcm: ShortArray, shorts: Int, sampleRate: Int, channels: Int) -> Unit) =
+        withContext(Dispatchers.IO) { decode(uri, source, AudioSettings(), onProgress, sink) }
+
+    /**
+     * Saves sound made by [produce] as a new file named [base] in Music/Ultimate. [produce] calls its argument with interleaved
+     * 16-bit samples ([channels] at [sourceRate]); they are resampled where the format needs it and encoded. Used by the editor,
+     * which never changes the file it opened. A failure or cancellation leaves no half-written file.
+     */
+    suspend fun savePcm(
+        base: String, format: OutFormat, kbps: Int, vbr: Int, sourceRate: Int, channels: Int, frames: Long,
+        onProgress: (Float) -> Unit, produce: suspend (emit: (ShortArray, Int) -> Unit) -> Unit,
+    ): Converted = withContext(Dispatchers.IO) {
+        if (format == OutFormat.Opus && !OpusSupport.available) throw IOException("This phone can't make Opus files. Pick MP3 instead.")
+        if (frames <= 0) throw IOException("There's no sound to save")
+        val resolver = context.contentResolver
+        val values = ContentValues().apply {
+            put(MediaStore.Audio.Media.DISPLAY_NAME, "$base.${format.ext}")
+            put(MediaStore.Audio.Media.MIME_TYPE, format.mime)
+            put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/Ultimate")
+            put(MediaStore.Audio.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
+            ?: throw IOException("Could not create the output file")
+        try {
+            val rate = AudioPlanner.encoderRate(sourceRate, format)
+            val mixer = if (rate != sourceRate) PcmMixer(channels, channels, sourceRate, rate) else null
+            val tracker = PeakTracker(totalFrames = frames * rate / sourceRate)
+            val pfd = resolver.openFileDescriptor(uri, "rw") ?: throw IOException("Could not open the output file")
+            val actual = pfd.use { fd ->
+                val sink: PcmSink = when (format) {
+                    OutFormat.Mp3 -> Mp3Sink(ParcelFileDescriptor.AutoCloseOutputStream(fd), rate, channels, kbps, vbr)
+                    OutFormat.Wav -> WavSink(ParcelFileDescriptor.AutoCloseOutputStream(fd), rate, channels)
+                    OutFormat.M4a -> CodecSink(fd, AudioSource.AAC, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4, rate, channels, AudioPlanner.aacKbps(kbps))
+                    OutFormat.Opus -> CodecSink(fd, AudioSource.OPUS, MediaMuxer.OutputFormat.MUXER_OUTPUT_OGG, rate, channels, AudioPlanner.opusKbps(kbps))
+                }
+                try {
+                    var done = 0L
+                    produce { pcm, n ->
+                        if (n > 0) {
+                            val (o, m) = mixer?.process(pcm, n) ?: (pcm to n)
+                            tracker.add(o, m, channels); sink.write(o, m)
+                            done += n / channels
+                            onProgress((done.toFloat() / frames).coerceIn(0f, 0.99f))
+                        }
+                    }
+                    sink.finish()
+                    sink.actualRate() ?: rate
+                } finally {
+                    sink.close()
+                }
+            }
+            values.clear()
+            values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            val bytes = size(uri)
+            val ms = (frames * 1000 / sourceRate).coerceAtLeast(1)
+            onProgress(1f)
+            Converted(uri, displayName(uri) ?: "$base.${format.ext}", bytes, ms, actual, channels, (bytes * 8000 / ms).toInt(), tracker.snapshot(), format)
+        } catch (e: Throwable) {
+            withContext(NonCancellable) { runCatching { resolver.delete(uri, null, null) } }
+            throw e
+        }
+    }
+
     /** The last whole-file check, so previews with shortened pauses don't listen again each time. */
     @Volatile private var checked: Pair<Uri, SoundCheck.Result>? = null
 
