@@ -8,6 +8,21 @@ multi-camera grid and a registry. Neither is built here; the seams are listed at
 > tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`/`PROJECT_STATUS.md`. The hardware
 > checklist below is for the owner to run.
 
+## 2.69.0: connect by scanning, manage from the watch
+
+- **Mesh screen, not running:** "Connect your other phone" puts **Show my code** and **Scan a code** first. Showing starts the mesh
+  with this phone's code (remembered, or a new one) and shows a QR that also carries this phone's viewer key. Scanning joins that
+  mesh and pre-approves the other phone, so neither side types anything. Typing the code is still there underneath.
+- **Mesh screen, running:** with no devices yet the same two buttons show; with devices, **Add another device** shows the code.
+  Scanning from here only joins (it does not ask the other phone's camera to start, unlike scanning from My cameras).
+- **Watch → My devices** (wear 1.11.0): the watch asks the phone (`devices?`) every 3 s while open; the phone answers with up to 8
+  devices (`devices:` tab-separated: id, name, online, camera on, torch on, ringing, lends, line) or `devices:meshoff`. Tapping a
+  device sends `device:camera:<id>` (start its camera, or open the watch camera view if it is already on); Ring and Light send
+  `device:ring|ringstop|torchon|torchoff:<id>`. These go through the same MeshDevices actions as the phone's buttons, so the same
+  grants apply. **Start Octopus Mesh** (`devices:start`) starts it with the saved code only; without one the watch says to set it up
+  on the phone. Ultimate+ only; plain Ultimate has no network.
+- Not yet tried on a real watch and phones.
+
 ## 2.56.0: device hub, sharp video, working flashlight
 
 - **Overview → hub:** a compact `DeviceRow` per device under the octopus. Tapping a row, an octopus arm, or Controls on a My cameras card opens
