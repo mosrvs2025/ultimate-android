@@ -13,6 +13,9 @@ data class Sdk(val name: String, val kind: SdkKind, val prefixes: List<String>)
  * This is a heuristic: renamed (obfuscated) SDKs are missed, and a match shows the code is present, not that it is active.
  */
 object TrackerScanner {
+    /** Bumped whenever what counts as a match changes, so results found with older rules are scanned again (see ScanStore). */
+    const val RULES = 2
+
     val catalog: List<Sdk> = listOf(
         // Not all of com/google/android/gms/ads/: its "identifier" part (the advertising ID) ships inside Google Play services
         // libraries in apps that show no ads at all (Authenticator, Excel), which made AdMob look like it was in 90 apps.

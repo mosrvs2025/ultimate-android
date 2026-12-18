@@ -83,14 +83,17 @@ class HistoryStore(private val context: Context) {
 /** Caches ad/tracker scan results per app version so each app is scanned at most once per update. */
 class ScanStore(context: Context) {
     /** [mediation] is null for results saved before mediation was analysed; such apps are re-scanned when next needed. */
-    data class Record(val versionCode: Long, val updateTime: Long, val sdks: List<String>, val mediation: List<String>? = null)
+    /** [rules] is the [TrackerScanner.RULES] the result was found with; results from older rules are redone, never shown. */
+    data class Record(val versionCode: Long, val updateTime: Long, val sdks: List<String>, val mediation: List<String>? = null, val rules: Int = 0) {
+        val current: Boolean get() = rules == TrackerScanner.RULES
+    }
 
     private val json = JsonFile(File(context.filesDir, "scans.json"))
     private val _results = MutableStateFlow(load())
     val results: StateFlow<Map<String, Record>> = _results.asStateFlow()
 
     fun cached(pkg: String, versionCode: Long, updateTime: Long): Record? =
-        _results.value[pkg]?.takeIf { it.versionCode == versionCode && it.updateTime == updateTime }
+        _results.value[pkg]?.takeIf { it.versionCode == versionCode && it.updateTime == updateTime && it.current }
 
     suspend fun put(pkg: String, record: Record) {
         _results.update { it + (pkg to record) }
@@ -99,7 +102,7 @@ class ScanStore(context: Context) {
     suspend fun flush() = json.write(JSONArray().apply {
         _results.value.forEach { (pkg, r) ->
             put(
-                JSONObject().put("pkg", pkg).put("v", r.versionCode).put("t", r.updateTime).put("sdks", JSONArray(r.sdks))
+                JSONObject().put("pkg", pkg).put("v", r.versionCode).put("t", r.updateTime).put("sdks", JSONArray(r.sdks)).put("r", r.rules)
                     .apply { r.mediation?.let { put("med", JSONArray(it)) } },
             )
         }
@@ -114,7 +117,7 @@ class ScanStore(context: Context) {
                 val med = o.optJSONArray("med")
                 o.getString("pkg") to Record(
                     o.getLong("v"), o.getLong("t"), (0 until sdks.length()).map { i -> sdks.getString(i) },
-                    med?.let { m -> (0 until m.length()).map { i -> m.getString(i) } },
+                    med?.let { m -> (0 until m.length()).map { i -> m.getString(i) } }, o.optInt("r", 0),
                 )
             }.getOrNull()
         }.toMap()

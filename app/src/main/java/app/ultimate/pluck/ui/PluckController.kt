@@ -84,7 +84,7 @@ class PluckController(private val app: UltimateApp) {
     val trackers: StateFlow<Map<String, TrackerFacts>> = combine(apps, scans) { all, records ->
         val kinds = TrackerScanner.catalog.associate { it.name to it.kind }
         all.mapNotNull { a ->
-            records[a.packageName]?.takeIf { it.versionCode == a.versionCode && it.updateTime == a.updateTime }
+            records[a.packageName]?.takeIf { it.versionCode == a.versionCode && it.updateTime == a.updateTime && it.current }
                 ?.let { r ->
                     a.packageName to TrackerFacts(r.sdks, r.sdks.count { kinds[it] == SdkKind.Ads }, r.mediation?.mapNotNull(Mediation::decode))
                 }
@@ -268,7 +268,7 @@ class PluckController(private val app: UltimateApp) {
     fun rescan(item: AppItem) {
         scope.launch {
             val analysis = withContext(Dispatchers.IO) { TrackerScanner.analyze(item.apkPaths) }
-            app.pluckScans.put(item.packageName, ScanStore.Record(item.versionCode, item.updateTime, analysis.sdks.map { it.name }, analysis.mediation.map { it.encode() }))
+            app.pluckScans.put(item.packageName, ScanStore.Record(item.versionCode, item.updateTime, analysis.sdks.map { it.name }, analysis.mediation.map { it.encode() }, TrackerScanner.RULES))
             app.pluckScans.flush()
         }
     }
@@ -307,6 +307,6 @@ class PluckController(private val app: UltimateApp) {
         // A result without mediation info predates that analysis, so it is redone once.
         if (store.cached(item.packageName, item.versionCode, item.updateTime)?.mediation != null) return
         val analysis = withContext(Dispatchers.IO) { TrackerScanner.analyze(item.apkPaths) }
-        store.put(item.packageName, ScanStore.Record(item.versionCode, item.updateTime, analysis.sdks.map { it.name }, analysis.mediation.map { it.encode() }))
+        store.put(item.packageName, ScanStore.Record(item.versionCode, item.updateTime, analysis.sdks.map { it.name }, analysis.mediation.map { it.encode() }, TrackerScanner.RULES))
     }
 }
