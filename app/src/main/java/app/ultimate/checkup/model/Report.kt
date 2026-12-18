@@ -41,14 +41,14 @@ object Report {
         if (issues.isEmpty()) appendLine("Nothing to fix.")
         issues.sortedBy { it.severity.ordinal }.forEach { f ->
             appendLine("- **[${f.severity.name}] ${f.title}** — ${f.detail}")
-            if (f.apps.isNotEmpty()) appendLine("  - Apps: ${f.apps.joinToString { label(scan, it) }}")
+            if (f.apps.isNotEmpty()) appendLine("  - Apps: ${f.apps.joinToString { distinct(scan, it) }}")
         }
         appendLine()
 
         appendLine("## Who can reach what")
         val map = Checkup.privacyMap(scan.apps, ownPackages)
         if (map.isEmpty()) appendLine("No user app holds a sensitive permission.")
-        map.forEach { (access, holders) -> appendLine("- **${access.label}** (${holders.size}): ${holders.joinToString { it.label }}") }
+        map.forEach { (access, holders) -> appendLine("- **${access.label}** (${holders.size}): ${holders.joinToString { distinct(scan, it.packageName) }}") }
         appendLine()
 
         val user = scan.apps.filter { !it.system }
@@ -80,5 +80,11 @@ object Report {
     private fun StringBuilder.row(label: String, value: String?) { appendLine("- $label: ${value ?: "unknown"}") }
     private fun yesNo(v: Boolean?) = when (v) { true -> "yes"; false -> "no"; null -> "unknown" }
     private fun label(scan: Scan, pkg: String) = scan.apps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+
+    /** The app's name, with its package when another installed app has the same name (two "Calendar"s, say). */
+    internal fun distinct(scan: Scan, pkg: String): String {
+        val name = label(scan, pkg)
+        return if (scan.apps.count { it.label == name } > 1) "$name ($pkg)" else name
+    }
     private fun cell(s: String) = s.replace("|", "/").replace("\n", " ")
 }

@@ -14,7 +14,9 @@ data class Sdk(val name: String, val kind: SdkKind, val prefixes: List<String>)
  */
 object TrackerScanner {
     val catalog: List<Sdk> = listOf(
-        Sdk("Google AdMob", SdkKind.Ads, listOf("com/google/android/gms/ads/")),
+        // Not all of com/google/android/gms/ads/: its "identifier" part (the advertising ID) ships inside Google Play services
+        // libraries in apps that show no ads at all (Authenticator, Excel), which made AdMob look like it was in 90 apps.
+        Sdk("Google AdMob", SdkKind.Ads, listOf("com/google/android/gms/ads/MobileAds;", "com/google/android/gms/ads/AdView;", "com/google/android/gms/ads/internal/", "com/google/android/gms/ads/interstitial/")),
         Sdk("AppLovin", SdkKind.Ads, listOf("com/applovin/")),
         Sdk("Meta Audience Network", SdkKind.Ads, listOf("com/facebook/ads/")),
         Sdk("Unity Ads", SdkKind.Ads, listOf("com/unity3d/ads/", "com/unity3d/services/")),
@@ -71,6 +73,10 @@ object TrackerScanner {
         return Analysis(catalog.filter { it in found }, raw.mediation())
     }
 
+    // Put together when the app runs, so this app's own code never contains these class names and never matches itself.
+    private val MAX_CALL = listOf("Lcom", "applovin", "mediation", "ads", "Max").joinToString("/").toByteArray(Charsets.US_ASCII)
+    private val LEVELPLAY_CALL = (listOf("Lcom", "ironsource", "mediationsdk", "IronSource").joinToString("/") + ";").toByteArray(Charsets.US_ASCII)
+
     /** Mediation evidence gathered across dex files. */
     internal class Raw {
         val maxAdapters = sortedSetOf<String>()
@@ -83,8 +89,8 @@ object TrackerScanner {
             names(dex, "Lcom/applovin/mediation/adapters/", "MediationAdapter").forEach { maxAdapters += it }
             names(dex, "Lcom/google/ads/mediation/").forEach { admobAdapters += it }
             names(dex, "Lcom/ironsource/adapters/").forEach { levelPlayAdapters += it }
-            if (indexOf(dex, "Lcom/applovin/mediation/ads/Max".toByteArray()) >= 0) maxCalled = true
-            if (indexOf(dex, "Lcom/ironsource/mediationsdk/IronSource;".toByteArray()) >= 0) levelPlayCalled = true
+            if (hasClass(dex, MAX_CALL)) maxCalled = true
+            if (indexOf(dex, LEVELPLAY_CALL) >= 0) levelPlayCalled = true
         }
 
         fun mediation(): List<Mediation> = buildList {
@@ -142,7 +148,24 @@ object TrackerScanner {
     }
 
     fun findIn(dex: ByteArray): Set<Sdk> =
-        needles.filter { (_, patterns) -> patterns.any { indexOf(dex, it) >= 0 } }.map { it.first }.toSet()
+        needles.filter { (_, patterns) -> patterns.any { hasClass(dex, it) } }.map { it.first }.toSet()
+
+    /**
+     * Whether [needle] starts a real class name in the dex ("Lcom/applovin/sdk/AppLovinSdk;"), not just a piece of text that
+     * mentions it. Ultimate's own scanner carries such text (the prefixes it looks for), which made it list itself as having ads.
+     */
+    internal fun hasClass(dex: ByteArray, needle: ByteArray): Boolean {
+        var from = 0
+        while (true) {
+            val at = indexOf(dex, needle, from)
+            if (at < 0) return false
+            if (needle.last() == ';'.code.toByte()) return true
+            var i = at + needle.size
+            while (i < dex.size && i - at < 256 && (isNameByte(dex[i]) || dex[i] == '/'.code.toByte() || dex[i] == '_'.code.toByte() || dex[i] == '$'.code.toByte())) i++
+            if (i > at + needle.size && i < dex.size && dex[i] == ';'.code.toByte() && dex[i - 1] != '/'.code.toByte()) return true
+            from = at + needle.size
+        }
+    }
 
     private fun isDex(name: String) = !name.contains('/') && name.startsWith("classes") && name.endsWith(".dex")
 

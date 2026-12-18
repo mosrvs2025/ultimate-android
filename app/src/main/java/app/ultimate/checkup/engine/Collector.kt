@@ -51,7 +51,8 @@ class Collector(private val context: Context) {
         val level = battery?.let { b -> val l = b.getIntExtra(BatteryManager.EXTRA_LEVEL, -1); val s = b.getIntExtra(BatteryManager.EXTRA_SCALE, 100); if (l >= 0) l * 100 / s else null }
         val health = battery?.getIntExtra(BatteryManager.EXTRA_HEALTH, 0)?.let(::healthName)
         val temp = battery?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, Int.MIN_VALUE)?.takeIf { it != Int.MIN_VALUE }?.let { it / 10f }
-        val cycles = battery?.getIntExtra("android.os.extra.CYCLE_COUNT", -1)?.takeIf { it >= 0 }
+        // 0 is what phones that don't count cycles report (Samsung does), so it reads as unknown, never as a new battery.
+        val cycles = battery?.getIntExtra("android.os.extra.CYCLE_COUNT", -1)?.takeIf { it > 0 }
         val status = battery?.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
         val dpm = context.getSystemService(DevicePolicyManager::class.java)
         val encryption = runCatching { dpm.storageEncryptionStatus }.getOrNull()

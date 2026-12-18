@@ -119,7 +119,7 @@ data class AppFacts(
     /** App + data + cache on disk, when usage access is on. */
     val storageBytes: Long? = null,
 ) {
-    val sideloaded: Boolean get() = !system && (installer == null || installer !in Checkup.STORES)
+    val sideloaded: Boolean get() = !system && !Checkup.knownSource(installer, packageName)
 }
 
 enum class Severity(val weight: Int) { Critical(20), Warning(7), Info(0), Good(0) }
@@ -162,6 +162,19 @@ object Checkup {
         "com.android.vending", "com.google.android.packageinstaller.store", "com.sec.android.app.samsungapps", "com.amazon.venezia",
         "com.huawei.appmarket", "com.xiaomi.market", "com.heytap.market", "com.oppo.market", "org.fdroid.fdroid", "com.aurora.store",
     )
+    /**
+     * Installers that aren't stores but are the phone maker's own (Samsung's Good Lock, Galaxy Wearable, Smart Switch, its updater)
+     * or install web apps (Chrome's WebAPKs). Apps from them are not "from outside an app store".
+     */
+    val VENDOR_INSTALLERS = setOf(
+        "com.samsung.android.goodlock", "com.samsung.android.app.updatecenter", "com.sec.android.easyMover", "com.samsung.android.app.watchmanager",
+        "com.samsung.accessory.budsunitemgr", "com.samsung.android.app.omcagent", "com.sec.android.preloadinstaller", "com.epicgames.portal",
+    )
+
+    /** Whether an installer counts as a known source for this package (a store, the phone maker, or Chrome installing a web app). */
+    fun knownSource(installer: String?, packageName: String): Boolean = installer != null &&
+        (installer in STORES || installer in VENDOR_INSTALLERS || (installer == "com.android.chrome" && packageName.startsWith("org.chromium.webapk.")))
+
     private const val DAY = 24L * 60 * 60 * 1000
 
     fun score(findings: List<Finding>): Int = (100 - findings.sumOf { it.severity.weight }).coerceIn(0, 100)
@@ -214,14 +227,14 @@ object Checkup {
             "Accessibility access lets an app read everything shown, including messages and passwords as you type, and tap for you. Keep it only for apps you trust that need it.",
             names(a11y), Fix.AccessibilitySettings, "Review accessibility"))
         val notif = user.filter { it.notificationAccess == true }
-        if (notif.isNotEmpty()) add(Finding("notif", Severity.Warning, Category.Privacy, "${notif.size} app${s(notif.size)} read all your notifications",
+        if (notif.isNotEmpty()) add(Finding("notif", Severity.Warning, Category.Privacy, "${notif.size} app${s(notif.size)} ${v(notif.size, "reads", "read")} all your notifications",
             "They see every message preview, code and alert that arrives, from every app.", names(notif), Fix.NotificationAccessSettings, "Review notification access"))
         val admins = user.filter { it.deviceAdmin }
         if (admins.isNotEmpty()) add(Finding("admin", Severity.Warning, Category.Privacy, "${admins.size} app${s(admins.size)} ${if (admins.size == 1) "is a" else "are"} device admin",
             "Device admins can lock or wipe the phone and are harder to uninstall. Expected for work profiles and Find My Device; suspicious otherwise.",
             names(admins), Fix.DeviceAdminSettings, "Review device admins"))
         val bgLocation = user.filter { Access.BackgroundLocation in it.granted }
-        if (bgLocation.isNotEmpty()) add(Finding("bgloc", Severity.Warning, Category.Privacy, "${bgLocation.size} app${s(bgLocation.size)} track your location all the time",
+        if (bgLocation.isNotEmpty()) add(Finding("bgloc", Severity.Warning, Category.Privacy, "${bgLocation.size} app${s(bgLocation.size)} ${v(bgLocation.size, "tracks", "track")} your location all the time",
             "They can see where you are even when you are not using them. \"Only while using the app\" is enough for most.", names(bgLocation)))
         val mic = user.filter { Access.Microphone in it.granted }
         if (mic.size >= 5) add(Finding("mic", Severity.Info, Category.Privacy, "${mic.size} apps may use the microphone", "Worth a look: remove it from apps that do not need to hear you.", names(mic)))
@@ -243,7 +256,7 @@ object Checkup {
         if (stale.isNotEmpty()) add(Finding("stale", Severity.Info, Category.Apps, "${stale.size} app${s(stale.size)} not updated in over 2 years",
             "Abandoned apps don't get security fixes.", names(stale)))
         val ads = user.filter { !it.adSdks.isNullOrEmpty() }
-        if (ads.isNotEmpty()) add(Finding("ads", Severity.Info, Category.Apps, "${ads.size} app${s(ads.size)} contain advertising SDKs",
+        if (ads.isNotEmpty()) add(Finding("ads", Severity.Info, Category.Apps, "${ads.size} app${s(ads.size)} ${v(ads.size, "contains", "contain")} advertising SDKs",
             "Found in their code by Pluck's scan. Ad SDKs often collect device identifiers and usage.", names(ads)))
         if (usageAccess) {
             val unused = user.filter { it.lastUsedAt != null && now - it.installedAt > 30 * DAY && (it.lastUsedAt == 0L || now - it.lastUsedAt > 30 * DAY) }
@@ -278,6 +291,8 @@ object Checkup {
             .filter { it.second.isNotEmpty() }.sortedByDescending { it.second.size }
 
     private fun s(n: Int) = if (n == 1) "" else "s"
+    /** The verb for one app or several: "1 app tracks", "3 apps track". */
+    private fun v(n: Int, one: String, many: String) = if (n == 1) one else many
 
     fun formatSize(bytes: Long): String = when {
         bytes >= 1L shl 30 -> String.format(java.util.Locale.US, "%.1f GB", bytes / (1L shl 30).toDouble())
