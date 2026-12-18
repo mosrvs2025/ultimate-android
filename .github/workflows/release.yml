@@ -17,7 +17,7 @@ concurrency:
 jobs:
   release:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -69,7 +69,8 @@ jobs:
           ULTIMATE_KEYSTORE_PASSWORD: ${{ secrets.ULTIMATE_KEYSTORE_PASSWORD }}
           ULTIMATE_KEY_ALIAS: ultimate
           ULTIMATE_KEY_PASSWORD: ${{ secrets.ULTIMATE_KEYSTORE_PASSWORD }}
-        run: gradle --no-daemon :app:testUltimateplusDebugUnitTest :app:testUltimateDebugUnitTest :app:testSqueezeDebugUnitTest :app:assembleRelease :wear:testReleaseUnitTest :wear:assembleRelease
+        # One task at a time, as in the PR build: two editions compiling at once in one Kotlin daemon ran out of memory (2.71.0).
+        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:testUltimateDebugUnitTest :app:testSqueezeDebugUnitTest :app:assembleRelease :wear:testReleaseUnitTest :wear:assembleRelease
       - name: Verify what was built (version, signer, models, AI engine)
         env:
           # The permanent Ultimate signing certificate (public). A different key would build fine but phones would refuse
