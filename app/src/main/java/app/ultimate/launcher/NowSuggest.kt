@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.drive.MusicApp
 import android.content.Context
 import android.content.Intent
 import app.ultimate.UltimateApp
@@ -91,8 +92,8 @@ object NowReader {
         val lastWatch = app?.senses?.recent?.value?.firstOrNull { it.source == "watch" && it.kind in setOf("walking", "running", "still") }
         val moving = lastWatch?.takeIf { it.kind != "still" && now - it.at < 10 * 60_000 }?.kind
         val recording = app?.senses?.sessions?.value?.any { it.id == "movement.record" } == true
-        val music = runCatching { context.packageManager.resolveActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_MUSIC), 0)?.activityInfo?.packageName }.getOrNull()
-            ?.takeIf { it in installed } ?: listOf("com.spotify.music", "com.google.android.apps.youtube.music", "com.sec.android.app.music", "com.apple.android.music").firstOrNull { it in installed }
+        // The music app you actually use (learned from its player and usage), never one picked from a list of popular apps.
+        val music = runCatching { MusicApp.current(context, installed) }.getOrNull()
         val canRecord = app != null && app.packageName.endsWith(".plus") &&
             context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
         return NowContext(moving, recording, SituationReader.headphones(context), music, habits?.likely(installed).orEmpty(), installed, canRecord)

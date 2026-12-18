@@ -153,3 +153,24 @@ private fun talkApps(context: Context): List<TalkApp> {
         }.getOrNull()
     }
 }
+
+/** Opens the music app you use (learned from what plays, see [MusicApp]); nothing when there is nothing to go on yet. */
+@Composable
+internal fun MusicAppTile() {
+    val context = LocalContext.current
+    val app = remember {
+        val pm = context.packageManager
+        val installed = runCatching { pm.getInstalledApplications(0).map { it.packageName }.toSet() }.getOrDefault(emptySet())
+        MusicApp.current(context, installed)?.let { pkg ->
+            runCatching {
+                val info = pm.getApplicationInfo(pkg, 0)
+                TalkApp(pm.getApplicationLabel(info).toString(), pm.getApplicationIcon(info).toBitmap(128, 128), pm.getLaunchIntentForPackage(pkg)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }.getOrNull()
+        }
+    } ?: return
+    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(24.dp)).background(PartCard).clickable { runCatching { context.startActivity(app.intent) } }.padding(horizontal = 18.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Image(app.icon.asImageBitmap(), null, Modifier.size(44.dp))
+        Text("Open ${app.label}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(start = 14.dp))
+    }
+}

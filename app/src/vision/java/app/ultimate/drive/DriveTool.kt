@@ -178,7 +178,10 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     var mps by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
     var driving by remember { mutableStateOf(CarLink.connected) }
-    LaunchedEffect(Unit) { detector.onCar(CarLink.connected); driving = detector.state.driving }
+    // Your car, as Bluetooth reports it now (also one that connected before Ultimate was running).
+    val car by DriveSignal.car.collectAsState()
+    LaunchedEffect(Unit) { DriveSignal.checkConnected(context) }
+    LaunchedEffect(car) { detector.onCar(CarLink.connected || car != null); driving = detector.state.driving }
     DisposableEffect(located) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val l = LocationListener { loc -> if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
@@ -299,7 +302,8 @@ private fun DrivePage(
         }
         // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
         TalkRow()
-        // Music: whatever is playing (Spotify, YouTube Music…), the same as the buttons on headphones.
+        // Music: your music app (the one you actually use, learned), and whatever is playing, like the buttons on headphones.
+        MusicAppTile()
         Row(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(24.dp)).background(Card), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             BigIcon(Icons.Rounded.SkipPrevious, "Previous track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
             BigIcon(Icons.Rounded.PlayArrow, "Play or pause music") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }

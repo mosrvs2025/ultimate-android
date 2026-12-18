@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.67.1
+- Driving is noticed even when your car connected before Ultimate was running (or before an update restarted it): the home screen and Drive mode now ask Android which Bluetooth devices are connected, so the "You're driving" card shows on the home screen, not only the notification at the top.
+- Music: the music app offered (on the home screen, and now big in Drive mode) is the one you actually use, learned from its player notification and how long it plays, for example Suno. It no longer falls back to a popular app you don't use, such as Spotify.
+
 ## 2.67.0
 - The home screen notices you're driving: while it shows, your car's Bluetooth or GPS speed (if Ultimate already has location) brings up a big "You're driving" card with Drive mode and Drive mode + dash cam. If you chose "Open Drive mode", it opens by itself instead. A car stereo you haven't marked counts too, and Drive mode offers to remember it.
 - Road watch: while the dash cam records, the phone looks at the road four times a second, on the phone itself, and finds the car ahead, its distance and your gap in seconds, plus people and bikes. It warns with a tone (and spoken words if you like) when you follow under a second behind at road speed, when you close in fast on a car braking ahead, and when the car ahead moves off while you wait. A braking warning keeps the clip. Boxes can be drawn into the video. It's a helper, not a safety system: distances are estimates.
