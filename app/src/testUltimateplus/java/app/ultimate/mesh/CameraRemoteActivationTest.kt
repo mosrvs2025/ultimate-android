@@ -16,7 +16,10 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
-/** The real [MeshHost], wired to the real [CameraNode]: nothing a paired, approved viewer can send turns the camera on. */
+/**
+ * The real [MeshHost], wired to the real [CameraNode]: nothing a paired, approved viewer can send turns the camera on, unless the owner
+ * switched on "Can start this camera" for that viewer on this phone.
+ */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = UltimateApp::class)
 class CameraRemoteActivationTest {
@@ -40,8 +43,39 @@ class CameraRemoteActivationTest {
             val e = runCatching { host.handle(peer("192.168.1.9"), cmd, signed(cmd)) }.exceptionOrNull()
             assertTrue("$cmd must be refused while stopped: $e", e is IllegalStateException && ViewerGate.isOff(e.message))
         }
+        val e = runCatching { host.handle(peer("192.168.1.9"), Cmd.CAM_START, signed(Cmd.CAM_START)) }.exceptionOrNull()
+        assertEquals(ViewerGate.NO_START_REASON, e?.message)
         assertEquals(CameraState.Stopped, node.controller.state)
         assertNull("no service was started by any command", shadowOf(app).nextStartedService)
+        assertNull("no screen was opened by any command", shadowOf(app).nextStartedActivity)
         assertEquals(0, node.controller.status.value.session)
+    }
+
+    @Test fun anAllowedViewerStartsTheCameraAndRemovingItTakesThatAway() {
+        CameraNode.reset()
+        app.getSharedPreferences("octopus_home", android.content.Context.MODE_PRIVATE).edit().clear().commit()
+        shadowOf(app).grantPermissions(android.Manifest.permission.CAMERA, android.Manifest.permission.POST_NOTIFICATIONS)
+        val node = CameraNode.get(app)
+        val host = MeshHost(app, lends = { false }, onChange = {}, notifyPing = {}, accepts = { false }, selfId = { "camera-1" })
+        val flip = SoftwareSigner(); val fp = ViewerAuth.fingerprint(flip.publicKey)
+        fun signed(cmd: String) = ViewerAuth.sign(flip, "camera-1", cmd, emptyMap(), "Z Flip 6", System.currentTimeMillis())
+        node.grants.decide(ViewerAuth.verify("camera-1", Cmd.CAM_START, signed(Cmd.CAM_START), System.currentTimeMillis())!!)
+        assertTrue(node.grants.approve(fp))
+        node.setMayStart(fp, true)
+        assertTrue(node.mayStart(fp))
+        assertEquals("remembered", setOf(fp), app.getSharedPreferences("octopus_home", android.content.Context.MODE_PRIVATE).getString("starters", "")!!.lines().toSet())
+
+        val r = host.handle(peer("192.168.1.9"), Cmd.CAM_START, signed(Cmd.CAM_START))
+        assertTrue("$r", r["state"] in setOf("starting", "asked"))
+        if (r["state"] == "starting") {
+            val service = shadowOf(app).nextStartedService
+            val screen = shadowOf(app).nextStartedActivity
+            assertTrue("the camera service or the start screen was opened", service?.component?.className == CameraNodeService::class.java.name || screen?.component?.className == CameraArmActivity::class.java.name)
+        } else assertTrue("why" in r)
+
+        node.grants.revoke(fp)
+        assertTrue("removing a viewer takes its start permission away", !node.mayStart(fp) && fp !in node.starters.value)
+        val e = runCatching { host.handle(peer("192.168.1.9"), Cmd.CAM_START, signed(Cmd.CAM_START)) }.exceptionOrNull()
+        assertTrue("$e", e?.message?.contains("removed this device") == true)
     }
 }

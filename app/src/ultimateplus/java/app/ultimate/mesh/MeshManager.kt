@@ -437,13 +437,36 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         if (on && r.isSuccess) { delay(30_000); _state.update { it.copy(ringing = it.ringing - peerId) } }
     }
 
-    /** Asks [peerId]'s owner to start its camera (a notification there opens the camera screen). Nothing starts by itself. */
+    /**
+     * Starts [peerId]'s camera if its owner allowed this phone there ("Can start this camera"), then watches it. Otherwise asks: a
+     * notification there opens the camera screen.
+     */
     fun askCamera(peerId: String) = scope.launch {
+        val started = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { signedCamera(peerId, Cmd.CAM_START) } }
+        val st = started.getOrNull()?.get("state")
+        if (st == "on" || st == "starting") {
+            notice(if (st == "on") "${peerName(peerId)}'s camera is already on." else "Starting ${peerName(peerId)}'s camera…")
+            _state.update { it.copy(camNotes = it.camNotes - peerId, camOff = it.camOff - peerId) }
+            // The camera takes a few seconds to open; watch once it says it is on (or after 12 s, and let the viewer say why).
+            val until = System.currentTimeMillis() + 12_000
+            while (System.currentTimeMillis() < until && _state.value.peers.firstOrNull { it.id == peerId }?.profile?.camOn != true) delay(500)
+            viewCamera(peerId)
+            return@launch
+        }
+        if (st == "asked") {
+            _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
+            started.getOrNull()?.get("why")?.let { camNote(peerId, it) }
+            notice("Asked ${peerName(peerId)}: tap the notification there.")
+            return@launch
+        }
+        // Not allowed to start it (or an older version there): ask instead, and say how to skip asking next time.
+        val canAllow = started.exceptionOrNull()?.message?.contains("Can start this camera") == true
         val r = runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.CAM_ASK) ?: throw IllegalStateException("Octopus Mesh is off") } }
         val text = r.fold({ if (it["state"] == "on") "${peerName(peerId)}'s camera is already on." else "Asked ${peerName(peerId)}: tap the notification there, then Start camera." },
             { MeshWords.error("ask ${peerName(peerId)}", it.message, peerName(peerId)) })
         if (r.isSuccess) _state.update { it.copy(asked = it.asked + (peerId to System.currentTimeMillis()), camNotes = it.camNotes - peerId) }
         else camNote(peerId, text)
+        if (r.isSuccess && canAllow) camNote(peerId, "To start it from here next time without asking, turn on \"Can start this camera\" for this phone in that phone's Camera settings.")
         notice(text)
     }
 
@@ -474,7 +497,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         }
     }
 
-    /** Stops [peerId]'s camera from here. Starting it needs a tap on that phone, so there is no remote start; ask instead. */
+    /** Stops [peerId]'s camera from here. */
     fun stopRemoteCamera(peerId: String) = scope.launch {
         runCatching { signedCamera(peerId, Cmd.CAM_STOP) }
             .onSuccess { stopViewingCamera(peerId); notice("Stopped ${peerName(peerId)}'s camera.") }

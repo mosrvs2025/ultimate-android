@@ -87,6 +87,9 @@ class MeshTool(context: Context) : Tool {
         val camNode = remember { CameraNode.get(context) }
         val camStatus by camNode.status.collectAsState()
         val camGrants by camNode.grantList.collectAsState()
+        val camStarters by camNode.starters.collectAsState()
+        var overlayOk by remember { mutableStateOf(android.provider.Settings.canDrawOverlays(context)) }
+        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { overlayOk = android.provider.Settings.canDrawOverlays(context) }
         var camProblems by remember { mutableStateOf(emptyList<app.ultimate.mesh.home.ArmProblem>()) }
         val viewerCode = remember { runCatching { ViewerKeys.code() }.getOrDefault("unavailable") }
         fun granted(permission: String) = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -113,6 +116,9 @@ class MeshTool(context: Context) : Tool {
             onAudio = { a -> camNode.controller.updateConfig { it.copy(audio = a) } },
             onApprove = { camNode.grants.approve(it) }, onRevoke = { camNode.grants.revoke(it) }, onForget = { camNode.grants.forget(it) },
             onOpenSettings = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            starters = camStarters, onMayStart = { fp, on -> camNode.setMayStart(fp, on) },
+            canStartInBackground = overlayOk,
+            onAllowBackgroundStart = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
         )
         val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { manager.startBluetooth() }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { manager.start(code) }

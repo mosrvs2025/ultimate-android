@@ -52,6 +52,9 @@ class PrefsCameraStore(context: Context) : CameraConfigStore {
         private const val FILE = "octopus_home"
         fun grantsText(c: Context): String = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("grants", "") ?: ""
         fun saveGrants(c: Context, text: String) { c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("grants", text).apply() }
+        /** Fingerprints of approved viewers the owner allowed to start this camera, one per line. */
+        fun starters(c: Context): Set<String> = (c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getString("starters", "") ?: "").lines().filter { it.isNotBlank() }.toSet()
+        fun saveStarters(c: Context, fps: Set<String>) { c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putString("starters", fps.sorted().joinToString("\n")).apply() }
     }
 }
 

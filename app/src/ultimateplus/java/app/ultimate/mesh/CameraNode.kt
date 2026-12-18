@@ -23,9 +23,9 @@ import java.util.concurrent.Executors
 /**
  * This phone as a camera (Octopus Home). One per process: it owns the [CameraController] and the list of viewers the owner approved.
  *
- * Arming happens only through [arm], which a screen calls after the owner tapped Arm here; it starts [CameraNodeService], which keeps the
- * notification up and then asks the controller to open the camera. Nothing else in the app calls [arm]: not a mesh command, not boot, not
- * a restart of the process (a test checks the host and the manifest). Anything a viewer sends goes through [gate].
+ * Arming happens only through [arm]: after the owner tapped Arm here, or when one of the owner's own phones that they allowed here
+ * ("Can start this camera", [mayStart]) sends [Cmd.CAM_START]. It starts [CameraNodeService], which keeps the notification up and then asks
+ * the controller to open the camera. Never boot, never a restart of the process, never an unapproved device (a test checks the host and the manifest). Anything a viewer sends goes through [gate].
  */
 class CameraNode private constructor(private val app: Context) {
     /** The newest picture, for viewers that cannot do live video (see [CamFrames]). */
@@ -52,6 +52,19 @@ class CameraNode private constructor(private val app: Context) {
     val grantList: StateFlow<List<ViewerGrants.Grant>> = _grants.asStateFlow()
     val pendingCount: StateFlow<Int> = _pending.asStateFlow()
 
+    private val _starters = MutableStateFlow(PrefsCameraStore.starters(app))
+    /** Approved viewers the owner allowed to start this camera from their phone ("Can start this camera"). Set only by a tap on this phone. */
+    val starters: StateFlow<Set<String>> = _starters.asStateFlow()
+
+    /** Whether viewer [fingerprint] may start this camera: it must still be approved and the owner must have allowed it here. */
+    fun mayStart(fingerprint: String): Boolean = fingerprint in _starters.value && grants.get(fingerprint)?.state == ViewerGrants.State.APPROVED
+
+    /** The owner's switch on this phone. Removing a viewer also takes this away. */
+    fun setMayStart(fingerprint: String, on: Boolean) {
+        val next = if (on) _starters.value + fingerprint else _starters.value - fingerprint
+        _starters.value = next; PrefsCameraStore.saveStarters(app, next)
+    }
+
     /** The one door for viewer requests. [selfId] is this phone's mesh id (it is part of what a viewer signs). */
     fun gate(selfId: () -> String) = ViewerGate(grants, { controller.state.armed }, { controller.status.value.config.policy }, selfId, serving = { controller.state is CameraState.Live })
 
@@ -68,7 +81,7 @@ class CameraNode private constructor(private val app: Context) {
         grants.addListener { _grants.value = grants.all(); _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING } }
         _pending.value = grants.all().count { it.state == ViewerGrants.State.PENDING }
         // Revoking a viewer ends its live call at once.
-        grants.onRevoked = { fp -> CameraRtc.closeViewer(fp); activity.drop(fp); _grants.value = grants.all() }
+        grants.onRevoked = { fp -> CameraRtc.closeViewer(fp); activity.drop(fp); setMayStart(fp, false); _grants.value = grants.all() }
     }
 
     /** Someone asked for a picture just now. */

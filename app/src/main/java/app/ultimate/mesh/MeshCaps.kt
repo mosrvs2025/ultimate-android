@@ -86,8 +86,13 @@ object Cmd {
     const val CAM_FLIP = "cam.flip"
     /** Changes the picture quality ("q" = LOW, STANDARD or HIGH) while the camera runs. A camera request: approved viewers only. */
     const val CAM_QUALITY = "cam.quality"
-    /** Stops the camera. A camera request: approved viewers only. There is deliberately no command that starts it. */
+    /** Stops the camera. A camera request: approved viewers only. */
     const val CAM_STOP = "cam.stop"
+    /**
+     * Starts the camera of one of the owner's own phones. Refused unless the asker is an approved viewer AND the owner turned on "Can start
+     * this camera" for it on the camera phone (once, remembered, removable). The camera's notification is always shown while it runs.
+     */
+    const val CAM_START = "cam.start"
     val FLING = setOf(FLING_APP, FLING_TEXT, FLING_BEGIN, FLING_CHUNK, FLING_END)
     /** Turns the device's flashlight on ("on" = "1") or off. Only on a device that lends itself. */
     const val TORCH = "torch"

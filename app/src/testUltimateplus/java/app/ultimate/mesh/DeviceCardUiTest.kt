@@ -42,14 +42,14 @@ class DeviceCardUiTest {
         compose.onNodeWithText("1. Connected").assertExists()
         compose.onNodeWithText("2. Waiting for camera").assertExists()
         compose.onNodeWithText(EasyCameras.offCue("Galaxy Z Flip6", false)).assertExists()
-        compose.onNodeWithText("Ask to start camera").performClick()
+        compose.onNodeWithText("Start its camera").performClick()
         assertEquals(listOf("ask"), done)
     }
 
     @Test fun afterAskingItSaysWhatToDoOverThere() {
         show { DeviceCard(view(EasyCameras.Card.OFF, asked = true), null, a) }
         compose.onNodeWithText(EasyCameras.offCue("Galaxy Z Flip6", true)).assertExists()
-        compose.onNodeWithText("Ask again").assertExists()
+        compose.onNodeWithText("Try again").assertExists()
     }
 
     @Test fun cameraOffKeepsTheLastPictureDimmed() {
@@ -67,7 +67,7 @@ class DeviceCardUiTest {
         compose.onNodeWithContentDescription("Snapshot").performClick()
         compose.onNodeWithContentDescription("Stop watching").performClick()
         assertEquals(listOf("open", "flip", "snap", "stop"), done)
-        compose.onNodeWithText("Ask to start camera").assertDoesNotExist()
+        compose.onNodeWithText("Start its camera").assertDoesNotExist()
     }
 
     @Test fun stoppedOffersWatchAndNotesShowOnTheCard() {

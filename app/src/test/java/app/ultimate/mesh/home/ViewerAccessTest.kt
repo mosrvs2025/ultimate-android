@@ -246,17 +246,26 @@ class ViewerAccessTest {
         assertEquals(ViewerGate.Code.REPLAY, (gate.check("127.0.0.1", Cmd.CAM_FRAME, once) as ViewerGate.Result.Refuse).code)
     }
 
-    @Test fun theHostThatAnswersViewersNeverCallsArm_andNoReceiverRestartsTheCamera() {
+    @Test fun theHostArmsOnlyForAllowedStarters_andNoReceiverRestartsTheCamera() {
         val root = generateSequence(File("").absoluteFile) { it.parentFile }.firstOrNull { File(it, "src/ultimateplus/java/app/ultimate/mesh/MeshHost.kt").exists() }
         assertNotNull("run from the app module", root)
         val host = File(root, "src/ultimateplus/java/app/ultimate/mesh/MeshHost.kt").readText()
         val node = File(root, "src/main/java/app/ultimate/mesh/MeshNode.kt").readText()
-        for ((name, text) in listOf("MeshHost" to host, "MeshNode" to node)) {
-            assertFalse("$name must not arm the camera", Regex("\\.arm\\(|CameraNode\\.arm\\(|armLocally|startForegroundService").containsMatchIn(text.lines().filterNot { it.trim().startsWith("*") || it.trim().startsWith("//") || it.trim().startsWith("/*") }.joinToString("\n")))
-        }
+        fun code(text: String) = text.lines().filterNot { it.trim().startsWith("*") || it.trim().startsWith("//") || it.trim().startsWith("/*") }.joinToString("\n")
+        val arms = Regex("\\.arm\\(|CameraNode\\.arm\\(|armLocally|startForegroundService|CameraArmActivity::class")
+        assertFalse("MeshNode must not arm the camera", arms.containsMatchIn(code(node)))
+        // MeshHost arms in exactly one place, startFor, and calls it only after checkStart (an approved viewer the owner allowed here) said yes.
+        val h = code(host)
+        assertEquals("MeshHost arms only in startFor", listOf("camera.arm()", "CameraArmActivity::class"), arms.findAll(h).map { it.value }.toList().map { if (it == ".arm(") "camera.arm()" else it })
+        assertEquals("startFor is called once", 1, Regex("startFor\\(ok\\.").findAll(h).count())
+        assertTrue("startFor runs after checkStart", h.indexOf("checkStart(") in 0 until h.indexOf("startFor(ok."))
+        val arm = File(root, "src/ultimateplus/java/app/ultimate/mesh/CameraArmActivity.kt").readText()
+        assertTrue("the start screen checks again", Regex("mayStart\\(asker\\)[^\\n]*\\.arm\\(\\)").containsMatchIn(arm))
         val manifest = File(root, "src/ultimateplus/AndroidManifest.xml").readText()
         val svc = Regex("<service[^>]*CameraNodeService[^>]*?(/>|>.*?</service>)", RegexOption.DOT_MATCHES_ALL).find(manifest)!!.value
         assertFalse("no intent filter can start the camera service from outside", svc.contains("intent-filter")); assertTrue(svc.contains("android:exported=\"false\""))
+        val start = Regex("<activity[^>]*CameraArmActivity[^>]*?(/>|>.*?</activity>)", RegexOption.DOT_MATCHES_ALL).find(manifest)!!.value
+        assertFalse(start.contains("intent-filter")); assertTrue(start.contains("android:exported=\"false\""))
         val boot = Regex("<receiver[^>]*>.*?</receiver>", RegexOption.DOT_MATCHES_ALL).findAll(manifest).filter { it.value.contains("BOOT_COMPLETED") }.map { it.value }.toList()
         assertTrue("no boot receiver mentions the camera", boot.none { it.contains("camera", ignoreCase = true) || it.contains("CameraNode") })
     }
