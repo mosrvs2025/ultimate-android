@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.70.0", listOf(
+            "Road watch no longer takes your own car for the car ahead. It ignores everything below your bonnet line (a shaded band on the live picture; move it in Drive settings → Road watch). Anything that sits in the same place at the bottom of the picture while you drive is learned and ignored for the rest of the drive. A box closer than a few metres at road speed is ignored too, and a vehicle has to be seen on a few frames in a row before it counts. At night it needs surer boxes, because headlights and glare fool the detector. This fixes the false \"Too close\" and \"Braking hard ahead?\" warnings on empty roads.",
+            "Fixed Drive mode closing by itself while the dash cam recorded, on phones where road watch reads the camera's preview.",
+            "The live dash cam picture in Drive mode is smoother: it refreshes about ten times a second, and road watch looks on its own, so a slow look no longer holds the picture up.",
+            "If the dash cam stops without you tapping Stop (Android closed the app, or it crashed), Home says so at the top, with Resume Drive + dash cam. While it records, or while your car is connected, Home has a Drive button there too.",
+            "Save last 60 s (was Keep last minute) says what it does, and confirms when it has saved. The Maps button and the Battery card no longer cut their words off.",
+            "Your heading (N, SW…) shows next to your speed and in the video's stamp.",
+            "Smaller dash cam clips: recorded at a dash cam's bitrate (about 40 MB a minute at 720p, 70 at 1080p) instead of the phone camera's 100 to 300. Saved clips have Make smaller, which opens them in Squeeze to share.",
+        ), tries = listOf("drive")),
         Entry("2.69.0", listOf(
             "Connecting your phones is one tap each: on the Octopus Mesh screen, tap Show my code on one phone and Scan a code on the other. No typing, and both trust each other straight away. Once connected, Add another device does the same for the next one.",
             "Your watch: My devices (top of the watch app) lists your phones with their state. Tap one to start its camera, or to watch it if it's already on, and Ring or Light it if it lends those. If Octopus Mesh is off, you can start it from the watch.",
