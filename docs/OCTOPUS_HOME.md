@@ -17,7 +17,17 @@ multi-camera grid and a registry. Neither is built here; the seams are listed at
   are detached before a call's tracks are disposed. JPEG pictures, now 640 px at quality 70, remain for the watch, the Cameras page,
   snapshots and the dimmed last frame.
 - **Camera commands through the gate:** `cam.quality` (Low/Standard/High while running, via `CameraController.setQuality`; sound and name
-  still need the camera stopped) and `cam.stop`. There is deliberately no remote start.
+  still need the camera stopped) and `cam.stop`.
+- **Starting from the owner's own phones (2.68):** `cam.start` goes through `ViewerGate.checkStart`. It needs a signed, fresh request
+  from an approved viewer on an allowed network, AND the owner's "Can start this camera" switch for that viewer on the camera phone.
+  That switch is stored in `octopus_home/starters` and cleared when the viewer is removed. With Ultimate+ in front, `MeshHost` arms
+  directly. Otherwise it opens the non-exported `CameraArmActivity`, which checks `mayStart` again and arms; Android allows this
+  only with "Display over other apps". Without that, the camera phone gets the ask notification instead. The camera notification
+  is always posted before capture, as with a local Arm.
+- **Car network (2.68):** with no shared Wi-Fi, one phone makes a local-only hotspot (`CarNetwork.host`) and shows the standard
+  Wi-Fi QR (`CarNet.qr`). Another phone joins it with `WifiNetworkSpecifier`, so only Ultimate+ uses it. The mesh binds sockets for
+  addresses on that subnet to the joined `Network` (`MeshNode.bindFor`) and seeds the gateway, which is the phone making it.
+  Mobile data keeps carrying everything else.
 - **Flashlight while streaming:** Android refuses `setTorchMode` while our camera is open (CAMERA_IN_USE). `SessionTorch` instead
   re-issues WebRTC's repeating request on its own `Camera2Session`, with `FLASH_MODE_TORCH` added. Those fields are reached by reflection,
   which works because `org.webrtc.**` is kept by keep rules. The torch state is reported in the device profile.
@@ -160,8 +170,8 @@ Residual risk of the signature scheme: a request is single-use, so a sniffed pro
 code and can block the legitimate request in flight could use it once within 30 s. Viewer keys never leave the Keystore. If a phone's Keystore
 refuses EC keys, an in-memory key is used and the phone must be approved again after a restart.
 
-Constraints, each enforced by a test: no root/Shizuku; no accounts or cloud; no remote activation (a test sends every defined mesh command
-to a stopped camera, and a source scan checks `MeshHost` never arms); no hidden mode (arming refused without notifications; notification is
+Constraints, each enforced by a test: no root/Shizuku; no accounts or cloud; no remote activation without the owner's per-viewer opt-in (a test sends every defined mesh command
+to a stopped camera, `cam.start` included, and a source scan checks `MeshHost` arms only in `startFor`, after `checkStart`); no hidden mode (arming refused without notifications; notification is
 always posted before capture opens); audio off by default and the microphone opened only when the owner turned it on; no auto-arm after
 reboot or process death; no public endpoint (Local Only).
 

@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.68.0", listOf(
+            "Your own phones can start each other's cameras without asking each time. On the camera phone, turn on \"Can start this camera\" once for each of your phones (Camera settings, Who can watch). After that, \"Start its camera\" on the other phone turns it on and shows it. The camera's notification always shows, and removing a phone takes this away. If Ultimate+ is closed on the camera phone, Android also needs \"Display over other apps\" there. Without it, that phone gets a notification instead.",
+            "Car network: no shared Wi-Fi in the car? One phone makes a small Wi-Fi network for your phones only (Octopus Mesh → Car network → Make one here) and shows a QR. The other phones scan it with Join. They then find each other and can stream cameras, and mobile data keeps working. Not yet tried in a car.",
+            "Drive mode shows your other phones under the dash cam, for a rear or side camera: each one's live picture, or one big Watch or Start its camera button.",
+            "Road watch now also works on phones whose camera won't record and analyse at the same time: it takes its frames from a preview instead.",
+        ), tries = listOf("drive", "mesh")),
         Entry("2.67.1", listOf(
             "Driving is noticed even when your car connected before Ultimate was running (or before an update restarted it): the home screen and Drive mode now ask Android which Bluetooth devices are connected, so the \"You're driving\" card shows on the home screen, not only the notification at the top.",
             "Music: the music app offered (on the home screen, and now big in Drive mode) is the one you actually use, learned from its player notification and how long it plays, for example Suno. It no longer falls back to a popular app you don't use, such as Spotify.",

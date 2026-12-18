@@ -48,7 +48,10 @@ class CarNetwork private constructor(private val app: Context) {
             wm.startLocalOnlyHotspot(object : WifiManager.LocalOnlyHotspotCallback() {
                 override fun onStarted(r: WifiManager.LocalOnlyHotspotReservation) {
                     reservation = r
-                    val join = if (Build.VERSION.SDK_INT >= 30) r.softApConfiguration.let { c -> CarNet.Join(c.wifiSsid?.toString()?.trim('"') ?: c.ssid.orEmpty(), c.passphrase.orEmpty()) }
+                    val join = if (Build.VERSION.SDK_INT >= 30) r.softApConfiguration.let { c ->
+                        @Suppress("DEPRECATION") val name = if (Build.VERSION.SDK_INT >= 33) c.wifiSsid?.toString() else c.ssid
+                        CarNet.Join(name.orEmpty().trim('"'), c.passphrase.orEmpty())
+                    }
                     else @Suppress("DEPRECATION") r.wifiConfiguration?.let { CarNet.Join(it.SSID.orEmpty().trim('"'), it.preSharedKey.orEmpty().trim('"')) } ?: CarNet.Join("", "")
                     _state.value = if (join.ssid.isBlank() || join.pass.length < 8) State.Failed("Android made the network but didn't say its name and password.").also { r.close(); reservation = null } else State.Hosting(join)
                 }
