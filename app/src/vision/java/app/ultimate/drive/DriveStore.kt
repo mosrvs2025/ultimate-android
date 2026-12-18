@@ -36,6 +36,10 @@ data class DriveSettings(
     val hoodLine: Float = RoadFilter.DEFAULT_HOOD_LINE,
     /** Keep the clip when a braking warning goes off. */
     val keepNearMiss: Boolean = true,
+    /** Say when the light you are waiting at turns green. */
+    val warnGreen: Boolean = true,
+    /** Keep a summary of each drive (distance, time, hard brakes, route) on the phone. */
+    val trips: Boolean = true,
 )
 
 /** A clip kept from the dash cam (a bump, a sudden stop, or you tapped Keep): saved to the gallery, in Movies/Ultimate Dash Cam. */
@@ -58,7 +62,8 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("fhd", s.fullHd).putBoolean("stamp", s.stamp).putString("home", s.home).putString("work", s.work).putString("nav", s.nav.name)
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
-            .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine).apply()
+            .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine)
+            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).apply()
     }
 
     private fun read(): DriveSettings {
@@ -74,7 +79,7 @@ class DriveStore private constructor(context: Context) {
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
             warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
-            keepNearMiss = prefs.getBoolean("keepNear", true),
+            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true),
         )
     }
 
@@ -84,6 +89,16 @@ class DriveStore private constructor(context: Context) {
     private fun readKept(): List<KeptClip> = prefs.getString("kept", "").orEmpty().lines().mapNotNull { l ->
         val f = l.split('\t'); if (f.size < 4) null else KeptClip(f[0], f[1].toLongOrNull() ?: return@mapNotNull null, f[2].toLongOrNull() ?: 0, f[3])
     }
+
+    // Trips: one line each in a private file, newest first, the last 200 kept.
+    private val tripFile = java.io.File(context.applicationContext.filesDir, "trips.txt")
+    private val _trips = MutableStateFlow(runCatching { tripFile.readLines().mapNotNull(Trip::decode) }.getOrDefault(emptyList()))
+    val trips: StateFlow<List<Trip>> = _trips
+
+    @Synchronized fun addTrip(t: Trip) { val l = (listOf(t) + _trips.value).take(200); _trips.value = l; saveTrips(l) }
+    @Synchronized fun removeTrip(startMs: Long) { val l = _trips.value.filter { it.startMs != startMs }; _trips.value = l; saveTrips(l) }
+    @Synchronized fun clearTrips() { _trips.value = emptyList(); saveTrips(emptyList()) }
+    private fun saveTrips(l: List<Trip>) { runCatching { tripFile.writeText(l.joinToString("\n") { it.encode() }) } }
 
     companion object {
         @Volatile private var one: DriveStore? = null
@@ -119,6 +134,10 @@ data class RoadState(
     val brakes: Int = 0,
     val moved: Int = 0,
     val fovDeg: Double? = null,
+    /** The light ahead (null when none is clear) and whether a stop sign is in view. */
+    val light: LightState? = null,
+    val stopSign: Boolean = false,
+    val greens: Int = 0,
 )
 
 object DashCam {

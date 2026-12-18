@@ -22,7 +22,10 @@ enum class RoadKind(val label: String, val widthM: Float, val vehicle: Boolean, 
     Bus("bus", 2.55f, true, "Bus"),
     Motorbike("motorcycle", 0.8f, true, "Motorbike"),
     Bike("bicycle", 0.6f, true, "Bike"),
-    Person("person", 0.5f, false, "Person");
+    Person("person", 0.5f, false, "Person"),
+    /** Signals: not things you follow, read separately (see Trips.kt). */
+    TrafficLight("traffic light", 0.3f, false, "Traffic light"),
+    StopSign("stop sign", 0.75f, false, "Stop sign");
 
     companion object { fun of(label: String?): RoadKind? = entries.firstOrNull { it.label.equals(label, ignoreCase = true) } }
 }
@@ -67,6 +70,7 @@ enum class RoadAlert(val say: String, val text: String) {
     TooClose("Too close", "Too close to the car ahead"),
     Brake("Brake", "Braking hard ahead?"),
     TrafficMoved("Traffic is moving", "The car ahead has moved off"),
+    LightGreen("Light's green", "The light has turned green"),
 }
 
 /** The vehicle ahead of you. [gapS] is how many seconds behind it you are; [ttcS] the seconds left at the closing speed. */
