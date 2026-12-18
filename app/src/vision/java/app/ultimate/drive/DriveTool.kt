@@ -152,7 +152,7 @@ private val Dim = Color(0xFFA9B3C1)
 private val Accent = Color(0xFF39D0C3)
 private val Rec = Color(0xFFFF4757)
 
-private enum class Page { Drive, Settings, Clips }
+private enum class Page { Drive, Settings, Clips, Blueprint }
 
 private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
@@ -176,6 +176,10 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     // GPS while Drive mode is open: the speed, and noticing a drive when the car's Bluetooth is not known.
     var located by remember { mutableStateOf(context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    var fixNs by remember { mutableStateOf<Long?>(null) }
+    var checkNs by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtimeNanos()) }
+    LaunchedEffect(Unit) { while (true) { checkNs = android.os.SystemClock.elapsedRealtimeNanos(); delay(500) } }
+    val fresh = BlueprintClock.fresh(fixNs, checkNs)
     var mps by remember { mutableStateOf<Float?>(null) }
     var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
@@ -186,7 +190,13 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     LaunchedEffect(car) { detector.onCar(CarLink.connected || car != null); driving = detector.state.driving }
     DisposableEffect(located) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val l = LocationListener { loc -> bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
+        val l = LocationListener { loc ->
+            val tick = android.os.SystemClock.elapsedRealtimeNanos()
+            if (!BlueprintClock.fresh(loc.elapsedRealtimeNanos, tick) || loc.elapsedRealtimeNanos <= (fixNs ?: 0L)) return@LocationListener
+            fixNs = loc.elapsedRealtimeNanos
+            checkNs = tick
+            if (!loc.hasSpeed()) mps = null
+            bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
         if (located) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, l, Looper.getMainLooper()) }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
@@ -215,16 +225,19 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     }
     // "Start automatically": as soon as Drive mode can tell you are driving.
     var offered by remember { mutableStateOf(false) }
-    LaunchedEffect(driving, s.dashStart) {
+    LaunchedEffect(driving, s.dashStart, page == Page.Blueprint) {
+        if (page == Page.Blueprint) return@LaunchedEffect
         if (driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
     }
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps, bearing, driving, located, offered,
+            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered,
+                gpsStatus = BlueprintClock.state(fixNs, checkNs), onBlueprint = { page = Page.Blueprint },
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
+            Page.Blueprint -> BlueprintScreen { page = Page.Drive }
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
         }
@@ -247,7 +260,7 @@ private fun mediaKey(context: Context, code: Int) {
 @Composable
 private fun DrivePage(
     store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
-    onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
+    gpsStatus: String, onBlueprint: () -> Unit, onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -279,6 +292,7 @@ private fun DrivePage(
                 }
                 Text(when {
                     !located -> "Allow location to see your speed"
+                    gpsStatus != "GPS live" -> gpsStatus
                     CarLink.connected -> "Driving · ${CarLink.carName ?: "your car"} connected"
                     driving -> "Driving"
                     mps == null -> "Waiting for GPS…"
@@ -289,6 +303,7 @@ private fun DrivePage(
         }
         if (!located) Pill("Allow location", onAllowGps)
         CarGuessCard(store, s)
+        if (dash.startedMs == 0L) BlueprintEntry(onBlueprint)
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (s.watch) RoadPanel(s, dash, road, onSettings)
@@ -337,7 +352,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(if (dash.recording) "Dash cam · ${DriveText.elapsed(now - dash.startedMs)}" else if (on) "Dash cam starting…" else "Dash cam", color = Color.White, fontSize = 20.sp)
                 Text(when {
-                    dash.keptJustNow != null -> "Kept: ${dash.keptJustNow}. It's in your gallery."
+                    dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
                     dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
                     else -> "Records in a loop and keeps the clip after a bump or a sudden stop"
@@ -440,6 +455,12 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         Section("Dash cam")
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
+        val bpContext = LocalContext.current
+        var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
+        Toggle("Keep a Blueprint", "Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.", blueprint) { v ->
+            BlueprintFeed.enable(bpContext, v)
+            blueprint = v
+        }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
@@ -594,3 +615,4 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
     }
 }
+

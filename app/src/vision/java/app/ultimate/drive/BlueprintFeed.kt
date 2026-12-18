@@ -1,0 +1,196 @@
+package app.ultimate.drive
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.BluetoothLeScanner
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanResult
+import android.content.Context
+import android.hardware.*
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.os.*
+import androidx.compose.runtime.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.io.OutputStream
+import java.security.MessageDigest
+import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+
+internal data class Take(val header: JSONObject, val rows: List<String>)
+
+/** One main-looper owner. No device addresses, advertisement contents or names. */
+@SuppressLint("MissingPermission")
+internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
+    private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val history = History<String>(24000, 75_000_000_000L)
+    private val types = listOf(1,2,4,5,6,8,9,10,11,12,13,15,36)
+    private val registered = mutableListOf<String>()
+    private val last = mutableMapOf<String,Long>()
+    private val trace = java.util.ArrayDeque<Float>()
+    private var open = false
+    private var scan: BluetoothLeScanner? = null
+    private var lastRadio = 0L
+    private var skipped = 0
+    var radio by mutableStateOf("Off")
+        private set
+    var gps by mutableStateOf("Off")
+        private set
+    var fixTime: Long? = null
+    var samples = 0L
+    var strength: Int? = null
+    var lux: Float? = null
+    var pressure: Float? = null
+    val channels get() = last.size
+    fun graph() = trace.toList()
+    fun start() {
+        open = true
+        types.forEach { type ->
+            sm.getDefaultSensor(type)?.let { sensor ->
+                if (runCatching { sm.registerListener(this,sensor,40_000) }.getOrDefault(false))
+                    registered.add(sensor.stringType)
+            }
+        }
+    }
+    private fun add(type: String, ns: Long, data: JSONObject) {
+        if (!open) return
+        val now = SystemClock.elapsedRealtimeNanos()
+        last[type] = ns
+        samples++
+        history.add(now, data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString())
+    }
+    override fun onSensorChanged(e: SensorEvent) {
+        if (!open || e.values.any { !it.isFinite() }) return
+        when(e.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> {
+                if (trace.size >= 128) trace.removeFirst()
+                trace.addLast(kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat())
+            }
+            Sensor.TYPE_LIGHT -> lux = e.values[0]
+            Sensor.TYPE_PRESSURE -> pressure = e.values[0]
+        }
+        add(e.sensor.stringType,e.timestamp,JSONObject().put("accuracy",e.accuracy).put("values",JSONArray(e.values)))
+    }
+    override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
+    fun fix(l: Location) {
+        if (!open || !BlueprintClock.fresh(l.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos())) return
+        fixTime = l.elapsedRealtimeNanos
+        gps = "Live"
+        val row = JSONObject().put("latitude",l.latitude).put("longitude",l.longitude).put("provider",l.provider)
+        if (l.hasAccuracy()) row.put("accuracyM",l.accuracy)
+        if (l.hasSpeed()) row.put("speedMps",l.speed.toDouble())
+        if (l.hasBearing()) row.put("bearingDeg",l.bearing.toDouble())
+        if (l.hasAltitude()) row.put("altitudeM",l.altitude)
+        add("location",l.elapsedRealtimeNanos,row)
+    }
+    private val listener = LocationListener { fix(it) }
+    fun locate() {
+        gps = runCatching {
+            check(lm.isProviderEnabled(LocationManager.GPS_PROVIDER))
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER,1000L,0f,listener,Looper.getMainLooper())
+            "Searching"
+        }.getOrDefault("Unavailable")
+    }
+    private val callback = object : ScanCallback() {
+        override fun onScanFailed(code: Int) { if (open) radio = "Failed ($code)" }
+        override fun onScanResult(type: Int, result: ScanResult) {
+            if (!open) return
+            val now = SystemClock.elapsedRealtimeNanos()
+            if (now-lastRadio < 100_000_000L) { skipped++; return }
+            strength = result.rssi
+            lastRadio = now
+            add("ble",result.timestampNanos,JSONObject().put("rssiDbm",result.rssi))
+        }
+    }
+    fun bluetooth() {
+        radio = runCatching {
+            val manager = ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager
+            val scanner = checkNotNull(manager.adapter?.bluetoothLeScanner)
+            scanner.startScan(callback)
+            scan = scanner
+            "Scanning"
+        }.getOrDefault("Unavailable")
+    }
+    fun mark(label: String, ns: Long = SystemClock.elapsedRealtimeNanos()) =
+        add("marker",ns,JSONObject().put("label",label))
+    fun snapshot(mark: Long, beforeSec: Int, mode: String, reason: String, clip: String? = null): Take {
+        val end = SystemClock.elapsedRealtimeNanos()
+        val rows = history.read(end,mark-beforeSec*1_000_000_000L)
+        val battery = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
+        val h = JSONObject().put("schema","ultimate.blueprint/1").put("mode",mode).put("reason",reason)
+            .put("clipHint",clip).put("savedUtcMs",System.currentTimeMillis()).put("endNs",end)
+            .put("triggerNs",mark).put("requestedLeadSec",beforeSec).put("rows",rows.size)
+            .put("registered",JSONArray(registered)).put("gps",gps).put("ble",radio)
+            .put("overflowSinceOpen",history.overflow).put("bleThrottledSinceOpen",skipped)
+            .put("batteryPercent",battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY))
+            .put("thermalStatus",(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus)
+            .put("clock","Elapsed realtime ns. Trigger is app request time. Media callback markers are not exposure timestamps.")
+        return Take(h,rows)
+    }
+    fun close() {
+        open = false
+        sm.unregisterListener(this)
+        runCatching { lm.removeUpdates(listener) }
+        runCatching { scan?.stopScan(callback) }
+        scan = null
+    }
+    companion object {
+        fun enabled(c: Context) = c.getSharedPreferences("blueprint",0).getBoolean("drive",false)
+        fun enable(c: Context,b: Boolean) = c.getSharedPreferences("blueprint",0).edit().putBoolean("drive",b).apply()
+    }
+}
+
+internal object BlueprintFiles {
+    fun root(ctx: Context) = File(ctx.noBackupFilesDir,"blueprints").apply { mkdirs() }
+    fun all(ctx: Context) = root(ctx).listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") && File(it,"manifest.json").isFile }.sortedByDescending { it.name }
+    fun save(ctx: Context, take: Take, media: File?): File {
+        val base = root(ctx)
+        val id = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
+        val tmp = File(base,".$id")
+        check(tmp.mkdir())
+        try {
+            check(base.usableSpace > 64L*1024*1024)
+            val data = File(tmp,"timeline.jsonl")
+            data.bufferedWriter().use { w -> take.rows.forEach { w.appendLine(it) } }
+            if (media != null) {
+                check(media.length() > 0)
+                val name = "capture."+media.extension
+                check(media.renameTo(File(tmp,name)))
+                take.header.put("media",name)
+            }
+            val hashes = JSONObject()
+            tmp.listFiles().orEmpty().forEach { f ->
+                val md = MessageDigest.getInstance("SHA-256")
+                f.inputStream().buffered().use { stream ->
+                    val buf = ByteArray(65536)
+                    while (true) {
+                        val n = stream.read(buf)
+                        if (n < 0) break
+                        md.update(buf,0,n)
+                    }
+                }
+                hashes.put(f.name,md.digest().joinToString("") { "%02x".format(it) })
+            }
+            File(tmp,"manifest.json").writeText(take.header.put("sha256",hashes).toString(2))
+            val dest = File(base,id)
+            check(tmp.renameTo(dest))
+            return dest
+        } finally { if (tmp.exists()) tmp.deleteRecursively() }
+    }
+    fun export(folder: File, out: OutputStream) {
+        ZipOutputStream(out.buffered()).use { zip ->
+            val files = checkNotNull(folder.listFiles())
+            check(files.any { it.name == "manifest.json" })
+            files.forEach { f ->
+                zip.putNextEntry(ZipEntry(f.name))
+                f.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+}
