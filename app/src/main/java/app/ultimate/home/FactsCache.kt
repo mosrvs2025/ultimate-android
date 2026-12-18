@@ -42,7 +42,15 @@ object FactsCache {
     }.getOrNull()
 
     fun save(c: Context, f: Facts) { runCatching { c.getSharedPreferences("home", Context.MODE_PRIVATE).edit().putString(KEY, encode(f)).apply() } }
-    /** The last saved facts. An "update is in your Downloads" note that is no newer than this build is dropped, so a stale one never flashes. */
+    /** The last saved facts. An "update is ready" note that is not newer than this build (already installed) is dropped, so a stale one never flashes. */
     fun load(c: Context): Facts? = runCatching { c.getSharedPreferences("home", Context.MODE_PRIVATE).getString(KEY, null)?.let { decode(it) } }.getOrNull()
-        ?.let { f -> if (f.updateVersion == app.ultimate.BuildConfig.VERSION_NAME) f.copy(updateVersion = null) else f }
+        ?.let { f -> if (f.updateVersion != null && !newerThan(f.updateVersion, app.ultimate.BuildConfig.VERSION_NAME)) f.copy(updateVersion = null) else f }
+
+    /** Whether version [a] ("2.69.0") is newer than [b]. Anything unreadable counts as not newer, so a stale note is dropped. */
+    fun newerThan(a: String, b: String): Boolean {
+        fun parts(v: String): List<Int>? = v.substringBefore('-').split('.').map { it.toIntOrNull() ?: return null }
+        val x = parts(a) ?: return false; val y = parts(b) ?: return false
+        for (i in 0 until maxOf(x.size, y.size)) { val d = x.getOrElse(i) { 0 } - y.getOrElse(i) { 0 }; if (d != 0) return d > 0 }
+        return false
+    }
 }
