@@ -73,6 +73,10 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.71.1", listOf(
+            "The audio editor opens files much faster. Sound is now read as fast as the phone can decode it (before, it waited a little after every few milliseconds of sound), and long M4A, AAC and FLAC files are read in up to four parts at once. Video to audio gets the same speed-up.",
+            "A new loading screen in the audio editor: the wave fills in as the file is read, with the percentage and how many times faster than real time it is going, in large text that is easy to read. The loading and error screens no longer show black text on a dark background.",
+        ), tries = listOf("audioedit", "audio")),
         Entry("2.71.0", listOf(
             "New: Audio editor. Open any audio file, or the sound of a video, and trim it, cut parts out, fade in and out, make it louder or quieter, silence a part, repeat a part, even out the level and take out long pauses. Drag across the wave to pick a part (big handles to adjust it), pinch to zoom, and press play to hear every change straight away. Undo and redo everything, and save as MP3, M4A, WAV or Opus. Saving makes a new file in Music/Ultimate; the file you opened is never changed.",
             "Files made in Video to audio have an Edit (scissors) button that opens them in the audio editor.",

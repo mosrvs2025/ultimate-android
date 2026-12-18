@@ -113,6 +113,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -152,7 +153,7 @@ fun EditorScreen(c: EditorController, recent: List<AudioEntry>, onExit: () -> Un
 
     when (val p = state.phase) {
         EditorState.Phase.Empty -> EmptyScreen(recent, openAudio, openVideo, onOpen = { c.openEntry(it.id) }, onExit = onExit)
-        is EditorState.Phase.Loading -> LoadingScreen(state.name, p.fraction, onCancel = c::close)
+        is EditorState.Phase.Loading -> LoadingScreen(state.name, p, onCancel = c::close)
         is EditorState.Phase.Failed -> FailedScreen(p.message, openAudio, onBack = c::close)
         EditorState.Phase.Ready -> EditingScreen(c, state, openAudio)
     }
@@ -235,19 +236,82 @@ private fun MiniWave(peaks: List<Float>, modifier: Modifier) {
 }
 
 @Composable
-private fun LoadingScreen(name: String, fraction: Float, onCancel: () -> Unit) {
+private fun LoadingScreen(name: String, p: EditorState.Phase.Loading, onCancel: () -> Unit) {
     BackHandler(onBack = onCancel)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(32.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                CircularProgressIndicator(progress = { fraction.coerceIn(0f, 1f) }, modifier = Modifier.size(96.dp), strokeWidth = 6.dp)
-                Text("${(fraction * 100).toInt()}%", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+    val cs = MaterialTheme.colorScheme
+    val primary = cs.primary; val tertiary = cs.tertiary; val track = cs.onSurface.copy(alpha = 0.10f)
+    // The fill eases toward the real progress so it glides instead of jumping between updates.
+    val shown by androidx.compose.animation.core.animateFloatAsState(p.fraction.coerceIn(0f, 1f), tween(260, easing = LinearEasing), label = "fill")
+    val t = rememberInfiniteTransition(label = "load")
+    val shimmer by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "shimmer")
+    val breathe by t.animateFloat(0f, 1f, infiniteRepeatable(tween(1100, easing = LinearEasing), RepeatMode.Reverse), label = "breathe")
+    // Each column grows in as it arrives, so the wave rises rather than popping in.
+    val heights = remember { mutableStateOf(FloatArray(0)) }
+    val latest by rememberUpdatedState(p)
+    LaunchedEffect(Unit) {
+        while (true) {
+            withFrameNanos { }
+            val target = latest.wave
+            val cur = heights.value.let { if (it.size == target.size) it.copyOf() else FloatArray(target.size) }
+            var moved = false
+            for (i in cur.indices) { val d = target[i] - cur[i]; if (abs(d) > 0.002f) { cur[i] += d * 0.18f; moved = true } }
+            if (moved || cur.size != heights.value.size) heights.value = cur
+        }
+    }
+    Surface(Modifier.fillMaxSize(), color = cs.background, contentColor = cs.onBackground) {
+        Column(Modifier.fillMaxSize().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Text("${(shown * 100).toInt()}%", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = cs.onBackground)
+            Spacer(Modifier.height(4.dp))
+            Text("Getting the sound ready", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold, color = cs.onBackground)
+            if (name.isNotBlank()) Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(28.dp))
+            // Drawn in its own layer so the sweep of light only lands on the bars, not the background.
+            Canvas(Modifier.fillMaxWidth().height(150.dp).graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }) {
+                val h = heights.value
+                val n = if (h.isNotEmpty()) h.size else EditLoad.COLUMNS
+                val step = size.width / n; val mid = size.height / 2; val bar = step * 0.6f
+                val lit = Brush.verticalGradient(listOf(tertiary, primary, tertiary), 0f, size.height)
+                // Not yet read: a faint resting line that breathes, so it is clear it is still working.
+                for (i in 0 until n) {
+                    val x = step * (i + 0.5f)
+                    val v = if (i < h.size) h[i] else 0f
+                    if (v < 0.015f) {
+                        val r = 0.03f + 0.03f * breathe * (0.5f + 0.5f * kotlin.math.sin(i * 0.7f + shimmer * 6.28f))
+                        drawLine(track, Offset(x, mid - r * mid), Offset(x, mid + r * mid), bar, StrokeCap.Round)
+                    } else {
+                        val hv = (0.06f + 0.94f * v).coerceAtMost(1f)
+                        drawLine(lit, Offset(x, mid - hv * mid), Offset(x, mid + hv * mid), bar, StrokeCap.Round)
+                    }
+                }
+                // A soft band of light sweeps across the part that is in, like the sound being polished.
+                val sx = (shimmer * 1.6f - 0.3f) * size.width
+                drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.22f), Color.Transparent), sx - size.width * 0.12f, sx + size.width * 0.12f), blendMode = androidx.compose.ui.graphics.BlendMode.SrcAtop)
+                // Where each part is being read right now: a glowing head that pulses.
+                val heads = if (h.isEmpty()) emptyList() else (0 until p.parts).mapNotNull { k ->
+                    val from = k * n / p.parts; val to = (k + 1) * n / p.parts
+                    var last = from - 1
+                    for (i in from until to) if (h[i] >= 0.015f) last = i
+                    if (last in from until to - 1) last + 1 else null
+                }
+                for (i in heads) {
+                    val x = step * (i + 0.5f)
+                    drawCircle(primary.copy(alpha = 0.25f + 0.25f * breathe), radius = bar * (1.6f + breathe), center = Offset(x, mid))
+                    drawCircle(primary, radius = bar * 0.7f, center = Offset(x, mid))
+                }
             }
-            Spacer(Modifier.height(20.dp))
-            Text("Getting the sound ready", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-            if (name.isNotBlank()) Text(name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(16.dp))
-            TextButton(onCancel) { Text("Cancel") }
+            Spacer(Modifier.height(18.dp))
+            // A slim bar under the wave for the exact progress.
+            Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(track)) {
+                Box(Modifier.fillMaxWidth(shown).height(6.dp).clip(CircleShape).background(Brush.horizontalGradient(listOf(primary, tertiary))))
+            }
+            Spacer(Modifier.height(10.dp))
+            val detail = buildList {
+                p.speed?.let { add("${if (it >= 10) it.toInt() else (it * 10).toInt() / 10f}× faster than playing it") }
+                if (p.parts > 1) add("${p.parts} parts at once")
+            }.joinToString(" · ")
+            Text(detail.ifEmpty { "Reading the file" }, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant)
+            Spacer(Modifier.height(22.dp))
+            OutlinedButton(onCancel, shape = RoundedCornerShape(18.dp)) { Text("Cancel") }
         }
     }
 }
@@ -255,8 +319,8 @@ private fun LoadingScreen(name: String, fraction: Float, onCancel: () -> Unit) {
 @Composable
 private fun FailedScreen(message: String, onOpen: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(32.dp), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background, contentColor = MaterialTheme.colorScheme.onBackground) {
+        Column(Modifier.fillMaxSize().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
             Text("Couldn't open that", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(8.dp))
             Text(message, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)

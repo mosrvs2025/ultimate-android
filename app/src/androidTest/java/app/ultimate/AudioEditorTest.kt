@@ -8,6 +8,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import app.ultimate.audio.edit.Edit
 import app.ultimate.audio.edit.EditOps
+import app.ultimate.audio.edit.EditLoad
 import app.ultimate.audio.edit.EditRender
 import app.ultimate.audio.edit.PcmCache
 import app.ultimate.audio.edit.Span
@@ -109,6 +110,47 @@ class AudioEditorTest {
             assertEquals("the opened file is never changed", before, sha(wav))
         } finally {
             cache.close()
+            dir.deleteRecursively()
+        }
+    }
+
+    /**
+     * 2.71.1: a long AAC file read in four parts at once comes out the same as reading it in one go: same length (within a few
+     * frames) and the same sound at the joins, so nothing is doubled or dropped where the parts meet.
+     */
+    @Test fun readingInPartsMatchesReadingInOneGo() = runBlocking {
+        val dir = File(context.cacheDir, "editor-parts").apply { mkdirs() }
+        val converter = AudioConverter(context)
+        val secs = 100
+        // A sweep, so any slip at a join shows up as a difference (a steady tone could line up by chance).
+        val m4a = converter.savePcm("editor-parts", OutFormat.M4a, 128, -1, rate, 1, secs.toLong() * rate, {}) { emit ->
+            val buf = ShortArray(4096); var i = 0L
+            while (i < secs.toLong() * rate) {
+                val n = minOf(4096L, secs.toLong() * rate - i).toInt()
+                for (k in 0 until n) { val t = (i + k).toDouble() / rate; buf[k] = (sin(2 * PI * (200 + 8 * t) * t) * 9000).toInt().toShort() }
+                emit(buf, n); i += n
+            }
+        }
+        try {
+            val src = AudioSource(secs * 1000L, AudioSource.AAC, rate, 1, 128_000)
+            assertEquals(4, EditLoad.parts(src.durationMs, 8, src.mime))
+            val whole = EditLoad.read(converter, m4a.uri, src, dir, 1, 1) { _, _ -> }
+            val parted = EditLoad.read(converter, m4a.uri, src, dir, 1, 4) { _, _ -> }
+            try {
+                Log.i("AudioEditor", "whole ${whole.frames} frames, parted ${parted.frames} frames")
+                assertEquals(whole.frames.toDouble(), parted.frames.toDouble(), 16.0)
+                for (join in listOf(25, 50, 75)) {
+                    val at = join.toLong() * rate - 2048
+                    val a = ShortArray(4096); val b = ShortArray(4096)
+                    whole.read(at, 4096, a); parted.read(at, 4096, b)
+                    var diff = 0.0; var sig = 0.0
+                    for (k in 0 until 4096) { val d = (a[k] - b[k]).toDouble(); diff += d * d; sig += a[k].toDouble() * a[k] }
+                    Log.i("AudioEditor", "join $join s: diff/signal ${diff / sig}")
+                    assertTrue("join at $join s lines up", diff < sig * 0.01)
+                }
+            } finally { whole.close(); parted.close() }
+        } finally {
+            context.contentResolver.delete(m4a.uri, null, null)
             dir.deleteRecursively()
         }
     }
