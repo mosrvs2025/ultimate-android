@@ -21,6 +21,19 @@ class TrackerScannerTest {
         assertTrue(TrackerScanner.findIn(dex("com/applovinfake/Thing", "org/example/applovin/Thing")).isEmpty())
     }
 
+    @Test fun textThatMentionsAnSdkIsNotTheSdk() {
+        // Ultimate's own scanner holds the prefixes it searches for as text: that is not a class, so it doesn't count as ads.
+        val selfLike = "Lcom/applovin/mediation/adapters/\u0000Lcom/ironsource/adapters/\u0000Lcom/applovin/\u0000".toByteArray(Charsets.US_ASCII)
+        assertTrue(TrackerScanner.findIn(selfLike).isEmpty())
+    }
+
+    @Test fun theAdvertisingIdAloneIsNotAdMob() {
+        // Google Play services' advertising-ID class sits under gms/ads/ in apps that show no ads (Authenticator, Excel).
+        assertTrue(TrackerScanner.findIn(dex("com/google/android/gms/ads/identifier/AdvertisingIdClient")).isEmpty())
+        assertEquals(setOf("Google AdMob"), TrackerScanner.findIn(dex("com/google/android/gms/ads/AdView")).map { it.name }.toSet())
+        assertEquals(setOf("Google AdMob"), TrackerScanner.findIn(dex("com/google/android/gms/ads/internal/client/zzbu")).map { it.name }.toSet())
+    }
+
     @Test fun searchFindsNeedleAtEdges() {
         val needle = "abc".toByteArray()
         assertEquals(0, TrackerScanner.indexOf("abcxyz".toByteArray(), needle))

@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.70.1
+- Phone checkup is more accurate. Ultimate+ no longer lists itself as containing ads: the checkup's own list of what to look for was being read as ad code. Google AdMob is only reported when the ad code is really there, not just Google's advertising ID, which made AdMob look like it was in about 90 apps, Authenticator and Excel among them.
+- Apps installed by Samsung's own Good Lock, Galaxy Wearable, Smart Switch or updater, and web apps added from Chrome, no longer count as "from outside an app store".
+- A battery that doesn't report its charge cycles shows as unknown rather than 0 cycles. Two apps with the same name (two Calendars) show their package so you can tell them apart, and one app "tracks" (not "track") your location.
+
 ## 2.70.0
 - Road watch no longer takes your own car for the car ahead. It ignores everything below your bonnet line (a shaded band on the live picture; move it in Drive settings → Road watch). Anything that sits in the same place at the bottom of the picture while you drive is learned and ignored for the rest of the drive. A box closer than a few metres at road speed is ignored too, and a vehicle has to be seen on a few frames in a row before it counts. At night it needs surer boxes, because headlights and glare fool the detector. This fixes the false "Too close" and "Braking hard ahead?" warnings on empty roads.
 - Fixed Drive mode closing by itself while the dash cam recorded, on phones where road watch reads the camera's preview.

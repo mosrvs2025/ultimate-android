@@ -87,6 +87,22 @@ class CheckupTest {
         assertTrue(f.none { it.apps.isNotEmpty() })
     }
 
+    @Test fun samsungsOwnInstallersAndWebAppsAreKnownSources() {
+        val apps = listOf(
+            app("com.samsung.android.app.clockface", installer = "com.samsung.android.goodlock"),
+            app("com.samsung.wearable.watch7plugin", installer = "com.samsung.android.app.watchmanager"),
+            app("org.chromium.webapk.a1", installer = "com.android.chrome"),
+            app("com.mo.clearcut", installer = "com.google.android.packageinstaller"),
+            app("com.chrome.notwebapk", installer = "com.android.chrome"),
+        )
+        assertEquals(listOf("com.chrome.notwebapk", "com.mo.clearcut"), find(apps = apps).associateBy { it.id }.getValue("sideload").apps)
+    }
+
+    @Test fun oneAppGetsASingularVerb() {
+        val f = find(apps = listOf(app("com.find", granted = setOf(Access.BackgroundLocation)))).associateBy { it.id }
+        assertEquals("1 app tracks your location all the time", f.getValue("bgloc").title)
+    }
+
     @Test fun appHygieneRules() {
         val apps = listOf(
             app("com.side", installer = null),
