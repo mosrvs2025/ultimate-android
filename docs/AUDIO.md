@@ -123,3 +123,27 @@ on real recordings: how the talking/music call does on them, and how shortened p
 
 A lower sample rate for voice (needs a proper anti-alias filter first: the resampler is plain linear interpolation). A newer Opus
 (1.5, whose machine-learning features help speech at 6 to 12 kbps) built into the app instead of the phone's encoder.
+
+## Audio editor (2.71)
+
+A separate tool, **Audio editor** (`audioedit`, in every edition that has Video to audio), for changing a sound rather than
+converting it.
+
+**How it works.** Opening a file decodes it once into a private working copy in the app's cache: 16-bit samples, at most two
+channels (one past an hour, so the copy stays a sensible size), plus the loudest sample in every 10 ms for drawing. The opened file
+is only ever read. An edit is a list of clips, each a stretch of the original with a volume that runs in a straight line from its
+start to its end (`audio/edit/EditModel.kt`). Every action makes a new list, so undo and redo are just moving through the history.
+Playback works the sound out from the list a few milliseconds at a time through an `AudioTrack`, so every change is heard at once.
+Cut edges get a 3 ms fade so a cut never clicks. Saving renders the list through the same encoders as Video to audio (LAME MP3,
+AAC, Opus, WAV) into a new file in Music/Ultimate, and adds it to the Library (it shows under Audio editor).
+
+**Actions.** Keep (trim to the pick), Delete, Fade in / Fade out (the pick, or the first / last 3 s with no pick; a gentle curve,
+not a straight line), Louder / Quieter (3 dB), Silence (keeps the length), Repeat, Even out (the loudest moment just under the top),
+Cut pauses (silences over 0.7 s shortened to 0.3 s, measured from the edited sound). Start over is itself an undo step.
+
+**Touch.** Tap places the playhead; drag picks a part; the two handles move its ends; two fingers zoom and pan; the strip under
+the wave shows the whole file and the part in view. Play plays the pick when there is one; Loop repeats the pick (or everything).
+
+**Tests.** `EditModelTest` (every operation on the edited timeline, fades, pauses, history, rendering, the wave) and, on the CI
+emulator, `AudioEditorTest`: decode a synthetic file, take out its pause, trim, fade, save as MP3 and WAV with the right lengths,
+and check the original is byte for byte unchanged.
