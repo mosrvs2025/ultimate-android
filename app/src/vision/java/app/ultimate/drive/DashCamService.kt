@@ -151,7 +151,7 @@ class DashCamService : LifecycleService() {
         DashCam.state.value = DashState(recording = false, startedMs = System.currentTimeMillis(), sound = sound)
         DashCam.road.value = RoadState(on = settings.watch)
         if (settings.watch) {
-            roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved)
+            roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved, hoodLine = settings.hoodLine)
             tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
             if (settings.speak) tts = TextToSpeech(this) { ok -> ttsReady = ok == TextToSpeech.SUCCESS }.apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -280,7 +280,11 @@ class DashCamService : LifecycleService() {
         run {
             val upright = RoadDetector.upright(frame, rotationDegrees)
             // The live view in Drive mode: a small copy, never saved.
-            DashCam.frame.value = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
+            // Always its own bitmap: createScaledBitmap hands back the same one when the size already matches (a 360-wide upright
+            // preview frame), and that one is recycled below while the screen still draws it, which crashed Drive mode.
+            val small = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
+            DashCam.frame.value = if (small === upright || small === frame) small.copy(Bitmap.Config.ARGB_8888, false) else small
+            val dark = DashCam.frame.value?.let { b -> RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(b.getPixel((k % 32) * (b.width - 1) / 31, (k / 32) * (b.height - 1) / 17)) }) } ?: false
             if (!settings.watch) { if (upright !== frame) upright.recycle(); frame.recycle(); return }
             if (!triedDetector) {
                 triedDetector = true
@@ -294,7 +298,7 @@ class DashCamService : LifecycleService() {
             val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
             val l = lastLoc
             val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
-            val v = roadWatch.feed(now, speed, seen, upright.width, f)
+            val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
             if (upright !== frame) upright.recycle()
             frame.recycle()
             val r = DashCam.road.value

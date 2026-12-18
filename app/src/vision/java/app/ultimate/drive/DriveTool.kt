@@ -341,7 +341,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
-        if (on) LiveView(road, s.mph)
+        if (on) LiveView(road, s.mph, s.hoodLine)
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("Keep last minute", Accent, Modifier.weight(1.4f)) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
@@ -454,6 +454,10 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Toggle("Say warnings out loud", "After the tone, like a navigation prompt", s.speak) { v -> store.update { it.copy(speak = v) } }
             Toggle("Keep the clip after a braking warning", "Saved to your gallery, like after a bump", s.keepNearMiss) { v -> store.update { it.copy(keepNearMiss = v) } }
             Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }
+            Text("Your bonnet line: ${(100 - s.hoodLine * 100).toInt()}% from the bottom", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+            Note("Road watch ignores everything below this line, so your own bonnet, dashboard and phone mount are never taken for a car. It shows as a shaded band on the live picture: move it up until your bonnet is inside the band. Things that stay in the same place at the bottom while you drive are also learned and ignored.")
+            androidx.compose.material3.Slider(s.hoodLine, { v -> store.update { it.copy(hoodLine = v) } }, valueRange = 0.45f..0.95f,
+                modifier = Modifier.semantics { contentDescription = "Bonnet line" })
             Note("Changes apply the next time the dash cam starts.")
         }
 

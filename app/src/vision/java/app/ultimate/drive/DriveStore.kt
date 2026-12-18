@@ -32,6 +32,8 @@ data class DriveSettings(
     val speak: Boolean = true,
     /** Draw what road watch sees (boxes, the distance to the car ahead) into the video. */
     val boxes: Boolean = false,
+    /** Road watch ignores everything below this line (your bonnet and dashboard), as a fraction down the picture. */
+    val hoodLine: Float = RoadFilter.DEFAULT_HOOD_LINE,
     /** Keep the clip when a braking warning goes off. */
     val keepNearMiss: Boolean = true,
 )
@@ -56,7 +58,7 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("fhd", s.fullHd).putBoolean("stamp", s.stamp).putString("home", s.home).putString("work", s.work).putString("nav", s.nav.name)
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
-            .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).apply()
+            .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine).apply()
     }
 
     private fun read(): DriveSettings {
@@ -71,7 +73,7 @@ class DriveStore private constructor(context: Context) {
             nav = runCatching { NavApp.valueOf(prefs.getString("nav", "")!!) }.getOrDefault(NavApp.Maps), mph = prefs.getBoolean("mph", d.mph),
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
-            warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false),
+            warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
             keepNearMiss = prefs.getBoolean("keepNear", true),
         )
     }
