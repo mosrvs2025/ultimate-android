@@ -22,15 +22,21 @@ class CarNetworkCardTest {
     @Test fun offOffersToMakeOrJoin_andHostingShowsTheNetworkAndStop() {
         var state by androidx.compose.runtime.mutableStateOf<CarNetwork.State>(CarNetwork.State.Off)
         var made = 0; var stopped = 0
+        fun show(next: CarNetwork.State) {
+            compose.runOnUiThread { state = next; androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications() }
+            compose.mainClock.advanceTimeBy(500)
+        }
+        compose.mainClock.autoAdvance = false   // the theme animates forever
         compose.setContent { UltimateTheme { CarNetworkCard(state, onHost = { made++ }, onJoin = {}, onStop = { stopped++ }) } }
+        compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("Make one here").performClick()
         assertEquals(1, made)
         compose.onNodeWithText("Join").assertExists()
-        state = CarNetwork.State.Hosting(CarNet.Join("AndroidShare_4821", "k7m2p9q4r8s3t6v5"))
+        show(CarNetwork.State.Hosting(CarNet.Join("AndroidShare_4821", "k7m2p9q4r8s3t6v5")))
         compose.onNodeWithText("AndroidShare_4821 · k7m2p9q4r8s3t6v5").assertExists()
         compose.onNodeWithText("Stop the car network").performClick()
         assertEquals(1, stopped)
-        state = CarNetwork.State.Failed("Turn off this phone's own Wi-Fi hotspot first, then try again.")
+        show(CarNetwork.State.Failed("Turn off this phone's own Wi-Fi hotspot first, then try again."))
         compose.onNodeWithText("Turn off this phone's own Wi-Fi hotspot first, then try again.").assertExists()
         compose.onNodeWithText("Make one here").assertExists()
     }

@@ -42,6 +42,10 @@ class CarNetwork private constructor(private val app: Context) {
     /** Makes a car network here. Needs "Nearby devices" (Android 13+) or location (older), which the screen asks for first. */
     fun host() {
         stop()
+        if (app.checkSelfPermission(carNetPermission()) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            _state.value = State.Failed(if (Build.VERSION.SDK_INT >= 33) "Allow Nearby devices for Ultimate+ first." else "Allow location for Ultimate+ first (Android needs it to make a network).")
+            return
+        }
         _state.value = State.Starting
         val wm = app.getSystemService(WifiManager::class.java)
         runCatching {
