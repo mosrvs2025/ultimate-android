@@ -137,6 +137,15 @@ Playback works the sound out from the list a few milliseconds at a time through 
 Cut edges get a 3 ms fade so a cut never clicks. Saving renders the list through the same encoders as Video to audio (LAME MP3,
 AAC, Opus, WAV) into a new file in Music/Ultimate, and adds it to the Library (it shows under Audio editor).
 
+**Loading fast (2.71.1).** The decoder is kept fed: every free input buffer is filled at once and the loop waits for output only
+when it had nothing new to give (before, one compressed frame went in per round with a 5 ms wait each way, which held long files to
+a few times real time; Video to audio shares this decoder). Files of 90 s or more in a format whose seeking is exact (AAC in M4A/MP4,
+FLAC, WAV) are read in 2 to 4 parts at once (half the cores), each on its own decoder starting half a second early and dropping
+what comes before its start by timestamp; the parts are joined with `PcmCache.merge`, which also works out the peaks across the
+joins (`EditLoad`). MP3 is always read in one go: without a frame index its seeking is an estimate, so parts could overlap or leave
+gaps. If reading in parts fails, the file is read again in one go. While it reads, the loading screen draws the wave filling in from
+each part's peaks so far, with the percentage and the speed.
+
 **Actions.** Keep (trim to the pick), Delete, Fade in / Fade out (the pick, or the first / last 3 s with no pick; a gentle curve,
 not a straight line), Louder / Quieter (3 dB), Silence (keeps the length), Repeat, Even out (the loudest moment just under the top),
 Cut pauses (silences over 0.7 s shortened to 0.3 s, measured from the edited sound). Start over is itself an undo step.
@@ -146,4 +155,5 @@ the wave shows the whole file and the part in view. Play plays the pick when the
 
 **Tests.** `EditModelTest` (every operation on the edited timeline, fades, pauses, history, rendering, the wave) and, on the CI
 emulator, `AudioEditorTest`: decode a synthetic file, take out its pause, trim, fade, save as MP3 and WAV with the right lengths,
-and check the original is byte for byte unchanged.
+and check the original is byte for byte unchanged; and a 100 s AAC file read in four parts matches reading it in one go (same
+length within 16 frames, the same sound at every join). `EditLoadTest` covers the part count, the loading wave and `merge`.

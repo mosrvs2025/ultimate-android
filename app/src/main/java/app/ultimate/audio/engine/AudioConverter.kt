@@ -114,8 +114,10 @@ class AudioConverter(private val context: Context) {
      * Decodes all of [uri]'s audio for the editor. [sink] is handed interleaved 16-bit samples (a count of shorts, not frames) with
      * their sample rate and channel count, as the phone's decoder gives them.
      */
-    suspend fun decodeAll(uri: Uri, source: AudioSource, onProgress: (Float) -> Unit, sink: (pcm: ShortArray, shorts: Int, sampleRate: Int, channels: Int) -> Unit) =
-        withContext(Dispatchers.IO) { decode(uri, source, AudioSettings(), onProgress, sink) }
+    suspend fun decodeAll(
+        uri: Uri, source: AudioSource, onProgress: (Float) -> Unit, startMs: Long = 0, endMs: Long = -1,
+        sink: (pcm: ShortArray, shorts: Int, sampleRate: Int, channels: Int) -> Unit,
+    ) = withContext(Dispatchers.IO) { decode(uri, source, AudioSettings(trimStartMs = startMs, trimEndMs = endMs), onProgress, sink) }
 
     /**
      * Saves sound made by [produce] as a new file named [base] in Music/Ultimate. [produce] calls its argument with interleaved
@@ -611,7 +613,9 @@ class AudioConverter(private val context: Context) {
             extractor.selectTrack(track)
             val startUs = s.trimStartMs.coerceAtLeast(0) * 1000
             val endUs = if (s.trimEndMs > 0) min(s.trimEndMs, src.durationMs) * 1000 else src.durationMs * 1000
-            if (startUs > 0) extractor.seekTo(startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            // Start half a second early: an MP3 frame can lean on the ones before it, so the first frame decoded after a jump can
+            // be off. What comes before the start is dropped by its timestamp below.
+            if (startUs > 0) extractor.seekTo(max(0L, startUs - 500_000L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
 
             var rate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             var channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
@@ -630,21 +634,25 @@ class AudioConverter(private val context: Context) {
             val span = max(endUs - startUs, 1)
             while (!outputDone) {
                 coroutineContext.ensureActive()
-                if (!inputDone) {
-                    val i = dec.dequeueInputBuffer(5_000)
-                    if (i >= 0) {
-                        val n = extractor.readSampleData(dec.getInputBuffer(i)!!, 0)
-                        val t = extractor.sampleTime
-                        if (n < 0 || t > endUs) {
-                            dec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            dec.queueInputBuffer(i, 0, n, t, 0)
-                            extractor.advance()
-                        }
+                // Keep the decoder fed: hand over every free input buffer at once, rather than one compressed frame per
+                // round with a wait in between (which made long files decode only a few times faster than real time).
+                var fed = false
+                while (!inputDone) {
+                    val i = dec.dequeueInputBuffer(0)
+                    if (i < 0) break
+                    fed = true
+                    val n = extractor.readSampleData(dec.getInputBuffer(i)!!, 0)
+                    val t = extractor.sampleTime
+                    if (n < 0 || t > endUs) {
+                        dec.queueInputBuffer(i, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                    } else {
+                        dec.queueInputBuffer(i, 0, n, t, 0)
+                        extractor.advance()
                     }
                 }
-                val o = dec.dequeueOutputBuffer(info, 5_000)
+                // Wait for output only when there was nothing new to give the decoder.
+                val o = dec.dequeueOutputBuffer(info, if (fed && !inputDone) 0L else 2_000L)
                 when {
                     o >= 0 -> {
                         if (info.size > 0) {

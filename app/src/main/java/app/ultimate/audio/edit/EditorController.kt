@@ -20,6 +20,79 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.UUID
 
+/** How a file is read for editing: how many parts at once, and the wave shown while it is read. Pure, so it is tested. */
+object EditLoad {
+    const val COLUMNS = 96
+    /** Files shorter than this are read in one go: splitting a short file saves little. */
+    const val SPLIT_FROM_MS = 90_000L
+
+    /**
+     * Only formats whose seeking lands exactly where the timestamps say are read in parts: an MP3 without a frame index seeks by
+     * estimate, so its parts could overlap or leave gaps where they join. Those are read in one go (still quick).
+     */
+    private val EXACT_SEEK = setOf("audio/mp4a-latm", "audio/flac", "audio/raw")
+
+    fun parts(durationMs: Long, cores: Int, mime: String): Int =
+        if (durationMs < SPLIT_FROM_MS || mime.lowercase() !in EXACT_SEEK) 1 else (cores / 2).coerceIn(2, 4)
+
+    /**
+     * [columns] heights (0..1) across the whole file, from each part's peaks so far (one peak per 10 ms, from the part's start).
+     * Columns not yet read are 0.
+     */
+    /**
+     * Decodes [src] into a working copy in [dir], in [parts] side by side (each on its own decoder), calling [onProgress] about
+     * every 70 ms with the wave so far and how much of the file (ms) has been read.
+     */
+    suspend fun read(
+        converter: AudioConverter, uri: Uri, src: app.ultimate.audio.model.AudioSource, dir: File, maxCh: Int, parts: Int,
+        onProgress: (wave: FloatArray, doneMs: Long) -> Unit,
+    ): PcmCache = kotlinx.coroutines.coroutineScope {
+        val bounds = LongArray(parts + 1) { src.durationMs * it / parts }
+        val builders = List(parts) { PcmCache.Builder(File(dir, "part-$it-${UUID.randomUUID()}.pcm"), maxCh) }
+        val fractions = FloatArray(parts)
+        fun publish() {
+            val doneMs = (0 until parts).sumOf { ((bounds[it + 1] - bounds[it]) * fractions[it]).toLong() }
+            onProgress(wave(builders.map { it.peaksSoFar() }, bounds, COLUMNS), doneMs)
+        }
+        val ticker = launch(Dispatchers.Default) { while (true) { publish(); kotlinx.coroutines.delay(70) } }
+        try {
+            builders.mapIndexed { i, b ->
+                launch(Dispatchers.IO) {
+                    converter.decodeAll(uri, src, { f -> fractions[i] = f }, bounds[i], if (i == parts - 1) -1 else bounds[i + 1]) { pcm, n, r, ch -> b.add(pcm, n, r, ch) }
+                    fractions[i] = 1f
+                }
+            }.forEach { it.join() }
+        } catch (e: Throwable) {
+            builders.forEach { it.abandon() }
+            throw e
+        } finally {
+            ticker.cancel()
+        }
+        publish()
+        withContext(Dispatchers.IO) {
+            if (parts == 1) builders[0].build() else PcmCache.merge(builders.map { it.part() }, File(dir, "${UUID.randomUUID()}.pcm"))
+        }
+    }
+
+    fun wave(parts: List<FloatArray>, boundsMs: LongArray, columns: Int): FloatArray {
+        val total = boundsMs.last().coerceAtLeast(1)
+        val out = FloatArray(columns)
+        for (col in 0 until columns) {
+            val a = total * col / columns; val b = maxOf(a + 1, total * (col + 1) / columns)
+            var m = 0f
+            for (i in parts.indices) {
+                val s = boundsMs[i]; val e = boundsMs[i + 1]
+                if (b <= s || a >= e) continue
+                val p = parts[i]
+                val from = ((maxOf(a, s) - s) / 10).toInt(); val to = ((minOf(b, e) - s + 9) / 10).toInt().coerceAtMost(p.size)
+                for (k in from until to) if (p[k] > m) m = p[k]
+            }
+            out[col] = m
+        }
+        return out
+    }
+}
+
 /** Everything the editor screen shows, in one value. */
 data class EditorState(
     val phase: Phase = Phase.Empty,
@@ -42,7 +115,8 @@ data class EditorState(
 ) {
     sealed interface Phase {
         data object Empty : Phase
-        data class Loading(val fraction: Float) : Phase
+        /** [wave] is the sound read so far, column by column (zeros where not yet read); [speed] how many times faster than real time. */
+        data class Loading(val fraction: Float, val wave: FloatArray = FloatArray(0), val speed: Float? = null, val parts: Int = 1) : Phase
         data object Ready : Phase
         data class Failed(val message: String) : Phase
     }
@@ -92,11 +166,11 @@ class EditorController(private val app: UltimateApp) {
                 _state.update { it.copy(name = nameHint ?: picked.name) }
                 val dir = File(app.cacheDir, "edit").apply { mkdirs(); listFiles()?.forEach { f -> f.delete() } }
                 // Two channels at most; past an hour, one, so the working copy stays a sensible size.
-                val builder = PcmCache.Builder(File(dir, "${UUID.randomUUID()}.pcm"), if (src.durationMs > 60 * 60_000L) 1 else 2)
-                try {
-                    converter.decodeAll(uri, src, { f -> _state.update { s -> s.copy(phase = EditorState.Phase.Loading(f)) } }) { pcm, n, r, c -> builder.add(pcm, n, r, c) }
-                } catch (e: Throwable) { builder.abandon(); throw e }
-                val c = withContext(Dispatchers.IO) { builder.build() }
+                val maxCh = if (src.durationMs > 60 * 60_000L) 1 else 2
+                val c = try { read(uri, src, dir, maxCh, EditLoad.parts(src.durationMs, Runtime.getRuntime().availableProcessors(), src.mime)) }
+                    catch (e: CancellationException) { throw e }
+                    // Some phones can't run several decoders at once: read it in one go instead.
+                    catch (e: Throwable) { if (EditLoad.parts(src.durationMs, Runtime.getRuntime().availableProcessors(), src.mime) > 1) read(uri, src, dir, maxCh, 1) else throw e }
                 cache = c
                 val h = EditHistory(Edit.whole(c.frames)); history = h
                 player = EditPlayer(c).also { p -> p.setEdit(h.current); p.onEnd = { scope.launch { _state.update { s -> s.copy(playing = false, playhead = if (s.loop) s.playhead else p.position) } } } }
@@ -107,6 +181,15 @@ class EditorController(private val app: UltimateApp) {
                 openedUri = null
                 _state.update { it.copy(phase = EditorState.Phase.Failed(e.message?.take(160) ?: "Couldn't open this file")) }
             }
+        }
+    }
+
+    private suspend fun read(uri: Uri, src: app.ultimate.audio.model.AudioSource, dir: File, maxCh: Int, parts: Int): PcmCache {
+        val started = android.os.SystemClock.elapsedRealtime()
+        return EditLoad.read(converter, uri, src, dir, maxCh, parts) { wave, doneMs ->
+            val elapsed = android.os.SystemClock.elapsedRealtime() - started
+            val speed = if (elapsed > 400 && doneMs > 0) doneMs.toFloat() / elapsed else null
+            _state.update { s -> s.copy(phase = EditorState.Phase.Loading((doneMs.toFloat() / src.durationMs.coerceAtLeast(1)).coerceIn(0f, 1f), wave, speed, parts)) }
         }
     }
 
