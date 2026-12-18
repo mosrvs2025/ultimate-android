@@ -360,3 +360,12 @@ object Calibration {
         return median.coerceIn(MIN, MAX)
     }
 }
+
+/** The sizes people actually send to: named for where they go, a little under each limit so the file is never refused. */
+object SizeTargets {
+    /** Discord's limit without Nitro is 10 MB (10 × 1024 × 1024 bytes); 9 MB leaves room for the container. */
+    const val DISCORD_MB = 9
+    const val DISCORD_LIMIT_BYTES = 10L * 1024 * 1024
+    val chips: List<Pair<Int, String>> = listOf(DISCORD_MB to "Discord (10 MB)", 16 to "16 MB", 25 to "Email (25 MB)", 50 to "50 MB", 100 to "100 MB")
+}
+

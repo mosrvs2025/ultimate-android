@@ -125,6 +125,13 @@ class PlannerTest {
         assertTrue("should trade resolution/fps before blockiness", plan.shortSide < 2160 || plan.fps != null)
     }
 
+    @Test fun theDiscordChoiceFitsDiscordsLimit() {
+        val plan = Planner.plan(phoneClip(seconds = 60), Settings(mode = Mode.TargetSize, targetMb = SizeTargets.DISCORD_MB), hevc)
+        assertNull(plan.skipReason)
+        assertTrue("est ${plan.estimatedBytes}", plan.estimatedBytes <= SizeTargets.DISCORD_LIMIT_BYTES)
+        assertTrue(SizeTargets.chips.first().second.startsWith("Discord"))
+    }
+
     @Test fun targetSizeKeepsResolutionWhenBudgetIsAmple() {
         val src = phoneClip(seconds = 30)
         val plan = Planner.plan(src, Settings(mode = Mode.TargetSize, targetMb = 40), hevc)
