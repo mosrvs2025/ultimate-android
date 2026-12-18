@@ -237,6 +237,7 @@ fun FunFacts(queue: QueueState) {
         if (saved >= PHOTO_BYTES) add(Fact("≈ ${(saved / PHOTO_BYTES).coerceAtLeast(1)}", "more photos fit (3 MB each)"))
         if (saved >= SONG_BYTES) add(Fact("≈ ${(saved / SONG_BYTES).coerceAtLeast(1)}", "more songs fit (4 MB each)"))
         add(Fact("${uploadTime(before)} → ${uploadTime(after)}", "to upload at 20 Mbps"))
+        if (done.all { (it.status as Status.Done).outputBytes <= app.ultimate.squeeze.model.SizeTargets.DISCORD_LIMIT_BYTES }) add(Fact("Discord-ready", "each fits the 10 MB limit"))
         if (after <= EMAIL_LIMIT) add(Fact("Email-ready", "fits a 25 MB attachment"))
     }
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

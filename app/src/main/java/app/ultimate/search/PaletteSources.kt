@@ -8,6 +8,9 @@ import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.widget.Toast
 import app.ultimate.BuildConfig
+import app.ultimate.R
+import app.ultimate.files.UpdateInstallActivity
+import app.ultimate.files.UpdateWatcher
 import app.ultimate.UltimateApp
 import app.ultimate.core.ToolLaunch
 import app.ultimate.core.copyText
@@ -41,7 +44,7 @@ class PaletteSources(private val app: UltimateApp) {
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
         coroutineScope {
-            listOf(::apps, ::tools, ::contacts, ::notifications, ::copied, ::files, ::settings, ::records, ::sensed, ::rules)
+            listOf(::apps, ::tools, ::contacts, ::notifications, ::copied, ::files, ::settings, ::records, ::sensed, ::rules, ::version)
                 .map { source -> async { withTimeoutOrNull(700) { runCatching { source(q) }.getOrDefault(emptyList()) }.orEmpty() } }
                 .awaitAll().flatten()
         }
@@ -75,6 +78,18 @@ class PaletteSources(private val app: UltimateApp) {
             Hit(Kind.Action, a.label, if (rest != null) "${a.detail} · \"$rest\"" else a.detail, 45, "action:${a.id}") { app.shell.open(t, ToolLaunch(query = rest)) }
         }
         return found + actions
+    }
+
+    /** "version", "what version", "ultimate version": which build this is, and the update if one is ready. */
+    private fun version(q: String): List<Hit> {
+        if (!PaletteMath.isVersionQuery(q)) return emptyList()
+        val name = "${app.getString(R.string.app_name)} ${BuildConfig.VERSION_NAME}"
+        val update = if (BuildConfig.HAS_FILES) runCatching { UpdateWatcher.find(app) }.getOrNull() else null
+        return listOf(if (update != null) Hit(Kind.Action, "Install ${update.versionName}", "You have $name", 95, "version") {
+            start(Intent(app, UpdateInstallActivity::class.java))
+        } else Hit(Kind.Action, name, "This is the version you have · tap to copy", 95, "version") {
+            app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("version", name))
+        })
     }
 
     private fun contacts(q: String): List<Hit> {

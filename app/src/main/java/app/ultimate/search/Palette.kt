@@ -56,6 +56,9 @@ object PaletteMath {
     private fun initials(t: String) = t.split(Regex("[^a-z0-9]+")).filter { it.isNotEmpty() }.joinToString("") { it.take(1) }
 
     /** Best of several fields (title counts fully, others a little less). */
+    /** Whether a search asks which version this is ("version", "what version am I on", "ultimate version", "build"). */
+    fun isVersionQuery(q: String): Boolean = q.lowercase().split(Regex("[^a-z0-9]+")).let { w -> "version" in w || (w.size <= 3 && "build" in w) }
+
     fun best(query: String, title: String, vararg others: String): Int =
         maxOf(score(title, query), others.maxOfOrNull { (score(it, query) * 0.8).toInt() } ?: 0)
 

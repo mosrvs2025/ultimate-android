@@ -4,6 +4,7 @@ import app.ultimate.search.Hit
 import app.ultimate.search.Kind
 import app.ultimate.search.PaletteMath
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -37,5 +38,13 @@ class PaletteTest {
     @Test fun settingsAreFoundByEverydayWords() {
         val hits = PaletteMath.SETTINGS.filter { (n, _, w) -> PaletteMath.best("brightness", n, *w.toTypedArray()) > 0 }.map { it.first }
         assertEquals(listOf("Display and brightness"), hits)
+    }
+
+    // From the usage report: searches that found nothing.
+    @Test fun turnOnTheOrbFindsTheOrb() = assertEquals("orb", app.ultimate.home.Commands.search("Turn on the orb").first().toolId)
+
+    @Test fun versionIsAnswered() {
+        assertTrue(PaletteMath.isVersionQuery("version")); assertTrue(PaletteMath.isVersionQuery("what version am I on")); assertTrue(PaletteMath.isVersionQuery("Ultimate build"))
+        assertFalse(PaletteMath.isVersionQuery("versions of the song")); assertFalse(PaletteMath.isVersionQuery("build a website for me please"))
     }
 }

@@ -105,6 +105,7 @@ import app.ultimate.squeeze.model.Mode
 import app.ultimate.squeeze.model.Plan
 import app.ultimate.squeeze.model.Preset
 import app.ultimate.squeeze.model.Settings
+import app.ultimate.squeeze.model.SizeTargets
 import app.ultimate.squeeze.model.Source
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -346,8 +347,8 @@ private fun TargetSizeControls(settings: Settings, entries: List<Entry>, onChang
             valueRange = 1f..largestMb.toFloat(),
         )
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(8, 16, 25, 50, 100).forEach { mb ->
-                FilterChip(selected = settings.targetMb == mb, onClick = { onChange { it.copy(targetMb = mb) } }, label = { Text("$mb MB") })
+            SizeTargets.chips.forEach { (mb, label) ->
+                FilterChip(selected = settings.targetMb == mb, onClick = { onChange { it.copy(targetMb = mb) } }, label = { Text(label) })
             }
         }
         Text(

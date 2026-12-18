@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.69.0
+- Connecting your phones is one tap each: on the Octopus Mesh screen, tap Show my code on one phone and Scan a code on the other. No typing, and both trust each other straight away. Once connected, Add another device does the same for the next one.
+- Your watch: My devices (top of the watch app) lists your phones with their state. Tap one to start its camera, or to watch it if it's already on, and Ring or Light it if it lends those. If Octopus Mesh is off, you can start it from the watch.
+- Updates: the update file is kept inside Ultimate, so clearing Downloads no longer breaks Install. The "ready to install" nudge only shows while that version is really newer, and tapping it once you're current says you're up to date.
+- Search finds the floating orb (orb, bubble) and your version (type version): Install the newer one, or copy which one you have.
+- Squeeze: a Discord (10 MB) size that really fits Discord's limit, and a Discord-ready note when every file does.
+- Studio: when the preview can't play a clip, the message says which error and what caused it, so it can be fixed.
+
 ## 2.68.0
 - Your own phones can start each other's cameras without asking each time. On the camera phone, turn on "Can start this camera" once for each of your phones (Camera settings, Who can watch). After that, "Start its camera" on the other phone turns it on and shows it. The camera's notification always shows, and removing a phone takes this away. If Ultimate+ is closed on the camera phone, Android also needs "Display over other apps" there. Without it, that phone gets a notification instead.
 - Car network: no shared Wi-Fi in the car? One phone makes a small Wi-Fi network for your phones only (Octopus Mesh → Car network → Make one here) and shows a QR. The other phones scan it with Join. They then find each other and can stream cameras, and mobile data keeps working. Not yet tried in a car.

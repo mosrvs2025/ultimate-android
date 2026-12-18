@@ -128,7 +128,7 @@ data class Nudge(val id: String, val text: String, val action: String, val toolI
 /** Which suggestions to show, most useful first. Pure, so the rules are tested. */
 object Nudges {
     fun build(f: Facts, tools: Set<String>): List<Nudge> = buildList {
-        if (f.updateVersion != null) add(Nudge("update", "Ultimate ${f.updateVersion} is in your Downloads", "Install", null))
+        if (f.updateVersion != null) add(Nudge("update", "Ultimate ${f.updateVersion} is ready to install", "Install", null))
         if (f.total > 0 && f.free.toDouble() / f.total < 0.10 && "cleanup" in tools) add(Nudge("space", "Only ${formatBytes(f.free)} left on your phone", "Clean up", "cleanup"))
         if ("checkup" in tools && (f.checkupAt == null || f.now - f.checkupAt > 7 * 86_400_000L)) add(Nudge("checkup", if (f.checkupAt == null) "You haven't checked your phone yet" else "Your last checkup was ${(f.now - f.checkupAt) / 86_400_000L} days ago", "Check now", "checkup"))
         if ("inbox" in tools && f.notificationAccess == false) add(Nudge("inbox", "Keep every notification, even unsent messages", "Turn on", "inbox"))

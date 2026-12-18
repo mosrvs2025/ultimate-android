@@ -83,11 +83,21 @@ object UpdateWatcher {
      * date) and only the six newest recent files are looked at. That was most of the slowness.
      */
     fun find(context: Context): FoundUpdate? {
-        if (!hasAllFiles(context)) return null
         val pm = context.packageManager
         val me = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
         val myCode = if (Build.VERSION.SDK_INT >= 28) me.longVersionCode else @Suppress("DEPRECATION") me.versionCode.toLong()
         val mySigners = signers(me)
+        val kept = UpdateStash.kept(context, myCode)
+        val found = if (hasAllFiles(context)) findInDownloads(context, pm, myCode, mySigners) else null
+        // The newest wins. A copy is kept inside the app, so the update still installs if the file is moved or deleted from Downloads.
+        return when {
+            found == null -> kept
+            kept != null && kept.versionCode >= found.versionCode -> kept
+            else -> UpdateStash.keep(context, found) ?: found
+        }
+    }
+
+    private fun findInDownloads(context: Context, pm: PackageManager, myCode: Long, mySigners: Set<String>): FoundUpdate? {
         val roots = listOf(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS))
         val since = System.currentTimeMillis() - 14 * 86_400_000L
         unreadableRecent = false
@@ -126,6 +136,38 @@ object UpdateWatcher {
             .setContentIntent(install).addAction(0, "Install", install).setAutoCancel(true).build()
         runCatching { nm.notify(31, n) }
     }
+}
+
+/**
+ * A private copy of the newest update, in the app's own storage. The file in Downloads is often moved, deleted or cleaned up before
+ * the update is tapped ("The update file is gone"); the copy is not. It is deleted once that version (or a newer one) is installed.
+ */
+object UpdateStash {
+    private fun dir(c: Context) = File(c.filesDir, "update").apply { mkdirs() }
+    private fun name(code: Long, versionName: String) = "$code-${versionName.filter { it.isLetterOrDigit() || it == '.' }}.apk"
+
+    /** The kept update if it is newer than [myCode]; older copies are removed. */
+    fun kept(c: Context, myCode: Long): FoundUpdate? {
+        val files = dir(c).listFiles().orEmpty().filter { it.extension == "apk" }
+        val (newer, older) = files.partition { (it.name.substringBefore('-').toLongOrNull() ?: 0) > myCode }
+        older.forEach { it.delete() }
+        val f = newer.maxByOrNull { it.name.substringBefore('-').toLongOrNull() ?: 0 } ?: return null
+        newer.filter { it != f }.forEach { it.delete() }
+        return FoundUpdate(f, f.name.substringAfter('-').removeSuffix(".apk"), f.name.substringBefore('-').toLong())
+    }
+
+    /** Copies [u] in (once) and returns the copy, or null if there is not enough room. */
+    fun keep(c: Context, u: FoundUpdate): FoundUpdate? = runCatching {
+        val target = File(dir(c), name(u.versionCode, u.versionName))
+        if (!target.exists() || target.length() != u.file.length()) {
+            if (c.filesDir.usableSpace < u.file.length() * 2 + 300L * 1024 * 1024) return null
+            val tmp = File(dir(c), target.name + ".part")
+            u.file.inputStream().use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }
+            if (!tmp.renameTo(target)) { tmp.delete(); return null }
+        }
+        dir(c).listFiles().orEmpty().filter { it != target }.forEach { it.delete() }
+        FoundUpdate(target, u.versionName, u.versionCode)
+    }.getOrNull()
 }
 
 class UpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
@@ -170,7 +212,10 @@ class UpdateInstallActivity : ComponentActivity() {
         lifecycleScope.launch {
             // Notification and button hand over a path; Home hands over nothing and the newest update is looked up here, off the main thread.
             val file = intent.getStringExtra("path")?.let(::File)?.takeIf { it.exists() } ?: withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { UpdateWatcher.find(applicationContext)?.file }.getOrNull() }
-            if (file == null) { track("update.file_gone"); toast("The update file is gone from Downloads"); finish(); return@launch }
+            if (file == null) {
+                // Usually the update is already installed (Home showed the note from before); say so, rather than "gone".
+                track("update.none"); toast("You're up to date: ${getString(R.string.app_name)} ${app.ultimate.BuildConfig.VERSION_NAME}"); finish(); return@launch
+            }
             status.value = "Preparing ${file.name}…"
             val action = "app.ultimate.UPDATE_RESULT"
             receiver = object : android.content.BroadcastReceiver() {

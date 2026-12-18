@@ -82,7 +82,7 @@ fun StudioPreview(
                 val next = p.clips.getOrNull(p.clips.indexOfFirst { it.id == here.id } + 1)
                 if (next != null) report(Timeline.offset(p, next.id)) else ended()
             }
-            override fun onPlayerError(error: PlaybackException) = failed(error.message ?: "Preview failed")
+            override fun onPlayerError(error: PlaybackException) = failed(PreviewError.describe(error.errorCodeName, error))
         }
         video.addListener(listener)
         onDispose { video.removeListener(listener); video.release(); music.release() }
@@ -184,5 +184,19 @@ fun StudioPreview(
                 modifier = Modifier.fillMaxSize(),
             )
         }
+    }
+}
+
+/**
+ * What a preview failure says, on screen and in the usage report: the player's error code and the innermost cause, which is where
+ * the useful part is (a bare "Unexpected runtime error" says nothing about which decoder or effect failed). No names or content.
+ */
+object PreviewError {
+    fun describe(code: String, error: Throwable): String {
+        var root: Throwable = error
+        var depth = 0
+        while (root.cause != null && root.cause !== root && depth < 8) { root = root.cause!!; depth++ }
+        val why = if (root === error) error.message ?: "no details" else "${root.javaClass.simpleName}: ${root.message ?: "no details"}"
+        return "Preview couldn't play this clip ($code): $why"
     }
 }
