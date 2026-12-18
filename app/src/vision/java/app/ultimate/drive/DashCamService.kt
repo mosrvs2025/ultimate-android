@@ -176,7 +176,8 @@ class DashCamService : LifecycleService() {
 
     private fun bind(p: ProcessCameraProvider, sound: Boolean) {
         val q = if (settings.fullHd) Quality.FHD else Quality.HD
-        val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
+        val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+            .setTargetVideoEncodingBitRate(DriveText.dashBitrate(settings.fullHd)).build()
         val rotation = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
         val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation).build()
         capture = vc
@@ -386,7 +387,8 @@ class DashCamService : LifecycleService() {
 
     private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
         val l = lastLoc
-        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
+        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude,
+            l?.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing)
         var size = h * 0.034f
         text.textSize = size
         val margin = size * 0.8f

@@ -30,4 +30,10 @@ class DriveResumeTest {
         assertEquals("Maps", DriveText.mapsLabel("Ask each time", true))
         assertEquals("Waze", DriveText.mapsLabel("Waze", false))
     }
+
+    @Test fun headingFromTheBearing() {
+        assertEquals("N", DriveText.heading(0f)); assertEquals("N", DriveText.heading(350f)); assertEquals("NE", DriveText.heading(40f))
+        assertEquals("SW", DriveText.heading(225f)); assertEquals("W", DriveText.heading(-90f)); assertNull(DriveText.heading(null))
+        assertTrue(DriveText.stamp(0, 13.4f, true, null, null, 270f).endsWith("30 mph  W"))
+    }
 }

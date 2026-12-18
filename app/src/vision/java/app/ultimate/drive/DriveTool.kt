@@ -177,6 +177,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     // GPS while Drive mode is open: the speed, and noticing a drive when the car's Bluetooth is not known.
     var located by remember { mutableStateOf(context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
     var mps by remember { mutableStateOf<Float?>(null) }
+    var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
     var driving by remember { mutableStateOf(CarLink.connected) }
     // Your car, as Bluetooth reports it now (also one that connected before Ultimate was running).
@@ -185,7 +186,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     LaunchedEffect(car) { detector.onCar(CarLink.connected || car != null); driving = detector.state.driving }
     DisposableEffect(located) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val l = LocationListener { loc -> if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
+        val l = LocationListener { loc -> bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
         if (located) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, l, Looper.getMainLooper()) }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
@@ -220,7 +221,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps, driving, located, offered,
+            Page.Drive -> DrivePage(store, s, dash, road, mps, bearing, driving, located, offered,
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
@@ -245,7 +246,7 @@ private fun mediaKey(context: Context, code: Int) {
 
 @Composable
 private fun DrivePage(
-    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, driving: Boolean, located: Boolean, offered: Boolean,
+    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -274,6 +275,7 @@ private fun DrivePage(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(DriveText.speed(mps, s.mph), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
                     Text(" ${DriveText.unit(s.mph)}", color = Dim, fontSize = 20.sp, modifier = Modifier.padding(bottom = 14.dp))
+                    DriveText.heading(bearing)?.let { Text("  $it", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).semantics { contentDescription = "Heading $it" }) }
                 }
                 Text(when {
                     !located -> "Allow location to see your speed"
@@ -439,7 +441,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
-        Toggle("1080p", "Sharper, about twice the space of 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
+        Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(2, 4, 8, 16).forEach { gb -> Chip("$gb GB", s.limitGb == gb) { store.update { it.copy(limitGb = gb) } } }
@@ -489,6 +491,8 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
 @Composable
 private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
     val context = LocalContext.current
+    val app = context.applicationContext as UltimateApp
+    val squeeze = remember { app.tools.firstOrNull { it.id == "squeeze" } }
     val kept by store.kept.collectAsState()
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -506,6 +510,9 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                     Text(c.why, color = Color.White, fontSize = 16.sp)
                     Text("${when0(c.atMs)} · ${DriveText.size(c.bytes)}", color = Dim, fontSize = 13.sp)
                 }
+                // Smaller to share (Discord, messages): opens Squeeze with this clip; the original stays as it is.
+                squeeze?.let { sq -> Text("Make smaller", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .clickable { app.shell.open(sq, ToolLaunch(uris = listOf(Uri.parse(c.uri)))) }.padding(horizontal = 10.dp, vertical = 8.dp)) }
                 RoundButton(Icons.Rounded.Close, "Delete this clip") {
                     scope.launch0 { runCatching { context.contentResolver.delete(Uri.parse(c.uri), null, null) }; store.removeKept(c.uri) }
                 }

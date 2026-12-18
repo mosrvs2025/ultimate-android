@@ -167,15 +167,31 @@ object DriveText {
     fun size(bytes: Long): String = if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "${bytes / 1_000_000} MB"
 
     /** What is burned into the video: the time, the speed and where, on one line. */
-    fun stamp(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?): String = stampLines(atMs, mps, mph, lat, lon).joinToString("  ")
+    fun stamp(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?, bearing: Float? = null): String = stampLines(atMs, mps, mph, lat, lon, bearing).joinToString("  ")
+
+    /** "N", "NE", "E"…: the way you're heading, from GPS's bearing (degrees from north), or null when there is none. */
+    fun heading(bearing: Float?): String? {
+        if (bearing == null || !bearing.isFinite()) return null
+        val i = (((bearing % 360f + 360f) % 360f + 22.5f) / 45f).toInt() % 8
+        return listOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")[i]
+    }
 
     /** The stamp in two parts (time and speed; where), so a narrow (portrait) video can show it on two lines. */
-    fun stampLines(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?): List<String> {
+    fun stampLines(atMs: Long, mps: Float?, mph: Boolean, lat: Double?, lon: Double?, bearing: Float? = null): List<String> {
         val t = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).format(Date(atMs))
-        val v = if (mps == null) "" else "  ${speed(mps, mph)} ${unit(mph)}"
+        val v = (if (mps == null) "" else "  ${speed(mps, mph)} ${unit(mph)}") + (heading(bearing)?.let { "  $it" } ?: "")
         val p = if (lat == null || lon == null) null else "%.5f, %.5f".format(Locale.US, lat, lon)
         return listOfNotNull(t + v, p)
     }
+
+    /**
+     * The dash cam's video bitrate: what dedicated dash cams use (about 5 Mbit/s at 720p, 9 at 1080p), well under a phone's own
+     * camera (12 to 20), which filled the loop at 100 to 300 MB a minute. Road detail stays readable; a minute is about 40 or 70 MB.
+     */
+    fun dashBitrate(fullHd: Boolean): Int = if (fullHd) 9_000_000 else 5_000_000
+
+    /** Roughly how much a minute of dash cam takes at [bitrate] (picture only), for the settings text. */
+    fun mbPerMinute(bitrate: Int): Int = (bitrate.toLong() * 60 / 8 / 1_000_000).toInt()
 
     /** Whether this country drives in miles (the US, the UK and a few others). */
     fun milesHere(country: String): Boolean = country.uppercase() in setOf("US", "GB", "LR", "MM", "PR", "VI", "GU", "AS", "MP", "UM")
