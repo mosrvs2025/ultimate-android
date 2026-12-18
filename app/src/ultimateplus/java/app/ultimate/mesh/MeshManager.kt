@@ -77,6 +77,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     data class State(
         val running: Boolean = false,
         val selfId: String = "",
+        /** Devices whose live camera picture has arrived here. */
+        val liveIds: Set<String> = emptySet(),
         val selfName: String = Build.MODEL,
         val profile: DeviceProfile = DeviceProfile.Unknown,
         val lends: Boolean = false,
@@ -143,7 +145,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         MeshDevices.act = { id, a -> when (a) {
             MeshDevices.Action.TorchOn -> torch(id, true); MeshDevices.Action.TorchOff -> torch(id, false)
             MeshDevices.Action.Ring -> ring(id, true); MeshDevices.Action.StopRinging -> ring(id, false)
+            MeshDevices.Action.StartCamera -> askCamera(id)
+            MeshDevices.Action.Watch -> viewCamera(id); MeshDevices.Action.StopWatching -> stopViewingCamera(id)
         } }
+        MeshDevices.liveView = { id, m -> LiveVideo(id, m, fill = true) }
+        scope.launch { LiveTracks.tracks.collect { t -> _state.update { it.copy(liveIds = t.filterValues { v -> v.video != null }.keys) } } }
         scope.launch {
             _state.collect { s ->
                 val now = System.currentTimeMillis()
@@ -151,7 +157,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                     val on = p.id in s.alive
                     MeshDevices.Device(p.id, label(p), on,
                         MeshDevices.line(on, p.profile.camOn, p.id in s.viewing, p.battery, s.distances[p.id]?.first, s.bleBands[p.id]?.label),
-                        camOn = p.profile.camOn, torchOn = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], now), ringing = p.id in s.ringing, lends = p.profile.lends)
+                        camOn = p.profile.camOn, torchOn = RemoteMath.torchLit(p.profile.torch, s.torchTapped[p.id], now), ringing = p.id in s.ringing, lends = p.profile.lends,
+                        watching = p.id in s.viewing, live = p.id in s.liveIds)
                 }, s.running)
             }
         }
