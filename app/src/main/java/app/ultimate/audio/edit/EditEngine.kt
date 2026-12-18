@@ -63,7 +63,7 @@ class PcmCache private constructor(val file: File, val rate: Int, val channels: 
                 var p = 0
                 for (c in 0 until channels) p = max(p, abs(s[i + c].toInt()))
                 if (p > blockPeak) blockPeak = p
-                if (++inBlock == block) { peaks.add(blockPeak / 32768f); inBlock = 0; blockPeak = 0 }
+                if (++inBlock == block) { synchronized(peaks) { peaks.add(blockPeak / 32768f) }; inBlock = 0; blockPeak = 0 }
                 i += channels
             }
             frames += n / channels
@@ -77,6 +77,59 @@ class PcmCache private constructor(val file: File, val rate: Int, val channels: 
         }
 
         fun abandon() { runCatching { out.close() }; file.delete() }
+
+        /** The peaks found so far, for drawing the wave while the file is still being read. */
+        fun peaksSoFar(): FloatArray = synchronized(peaks) { peaks.toArray() }
+
+        /** Ends this part of a file read in several parts at once; [merge] joins the parts in order. */
+        fun part(): Part {
+            out.close()
+            if (rate == 0 || frames == 0L) { file.delete(); throw java.io.IOException("No sound found in this file") }
+            return Part(file, rate, channels, frames)
+        }
+    }
+
+    data class Part(val file: File, val rate: Int, val channels: Int, val frames: Long)
+
+    companion object {
+        /** Joins parts read side by side into one working copy at [file], finding the peaks on the way. The parts are deleted. */
+        fun merge(parts: List<Part>, file: File): PcmCache {
+            require(parts.isNotEmpty())
+            val rate = parts[0].rate; val channels = parts[0].channels
+            if (parts.any { it.rate != rate || it.channels != channels }) throw java.io.IOException("The parts of this file differ")
+            val block = max(1, rate / 100)
+            val peaks = FloatArrayList()
+            var inBlock = 0; var blockPeak = 0; var frames = 0L; var c = 0
+            val buf = ByteArray(1 shl 16)
+            try {
+                BufferedOutputStream(FileOutputStream(file), 1 shl 16).use { out ->
+                    for (p in parts) {
+                        java.io.FileInputStream(p.file).use { inp ->
+                            var carry = -1
+                            while (true) {
+                                val n = inp.read(buf)
+                                if (n <= 0) break
+                                out.write(buf, 0, n)
+                                // Samples are two bytes and a read can end between them; [carry] holds a dangling first byte.
+                                var i = 0
+                                fun sample(lo: Int, hi: Int) {
+                                    val v = abs(((hi shl 8) or (lo and 0xFF)).toShort().toInt())
+                                    if (v > blockPeak) blockPeak = v
+                                    if (++c == channels) { c = 0; frames++; if (++inBlock == block) { peaks.add(blockPeak / 32768f); inBlock = 0; blockPeak = 0 } }
+                                }
+                                if (carry >= 0) { sample(carry, buf[0].toInt()); i = 1; carry = -1 }
+                                while (i + 1 < n) { sample(buf[i].toInt(), buf[i + 1].toInt()); i += 2 }
+                                if (i < n) carry = buf[i].toInt() and 0xFF
+                            }
+                        }
+                    }
+                }
+            } finally {
+                parts.forEach { it.file.delete() }
+            }
+            if (inBlock > 0) peaks.add(blockPeak / 32768f)
+            return PcmCache(file, rate, channels, frames, peaks.toArray(), block)
+        }
     }
 
     private class FloatArrayList {
