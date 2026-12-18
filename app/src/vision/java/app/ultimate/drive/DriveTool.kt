@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -176,6 +177,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     // GPS while Drive mode is open: the speed, and noticing a drive when the car's Bluetooth is not known.
     var located by remember { mutableStateOf(context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
     var mps by remember { mutableStateOf<Float?>(null) }
+    var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
     var driving by remember { mutableStateOf(CarLink.connected) }
     // Your car, as Bluetooth reports it now (also one that connected before Ultimate was running).
@@ -184,7 +186,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     LaunchedEffect(car) { detector.onCar(CarLink.connected || car != null); driving = detector.state.driving }
     DisposableEffect(located) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val l = LocationListener { loc -> if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
+        val l = LocationListener { loc -> bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
         if (located) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, l, Looper.getMainLooper()) }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
@@ -219,7 +221,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps, driving, located, offered,
+            Page.Drive -> DrivePage(store, s, dash, road, mps, bearing, driving, located, offered,
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
@@ -244,7 +246,7 @@ private fun mediaKey(context: Context, code: Int) {
 
 @Composable
 private fun DrivePage(
-    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, driving: Boolean, located: Boolean, offered: Boolean,
+    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -273,6 +275,7 @@ private fun DrivePage(
                 Row(verticalAlignment = Alignment.Bottom) {
                     Text(DriveText.speed(mps, s.mph), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
                     Text(" ${DriveText.unit(s.mph)}", color = Dim, fontSize = 20.sp, modifier = Modifier.padding(bottom = 14.dp))
+                    DriveText.heading(bearing)?.let { Text("  $it", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).semantics { contentDescription = "Heading $it" }) }
                 }
                 Text(when {
                     !located -> "Allow location to see your speed"
@@ -300,7 +303,7 @@ private fun DrivePage(
             Tile(Icons.Rounded.Mic, "Say where", Modifier.weight(1f)) {
                 runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }
             }
-            Tile(Icons.Rounded.Map, "Open ${if (s.nav == NavApp.Any) "maps" else s.nav.label}", Modifier.weight(1f)) { openMaps() }
+            Tile(Icons.Rounded.Map, DriveText.mapsLabel(s.nav.label, s.nav == NavApp.Any), Modifier.weight(1f)) { openMaps() }
         }
         // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
         TalkRow()
@@ -341,9 +344,9 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
-        if (on) LiveView(road, s.mph)
+        if (on) LiveView(road, s.mph, s.hoodLine)
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("Keep last minute", Accent, Modifier.weight(1.4f)) { DashCamService.keep(context) }
+            BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         } else {
             if (driving && s.dashStart == DashStart.Ask && !offered) Text("You're driving. Start the dash cam?", color = Color.White, fontSize = 16.sp)
@@ -438,7 +441,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
-        Toggle("1080p", "Sharper, about twice the space of 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
+        Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(2, 4, 8, 16).forEach { gb -> Chip("$gb GB", s.limitGb == gb) { store.update { it.copy(limitGb = gb) } } }
@@ -454,6 +457,10 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Toggle("Say warnings out loud", "After the tone, like a navigation prompt", s.speak) { v -> store.update { it.copy(speak = v) } }
             Toggle("Keep the clip after a braking warning", "Saved to your gallery, like after a bump", s.keepNearMiss) { v -> store.update { it.copy(keepNearMiss = v) } }
             Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }
+            Text("Your bonnet line: ${(100 - s.hoodLine * 100).toInt()}% from the bottom", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
+            Note("Road watch ignores everything below this line, so your own bonnet, dashboard and phone mount are never taken for a car. It shows as a shaded band on the live picture: move it up until your bonnet is inside the band. Things that stay in the same place at the bottom while you drive are also learned and ignored.")
+            androidx.compose.material3.Slider(s.hoodLine, { v -> store.update { it.copy(hoodLine = v) } }, valueRange = 0.45f..0.95f,
+                modifier = Modifier.semantics { contentDescription = "Bonnet line" })
             Note("Changes apply the next time the dash cam starts.")
         }
 
@@ -484,6 +491,8 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
 @Composable
 private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
     val context = LocalContext.current
+    val app = context.applicationContext as UltimateApp
+    val squeeze = remember { app.tools.firstOrNull { it.id == "squeeze" } }
     val kept by store.kept.collectAsState()
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -492,7 +501,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
             Text("Kept clips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
         }
         Note(if (dash.loopClips > 0) "Loop: ${dash.loopClips} clips, ${DriveText.size(dash.loopBytes)}. Kept clips are in your gallery under Movies/Ultimate Dash Cam." else "Kept clips are in your gallery under Movies/Ultimate Dash Cam.")
-        if (kept.isEmpty()) Note("Nothing kept yet. A bump, a sudden stop or Keep last minute saves the clip here.")
+        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Save last 60 s saves the clip here.")
         kept.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
@@ -501,6 +510,9 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                     Text(c.why, color = Color.White, fontSize = 16.sp)
                     Text("${when0(c.atMs)} · ${DriveText.size(c.bytes)}", color = Dim, fontSize = 13.sp)
                 }
+                // Smaller to share (Discord, messages): opens Squeeze with this clip; the original stays as it is.
+                squeeze?.let { sq -> Text("Make smaller", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                    .clickable { app.shell.open(sq, ToolLaunch(uris = listOf(Uri.parse(c.uri)))) }.padding(horizontal = 10.dp, vertical = 8.dp)) }
                 RoundButton(Icons.Rounded.Close, "Delete this clip") {
                     scope.launch0 { runCatching { context.contentResolver.delete(Uri.parse(c.uri), null, null) }; store.removeKept(c.uri) }
                 }

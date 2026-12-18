@@ -52,15 +52,22 @@ private val PartAccent = Color(0xFF39D0C3)
 
 /** What the dash cam sees right now (a few frames a second), with road watch's boxes on top. */
 @Composable
-internal fun LiveView(road: RoadState, mph: Boolean) {
+internal fun LiveView(road: RoadState, mph: Boolean, hoodLine: Float = RoadFilter.DEFAULT_HOOD_LINE) {
     val frame by DashCam.frame.collectAsState()
-    val f = frame ?: return
+    val f = frame?.takeIf { !it.isRecycled } ?: return
     val ar = f.width.toFloat() / f.height
     val shape = if (ar >= 1f) Modifier.fillMaxWidth().aspectRatio(ar) else Modifier.height(280.dp).aspectRatio(ar)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(shape.clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
             Image(f.asImageBitmap(), "What the dash cam sees", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
             val v = road.view?.takeIf { System.currentTimeMillis() - it.atMs < 1_500 }
+            // The band road watch ignores (your bonnet and dashboard), so you can see where it is and move it in settings.
+            Canvas(Modifier.fillMaxSize()) {
+                val y = hoodLine * size.height
+                drawRect(Color.Black.copy(alpha = 0.35f), Offset(0f, y), Size(size.width, size.height - y))
+                drawLine(Color.White.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
+                    pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
+            }
             if (v != null) Canvas(Modifier.fillMaxSize()) {
                 v.seen.forEach { s ->
                     val lead = v.lead?.box == s

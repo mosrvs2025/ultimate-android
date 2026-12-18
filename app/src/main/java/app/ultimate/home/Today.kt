@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -185,6 +186,7 @@ fun TodayDashboard(app: UltimateApp) {
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(Nudges.greeting(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+        if ("drive" in ids) DriveResumeCard(tick) { withCam -> open("drive", ToolLaunch(source = if (withCam) "car+cam" else "car")) }
         if ("send" in ids) ComputerCard(app)
         val f = facts
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
@@ -293,12 +295,43 @@ private fun Glance(modifier: Modifier, icon: ImageVector, label: String, value: 
                 Icon(icon, null, Modifier.size(if (ring != null) 16.dp else 22.dp), tint = primary)
             }
             Spacer(Modifier.width(8.dp))
-            Text(label, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
-            if (cornerIcon != null) { Spacer(Modifier.weight(1f)); Icon(cornerIcon, cornerLabel, Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).clickable { onCorner() }.padding(3.dp), tint = primary) }
+            // The label has the whole row (the corner button sits by the value), so "Battery" is never cut to "Batte".
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column {
-            Text(value, style = if (small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(value, Modifier.weight(1f, fill = false), style = if (small) MaterialTheme.typography.titleSmall else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (cornerIcon != null) { Spacer(Modifier.weight(1f)); Icon(cornerIcon, cornerLabel, Modifier.size(28.dp).clip(RoundedCornerShape(8.dp)).clickable { onCorner() }.padding(3.dp), tint = primary) }
+            }
             Text(detail, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+/**
+ * Back to the drive, first thing on Home: while the dash cam records, after it stopped without Stop (Android closed the app, or it
+ * crashed), or while your car is connected. One big button; Resume also starts the dash cam again.
+ */
+@Composable
+private fun DriveResumeCard(tick: Int, onOpen: (withCam: Boolean) -> Unit) {
+    val context = LocalContext.current
+    val car by app.ultimate.drive.DriveSignal.car.collectAsStateWithLifecycle()
+    var hidden by remember { mutableStateOf(false) }
+    val now = remember(tick) { System.currentTimeMillis() }
+    val card = remember(tick, car, hidden) {
+        if (hidden) null else app.ultimate.drive.DriveResume.card(app.ultimate.drive.DriveSignal.dashLive, app.ultimate.drive.DriveSignal.dashInterrupted(context, now), car?.name, car != null, now)
+    } ?: return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.DirectionsCar, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(card.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text(card.line, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button({ if (card.withCam) app.ultimate.drive.DriveSignal.forgetInterrupted(context); onOpen(card.withCam) }, Modifier.weight(1f).height(52.dp)) { Text(card.button, maxLines = 1) }
+            if (card.kind != app.ultimate.drive.DriveResume.Kind.Recording) TextButton({ if (card.withCam) app.ultimate.drive.DriveSignal.forgetInterrupted(context); hidden = true }) { Text("Not now") }
         }
     }
 }

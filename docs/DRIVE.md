@@ -6,6 +6,32 @@ The first release is Drive mode and the dash cam. Car detection (cars, people an
 Both full editions (Ultimate+ and plain Ultimate) have it: the code is in `src/vision` (shared by the two) with the pure parts in
 `main/drive/DriveLogic.kt`. It needs no internet. Plain Ultimate gained `BLUETOOTH_CONNECT` to list paired devices and recognise the car.
 
+## 2.70: night-drive fixes
+
+From a night test drive (Galaxy Z Fold6):
+
+- **Own-car false positives.** The detector put a box over the bottom of the picture (bonnet, dashboard, mount, glare) and
+  `RoadWatch` read it as a car 2 m ahead. `RoadFilter` now drops (1) any box whose top is below the bonnet line
+  (`DriveSettings.hoodLine`, default 0.68 of the height, slider in settings, drawn as a shaded band on the live view), and (2) boxes
+  touching the bottom edge that stay put (IoU > 0.85) for 2 s while moving at 3 m/s or more; those places are remembered for the
+  drive. `RoadWatch` also ignores leads under 3.5 m at 5 m/s or more, needs 3 consecutive frames (4 at night) of the same vehicle
+  before it is the lead, and needs score 0.5 (0.6 at night). Night = mean luma under 60 on a 32×18 grid of the live frame.
+- **Crash.** With the preview fallback, frames are 640×360; turned upright they are 360 wide, so
+  `createScaledBitmap(upright, 360, …)` returned `upright` itself, which was then recycled while Compose drew it. The live frame is
+  now always its own bitmap, and `LiveView` skips a recycled one.
+- **Lag.** The live frame refreshes every 100 ms; detection runs on `detectRun` (its own thread) at most every 250 ms and is
+  skipped while busy. The detector is created, used and closed only on that thread.
+- **Recovery.** `DriveSignal.markDash` records when the dash cam started and is cleared on a proper stop; Home's
+  `DriveResumeCard` offers "Resume Drive + dash cam" when a recording never stopped (under 6 h old), "Back to Drive" while
+  recording, and "Drive mode" while the car is connected (`DriveResume.card`, tested).
+- **Smaller clips.** `Recorder.setTargetVideoEncodingBitRate`: 5 Mbit/s at 720p, 9 at 1080p. Saved clips: Make smaller opens
+  Squeeze with the clip.
+- Heading (`DriveText.heading`, 8 points) next to the speed and in the stamp; "Save last 60 s"; Maps tile label.
+
+Not built yet: street names (needs a geocoder, which sends your position to a server, so it would be opt-in), traffic lights and
+speed-limit signs (needs a model trained for them), front + rear at once (concurrent cameras, few phones), multi-phone 360°.
+None of 2.70 has been tried in a car yet.
+
 ## Noticing a drive
 
 - **The car's Bluetooth** (`CarLink`, a receiver for `ACL_CONNECTED` / `ACL_DISCONNECTED`, which Android delivers to any app). It acts

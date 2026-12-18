@@ -113,6 +113,10 @@ class DashCamService : LifecycleService() {
     @Volatile private var triedDetector = false
     private var roadWatch = RoadWatch()
     private var lastFrameMs = 0L
+    /** The live picture refreshes about ten times a second; road watch looks on its own thread, so a slow look never holds it up. */
+    private var lastLiveMs = 0L
+    private val detectRun = Executors.newSingleThreadExecutor()
+    private val detecting = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var focalMm: Float? = null
     @Volatile private var sensorLongMm: Float? = null
     private var tts: TextToSpeech? = null
@@ -126,7 +130,7 @@ class DashCamService : LifecycleService() {
         when (intent?.action) {
             ACTION_START -> begin()
             ACTION_STOP -> end()
-            ACTION_KEEP -> if (running) keep("You tapped Keep") else Unit
+            ACTION_KEEP -> if (running) { keep("You saved it"); android.widget.Toast.makeText(this, "Saved the last 60 seconds to your gallery", android.widget.Toast.LENGTH_SHORT).show() } else Unit
             else -> if (!running) stopSelf()
         }
         return START_NOT_STICKY
@@ -148,10 +152,11 @@ class DashCamService : LifecycleService() {
         // It never records where its notification cannot be seen.
         if (!androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()) { fail("Turn on notifications for Ultimate to use the dash cam: it always shows while it records."); return }
         running = true
+        DriveSignal.dashLive = true; DriveSignal.markDash(this, true)
         DashCam.state.value = DashState(recording = false, startedMs = System.currentTimeMillis(), sound = sound)
         DashCam.road.value = RoadState(on = settings.watch)
         if (settings.watch) {
-            roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved)
+            roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved, hoodLine = settings.hoodLine)
             tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
             if (settings.speak) tts = TextToSpeech(this) { ok -> ttsReady = ok == TextToSpeech.SUCCESS }.apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
@@ -171,7 +176,8 @@ class DashCamService : LifecycleService() {
 
     private fun bind(p: ProcessCameraProvider, sound: Boolean) {
         val q = if (settings.fullHd) Quality.FHD else Quality.HD
-        val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
+        val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
+            .setTargetVideoEncodingBitRate(DriveText.dashBitrate(settings.fullHd)).build()
         val rotation = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
         val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation).build()
         capture = vc
@@ -245,10 +251,10 @@ class DashCamService : LifecycleService() {
                 val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
                 try {
                     val now = System.currentTimeMillis()
-                    if (running && !stopping && now - lastFrameMs >= 250) {
-                        lastFrameMs = now
+                    if (running && !stopping && now - lastLiveMs >= LIVE_MS) {
+                        lastLiveMs = now
                         val frame = Yuv.toBitmap(img); val rot = previewRotation
-                        // Same thread as the analysis frames, so the detector is never used and closed at once.
+                        // On the analysis thread like the analysis frames; road watch itself runs on its own thread from there.
                         analysisRun.execute { if (running && !stopping) runCatching { lookAt(frame, rot, now) } else frame.recycle() }
                     }
                 } catch (_: Throwable) {
@@ -268,39 +274,52 @@ class DashCamService : LifecycleService() {
     private fun look(image: ImageProxy) {
         try {
             val now = System.currentTimeMillis()
-            if (!running || stopping || now - lastFrameMs < 250) return
-            lastFrameMs = now
+            if (!running || stopping || now - lastLiveMs < LIVE_MS) return
+            lastLiveMs = now
             lookAt(image.toBitmap(), image.imageInfo.rotationDegrees, now)
         } catch (_: Throwable) {
         } finally { image.close() }
     }
 
-    /** The live view and road watch for one frame. Recycles [frame]. */
+    /** The live view for one frame, and (at most four times a second, when it isn't busy) road watch. Recycles [frame]. */
     private fun lookAt(frame: Bitmap, rotationDegrees: Int, now: Long) {
-        run {
-            val upright = RoadDetector.upright(frame, rotationDegrees)
-            // The live view in Drive mode: a small copy, never saved.
-            DashCam.frame.value = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
-            if (!settings.watch) { if (upright !== frame) upright.recycle(); frame.recycle(); return }
-            if (!triedDetector) {
-                triedDetector = true
-                roadDetector = RoadDetector.create(this)
-                DashCam.road.value = DashCam.road.value.copy(available = roadDetector != null,
-                    why = if (roadDetector == null) "Road watch can't run on this phone (its object detector didn't start)." else null)
+        val upright = RoadDetector.upright(frame, rotationDegrees)
+        if (upright !== frame) frame.recycle()
+        // The live view in Drive mode: a small copy, never saved. Always its own bitmap: createScaledBitmap hands back the same one
+        // when the size already matches (a 360-wide upright preview frame), and that one is recycled while the screen still draws it,
+        // which crashed Drive mode.
+        val scaled = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
+        val small = if (scaled === upright) scaled.copy(Bitmap.Config.ARGB_8888, false) else scaled
+        DashCam.frame.value = small
+        if (!settings.watch || now - lastFrameMs < 250 || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
+        lastFrameMs = now
+        val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
+        runCatching {
+            detectRun.execute {
+                try { if (running && !stopping) runCatching { detect(upright, now, dark) } }
+                finally { upright.recycle(); detecting.set(false) }
             }
-            val det = roadDetector ?: run { if (upright !== frame) upright.recycle(); frame.recycle(); return }
-            val seen = det.detect(upright)
-            val long = maxOf(upright.width, upright.height)
-            val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
-            val l = lastLoc
-            val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
-            val v = roadWatch.feed(now, speed, seen, upright.width, f)
-            if (upright !== frame) upright.recycle()
-            frame.recycle()
-            val r = DashCam.road.value
-            DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
-            v.alert?.let { a -> main.post { warn(a) } }
+        }.onFailure { upright.recycle(); detecting.set(false) }
+    }
+
+    /** Road watch for one upright frame, on its own thread (the detector is made, used and closed only there). */
+    private fun detect(upright: Bitmap, now: Long, dark: Boolean) {
+        if (!triedDetector) {
+            triedDetector = true
+            roadDetector = RoadDetector.create(this)
+            DashCam.road.value = DashCam.road.value.copy(available = roadDetector != null,
+                why = if (roadDetector == null) "Road watch can't run on this phone (its object detector didn't start)." else null)
         }
+        val det = roadDetector ?: return
+        val seen = det.detect(upright)
+        val long = maxOf(upright.width, upright.height)
+        val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
+        val l = lastLoc
+        val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
+        val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+        val r = DashCam.road.value
+        DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
+        v.alert?.let { a -> main.post { warn(a) } }
     }
 
     private fun warn(a: RoadAlert) {
@@ -368,7 +387,8 @@ class DashCamService : LifecycleService() {
 
     private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
         val l = lastLoc
-        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude)
+        val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude,
+            l?.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing)
         var size = h * 0.034f
         text.textSize = size
         val margin = size * 0.8f
@@ -493,6 +513,7 @@ class DashCamService : LifecycleService() {
         if (finished) return
         finished = true
         running = false
+        DriveSignal.dashLive = false; DriveSignal.markDash(this, false)
         cleanup()
         DashCam.startedByDrive = false
         DashCam.state.value = DashState(loopBytes = DashCam.state.value.loopBytes, loopClips = DashCam.state.value.loopClips)
@@ -509,7 +530,7 @@ class DashCamService : LifecycleService() {
         closePreviewFrames()
         runCatching { tts?.shutdown() }; tts = null; ttsReady = false
         runCatching { tone?.release() }; tone = null
-        roadDetector?.let { d -> analysisRun.execute { d.close() } }; roadDetector = null; triedDetector = false
+        roadDetector?.let { d -> runCatching { detectRun.execute { d.close() } } }; roadDetector = null; triedDetector = false
         DashCam.road.value = DashCam.road.value.copy(on = false, view = null)
         DashCam.frame.value = null
         runCatching { overlay?.close() }; overlay = null
@@ -523,6 +544,7 @@ class DashCamService : LifecycleService() {
             .setContentTitle("Dash cam did not start").setContentText(message).setStyle(NotificationCompat.BigTextStyle().bigText(message)).setContentIntent(open(this)).setAutoCancel(true).build())
         DashCam.state.value = DashCam.state.value.copy(recording = false, startedMs = 0, error = message)
         running = false
+        DriveSignal.dashLive = false; DriveSignal.markDash(this, false)
         cleanup()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -541,15 +563,16 @@ class DashCamService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setUsesChronometer(true).setWhen(st.startedMs.takeIf { it > 0 } ?: System.currentTimeMillis())
             .setContentTitle("Dash cam recording").setContentText(body).setContentIntent(open(this))
-            .addAction(0, "Keep last minute", PendingIntent.getService(this, 92, Intent(this, DashCamService::class.java).setAction(ACTION_KEEP), PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0, "Save last 60 s", PendingIntent.getService(this, 92, Intent(this, DashCamService::class.java).setAction(ACTION_KEEP), PendingIntent.FLAG_IMMUTABLE))
             .addAction(0, "Stop", PendingIntent.getService(this, 93, Intent(this, DashCamService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)).build()
     }
 
     override fun onDestroy() {
-        if (!finished) { running = false; runCatching { recording?.stop() }; cleanup() }
+        if (!finished) { running = false; DriveSignal.dashLive = false; runCatching { recording?.stop() }; cleanup() }
         DashCam.state.value = DashCam.state.value.copy(recording = false)
         io.shutdown()
         analysisRun.shutdown()
+        detectRun.shutdown()
         super.onDestroy()
     }
 
@@ -559,6 +582,7 @@ class DashCamService : LifecycleService() {
         const val ACTION_KEEP = "app.ultimate.drive.DASH_KEEP"
         private const val CHANNEL = "dashcam"
         private const val ID = 96
+        private const val LIVE_MS = 100L
 
         fun open(context: Context): PendingIntent = PendingIntent.getActivity(context, 91,
             Intent(context, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "drive").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)

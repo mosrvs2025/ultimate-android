@@ -92,7 +92,12 @@ class RoadWatch(
     private val warnTooClose: Boolean = true,
     private val warnBrake: Boolean = true,
     private val warnMoved: Boolean = true,
+    /** Where your own car's bonnet and dashboard start, as a fraction down the picture: nothing whose top is below this is a vehicle ahead. */
+    private val hoodLine: Float = RoadFilter.DEFAULT_HOOD_LINE,
 ) {
+    private val filter = RoadFilter(hoodLine)
+    private var confirmFrames = 0
+    private var lastPick: Seen? = null
     private val history = ArrayDeque<Pair<Long, Float>>()
     private var leadKind: RoadKind? = null
     private var smoothed = 0f
@@ -106,10 +111,24 @@ class RoadWatch(
     private var stopAnchor = Float.NaN
     private var movedTold = false
 
-    fun feed(atMs: Long, ownMps: Float?, seen: List<Seen>, uprightWidthPx: Int, focalPx: Float): RoadView {
-        val candidates = seen.filter { it.kind.vehicle && RoadGeometry.inPath(it) }
+    /**
+     * One frame. [dark] (a night picture) asks for surer boxes and more frames before a vehicle counts, because headlights,
+     * tail lights and windscreen glare look like cars to the detector at night.
+     */
+    fun feed(atMs: Long, ownMps: Float?, raw: List<Seen>, uprightWidthPx: Int, focalPx: Float, dark: Boolean = false): RoadView {
+        // Your own bonnet, dashboard and mount (and anything stuck in the same place while you drive) are dropped first.
+        val seen = filter.keep(atMs, ownMps, raw)
+        val minScore = if (dark) NIGHT_MIN_SCORE else DAY_MIN_SCORE
+        val candidates = seen.filter { it.kind.vehicle && it.score >= minScore && RoadGeometry.inPath(it) &&
+            // Closer than a few metres at road speed is a box on your own car or glare, not a car you are following.
+            !(ownMps != null && ownMps >= 5f && RoadGeometry.distanceM(it, uprightWidthPx, focalPx) < MIN_LEAD_M_MOVING) }
         val pick = candidates.minByOrNull { RoadGeometry.distanceM(it, uprightWidthPx, focalPx) }
-        val lead = pick?.let { trackLead(atMs, it, RoadGeometry.distanceM(it, uprightWidthPx, focalPx), ownMps) } ?: run {
+        // A vehicle counts as the lead only once it has been seen in the same place on a few frames in a row.
+        val same = pick != null && lastPick?.let { it.kind == pick.kind && RoadFilter.iou(it, pick) > 0.3f } == true
+        confirmFrames = if (pick == null) 0 else if (same) confirmFrames + 1 else 1
+        lastPick = pick
+        val confirmed = pick?.takeIf { confirmFrames >= (if (dark) NIGHT_CONFIRM else DAY_CONFIRM) }
+        val lead = confirmed?.let { trackLead(atMs, it, RoadGeometry.distanceM(it, uprightWidthPx, focalPx), ownMps) } ?: run {
             if (lastLeadMs >= 0 && atMs - lastLeadMs > LOST_MS) { history.clear(); leadKind = null; lastLeadMs = -1 }
             null
         }
@@ -177,7 +196,74 @@ class RoadWatch(
         const val WINDOW_MS = 1_500L
         const val STOPPED_MPS = 0.5f
         const val MOVING_MPS = 2f
+        const val DAY_MIN_SCORE = 0.5f
+        const val NIGHT_MIN_SCORE = 0.6f
+        const val DAY_CONFIRM = 3
+        const val NIGHT_CONFIRM = 4
+        const val MIN_LEAD_M_MOVING = 3.5f
     }
+}
+
+/**
+ * What road watch must not mistake for a car ahead: your own bonnet, dashboard and phone mount, which sit at the bottom of the
+ * picture and never move while you drive. Two rules: nothing whose top is below the bonnet line, and nothing that touches the
+ * bottom of the picture and stays in exactly the same place for a couple of seconds while you are moving (a real car that close
+ * moves on the picture; your bonnet doesn't). Places learned that way are ignored for the rest of the drive.
+ */
+class RoadFilter(private val hoodLine: Float = DEFAULT_HOOD_LINE) {
+    private data class Anchor(val box: Seen, val sinceMs: Long, var lastMs: Long)
+    private val anchors = mutableListOf<Anchor>()
+    private val ego = mutableListOf<Seen>()
+
+    /** Places learned as part of your own car this drive. */
+    val learned: List<Seen> get() = ego.toList()
+
+    fun keep(atMs: Long, ownMps: Float?, seen: List<Seen>): List<Seen> {
+        val moving = ownMps != null && ownMps >= MOVING_MPS
+        anchors.removeAll { atMs - it.lastMs > ANCHOR_GAP_MS }
+        return seen.filter { s ->
+            if (s.top >= hoodLine) return@filter false
+            if (ego.any { iou(it, s) > EGO_IOU }) return@filter false
+            if (s.bottom >= BOTTOM_EDGE && moving) {
+                val a = anchors.firstOrNull { iou(it.box, s) > STILL_IOU }
+                if (a == null) anchors += Anchor(s, atMs, atMs)
+                else {
+                    a.lastMs = atMs
+                    if (atMs - a.sinceMs >= STILL_MS) { if (ego.size < 4) ego += a.box; anchors.remove(a); return@filter false }
+                }
+            }
+            true
+        }
+    }
+
+    companion object {
+        /** About the bottom third: where a dashboard-mounted phone sees its own car. A car ahead's roof is always above it. */
+        const val DEFAULT_HOOD_LINE = 0.68f
+        const val BOTTOM_EDGE = 0.93f
+        const val MOVING_MPS = 3f
+        const val STILL_IOU = 0.85f
+        const val EGO_IOU = 0.6f
+        const val STILL_MS = 2_000L
+        const val ANCHOR_GAP_MS = 800L
+
+        /** How much two boxes overlap: the shared area over the area either covers (1 is the same box). */
+        fun iou(a: Seen, b: Seen): Float {
+            val w = minOf(a.right, b.right) - maxOf(a.left, b.left); val h = minOf(a.bottom, b.bottom) - maxOf(a.top, b.top)
+            if (w <= 0f || h <= 0f) return 0f
+            val i = w * h
+            val u = a.width * (a.bottom - a.top) + b.width * (b.bottom - b.top) - i
+            return if (u <= 0f) 0f else i / u
+        }
+    }
+}
+
+/** Whether a picture is a night one, from its average brightness on a coarse grid (cheap enough for every frame). */
+object RoadLight {
+    const val DARK_LUMA = 60
+
+    fun isDark(lumas: IntArray): Boolean = lumas.isNotEmpty() && lumas.average() < DARK_LUMA
+
+    fun luma(argb: Int): Int = (((argb shr 16) and 0xff) * 299 + ((argb shr 8) and 0xff) * 587 + (argb and 0xff) * 114) / 1000
 }
 
 object RoadText {
