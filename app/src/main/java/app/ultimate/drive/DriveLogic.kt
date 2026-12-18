@@ -157,6 +157,9 @@ object DriveText {
     fun speed(mps: Float?, mph: Boolean): String = if (mps == null) "–" else (mps * if (mph) 2.23694f else 3.6f).roundToInt().toString()
     fun unit(mph: Boolean) = if (mph) "mph" else "km/h"
 
+    /** The navigation tile's word, short enough for half the screen: "Maps" for Google Maps (or no choice), "Waze" for Waze. */
+    fun mapsLabel(label: String, any: Boolean): String = if (any || label.contains("Maps")) "Maps" else label
+
     /** "4:05" for a clip running that long. */
     fun elapsed(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
 

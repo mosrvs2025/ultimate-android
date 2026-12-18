@@ -78,6 +78,37 @@ object DriveSignal {
         runCatching { DashStart.valueOf(prefs(context).getString("dash", null)!!) }.getOrDefault(DashStart.Ask)
     fun mph(context: Context): Boolean = prefs(context).getBoolean("mph", DriveText.milesHere(java.util.Locale.getDefault().country))
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
+
+    /** The dash cam is recording in this process right now (set by the dash cam itself). */
+    @Volatile var dashLive = false
+
+    /**
+     * The dash cam marks when it starts and clears the mark when it stops properly, so a recording that ended without Stop (the app
+     * was closed by Android, or crashed) is noticed the next time Ultimate opens and Home offers to pick the drive back up.
+     */
+    fun markDash(context: Context, on: Boolean) { prefs(context).edit().putLong("dashSince", if (on) System.currentTimeMillis() else 0L).apply() }
+
+    /** When a recording that never stopped properly began, or null. Older than six hours is a drive long over. */
+    fun dashInterrupted(context: Context, now: Long = System.currentTimeMillis()): Long? =
+        prefs(context).getLong("dashSince", 0L).takeIf { it > 0 && !dashLive && now - it < 6 * 3_600_000L }
+
+    fun forgetInterrupted(context: Context) = markDash(context, false)
+}
+
+/** What Home's drive card says, from what is known now. Pure, so the rules are tested. */
+object DriveResume {
+    enum class Kind { Recording, Interrupted, Driving }
+    data class Card(val kind: Kind, val title: String, val line: String, val button: String, val withCam: Boolean)
+
+    fun card(recording: Boolean, interruptedSince: Long?, carName: String?, carConnected: Boolean, now: Long): Card? = when {
+        recording -> Card(Kind.Recording, "Dash cam is recording", "Drive mode is one tap away", "Back to Drive", withCam = false)
+        interruptedSince != null -> Card(Kind.Interrupted, "Your dash cam stopped", "It was recording ${ago(now - interruptedSince)} and didn't stop properly. Clips before that are kept.",
+            "Resume Drive + dash cam", withCam = true)
+        carConnected -> Card(Kind.Driving, "You're driving", "Connected to ${carName ?: "your car"}", "Drive mode", withCam = false)
+        else -> null
+    }
+
+    private fun ago(ms: Long): String { val m = (ms / 60_000).coerceAtLeast(0); return if (m < 1) "just now" else if (m < 60) "$m min ago" else "${m / 60} h ago" }
 }
 
 object NavText {

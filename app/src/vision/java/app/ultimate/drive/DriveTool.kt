@@ -39,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.FiberManualRecord
@@ -300,7 +301,7 @@ private fun DrivePage(
             Tile(Icons.Rounded.Mic, "Say where", Modifier.weight(1f)) {
                 runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }
             }
-            Tile(Icons.Rounded.Map, "Open ${if (s.nav == NavApp.Any) "maps" else s.nav.label}", Modifier.weight(1f)) { openMaps() }
+            Tile(Icons.Rounded.Map, DriveText.mapsLabel(s.nav.label, s.nav == NavApp.Any), Modifier.weight(1f)) { openMaps() }
         }
         // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
         TalkRow()
@@ -343,7 +344,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
         }
         if (on) LiveView(road, s.mph, s.hoodLine)
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("Keep last minute", Accent, Modifier.weight(1.4f)) { DashCamService.keep(context) }
+            BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         } else {
             if (driving && s.dashStart == DashStart.Ask && !offered) Text("You're driving. Start the dash cam?", color = Color.White, fontSize = 16.sp)
@@ -496,7 +497,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
             Text("Kept clips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
         }
         Note(if (dash.loopClips > 0) "Loop: ${dash.loopClips} clips, ${DriveText.size(dash.loopBytes)}. Kept clips are in your gallery under Movies/Ultimate Dash Cam." else "Kept clips are in your gallery under Movies/Ultimate Dash Cam.")
-        if (kept.isEmpty()) Note("Nothing kept yet. A bump, a sudden stop or Keep last minute saves the clip here.")
+        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Save last 60 s saves the clip here.")
         kept.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
