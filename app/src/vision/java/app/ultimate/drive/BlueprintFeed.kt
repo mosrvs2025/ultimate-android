@@ -29,7 +29,10 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
     private val sm = ctx.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
     private val history = History<String>(24000, 75_000_000_000L)
-    private val types = listOf(1,2,4,5,6,8,9,10,11,12,13,15,36)
+    private val types = listOf(Sensor.TYPE_ACCELEROMETER,Sensor.TYPE_MAGNETIC_FIELD,Sensor.TYPE_GYROSCOPE,
+        Sensor.TYPE_LIGHT,Sensor.TYPE_PRESSURE,Sensor.TYPE_PROXIMITY,Sensor.TYPE_GRAVITY,
+        Sensor.TYPE_LINEAR_ACCELERATION,Sensor.TYPE_ROTATION_VECTOR,Sensor.TYPE_RELATIVE_HUMIDITY,
+        Sensor.TYPE_AMBIENT_TEMPERATURE,Sensor.TYPE_GAME_ROTATION_VECTOR,36 /* hinge angle */)
     private val registered = mutableListOf<String>()
     private val last = mutableMapOf<String,Long>()
     private val trace = java.util.ArrayDeque<Float>()
@@ -43,12 +46,28 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         private set
     var fixTime: Long? = null
     var samples = 0L
+    var wifi by mutableStateOf("Off")
+        private set
+    fun wifiSnapshot() {
+        wifi = runCatching {
+            val manager = ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as android.net.wifi.WifiManager
+            val cached = manager.scanResults
+            val now = SystemClock.elapsedRealtimeNanos()
+            val fresh = cached.filter { it.timestamp > 0 && now-it.timestamp*1000L in 0L..30_000_000_000L }
+            // Store channel conditions only. No SSIDs, BSSIDs or other device identifiers.
+            fresh.sortedByDescending { it.level }.take(32).forEach {
+                add("wifi_cache", it.timestamp*1000L,JSONObject().put("mhz",it.frequency).put("rssiDbm",it.level))
+            }
+            if (fresh.isEmpty()) "No recent results" else "${minOf(32,fresh.size)} readings"
+        }.getOrDefault("Unavailable")
+    }
     var strength: Int? = null
     var lux: Float? = null
     var pressure: Float? = null
     val channels get() = last.size
     fun graph() = trace.toList()
     fun start() {
+        registered.clear()
         open = true
         types.forEach { type ->
             sm.getDefaultSensor(type)?.let { sensor ->
@@ -116,6 +135,10 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
             "Scanning"
         }.getOrDefault("Unavailable")
     }
+    fun frame(ns: Long, s: FrameStats) {
+        add("preview",ns,JSONObject().put("meanLuma",s.mean).put("nearBlackPct",s.darkPct)
+            .put("nearWhitePct",s.whitePct).put("horizontalDetail",s.detail))
+    }
     fun mark(label: String, ns: Long = SystemClock.elapsedRealtimeNanos()) =
         add("marker",ns,JSONObject().put("label",label))
     fun snapshot(mark: Long, beforeSec: Int, mode: String, reason: String, clip: String? = null): Take {
@@ -125,7 +148,8 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         val h = JSONObject().put("schema","ultimate.blueprint/1").put("mode",mode).put("reason",reason)
             .put("clipHint",clip).put("savedUtcMs",System.currentTimeMillis()).put("endNs",end)
             .put("triggerNs",mark).put("requestedLeadSec",beforeSec).put("rows",rows.size)
-            .put("registered",JSONArray(registered)).put("gps",gps).put("ble",radio)
+            .put("registered",JSONArray(registered)).put("gps",if (fixTime == null) gps else BlueprintClock.state(fixTime,end)).put("ble",radio)
+            .put("wifiCache",wifi).put("fixNs",fixTime)
             .put("overflowSinceOpen",history.overflow).put("bleThrottledSinceOpen",skipped)
             .put("batteryPercent",battery.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY))
             .put("thermalStatus",(ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).currentThermalStatus)

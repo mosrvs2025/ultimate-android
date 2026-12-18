@@ -152,7 +152,7 @@ private val Dim = Color(0xFFA9B3C1)
 private val Accent = Color(0xFF39D0C3)
 private val Rec = Color(0xFFFF4757)
 
-private enum class Page { Drive, Settings, Clips, Blueprint }
+private enum class Page { Drive, Settings, Clips }
 
 private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
@@ -211,7 +211,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     }
     fun record(byDrive: Boolean) {
         val need = buildList {
-            add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_COARSE_LOCATION); add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (s.sound) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filterNot { context.granted(it) }
@@ -225,19 +225,16 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     }
     // "Start automatically": as soon as Drive mode can tell you are driving.
     var offered by remember { mutableStateOf(false) }
-    LaunchedEffect(driving, s.dashStart, page == Page.Blueprint) {
-        if (page == Page.Blueprint) return@LaunchedEffect
+    LaunchedEffect(driving, s.dashStart) {
         if (driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
     }
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
             Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered,
-                gpsStatus = BlueprintClock.state(fixNs, checkNs), onBlueprint = { page = Page.Blueprint },
-                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
+                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
-            Page.Blueprint -> BlueprintScreen { page = Page.Drive }
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
         }
@@ -260,7 +257,7 @@ private fun mediaKey(context: Context, code: Int) {
 @Composable
 private fun DrivePage(
     store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
-    gpsStatus: String, onBlueprint: () -> Unit, onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
+    onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -292,10 +289,9 @@ private fun DrivePage(
                 }
                 Text(when {
                     !located -> "Allow location to see your speed"
-                    gpsStatus != "GPS live" -> gpsStatus
+                    mps == null -> "Waiting for fresh GPS · speed hidden"
                     CarLink.connected -> "Driving · ${CarLink.carName ?: "your car"} connected"
                     driving -> "Driving"
-                    mps == null -> "Waiting for GPS…"
                     else -> "Not moving much"
                 }, color = Dim, fontSize = 15.sp)
             }
@@ -303,10 +299,13 @@ private fun DrivePage(
         }
         if (!located) Pill("Allow location", onAllowGps)
         CarGuessCard(store, s)
-        if (dash.startedMs == 0L) BlueprintEntry(onBlueprint)
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (s.watch) RoadPanel(s, dash, road, onSettings)
+        if (dash.startedMs == 0L) {
+            val host = context.applicationContext as UltimateApp
+            host.tools.firstOrNull { it.id == "blueprint" }?.let { tool -> BlueprintEntry { host.shell.open(tool) } }
+        }
         // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
         PhonesStrip()
 

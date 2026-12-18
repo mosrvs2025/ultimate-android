@@ -13,6 +13,13 @@ class BlueprintClockTest {
         assertFalse(BlueprintClock.fresh(null, last))
         assertFalse(BlueprintClock.fresh(0L, 1L))
     }
+    @Test fun rowBoundaryIsNotAnEdge() {
+        val flat = FrameStats.measure(intArrayOf(0,0,255,255),2)
+        assertEquals(0.0,flat.detail,0.01)
+        assertEquals(50.0,flat.whitePct,0.01)
+        assertEquals(50.0,flat.darkPct,0.01)
+        assertEquals(255.0,FrameStats.measure(intArrayOf(0,255),2).detail,0.01)
+    }
     @Test fun historyIsBoundedAndSnapshotIndependent() {
         val h = History<String>(2, 10)
         h.add(0,"a"); h.add(3,"b")

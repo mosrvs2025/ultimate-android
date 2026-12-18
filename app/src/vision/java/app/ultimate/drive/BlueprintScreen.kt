@@ -113,6 +113,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     val ctx = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
+    val dash by DashCam.state.collectAsState()
     var resumed by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     var movie by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(false) }
@@ -185,7 +186,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102E36),ink,ink)))
         .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            Action("‹  Drive",!cam.busy) { exit() }
+            Action("‹  Back",!cam.busy) { exit() }
             Text("Blueprint",color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
             Action("Library",!cam.busy) { library() }
         }
@@ -195,7 +196,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 Text("Capture a moment",color=Color.White,fontSize=24.sp)
                 Text("Signals are ready without a camera.",color=haze,fontSize=14.sp)
                 Spacer(Modifier.height(12.dp))
-                Action("Open camera",!cam.busy,true) { request("Camera",Manifest.permission.CAMERA) }
+                Action(if (dash.startedMs > 0L) "Dash cam active" else "Open camera",!cam.busy && dash.startedMs == 0L,true) { request("Camera",Manifest.permission.CAMERA) }
             }
             Text(if (cam.filming) "● REC  ${(now-cam.trigger)/1_000_000_000}s" else "${feed.channels} sources  ·  $count observations",
                 modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(curve).background(ink.copy(alpha=.86f)).padding(10.dp),
@@ -215,7 +216,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 if (cam.filming) cam.stop() else cam.capture(movie,audio)
             }
             Action("Save signals",resumed && !cam.busy,!camera) { cam.begin(); cam.commit("Signals") }
-            Action("±10s moment",resumed && !cam.busy) {
+            Action("Moment",resumed && !cam.busy) {
                 cam.begin()
                 scope.launch {
                     for (i in 10 downTo 1) { cam.status = "Collecting signals · $i s left"; delay(1000) }
@@ -237,8 +238,10 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 if (bluetooth) bluetooth=false else request("BLE",blePermission)
             }
         }
+        if (location) Action("Read Wi-Fi cache · ${feed.wifi}",!cam.busy) { feed.wifiSnapshot() }
         if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
         Text("Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent signals available. Moment adds 10 s after your tap. No pre-roll video or audio.",color=haze)
+        Text("GPS enables an optional Wi-Fi cache reading. Results up to 30 seconds old retain their scan time. No network names or addresses.",color=haze,fontSize=13.sp)
         Text("Changing GPS or Bluetooth starts a new signal buffer. BLE samples signal strength only. Saved captures stay private until exported. Use while parked.",color=haze,fontSize=13.sp)
     }
 }
@@ -297,7 +300,12 @@ private fun Review(dir: File, back: () -> Unit) {
         Text(date(dir),color=mint)
         if (image.exists()) {
             val pic by produceState<android.graphics.Bitmap?>(null,dir) {
-                value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(image.path,BitmapFactory.Options().apply { inSampleSize = 4 }) }
+                value = withContext(Dispatchers.IO) { runCatching {
+                    val rotation = androidx.exifinterface.media.ExifInterface(image.path).rotationDegrees
+                    val bitmap = checkNotNull(BitmapFactory.decodeFile(image.path,BitmapFactory.Options().apply { inSampleSize = 4 }))
+                    android.graphics.Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
+                        android.graphics.Matrix().apply { postRotate(rotation.toFloat()) },true)
+                }.getOrNull() }
             }
             pic?.let { Image(it.asImageBitmap(),"Captured photo",Modifier.fillMaxWidth().height(280.dp)) }
         }
@@ -312,12 +320,19 @@ private fun Review(dir: File, back: () -> Unit) {
         }
         data?.let { d ->
             if (d.points.isNotEmpty()) {
+                val peak = remember(d) { d.points.indices.maxByOrNull { kotlin.math.abs(d.points[it].second-9.81f) } ?: 0 }
                 val p = d.points[(slider*d.points.lastIndex).toInt()]
                 val seconds = (p.first-d.trigger)/1e9
                 Text("%+.2f s from tap or Keep   ·   %.2f m/s²".format(seconds,p.second),color=mint)
-                Trace(d.points.map { it.second },slider)
+                Trace(remember(d) { d.points.map { it.second } },slider)
+                Action("Jump to strongest motion") {
+                    slider = peak.toFloat()/d.points.lastIndex.coerceAtLeast(1)
+                    player?.pause()
+                    player?.seekTo(((d.points[peak].first-d.trigger)/1_000_000L).coerceAtLeast(0L).toInt())
+                }
                 Slider(value=slider,onValueChange={ slider=it; player?.pause() },onValueChangeFinished={
-                    player?.seekTo((seconds*1000).toInt().coerceAtLeast(0))
+                    val stamp = d.points[(slider*d.points.lastIndex).toInt()].first
+                    player?.seekTo(((stamp-d.trigger)/1_000_000L).coerceAtLeast(0L).toInt())
                 })
                 if (movie.exists()) Text("Drag to seek approximately. Camera startup can shift video timing.",color=haze)
             }

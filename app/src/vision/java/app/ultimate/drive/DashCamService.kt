@@ -103,7 +103,8 @@ class DashCamService : LifecycleService() {
     private val sudden = Impact.SuddenStop()
     private val detector = DriveDetector()
     @Volatile private var lastLoc: Location? = null
-    private var timeline: BlueprintFeed? = null
+    @Volatile private var timeline: BlueprintFeed? = null
+    private var lastQualityNs = 0L
     private fun freshLocation() = lastLoc?.takeIf { BlueprintClock.fresh(it.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos()) }
     @Volatile private var settings = DriveSettings()
     private var slowSince = -1L
@@ -295,6 +296,15 @@ class DashCamService : LifecycleService() {
         val scaled = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
         val small = if (scaled === upright) scaled.copy(Bitmap.Config.ARGB_8888, false) else scaled
         DashCam.frame.value = small
+        val target = timeline
+        val tick = SystemClock.elapsedRealtimeNanos()
+        if (target != null && tick-lastQualityNs >= 500_000_000L) {
+            lastQualityNs = tick
+            val stats = FrameStats.measure(IntArray(32*18) { k ->
+                RoadLight.luma(small.getPixel((k % 32)*(small.width-1)/31,(k / 32)*(small.height-1)/17))
+            },32)
+            main.post { if (target === timeline) target.frame(tick,stats) }
+        }
         if (!settings.watch || now - lastFrameMs < 250 || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
         lastFrameMs = now
         val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
@@ -319,7 +329,7 @@ class DashCamService : LifecycleService() {
         val long = maxOf(upright.width, upright.height)
         val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
         val l = lastLoc
-        val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
+        val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
         val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
         val r = DashCam.road.value
         DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
