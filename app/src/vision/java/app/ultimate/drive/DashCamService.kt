@@ -182,7 +182,7 @@ class DashCamService : LifecycleService() {
                 overlay = fx
             }
         } else null
-        fun group(frames: ImageAnalysis?) = UseCaseGroup.Builder().addUseCase(vc).apply {
+        fun group(frames: androidx.camera.core.UseCase?) = UseCaseGroup.Builder().addUseCase(vc).apply {
             frames?.let { addUseCase(it) }
             fx?.let { addEffect(it) }
         }.build()
@@ -193,9 +193,14 @@ class DashCamService : LifecycleService() {
             android.util.Log.w("DashCam", "recording with 16:9 frames failed", first)
             p.unbindAll()
             p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = false)))
-        }.getOrElse { err ->
-            android.util.Log.w("DashCam", "recording with frames failed", err)
+        }.recoverCatching { second ->
+            // Some cameras refuse recording plus frames for analysis but allow recording plus a preview: take the frames from a preview instead.
+            android.util.Log.w("DashCam", "recording with frames failed; trying a preview", second)
             p.unbindAll(); analysis = null
+            p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(previewFrames(rotation)))
+        }.getOrElse { err ->
+            android.util.Log.w("DashCam", "recording with a preview failed", err)
+            p.unbindAll(); analysis = null; closePreviewFrames()
             DashCam.road.value = DashCam.road.value.copy(available = false, why = "This phone's camera can't record and watch the road at the same time (${err.message ?: err.javaClass.simpleName}).")
             p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(null))
         }
@@ -220,14 +225,60 @@ class DashCamService : LifecycleService() {
         sensorLongMm = info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)?.let { maxOf(it.width, it.height) }
     }
 
+    // Frames from a preview, for cameras that won't hand out analysis frames while recording.
+    private var previewReader: android.media.ImageReader? = null
+    private var previewThread: HandlerThread? = null
+    @Volatile private var previewRotation = 0
+
+    /** A preview whose picture goes to a small reader here (never to the screen), read at most four times a second like [look]. */
+    private fun previewFrames(rotation: Int): androidx.camera.core.Preview {
+        val pv = androidx.camera.core.Preview.Builder().setTargetRotation(rotation)
+            .setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                .setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build()).build()
+        pv.setSurfaceProvider(ContextCompat.getMainExecutor(this)) { req ->
+            closePreviewFrames()
+            val t = HandlerThread("dash-preview").apply { start() }; previewThread = t
+            val reader = android.media.ImageReader.newInstance(req.resolution.width, req.resolution.height, android.graphics.ImageFormat.YUV_420_888, 2)
+            previewReader = reader
+            req.setTransformationInfoListener(ContextCompat.getMainExecutor(this)) { info -> previewRotation = info.rotationDegrees }
+            reader.setOnImageAvailableListener({ r ->
+                val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
+                try {
+                    val now = System.currentTimeMillis()
+                    if (running && !stopping && now - lastFrameMs >= 250) {
+                        lastFrameMs = now
+                        val frame = Yuv.toBitmap(img); val rot = previewRotation
+                        // Same thread as the analysis frames, so the detector is never used and closed at once.
+                        analysisRun.execute { if (running && !stopping) runCatching { lookAt(frame, rot, now) } else frame.recycle() }
+                    }
+                } catch (_: Throwable) {
+                } finally { img.close() }
+            }, Handler(t.looper))
+            req.provideSurface(reader.surface, ContextCompat.getMainExecutor(this)) { }
+        }
+        return pv
+    }
+
+    private fun closePreviewFrames() {
+        runCatching { previewReader?.close() }; previewReader = null
+        previewThread?.quitSafely(); previewThread = null
+    }
+
     /** One look at the road (at most four a second). */
     private fun look(image: ImageProxy) {
         try {
             val now = System.currentTimeMillis()
             if (!running || stopping || now - lastFrameMs < 250) return
             lastFrameMs = now
-            val frame = image.toBitmap()
-            val upright = RoadDetector.upright(frame, image.imageInfo.rotationDegrees)
+            lookAt(image.toBitmap(), image.imageInfo.rotationDegrees, now)
+        } catch (_: Throwable) {
+        } finally { image.close() }
+    }
+
+    /** The live view and road watch for one frame. Recycles [frame]. */
+    private fun lookAt(frame: Bitmap, rotationDegrees: Int, now: Long) {
+        run {
+            val upright = RoadDetector.upright(frame, rotationDegrees)
             // The live view in Drive mode: a small copy, never saved.
             DashCam.frame.value = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
             if (!settings.watch) { if (upright !== frame) upright.recycle(); frame.recycle(); return }
@@ -249,8 +300,7 @@ class DashCamService : LifecycleService() {
             val r = DashCam.road.value
             DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
             v.alert?.let { a -> main.post { warn(a) } }
-        } catch (_: Throwable) {
-        } finally { image.close() }
+        }
     }
 
     private fun warn(a: RoadAlert) {
@@ -456,6 +506,7 @@ class DashCamService : LifecycleService() {
         runCatching { recording?.close() }; recording = null
         runCatching { provider?.unbindAll() }
         runCatching { analysis?.clearAnalyzer() }; analysis = null
+        closePreviewFrames()
         runCatching { tts?.shutdown() }; tts = null; ttsReady = false
         runCatching { tone?.release() }; tone = null
         roadDetector?.let { d -> analysisRun.execute { d.close() } }; roadDetector = null; triedDetector = false
