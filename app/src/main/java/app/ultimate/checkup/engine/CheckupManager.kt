@@ -131,7 +131,9 @@ class CheckupManager(private val app: UltimateApp) : WorkSource {
 
     /** Ad SDKs per app from Pluck's code scan, or null when it has never run (unknown, not "none"). */
     private fun adSdks(): Map<String, List<String>>? {
-        val results = app.pluckScans.results.value
+        // Only results found with today's rules: older ones can carry findings the scanner has since learned were wrong (it once
+        // listed Ultimate itself, and many apps with only Google's advertising-ID code, as having ads).
+        val results = app.pluckScans.results.value.filterValues { it.current }
         if (results.isEmpty()) return null
         val ads = TrackerScanner.catalog.filter { it.kind == SdkKind.Ads }.map { it.name }.toSet()
         return results.mapValues { (_, r) -> r.sdks.filter { it in ads } }

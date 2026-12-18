@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Share
@@ -737,7 +738,16 @@ private fun RunRow(job: AudioJob, onRename: (app.ultimate.audio.engine.AudioEntr
                     AudioStatus.Cancelled -> Sub("Cancelled")
                 }
             }
-            (job.status as? AudioStatus.Done)?.let { d -> androidx.compose.material3.IconButton({ onRename(d.entry) }) { Icon(Icons.Rounded.Edit, "Rename ${d.entry.displayName}") } }
+            (job.status as? AudioStatus.Done)?.let { d ->
+                val ctx = LocalContext.current
+                // Straight into the editor with the new file, to trim or fade it.
+                androidx.compose.material3.IconButton({
+                    (ctx.applicationContext as? app.ultimate.UltimateApp)?.let { a ->
+                        a.tools.firstOrNull { it.id == "audioedit" }?.let { t -> a.shell.open(t, app.ultimate.core.ToolLaunch(openItemId = d.entry.id)) }
+                    }
+                }) { Icon(Icons.Rounded.ContentCut, "Edit ${d.entry.displayName} in the audio editor") }
+                androidx.compose.material3.IconButton({ onRename(d.entry) }) { Icon(Icons.Rounded.Edit, "Rename ${d.entry.displayName}") }
+            }
         }
         (job.status as? AudioStatus.Done)?.let { AudioPlayerBar(Uri.parse(it.entry.uri), it.entry.peaks, Modifier.padding(top = 6.dp)) }
     }

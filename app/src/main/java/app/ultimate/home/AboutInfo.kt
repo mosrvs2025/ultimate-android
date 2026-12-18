@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.71.0", listOf(
+            "New: Audio editor. Open any audio file, or the sound of a video, and trim it, cut parts out, fade in and out, make it louder or quieter, silence a part, repeat a part, even out the level and take out long pauses. Drag across the wave to pick a part (big handles to adjust it), pinch to zoom, and press play to hear every change straight away. Undo and redo everything, and save as MP3, M4A, WAV or Opus. Saving makes a new file in Music/Ultimate; the file you opened is never changed.",
+            "Files made in Video to audio have an Edit (scissors) button that opens them in the audio editor.",
+            "Phone checkup and Pluck no longer show ad findings saved by older versions of the scanner, which could still list Ultimate+ itself, and many apps with only Google's advertising ID, as having ads. Those apps are scanned again with today's rules the next time Pluck looks.",
+        ), tries = listOf("audioedit", "audio", "checkup")),
         Entry("2.70.1", listOf(
             "Phone checkup is more accurate. Ultimate+ no longer lists itself as containing ads: the checkup's own list of what to look for was being read as ad code. Google AdMob is only reported when the ad code is really there, not just Google's advertising ID, which made AdMob look like it was in about 90 apps, Authenticator and Excel among them.",
             "Apps installed by Samsung's own Good Lock, Galaxy Wearable, Smart Switch or updater, and web apps added from Chrome, no longer count as \"from outside an app store\".",

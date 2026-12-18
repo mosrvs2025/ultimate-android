@@ -112,6 +112,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_RECORDER) add(app.ultimate.recipes.RecipesTool(this@UltimateApp))
             if (BuildConfig.HAS_SQUEEZE) add(SqueezeTool(this@UltimateApp))
             if (BuildConfig.HAS_AUDIO) add(AudioTool(this@UltimateApp))
+            if (BuildConfig.HAS_AUDIO) add(app.ultimate.audio.edit.AudioEditorTool(this@UltimateApp))
             if (BuildConfig.HAS_PLUCK) add(PluckTool(this@UltimateApp))
             if (BuildConfig.HAS_SOUND) add(SoundTool(this@UltimateApp))
             if (BuildConfig.HAS_SOUND && BuildConfig.HAS_RULES) add(app.ultimate.echo.EchoTool(this@UltimateApp))

@@ -20,7 +20,7 @@ class RenameToolsTest {
 
     @Test fun toolsThatMakeFilesCanRenameThem() {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
-        val renamable = setOf("audio", "squeeze", "studio", "recorder", "photos")
+        val renamable = setOf("audio", "audioedit", "squeeze", "studio", "recorder", "photos")
         for (t in app.tools.filter { it.id in renamable }) {
             assertTrue("${t.id} offers rename", t.canRename(item(t.id, "content://media/external/audio/media/1")))
             assertFalse("${t.id} has nothing to rename without a file", t.canRename(item(t.id, null)))
@@ -30,12 +30,12 @@ class RenameToolsTest {
 
     @Test fun toolsWithoutFilesDoNotOfferIt() {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
-        for (t in app.tools.filter { it.id !in setOf("audio", "squeeze", "studio", "recorder", "photos") }) assertFalse("${t.id} should not offer rename", t.canRename(item(t.id, "content://x")))
+        for (t in app.tools.filter { it.id !in setOf("audio", "audioedit", "squeeze", "studio", "recorder", "photos") }) assertFalse("${t.id} should not offer rename", t.canRename(item(t.id, "content://x")))
     }
 
     @Test fun renamingAResultThatIsGoneFailsPolitely() = runBlocking {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
-        for (t in app.tools.filter { it.id in setOf("audio", "squeeze", "studio", "recorder", "photos") }) {
+        for (t in app.tools.filter { it.id in setOf("audio", "audioedit", "squeeze", "studio", "recorder", "photos") }) {
             val r = t.rename("no-such-id", "New name")
             assertTrue("${t.id} reports a failure", r.isFailure)
             assertEquals(false, r.exceptionOrNull()?.message.isNullOrBlank())

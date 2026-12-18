@@ -1,16 +1,23 @@
 package app.ultimate.pluck
 
+import app.ultimate.pluck.engine.ScanStore
 import app.ultimate.pluck.engine.SdkKind
 import app.ultimate.pluck.engine.TrackerScanner
 import app.ultimate.pluck.model.AppSource
 import app.ultimate.pluck.model.arrange
 import app.ultimate.pluck.model.Replacements
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TrackerScannerTest {
     private fun dex(vararg descriptors: String) = descriptors.joinToString("\u0000") { "L$it;" }.toByteArray(Charsets.US_ASCII)
+
+    @Test fun resultsFromOlderRulesAreNotTrusted() {
+        assertFalse(ScanStore.Record(1, 1, listOf("AppLovin")).current)
+        assertTrue(ScanStore.Record(1, 1, emptyList(), emptyList(), TrackerScanner.RULES).current)
+    }
 
     @Test fun findsKnownSdksByClassPrefix() {
         val found = TrackerScanner.findIn(dex("com/applovin/sdk/AppLovinSdk", "com/google/firebase/crashlytics/FirebaseCrashlytics", "com/example/Main"))

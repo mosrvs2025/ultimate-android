@@ -28,6 +28,8 @@ data class AudioEntry(
     val sampleRate: Int,
     val channels: Int,
     val peaks: List<Float>,
+    /** Made in the audio editor (listed there) rather than converted from a video. */
+    val edited: Boolean = false,
 )
 
 /** History of finished conversions. Entries disappear when their file is deleted outside the app. */
@@ -80,13 +82,13 @@ class AudioStore(private val context: Context) {
 
     private fun AudioEntry.toJson() = JSONObject().put("id", id).put("at", createdAt).put("src", sourceName).put("name", displayName)
         .put("uri", uri).put("bytes", bytes).put("dur", durationMs).put("fmt", format.name).put("br", bitrate)
-        .put("sr", sampleRate).put("ch", channels).put("peaks", JSONArray(peaks.map { (it * 100).toInt() }))
+        .put("sr", sampleRate).put("ch", channels).put("peaks", JSONArray(peaks.map { (it * 100).toInt() })).put("ed", edited)
 
     private fun JSONObject.toEntry(): AudioEntry {
         val p = getJSONArray("peaks")
         return AudioEntry(
             getString("id"), getLong("at"), getString("src"), getString("name"), getString("uri"), getLong("bytes"), getLong("dur"),
-            OutFormat.valueOf(getString("fmt")), getInt("br"), getInt("sr"), getInt("ch"), (0 until p.length()).map { p.getInt(it) / 100f },
+            OutFormat.valueOf(getString("fmt")), getInt("br"), getInt("sr"), getInt("ch"), (0 until p.length()).map { p.getInt(it) / 100f }, optBoolean("ed", false),
         )
     }
 }

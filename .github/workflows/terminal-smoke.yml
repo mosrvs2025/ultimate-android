@@ -41,7 +41,7 @@ jobs:
           # The default options plus an emulated back camera, for the dash cam test.
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: |
-            gradle --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process :app:connectedUltimateplusDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.ultimate.TerminalSmokeTest,app.ultimate.OpusRoundTripTest,app.ultimate.RecorderRemuxTest,app.ultimate.ShorterAudioTest,app.ultimate.DashCamTest,app.ultimate.RoadDetectorTest,app.ultimate.CameraComboTest
+            gradle --no-daemon --max-workers=1 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" -Pkotlin.compiler.execution.strategy=in-process :app:connectedUltimateplusDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=app.ultimate.TerminalSmokeTest,app.ultimate.OpusRoundTripTest,app.ultimate.RecorderRemuxTest,app.ultimate.ShorterAudioTest,app.ultimate.AudioEditorTest,app.ultimate.DashCamTest,app.ultimate.RoadDetectorTest,app.ultimate.CameraComboTest
             adb pull /sdcard/Download/dashframe.png app/build/outputs/androidTest-results/dashframe.png || true
       - uses: actions/upload-artifact@v4
         if: always()
