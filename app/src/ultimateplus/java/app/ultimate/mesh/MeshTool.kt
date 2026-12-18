@@ -153,6 +153,7 @@ class MeshTool(context: Context) : Tool {
         androidx.activity.compose.BackHandler(camMode != null || hubPeer != null) { if (camMode != null) camMode = null else hubPeer = null }
         var codeShown by remember { mutableStateOf(false) }
         var shownCode by remember { mutableStateOf<String?>(null) }
+        var meshScanning by remember { mutableStateOf(false) }
         // This phone's code for another phone to scan: the mesh code it is on (or remembers, or a new one, starting the mesh with it).
         fun showMyCode() {
             val c = s.code ?: manager.store.loadCode() ?: app.ultimate.mesh.home.CameraPairing.newCode()
@@ -161,10 +162,10 @@ class MeshTool(context: Context) : Tool {
         }
         // Another phone's code was scanned: join its mesh (restarting with that code if this phone was on another one), let that phone
         // watch this one, and, on the camera screen, start the camera once connected.
-        fun joinScanned(t: app.ultimate.mesh.home.CameraPairing.Ticket, thenArm: Boolean) {
+        fun joinScanned(t: app.ultimate.mesh.home.CameraPairing.Ticket, thenArm: Boolean, askCamera: Boolean = !thenArm) {
             camNode.grants.preApprove(t.viewerKey, t.viewerName)
             // Scanned from My cameras: the other phone is the camera, so ask it to start as soon as it is connected (it still has to tap Start).
-            if (!thenArm) askAfterJoin = t.viewerName
+            if (askCamera) askAfterJoin = t.viewerName
             if (s.running && s.code == t.code) { if (thenArm) requestArm(); return }
             uiScope.launch {
                 joining = "Connecting to ${app.ultimate.mesh.home.DeviceNames.friendly(t.viewerName)}…"
@@ -197,6 +198,8 @@ class MeshTool(context: Context) : Tool {
             CameraAskDialog(who, onStart = { CamAsks.pending.value = null; camMode = "camera"; startCameraHere() }, onNotNow = { CamAsks.pending.value = null })
         }
         if (codeShown) CodeDialog(pairQr, shownCode) { codeShown = false }
+        // Connecting another phone from the main screen: scan its code and join its mesh, nothing else (no camera is asked to start).
+        if (meshScanning) { CodeScanner({ t -> joinScanned(t, thenArm = false, askCamera = false) }) { meshScanning = false }; return }
         if (camSettings) CameraSettingsDialog({ camSettings = false }) { CameraModeCard(camStatus, camGrants, camProblems, viewerCode, camActions) }
         renaming?.let { id -> val p = s.peers.firstOrNull { it.id == id }
             if (p == null) renaming = null else RenameDialog(manager.label(p), p.name, onSave = { manager.setNickname(id, it); renaming = null }, onClose = { renaming = null }) }
@@ -302,6 +305,14 @@ class MeshTool(context: Context) : Tool {
                 item { CarNetworkSection() }
                 if (!s.running) item {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // The quick way: one phone shows its code, the other scans it. Both end up on the same mesh, already trusted.
+                        Text("Connect your other phone", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                        Text("On one phone tap Show my code, on the other tap Scan a code. That's it: no typing.", style = MaterialTheme.typography.bodySmall)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(::showMyCode, Modifier.weight(1f)) { Text("Show my code") }
+                            OutlinedButton({ meshScanning = true }, Modifier.weight(1f)) { Text("Scan a code") }
+                        }
+                        Text("Or type it yourself", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.labelLarge)
                         Text("Type the same pairing code on each of your devices. Only devices with the code can see this phone or send it anything, and everything they exchange is encrypted with it. Nothing listens until you press Start.",
                             style = MaterialTheme.typography.bodySmall)
                         if (code.trim().length >= 6) { val bits = MeshWire.codeBits(code.trim()); Text(if (bits < 40) "This code is short enough to be guessed by someone who records your Wi-Fi. A longer one (a few words) is much safer." else "Code strength: good.", style = MaterialTheme.typography.labelSmall, color = if (bits < 40) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary) }
@@ -317,7 +328,17 @@ class MeshTool(context: Context) : Tool {
                 } else {
                     // Your devices: one compact row each. Tap to open everything you can do with it.
                     item { Text("Your devices", Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
-                    if (s.peers.isEmpty()) item { Text("No other devices yet. Start the mesh with the same code on your other phone, or use Show my code on a camera screen.", Modifier.padding(16.dp), style = MaterialTheme.typography.bodySmall) }
+                    if (s.peers.isEmpty()) item {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("No other devices yet. Tap Show my code here and Scan a code on your other phone.", style = MaterialTheme.typography.bodySmall)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(::showMyCode, Modifier.weight(1f)) { Text("Show my code") }
+                                OutlinedButton({ meshScanning = true }, Modifier.weight(1f)) { Text("Scan a code") }
+                            }
+                        }
+                    } else item {
+                        TextButton({ codeShown = false; showMyCode() }, Modifier.padding(horizontal = 8.dp)) { Text("Add another device") }
+                    }
                     items(s.peers, key = { "row-" + it.id }) { p ->
                         DeviceRow(manager.label(p), deviceLine(p, s, liveTracks[p.id]?.video != null), p.id in s.alive, p.id in s.viewing && p.profile.camOn) { hubPeer = p.id }
                     }
