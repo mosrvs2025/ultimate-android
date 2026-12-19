@@ -112,6 +112,9 @@ class DashCamService : LifecycleService() {
     @Volatile private var roadDetector: RoadDetector? = null
     @Volatile private var triedDetector = false
     private var roadWatch = RoadWatch()
+    private var signals = SignalWatch()
+    /** This drive's summary in the making (only while GPS is allowed and trips are on). */
+    @Volatile private var tripLog: TripLog? = null
     private var lastFrameMs = 0L
     /** The live picture refreshes about ten times a second; road watch looks on its own thread, so a slow look never holds it up. */
     private var lastLiveMs = 0L
@@ -157,12 +160,14 @@ class DashCamService : LifecycleService() {
         DashCam.road.value = RoadState(on = settings.watch)
         if (settings.watch) {
             roadWatch = RoadWatch(warnTooClose = settings.warnClose, warnBrake = settings.warnBrake, warnMoved = settings.warnMoved, hoodLine = settings.hoodLine)
+            signals = SignalWatch(warnGreen = settings.warnGreen)
             tone = runCatching { ToneGenerator(AudioManager.STREAM_MUSIC, 90) }.getOrNull()
             if (settings.speak) tts = TextToSpeech(this) { ok -> ttsReady = ok == TextToSpeech.SUCCESS }.apply {
                 setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
             }
         }
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultimate:dashcam").apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }
+        tripLog = if (located && settings.trips) TripLog(System.currentTimeMillis()) else null
         if (located) startLocation()
         startSensors()
         val future = ProcessCameraProvider.getInstance(this)
@@ -317,21 +322,37 @@ class DashCamService : LifecycleService() {
         val l = lastLoc
         val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
         val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+        // Traffic lights: which lamp is lit is read from the pixels in the box.
+        val lights = seen.filter { it.kind == RoadKind.TrafficLight }.map { it to TrafficLights.classify(pixelsIn(upright, it)) }
+        val sv = signals.feed(now, speed, lights, seen.filter { it.kind == RoadKind.StopSign })
         val r = DashCam.road.value
-        DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f))
-        v.alert?.let { a -> main.post { warn(a) } }
+        DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f), light = sv.light, stopSign = sv.stopSign)
+        (v.alert ?: sv.alert)?.let { a -> main.post { warn(a) } }
+    }
+
+    /** Up to about 400 pixels from inside [s]'s box, evenly spread. */
+    private fun pixelsIn(b: Bitmap, s: Seen): IntArray {
+        val x0 = (s.left * b.width).toInt().coerceIn(0, b.width - 1); val x1 = (s.right * b.width).toInt().coerceIn(x0 + 1, b.width)
+        val y0 = (s.top * b.height).toInt().coerceIn(0, b.height - 1); val y1 = (s.bottom * b.height).toInt().coerceIn(y0 + 1, b.height)
+        val w = x1 - x0; val h = y1 - y0
+        val step = maxOf(1, kotlin.math.sqrt(w * h / 400.0).toInt())
+        val out = ArrayList<Int>()
+        var y = y0; while (y < y1) { var x = x0; while (x < x1) { out += b.getPixel(x, y); x += step }; y += step }
+        return out.toIntArray()
     }
 
     private fun warn(a: RoadAlert) {
         if (!running) return
         val r = DashCam.road.value
         DashCam.road.value = r.copy(alert = a, alertAtMs = System.currentTimeMillis(),
-            tooClose = r.tooClose + if (a == RoadAlert.TooClose) 1 else 0, brakes = r.brakes + if (a == RoadAlert.Brake) 1 else 0, moved = r.moved + if (a == RoadAlert.TrafficMoved) 1 else 0)
+            tooClose = r.tooClose + if (a == RoadAlert.TooClose) 1 else 0, brakes = r.brakes + if (a == RoadAlert.Brake) 1 else 0, moved = r.moved + if (a == RoadAlert.TrafficMoved) 1 else 0,
+            greens = r.greens + if (a == RoadAlert.LightGreen) 1 else 0)
         runCatching {
             when (a) {
                 RoadAlert.Brake -> tone?.startTone(ToneGenerator.TONE_CDMA_HIGH_L, 700)
                 RoadAlert.TooClose -> tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
                 RoadAlert.TrafficMoved -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
+                RoadAlert.LightGreen -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
             }
         }
         if (ttsReady) main.postDelayed({ runCatching { tts?.speak(a.say, TextToSpeech.QUEUE_FLUSH, null, "road") } }, if (a == RoadAlert.Brake) 750 else 350)
@@ -474,6 +495,7 @@ class DashCamService : LifecycleService() {
     private val locListener = LocationListener { l ->
         lastLoc = l
         val now = System.currentTimeMillis()
+        tripLog?.add(TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (l.hasSpeed()) {
             if (sudden.sample(now, l.speed)) main.post { if (running) keep("Sudden stop") }
             detector.onSpeed(now, l.speed)
@@ -514,11 +536,21 @@ class DashCamService : LifecycleService() {
         finished = true
         running = false
         DriveSignal.dashLive = false; DriveSignal.markDash(this, false)
+        saveTrip()
         cleanup()
         DashCam.startedByDrive = false
         DashCam.state.value = DashState(loopBytes = DashCam.state.value.loopBytes, loopClips = DashCam.state.value.loopClips)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    /** Keeps this drive's summary when it went somewhere (not just across a car park). */
+    private fun saveTrip() {
+        val log = tripLog ?: return
+        tripLog = null
+        val r = DashCam.road.value
+        val t = log.finish(System.currentTimeMillis(), r.tooClose, r.brakes, signals.redWaits, signals.stopSigns)
+        if (t.distanceM >= TripLog.MIN_KEEP_M) runCatching { DriveStore.get(this).addTrip(t) }
     }
 
     private fun cleanup() {
@@ -545,6 +577,7 @@ class DashCamService : LifecycleService() {
         DashCam.state.value = DashCam.state.value.copy(recording = false, startedMs = 0, error = message)
         running = false
         DriveSignal.dashLive = false; DriveSignal.markDash(this, false)
+        saveTrip()
         cleanup()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()

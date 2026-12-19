@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.72.0
+- Drive mode now sees traffic lights and stop signs. Road watch shows the light's colour (red, amber or green) and a chip when there is a stop sign ahead.
+- New: "Tell me when the light turns green". When you have been stopped at a red light and it turns green, a tone and "The light has turned green" let you know. Only while you're stopped, and you can switch it off in Drive settings.
+- New: Trips. Each drive of 300 m or more gets a report: distance, time, average and top speed, stops, waits at red lights, stop signs, hard brakes and hard starts, too-close moments, a smoothness score and a sketch of the route (drawn on the phone, no map service). The Trips page shows the last 7 days at a glance. Trips stay on your phone; delete one or all of them, or switch "Keep trip reports" off.
+
 ## 2.71.1
 - The audio editor opens files much faster. Sound is now read as fast as the phone can decode it (before, it waited a little after every few milliseconds of sound), and long M4A, AAC and FLAC files are read in up to four parts at once. Video to audio gets the same speed-up.
 - A new loading screen in the audio editor: the wave fills in as the file is read, with the percentage and how many times faster than real time it is going, in large text that is easy to read. The loading and error screens no longer show black text on a dark background.
