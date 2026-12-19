@@ -78,6 +78,9 @@ object Changelog {
             "Tap a peak to explore motion, light or sound on a shared timeline. Short supported recordings include 50 ms sound levels. Timing is approximate.",
             "Ultimate+ can sample nearby phones and watch motion while sharing is open. Pair phones in Octopus Mesh and choose who receives readings. Watch sharing ends after five minutes. Missing readings stay visible as gaps."
         )),
+        Entry("3.0.1", listOf(
+            "Drive mode asks \"Seat belt on?\" at the start of each drive, in a slim bar that stays out of the way. Tap Yes, tap the x, or swipe it away and it's gone for that drive; it also fades by itself after a few minutes. If the chime check hears your car's seat belt chime, it asks once more. It can't tell whether a belt is fastened, it only reminds. Switch it off in Drive settings.",
+        ), tries = listOf("drive")),
         Entry("3.0.0", listOf(
             "Open Blueprint from Today to record audio alongside available phone sensors. Keep the screen open. Leaving ends the session and starts a private save.",
             "Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.",
