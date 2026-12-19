@@ -1,5 +1,7 @@
 package app.ultimate.launcher
 
+import app.ultimate.schedule.ScheduleReader
+import app.ultimate.schedule.ScheduleSettings
 import app.ultimate.timeline.ChargeLog
 import app.ultimate.battery.ChargeSpan
 import app.ultimate.battery.BatteryDrain
@@ -97,7 +99,13 @@ class LauncherRepo(context: Context) {
         val cams = if (HomeCard.Cameras in on) runCatching { CamNodes.list() }.getOrDefault(emptyList()) else emptyList()
         val battery = if (HomeCard.Battery in on) withContext(Dispatchers.IO) { runCatching { batteryGlance() }.getOrNull() } else null
         val you = if (HomeCard.You in on) withContext(Dispatchers.IO) { runCatching { youGlance() }.getOrNull() } else null
-        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis(), battery, you)
+        val schedule = if (HomeCard.Schedule in on) withContext(Dispatchers.IO) {
+            runCatching {
+                val ev = ScheduleReader.events(app)
+                ScheduleGlance(ev != null, ev.orEmpty(), ScheduleSettings.rule(app))
+            }.getOrNull()
+        } else null
+        _cards.value = CardData(activity, heart, cams, System.currentTimeMillis(), battery, you, schedule)
     }
 
     private fun youGlance(): YouGlance {

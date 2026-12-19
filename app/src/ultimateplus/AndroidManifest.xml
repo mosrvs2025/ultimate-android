@@ -19,6 +19,8 @@
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" android:usesPermissionFlags="neverForLocation" tools:targetApi="tiramisu" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- Schedule: your work hours from the phone's calendar, read on the phone only, asked for only when you tap. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Home search: find people by name. Only asked for when "Search your contacts too" is tapped. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />

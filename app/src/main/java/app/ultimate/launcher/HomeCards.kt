@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.BatteryStd
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Devices
@@ -76,7 +77,11 @@ enum class HomeCard(val label: String, val sub: String) {
     Battery("Battery", "Battery level and measured drain; tap for Tune, with Android's battery usage one tap away"),
     Devices("Devices", "Your other devices on Octopus Mesh: battery, distance and camera, with their flashlight and ringer one tap away"),
     You("You", "One-tap mood and quick check-in for your private health journal"),
+    Schedule("Schedule", "When work starts and ends today, and what's next, from your phone's calendar"),
 }
+
+/** What the Schedule card has: whether the calendar may be read, today's and tomorrow's events, and what counts as work. */
+data class ScheduleGlance(val allowed: Boolean, val events: List<app.ultimate.schedule.CalEvent>, val rule: app.ultimate.schedule.WorkRule)
 
 /** What the You Today card shows on the home screen (never dial, chakra, tag or note values). */
 data class YouGlance(val todayCount: Int, val latestMoodIndex: Int?)
@@ -92,6 +97,7 @@ data class CardData(
     val at: Long = 0,
     val battery: BatteryGlance? = null,
     val you: YouGlance? = null,
+    val schedule: ScheduleGlance? = null,
 )
 
 /** Pure parts of the cards: what each one says, and the setting's storage. Tested without a phone. */
@@ -107,6 +113,7 @@ object HomeCards {
         HomeCard.Battery -> "tune" to null
         HomeCard.Devices -> "mesh" to null
         HomeCard.You -> "timeline" to "checkin"
+        HomeCard.Schedule -> "schedule" to null
     }
 
     /** Whether this edition has Octopus Mesh (and so the Devices card). */
@@ -191,6 +198,7 @@ internal fun HomeCardsBlock(cards: Set<HomeCard>, data: CardData, nowMs: Long, o
         if (HomeCard.Battery in cards) BatteryCard(data.battery, onOpen)
         if (HomeCard.Devices in cards && HomeCards.meshHere) DevicesCard(onOpen)
         if (HomeCard.You in cards) YouCard(data.you, onOpen)
+        if (HomeCard.Schedule in cards) ScheduleCard(data.schedule, nowMs, onOpen)
     }
 }
 
@@ -215,6 +223,7 @@ internal fun HomeCardView(card: HomeCard, data: CardData, nowMs: Long, onOpen: (
         HomeCard.Battery -> if (data.battery == null) waiting("Loading\u2026") else BatteryCard(data.battery, onOpen)
         HomeCard.Devices -> DevicesCard(onOpen)
         HomeCard.You -> YouCard(data.you, onOpen)
+        HomeCard.Schedule -> if (data.schedule == null) waiting("Loading\u2026") else ScheduleCard(data.schedule, nowMs, onOpen)
     }
 }
 
@@ -433,6 +442,38 @@ private fun YouCard(g: YouGlance?, onOpen: (String, String?) -> Unit) {
             }
         } else {
             Text("Check in", color = th.a, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+        }
+    }
+}
+
+/** When work starts and ends today (or what's next), and up to two more things coming up today. A tap opens Schedule. */
+@Composable
+private fun ScheduleCard(g: ScheduleGlance?, nowMs: Long, onOpen: (String, String?) -> Unit) {
+    val look = LocalLook.current; val th = LocalLauncherTheme.current
+    if (g == null) return
+    val (tool, source) = HomeCards.target(HomeCard.Schedule)
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val h24 = android.text.format.DateFormat.is24HourFormat(context)
+    val zone = ZoneId.systemDefault()
+    val now = if (nowMs > 0) nowMs else System.currentTimeMillis()
+    CardShell({ onOpen(tool, source) }) {
+        Icon(Icons.Rounded.CalendarMonth, null, tint = th.a, modifier = Modifier.size(30.dp))
+        Column(Modifier.weight(1f)) {
+            if (!g.allowed) {
+                Text("Schedule", color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                Text("Tap to show your work hours from your calendar", color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                return@Column
+            }
+            val h = app.ultimate.schedule.ScheduleMath.headline(g.events, g.rule, now, zone, h24)
+            Text(h.title, color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(h.detail, color = if (h is app.ultimate.schedule.ScheduleMath.Headline.AtWork || h is app.ultimate.schedule.ScheduleMath.Headline.WorkLater) th.a else look.dim,
+                fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Other things still to come today (work is already in the headline).
+            app.ultimate.schedule.ScheduleMath.upcoming(g.events, now, zone, 6)
+                .filter { !app.ultimate.schedule.ScheduleMath.isWork(it, g.rule) && !h.title.endsWith(it.title.ifBlank { "Busy" }) }.take(2).forEach { e ->
+                    val t = if (e.allDay) "All day" else app.ultimate.schedule.ScheduleMath.time(e.startMs, zone, h24)
+                    Text("$t  ${e.title.ifBlank { "Busy" }}", color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
         }
     }
 }
