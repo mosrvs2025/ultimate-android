@@ -123,7 +123,7 @@ Drive mode doesn't bring it back). It also fades by itself after 3 minutes. If t
 after you dismissed it, it comes back once as "That chime · seat belt on?". It never claims to know whether a belt is fastened. The
 rules are in `SeatbeltNudge` (main, tested in `SeatbeltNudgeTest`), with a switch in Drive settings (on by default).
 
-## Front camera belt check (3.1, experiment)
+## Front camera belt check (3.2, experiment)
 
 Off by default; a switch under the seat belt reminder in Drive settings. When the dash cam starts with it on, it asks CameraX
 for a front and back pair that can run at once (`availableConcurrentCameraInfos`) and binds the usual back camera recording plus a

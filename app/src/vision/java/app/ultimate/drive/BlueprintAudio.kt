@@ -55,6 +55,7 @@ internal class BlueprintAudio(private val ctx: Context, private val feed: Bluepr
             }
             n
         }
+        feed.streamStart = started
         feed.stream = { if (!queue.trySend(it).isSuccess) dropped++ }
         feed.mark("audio_started", started)
         meter = scope.launch(Dispatchers.Main) {
@@ -80,6 +81,7 @@ internal class BlueprintAudio(private val ctx: Context, private val feed: Bluepr
         meter?.cancel()
         feed.mark("audio_stop")
         feed.stream = null
+        feed.streamStart = Long.MIN_VALUE
         queue.close()
         val header = feed.snapshot(started,0,"Audio",reason,includeRows=false).header
             .put("audioRequested",true).put("streamDropped",dropped)
