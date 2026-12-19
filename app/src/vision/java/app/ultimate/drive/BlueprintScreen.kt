@@ -194,6 +194,9 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             Text("Blueprint",color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
             Action("Library",!cam.busy) { library() }
         }
+        SceneLink.transport?.let { transport ->
+            ScenePanel(transport,feed,resumed,cam.busy,cam.listening)
+        }
         Box(Modifier.fillMaxWidth().then(if (camera) Modifier.height(226.dp) else Modifier.heightIn(min=226.dp)).clip(curve).background(panel),contentAlignment=Alignment.Center) {
             if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
             else Column(Modifier.padding(top=16.dp,bottom=54.dp,start=8.dp,end=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -272,7 +275,10 @@ private fun loadTake(dir: File): Playback {
         counts[name] = (counts[name] ?: 0)+1
         if (sound) {
             val values = row.optJSONArray("values")
-            val label = when (name) {
+            val label = if (name.startsWith("mesh.")) {
+                val key = name.substringAfterLast('.')
+                SceneFrame.units[key]?.let { unit -> name.removePrefix("mesh.").replace('.', ' ') to unit }
+            } else when (name) {
                 "ble" -> "Bluetooth" to "dBm"
                 "android.sensor.relative_humidity" -> "Humidity" to "%"
                 "android.sensor.ambient_temperature" -> "Air temperature" to "°C"

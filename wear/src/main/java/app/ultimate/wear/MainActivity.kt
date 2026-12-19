@@ -192,6 +192,11 @@ private fun WatchScreen(link: PhoneLink) {
             if (streaming) item { Text("Showing live sensors on your phone", style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.secondary, textAlign = TextAlign.Center) }
             if (sent == false) item { Text("The phone didn't answer. Is Ultimate+ installed there?", style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center) }
             item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, SceneActivity::class.java)) },
+                    label = { Text("Blueprint") }, secondaryLabel = { Text("Share wrist motion") },
+                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+            }
+            item {
                 // Your other phones and devices: ring, flashlight, start a camera.
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, DevicesActivity::class.java)) },
                     label = { Text("My devices") }, secondaryLabel = { Text("Ring, light, start a camera") },
