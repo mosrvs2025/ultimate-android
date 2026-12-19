@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.74.0
+- Drive now shows a wider road preview in portrait. Tap Full frame to see the entire picture. The saved video keeps its full frame.
+- Check recording progress, clip size, light conditions and scan count. Blue boxes show possible objects from a closer scan when processing capacity allows. They do not trigger driving alerts.
+- Drive retries failed clips up to twice, warns when recording progress stalls and offers Resume after interruptions. Check Drive settings for the last reported issue.
+- Optional chime reminder for silent video. The microphone listens locally for a repeating tone and saves no audio. Other sounds may match. The phone cannot determine whether your seat belt is fastened.
+
 ## 2.73.0
 - New: Blueprint, in Drive and the tool list. Capture a moment as a private timeline: motion and other phone sensors, GPS, and (only if you turn them on) Bluetooth and Wi-Fi signal strength, with a photo or a short video (sound only if you choose it). Review it with a motion trace you can scrub, export it as a .ubp file with checksums, or delete it. Nothing is uploaded, and no device names or addresses are stored.
 - Drive can keep a Blueprint with each Keep: up to 60 seconds of motion and GPS around the moment, saved privately next to the clip. Off until you switch on "Keep a Blueprint" in Drive settings.
