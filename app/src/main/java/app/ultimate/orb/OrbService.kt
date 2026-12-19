@@ -97,6 +97,7 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.ultimate.MainActivity
+import app.ultimate.home.YouTarget
 import app.ultimate.UltimateApp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -133,7 +134,9 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.height
 
 /** One petal of the bloom: a tool to open (or Home, for null). */
-data class OrbAction(val key: String, val label: String, val icon: ImageVector, val toolId: String?)
+data class OrbAction(val key: String, val label: String, val icon: ImageVector, val toolId: String?, val source: String? = null)
+
+internal val chakraAction = OrbAction("chakra", "Chakra", Icons.Rounded.AutoAwesome, YouTarget.TOOL_ID, YouTarget.Chakra.source)
 
 /** One recent notification in the orb's glance; [key] finds its tap action while it is still in the shade. */
 data class GlanceNote(val key: String, val pkg: String, val app: String, val text: String)
@@ -392,6 +395,7 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
+            chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),
             OrbAction("storage", "Storage", tools.firstOrNull { it.id == "storage" }?.icon ?: Icons.Rounded.AutoAwesome, "storage"),
             OrbAction("send", "Computer", tools.firstOrNull { it.id == "send" }?.icon ?: Icons.Rounded.AutoAwesome, "send"),
@@ -407,7 +411,12 @@ class OrbService : Service() {
     }
 
     /** Every tool, for the More drawer. */
-    private fun everything(): List<OrbAction> = app?.tools.orEmpty().map { OrbAction(it.id, it.title, it.icon, it.id) }
+    private fun everything(): List<OrbAction> = buildList {
+        app?.tools.orEmpty().forEach {
+            add(OrbAction(it.id, it.title, it.icon, it.id))
+            if (it.id == YouTarget.TOOL_ID) add(chakraAction)
+        }
+    }
 
     private fun pins(): List<String> = prefs.getString("pins", "").orEmpty().split(',').filter { it.isNotBlank() }
     private fun togglePin(key: String): List<String> {
@@ -440,7 +449,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record starts recording at once: one tap from anywhere.
-                close { launch(a.toolId, if (a.key == "recorder") "start" else null) }
+                close { launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE
@@ -709,10 +718,11 @@ private fun Bloom(
                 androidx.compose.material3.Surface(Modifier.padding(12.dp).fillMaxWidth().fillMaxHeight(0.72f).clickable(remember { MutableInteractionSource() }, indication = null) {}, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, shadowElevation = 12.dp) {
                     if (app != null) JumpContents(app, null, emptySet(), object : JumpActions {
                         override fun tool(t: Tool, query: String?) = onOpenTool(t.id)
+                        override fun chakra() = onPick(chakraAction)
                         override fun home() = onOpenTool(null)
                         override fun library() = onOpenTool(null)
                         override fun activity() = onOpenTool(null)
-                    }, showNav = false, placeholder = "Search tools and your records", pins = pinned, onPin = { onPin(it.id) })
+                    }, showNav = false, placeholder = "Search tools and your records", pins = pinned, onPin = { onPin(it.id) }, onPinChakra = { onPin(chakraAction.key) })
                     else Drawer(all, pinned, onPin, onPick)
                 }
             }

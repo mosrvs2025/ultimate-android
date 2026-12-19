@@ -27,6 +27,15 @@ import androidx.annotation.RequiresApi
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import kotlinx.coroutines.delay
 
+internal object RouteMotion {
+    const val QUICK_MS = 220
+    fun duration(motion: Boolean, quickReturn: Boolean) = when {
+        !motion -> 0
+        quickReturn -> QUICK_MS
+        else -> 320
+    }
+}
+
 /**
  * Sinks a little under the finger and springs back on release. It only watches the touch, so the element's own click,
  * long-press and scrolling work as before.

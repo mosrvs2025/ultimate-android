@@ -53,6 +53,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
 import app.ultimate.core.LocalShellNav
 import app.ultimate.core.ShellNav
+import app.ultimate.core.RouteMotion
+import app.ultimate.core.motionOn
 import app.ultimate.core.ToolLaunch
 import kotlinx.coroutines.flow.combine
 import app.ultimate.core.GooeyNavBar
@@ -86,6 +88,7 @@ fun UltimateRoot(app: UltimateApp) {
 private fun SuiteRoot(app: UltimateApp, route: Route) {
     val shell = app.shell
     val active by remember { combine(app.work.sources.map { it.work }) { s -> s.any { it.active } } }.collectAsStateWithLifecycle(false)
+    val motion = motionOn()
     val barTools by app.bottomTabs.tabs.collectAsStateWithLifecycle()
     // A tool zooms up out of Home and settles back into it; the tabs slide towards the side they sit on.
     AnimatedContent(
@@ -96,7 +99,7 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
             val intoTool = targetState is Route.InTool && (targetState as Route.InTool).tool.id !in barTools
             val toolRoute = (if (intoTool) targetState else initialState) as? Route.InTool
             val origin = toolRoute?.origin ?: EntryOrigin.OTHER
-            val ms = if (!intoTool && app.shell.lastVisitMs < 8_000L) 220 else 320
+            val ms = RouteMotion.duration(motion, !intoTool && app.shell.lastVisitMs < 8_000L)
             val spec = tween<androidx.compose.ui.unit.IntOffset>(ms, easing = EaseOutCubic)
             val entering = when (origin) {
                 EntryOrigin.ORB_LEFT -> slideInHorizontally(spec) { -it / 3 }
@@ -117,13 +120,23 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
             is Route.InTool -> if (shown.tool.id in barTools) Tabs(app, route, active) else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
                 // Back from any tool returns to where you came from (Home, Library or Activity). Tools with their own
                 // steps (an editor, a sub-screen) register their own Back after this one, so theirs comes first.
-                BackHandler(onBack = shell::exitTool)
+                val exit = toolExit(shell, shown)
+                BackHandler(onBack = exit)
                 // Each tool keeps its own state while the user hops between them.
-                androidx.compose.runtime.key(shown.tool.id) { shown.tool.Screen(onExit = shell::exitTool, launch = shown.launch) }
+                androidx.compose.runtime.key(shown.tool.id) { shown.tool.Screen(onExit = exit, launch = shown.launch) }
                 ToolSwitcher(app, shown.tool)
             }
             else -> Tabs(app, if (route is Route.InTool) shown else route, active)
         }
+    }
+}
+
+@Composable
+private fun toolExit(shell: Shell, route: Route.InTool): () -> Unit {
+    val activity = LocalContext.current as? Activity
+    return {
+        if (route.origin == EntryOrigin.EXTERNAL) activity?.moveTaskToBack(true)
+        shell.exitTool()
     }
 }
 
@@ -134,11 +147,13 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
     val shell = app.shell
     val tabIds by app.bottomTabs.tabs.collectAsStateWithLifecycle()
     val tabTools = tabIds.mapNotNull { id -> app.tools.firstOrNull { it.id == id } }
-    BackHandler(enabled = route != Route.Home, onBack = shell::showHome)
+    val motion = motionOn()
+    val back = if (route is Route.InTool && route.isChakra) toolExit(shell, route) else shell::showHome
+    BackHandler(enabled = route != Route.Home, onBack = back)
     Scaffold(
         bottomBar = {
             // The highlight is a drop of liquid that stretches across to the tab you pick and lands with a squish. Home, then the owner's
-            // two tools (Devices and Recorder unless they chose others in Settings, Bottom bar); Library and Activity open from Home.
+            // two tools (You and Devices unless they chose others in Settings, Bottom bar); Library and Activity open from Home.
             GooeyNavBar(
                 listOf(GooeyNavItem("Home", Icons.Rounded.Home, badge = active)) + tabTools.map { GooeyNavItem(tabLabel(it), it.icon) },
                 tabIndex(route, tabIds),
@@ -162,6 +177,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
             AnimatedContent(
                 route, label = "tab",
                 transitionSpec = {
+                    if (!motion) return@AnimatedContent androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
                     val dir = if (tabIndex(targetState, tabIds) > tabIndex(initialState, tabIds)) 1 else -1
                     val handed = swipe.handoff
                     if (handed != null) {
@@ -172,7 +188,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
                     } else {
                         // A tap on the bar: the new page slides in with a soft spring while the old one sinks back.
                         val soft = spring<androidx.compose.ui.unit.IntOffset>(0.82f, 380f)
-                        (slideInHorizontally(soft) { it / 3 * dir } + fadeIn(tween(220)) + scaleIn(spring(0.82f, 380f), initialScale = 0.96f)) togetherWith
+                        (slideInHorizontally(soft) { it / 3 * dir } + fadeIn(tween(RouteMotion.QUICK_MS)) + scaleIn(spring(0.82f, 380f), initialScale = 0.96f)) togetherWith
                             (slideOutHorizontally(tween(260, easing = EaseOutCubic)) { -it / 4 * dir } + fadeOut(tween(200)) + scaleOut(tween(260), targetScale = 0.94f))
                     }
                 },
@@ -183,7 +199,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
                         Route.Activity -> ActivityScreen(app, pad)
                         // The tool's own screen, kept clear of the bar; Back from it goes Home.
                         is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad)) {
-                            androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = shell::showHome, launch = r.launch) }
+                            androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = back, launch = r.launch) }
                         }
                         else -> HomeScreen(app, pad)
                     }

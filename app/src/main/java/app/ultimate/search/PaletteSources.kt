@@ -71,11 +71,12 @@ class PaletteSources(private val app: UltimateApp) {
             val s = PaletteMath.best(q, t.title, t.tagline, t.id).takeIf { it > 0 } ?: return@mapNotNull null
             Hit(Kind.Tool, t.title, t.tagline, s + 8, "tool:${t.id}") { app.shell.open(t) }
         }
+        val shortcut = Commands.shortcut(q)
         val actions = Commands.available(Commands.search(q), ids, false).take(3).mapNotNull { a ->
             val t = app.tools.firstOrNull { it.id == a.toolId } ?: return@mapNotNull null
             // "YouTube notifications" opens Notification history already searching for YouTube.
-            val rest = PaletteMath.leftover(q)
-            Hit(Kind.Action, a.label, if (rest != null) "${a.detail} · \"$rest\"" else a.detail, 45, "action:${a.id}") { app.shell.open(t, ToolLaunch(query = rest)) }
+            val rest = if (a != shortcut && a.target == null) PaletteMath.leftover(q) else null
+            Hit(Kind.Action, a.label, if (rest != null) "${a.detail} · \"$rest\"" else a.detail, if (a == shortcut) 110 else 45, "action:${a.id}") { app.shell.open(t, ToolLaunch(query = rest, source = a.target?.source)) }
         }
         return found + actions
     }

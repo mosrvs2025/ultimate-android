@@ -7,13 +7,25 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class EntryOrigin { SURFACE, ORB_LEFT, ORB_RIGHT, OTHER }
+/** Stable values shared by launcher cards, commands and MainActivity's tool/source extras. */
+enum class YouTarget(val source: String) {
+    Today("today"), CheckIn("checkin"), Chakra("chakra");
+
+    companion object {
+        const val TOOL_ID = "timeline"
+        fun from(source: String?) = entries.firstOrNull { it.source == source }
+    }
+}
+
+enum class EntryOrigin { EXTERNAL, SURFACE, ORB_LEFT, ORB_RIGHT, OTHER }
 
 sealed interface Route {
     data object Home : Route
     data object Library : Route
     data object Activity : Route
-    data class InTool(val tool: Tool, val launch: ToolLaunch, val origin: EntryOrigin = EntryOrigin.OTHER) : Route
+    data class InTool(val tool: Tool, val launch: ToolLaunch, val origin: EntryOrigin = EntryOrigin.OTHER) : Route {
+        val isChakra get() = tool.id == YouTarget.TOOL_ID && launch.source == YouTarget.Chakra.source
+    }
 }
 
 /** Files shared into the app that more than one tool could handle; the user picks. */
@@ -31,6 +43,7 @@ class Shell(private val tools: List<Tool>, private val insights: app.ultimate.in
     private fun finishVisit() {
         if (_route.value is Route.InTool) lastVisitMs = (android.os.SystemClock.elapsedRealtime() - openedAt).coerceAtLeast(0L)
     }
+    private var beforeChakra: Route.InTool? = null
     private var lastTopLevel: Route = Route.Home
     private val _about = MutableStateFlow(false)
     /** The one Settings screen (the same one the home screen's gear opens), shown over whatever is open, on its About page (or [settingsStart]). */
@@ -70,6 +83,7 @@ class Shell(private val tools: List<Tool>, private val insights: app.ultimate.in
     private fun top(route: Route) {
         finishVisit()
         insights?.left()
+        beforeChakra = null
         lastTopLevel = route
         _route.value = route
     }
@@ -80,12 +94,18 @@ class Shell(private val tools: List<Tool>, private val insights: app.ultimate.in
 
     fun openFrom(tool: Tool, origin: EntryOrigin, launch: ToolLaunch = ToolLaunch()) {
         finishVisit()
+        val current = _route.value as? Route.InTool
+        val next = Route.InTool(tool, launch, origin)
+        beforeChakra = if (next.isChakra) {
+            if (current?.isChakra == true) beforeChakra else current
+        } else null
         insights?.entered(tool.id)
         openedAt = android.os.SystemClock.elapsedRealtime()
-        _route.value = Route.InTool(tool, launch, origin)
+        _route.value = next
     }
 
     fun exitTool() {
+        beforeChakra?.let { openFrom(it.tool, it.origin, it.launch); return }
         finishVisit()
         insights?.left()
         _route.value = lastTopLevel

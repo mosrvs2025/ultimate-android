@@ -98,6 +98,7 @@ import app.ultimate.timeline.TimelineReader
 import app.ultimate.timeline.TimelineMath
 import app.ultimate.timeline.Moment
 import app.ultimate.timeline.Source
+import app.ultimate.core.rememberLightTick
 
 /** What the Today Battery glance does; pure so it is tested without a phone. */
 object TodayBattery {
@@ -182,6 +183,7 @@ fun TodayDashboard(app: UltimateApp) {
     LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }
     val ids = remember { app.tools.map { it.id }.toSet() }
     val seen = remember { mutableSetOf<Any>() }
+    val lightTick = rememberLightTick()
     fun open(id: String, launch: ToolLaunch? = null) = app.tools.firstOrNull { it.id == id }?.let { app.insights.count("home.card.$id"); if (launch != null) app.shell.open(it, launch) else app.shell.open(it) }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -204,6 +206,12 @@ fun TodayDashboard(app: UltimateApp) {
         if ("send" in ids) ComputerCard(app)
         val f = facts
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
+            if (YouTarget.TOOL_ID in ids) item("chakra") {
+                Glance(Modifier, Icons.Rounded.CenterFocusStrong, "You", "Chakra", "Rate your centers") {
+                    lightTick()
+                    open(YouTarget.TOOL_ID, ToolLaunch(source = YouTarget.Chakra.source))
+                }
+            }
             if (f != null) {
                 // Two things, two cards: the battery (opens Tune when this edition has it, with Android's own battery usage on the
                 // corner button; otherwise Android's battery usage) and the storage (opens the storage map).

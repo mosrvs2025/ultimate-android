@@ -2187,9 +2187,9 @@ private fun DoneStage(
                                 summary.stillInstalledCount > 0 ->
                                     "Apps still installed after Android's prompt aren't added to your 90-day Kept list. Tap Reinstall on any removed app if you ever want it back."
                                 summary.anyApkOnlyRemoved ->
-                                    "Freed total uses APK size where Usage access was off. Tap Reinstall on any app below if you ever want it back."
+                                    "The estimate uses APK size where Usage access was off. Tap Reinstall on any app below if you ever want it back."
                                 else ->
-                                    "Measured from app + data before removal. Tap Reinstall on any removed app if you ever want it back."
+                                    "Estimated from app + data before removal. Tap Reinstall on any removed app if you ever want it back."
                             },
                             color = look.dim,
                             fontFamily = look.face,

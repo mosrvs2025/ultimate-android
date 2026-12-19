@@ -67,6 +67,7 @@ import app.ultimate.core.PulseTempo
 import app.ultimate.core.motionOn
 import app.ultimate.core.rememberHudFrameClock
 import app.ultimate.core.rememberLightTick
+import app.ultimate.core.pressScale
 import app.ultimate.launcher.LocalLook
 import app.ultimate.launcher.LookTokens
 import kotlin.math.PI
@@ -217,6 +218,7 @@ internal fun ChakraDayView(
                         .clip(RoundedCornerShape(14.dp))
                         .background(look.fg.copy(alpha = 0.08f))
                         .border(BorderStroke(1.dp, look.grid.copy(alpha = 0.45f)), RoundedCornerShape(14.dp))
+                        .then(if (motion) Modifier.pressScale() else Modifier)
                         .clickable(onClickLabel = "Open 7-day star constellation") { tick(); onOpenConstellation() }
                         .padding(horizontal = 9.dp, vertical = 6.dp),
                 ) {
@@ -226,6 +228,7 @@ internal fun ChakraDayView(
                     Modifier
                         .clip(RoundedCornerShape(14.dp))
                         .background(look.pulse.copy(alpha = 0.14f))
+                        .then(if (motion) Modifier.pressScale() else Modifier)
                         .clickable(onClickLabel = "Return to Today orbs") { tick(); onBackToToday() }
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                 ) {

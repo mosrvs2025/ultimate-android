@@ -381,7 +381,7 @@ class DeclutterTest {
         assertEquals(2, summary.keptCount)
         assertEquals(1, summary.stillInstalledCount)
         assertEquals(1, summary.failedCount)
-        assertEquals("Freed 300 MB · 1 removed · 2 kept in review · 1 still installed · 1 failed", DeclutterEngine.doneHeadline(summary))
+        assertEquals("Estimated recovery 300 MB · 1 removed · 2 kept in review · 1 still installed · 1 failed", DeclutterEngine.doneHeadline(summary))
 
         assertEquals("market://details?id=com.a", ReinstallLinks.marketUri("com.a"))
         assertEquals("https://play.google.com/store/apps/details?id=com.a", ReinstallLinks.webUrl("com.a"))
@@ -606,8 +606,8 @@ class DeclutterTest {
             keepSegmentsTogether("Remove 3 apps · free about 384 MB"),
         )
         assertEquals(
-            "Freed${nb}384${nb}MB · 3${nb}removed · 2${nb}kept",
-            keepSegmentsTogether("Freed 384 MB · 3 removed · 2 kept"),
+            "Estimated${nb}recovery${nb}384${nb}MB · 3${nb}removed · 2${nb}kept",
+            keepSegmentsTogether("Estimated recovery 384 MB · 3 removed · 2 kept"),
         )
     }
 }

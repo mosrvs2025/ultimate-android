@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.4.0", listOf(
+            "The You tab comes first by default. If you already picked your tabs, they stay as you left them.",
+            "Go straight to Chakra from the You card, Home, Edge gestures, the orb or search. If you locked You, unlock it first.",
+            "Search understands energy centers, mood, journal, battery drain and replace apps. Shortcuts follow your motion settings.",
+            "Safer JSON saves keep damaged files aside. Export You & settings (JSON) names what you get, and Declutter marks recovered space as an estimate.",
+        ), tries = listOf("timeline")),
         Entry("3.3.0", listOf(
             "Drive has a Flex view for tall portrait screens: compact speed and heading, clip progress, and recording controls that stay put. Switch it on from Drive.",
             "The dash cam notices when recording silently stops making progress, waits for the clip to finish saving, and retries a limited number of times. After you tap Stop it never restarts by itself. The microphone is checked at each clip, and you can choose sound before recording starts.",
@@ -176,7 +182,7 @@ object Changelog {
         Entry("2.64.0", listOf(
             "Magic You: the four check-in dials become glowing orbs you drag to set, with a small haptic tick on each step. The chakra figure breathes slowly, a center lights up with a soft ripple when you rate it, and you can drag a center up or down to rate it right there.",
             "Saving a check-in sends a line of light rising through the seven centers, today's background takes on a soft color mix from your ratings, and a weekly constellation view links your check-ins across the week. Animations hold still under reduced motion, and every control works with TalkBack.",
-            "JSON export: \"Export everything\" saves the whole app as one versioned JSON file (journal check-ins, chakra reflections, Health Connect summaries, Declutter decisions, Rules and settings), and each section can be exported on its own. \"Copy for AI\" adds a short header explaining each field. Files go out through the share sheet or the system file picker. A one-time warning explains that the file is unencrypted plain text. Keys, tokens and credentials are left out. No new permissions.",
+            "JSON export: \"Export You & settings (JSON)\" saves selected app data in one versioned JSON file (journal check-ins, chakra reflections, Health Connect summaries, Declutter decisions, Rules and settings), and each section can be exported on its own. \"Copy for AI\" adds a short header explaining each field. Files go out through the share sheet or the system file picker. A one-time warning explains that the file is unencrypted plain text. Keys, tokens and credentials are left out. No new permissions.",
         ), tries = listOf("timeline")),
         Entry("2.63.0", listOf(
             "You › Today is now a fast, private health journal: keep your one-tap \"Just mood\" check-in, or switch to \"Full check-in\" for four 1–5 dials (Mental, Emotional with an optional feeling word, Physical with optional soreness, Spiritual with an optional practice such as swim, meditation, prayer, time outside or gratitude) and an optional short note. Log several times a day, see today's entries with timestamps, and delete any single entry or wipe the whole journal with confirmation.",

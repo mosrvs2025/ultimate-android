@@ -1,7 +1,7 @@
 package app.ultimate.home
 
 /** Something the app can do, offered for a file handed to it or for words typed into Home's bar. */
-data class Action(val id: String, val label: String, val detail: String, val toolId: String? = null, val shareClean: Boolean = false)
+data class Action(val id: String, val label: String, val detail: String, val toolId: String? = null, val shareClean: Boolean = false, val target: YouTarget? = null)
 
 /**
  * Turns "what is this" and "what do you want" into ranked actions. Pure, so the matching is tested and works offline;
@@ -33,15 +33,34 @@ object Commands {
         else -> listOf(Action("send", "Send to my computer", "Over your Wi-Fi, no cloud", "send"))
     }
 
+    private val shortcuts = listOf(
+        listOf("chakra", "chakras", "energy centers") to Action("chakra", "Open Chakra", "You", YouTarget.TOOL_ID, target = YouTarget.Chakra),
+        listOf("check-in", "mood", "journal") to Action("you", "Open You", "Mood and journal", YouTarget.TOOL_ID, target = YouTarget.Today),
+        listOf("battery", "battery drain") to Action("tune", "Tune battery & speed", "Tune", "tune"),
+        listOf("replace apps", "declutter", "unused apps") to Action("declutter", "Declutter unused & replaced apps", "Declutter", "declutter"),
+    )
+
+    /** Exact shortcuts take priority over incidental matches such as Android's Battery settings. */
+    fun shortcut(query: String): Action? {
+        val q = query.trim().lowercase()
+        return shortcuts.firstOrNull { q in it.first }?.second
+    }
+
     /** Keyword families for typed requests; each family's first match wins, so order is ranking. */
-    private val phrases: List<Pair<List<String>, Action>> = listOf(
+    private val phrases: List<Pair<List<String>, Action>> = shortcuts.map { (words, action) ->
+        val extra = when (action.id) {
+            "tune" -> listOf("tune", "drain", "slow", "hot", "heat", "thermal", "cache", "refresh", "speed", "overheat")
+            "declutter" -> listOf("uninstall", "remove apps", "apps to drop", "replaced apps")
+            else -> emptyList()
+        }
+        (words + extra) to action
+    } + listOf(
         listOf("orb", "floating button", "bubble") to Action("orb", "Turn on the floating orb", "Floating orb", "orb"),
         listOf("smaller", "compress", "shrink", "squeeze", "size", "mb", "space", "storage") to Action("squeeze", "Make a video smaller", "Squeeze", "squeeze"),
         listOf("edit", "trim video", "cut video", "caption", "subtitle", "tiktok", "reel", "short", "montage", "film") to Action("studio", "Edit a video", "Studio", "studio"),
         listOf("mp3", "audio", "sound out", "music from", "ringtone", "podcast", "pitch", "bass", "wav", "m4a", "convert") to Action("audio", "Convert or edit audio", "Video to audio", "audio"),
         listOf("file", "folder", "browse", "download", "install", "apk file", "unzip", "move file", "rename") to Action("files", "Browse my files", "Files", "files"),
         listOf("clean", "duplicate", "free up", "cleanup", "wipe", "swipe", "storage full", "old photos", "similar") to Action("cleanup", "Clean up my phone", "Clean up", "cleanup"),
-        listOf("declutter", "unused apps", "uninstall", "remove apps", "apps to drop", "replaced apps") to Action("declutter", "Declutter unused & replaced apps", "Declutter", "declutter"),
         listOf("notification", "unsent", "deleted message", "missed", "who messaged", "notif") to Action("inbox", "Find an old notification", "Notification history", "inbox"),
         listOf("clipboard", "copied", "paste", "clip") to Action("clips", "Find something I copied", "Clipboard", "clips"),
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
@@ -49,7 +68,6 @@ object Commands {
         listOf("location", "gps", "metadata", "private", "anonymous") to Action("photos-clean", "Remove location from photos", "Photos · or Share clean from any app", "photos"),
         listOf("script", "teleprompter", "prompter", "read while", "film myself") to Action("prompter", "Read a script on camera", "Teleprompter", "prompter"),
         listOf("scan", "check", "security", "privacy", "permission", "spy", "safe", "virus", "health") to Action("checkup", "Check my phone", "Phone checkup", "checkup"),
-        listOf("tune", "battery", "drain", "slow", "hot", "heat", "thermal", "cache", "refresh", "speed", "overheat") to Action("tune", "Tune battery & speed", "Tune", "tune"),
         listOf("apk", "extract", "backup app", "pluck", "tracker", "ads in") to Action("pluck", "Save or inspect an app", "Pluck", "pluck"),
         listOf("loud", "noise", "decibel", "db", "sound level") to Action("sound-meter", "Measure how loud it is", "Sound meter", "sound-meter"),
         listOf("compass", "level", "sensor", "tilt", "light", "pressure", "altitude", "magnet", "metal") to Action("sensors", "Use the phone's sensors", "Sensors", "sensors"),

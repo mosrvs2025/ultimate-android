@@ -97,7 +97,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Active lens on You > Today. Today is ALWAYS the default; Chakra, Weekly Constellation, and Trends are one tap away. */
+/** Active lens on You > Today. Today is the default unless a shortcut selects another lens; Chakra, Weekly Constellation, and Trends are one tap away. */
 enum class YouTodayLens {
     Today,
     Chakra,
@@ -201,7 +201,7 @@ fun SecureWindowEffect() {
  * overlays (only where permission is already granted), money alerts, phone life, and privacy controls.
  */
 @Composable
-fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
+fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initialLens: YouTodayLens = YouTodayLens.Today) {
     val c = LocalContext.current
     val scope = rememberCoroutineScope()
     val today = rememberToday()
@@ -221,7 +221,7 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false) {
         saveLightAnim.snapTo(0f)
     }
 
-    var lens by rememberSaveable { mutableStateOf(YouTodayLens.Today) }
+    var lens by rememberSaveable(initialLens) { mutableStateOf(initialLens) }
     var checkInMode by rememberSaveable(initialFocusFullCheckIn) {
         mutableStateOf(if (initialFocusFullCheckIn) YouCheckInPanelMode.FullCheckIn else YouCheckInPanelMode.JustMood)
     }

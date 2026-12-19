@@ -396,7 +396,7 @@ object DeclutterEngine {
     }
 
     fun doneHeadline(summary: DeclutterSessionSummary): String = buildString {
-        append("Freed ${formatBytes(summary.freedBytes)} · ${summary.removedCount} removed")
+        append("Estimated recovery ${formatBytes(summary.freedBytes)} · ${summary.removedCount} removed")
         if (summary.keptInDeckCount > 0 || summary.stillInstalledCount == 0) {
             append(" · ${summary.keptInDeckCount} kept in review")
         }
