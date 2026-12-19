@@ -145,9 +145,9 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
     }
     fun mark(label: String, ns: Long = SystemClock.elapsedRealtimeNanos()) =
         add("marker",ns,JSONObject().put("label",label))
-    fun snapshot(mark: Long, beforeSec: Int, mode: String, reason: String, clip: String? = null): Take {
+    fun snapshot(mark: Long, beforeSec: Int, mode: String, reason: String, clip: String? = null, includeRows: Boolean = true): Take {
         val end = SystemClock.elapsedRealtimeNanos()
-        val rows = history.read(end,mark-beforeSec*1_000_000_000L)
+        val rows = if (!includeRows) emptyList() else history.read(end,mark-beforeSec*1_000_000_000L)
         val battery = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
         val h = JSONObject().put("schema","ultimate.blueprint/1").put("mode",mode).put("reason",reason)
             .put("clipHint",clip).put("savedUtcMs",System.currentTimeMillis()).put("endNs",end)

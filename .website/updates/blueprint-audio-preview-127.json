@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "projectId": "prj-ultimate",
+  "eventId": "blueprint-audio-preview-127",
+  "eventAt": "2026-12-19T03:35:05Z",
+  "title": "Blueprint pairs audio with a sensor timeline",
+  "summary": "The Ultimate+ 3.0 preview adds an audio recorder to Blueprint. During playback, tap a peak to hear what was happening around a change in motion or light.",
+  "changed": "Added a Today shortcut, local audio and sensor recording, and linked playback charts.",
+  "whyCare": "Review a sound and a change in your surroundings together without uploading your recording.",
+  "status": "prototype",
+  "limitations": "Draft Android build awaiting device verification. Keep Blueprint open while recording. Sensors vary by phone. Timing is approximate and sound readings are relative.",
+  "evidenceUrl": "https://github.com/mosrvs2025/ultimate-android/pull/127",
+  "state": "draft",
+  "publicSafe": true,
+  "completion": {
+    "kind": "none"
+  }
+}

@@ -96,6 +96,7 @@ internal fun BlueprintScreen(exit: () -> Unit) {
             if (items?.isEmpty() == true) Text("Your first capture will appear here.",color=mint)
             items.orEmpty().forEach { folder ->
                 val mode = when {
+                    File(folder,"capture.m4a").exists() -> "Audio"
                     File(folder,"capture.jpg").exists() -> "Photo"
                     File(folder,"capture.mp4").exists() -> "Video"
                     else -> "Signals"
@@ -193,9 +194,9 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             Text("Blueprint",color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
             Action("Library",!cam.busy) { library() }
         }
-        Box(Modifier.fillMaxWidth().height(226.dp).clip(curve).background(panel),contentAlignment=Alignment.Center) {
+        Box(Modifier.fillMaxWidth().then(if (camera) Modifier.height(226.dp) else Modifier.heightIn(min=226.dp)).clip(curve).background(panel),contentAlignment=Alignment.Center) {
             if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
-            else Column(horizontalAlignment=Alignment.CenterHorizontally) {
+            else Column(Modifier.padding(top=16.dp,bottom=54.dp,start=8.dp,end=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                 Text(if (cam.listening) "●  Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s" else "Record your surroundings",
                     color=if (cam.listening) Color(0xFFFFAD99) else Color.White,fontSize=21.sp)
                 Text("Microphone + sensors · keep open",color=haze,fontSize=14.sp)
@@ -250,7 +251,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         }
         if (location) Action("Read Wi-Fi cache · ${feed.wifi}",!cam.busy) { feed.wifiSnapshot() }
         if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
-        Text("Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent signals available. Moment adds 10 s after your tap. No pre-roll video or audio.",color=haze)
+        if (!cam.listening) Text("Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent signals available. Moment adds 10 s after your tap. No pre-roll video or audio.",color=haze)
         Text("GPS enables an optional Wi-Fi cache reading. Results up to 30 seconds old retain their scan time. No network names or addresses.",color=haze,fontSize=13.sp)
         Text("Changing GPS or Bluetooth starts a new signal buffer. BLE samples signal strength only. Saved captures stay private until exported. Use while parked.",color=haze,fontSize=13.sp)
     }
@@ -272,6 +273,11 @@ private fun loadTake(dir: File): Playback {
         if (sound) {
             val values = row.optJSONArray("values")
             val label = when (name) {
+                "ble" -> "Bluetooth" to "dBm"
+                "android.sensor.relative_humidity" -> "Humidity" to "%"
+                "android.sensor.ambient_temperature" -> "Air temperature" to "°C"
+                "android.sensor.proximity" -> "Proximity" to "cm"
+                "android.sensor.hinge_angle" -> "Hinge" to "°"
                 "audio_peak" -> "Sound" to "relative"
                 "android.sensor.accelerometer" -> "Motion" to "m/s²"
                 "android.sensor.magnetic_field" -> "Magnetic field" to "µT"
@@ -282,6 +288,7 @@ private fun loadTake(dir: File): Playback {
             }
             if (label != null) {
                 val value = when {
+                    name == "ble" -> row.getDouble("rssiDbm")
                     values == null -> row.getDouble("peak")
                     values.length() >= 3 -> kotlin.math.sqrt((0..2).sumOf { val x = values.getDouble(it); x*x })
                     else -> values.getDouble(0)
@@ -399,7 +406,7 @@ private fun Review(dir: File, back: () -> Unit) {
 @Composable
 private fun AudioReview(file: File, take: Playback) {
     val owner = LocalLifecycleOwner.current
-    val player = remember(file) { android.media.MediaPlayer() }
+    val player = remember(file,owner) { android.media.MediaPlayer() }
     var ready by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
     var fraction by remember { mutableFloatStateOf(0f) }

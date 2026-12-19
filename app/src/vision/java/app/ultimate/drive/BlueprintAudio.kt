@@ -81,7 +81,7 @@ internal class BlueprintAudio(private val ctx: Context, private val feed: Bluepr
         feed.mark("audio_stop")
         feed.stream = null
         queue.close()
-        val header = feed.snapshot(started,0,"Audio",reason).header
+        val header = feed.snapshot(started,0,"Audio",reason,includeRows=false).header
             .put("audioRequested",true).put("streamDropped",dropped)
             .put("peakUnit","MediaRecorder relative amplitude, uncalibrated")
         mic.setOnErrorListener(null)
