@@ -76,12 +76,16 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
             }
         }
     }
+    var stream: ((String) -> Unit)? = null
+    fun amplitude(value: Int) = add("audio_peak", SystemClock.elapsedRealtimeNanos(), JSONObject().put("peak",value))
     private fun add(type: String, ns: Long, data: JSONObject) {
         if (!open) return
         val now = SystemClock.elapsedRealtimeNanos()
         last[type] = ns
         samples++
-        history.add(now, data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString())
+        val line = data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString()
+        history.add(now,line)
+        stream?.invoke(line)
     }
     override fun onSensorChanged(e: SensorEvent) {
         if (!open || e.values.any { !it.isFinite() }) return
@@ -172,7 +176,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
 internal object BlueprintFiles {
     fun root(ctx: Context) = File(ctx.noBackupFilesDir,"blueprints").apply { mkdirs() }
     fun all(ctx: Context) = root(ctx).listFiles().orEmpty().filter { it.isDirectory && !it.name.startsWith(".") && File(it,"manifest.json").isFile }.sortedByDescending { it.name }
-    fun save(ctx: Context, take: Take, media: File?): File {
+    fun save(ctx: Context, take: Take, media: File?, journal: File? = null): File {
         val base = root(ctx)
         val id = "${System.currentTimeMillis()}-${UUID.randomUUID()}"
         val tmp = File(base,".$id")
@@ -180,7 +184,7 @@ internal object BlueprintFiles {
         try {
             check(base.usableSpace > 64L*1024*1024)
             val data = File(tmp,"timeline.jsonl")
-            data.bufferedWriter().use { w -> take.rows.forEach { w.appendLine(it) } }
+            if (journal != null) check(journal.renameTo(data)) else data.bufferedWriter().use { w -> take.rows.forEach { w.appendLine(it) } }
             if (media != null) {
                 check(media.length() > 0)
                 val name = "capture."+media.extension

@@ -50,7 +50,7 @@ internal fun BlueprintEntry(open: () -> Unit) {
         .clickable(onClick=open).padding(18.dp),verticalAlignment=Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Blueprint",color=mint,fontWeight=FontWeight.Bold,fontSize=21.sp)
-            Text("Photo, video and sensor history",color=Color.White,fontSize=14.sp)
+            Text("Audio, video and sensor history",color=Color.White,fontSize=14.sp)
         }
         Text("Open  ›",color=mint)
     }
@@ -153,13 +153,16 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         if (allowed(p)) enable(which,true) else permissions.launch(if (p == Manifest.permission.ACCESS_FINE_LOCATION)
             arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,p) else arrayOf(p))
     }
+    val recordPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notice = if (granted) "Microphone ready · tap Record to start" else "Mic unavailable · signal capture still works"
+    }
     DisposableEffect(owner,cam) {
         val observer = LifecycleEventObserver { _,event ->
             if (event == Lifecycle.Event.ON_RESUME) resumed = true
             if (event == Lifecycle.Event.ON_PAUSE) { resumed = false; cam.stop() }
         }
         owner.lifecycle.addObserver(observer)
-        onDispose { owner.lifecycle.removeObserver(observer) }
+        onDispose { owner.lifecycle.removeObserver(observer); cam.finishAudio("Screen closed") }
     }
     DisposableEffect(feed,resumed) {
         if (resumed) {
@@ -182,7 +185,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             delay(100)
         }
     }
-    BackHandler { if (cam.filming) cam.stop() else if (!cam.busy) exit() }
+    BackHandler { if (cam.listening) cam.finishAudio("Manual") else if (cam.filming) cam.stop() else if (!cam.busy) exit() }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102E36),ink,ink)))
         .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
@@ -193,10 +196,17 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         Box(Modifier.fillMaxWidth().height(226.dp).clip(curve).background(panel),contentAlignment=Alignment.Center) {
             if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
             else Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                Text("Capture a moment",color=Color.White,fontSize=24.sp)
-                Text("Signals are ready without a camera.",color=haze,fontSize=14.sp)
-                Spacer(Modifier.height(12.dp))
-                Action(if (dash.startedMs > 0L) "Dash cam active" else "Open camera",!cam.busy && dash.startedMs == 0L,true) { request("Camera",Manifest.permission.CAMERA) }
+                Text(if (cam.listening) "●  Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s" else "Record your surroundings",
+                    color=if (cam.listening) Color(0xFFFFAD99) else Color.White,fontSize=21.sp)
+                Text("Microphone + sensors · keep open",color=haze,fontSize=14.sp)
+                Spacer(Modifier.height(8.dp))
+                Action(if (cam.listening) "Stop & save" else "Record audio + signals",
+                    cam.listening || (resumed && !cam.busy && dash.startedMs == 0L),true) {
+                    if (cam.listening) cam.finishAudio("Manual")
+                    else if (allowed(Manifest.permission.RECORD_AUDIO)) { notice=""; cam.listen() }
+                    else recordPermission.launch(Manifest.permission.RECORD_AUDIO)
+                }
+                if (!cam.listening) Action(if (dash.startedMs > 0L) "Dash cam active" else "Open camera",!cam.busy && dash.startedMs == 0L,false) { request("Camera",Manifest.permission.CAMERA) }
             }
             Text(if (cam.filming) "● REC  ${(now-cam.trigger)/1_000_000_000}s" else "${feed.channels} sources  ·  $count observations",
                 modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(curve).background(ink.copy(alpha=.86f)).padding(10.dp),
@@ -225,7 +235,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             }
         }
         if (cam.saved != null) Action("Review saved Blueprint  ›",!cam.busy,true) { cam.saved?.let(inspect) }
-        Text(if (camera || cam.busy || cam.saved != null || cam.status.startsWith("Save failed")) cam.status else "Local only · no microphone or camera required",color=mint)
+        Text(if (camera || cam.busy || cam.saved != null || cam.status.startsWith("Save failed") || cam.status.startsWith("Cannot record")) cam.status else "Private on this phone · stops when you leave",color=mint)
         Text("Motion  ·  acceleration including gravity (m/s²)",color=haze,fontSize=13.sp)
         Trace(graph)
         Text(listOfNotNull(feed.lux?.let { "${it.toInt()} lx" },feed.pressure?.let { "${it.toInt()} hPa" },
@@ -246,22 +256,46 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     }
 }
 
-private data class Playback(val title: String,val summary: String,val points: List<Pair<Long,Float>>,val trigger: Long)
+private data class Playback(val title: String,val summary: String,val points: List<Pair<Long,Float>>,val trigger: Long, val tracks: Map<String,BlueprintTrack>)
 private fun loadTake(dir: File): Playback {
     val m = JSONObject(File(dir,"manifest.json").readText())
     val points = mutableListOf<Pair<Long,Float>>()
+    val tracks = linkedMapOf<String,BlueprintTrack>()
+    val origin = m.getLong("triggerNs")
+    val end = m.getLong("endNs")
+    val sound = m.getString("mode") == "Audio"
     val counts = linkedMapOf<String,Int>()
     File(dir,"timeline.jsonl").forEachLine { line ->
         val row = JSONObject(line)
         val name = row.getString("source")
         counts[name] = (counts[name] ?: 0)+1
-        if (name == "android.sensor.accelerometer") {
+        if (sound) {
+            val values = row.optJSONArray("values")
+            val label = when (name) {
+                "audio_peak" -> "Sound" to "relative"
+                "android.sensor.accelerometer" -> "Motion" to "m/s²"
+                "android.sensor.magnetic_field" -> "Magnetic field" to "µT"
+                "android.sensor.light" -> "Light" to "lx"
+                "android.sensor.pressure" -> "Pressure" to "hPa"
+                "android.sensor.gyroscope" -> "Rotation" to "rad/s"
+                else -> null
+            }
+            if (label != null) {
+                val value = when {
+                    values == null -> row.getDouble("peak")
+                    values.length() >= 3 -> kotlin.math.sqrt((0..2).sumOf { val x = values.getDouble(it); x*x })
+                    else -> values.getDouble(0)
+                }
+                tracks.getOrPut(label.first) { BlueprintTrack(origin,end,label.second) }
+                    .add(row.getLong("eventNs"),value.toFloat())
+            }
+        } else if (name == "android.sensor.accelerometer") {
             val values = row.getJSONArray("values")
             points.add(row.getLong("eventNs") to kotlin.math.sqrt((0..2).sumOf { val x=values.getDouble(it); x*x }).toFloat())
         }
     }
     return Playback(m.getString("mode")+" · "+m.getString("reason"),
-        counts.entries.joinToString("\n") { "${it.key.removePrefix("android.sensor.").replace('_',' ')}   ·   ${it.value}" },points,m.getLong("triggerNs"))
+        counts.entries.joinToString("\n") { "${it.key.removePrefix("android.sensor.").replace('_',' ')}   ·   ${it.value}" },points,origin,tracks.filterValues { it.max.isFinite() })
 }
 
 @Composable
@@ -275,6 +309,7 @@ private fun Review(dir: File, back: () -> Unit) {
     var slider by remember { mutableFloatStateOf(0f) }
     var player by remember { mutableStateOf<VideoView?>(null) }
     val movie = File(dir,"capture.mp4")
+    val sound = File(dir,"capture.m4a")
     val image = File(dir,"capture.jpg")
     val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
         if (uri != null) {
@@ -309,6 +344,9 @@ private fun Review(dir: File, back: () -> Unit) {
                 }.getOrNull() }
             }
             pic?.let { Image(it.asImageBitmap(),"Captured photo",Modifier.fillMaxWidth().height(280.dp)) }
+        }
+        if (sound.exists() || data?.tracks?.isNotEmpty() == true) {
+            data?.let { AudioReview(sound,it) }
         }
         if (movie.exists()) {
             AndroidView(factory={ c -> VideoView(c).apply {
@@ -356,4 +394,70 @@ private fun Review(dir: File, back: () -> Unit) {
                 if (ok) back() else note="Could not delete capture"
             }
         }) { Text("Delete") } },dismissButton={ TextButton(onClick={ confirm=false }) { Text("Cancel") } })
+}
+
+@Composable
+private fun AudioReview(file: File, take: Playback) {
+    val owner = LocalLifecycleOwner.current
+    val player = remember(file) { android.media.MediaPlayer() }
+    var ready by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var fraction by remember { mutableFloatStateOf(0f) }
+    var issue by remember { mutableStateOf("") }
+    val span = take.tracks.values.firstOrNull()?.let { (it.end-it.start)/1_000_000L } ?: 0L
+    DisposableEffect(player,owner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE && playing) { player.pause(); playing=false }
+        }
+        owner.lifecycle.addObserver(observer)
+        if (file.isFile) runCatching {
+            player.setOnPreparedListener { ready = true }
+            player.setOnCompletionListener { playing = false; fraction = 1f }
+            player.setOnErrorListener { _,_,_ -> ready=false; playing=false; issue="Audio unavailable"; true }
+            player.setDataSource(file.path)
+            player.prepareAsync()
+        }.onFailure { issue="Audio unavailable" } else issue="Signals only · microphone interrupted"
+        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+    }
+    val duration = span.coerceAtLeast(if (ready) player.duration.toLong() else 1L)
+    LaunchedEffect(playing) {
+        while (playing) {
+            fraction = (player.currentPosition.toFloat()/duration).coerceIn(0f,1f)
+            delay(80)
+        }
+    }
+    fun seek(f: Float) {
+        if (playing) { player.pause(); playing=false }
+        fraction=f
+        if (ready) player.seekTo((duration*f).toLong().coerceAtMost(player.duration.toLong()),android.media.MediaPlayer.SEEK_CLOSEST)
+    }
+    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+        Action(if (playing) "Pause" else "Play",ready,true) {
+            if (playing) { player.pause(); playing=false }
+            else { if (fraction >= .999f) seek(0f); player.start(); playing=true }
+        }
+        Text("%.1f / %.1f s".format(fraction*duration/1000f,duration/1000f),color=mint)
+    }
+    if (issue.isNotEmpty()) Text(issue,color=haze)
+    Slider(value=fraction,onValueChange={ seek(it) })
+    Text("Peak per interval · gaps mean no sample. Timing is approximate.",color=haze,fontSize=13.sp)
+    val cursor = (fraction*duration/span.coerceAtLeast(1L)).coerceIn(0f,1f)
+    take.tracks.forEach { (name,t) ->
+        val v = t.bins[t.index(cursor)]
+        val label = if (v.isFinite()) "%.2f %s".format(v,t.unit) else "—"
+        Text("$name   ·   $label",color=Color.White,fontWeight=FontWeight.Bold)
+        Canvas(Modifier.fillMaxWidth().height(52.dp).clip(curve).background(panel)) {
+            val step = size.width/t.bins.size
+            t.bins.forEachIndexed { i,x ->
+                if (x.isFinite()) {
+                    val y = .12f+.8f*(x-t.min)/(t.max-t.min).coerceAtLeast(.0001f)
+                    drawLine(mint,Offset(i*step,size.height),Offset(i*step,size.height*(1-y)),step.coerceAtLeast(1f))
+                }
+            }
+            drawLine(Color.White,Offset(cursor*size.width,0f),Offset(cursor*size.width,size.height),2.dp.toPx())
+        }
+        TextButton(onClick={ seek(t.fraction(t.peak)*span/duration) }) {
+            Text("Peak %.2f %s  ·  %.1f s  ›".format(t.max,t.unit,(t.peak-t.start)/1e9),color=mint)
+        }
+    }
 }

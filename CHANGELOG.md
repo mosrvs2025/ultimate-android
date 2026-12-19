@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.0.0
+- Open Blueprint from Today to record audio alongside available phone sensors. Keep the screen open. Leaving ends the session and starts a private save.
+- Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.
+- GPS and Bluetooth stay optional. Export the original readings and audio together in a private Blueprint archive. Exported files are unencrypted.
+
 ## 2.74.0
 - Drive now shows a wider road preview in portrait. Tap Full frame to see the entire picture. The saved video keeps its full frame.
 - Check recording progress, clip size, light conditions and scan count. Blue boxes show possible objects from a closer scan when processing capacity allows. They do not trigger driving alerts.

@@ -16,10 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class BlueprintTool(@Suppress("UNUSED_PARAMETER") app: UltimateApp) : Tool {
     override val id = "blueprint"
     override val title = "Blueprint"
-    override val tagline = "Capture a photo, video or moment with a private sensor timeline"
+    override val tagline = "Record sound, video and changes in your surroundings"
     override val icon = Icons.Rounded.Camera
     override val acceptedMimePrefixes = emptyList<String>()
-    override val headline = MutableStateFlow("Photo · video · signals")
+    override val headline = MutableStateFlow("Audio · video · signals")
     override val library = MutableStateFlow(emptyList<LibraryItem>())
     override fun opensOwnScreen(item: LibraryItem) = false
     override suspend fun remove(id: String, deleteFile: Boolean) = false
