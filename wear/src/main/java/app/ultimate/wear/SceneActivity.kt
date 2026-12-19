@@ -33,8 +33,8 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
                     text = phone.displayName.take(18)
                     setOnClickListener {
                         if (target != null) { stopSharing(); return@setOnClickListener }
-                        val sensor = sensors.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
-                        if (sensor == null || !sensors.registerListener(this@SceneActivity,sensor,100000)) {
+                        val sensor = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                        if (sensor == null || sensors?.registerListener(this@SceneActivity,sensor,100000) != true) {
                             status.text = "Motion unavailable"
                             return@setOnClickListener
                         }
@@ -59,7 +59,7 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
         generation++
         target = null
         latest = null
-        sensors.unregisterListener(this)
+        sensors?.unregisterListener(this)
         messages.removeListener(this)
         super.onPause()
         finish()

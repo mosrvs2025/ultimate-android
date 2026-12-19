@@ -26,6 +26,7 @@ private data class Reading(val frame: SceneFrame, val received: Long, val trip: 
 @Composable
 internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed: Boolean, busy: Boolean, recording: Boolean) {
     var expanded by remember { mutableStateOf(false) }
+    var focus by remember { mutableStateOf<String?>(null) }
     var peers by remember { mutableStateOf(listOf<ScenePeer>()) }
     val selected = remember { mutableStateListOf<ScenePeer>() }
     val slots = remember { mutableMapOf<String,Int>() }
@@ -88,7 +89,14 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
         AnimatedVisibility(expanded) {
             Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
                 val nodes = (selected+peers).distinctBy { it.id }.take(5)
-                Orbit(nodes,live,recording)
+                Orbit(nodes,live,recording,focus) { focus = if (focus==it) null else it }
+                val activeNode = nodes.firstOrNull { it.id==focus }
+                if (activeNode!=null) {
+                    Text(activeNode.name.take(24),color=if(activeNode.watch) lilac else aqua)
+                    Text(if (activeNode in live) readings[activeNode.id]?.frame?.values.orEmpty().joinToString("   ") {
+                        "${it.key} %.2f %s".format(it.value,SceneFrame.units[it.key])
+                    } else "No fresh readings",color=Color.White,modifier=Modifier.padding(bottom=10.dp))
+                }
                 Text("Choose a source. On the other phone, enable lending in Octopus Mesh and tap Share here. On your watch, open Blueprint and choose this phone.",fontSize=13.sp,color=quiet)
                 if (nodes.isEmpty()) Text("Looking for paired phones and a nearby watch…",color=aqua,modifier=Modifier.padding(vertical=10.dp))
                 nodes.forEachIndexed { i,p ->
@@ -107,7 +115,7 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
                         Row {
                             TextButton(enabled=!busy && (linked || selected.size<5),onClick={
                                 if (linked) { selected.removeAll { it.id==p.id }; readings.remove(p.id) }
-                                else { selected.add(p); expanded=false }
+                                else { selected.add(p); focus=p.id }
                             }) { Text(if(linked) "Unlink" else "Receive",color=tint) }
                             if (!p.watch && lending && share==null) TextButton(onClick={ share=p }) { Text("Share here",color=aqua) }
                         }
@@ -121,12 +129,14 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
 }
 
 @Composable
-private fun Orbit(nodes: List<ScenePeer>,live: List<ScenePeer>,recording: Boolean) {
+private fun Orbit(nodes: List<ScenePeer>,live: List<ScenePeer>,recording: Boolean,focus: String?,select: (String)->Unit) {
     val phase by rememberInfiniteTransition(label="mesh").animateFloat(0f,1f,
         infiniteRepeatable(tween(2600,easing=LinearEasing)),label="links")
-    Canvas(Modifier.fillMaxWidth().height(168.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().height(202.dp), contentAlignment=Alignment.Center) {
+    val radius = minOf(maxWidth.value/3.8f, maxHeight.value*.36f).dp
+    Canvas(Modifier.fillMaxSize()) {
         val c = center
-        val r = size.minDimension*.38f
+        val r = radius.toPx()
         val pulse = .5f+.5f*sin(phase*6.28318f)
         val core = if(recording) Color(0xffff987e) else aqua
         drawCircle(Brush.radialGradient(listOf(core.copy(alpha=.32f),Color.Transparent),c,r),r,c)
@@ -141,10 +151,19 @@ private fun Orbit(nodes: List<ScenePeer>,live: List<ScenePeer>,recording: Boolea
                 drawCircle(tint,3.dp.toPx(),pos+(c-pos)*((phase*2+i*.27f)%1))
                 drawCircle(tint.copy(alpha=.17f),(13+4*pulse).dp.toPx(),pos)
             }
-            drawCircle(tint,8.dp.toPx(),pos)
-            drawCircle(Color(0xff101e30),4.dp.toPx(),pos)
+            drawCircle(tint,if (p.id==focus) 19.dp.toPx() else 16.dp.toPx(),pos)
+            drawCircle(Color(0xff101e30),15.dp.toPx(),pos)
         }
-        drawCircle(core,(10+2*pulse).dp.toPx(),c)
-        drawCircle(Color(0xff101e30),5.dp.toPx(),c)
+        drawCircle(core.copy(alpha=.25f),(19+3*pulse).dp.toPx(),c)
+    }
+    Text(if (recording) "REC" else "Host",color=if(recording) Color(0xffff987e) else aqua,fontSize=12.sp)
+    nodes.forEachIndexed { i,p ->
+        val angle = 2*PI*i/nodes.size-PI/2
+        Box(Modifier.offset(x=radius*(cos(angle).toFloat()*1.65f),y=radius*sin(angle).toFloat())
+            .size(46.dp).clip(androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClickLabel="Inspect ${p.name}") { select(p.id) },contentAlignment=Alignment.Center) {
+            Text("${i+1}",color=if (p in live) Color.White else quiet,fontSize=13.sp)
+        }
+    }
     }
 }
