@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("2.73.0", listOf(
+            "New: Blueprint, in Drive and the tool list. Capture a moment as a private timeline: motion and other phone sensors, GPS, and (only if you turn them on) Bluetooth and Wi-Fi signal strength, with a photo or a short video (sound only if you choose it). Review it with a motion trace you can scrub, export it as a .ubp file with checksums, or delete it. Nothing is uploaded, and no device names or addresses are stored.",
+            "Drive can keep a Blueprint with each Keep: up to 60 seconds of motion and GPS around the moment, saved privately next to the clip. Off until you switch on \"Keep a Blueprint\" in Drive settings.",
+            "GPS that has stopped updating is no longer shown as live: after 5 seconds without a fix, Drive hides the speed in the stamp, the live view and clip details instead of showing an old one.",
+        ), tries = listOf("blueprint", "drive")),
         Entry("2.72.0", listOf(
             "Drive mode now sees traffic lights and stop signs. Road watch shows the light's colour (red, amber or green) and a chip when there is a stop sign ahead.",
             "New: \"Tell me when the light turns green\". When you have been stopped at a red light and it turns green, a tone and \"The light has turned green\" let you know. Only while you're stopped, and you can switch it off in Drive settings.",

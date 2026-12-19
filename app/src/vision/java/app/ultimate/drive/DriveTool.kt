@@ -177,6 +177,10 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     // GPS while Drive mode is open: the speed, and noticing a drive when the car's Bluetooth is not known.
     var located by remember { mutableStateOf(context.granted(Manifest.permission.ACCESS_FINE_LOCATION)) }
+    var fixNs by remember { mutableStateOf<Long?>(null) }
+    var checkNs by remember { mutableLongStateOf(android.os.SystemClock.elapsedRealtimeNanos()) }
+    LaunchedEffect(Unit) { while (true) { checkNs = android.os.SystemClock.elapsedRealtimeNanos(); delay(500) } }
+    val fresh = BlueprintClock.fresh(fixNs, checkNs)
     var mps by remember { mutableStateOf<Float?>(null) }
     var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
@@ -187,7 +191,13 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     LaunchedEffect(car) { detector.onCar(CarLink.connected || car != null); driving = detector.state.driving }
     DisposableEffect(located) {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-        val l = LocationListener { loc -> bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
+        val l = LocationListener { loc ->
+            val tick = android.os.SystemClock.elapsedRealtimeNanos()
+            if (!BlueprintClock.fresh(loc.elapsedRealtimeNanos, tick) || loc.elapsedRealtimeNanos <= (fixNs ?: 0L)) return@LocationListener
+            fixNs = loc.elapsedRealtimeNanos
+            checkNs = tick
+            if (!loc.hasSpeed()) mps = null
+            bearing = loc.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing; if (loc.hasSpeed()) { mps = loc.speed; detector.onSpeed(System.currentTimeMillis(), loc.speed); driving = detector.state.driving } }
         if (located) runCatching { lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000L, 0f, l, Looper.getMainLooper()) }
         onDispose { runCatching { lm.removeUpdates(l) } }
     }
@@ -202,7 +212,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     }
     fun record(byDrive: Boolean) {
         val need = buildList {
-            add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_COARSE_LOCATION); add(Manifest.permission.ACCESS_FINE_LOCATION)
             if (s.sound) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filterNot { context.granted(it) }
@@ -222,8 +232,8 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps, bearing, driving, located, offered,
-                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)) },
+            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered,
+                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
@@ -282,9 +292,9 @@ private fun DrivePage(
                 }
                 Text(when {
                     !located -> "Allow location to see your speed"
+                    mps == null -> "Waiting for fresh GPS · speed hidden"
                     CarLink.connected -> "Driving · ${CarLink.carName ?: "your car"} connected"
                     driving -> "Driving"
-                    mps == null -> "Waiting for GPS…"
                     else -> "Not moving much"
                 }, color = Dim, fontSize = 15.sp)
             }
@@ -295,6 +305,10 @@ private fun DrivePage(
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (s.watch) RoadPanel(s, dash, road, onSettings)
+        if (dash.startedMs == 0L) {
+            val host = context.applicationContext as UltimateApp
+            host.tools.firstOrNull { it.id == "blueprint" }?.let { tool -> BlueprintEntry { host.shell.open(tool) } }
+        }
         // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
         PhonesStrip()
 
@@ -340,7 +354,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(if (dash.recording) "Dash cam · ${DriveText.elapsed(now - dash.startedMs)}" else if (on) "Dash cam starting…" else "Dash cam", color = Color.White, fontSize = 20.sp)
                 Text(when {
-                    dash.keptJustNow != null -> "Kept: ${dash.keptJustNow}. It's in your gallery."
+                    dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
                     dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
                     else -> "Records in a loop and keeps the clip after a bump or a sudden stop"
@@ -455,6 +469,12 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         Section("Dash cam")
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
+        val bpContext = LocalContext.current
+        var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
+        Toggle("Keep a Blueprint", "Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.", blueprint) { v ->
+            BlueprintFeed.enable(bpContext, v)
+            blueprint = v
+        }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
         Toggle("Keep trip reports", "Distance, time, hard brakes and the route of each drive, kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
@@ -675,3 +695,4 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
     }
 }
+

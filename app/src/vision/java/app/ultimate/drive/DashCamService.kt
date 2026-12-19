@@ -103,6 +103,9 @@ class DashCamService : LifecycleService() {
     private val sudden = Impact.SuddenStop()
     private val detector = DriveDetector()
     @Volatile private var lastLoc: Location? = null
+    @Volatile private var timeline: BlueprintFeed? = null
+    private var lastQualityNs = 0L
+    private fun freshLocation() = lastLoc?.takeIf { BlueprintClock.fresh(it.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos()) }
     @Volatile private var settings = DriveSettings()
     private var slowSince = -1L
 
@@ -133,7 +136,7 @@ class DashCamService : LifecycleService() {
         when (intent?.action) {
             ACTION_START -> begin()
             ACTION_STOP -> end()
-            ACTION_KEEP -> if (running) { keep("You saved it"); android.widget.Toast.makeText(this, "Saved the last 60 seconds to your gallery", android.widget.Toast.LENGTH_SHORT).show() } else Unit
+            ACTION_KEEP -> if (running) { keep("You saved it"); android.widget.Toast.makeText(this, "Keep requested · current clip saves when it ends", android.widget.Toast.LENGTH_SHORT).show() } else Unit
             else -> if (!running) stopSelf()
         }
         return START_NOT_STICKY
@@ -143,6 +146,7 @@ class DashCamService : LifecycleService() {
 
     private fun begin() {
         if (running) return
+        if (BlueprintCamera.active) { fail("Close Blueprint before recording a drive"); return }
         settings = DriveStore.get(this).settings.value
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dash cam", NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
@@ -170,6 +174,7 @@ class DashCamService : LifecycleService() {
         tripLog = if (located && settings.trips) TripLog(System.currentTimeMillis()) else null
         if (located) startLocation()
         startSensors()
+        if (BlueprintFeed.enabled(this)) timeline = BlueprintFeed(this).also { it.start() }
         val future = ProcessCameraProvider.getInstance(this)
         future.addListener({
             val p = runCatching { future.get() }.getOrNull() ?: run { fail("The camera is not available"); return@addListener }
@@ -296,6 +301,15 @@ class DashCamService : LifecycleService() {
         val scaled = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
         val small = if (scaled === upright) scaled.copy(Bitmap.Config.ARGB_8888, false) else scaled
         DashCam.frame.value = small
+        val target = timeline
+        val tick = SystemClock.elapsedRealtimeNanos()
+        if (target != null && tick-lastQualityNs >= 500_000_000L) {
+            lastQualityNs = tick
+            val stats = FrameStats.measure(IntArray(32*18) { k ->
+                RoadLight.luma(small.getPixel((k % 32)*(small.width-1)/31,(k / 32)*(small.height-1)/17))
+            },32)
+            main.post { if (target === timeline) target.frame(tick,stats) }
+        }
         if (!settings.watch || now - lastFrameMs < 250 || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
         lastFrameMs = now
         val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
@@ -320,7 +334,7 @@ class DashCamService : LifecycleService() {
         val long = maxOf(upright.width, upright.height)
         val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
         val l = lastLoc
-        val speed = l?.takeIf { it.hasSpeed() && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5_000_000_000L }?.speed
+        val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
         val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
         // Traffic lights: which lamp is lit is read from the pixels in the box.
         val lights = seen.filter { it.kind == RoadKind.TrafficLight }.map { it to TrafficLights.classify(pixelsIn(upright, it)) }
@@ -407,9 +421,9 @@ class DashCamService : LifecycleService() {
     }
 
     private fun drawStamp(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
-        val l = lastLoc
+        val l = freshLocation()
         val parts = DriveText.stampLines(System.currentTimeMillis(), l?.takeIf { it.hasSpeed() }?.speed, settings.mph, l?.latitude, l?.longitude,
-            l?.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing)
+            l?.takeIf { it.hasBearing() && it.hasSpeed() && it.speed >= 2f }?.bearing) + if (l == null && lastLoc != null) listOf("GPS lost") else emptyList()
         var size = h * 0.034f
         text.textSize = size
         val margin = size * 0.8f
@@ -435,7 +449,7 @@ class DashCamService : LifecycleService() {
         prune()
         val start = System.currentTimeMillis()
         val file = File(loopDir, DashLoop.name(start)); current = file
-        val opts = FileOutputOptions.Builder(file).setDurationLimitMillis(DashLoop.CLIP_MS).apply { lastLoc?.let { setLocation(it) } }.build()
+        val opts = FileOutputOptions.Builder(file).setDurationLimitMillis(DashLoop.CLIP_MS).apply { freshLocation()?.let { setLocation(it) } }.build()
         val pending = vc.output.prepareRecording(this, opts).let { if (sound && has(Manifest.permission.RECORD_AUDIO)) it.withAudioEnabled() else it }
         recording = pending.start(ContextCompat.getMainExecutor(this)) { e ->
             when (e) {
@@ -464,6 +478,15 @@ class DashCamService : LifecycleService() {
 
     /** Keeps the clips around now: finished ones go to the gallery straight away, the one recording when it is finished. */
     private fun keep(why: String) {
+        timeline?.let { feed ->
+            val mark = SystemClock.elapsedRealtimeNanos()
+            val snapshot = feed.snapshot(mark, 60, "Drive", why, current?.name)
+            io.execute {
+                runCatching { BlueprintFiles.save(applicationContext, snapshot, null) }.onFailure {
+                    main.post { DashCam.state.value = DashCam.state.value.copy(error = "Blueprint could not be saved") }
+                }
+            }
+        }
         val now = System.currentTimeMillis()
         val clips = loopDir.listFiles().orEmpty().mapNotNull { f -> DashLoop.startOf(f.name)?.let { DashLoop.Clip(f.name, it, f.length()) } }
         DashLoop.around(clips, now).forEach { c -> if (c.name == current?.name) keepPending[c.name] = why else publish(File(loopDir, c.name), why) }
@@ -493,7 +516,10 @@ class DashCamService : LifecycleService() {
     }
 
     private val locListener = LocationListener { l ->
+        if (!BlueprintClock.fresh(l.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos()) ||
+            l.elapsedRealtimeNanos <= (lastLoc?.elapsedRealtimeNanos ?: 0L)) return@LocationListener
         lastLoc = l
+        timeline?.fix(l)
         val now = System.currentTimeMillis()
         tripLog?.add(TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (l.hasSpeed()) {
@@ -554,6 +580,8 @@ class DashCamService : LifecycleService() {
     }
 
     private fun cleanup() {
+        timeline?.close()
+        timeline = null
         runCatching { (getSystemService(LOCATION_SERVICE) as LocationManager).removeUpdates(locListener) }
         runCatching { (getSystemService(SENSOR_SERVICE) as SensorManager).unregisterListener(sensorListener) }
         runCatching { recording?.close() }; recording = null
@@ -633,3 +661,4 @@ class DashCamService : LifecycleService() {
         fun keep(context: Context) { if (on) runCatching { context.startService(Intent(context, DashCamService::class.java).setAction(ACTION_KEEP)) } }
     }
 }
+
