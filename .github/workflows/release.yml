@@ -162,10 +162,11 @@ jobs:
           `""" + cert + """`
           """)
           PY
-          flags=(); [ "$PRE" = "true" ] && flags+=(--prerelease)
+          # A pre-release is a testing build: it is never marked Latest, so the stable download stays where it was.
+          if [ "$PRE" = "true" ]; then flags=(--prerelease --latest=false); else flags=(--latest); fi
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release edit "$TAG" --notes-file notes.md "${flags[@]}"
           else
-            gh release create "$TAG" --title "Ultimate $VER" --notes-file notes.md --target "$GITHUB_SHA" --latest "${flags[@]}"
+            gh release create "$TAG" --title "Ultimate $VER" --notes-file notes.md --target "$GITHUB_SHA" "${flags[@]}"
           fi
           gh release upload "$TAG" dist-apk/* --clobber

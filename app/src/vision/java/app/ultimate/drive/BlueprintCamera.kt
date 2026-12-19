@@ -71,7 +71,37 @@ internal class BlueprintCamera(private val context: Context, val feed: Blueprint
         preview = null; video = null; photo = null
         active = false
     }
-    fun stop() { recording?.stop(); filming = false }
+    private var session: BlueprintAudio? = null
+    var listening by mutableStateOf(false)
+        private set
+
+    fun listen() {
+        if (busy || DashCamService.on) return
+        begin()
+        runCatching {
+            val recorder = BlueprintAudio(app,feed)
+            recorder.start { finishAudio(it) }
+            session = recorder
+            active = true
+            listening = true
+            status = "Recording audio and signals · keep this screen open"
+        }.onFailure { error("Cannot record · check microphone and free space") }
+    }
+    fun finishAudio(reason: String) {
+        val recorder = session ?: return
+        session = null
+        listening = false
+        status = "Saving privately…"
+        recorder.finish(reason) { result ->
+            active = false
+            busy = false
+            result.onSuccess {
+                saved = it
+                status = if (File(it,"capture.m4a").exists()) "Saved · $reason" else "Signals saved · audio unavailable"
+            }.onFailure { error("Save failed · check storage") }
+        }
+    }
+    fun stop() { finishAudio("Interrupted"); recording?.stop(); filming = false }
     fun begin() {
         trigger = SystemClock.elapsedRealtimeNanos()
         busy = true
