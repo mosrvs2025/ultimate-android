@@ -79,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -266,6 +267,112 @@ private fun mediaKey(context: Context, code: Int) {
 }
 
 @Composable
+private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, status: String) {
+    val shape = RoundedCornerShape(24.dp)
+    val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    Row(Modifier.fillMaxWidth().clip(shape)
+        .background(Brush.linearGradient(listOf(Color(0xFF103239), Color(0xFF101C29), Color(0xFF111723))))
+        .border(1.dp, Color(0xFF29454E), shape).padding(horizontal = 18.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(DriveText.speed(mps, mph), color = Color.White, fontSize = 56.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 1)
+                Spacer(Modifier.width(9.dp))
+                Column {
+                    DriveText.heading(bearing)?.let {
+                        Text(it, color = Accent, fontSize = 19.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.semantics { contentDescription = "Heading $it" })
+                    }
+                    Text(DriveText.unit(mph), color = Dim, fontSize = 16.sp)
+                }
+            }
+            Text(status, color = Color(0xFFC2D5DE), fontSize = 14.sp)
+        }
+        Text(clock.format(Date(now)), color = Color.White, fontSize = 26.sp,
+            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
+}
+
+@Composable
+private fun ClipTrack(ms: Long, stalled: Boolean) {
+    val progress = (ms / 60000f).coerceIn(0f, 1f)
+    val fill by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = progress,
+        animationSpec = androidx.compose.animation.core.tween(if (progress < 0.02f || stalled) 0 else 260),
+        label = "Recorded duration")
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = "Clip: ${ms / 1000} of 60 seconds" },
+        horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        repeat(12) { i ->
+            Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(Color(0xFF32404D))) {
+                Box(Modifier.fillMaxWidth((fill * 12 - i).coerceIn(0f, 1f)).height(5.dp)
+                    .background(if (stalled) Rec else Accent))
+            }
+        }
+    }
+}
+
+@Composable
+private fun FlexDrive(
+    s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, now: Long,
+    onRecord: () -> Unit, onReturn: () -> Unit, onSettings: () -> Unit,
+    gauge: @Composable () -> Unit, turn: @Composable () -> Unit,
+) {
+    val context = LocalContext.current
+    val active = dash.startedMs > 0
+    val stalled = active && DashHealth.progressLost(android.os.SystemClock.elapsedRealtime(), dash.progressMs)
+    Column(Modifier.fillMaxSize().padding(horizontal = 12.dp)) {
+        Column(Modifier.weight(1f).fillMaxWidth().padding(bottom = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                RoundButton(Icons.Rounded.ArrowBack, "Return to Drive", onReturn)
+                Text(when {
+                    stalled -> "Check camera"
+                    dash.recording -> "REC  " + DriveText.elapsed(now - dash.startedMs)
+                    active -> "Starting camera…"
+                    else -> "Flex view"
+                }, modifier = Modifier.weight(1f), color = if (stalled) Rec else Color.White,
+                    fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(if (dash.listening) "Chime" else if (active && dash.sound) "Mic on"
+                    else if (!active && s.sound) "Sound set" else "Mic off", color = Dim, fontSize = 14.sp)
+                RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
+            }
+            Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Card),
+                contentAlignment = Alignment.Center) {
+                if (active) LiveView(road, s.mph, s.hoodLine)
+                else Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text("Rear camera", color = Accent, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                    Text("Park before adjusting the phone. Start recording to check the view, then center the road above the fold.",
+                        color = Color.White, fontSize = 16.sp)
+                }
+            }
+            if (active) ClipTrack(dash.recordedMs, stalled)
+        }
+        Column(Modifier.weight(1f).fillMaxWidth().padding(top = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (active) {
+                    BigButton("Save 60 s", Accent, Modifier.weight(1.3f), Icons.Rounded.Bookmark) { DashCamService.keep(context) }
+                    BigButton("Stop", Card, Modifier.weight(1f), Icons.Rounded.Stop) { DashCamService.stop(context) }
+                } else BigButton("Record", Rec, Modifier.weight(1f), Icons.Rounded.FiberManualRecord, onRecord)
+            }
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                (dash.error ?: dash.keptJustNow?.let { "Keeping: $it" } ?: dash.cabinMessage)?.let {
+                    Text(it, color = if (dash.error != null) Color(0xFFFFBF70) else Accent, fontSize = 16.sp)
+                }
+                gauge()
+                BeltNudge(s.beltNudge, dash, driving, now)
+                turn()
+                if (s.watch) RoadPanel(s, dash, road, onSettings)
+            }
+        }
+    }
+}
+
+
+@Composable
 private fun DrivePage(
     store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onTrips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
@@ -276,40 +383,43 @@ private fun DrivePage(
     }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(1_000) } }
+    val openMaps = {
+        val pkg = DriveSignal.turn.value?.pkg ?: DriveNav.pkg(s.nav)
+        val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
+        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit
+    }
+    val config = androidx.compose.ui.platform.LocalConfiguration.current
+    val tall = config.screenHeightDp >= 600 && config.screenHeightDp > config.screenWidthDp
+    var flex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val status = when {
+        !located -> "Location off"
+        mps == null -> "Waiting for GPS"
+        CarLink.connected -> CarLink.carName ?: "Car connected"
+        driving -> "Driving"
+        else -> "GPS active"
+    }
+    val gauge: @Composable () -> Unit = {
+        DriveGauge(mps, s.mph, bearing, now, status)
+        if (!located) Pill("Allow location", onAllowGps)
+    }
+    if (flex && tall) {
+        BackHandler { flex = false }
+        FlexDrive(s, dash, road, driving, now, onRecord, { flex = false }, onSettings,
+            gauge = gauge, turn = { NextTurnCard(onOpenNav = openMaps) })
+        return
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.Close, "Leave Drive mode", onExit)
-            Text("Drive", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (tall) Spacer(Modifier.weight(1f)) else Text("Drive", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            if (tall) Pill("Flex view") { flex = true }
             RoundButton(Icons.Rounded.Route, "Trips", onTrips)
             RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
             RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
         }
-        val openMaps = {
-            val pkg = DriveSignal.turn.value?.pkg ?: DriveNav.pkg(s.nav)
-            val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-            runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit
-        }
         // The next turn from Google Maps or Waze, biggest of all.
         NextTurnCard(onOpenNav = openMaps)
-        // Speed, big enough to read at a glance.
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Text(DriveText.speed(mps, s.mph), color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Bold)
-                    Text(" ${DriveText.unit(s.mph)}", color = Dim, fontSize = 20.sp, modifier = Modifier.padding(bottom = 14.dp))
-                    DriveText.heading(bearing)?.let { Text("  $it", color = Accent, fontSize = 28.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 10.dp).semantics { contentDescription = "Heading $it" }) }
-                }
-                Text(when {
-                    !located -> "Allow location to see your speed"
-                    mps == null -> "Waiting for fresh GPS · speed hidden"
-                    CarLink.connected -> "Driving · ${CarLink.carName ?: "your car"} connected"
-                    driving -> "Driving"
-                    else -> "Not moving much"
-                }, color = Dim, fontSize = 15.sp)
-            }
-            Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Color.White, fontSize = 30.sp)
-        }
-        if (!located) Pill("Allow location", onAllowGps)
+        gauge()
         BeltNudge(s.beltNudge, dash, driving, now)
         CarGuessCard(store, s)
 
@@ -389,9 +499,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
                 Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
                 Text(if (dash.listening) "Mic · chime" else if (dash.sound) "Mic on" else "Mic off",color=if (dash.listening) Accent else Dim,fontSize=14.sp)
             }
-            Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0xFF354453))) {
-                Box(Modifier.fillMaxWidth((dash.recordedMs/60000f).coerceIn(0f,1f)).height(4.dp).background(if (stalled) Rec else Accent))
-            }
+            ClipTrack(dash.recordedMs, stalled)
         }
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
@@ -710,10 +818,11 @@ private fun Tile(icon: ImageVector, label: String, modifier: Modifier, onClick: 
 
 @Composable
 private fun BigButton(t: String, color: Color, modifier: Modifier, icon: ImageVector? = null, onClick: () -> Unit) {
+    val ink = if (color == Accent) Color(0xFF032824) else Color.White
     Row(modifier.height(64.dp).clip(RoundedCornerShape(20.dp)).background(color).clickable(onClick = onClick).padding(horizontal = 14.dp),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-        icon?.let { Icon(it, null, tint = Color.White, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
-        Text(t, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+        icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
+        Text(t, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
     }
 }
 
