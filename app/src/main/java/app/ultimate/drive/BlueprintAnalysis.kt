@@ -22,7 +22,7 @@ internal class BlueprintAnalysis(val origin: Long, val start: Long, val end: Lon
         counts[name] = (counts[name] ?: 0)+1
         if (name == "marker" && row.optString("label") == "video_start_callback" && stamp>=origin)
             newestVideoStart=stamp
-        val label = if (name.startsWith("mesh.")) {
+        val label = (if (name.startsWith("mesh.")) {
             linked++
             SceneFrame.units[name.substringAfterLast('.')]?.let { name.removePrefix("mesh.").replace('.', ' ') to it }
         } else when(name) {
@@ -39,7 +39,7 @@ internal class BlueprintAnalysis(val origin: Long, val start: Long, val end: Lon
             "android.sensor.pressure" -> "Pressure" to "hPa"
             "android.sensor.gyroscope" -> "Rotation" to "rad/s"
             else -> null
-        } ?: return
+        }) ?: return
         val values = row.optJSONArray("values")
         val value = when {
             name == "ble" -> row.getDouble("rssiDbm")

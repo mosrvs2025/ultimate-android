@@ -22,6 +22,14 @@ class BlueprintAnalysisTest {
         assertTrue(a.highlights().first().contains("without gravity"))
     }
 
+    @Test fun unknownPeerChannelsAreCountedWithoutInventingUnits() {
+        val a=BlueprintAnalysis(0,0,100)
+        a.read(JSONObject().put("eventNs",1).put("source","mesh.phone.1.unknown"))
+        a.read(JSONObject().put("eventNs",2).put("source","mesh.watch.2.Motion").put("values",JSONArray().put(10)))
+        assertEquals(2,a.linked)
+        assertEquals(listOf("watch 2 Motion"),a.tracks.keys.toList())
+    }
+
     @Test fun snapshotRetainsNegativeOffsetsAndHandlesGaps() {
         val a=BlueprintAnalysis(4_000_000_000L,0,5_000_000_000L)
         a.read(reading(1_000_000_000L,"light",55.0))
