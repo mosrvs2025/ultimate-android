@@ -138,11 +138,11 @@ fun SqueezeScreen(c: SqueezeController, onExit: () -> Unit, launch: ToolLaunch, 
             entry = detail, beforeFile = c.frameFile(detail.id, before = true), afterFile = c.frameFile(detail.id, before = false), clipFile = c.clipFile(detail.id),
             onBack = { c.closeDetail(onExit) }, onRemove = { deleteFile -> c.removeFromLibrary(detail.id, deleteFile) },
         )
-        queue.jobs.isNotEmpty() -> RunScreen(queue, library, c, onCancel = c::cancel, onDone = c::dismissResults, onOpen = { c.openDetail(it) })
         entries.isNotEmpty() || probing -> ConfigureScreen(
-            entries = entries, probing = probing, settings = settings, hevc = c.capabilities.hevc, av1 = c.capabilities.av1,
+            adding = queue.active, entries = entries, probing = probing, settings = settings, hevc = c.capabilities.hevc, av1 = c.capabilities.av1,
             onChange = c::update, onAdd = onPick, onRemove = c::remove, onBack = c::clear, onStart = { withConsent { c.start() } },
         )
+        queue.jobs.isNotEmpty() -> RunScreen(queue, library, c, onAdd = onPick, onCancel = c::cancel, onDone = c::dismissResults, onOpen = { c.openDetail(it) })
         else -> HomeScreen(tool, onPick, onExit, onOpen = { c.openDetail(it.id) })
     }
 }
@@ -208,6 +208,7 @@ private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfigureScreen(
+    adding: Boolean,
     entries: List<Entry>,
     probing: Boolean,
     settings: Settings,
@@ -246,6 +247,7 @@ private fun ConfigureScreen(
                         when {
                             probing -> "Reading videos…"
                             toEncode == 0 -> "Nothing to compress"
+                            adding -> "Add to queue ($toEncode)"
                             toEncode == 1 -> if (settings.edits) "Save video" else "Compress video"
                             else -> if (settings.edits) "Save $toEncode videos" else "Compress $toEncode videos"
                         },
@@ -390,8 +392,11 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             onValueChange = { t -> sideText = t.filter(Char::isDigit).take(4); sideText.toIntOrNull()?.takeIf { it in 96..4320 }?.let { v -> onChange { it.copy(exactShortSide = v / 2 * 2) } } },
         )
+        TextButton({ onChange { it.copy(mode = Mode.Preset, preset = Preset.Balanced) } }) {
+            Text("Return to Balanced")
+        }
         Text(
-             "Higher bitrate keeps more detail and can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
+            "Higher bitrate keeps more detail and can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -519,7 +524,7 @@ private fun planSummary(p: Plan) = buildString {
 // ───────────────────────────── Run ──────────────────────────────
 
 @Composable
-private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: SqueezeController, onCancel: () -> Unit, onDone: () -> Unit, onOpen: (String) -> Unit) {
+private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: SqueezeController, onAdd: () -> Unit, onCancel: () -> Unit, onDone: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     BackHandler(enabled = !queue.active, onBack = onDone)
     val firstDone = queue.jobs.firstNotNullOfOrNull { job -> (job.status as? Status.Done)?.libraryId?.let { id -> library.firstOrNull { it.id == id } } }
@@ -535,7 +540,7 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
                     if (queue.active) {
                         // Quiet, so it is not pressed by accident, and plainly a stop.
                         androidx.compose.material3.FilledTonalButton(onCancel, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("✕  Cancel squeeze") }
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("Cancel entire queue") }
                     } else {
                         Button(onDone, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) { Text("Done", style = MaterialTheme.typography.titleMedium) }
                     }
@@ -545,6 +550,12 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (queue.active) item {
+                    Button(onAdd, Modifier.fillMaxWidth()) { Text("Add videos to queue") }
+                }
+                if (!queue.active && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) item {
+                    Button(vm::retry, Modifier.fillMaxWidth()) { Text("Retry failed or cancelled videos") }
+                }
                 item { if (queue.active) ProgressHero(queue) else DoneHero(queue) }
                 item {
                     val lines by vm.log.lines.collectAsStateWithLifecycle()
