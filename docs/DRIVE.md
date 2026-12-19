@@ -100,6 +100,21 @@ Room scan uses, limited to car, truck, bus, motorcycle, bicycle and person. Noth
 If the camera can't record and hand out frames together (first a 16:9 copy is tried, then any size), it records only and says
 road watch is off.
 
+## Traffic lights, stop signs and trips (2.72)
+
+Road watch also asks the detector for COCO's "traffic light" and "stop sign" (`RoadKind`). A light's colour is worked out from about
+400 pixels inside its box (`TrafficLights.classify`, in `drive/Trips.kt`): a pixel counts as lit when its brightest channel is at least
+150 and at least 70 above its dimmest; its hue then votes red (under 18° or 335° and up), amber (under 55°) or green (85° to 200°). It
+needs at least max(3, n/120) lit pixels, and the runner-up colour must have no more than 60% of the winner's votes, else the light is
+unknown. `SignalWatch` picks the most confident light, needs a colour to hold for a few frames, counts waits at red (once per stop)
+and stop signs passed, and raises "Light's green" only when you are stopped and the light you waited at goes from red to green.
+
+`TripLog` builds a `Trip` from the GPS fixes of a recording, when location is allowed and "Keep trip reports" is on. It covers
+distance (haversine), moving time, average and top speed, stops, hard brakes (3.5 m/s² over 2 s) and hard starts (3.0 m/s²), and the
+route cut down to 300 points. The trip also takes the counts from road watch, plus a smoothness score: 100, minus 6 per hard brake, 4 per
+hard start, 5 per too-close moment and 8 per brake warning. Trips under 300 m are dropped. The last 200 trips are kept as tab-separated text in the app's private `files/trips.txt`;
+nothing is uploaded, and the route sketch is drawn from the points themselves, without map tiles.
+
 ## Next turn and chats (2.67)
 
 With notification access (the same as Inbox), the navigation notification of Google Maps, Waze, HERE, OsmAnd, Organic Maps, Sygic,
@@ -119,6 +134,10 @@ Messenger, Slack, Teams and Meet are installed.
 - `DashCamTest` on the CI emulator (emulated back camera): records, Keep puts a clip of several seconds with video in the gallery,
   Stop ends the service, and live-view frames arrive alongside the recording (the emulator's camera refuses recording plus
   analysis frames, so there they come from a preview). A frame from the kept clip is saved with the test results to look at the stamp.
+
+- `TripsTest`: light colours from pixels (red, amber, green, unlit, mixed), the green alert only after a red wait while stopped,
+  waits and stop signs counted once, trip distance, stops, hard brakes and starts, route thinning, the smoothness score, and a trip
+  that survives being saved and read back.
 
 - `PhonesStripTest`: Drive mode's "Your phones" shows each phone's live picture, or exactly one button (Watch, or Start its camera).
 - `YuvTest`: preview frames (padded rows, interleaved colour) turn into the right colours. When the camera refuses recording plus

@@ -47,6 +47,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
@@ -152,7 +153,7 @@ private val Dim = Color(0xFFA9B3C1)
 private val Accent = Color(0xFF39D0C3)
 private val Rec = Color(0xFFFF4757)
 
-private enum class Page { Drive, Settings, Clips }
+private enum class Page { Drive, Settings, Clips, Trips }
 
 private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
@@ -233,10 +234,11 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
         when (page) {
             Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered,
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
-                onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onExit = onExit,
+                onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
+            Page.Trips -> TripsPage(store, s) { page = Page.Drive }
         }
     }
 }
@@ -257,7 +259,7 @@ private fun mediaKey(context: Context, code: Int) {
 @Composable
 private fun DrivePage(
     store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
-    onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
+    onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onTrips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val voice = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
@@ -269,6 +271,7 @@ private fun DrivePage(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.Close, "Leave Drive mode", onExit)
             Text("Drive", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            RoundButton(Icons.Rounded.Route, "Trips", onTrips)
             RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
             RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
         }
@@ -399,11 +402,23 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
             else -> Text("Nothing close ahead", color = Color.White, fontSize = 22.sp)
         }
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
-        val told = road.tooClose + road.brakes + road.moved
+        // The light you are facing, in its own colour, and a stop sign when one is in view.
+        if (live && road.available == true && (road.light != null || road.stopSign)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            road.light?.let { l ->
+                val c = when (l) { LightState.Red -> Color(0xFFFF5252); LightState.Amber -> Color(0xFFFFB300); LightState.Green -> Color(0xFF00E676); LightState.Unknown -> Dim }
+                Row(Modifier.clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.22f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(c))
+                    Text("  ${l.word} light", color = Color.White, fontSize = 15.sp)
+                }
+            }
+            if (road.stopSign) Text("Stop sign", color = Color.White, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(14.dp)).background(Color(0x55FF5252)).padding(horizontal = 12.dp, vertical = 6.dp))
+        }
+        val told = road.tooClose + road.brakes + road.moved + road.greens
         if (live && told > 0) Text(buildList {
             if (road.tooClose > 0) add("${road.tooClose} too close")
             if (road.brakes > 0) add("${road.brakes} braking")
             if (road.moved > 0) add("${road.moved} traffic moved")
+            if (road.greens > 0) add("${road.greens} green light${if (road.greens == 1) "" else "s"}")
         }.joinToString(" · ", prefix = "This drive: "), color = Dim, fontSize = 14.sp)
     }
 }
@@ -461,6 +476,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             blueprint = v
         }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
+        Toggle("Keep trip reports", "Distance, time, hard brakes and the route of each drive, kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -474,6 +490,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Toggle("Warn when too close", "Under a second behind the car ahead, for three seconds, at road speed", s.warnClose) { v -> store.update { it.copy(warnClose = v) } }
             Toggle("Warn when closing in fast", "When the car ahead slows hard and there are under two seconds left", s.warnBrake) { v -> store.update { it.copy(warnBrake = v) } }
             Toggle("Tell me when traffic moves", "When you're stopped and the car ahead pulls away", s.warnMoved) { v -> store.update { it.copy(warnMoved = v) } }
+            Toggle("Tell me when the light turns green", "When you're waiting at a red light it can see", s.warnGreen) { v -> store.update { it.copy(warnGreen = v) } }
             Toggle("Say warnings out loud", "After the tone, like a navigation prompt", s.speak) { v -> store.update { it.copy(speak = v) } }
             Toggle("Keep the clip after a braking warning", "Saved to your gallery, like after a bump", s.keepNearMiss) { v -> store.update { it.copy(keepNearMiss = v) } }
             Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }
@@ -538,6 +555,70 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
+    val trips by store.trips.collectAsState()
+    var open by remember { mutableStateOf<Long?>(null) }
+    var clearing by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
+            Text("Trips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
+            if (trips.isNotEmpty()) Text(if (clearing) "Tap again to delete all" else "Clear", color = if (clearing) Rec else Dim, fontSize = 15.sp,
+                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (clearing) { store.clearTrips(); clearing = false } else clearing = true }.padding(10.dp))
+        }
+        if (trips.isEmpty()) Note(if (s.trips) "Each drive the dash cam records (with location allowed) gets a report here: distance, time, speed, hard brakes and starts, red lights and the route. Kept only on this phone." else "Trip reports are off. Turn on Keep trip reports in Drive settings.")
+        else {
+            val week = trips.filter { System.currentTimeMillis() - it.startMs < 7 * 86_400_000L }
+            if (week.isNotEmpty()) Note("Last 7 days: ${week.size} drive${if (week.size == 1) "" else "s"} · ${TripText.distance(week.sumOf { it.distanceM }, s.mph)} · ${TripText.duration(week.sumOf { it.durationMs })} · average smoothness ${week.map { it.smoothness }.average().toInt()}")
+        }
+        trips.forEach { t ->
+            val expanded = open == t.startMs
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).clickable { open = if (expanded) null else t.startMs }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RouteSketch(t.route, Modifier.size(64.dp))
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(when0(t.startMs), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+                        Text("${TripText.distance(t.distanceM, s.mph)} · ${TripText.duration(t.durationMs)}", color = Dim, fontSize = 14.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("${t.smoothness}", color = if (t.smoothness >= 80) Accent else if (t.smoothness >= 55) Color(0xFFFFB300) else Rec, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text(TripText.feel(t), color = Dim, fontSize = 12.sp)
+                    }
+                }
+                if (expanded) {
+                    RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp))
+                    Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
+                    val m = TripText.moments(t)
+                    Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
+                    Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.removeTrip(t.startMs) }.padding(vertical = 8.dp))
+                }
+            }
+        }
+    }
+}
+
+/** The route's shape, drawn from its own GPS points (no map, so nothing is fetched from the internet). */
+@Composable
+private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier) {
+    androidx.compose.foundation.Canvas(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1016))) {
+        if (route.size < 2) return@Canvas
+        val lat0 = route.minOf { it.first }; val lat1 = route.maxOf { it.first }
+        val k = kotlin.math.cos(Math.toRadians((lat0 + lat1) / 2))
+        val xs = route.map { it.second * k }; val ys = route.map { it.first }
+        val minX = xs.min(); val maxX = xs.max(); val minY = ys.min(); val maxY = ys.max()
+        val span = maxOf(maxX - minX, maxY - minY, 1e-6)
+        val pad = size.minDimension * 0.12f
+        val scale = (minOf(size.width, size.height) - 2 * pad) / span
+        val ox = (size.width - (maxX - minX) * scale) / 2; val oy = (size.height - (maxY - minY) * scale) / 2
+        fun pt(i: Int) = androidx.compose.ui.geometry.Offset((ox + (xs[i] - minX) * scale).toFloat(), (size.height - oy - (ys[i] - minY) * scale).toFloat())
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(pt(0).x, pt(0).y); for (i in 1 until route.size) lineTo(pt(i).x, pt(i).y) }
+        drawPath(path, Accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = maxOf(2f, size.minDimension / 60f), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        drawCircle(Color.White, size.minDimension / 30f, pt(0))
+        drawCircle(Rec, size.minDimension / 30f, pt(route.size - 1))
     }
 }
 
