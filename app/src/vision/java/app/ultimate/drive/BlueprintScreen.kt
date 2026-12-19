@@ -225,7 +225,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             }
         }
         if (cam.saved != null) Action("Review saved Blueprint  ›",!cam.busy,true) { cam.saved?.let(inspect) }
-        Text(if (camera || cam.busy || cam.saved != null) cam.status else "Local only · no microphone or camera required",color=mint)
+        Text(if (camera || cam.busy || cam.saved != null || cam.status.startsWith("Save failed")) cam.status else "Local only · no microphone or camera required",color=mint)
         Text("Motion  ·  acceleration including gravity (m/s²)",color=haze,fontSize=13.sp)
         Trace(graph)
         Text(listOfNotNull(feed.lux?.let { "${it.toInt()} lx" },feed.pressure?.let { "${it.toInt()} hPa" },
@@ -299,8 +299,9 @@ private fun Review(dir: File, back: () -> Unit) {
         Text(data?.title ?: "Blueprint",color=Color.White,fontSize=24.sp)
         Text(date(dir),color=mint)
         if (image.exists()) {
-            val pic by produceState<android.graphics.Bitmap?>(null,dir) {
-                value = withContext(Dispatchers.IO) { runCatching {
+            var pic by remember(dir) { mutableStateOf<android.graphics.Bitmap?>(null) }
+            LaunchedEffect(dir) {
+                pic = withContext(Dispatchers.IO) { runCatching {
                     val rotation = androidx.exifinterface.media.ExifInterface(image.path).rotationDegrees
                     val bitmap = checkNotNull(BitmapFactory.decodeFile(image.path,BitmapFactory.Options().apply { inSampleSize = 4 }))
                     android.graphics.Bitmap.createBitmap(bitmap,0,0,bitmap.width,bitmap.height,
@@ -340,6 +341,7 @@ private fun Review(dir: File, back: () -> Unit) {
             Text(d.summary.ifBlank { "No samples available" },color=haze)
         }
         Text("Exports include all collected data, including precise GPS and audio if enabled. Drive clips stay in your gallery.",color=haze)
+        Text("Your export is an unencrypted ZIP archive.",color=haze,fontSize=13.sp)
         Action("Export .ubp archive",!busy,true) { export.launch("Blueprint-${dir.name.take(13)}.ubp") }
         if (note.isNotEmpty()) Text(note,color=mint)
         Action("Delete private copy",!busy) { confirm=true }
