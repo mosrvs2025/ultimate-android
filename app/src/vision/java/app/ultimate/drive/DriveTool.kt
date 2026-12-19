@@ -194,6 +194,27 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     var mps by remember { mutableStateOf<Float?>(null) }
     var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
+    val cues = remember { DriveCues() }
+    var parking by remember { mutableStateOf<String?>(null) }
+    var checkLights by remember { mutableStateOf(false) }
+    LaunchedEffect(dash.startedMs) {
+        if (dash.startedMs <= 0L) return@LaunchedEffect
+        val lights = DriveCues()
+        try {
+            while (true) {
+                val current = DashCam.road.value
+                val tick = android.os.SystemClock.elapsedRealtimeNanos()
+                val seen = current.view?.let { DashHealth.fresh(System.currentTimeMillis(), it.atMs) } == true
+                if (lights.checkLights(tick / 1_000_000L, current.dark && seen && current.available == true,
+                        mps?.takeIf { BlueprintClock.fresh(fixNs, tick) } ?: 0f)) {
+                    checkLights = true
+                    delay(8_000)
+                    break
+                }
+                delay(1_000)
+            }
+        } finally { checkLights = false }
+    }
     var driving by remember { mutableStateOf(CarLink.connected) }
     // Your car, as Bluetooth reports it now (also one that connected before Ultimate was running).
     val car by DriveSignal.car.collectAsState()
@@ -204,6 +225,9 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
         val l = LocationListener { loc ->
             val tick = android.os.SystemClock.elapsedRealtimeNanos()
             if (!BlueprintClock.fresh(loc.elapsedRealtimeNanos, tick) || loc.elapsedRealtimeNanos <= (fixNs ?: 0L)) return@LocationListener
+            parking = if (cues.parking(loc.elapsedRealtimeNanos / 1_000_000L,
+                    if (loc.hasSpeed()) loc.speed else -1f, if (loc.hasAccuracy()) loc.accuracy else -1f))
+                "${loc.latitude},${loc.longitude}" else null
             fixNs = loc.elapsedRealtimeNanos
             checkNs = tick
             if (!loc.hasSpeed()) mps = null
@@ -242,7 +266,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered,
+            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking.takeIf { fresh }, checkLights,
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
@@ -264,6 +288,60 @@ private fun navigate(context: Context, dest: String, app: NavApp) {
 private fun mediaKey(context: Context, code: Int) {
     val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
     am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
+}
+
+/** Optional setup layer. The guide is never burned into the recording. */
+@Composable
+private fun MountPreview(road: RoadState, s: DriveSettings, canAlign: Boolean) {
+    val context = LocalContext.current
+    var guide by remember(canAlign) { mutableStateOf(false) }
+    var roll by remember(guide) { mutableStateOf<Int?>(null) }
+    val rotation = LocalView.current.display?.rotation ?: 0
+    if (guide) DisposableEffect(rotation) {
+        val manager = context.getSystemService(Context.SENSOR_SERVICE) as android.hardware.SensorManager
+        val sensor = manager.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY)
+        val listener = object : android.hardware.SensorEventListener {
+            override fun onAccuracyChanged(sensor: android.hardware.Sensor?, accuracy: Int) = Unit
+            override fun onSensorChanged(event: android.hardware.SensorEvent) {
+                val x = event.values[0].toDouble()
+                val y = event.values[1].toDouble()
+                val (side, up) = when (rotation) {
+                    android.view.Surface.ROTATION_90 -> -y to x
+                    android.view.Surface.ROTATION_180 -> -x to -y
+                    android.view.Surface.ROTATION_270 -> y to -x
+                    else -> x to y
+                }
+                roll = if (up < 3.0) null else Math.round(Math.toDegrees(kotlin.math.atan2(side, up))).toInt()
+            }
+        }
+        if (sensor != null) manager.registerListener(listener, sensor, android.hardware.SensorManager.SENSOR_DELAY_UI)
+        onDispose { manager.unregisterListener(listener) }
+    }
+    Box(Modifier.fillMaxWidth()) {
+        LiveView(road, s.mph, s.hoodLine)
+        if (guide) {
+            androidx.compose.foundation.Canvas(Modifier.matchParentSize()) {
+                val x = size.width / 2
+                val y = size.height / 2
+                val stroke = 1.5.dp.toPx()
+                drawLine(Color.White.copy(alpha = 0.65f), androidx.compose.ui.geometry.Offset(x, y * 0.36f),
+                    androidx.compose.ui.geometry.Offset(x, y * 1.64f), stroke)
+                drawLine(Accent, androidx.compose.ui.geometry.Offset(x * 0.20f, y),
+                    androidx.compose.ui.geometry.Offset(x * 1.80f, y), stroke)
+            }
+            val tilt = roll
+            Text(when {
+                tilt == null -> "Center the road on the crosshair"
+                kotlin.math.abs(tilt) <= 2 -> "Phone level · center the road"
+                else -> "Tilt ${kotlin.math.abs(tilt)}° · rotate toward level"
+            }, color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter)
+                .padding(6.dp).clip(RoundedCornerShape(12.dp)).background(Bg.copy(alpha = 0.90f)).padding(8.dp))
+        }
+        if (canAlign) Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(16.dp))
+            .background(Bg.copy(alpha = 0.88f))) {
+            Pill(if (guide) "Done" else "Align") { guide = !guide }
+        }
+    }
 }
 
 @Composable
@@ -314,7 +392,7 @@ private fun ClipTrack(ms: Long, stalled: Boolean) {
 
 @Composable
 private fun FlexDrive(
-    s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, now: Long,
+    canAlign: Boolean, s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, now: Long,
     onRecord: () -> Unit, onReturn: () -> Unit, onSettings: () -> Unit,
     gauge: @Composable () -> Unit, turn: @Composable () -> Unit,
 ) {
@@ -339,7 +417,7 @@ private fun FlexDrive(
             }
             Box(Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(24.dp)).background(Card),
                 contentAlignment = Alignment.Center) {
-                if (active) LiveView(road, s.mph, s.hoodLine)
+                if (active) MountPreview(road, s, canAlign)
                 else Column(Modifier.padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("Rear camera", color = Accent, fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -374,7 +452,7 @@ private fun FlexDrive(
 
 @Composable
 private fun DrivePage(
-    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean,
+    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean, parking: String?, checkLights: Boolean,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onTrips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -392,6 +470,8 @@ private fun DrivePage(
     val tall = config.screenHeightDp >= 600 && config.screenHeightDp > config.screenWidthDp
     var flex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val status = when {
+        checkLights -> "Low light · check headlights"
+        parking != null -> "Possibly parked"
         !located -> "Location off"
         mps == null -> "Waiting for GPS"
         CarLink.connected -> CarLink.carName ?: "Car connected"
@@ -401,10 +481,16 @@ private fun DrivePage(
     val gauge: @Composable () -> Unit = {
         DriveGauge(mps, s.mph, bearing, now, status)
         if (!located) Pill("Allow location", onAllowGps)
+        if (parking != null) Pill("View stop on map") {
+            val uri = Uri.parse("geo:$parking?q=$parking")
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
+                android.widget.Toast.makeText(context, "No map app available", android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
     }
     if (flex && tall) {
         BackHandler { flex = false }
-        FlexDrive(s, dash, road, driving, now, onRecord, { flex = false }, onSettings,
+        FlexDrive(mps != null && mps < 0.5f, s, dash, road, driving, now, onRecord, { flex = false }, onSettings,
             gauge = gauge, turn = { NextTurnCard(onOpenNav = openMaps) })
         return
     }
@@ -423,7 +509,7 @@ private fun DrivePage(
         BeltNudge(s.beltNudge, dash, driving, now)
         CarGuessCard(store, s)
 
-        DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
+        DashPanel(mps != null && mps < 0.5f, s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (dash.startedMs == 0L && !driving) {
             Toggle("Record sound", "Applies to future recordings. Get passenger consent first.", s.sound) { enabled ->
                 store.update { it.copy(sound = enabled) }
@@ -471,7 +557,7 @@ private fun DrivePage(
 }
 
 @Composable
-private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
+private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
     val context = LocalContext.current
     val on = dash.startedMs > 0
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -493,7 +579,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
             val stalled = DashHealth.progressLost(android.os.SystemClock.elapsedRealtime(),dash.progressMs)
             if (stalled) Text("No new recording data · check camera",color=Color(0xFFFFCA76),fontWeight=FontWeight.Bold)
             dash.cabinMessage?.let { Text(it,color=Color(0xFFFFCA76),fontSize=18.sp,fontWeight=FontWeight.Bold) }
-            LiveView(road,s.mph,s.hoodLine)
+            MountPreview(road, s, canAlign)
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
                 Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
@@ -715,6 +801,21 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
         }
         if (trips.isEmpty()) Note(if (s.trips) "Each drive the dash cam records (with location allowed) gets a report here: distance, time, speed, hard brakes and starts, red lights and the route. Kept only on this phone." else "Trip reports are off. Turn on Keep trip reports in Drive settings.")
         else {
+            val xp = trips.sumOf { DriveCues.xp(it.durationMs, it.distanceM.toDouble(), it.smoothness.toInt()) }
+            val progress = xp % 100
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(Brush.horizontalGradient(listOf(Color(0xFF103535), Color(0xFF141B2B))))
+                .padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text("Level ${1 + xp / 100}", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                    Text("$xp XP", color = Accent, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                }
+                Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0xFF304551))) {
+                    Box(Modifier.fillMaxWidth(progress / 100f).height(6.dp).background(Accent))
+                }
+                Text("${100 - progress} XP to next level · based on saved trips", color = Dim, fontSize = 14.sp)
+                Note("Trips of at least 2 min and 500 m earn 5 XP plus up to 20 for smoothness. Deleting a trip removes its points.")
+            }
             val week = trips.filter { System.currentTimeMillis() - it.startMs < 7 * 86_400_000L }
             if (week.isNotEmpty()) Note("Last 7 days: ${week.size} drive${if (week.size == 1) "" else "s"} · ${TripText.distance(week.sumOf { it.distanceM }, s.mph)} · ${TripText.duration(week.sumOf { it.durationMs })} · average smoothness ${week.map { it.smoothness }.average().toInt()}")
         }
@@ -733,6 +834,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
                     }
                 }
                 if (expanded) {
+                    Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
                     RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp))
                     Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
                     val m = TripText.moments(t)
