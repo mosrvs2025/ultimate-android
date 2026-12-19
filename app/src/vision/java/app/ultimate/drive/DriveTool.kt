@@ -195,7 +195,8 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     var bearing by remember { mutableStateOf<Float?>(null) }
     val detector = remember { DriveDetector() }
     val cues = remember { DriveCues() }
-    var parking by remember { mutableStateOf<String?>(null) }
+    var parking by remember { mutableStateOf(false) }
+    var placeFix by remember { mutableStateOf<android.location.Location?>(null) }
     var checkLights by remember { mutableStateOf(false) }
     LaunchedEffect(dash.startedMs) {
         if (dash.startedMs <= 0L) return@LaunchedEffect
@@ -225,9 +226,9 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
         val l = LocationListener { loc ->
             val tick = android.os.SystemClock.elapsedRealtimeNanos()
             if (!BlueprintClock.fresh(loc.elapsedRealtimeNanos, tick) || loc.elapsedRealtimeNanos <= (fixNs ?: 0L)) return@LocationListener
-            parking = if (cues.parking(loc.elapsedRealtimeNanos / 1_000_000L,
-                    if (loc.hasSpeed()) loc.speed else -1f, if (loc.hasAccuracy()) loc.accuracy else -1f))
-                "${loc.latitude},${loc.longitude}" else null
+            placeFix = loc.takeIf { it.hasAccuracy() && it.accuracy in 0f..25f }?.let { android.location.Location(it) }
+            parking = cues.parking(loc.elapsedRealtimeNanos / 1_000_000L,
+                    if (loc.hasSpeed()) loc.speed else -1f, if (loc.hasAccuracy()) loc.accuracy else -1f)
             fixNs = loc.elapsedRealtimeNanos
             checkNs = tick
             if (!loc.hasSpeed()) mps = null
@@ -266,7 +267,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking.takeIf { fresh }, checkLights,
+            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking && fresh, checkLights, placeFix.takeIf { fresh && located },
                 onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
                 onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
                 onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
@@ -340,6 +341,104 @@ private fun MountPreview(road: RoadState, s: DriveSettings, canAlign: Boolean) {
         if (canAlign) Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(16.dp))
             .background(Bg.copy(alpha = 0.88f))) {
             Pill(if (guide) "Done" else "Align") { guide = !guide }
+        }
+    }
+}
+
+private fun placePrefs(context: Context) = context.getSharedPreferences("drive_places", 0)
+
+@Suppress("DEPRECATION")
+@Composable
+private fun nearbyStreet(fix: android.location.Location?): String? {
+    val context = LocalContext.current.applicationContext
+    val enabled = remember(context) { placePrefs(context).getBoolean("streets", false) }
+    if (!enabled || fix == null) return null
+    val latest by androidx.compose.runtime.rememberUpdatedState<android.location.Location>(fix)
+    var result by remember { mutableStateOf<Pair<android.location.Location, String>?>(null) }
+    LaunchedEffect(context) {
+        if (!android.location.Geocoder.isPresent()) return@LaunchedEffect
+        val geocoder = android.location.Geocoder(context)
+        var last: android.location.Location? = null
+        while (true) {
+            val point = latest
+            if ((last?.distanceTo(point) ?: Float.MAX_VALUE) >= 65f &&
+                BlueprintClock.fresh(point.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtimeNanos())) {
+                val street = withContext(Dispatchers.IO) {
+                    runCatching {
+                        geocoder.getFromLocation(point.latitude, point.longitude, 1)?.firstOrNull()
+                            ?.thoroughfare?.trim()?.takeIf { it.isNotBlank() }
+                    }.getOrNull()
+                }
+                last = if (street == null) null else point
+                result = street?.let { point to it }
+                delay(if (street == null) 60000L else 15000L)
+            } else delay(2000)
+        }
+    }
+    return result?.takeIf { it.first.distanceTo(fix) <= 180f }?.second
+}
+
+@Composable
+private fun ParkingCard(fix: android.location.Location?, stationary: Boolean) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var pin by remember { mutableStateOf<ParkingPin?>(null) }
+    var busy by remember { mutableStateOf(true) }
+    var failed by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    LaunchedEffect(context) {
+        val read = withContext(Dispatchers.IO) { runCatching { ParkingPin.read(context.noBackupFilesDir) } }
+        pin = read.getOrNull()
+        failed = read.isFailure
+        busy = false
+    }
+    fun save(value: ParkingPin?) {
+        if (busy) return
+        busy = true
+        confirm = false
+        scope.launch {
+            val write = withContext(Dispatchers.IO) { runCatching { ParkingPin.write(context.noBackupFilesDir, value) } }
+            failed = write.isFailure
+            if (!failed) pin = value
+            busy = false
+        }
+    }
+    val saved = pin
+    val canSave = stationary && fix != null
+    if (saved == null && !canSave && !failed) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(if (saved == null) "Parking" else "Parked car", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+        if (saved != null) {
+            Text("${when0(saved.savedAt)} · ±${saved.accuracy} m", color = Dim, fontSize = 14.sp)
+            fix?.let {
+                val distance = FloatArray(1)
+                android.location.Location.distanceBetween(it.latitude, it.longitude, saved.latitude, saved.longitude, distance)
+                Text("About ${distance[0].toInt()} m away in a straight line", color = Color.White, fontSize = 15.sp)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill("Find car") {
+                    val point = "${saved.latitude},${saved.longitude}"
+                    val uri = Uri.parse("geo:$point?q=$point")
+                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
+                        android.widget.Toast.makeText(context, "No map app available", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+                if (!busy) Pill(if (confirm) "Delete pin" else "Forget") {
+                    if (confirm) save(null) else confirm = true
+                }
+            }
+            if (confirm) Pill("Cancel") { confirm = false }
+        }
+        if (canSave && fix != null && !busy && !confirm) {
+            Pill(if (saved == null) "Save parking spot" else "Replace with current spot") {
+                if (BlueprintClock.fresh(fix.elapsedRealtimeNanos, android.os.SystemClock.elapsedRealtimeNanos()))
+                    save(ParkingPin(fix.latitude, fix.longitude, System.currentTimeMillis(), kotlin.math.ceil(fix.accuracy.toDouble()).toInt()))
+            }
+        }
+        if (failed) {
+            Note("Couldn't access the parking pin.")
+            if (saved == null && !busy) Pill("Clear pin") { save(null) }
         }
     }
 }
@@ -452,7 +551,7 @@ private fun FlexDrive(
 
 @Composable
 private fun DrivePage(
-    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean, parking: String?, checkLights: Boolean,
+    store: DriveStore, s: DriveSettings, dash: DashState, road: RoadState, mps: Float?, bearing: Float?, driving: Boolean, located: Boolean, offered: Boolean, parking: Boolean, checkLights: Boolean, placeFix: android.location.Location?,
     onRecord: () -> Unit, onAllowGps: () -> Unit, onDismissOffer: () -> Unit, onSettings: () -> Unit, onClips: () -> Unit, onTrips: () -> Unit, onExit: () -> Unit, onGo: (String) -> Unit,
 ) {
     val context = LocalContext.current
@@ -469,11 +568,13 @@ private fun DrivePage(
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val tall = config.screenHeightDp >= 600 && config.screenHeightDp > config.screenWidthDp
     var flex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val street = nearbyStreet(placeFix)
     val status = when {
         checkLights -> "Low light · check headlights"
-        parking != null -> "Possibly parked"
+        parking -> "Possibly parked"
         !located -> "Location off"
         mps == null -> "Waiting for GPS"
+        street != null -> "Near " + street.take(32)
         CarLink.connected -> CarLink.carName ?: "Car connected"
         driving -> "Driving"
         else -> "GPS active"
@@ -481,11 +582,8 @@ private fun DrivePage(
     val gauge: @Composable () -> Unit = {
         DriveGauge(mps, s.mph, bearing, now, status)
         if (!located) Pill("Allow location", onAllowGps)
-        if (parking != null) Pill("View stop on map") {
-            val uri = Uri.parse("geo:$parking?q=$parking")
-            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, uri)) }.onFailure {
-                android.widget.Toast.makeText(context, "No map app available", android.widget.Toast.LENGTH_SHORT).show()
-            }
+        if ((dash.startedMs == 0L && (mps == null || mps < 1.8f)) || parking || (mps != null && mps < 0.65f && !driving)) {
+            ParkingCard(placeFix, mps != null && mps < 0.65f)
         }
     }
     if (flex && tall) {
@@ -693,6 +791,13 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Pill("Allow opening by itself") { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
 
+        Section("Location")
+        var streets by remember { mutableStateOf(placePrefs(context).getBoolean("streets", false)) }
+        Toggle("Nearby street", "Uses Android’s geocoder. Your location may be sent to its provider. Availability varies.", streets) { value ->
+            placePrefs(context).edit().putBoolean("streets", value).apply()
+            streets = value
+        }
+        Note("When stopped with a fresh GPS fix, save a parking spot from Drive. Find car opens that spot in your map app.")
         Section("Dash cam")
         DriveSignal.latestIssue(context)?.let { Note("Last recording issue · $it") }
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
