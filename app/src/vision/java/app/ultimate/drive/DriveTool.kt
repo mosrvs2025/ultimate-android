@@ -164,6 +164,10 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     val view = LocalView.current
     val s by store.settings.collectAsState()
     val dash by DashCam.state.collectAsState()
+    LaunchedEffect(Unit) {
+        val missed = DriveSignal.dashInterrupted(context)
+        if (missed != null) withContext(Dispatchers.IO) { DriveSignal.inspectExit(context,missed) }
+    }
     val road by DashCam.road.collectAsState()
     var page by remember { mutableStateOf(Page.Drive) }
     BackHandler { if (page != Page.Drive) page = Page.Drive else onExit() }
@@ -213,7 +217,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     fun record(byDrive: Boolean) {
         val need = buildList {
             add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_COARSE_LOCATION); add(Manifest.permission.ACCESS_FINE_LOCATION)
-            if (s.sound) add(Manifest.permission.RECORD_AUDIO)
+            if (s.sound || s.cabinReminder) add(Manifest.permission.RECORD_AUDIO)
             if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filterNot { context.granted(it) }
         if (need.isEmpty()) DashCamService.start(context, byDrive) else { wantCam = byDrive; ask.launch(need.toTypedArray()) }
@@ -361,7 +365,20 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
-        if (on) LiveView(road, s.mph, s.hoodLine)
+        if (on) {
+            val stalled = DashHealth.progressLost(android.os.SystemClock.elapsedRealtime(),dash.progressMs)
+            if (stalled) Text("No new recording data · check camera",color=Color(0xFFFFCA76),fontWeight=FontWeight.Bold)
+            dash.cabinMessage?.let { Text(it,color=Color(0xFFFFCA76),fontSize=18.sp,fontWeight=FontWeight.Bold) }
+            LiveView(road,s.mph,s.hoodLine)
+            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
+                Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
+                Text(if (dash.listening) "Mic · chime" else if (dash.sound) "Mic on" else "Mic off",color=if (dash.listening) Accent else Dim,fontSize=14.sp)
+            }
+            Box(Modifier.fillMaxWidth().height(4.dp).background(Color(0xFF354453))) {
+                Box(Modifier.fillMaxWidth((dash.recordedMs/60000f).coerceIn(0f,1f)).height(4.dp).background(if (stalled) Rec else Accent))
+            }
+        }
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
@@ -381,8 +398,8 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val live = dash.startedMs > 0
     LaunchedEffect(live) { while (live) { now = System.currentTimeMillis(); delay(250) } }
-    val alert = road.alert?.takeIf { live && now - road.alertAtMs < 4_000 }
-    val v = road.view?.takeIf { now - it.atMs < 1_500 }
+    val v = road.view?.takeIf { live && road.available == true && DashHealth.fresh(now,it.atMs) }
+    val alert = road.alert?.takeIf { v != null && now - road.alertAtMs in 0L until 4_000L }
     val gap = v?.lead?.gapS
     val tint = when {
         alert != null -> Rec
@@ -392,18 +409,19 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
         else -> Card
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(tint).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Road watch", color = Dim, fontSize = 14.sp)
+        Text(if (v == null) "Road watch" else "Road watch · ${if (road.dark) "low light" else "standard"} · ${road.frames} scans", color = Dim, fontSize = 14.sp)
         when {
             alert != null -> Text(alert.text, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             !live -> Text("Watches the road while the dash cam records: the car ahead, your gap to it, people and bikes. Face the phone forward through the windscreen.", color = Color.White, fontSize = 16.sp)
             road.available == false -> Text(road.why ?: "Road watch isn't available on this phone.", color = Color.White, fontSize = 16.sp)
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
             v?.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            else -> Text("Nothing close ahead", color = Color.White, fontSize = 22.sp)
+            else -> Text(DashHealth.summary(road.available,road.frames,v != null,v?.vehicles ?: 0), color = Color.White, fontSize = 22.sp)
         }
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
         // The light you are facing, in its own colour, and a stop sign when one is in view.
-        if (live && road.available == true && (road.light != null || road.stopSign)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (v != null && road.hints.isNotEmpty()) Text("Blue boxes · possible objects in closer scan",color=Color(0xFF80D8FF),fontSize=14.sp)
+        if (v != null && (road.light != null || road.stopSign)) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             road.light?.let { l ->
                 val c = when (l) { LightState.Red -> Color(0xFFFF5252); LightState.Amber -> Color(0xFFFFB300); LightState.Green -> Color(0xFF00E676); LightState.Unknown -> Dim }
                 Row(Modifier.clip(RoundedCornerShape(14.dp)).background(c.copy(alpha = 0.22f)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -467,8 +485,10 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         }
 
         Section("Dash cam")
+        DriveSignal.latestIssue(context)?.let { Note("Last recording issue · $it") }
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
+        if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
         val bpContext = LocalContext.current
         var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
         Toggle("Keep a Blueprint", "Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.", blueprint) { v ->
@@ -695,4 +715,5 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
         Icon(icon, null, tint = Color.White, modifier = Modifier.size(26.dp))
     }
 }
+
 

@@ -97,14 +97,31 @@ fun DrivingCard(onOpenDrive: (source: String) -> Unit) {
         onDispose { owner.lifecycle.removeObserver(obs); runCatching { lm.removeUpdates(l) } }
     }
 
+    var interrupted by remember { mutableStateOf<Long?>(null) }
+    var live by remember { mutableStateOf(false) }
+    LaunchedEffect(resumed) {
+        if (!resumed) return@LaunchedEffect
+        while (true) {
+            live = DriveSignal.dashLive
+            val missed = DriveSignal.dashInterrupted(context)
+            if (missed != null && interrupted == null) {
+                dismissed = false
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DriveSignal.inspectExit(context,missed) }
+            }
+            interrupted = missed
+            kotlinx.coroutines.delay(1500)
+        }
+    }
     val whenDriving = remember(driving, resumed) { DriveSignal.whenDriving(context) }
     val dash = remember(driving, resumed) { DriveSignal.dashStart(context) }
     val mph = remember(resumed) { DriveSignal.mph(context) }
     LaunchedEffect(driving, resumed, whenDriving) {
-        if (driving && resumed && whenDriving == WhenDriving.Open && !opened) { opened = true; onOpenDrive(if (dash == DashStart.Auto) "car+cam" else "car") }
+        if (driving && resumed && whenDriving == WhenDriving.Open && !opened && DriveSignal.dashInterrupted(context) == null) { opened = true; onOpenDrive(if (dash == DashStart.Auto) "car+cam" else "car") }
     }
 
-    val show = driving && resumed && !dismissed && whenDriving == WhenDriving.Ask
+    val recover = interrupted != null && !live && dash != DashStart.Off
+    val show = resumed && !dismissed && whenDriving != WhenDriving.Nothing &&
+        (recover || (driving && whenDriving == WhenDriving.Ask))
     AnimatedVisibility(show, enter = slideInVertically { -it } + fadeIn(), exit = slideOutVertically { -it } + fadeOut()) {
         Box(Modifier.fillMaxWidth().statusBarsPadding().padding(12.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Color(0xF0101820)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -113,16 +130,16 @@ fun DrivingCard(onOpenDrive: (source: String) -> Unit) {
                         Icon(Icons.Rounded.DirectionsCar, null, tint = Color(0xFF05070A))
                     }
                     Column(Modifier.weight(1f).padding(start = 14.dp)) {
-                        Text("You're driving", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
-                        Text(car?.let { c -> "Connected to ${c.name ?: "your car"}" } ?: mps?.let { "${DriveText.speed(it, mph)} ${DriveText.unit(mph)}" } ?: "",
+                        Text(when { recover -> "Recording interrupted"; live -> "Dash cam active"; else -> "You're driving" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Medium)
+                        Text(if (recover) "Check saved clips for gaps" else if (live) "Return to your active drive" else car?.let { c -> "Connected to ${c.name ?: "your car"}" } ?: mps?.let { "${DriveText.speed(it, mph)} ${DriveText.unit(mph)}" } ?: "",
                             color = Color(0xFFA9B3C1), fontSize = 15.sp)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CardButton("Drive mode", Color(0xFF39D0C3), Color(0xFF05070A), Modifier.weight(1.2f)) { opened = true; dismissed = true; onOpenDrive("car") }
-                    if (dash != DashStart.Off) CardButton("+ dash cam", Color(0xFFFF4757), Color.White, Modifier.weight(1f)) { opened = true; dismissed = true; onOpenDrive("car+cam") }
+                    CardButton(if (live) "Back to Drive" else "Drive mode", Color(0xFF39D0C3), Color(0xFF05070A), Modifier.weight(1.2f)) { opened = true; dismissed = true; onOpenDrive("car") }
+                    if (!live && dash != DashStart.Off) CardButton(if (recover) "Resume" else "+ dash cam", Color(0xFFFF4757), Color.White, Modifier.weight(1f)) { opened = true; dismissed = true; onOpenDrive("car+cam") }
                 }
-                Text("Not now", color = Color(0xFFA9B3C1), fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { dismissed = true }.padding(horizontal = 8.dp, vertical = 6.dp))
+                Text("Not now", color = Color(0xFFA9B3C1), fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (recover) DriveSignal.forgetInterrupted(context); dismissed = true }.padding(horizontal = 8.dp, vertical = 6.dp))
             }
         }
     }
@@ -134,3 +151,4 @@ private fun CardButton(t: String, bg: Color, fg: Color, modifier: Modifier, onCl
         Text(t, color = fg, fontSize = 18.sp, fontWeight = FontWeight.Medium)
     }
 }
+

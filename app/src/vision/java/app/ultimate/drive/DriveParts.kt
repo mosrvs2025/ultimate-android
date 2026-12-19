@@ -37,10 +37,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
+import kotlin.math.roundToInt
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.graphics.drawable.toBitmap
@@ -55,30 +61,42 @@ private val PartAccent = Color(0xFF39D0C3)
 internal fun LiveView(road: RoadState, mph: Boolean, hoodLine: Float = RoadFilter.DEFAULT_HOOD_LINE) {
     val frame by DashCam.frame.collectAsState()
     val f = frame?.takeIf { !it.isRecycled } ?: return
-    val ar = f.width.toFloat() / f.height
-    val shape = if (ar >= 1f) Modifier.fillMaxWidth().aspectRatio(ar) else Modifier.height(280.dp).aspectRatio(ar)
+    var full by remember { mutableStateOf(false) }
+    var tick by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { tick = System.currentTimeMillis(); delay(250) } }
+    val portrait = f.width < f.height
+    val band = if (portrait && !full) DashHealth.band(f.width,f.height) else DashHealth.Band(0,f.height)
+    val shape = if (portrait && full) Modifier.height(280.dp).aspectRatio(f.width.toFloat()/f.height)
+        else Modifier.fillMaxWidth().aspectRatio(f.width.toFloat()/band.height)
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Box(shape.clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
-            Image(f.asImageBitmap(), "What the dash cam sees", Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
-            val v = road.view?.takeIf { System.currentTimeMillis() - it.atMs < 1_500 }
+            val bitmap = f.asImageBitmap()
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Dash cam preview" }) {
+                drawImage(bitmap,srcOffset=IntOffset(0,band.top),srcSize=IntSize(f.width,band.height),
+                    dstSize=IntSize(size.width.roundToInt(),size.height.roundToInt()))
+            }
+            val v = road.view?.takeIf { road.available == true && DashHealth.fresh(tick,it.atMs) }
             // The band road watch ignores (your bonnet and dashboard), so you can see where it is and move it in settings.
             Canvas(Modifier.fillMaxSize()) {
-                val y = hoodLine * size.height
+                val y = band.y(hoodLine,f.height).coerceIn(0f,1f) * size.height
                 drawRect(Color.Black.copy(alpha = 0.35f), Offset(0f, y), Size(size.width, size.height - y))
                 drawLine(Color.White.copy(alpha = 0.5f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx(),
                     pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(12f, 10f)))
             }
             if (v != null) Canvas(Modifier.fillMaxSize()) {
-                v.seen.forEach { s ->
+                (v.seen + road.hints).forEach { s ->
                     val lead = v.lead?.box == s
-                    val c = if (!lead) Color.White.copy(alpha = 0.6f) else when {
+                    val c = if (s in road.hints) Color(0xFF80D8FF) else if (!lead) Color.White.copy(alpha = 0.6f) else when {
                         (v.lead?.gapS ?: 9f) < 1f -> Color(0xFFFF5252)
                         (v.lead?.gapS ?: 9f) < 2f -> Color(0xFFFFC400)
                         else -> Color(0xFF00E676)
                     }
-                    drawRect(c, Offset(s.left * size.width, s.top * size.height), Size(s.width * size.width, (s.bottom - s.top) * size.height), style = Stroke(if (lead) 3.dp.toPx() else 1.dp.toPx()))
+                    drawRect(c, Offset(s.left * size.width, band.y(s.top,f.height) * size.height), Size(s.width * size.width, (s.bottom - s.top) * f.height / band.height * size.height), style = Stroke(if (lead) 3.dp.toPx() else 1.dp.toPx()))
                 }
             }
+            if (portrait) Text(if (full) "Road view" else "Full frame", color = Color.White, fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(12.dp))
+                    .background(Color.Black.copy(alpha=.72f)).clickable { full = !full }.padding(horizontal=12.dp,vertical=14.dp))
             v?.lead?.let { l ->
                 Text(RoadText.distance(l.distanceM, mph), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp))
@@ -230,3 +248,4 @@ internal fun PhonesStrip() {
         }
     }
 }
+

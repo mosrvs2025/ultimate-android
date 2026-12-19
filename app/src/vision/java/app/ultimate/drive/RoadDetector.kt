@@ -14,15 +14,34 @@ import com.google.mediapipe.tasks.vision.objectdetector.ObjectDetector
  */
 class RoadDetector private constructor(private val od: ObjectDetector) : AutoCloseable {
     /** What is in [upright] (the picture the right way up), as boxes in fractions of it. */
-    fun detect(upright: Bitmap): List<Seen> {
+    fun detect(upright: Bitmap): List<Seen> = read(upright) { it }
+
+    /** Keep the backing pixels alive until the last consumer (signal colour / closer scan) finishes. */
+    internal fun <T> read(upright: Bitmap, useResult: (List<Seen>) -> T): T {
         val w = upright.width.toFloat(); val h = upright.height.toFloat()
-        val result = od.detect(BitmapImageBuilder(upright).build())
-        return result.detections().mapNotNull { d ->
-            val c = d.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
-            val kind = RoadKind.of(c.categoryName()) ?: return@mapNotNull null
-            val b = d.boundingBox()
-            Seen(kind, (b.left / w).coerceIn(0f, 1f), (b.top / h).coerceIn(0f, 1f), (b.right / w).coerceIn(0f, 1f), (b.bottom / h).coerceIn(0f, 1f), c.score())
-        }
+        val input = BitmapImageBuilder(upright).build()
+        try {
+            val result = od.detect(input)
+            return useResult(result.detections().mapNotNull { d ->
+                val c = d.categories().maxByOrNull { it.score() } ?: return@mapNotNull null
+                val kind = RoadKind.of(c.categoryName()) ?: return@mapNotNull null
+                val b = d.boundingBox()
+                Seen(kind, (b.left / w).coerceIn(0f, 1f), (b.top / h).coerceIn(0f, 1f), (b.right / w).coerceIn(0f, 1f), (b.bottom / h).coerceIn(0f, 1f), c.score())
+            })
+        } finally { input.close() }
+    }
+
+    /** More input pixels per object in portrait. Extra detections are visual hints only. */
+    fun closer(frame: Bitmap, full: List<Seen>, hood: Float): List<Seen> {
+        if (frame.width >= frame.height) return emptyList()
+        val band = DashHealth.band(frame.width,frame.height)
+        val crop = Bitmap.createBitmap(frame,0,band.top,frame.width,band.height)
+        return try {
+            detect(crop).filter { it.top > .015f && it.bottom < .985f &&
+                (it.kind.vehicle || it.kind == RoadKind.Person) && it.score >= .5f }
+                .map { band.restore(it,frame.height) }
+                .filter { s -> s.top < hood && full.none { RoadFilter.iou(it,s) >= .35f } }
+        } finally { if (crop !== frame) crop.recycle() }
     }
 
     override fun close() { runCatching { od.close() } }
@@ -48,3 +67,4 @@ class RoadDetector private constructor(private val od: ObjectDetector) : AutoClo
             else Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, Matrix().apply { postRotate(rotationDegrees.toFloat()) }, true)
     }
 }
+

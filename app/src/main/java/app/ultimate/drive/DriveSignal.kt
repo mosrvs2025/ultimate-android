@@ -86,11 +86,49 @@ object DriveSignal {
      * The dash cam marks when it starts and clears the mark when it stops properly, so a recording that ended without Stop (the app
      * was closed by Android, or crashed) is noticed the next time Ultimate opens and Home offers to pick the drive back up.
      */
-    fun markDash(context: Context, on: Boolean) { prefs(context).edit().putLong("dashSince", if (on) System.currentTimeMillis() else 0L).apply() }
+    fun markDash(context: Context, on: Boolean) {
+        prefs(context).edit().putLong("dashSince", if (on) System.currentTimeMillis() else 0L).remove("dashBeat").apply()
+    }
+
+    fun beat(context: Context) {
+        prefs(context).edit().putLong("dashBeat",System.currentTimeMillis()).apply()
+    }
+
+    fun recordIssue(context: Context, message: String) {
+        prefs(context).edit().putString("dashIssue",message.take(160)).putLong("dashIssueAt",System.currentTimeMillis()).apply()
+    }
+
+    /** Capture the OS exit category only for the same process and the interrupted session. */
+    fun inspectExit(context: Context, since: Long) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return
+        val manager = context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager
+        val exit = runCatching {
+            manager.getHistoricalProcessExitReasons(context.packageName,0,8).firstOrNull {
+                it.processName == android.app.Application.getProcessName() && it.timestamp >= since
+            }
+        }.getOrNull() ?: return
+        if (exit.timestamp <= prefs(context).getLong("dashIssueAt",0)) return
+        val reason = when(exit.reason) {
+            android.app.ApplicationExitInfo.REASON_LOW_MEMORY -> "low memory"
+            android.app.ApplicationExitInfo.REASON_ANR -> "app unresponsive"
+            android.app.ApplicationExitInfo.REASON_CRASH -> "app crash"
+            android.app.ApplicationExitInfo.REASON_CRASH_NATIVE -> "native crash"
+            android.app.ApplicationExitInfo.REASON_USER_REQUESTED -> "user request"
+            else -> "exit code ${exit.reason}"
+        }
+        prefs(context).edit().putString("dashIssue","Android reported $reason").putLong("dashIssueAt",exit.timestamp).apply()
+    }
+
+    fun latestIssue(context: Context): String? {
+        val p = prefs(context)
+        val issue = p.getString("dashIssue",null) ?: return null
+        val whenText = java.text.SimpleDateFormat("MMM d, HH:mm",java.util.Locale.getDefault()).format(java.util.Date(p.getLong("dashIssueAt",0L)))
+        return "$whenText · $issue"
+    }
 
     /** When a recording that never stopped properly began, or null. Older than six hours is a drive long over. */
     fun dashInterrupted(context: Context, now: Long = System.currentTimeMillis()): Long? =
-        prefs(context).getLong("dashSince", 0L).takeIf { it > 0 && !dashLive && now - it < 6 * 3_600_000L }
+        prefs(context).let { maxOf(it.getLong("dashSince",0L),it.getLong("dashBeat",0L)) }.takeIf { it > 0 && !dashLive && now-it in 0L until 6 * 3_600_000L }
 
     fun forgetInterrupted(context: Context) = markDash(context, false)
 }
@@ -102,7 +140,7 @@ object DriveResume {
 
     fun card(recording: Boolean, interruptedSince: Long?, carName: String?, carConnected: Boolean, now: Long): Card? = when {
         recording -> Card(Kind.Recording, "Dash cam is recording", "Drive mode is one tap away", "Back to Drive", withCam = false)
-        interruptedSince != null -> Card(Kind.Interrupted, "Your dash cam stopped", "It was recording ${ago(now - interruptedSince)} and didn't stop properly. Clips before that are kept.",
+        interruptedSince != null -> Card(Kind.Interrupted, "Your dash cam stopped", "Last activity ${ago(now - interruptedSince)}. Check saved clips for gaps.",
             "Resume Drive + dash cam", withCam = true)
         carConnected -> Card(Kind.Driving, "You're driving", "Connected to ${carName ?: "your car"}", "Drive mode", withCam = false)
         else -> null
@@ -119,3 +157,4 @@ object NavText {
         return if (a.isEmpty()) Triple(b, "", sub?.trim()?.ifEmpty { null }) else Triple(a, b, sub?.trim()?.ifEmpty { null })
     }
 }
+
