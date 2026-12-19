@@ -292,7 +292,6 @@ class DashCamService : LifecycleService() {
                             }
                         }.onFailure { previewBusy.set(false) }
                     }
-                    }
                 } catch (_: Throwable) {
                 } finally { img.close() }
             }, Handler(t.looper))
