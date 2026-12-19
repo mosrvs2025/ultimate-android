@@ -83,9 +83,6 @@ fun ProgressHero(queue: QueueState) {
 
     val before = encoded.sumOf { it.source.sizeBytes }
     val target = encoded.sumOf { it.plan.estimatedBytes }
-    val ratio = if (before > 0) (target.toFloat() / before).coerceIn(0.02f, 1f) else 1f
-    // Ease so the bar visibly bites early, then settles toward the target.
-    val width = 1f - (1f - ratio) * FastOutSlowInEasing.transform(shown)
 
     val shimmer = rememberInfiniteTransition(label = "shimmer").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "shimmerX",
@@ -162,7 +159,10 @@ fun DoneHero(queue: QueueState) {
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(24.dp)) {
-            if (done.isEmpty()) {
+            if (done.isEmpty() && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) {
+                Text("No videos saved", style = MaterialTheme.typography.headlineSmall, color = onContainer)
+                Text("Check each result below. You can retry failed or cancelled videos.", color = onContainer)
+            } else if (done.isEmpty()) {
                 Text("Already lean", style = MaterialTheme.typography.labelLarge, color = onContainer)
                 Text("Nothing to squeeze", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
                 Text("These videos were already efficient, so they were left alone.", style = MaterialTheme.typography.bodyMedium, color = onContainer)
@@ -179,7 +179,7 @@ fun DoneHero(queue: QueueState) {
                     android.widget.Toast.makeText(context, if (ok) "Originals removed. Check Trash for storage use." else "The originals were kept", android.widget.Toast.LENGTH_SHORT).show()
                 }
                 Text("Size reduction", style = MaterialTheme.typography.labelLarge, color = onContainer)
-                Text(formatBytes(count.value.toLong()), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = onContainer)
+                Text(formatBytes(count.value.toLong()), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
                 Text(
                     if (done.size == 1) "${done.first().name} is now ${String.format(Locale.US, "%.1f", before.toDouble() / max(after, 1))}× smaller"
                     else "${done.size} videos, ${percentSaved(before, after)}% smaller on average",

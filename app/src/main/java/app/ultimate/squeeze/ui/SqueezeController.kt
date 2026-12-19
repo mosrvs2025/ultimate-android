@@ -79,12 +79,14 @@ class SqueezeController(private val app: UltimateApp) {
     fun update(change: (Settings) -> Settings) = settings.update(change)
 
     fun start() {
-        val pending = entries.value.mapNotNull { e ->
-            val src = e.probed.source ?: return@mapNotNull null
-            val plan = e.plan ?: return@mapNotNull null
-            CompressionManager.Pending(e.probed.uri, e.probed.name, src, plan)
+        if (probing.value > 0 || picked.value.isEmpty()) return
+        val config = settings.value
+        val pending = picked.value.mapNotNull { video ->
+            val src = video.source ?: return@mapNotNull null
+            val plan = Planner.plan(src, config, capabilities, calibration.value)
+            CompressionManager.Pending(video.uri, video.name, src, plan)
         }
-        if (manager.submit(pending, settings.value)) clear()
+        if (manager.submit(pending, config)) clear()
         else android.widget.Toast.makeText(app, "Already queued or stopping. Check the queue and try again.", android.widget.Toast.LENGTH_SHORT).show()
     }
 

@@ -294,9 +294,8 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
                 Text("…", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 return@Column
             }
-            Row(verticalAlignment = Alignment.Bottom) {
+            Column {
                 Text("≈ ${formatBytes(after)}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Spacer(Modifier.width(12.dp))
                 Text("from ${formatBytes(before)}", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(14.dp))
@@ -366,7 +365,7 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
     var kbpsText by remember { mutableStateOf(settings.exactKbps.toString()) }
     var sideText by remember { mutableStateOf(settings.exactShortSide?.takeIf { it !in Planner.EXACT_SIDES }?.toString().orEmpty()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label("Video bitrate")
+        Label("Video bitrate · more kbps keeps more detail")
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = kbpsText, singleLine = true, modifier = Modifier.width(140.dp), suffix = { Text("kbps") },
@@ -396,7 +395,7 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
             Text("Return to Balanced")
         }
         Text(
-            "Higher bitrate keeps more detail and can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
+            "Higher bitrates can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
