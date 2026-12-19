@@ -6,14 +6,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * The two places on the bottom bar beside Home: tools of the owner's choosing (Devices and Recorder unless they pick others). Library
+ * The two places on the bottom bar beside Home: tools of the owner's choosing (You and Devices where available, unless they pick others). Library
  * and Activity are not there any more but are never far: Home's "See all", the jump panel, and the two icons on every tool's top bar.
  * The choice is plain text kept on the phone. Pure parts are tested.
  */
 object BottomTabs {
     const val COUNT = 2
     /** Preferred defaults, in order: the first two this edition has. */
-    val DEFAULTS = listOf("mesh", "recorder", "player", "clips", "files", "terminal", "photos")
+    val DEFAULTS = listOf(YouTarget.TOOL_ID, "mesh", "recorder", "player", "clips", "files", "terminal", "photos")
 
     /** What to show: the saved choice where those tools exist, filled up from the defaults (no repeats, never Home's own). */
     fun resolve(saved: String?, available: List<String>): List<String> {

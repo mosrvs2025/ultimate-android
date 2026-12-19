@@ -34,6 +34,7 @@ enum class EdgeAction(val label: String, val group: ActionGroup, val needs: Need
     MediaPrevious("Previous track", ActionGroup.MEDIA),
     AppDrawer("Floating app drawer", ActionGroup.PANELS),
     QuickTools("Quick tools panel", ActionGroup.PANELS),
+    Chakra("Open Chakra", ActionGroup.APPS),
     LaunchApp("Open an app", ActionGroup.APPS),
     Paste("Paste", ActionGroup.EXTRAS, limit = "Pastes into the text box you're typing in; nothing happens where no box has focus."),
     QuickNote("Quick note", ActionGroup.EXTRAS, limit = "A small note card over any app. Notes stay on this phone."),

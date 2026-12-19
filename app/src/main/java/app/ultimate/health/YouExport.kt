@@ -315,7 +315,7 @@ object ExportSecretFilter {
 }
 
 /**
- * Pure, testable versioned JSON builders (`org.json`) for Ultimate's "Export everything" and
+ * Pure, testable versioned JSON builders (`org.json`) for Ultimate's "Export You & settings (JSON)" and
  * per-section exports, plus "Copy for AI" header formatting.
  */
 object YouExportBuilder {

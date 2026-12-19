@@ -3,6 +3,8 @@ package app.ultimate.edge
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
+import app.ultimate.MainActivity
+import app.ultimate.home.YouTarget
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CameraManager
 import android.media.AudioManager
@@ -122,6 +124,9 @@ object EdgeActions {
             EdgeAction.AppDrawer -> ui.appDrawer()
             EdgeAction.QuickTools -> ui.quickTools(brightness = false)
             EdgeAction.QuickNote -> ui.quickNote()
+            EdgeAction.Chakra -> EdgeControls.open(s, Intent(s, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_TOOL, YouTarget.TOOL_ID)
+                .putExtra(MainActivity.EXTRA_SOURCE, YouTarget.Chakra.source))
             EdgeAction.LaunchApp -> {
                 val i = a.pkg?.let { s.packageManager.getLaunchIntentForPackage(it) }
                 if (i == null) ui.pill("Pick an app in Edge gestures") else EdgeControls.open(s, i)

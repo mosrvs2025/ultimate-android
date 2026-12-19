@@ -4,6 +4,8 @@ import app.ultimate.health.ActivityScreen
 import app.ultimate.health.SecureWindowEffect
 import app.ultimate.health.YouExportScreen
 import app.ultimate.health.YouToday
+import app.ultimate.health.YouTodayLens
+import app.ultimate.home.YouTarget
 import app.ultimate.health.YouLockScreen
 import androidx.compose.material3.Switch
 import android.content.Intent
@@ -77,7 +79,7 @@ import kotlinx.coroutines.withContext
  * It keeps the old Timeline id so links into it still work.
  */
 class YouTool(private val app: UltimateApp) : Tool {
-    override val id = "timeline"
+    override val id = YouTarget.TOOL_ID
     override val title = "You"
     override val tagline = "How you're doing: body, mind, days and what your phone knows"
     override val icon = Icons.Rounded.Face
@@ -95,6 +97,10 @@ class YouTool(private val app: UltimateApp) : Tool {
 internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, source: String? = null, lateNight: Boolean = false) {
     // Protect private journal entries from Recents screenshots while You is open; restores prior state on exit.
     SecureWindowEffect()
+    if (app.youLock.locked) {
+        YouLockScreen(app.youLock, onExit)
+        return
+    }
     var showExport by remember { mutableStateOf(false) }
 
     if (showExport) {
@@ -103,10 +109,7 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
         return
     }
 
-    if (app.youLock.locked) {
-        YouLockScreen(app.youLock, onExit)
-        return
-    }
+    val target = YouTarget.from(source)
     val context = LocalContext.current
     // Today first: body, mind and phone life together.
     val tabs = if (BuildConfig.HAS_FOOTPRINT) listOf("Today", "Activity", "Days", "Patterns", "Privacy") else listOf("Today", "Activity", "Days")
@@ -114,7 +117,7 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
     var tab by remember(source, query, lateNight) {
         mutableIntStateOf(when {
             source == "activity" -> tabs.indexOf("Activity")
-            source == "checkin" || source == "today" -> 0
+            target != null -> 0
             query.isNullOrBlank() && source == null && !lateNight -> 0
             else -> tabs.indexOf("Days")
         })
@@ -144,7 +147,7 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
                         },
                     )
                     DropdownMenuItem(
-                        text = { Text("Export everything") },
+                        text = { Text("Export You & settings (JSON)") },
                         leadingIcon = { Icon(Icons.Rounded.SaveAlt, null) },
                         onClick = {
                             menuOpen = false
@@ -158,7 +161,8 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
         Column(Modifier.padding(pad)) {
             if (tabs.size > 1) GooeyTabs(tabs, tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             when (tabs[tab]) {
-                "Today" -> YouToday(app, initialFocusFullCheckIn = source == "checkin")
+                "Today" -> YouToday(app, initialFocusFullCheckIn = target == YouTarget.CheckIn,
+                    initialLens = if (target == YouTarget.Chakra) YouTodayLens.Chakra else YouTodayLens.Today)
                 "Activity" -> ActivityScreen(onOpenHealth = { app.tools.firstOrNull { it.id == "health" }?.let { h -> app.shell.open(h) } })
                 "Days" -> TimelineScreen(app, query.orEmpty(), onExit, embedded = true, initialSource = source?.let { s -> Source.entries.firstOrNull { it.name == s } }, initialLate = lateNight)
                 "Patterns" -> FootprintScreen(app, onExit, part = FootprintPart.Patterns)

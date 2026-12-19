@@ -157,6 +157,10 @@ internal fun JumpPanel(app: UltimateApp, current: Tool, running: Set<String>, op
                 val homePins by HomePins.ids(app).collectAsState()
                 JumpContents(app, current.id, running, pins = homePins.toSet(), onPin = { HomePins.toggle(app, it.id) }, pinHint = "Hold a tool to pin it to the top of Home.", actions = object : JumpActions {
                     override fun tool(t: Tool, query: String?) { onClose(); if (t.id != current.id || query != null) shell.open(t, ToolLaunch(query = query)) }
+                    override fun chakra() {
+                        onClose()
+                        app.tools.firstOrNull { it.id == YouTarget.TOOL_ID }?.let { shell.open(it, ToolLaunch(source = YouTarget.Chakra.source)) }
+                    }
                     override fun home() { onClose(); shell.showHome() }
                     override fun library() { onClose(); shell.showLibrary() }
                     override fun activity() { onClose(); shell.showActivity() }
@@ -169,6 +173,7 @@ internal fun JumpPanel(app: UltimateApp, current: Tool, running: Set<String>, op
 /** Where the jump panel's taps go: inside the app they move the shell; over other apps (the orb) they open Ultimate. */
 interface JumpActions {
     fun tool(t: Tool, query: String? = null)
+    fun chakra()
     fun home()
     fun library()
     fun activity()
@@ -179,7 +184,7 @@ interface JumpActions {
  * tools and your records, today's numbers, the tools you use most, and every tool by family.
  */
 @Composable
-fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, actions: JumpActions, showNav: Boolean = true, placeholder: String = "Jump to a tool", pins: Set<String> = emptySet(), onPin: ((Tool) -> Unit)? = null, pinHint: String? = null) {
+fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, actions: JumpActions, showNav: Boolean = true, placeholder: String = "Jump to a tool", pins: Set<String> = emptySet(), onPin: ((Tool) -> Unit)? = null, pinHint: String? = null, onPinChakra: (() -> Unit)? = null) {
     var query by remember { mutableStateOf("") }
     val seen = remember { mutableSetOf<Any>() }
     val now = remember { System.currentTimeMillis() }
@@ -200,6 +205,14 @@ fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, act
             }
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val shortcut = Commands.shortcut(query)
+            val direct = app.tools.firstOrNull { it.id == shortcut?.toolId }
+            if (timeline != null && (query.isBlank() || shortcut?.target == YouTarget.Chakra)) {
+                Line(timeline, false, false, Modifier.fillMaxWidth(), pinned = "chakra" in pins,
+                    onHold = onPinChakra, title = "Chakra", onClick = actions::chakra)
+            } else if (direct != null) {
+                Line(direct, false, false, Modifier.fillMaxWidth()) { open(direct) }
+            }
             if (query.isBlank()) {
                 val today = remember(records) { TimelineMath.onDay(records, TimelineMath.dayOf(now)) }
                 if (today.isNotEmpty()) {
@@ -223,7 +236,7 @@ fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, act
                     }
                 }
             } else {
-                val found = JumpMath.search(app.tools, query)
+                val found = JumpMath.search(app.tools, query).filterNot { it == direct }
                 val hits = remember(records, query) { TimelineMath.search(records, query) }
                 if (found.isNotEmpty()) Label("Tools")
                 found.forEach { t -> Line(t, t.id == currentId, t.id in running, Modifier.fillMaxWidth()) { open(t) } }
@@ -232,7 +245,7 @@ fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, act
                     hits.take(5).forEach { m -> Hit(m, now) { openTimeline(query) } }
                     if (timeline != null) Text("See all ${hits.size} in Timeline", Modifier.clip(RoundedCornerShape(50)).clickable { openTimeline(query) }.padding(horizontal = 12.dp, vertical = 8.dp), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
                 }
-                if (found.isEmpty() && hits.isEmpty()) Text("Nothing called that, in tools or in your records.", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (direct == null && found.isEmpty() && hits.isEmpty()) Text("Nothing called that, in tools or in your records.", Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (onPin != null) Text(pinHint ?: "Hold a tool to pin it to the orb (${pins.size} of 6).", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -249,7 +262,7 @@ fun JumpContents(app: UltimateApp, currentId: String?, running: Set<String>, act
 /** A tool as a compact row: round icon and name. The current tool is filled in. */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun Line(t: Tool, current: Boolean, busy: Boolean, modifier: Modifier, pinned: Boolean = false, onHold: (() -> Unit)? = null, onClick: () -> Unit) {
+private fun Line(t: Tool, current: Boolean, busy: Boolean, modifier: Modifier, pinned: Boolean = false, onHold: (() -> Unit)? = null, title: String = t.title, onClick: () -> Unit) {
     Row(
         modifier.pressScale(0.96f).clip(RoundedCornerShape(18.dp)).background(if (current || pinned) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow)
             .combinedClickable(onLongClick = onHold, onClick = onClick).padding(horizontal = 10.dp, vertical = 8.dp),
@@ -257,7 +270,7 @@ private fun Line(t: Tool, current: Boolean, busy: Boolean, modifier: Modifier, p
     ) {
         Dot(t.icon, busy, 34)
         Spacer(Modifier.width(10.dp))
-        Text(t.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 

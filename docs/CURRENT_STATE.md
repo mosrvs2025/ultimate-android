@@ -4,13 +4,21 @@
 > physical device, it says so. Read this first; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
+## 3.4.0 changes
+
+The You tab comes first by default where available. Saved choices stay in place. Home, the launcher You card,
+Edge gestures, the orb and search can open Chakra directly. The You lock still applies. Search also recognizes check-in,
+mood, journal, battery drain and app removal phrases. Navigation uses shared motion timing and respects reduced motion.
+
+JsonFile preserves damaged arrays and reports failed replacements. The JSON export is labeled “Export You & settings (JSON)”.
+Declutter identifies recovered space as an estimate based on sizes recorded before removal.
+
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **2.48.0**, build (versionCode) **174** (`app/build.gradle.kts`); 1.89.0 (build 103) was the version synced to `main` by PR #24 |
-| Watch app | **1.9.0**, versionCode **10** (`wear/build.gradle.kts`); it also ships inside the phone app, which installs it on the watch |
-| Source commit of this version | `76b5f27e68cb7c079f86087862b3ea84013e3dd2` (branch `claude/spatial`, pull request #24); the code is unchanged since. This file and the release tooling were added on top, and `main` contains all of it after the merge of #24. `git log -1 --format=%H -- app/build.gradle.kts` on `main` shows the exact commit |
+| Version | **3.4.0**, versionCode **212** (`app/build.gradle.kts`) |
+| Watch app | **1.12.0**, versionCode **13** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |

@@ -198,7 +198,7 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
     Setup("Permissions & setup", "What the app may do, and where to allow it", "permissions permission setup allow access notifications files usage overlay battery background disturb dnd", launcherOnly = false),
     Updates("Updates", "Install a newer build you downloaded", "update updates upgrade install apk download downloaded newer", launcherOnly = false),
     App("App and AI", "Bottom bar, learning your habits, local AI", "bottom bar tabs habits learn learning local ai needle model", launcherOnly = false),
-    Export("Export everything", "Export your data as JSON, or copy for AI", "export json backup data journal chakra health declutter copy", launcherOnly = false),
+    Export("Export You & settings (JSON)", "Export your data as JSON, or copy for AI", "export everything json backup data journal chakra health declutter copy", launcherOnly = false),
     Crashes("Crashes & reports", "What went wrong, and send a report", "crash crashes bug bugs error errors report reports send problem problems stack usage", launcherOnly = false),
     Licences("Open-source notices", "The open-source parts inside, and their licences", "open source opensource licence licences license licenses notices credits libraries legal", launcherOnly = false),
     ;

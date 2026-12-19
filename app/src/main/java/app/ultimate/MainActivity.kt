@@ -9,6 +9,8 @@ import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
 import app.ultimate.core.UltimateTheme
 import app.ultimate.home.UltimateRoot
+import app.ultimate.home.EntryOrigin
+import app.ultimate.home.YouTarget
 
 class MainActivity : FragmentActivity() {
     companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES" }
@@ -63,7 +65,13 @@ class MainActivity : FragmentActivity() {
         // A finished-work notification names its tool, so tapping it lands there instead of on Home.
         intent?.getStringExtra(EXTRA_TOOL)?.let { id ->
             val files = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(EXTRA_FILES, Uri::class.java) else intent.getParcelableArrayListExtra<Uri>(EXTRA_FILES)).orEmpty()
-            ultimate.tools.firstOrNull { it.id == id }?.let { ultimate.shell.open(it, app.ultimate.core.ToolLaunch(files, source = intent.getStringExtra(EXTRA_SOURCE))) }
+            val source = intent.getStringExtra(EXTRA_SOURCE)
+            val chakra = id == YouTarget.TOOL_ID && source == YouTarget.Chakra.source
+            val origin = if (chakra && !ultimate.inApp.value) EntryOrigin.EXTERNAL else EntryOrigin.OTHER
+            ultimate.tools.firstOrNull { it.id == id }?.let {
+                if (chakra) ultimate.shell.hideAbout()
+                ultimate.shell.openFrom(it, origin, app.ultimate.core.ToolLaunch(files, source = source))
+            }
             return
         }
         val uris: List<Uri> = when (intent?.action) {

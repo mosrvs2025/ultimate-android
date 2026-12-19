@@ -45,6 +45,23 @@ class JumpPanelTest {
         assertTrue(JumpMath.search(app.tools, "zzzz-nothing").isEmpty())
     }
 
+    @Test fun chakraSearchReturnsToThePreviousToolEvenAfterRepeatedShortcutTaps() {
+        needs("storage", "timeline")
+        val current = app.tools.first { it.id == "storage" }
+        app.shell.open(current)
+        val previous = app.shell.route.value
+        compose.setContent { UltimateTheme { ToolSwitcher(app, current) } }
+        compose.onNode(hasContentDescription("Switch tool")).performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("energy centers")
+        compose.onNodeWithText("Chakra").performClick()
+        compose.waitForIdle()
+        val route = app.shell.route.value as app.ultimate.home.Route.InTool
+        assertTrue(route.isChakra)
+        app.shell.open(route.tool, route.launch)
+        app.shell.exitTool()
+        assertEquals(previous, app.shell.route.value)
+    }
+
     @Test fun tapTheBubbleSearchAndJump() {
         needs("storage", "rules")
         val current = app.tools.first { it.id == "storage" }

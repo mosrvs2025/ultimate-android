@@ -300,7 +300,7 @@ class YouMagicShotsTest {
                     ExportSectionSummary(ExportSection.Settings, "6 preference groups · secrets excluded"),
                 ),
                 showPlainTextWarning = true,
-                pendingActionDescription = "Ultimate full export",
+                pendingActionDescription = "Ultimate You & settings",
             ),
         )
     }
@@ -381,7 +381,7 @@ class YouMagicShotsTest {
                     CompositionLocalProvider(LocalLook provides LookTokens.Pulse) {
                         androidx.compose.material3.Surface(color = androidx.compose.material3.MaterialTheme.colorScheme.surfaceContainer) { Column(Modifier.padding(16.dp)) {
                             DropdownMenuItem(text = { Text("Lock You") }, trailingIcon = { Switch(checked = false, onCheckedChange = null) }, onClick = {})
-                            DropdownMenuItem(text = { Text("Export everything") }, onClick = {})
+                            DropdownMenuItem(text = { Text("Export You & settings (JSON)") }, onClick = {})
                         } }
                     }
                 }

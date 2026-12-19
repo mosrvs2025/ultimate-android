@@ -18,7 +18,6 @@ import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -54,6 +53,10 @@ import app.ultimate.health.JournalEntry
 import app.ultimate.health.JournalWriteResult
 import app.ultimate.health.MindCheck
 import app.ultimate.health.YouJournalMath
+import app.ultimate.home.YouTarget
+import app.ultimate.core.motionOn
+import app.ultimate.core.pressScale
+import app.ultimate.core.rememberLightTick
 import app.ultimate.mesh.CamNodes
 import app.ultimate.mesh.MeshDevices
 import kotlinx.coroutines.Dispatchers
@@ -76,7 +79,7 @@ enum class HomeCard(val label: String, val sub: String) {
     Cameras("Cameras", "Which of your own devices are sharing a camera right now"),
     Battery("Battery", "Battery level and measured drain; tap for Tune, with Android's battery usage one tap away"),
     Devices("Devices", "Your other devices on Octopus Mesh: battery, distance and camera, with their flashlight and ringer one tap away"),
-    You("You", "One-tap mood and quick check-in for your private health journal"),
+    You("You", "Mood, quick check-in and Chakra for your private health journal"),
     Schedule("Schedule", "When work starts and ends today, and what's next, from your phone's calendar"),
 }
 
@@ -112,7 +115,7 @@ object HomeCards {
         HomeCard.Cameras -> "mesh" to null
         HomeCard.Battery -> "tune" to null
         HomeCard.Devices -> "mesh" to null
-        HomeCard.You -> "timeline" to "checkin"
+        HomeCard.You -> YouTarget.TOOL_ID to YouTarget.CheckIn.source
         HomeCard.Schedule -> "schedule" to null
     }
 
@@ -378,22 +381,34 @@ private fun YouCard(g: YouGlance?, onOpen: (String, String?) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
     val (tool, source) = HomeCards.target(HomeCard.You)
+    val tick = rememberLightTick()
+    @Composable fun ChakraButton() {
+        Text("Chakra", color = th.a, fontWeight = FontWeight.Medium, fontFamily = look.face,
+            modifier = (if (motionOn()) Modifier.pressScale() else Modifier)
+                .clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Open Chakra") {
+                    tick()
+                    onOpen(tool, YouTarget.Chakra.source)
+                }.padding(horizontal = 6.dp, vertical = 12.dp))
+    }
     if ((context.applicationContext as? UltimateApp)?.youLock?.locked == true) {
-        CardShell({ onOpen(tool, source) }) { Text("Unlock You", color = look.fg) }
+        CardShell({ onOpen(tool, source) }) {
+            Text("Unlock You", color = look.fg, modifier = Modifier.weight(1f))
+            ChakraButton()
+        }
         return
     }
     var localMood by remember(g) { mutableStateOf(g?.latestMoodIndex) }
     var localCount by remember(g) { mutableStateOf(g?.todayCount ?: 0) }
 
     CardShell({ onOpen(tool, source) }) {
-        Icon(Icons.Rounded.Face, null, tint = th.a, modifier = Modifier.size(28.dp))
+        ChakraButton()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             val moodIdx = localMood
             val headline = HomeCards.youHeadline(moodIdx, localCount)
             if (moodIdx != null || localCount > 0) {
                 Text(headline, color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (localCount > 1) "$localCount check-ins today · tap for You" else "Tap for full check-in or Chakra view",
+                    if (localCount > 1) "$localCount check-ins today · tap for You" else "Tap for full check-in",
                     color = look.dim,
                     fontSize = 12.sp,
                     fontFamily = look.face,

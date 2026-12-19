@@ -5,7 +5,16 @@ Short, current status of Ultimate for Android. The long-form state is `docs/CURR
 
 ## Current version
 
-**2.65.0** (versionCode **193**, in progress): **Ultimate You phase 2, slice 1**: You Trends (7/30/90-day charts of the four dials and seven chakra centers, overlays and plain-language insights from already-granted Health Connect signals), optional biometric / device-credential You lock (off by default, only the on/off choice stored), Declutter leftovers from 2.62.0, and JSON export of trend summaries and the lock setting (Dec 15, 2026). Previous shipped release on main: **2.64.0** (versionCode **192**, PR #112, Dec 15, 2026), Magic You + JSON export. Calendar and Declutter v2 are left for 2.66.0.
+**3.4.0** (versionCode **212**)
+
+## 3.4.0 changes
+
+The You tab comes first by default where available. Saved choices stay in place. Home, the launcher You card,
+Edge gestures, the orb and search can open Chakra directly. The You lock still applies. Search also recognizes check-in,
+mood, journal, battery drain and app removal phrases. Navigation uses shared motion timing and respects reduced motion.
+
+JsonFile preserves damaged arrays and reports failed replacements. The JSON export is labeled “Export You & settings (JSON)”.
+Declutter identifies recovered space as an estimate based on sizes recorded before removal.
 
 ## 2.65.0: You Trends, You lock, Declutter fixes
 

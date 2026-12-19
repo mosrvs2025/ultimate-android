@@ -270,7 +270,7 @@ fun YouExportScreen(
         state = state,
         embedded = embedded,
         onClose = onClose,
-        onExportAll = { delivery -> requestExport(allSections, delivery, "Ultimate full export") },
+        onExportAll = { delivery -> requestExport(allSections, delivery, "Ultimate You & settings") },
         onExportSection = { section, delivery -> requestExport(setOf(section), delivery, section.title) },
         onConfirmWarning = {
             exportPrefs.acknowledgePlainTextWarning()
@@ -323,7 +323,7 @@ fun YouExportContent(
                         TopAppBar(
                             title = {
                                 Text(
-                                    "Export everything",
+                                    "Export You & settings (JSON)",
                                     color = look.fg,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = look.face,
@@ -402,7 +402,7 @@ private fun YouExportBody(
     val amber = Color(if (look.light) 0xFF9C6500 else 0xFFFFC857)
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Hero: Export everything card
+        // Hero: Export You & settings (JSON) card
         Column(
             Modifier
                 .fillMaxWidth()
@@ -414,7 +414,7 @@ private fun YouExportBody(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    "Export everything (JSON)",
+                    "Export You & settings (JSON)",
                     color = look.fg,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold,
