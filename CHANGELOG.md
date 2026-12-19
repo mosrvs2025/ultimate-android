@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.0.0
+- Open Blueprint from Today to record audio alongside available phone sensors. Keep the screen open. Leaving ends the session and starts a private save.
+- Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.
+- GPS and Bluetooth stay optional. Export the original readings and audio together in a private Blueprint archive. Exported files are unencrypted.
+
 ## 2.75.0
 - New: a Schedule card for the home screen. It shows when work starts and ends today ("Work 9 am \u2013 5:30 pm \u00b7 starts in 2 h 10 min", then "At work until 5:30 pm"), the next couple of things on your calendar, and tomorrow's hours once you're done. Switch it on in the launcher settings under Cards.
 - New: Schedule, a page with today and tomorrow from your phone's calendar (Samsung Calendar, Google Calendar, Outlook, or a shift app that syncs to it). Events with "work" or "shift" in the title count as work; change the words, or pick a whole calendar. Tap an event to open it in your calendar app. The calendar is read on the phone only, never saved or sent anywhere, and Ultimate asks for it only when you tap "Show my schedule".

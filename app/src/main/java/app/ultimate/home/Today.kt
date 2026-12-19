@@ -187,6 +187,20 @@ fun TodayDashboard(app: UltimateApp) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(Nudges.greeting(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
         if ("drive" in ids) DriveResumeCard(tick) { withCam -> open("drive", ToolLaunch(source = if (withCam) "car+cam" else "car")) }
+        if ("blueprint" in ids) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                .background(MaterialTheme.colorScheme.primaryContainer)
+                .clickable { open("blueprint") }.padding(18.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Blueprint", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                    Text("Record sound and sensors together", style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer)
+                }
+                Text("Open  ›", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
         if ("send" in ids) ComputerCard(app)
         val f = facts
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
