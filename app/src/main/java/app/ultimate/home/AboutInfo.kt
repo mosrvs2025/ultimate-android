@@ -73,6 +73,9 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.2.0", listOf(
+            "Experiment: a front camera belt check. Turn it on in Drive settings, under the seat belt reminder. While \"Seat belt on?\" shows, the front camera looks for a belt strap across your chest. It says \"Belt strap seen\" and hides the reminder, or \"No strap seen\". It can't tell whether the belt is clicked in. It needs a phone that can run the front and back cameras at once; the dash cam keeps recording from the back. Front camera pictures are looked at on the phone and never saved.",
+        ), tries = listOf("drive")),
         Entry("3.1.0", listOf(
             "Blueprint has separate Snapshot, Record and Video controls. Analyze opens saved recordings. Each new capture opens its own summary.",
             "Tap a peak to explore motion, light or sound on a shared timeline. Short supported recordings include 50 ms sound levels. Timing is approximate.",
