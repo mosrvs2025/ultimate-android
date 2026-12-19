@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.3.0", listOf(
+            "Drive has a Flex view for tall portrait screens: compact speed and heading, clip progress, and recording controls that stay put. Switch it on from Drive.",
+            "The dash cam notices when recording silently stops making progress, waits for the clip to finish saving, and retries a limited number of times. After you tap Stop it never restarts by itself. The microphone is checked at each clip, and you can choose sound before recording starts.",
+            "Trips earn XP for drives of at least 500 m and 2 minutes. Deleting a trip removes its points. Align shows a gravity guide while you're stopped, and there's a low-light reminder (it can't read your headlight switch).",
+            "Save where you parked: one private pin on the phone, with Find car in your map app. A possible-parking prompt after a drive never replaces your pin by itself and never stops recording.",
+            "Opt-in extras in Drive settings: Nearby street (uses Android's geocoder, so only turn it on if that's fine with you) and the experimental Road sketch under Road watch, which draws short-lived vehicle boxes and lane lines. Neither one triggers alerts.",
+        ), tries = listOf("drive")),
         Entry("3.2.0", listOf(
             "Experiment: a front camera belt check. Turn it on in Drive settings, under the seat belt reminder. While \"Seat belt on?\" shows, the front camera looks for a belt strap across your chest. It says \"Belt strap seen\" and hides the reminder, or \"No strap seen\". It can't tell whether the belt is clicked in. It needs a phone that can run the front and back cameras at once; the dash cam keeps recording from the back. Front camera pictures are looked at on the phone and never saved.",
         ), tries = listOf("drive")),
