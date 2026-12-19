@@ -1,0 +1,83 @@
+package app.ultimate.wear
+
+import android.app.Activity
+import android.hardware.*
+import android.os.Bundle
+import android.os.SystemClock
+import android.view.Gravity
+import android.widget.*
+import com.google.android.gms.wearable.*
+import org.json.JSONObject
+
+/** Foreground and session-only. Only the selected nearby phone may request a sample. */
+class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageReceivedListener {
+    private val sensors by lazy { getSystemService(SensorManager::class.java) }
+    private val messages by lazy { Wearable.getMessageClient(this) }
+    private var target: String? = null
+    private var latest: Pair<Long,Float>? = null
+    private lateinit var status: TextView
+    private var generation = 0
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        status = TextView(this).apply { gravity = Gravity.CENTER; textSize = 14f; setTextColor(0xff71f6d3.toInt()) }
+        val controls = LinearLayout(this).apply { gravity = Gravity.CENTER; orientation = LinearLayout.VERTICAL }
+        controls.addView(status)
+        setContentView(controls)
+        status.text = "Blueprint\nFinding phone…"
+        Wearable.getNodeClient(this).connectedNodes.addOnSuccessListener { list ->
+            val phones = list.filter { it.isNearby }
+            status.text = if (phones.isEmpty()) "No nearby phone" else "Share wrist motion\nwhile open"
+            phones.take(2).forEach { phone ->
+                controls.addView(Button(this).apply {
+                    text = phone.displayName.take(18)
+                    setOnClickListener {
+                        if (target != null) { stopSharing(); return@setOnClickListener }
+                        val sensor = sensors?.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
+                        if (sensor == null || sensors?.registerListener(this@SceneActivity,sensor,100000) != true) {
+                            status.text = "Motion unavailable"
+                            return@setOnClickListener
+                        }
+                        target = phone.id
+                        messages.addListener(this@SceneActivity)
+                        status.text = "Sharing motion\n${phone.displayName.take(14)}"
+                        text = "Stop sharing"
+                        for (i in 1 until controls.childCount) {
+                            val button = controls.getChildAt(i)
+                            if (button !== this) button.visibility = android.view.View.GONE
+                        }
+                        controls.keepScreenOn = true
+                        val current = ++generation
+                        postDelayed({ if (generation == current && target != null) stopSharing() },300000)
+                    }
+                })
+            }
+        }.addOnFailureListener { status.text = "Phone unavailable" }
+    }
+    private fun stopSharing() { target = null; finish() }
+    override fun onPause() {
+        generation++
+        target = null
+        latest = null
+        sensors?.unregisterListener(this)
+        messages.removeListener(this)
+        super.onPause()
+        finish()
+    }
+    override fun onSensorChanged(e: SensorEvent) {
+        if (target == null) return
+        latest = e.timestamp/1000000L to kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat()
+    }
+    override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
+    override fun onMessageReceived(event: MessageEvent) {
+        val id = target ?: return
+        if (event.sourceNodeId != id || !event.path.startsWith("/ultimate/scene/read/")) return
+        val token = event.path.removePrefix("/ultimate/scene/read/")
+        if (!token.matches(Regex("[0-9a-f-]{36}"))) return
+        val (stamp,value) = latest ?: return
+        val age = SystemClock.elapsedRealtime()-stamp
+        if (age !in 0L..2000L) return
+        val reply = JSONObject().put("Motion","$value,$age").toString()
+        messages.sendMessage(id,"/ultimate/scene/reply/$token",reply.toByteArray())
+    }
+}

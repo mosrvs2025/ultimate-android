@@ -76,6 +76,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
             }
         }
     }
+    var streamStart = Long.MIN_VALUE
     var stream: ((String) -> Unit)? = null
     fun amplitude(value: Int) = add("audio_peak", SystemClock.elapsedRealtimeNanos(), JSONObject().put("peak",value))
     private fun add(type: String, ns: Long, data: JSONObject) {
@@ -85,10 +86,35 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         samples++
         val line = data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString()
         history.add(now,line)
-        stream?.invoke(line)
+        if (ns>=streamStart) stream?.invoke(line)
+    }
+    private val shared = mutableMapOf<String,Pair<Long,Float>>()
+    fun scene(now: Long) = SceneFrame(now, shared.mapNotNull { (key,pair) ->
+        val age = now-pair.first
+        if (age in 0..2000L) SceneValue(key,pair.second,age) else null
+    })
+    fun linked(slot: Int, watch: Boolean, frame: SceneFrame, trip: Long) {
+        if (!open) return
+        frame.values.forEach { reading ->
+            val source = "mesh.${if(watch) "watch" else "phone"}.$slot.${reading.key}"
+            val stamp = (frame.atMs-reading.ageMs)*1000000L
+            if (stamp <= (last[source] ?: 0L)) return@forEach
+            add(source,stamp,JSONObject().put("values",JSONArray().put(reading.value.toDouble()))
+                .put("unit",SceneFrame.units[reading.key]).put("roundTripMs",trip)
+                .put("ageAtSourceMs",reading.ageMs).put("timing","estimated_midpoint"))
+        }
     }
     override fun onSensorChanged(e: SensorEvent) {
         if (!open || e.values.any { !it.isFinite() }) return
+        val key = when(e.sensor.type) {
+            Sensor.TYPE_ACCELEROMETER -> "Motion"
+            Sensor.TYPE_MAGNETIC_FIELD -> "Field"
+            Sensor.TYPE_LIGHT -> "Light"
+            Sensor.TYPE_PRESSURE -> "Pressure"
+            else -> null
+        }
+        if (key != null) shared[key] = e.timestamp / 1000000L to
+            (if (e.values.size >= 3) kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat() else e.values[0])
         when(e.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
                 if (trace.size >= 128) trace.removeFirst()
@@ -161,6 +187,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         return Take(h,rows)
     }
     fun close() {
+        shared.clear()
         open = false
         sm.unregisterListener(this)
         runCatching { lm.removeUpdates(listener) }
