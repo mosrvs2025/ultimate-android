@@ -626,6 +626,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
             v?.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
             else -> Text(DashHealth.summary(road.available,road.frames,v != null,v?.vehicles ?: 0), color = Color.White, fontSize = 22.sp)
         }
+        if (live && v != null) TracePanel(now)
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
         // The light you are facing, in its own colour, and a stop sign when one is in view.
         if (v != null && road.hints.isNotEmpty()) Text("Blue boxes · possible objects in closer scan",color=Color(0xFF80D8FF),fontSize=14.sp)
@@ -721,6 +722,11 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         Note("While the dash cam records, the phone looks at the road four times a second, on the phone itself: the car ahead, how far it is and your gap in seconds, people and bikes. It's a helper, not a safety system: distances are estimates from the size of what it sees, and a phone sees less than you do.")
         Toggle("Watch the road", "Needs the phone facing forward through the windscreen", s.watch) { v -> store.update { it.copy(watch = v) } }
         if (s.watch) {
+            var traceEnabled by remember { mutableStateOf(TraceDisplay.enabled(context)) }
+            Toggle("Road sketch", "Experimental · next recording. Blue boxes track repeated vehicle sightings. Mint lines estimate road markings while moving. Pauses when the phone is hot or busy. No driving alerts.", traceEnabled) { enabled ->
+                TraceDisplay.enable(context, enabled)
+                traceEnabled = enabled
+            }
             Toggle("Warn when too close", "Under a second behind the car ahead, for three seconds, at road speed", s.warnClose) { v -> store.update { it.copy(warnClose = v) } }
             Toggle("Warn when closing in fast", "When the car ahead slows hard and there are under two seconds left", s.warnBrake) { v -> store.update { it.copy(warnBrake = v) } }
             Toggle("Tell me when traffic moves", "When you're stopped and the car ahead pulls away", s.warnMoved) { v -> store.update { it.copy(warnMoved = v) } }

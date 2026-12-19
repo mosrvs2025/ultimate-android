@@ -106,6 +106,7 @@ class DashCamService : LifecycleService() {
     private val keepPending = mutableMapOf<String, String>()
     private val bump = Impact.Bump()
     private val sudden = Impact.SuddenStop()
+    @Volatile private var traceReader: TraceReader? = null
     private val detector = DriveDetector()
     @Volatile private var lastLoc: Location? = null
     @Volatile private var timeline: BlueprintFeed? = null
@@ -153,6 +154,7 @@ class DashCamService : LifecycleService() {
         if (running || finished || stopping) return
         if (BlueprintCamera.active) { fail("Close Blueprint before recording a drive"); return }
         settings = DriveStore.get(this).settings.value
+        traceReader = if (settings.watch && TraceDisplay.enabled(this)) TraceReader() else null
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dash cam", NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
         if (!has(Manifest.permission.CAMERA)) { fail("Allow the camera for the dash cam: open Drive mode and tap Record."); return }
@@ -445,6 +447,15 @@ class DashCamService : LifecycleService() {
             val l = lastLoc
             val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
             val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+            val reader = traceReader
+            if (reader != null && quick && cool) {
+                val sample = runCatching {
+                    reader.read(upright, now, seen.toList(), settings.hoodLine, (speed ?: 0f) >= 3f)
+                }.getOrNull()
+                main.post {
+                    if (reader === traceReader && running && !stopping) TraceDisplay.frame.value = sample
+                }
+            }
             // Traffic lights: which lamp is lit is read from the pixels in the box.
             val lights = seen.filter { it.kind == RoadKind.TrafficLight }.map { it to TrafficLights.classify(pixelsIn(upright, it)) }
             val sv = signals.feed(now, speed, lights, seen.filter { it.kind == RoadKind.StopSign })
@@ -766,6 +777,8 @@ class DashCamService : LifecycleService() {
     }
 
     private fun cleanup() {
+        traceReader = null
+        TraceDisplay.frame.value = null
         monitor?.close()
         monitor = null
         timeline?.close()
