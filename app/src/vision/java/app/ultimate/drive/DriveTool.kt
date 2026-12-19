@@ -56,6 +56,11 @@ import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Switch
@@ -305,6 +310,7 @@ private fun DrivePage(
             Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(now)), color = Color.White, fontSize = 30.sp)
         }
         if (!located) Pill("Allow location", onAllowGps)
+        BeltNudge(s.beltNudge, dash, driving, now)
         CarGuessCard(store, s)
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
@@ -488,6 +494,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         DriveSignal.latestIssue(context)?.let { Note("Last recording issue · $it") }
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
+        Toggle("Seat belt reminder", "A small \"Seat belt on?\" at the start of each drive. Tap Yes or swipe it away; it doesn't come back that drive.", s.beltNudge) { v -> store.update { it.copy(beltNudge = v) } }
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
         val bpContext = LocalContext.current
         var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
@@ -717,3 +724,44 @@ private fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 }
 
 
+
+/** Who dismissed the seat belt reminder on which drive, kept for as long as the app runs so leaving Drive mode doesn't bring it back. */
+private object BeltState {
+    var drivingSince = 0L
+    var dismissedDrive = 0L
+    var dismissedAt = 0L
+    var shownDrive = 0L
+    var shownSince = 0L
+    var chimeAt = 0L
+}
+
+/** A slim "Seat belt on?" bar: tap Yes, the x, or swipe it either way, and it's gone for this drive. */
+@Composable
+private fun BeltNudge(enabled: Boolean, dash: DashState, driving: Boolean, now: Long) {
+    if (driving && BeltState.drivingSince == 0L) BeltState.drivingSince = now
+    val drive = if (dash.startedMs > 0) dash.startedMs else BeltState.drivingSince
+    LaunchedEffect(dash.cabinMessage) { if (dash.cabinMessage?.contains("chime", ignoreCase = true) == true && dash.cabinMessage.contains("belt")) BeltState.chimeAt = System.currentTimeMillis() }
+    var tick by remember { mutableIntStateOf(0) }
+    if (drive > 0 && BeltState.shownDrive != drive) { BeltState.shownDrive = drive; BeltState.shownSince = now }
+    val visible = tick >= 0 && SeatbeltNudge.show(enabled, drive, BeltState.dismissedDrive, BeltState.dismissedAt, BeltState.shownSince, now, BeltState.chimeAt)
+    val scope = rememberCoroutineScope()
+    val offset = remember { androidx.compose.animation.core.Animatable(0f) }
+    fun dismiss() { BeltState.dismissedDrive = drive; BeltState.dismissedAt = System.currentTimeMillis(); tick++; scope.launch { offset.snapTo(0f) } }
+    androidx.compose.animation.AnimatedVisibility(visible, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
+        val chime = BeltState.chimeAt > BeltState.dismissedAt && BeltState.chimeAt >= drive
+        Row(
+            Modifier.fillMaxWidth().graphicsLayer { translationX = offset.value; alpha = (1f - kotlin.math.abs(offset.value) / 700f).coerceIn(0.2f, 1f) }
+                .clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+                .draggable(androidx.compose.foundation.gestures.rememberDraggableState { d -> scope.launch { offset.snapTo(offset.value + d) } }, androidx.compose.foundation.gestures.Orientation.Horizontal,
+                    onDragStopped = { v -> if (kotlin.math.abs(offset.value) > 220f || kotlin.math.abs(v) > 1800f) dismiss() else scope.launch { offset.animateTo(0f) } })
+                .semantics { contentDescription = "Seat belt reminder. Swipe to dismiss." }
+                .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(if (chime) "That chime \u00b7 seat belt on?" else "Seat belt on?", color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            Text("Yes", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Yes, dismiss the reminder") { dismiss() }.padding(horizontal = 18.dp, vertical = 12.dp))
+            IconButton({ dismiss() }) { Icon(Icons.Rounded.Close, "Dismiss", tint = Dim) }
+        }
+    }
+}
