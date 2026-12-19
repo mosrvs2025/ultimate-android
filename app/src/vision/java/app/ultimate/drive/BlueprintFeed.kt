@@ -76,6 +76,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
             }
         }
     }
+    var streamStart = Long.MIN_VALUE
     var stream: ((String) -> Unit)? = null
     fun amplitude(value: Int) = add("audio_peak", SystemClock.elapsedRealtimeNanos(), JSONObject().put("peak",value))
     private fun add(type: String, ns: Long, data: JSONObject) {
@@ -85,7 +86,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         samples++
         val line = data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString()
         history.add(now,line)
-        stream?.invoke(line)
+        if (ns>=streamStart) stream?.invoke(line)
     }
     private val shared = mutableMapOf<String,Pair<Long,Float>>()
     fun scene(now: Long) = SceneFrame(now, shared.mapNotNull { (key,pair) ->

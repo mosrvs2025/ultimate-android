@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.1.0
+- Blueprint has separate Snapshot, Record and Video controls. Analyze opens saved recordings. Each new capture opens its own summary.
+- Tap a peak to explore motion, light or sound on a shared timeline. Short supported recordings include 50 ms sound levels. Timing is approximate.
+- Ultimate+ can sample nearby phones and watch motion while sharing is open. Pair phones in Octopus Mesh and choose who receives readings. Watch sharing ends after five minutes. Missing readings stay visible as gaps.
+
 ## 3.0.0
 - Open Blueprint from Today to record audio alongside available phone sensors. Keep the screen open. Leaving ends the session and starts a private save.
 - Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.
