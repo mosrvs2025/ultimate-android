@@ -3,6 +3,9 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.0.1
+- Drive mode asks "Seat belt on?" at the start of each drive, in a slim bar that stays out of the way. Tap Yes, tap the x, or swipe it away and it's gone for that drive; it also fades by itself after a few minutes. If the chime check hears your car's seat belt chime, it asks once more. It can't tell whether a belt is fastened, it only reminds. Switch it off in Drive settings.
+
 ## 3.0.0
 - Open Blueprint from Today to record audio alongside available phone sensors. Keep the screen open. Leaving ends the session and starts a private save.
 - Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.
