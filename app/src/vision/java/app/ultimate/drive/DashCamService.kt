@@ -106,6 +106,7 @@ class DashCamService : LifecycleService() {
     private val keepPending = mutableMapOf<String, String>()
     private val bump = Impact.Bump()
     private val sudden = Impact.SuddenStop()
+    @Volatile private var traceReader: TraceReader? = null
     private val detector = DriveDetector()
     @Volatile private var lastLoc: Location? = null
     @Volatile private var timeline: BlueprintFeed? = null
@@ -153,6 +154,7 @@ class DashCamService : LifecycleService() {
         if (running || finished || stopping) return
         if (BlueprintCamera.active) { fail("Close Blueprint before recording a drive"); return }
         settings = DriveStore.get(this).settings.value
+        traceReader = if (settings.watch && TraceDisplay.enabled(this)) TraceReader() else null
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dash cam", NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
         if (!has(Manifest.permission.CAMERA)) { fail("Allow the camera for the dash cam: open Drive mode and tap Record."); return }
@@ -445,6 +447,15 @@ class DashCamService : LifecycleService() {
             val l = lastLoc
             val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
             val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+            val reader = traceReader
+            if (reader != null && quick && cool) {
+                val sample = runCatching {
+                    reader.read(upright, now, seen.toList(), settings.hoodLine, (speed ?: 0f) >= 3f)
+                }.getOrNull()
+                main.post {
+                    if (reader === traceReader && running && !stopping) TraceDisplay.frame.value = sample
+                }
+            }
             // Traffic lights: which lamp is lit is read from the pixels in the box.
             val lights = seen.filter { it.kind == RoadKind.TrafficLight }.map { it to TrafficLights.classify(pixelsIn(upright, it)) }
             val sv = signals.feed(now, speed, lights, seen.filter { it.kind == RoadKind.StopSign })
@@ -553,7 +564,31 @@ class DashCamService : LifecycleService() {
         canvas.restore()
     }
 
-    @SuppressLint("MissingPermission")
+    // Main thread only. Never start a second recorder while CameraX owns the old file.
+    private var lastAdvance = 0L
+    private var stalled = false
+    private val checkProgress = object : Runnable {
+        override fun run() {
+            val active = recording ?: return
+            if (!running || stopping || finished) return
+            val now = SystemClock.elapsedRealtime()
+            if (stalled) {
+                fail("Camera did not finish the stalled clip. Check saved clips before resuming.")
+                return
+            }
+            if (now - lastAdvance < 15_000L) {
+                main.postDelayed(this, 2_000L)
+                return
+            }
+            stalled = true
+            val reason = "Camera stalled at " + DashCam.state.value.recordedMs / 1000 + "s"
+            DriveSignal.recordIssue(this@DashCamService, reason)
+            DashCam.state.value = DashCam.state.value.copy(recording = false, error = reason)
+            main.postDelayed(this, 5_000L)
+            runCatching { active.stop() }.onFailure { fail("Could not stop stalled clip") }
+        }
+    }
+
     private fun nextClip(sound: Boolean) {
         val vc = capture ?: return
         if (!running || stopping) return
@@ -561,8 +596,26 @@ class DashCamService : LifecycleService() {
         val start = System.currentTimeMillis()
         val file = File(loopDir, DashLoop.name(start)); current = file
         val opts = FileOutputOptions.Builder(file).setDurationLimitMillis(DashLoop.CLIP_MS).apply { freshLocation()?.let { setLocation(it) } }.build()
-        val pending = vc.output.prepareRecording(this, opts).let { if (sound && has(Manifest.permission.RECORD_AUDIO)) it.withAudioEnabled() else it }
+        val pending = vc.output.prepareRecording(this, opts)
+        if (sound) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                fail("Microphone permission lost. Allow microphone access or turn off Record sound.")
+                return
+            }
+            try {
+                pending.withAudioEnabled()
+            } catch (_: SecurityException) {
+                fail("Microphone access denied. Check Record sound in Drive settings.")
+                return
+            }
+        }
+        stalled = false
+        lastAdvance = SystemClock.elapsedRealtime()
+        main.postDelayed(checkProgress, 2_000L)
+        android.util.Log.i("DashCam", "Opening clip at elapsedMs=$lastAdvance")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { e ->
+            if (!running || finished || current !== file) return@start
+            if ((stalled || stopping) && e !is VideoRecordEvent.Finalize) return@start
             when (e) {
                 is VideoRecordEvent.Start -> { DashCam.state.value = DashCam.state.value.copy(recording = true, clipStartMs = start, error = if (failures == 0) null else DashCam.state.value.error,
                     recordedMs=0,clipBytes=0,progressMs=SystemClock.elapsedRealtime()); refresh() }
@@ -572,6 +625,7 @@ class DashCamService : LifecycleService() {
                     if (running && !stopping && ms > state.recordedMs && (ms-state.recordedMs >= 500 || state.recordedMs == 0L)) {
                         val tick = SystemClock.elapsedRealtime()
                         DashCam.state.value = state.copy(progressMs=tick,recordedMs=ms,clipBytes=e.recordingStats.numBytesRecorded)
+                        lastAdvance = tick
                         if (tick-lastBeat >= 10_000) {
                             lastBeat = tick
                             DriveSignal.beat(this)
@@ -579,18 +633,19 @@ class DashCamService : LifecycleService() {
                     }
                 }
                 is VideoRecordEvent.Finalize -> {
-                    if (!running || finished) return@start
+                    main.removeCallbacks(checkProgress)
+                    android.util.Log.i("DashCam", "Finalize code=${e.error} durationMs=${e.recordingStats.recordedDurationNanos / 1_000_000L} stalled=$stalled")
                     val ok = e.error == VideoRecordEvent.Finalize.ERROR_NONE || e.error == VideoRecordEvent.Finalize.ERROR_DURATION_LIMIT_REACHED
                     if (!ok && e.error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA) DashCam.state.value = DashCam.state.value.copy(error = "A clip could not be saved (code ${e.error})")
                     if (!ok && file.length() == 0L) file.delete()
                     keepPending.remove(file.name)?.let { why -> publish(file, why) }
                     recording = null
                     if (stopping) finish() else if (running) {
-                        if (ok) { failures = 0; continueRecording(sound) }
+                        if (ok && !stalled) { failures = 0; continueRecording(sound) }
                         else {
                             failures++
-                            DriveSignal.recordIssue(this,"Clip ended with camera code ${e.error}")
-                            if (failures >= 3) fail("Recording stopped after three clip failures (code ${e.error})")
+                            if (!stalled) DriveSignal.recordIssue(this,"Clip ended with camera code ${e.error}")
+                            if (failures >= 3) fail(if (stalled) "Recording stopped after repeated camera stalls" else "Recording stopped after three clip failures (code ${e.error})")
                             else {
                                 DashCam.state.value = DashCam.state.value.copy(recording=false,error="Clip interrupted · retry $failures of 2")
                                 main.postDelayed({ continueRecording(sound) },1000L*failures)
@@ -722,6 +777,8 @@ class DashCamService : LifecycleService() {
     }
 
     private fun cleanup() {
+        traceReader = null
+        TraceDisplay.frame.value = null
         monitor?.close()
         monitor = null
         timeline?.close()
