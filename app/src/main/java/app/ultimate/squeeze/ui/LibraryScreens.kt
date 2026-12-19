@@ -10,7 +10,7 @@ import app.ultimate.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,7 +264,7 @@ private fun EncodeStats(e: LibraryEntry) {
             EncodeLine("Settings", e.label)
             EncodeLine("Time taken", formatDuration(e.encodeMs))
             EncodeLine("Speed", String.format(Locale.US, "%.1f× real time", speed))
-            EncodeLine("Space freed", formatBytes(e.savedBytes))
+            EncodeLine("Size reduction", formatBytes(e.savedBytes))
             EncodeLine("Estimate", "${formatBytes(e.plannedBytes)} planned · $accuracy")
             EncodeLine("Average data rate", "${formatBytes(e.after.sizeBytes * 1000 / max(e.after.durationMs, 1))}/s")
         }
@@ -289,7 +289,7 @@ private fun CompareSlider(before: Bitmap, after: Bitmap, modifier: Modifier = Mo
             .clip(shape)
             .pointerInput(Unit) { detectTapGestures { fraction = (it.x / size.width).coerceIn(0f, 1f) } }
             .pointerInput(Unit) {
-                detectDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
+                detectHorizontalDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
                     change.consume()
                     fraction = (change.position.x / size.width).coerceIn(0f, 1f)
                 }

@@ -6,7 +6,7 @@ import android.net.Uri
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -150,7 +150,7 @@ fun LiveCompare(
                 .background(Color.Black)
                 .pointerInput(Unit) { detectTapGestures { playing = !playing } }
                 .pointerInput(Unit) {
-                    detectDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
+                    detectHorizontalDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
                         change.consume()
                         fraction = (change.position.x / size.width).coerceIn(0f, 1f)
                     }

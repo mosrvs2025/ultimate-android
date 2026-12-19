@@ -307,7 +307,7 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                if (after > before) "About ${percentSaved(after, before)}% larger than the original. Real size varies with how busy the footage is."
+                if (after > before) "About ${((after - before) * 100.0 / before.coerceAtLeast(1L)).roundToInt()}% larger than the original. Real size varies with how busy the footage is."
                 else "Saves about ${percentSaved(before, after)}%. Real size varies with how busy the footage is.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -322,8 +322,8 @@ private fun ModeSection(settings: Settings, entries: List<Entry>, onChange: ((Se
         Choice("Balanced", Mode.Preset, Preset.Balanced),
         Choice("Small", Mode.Preset, Preset.Small),
         Choice("Tiny", Mode.Preset, Preset.Tiny),
-        Choice("Size", Mode.TargetSize, null),
-        Choice("Exact", Mode.Exact, null),
+        Choice("Target size", Mode.TargetSize, null),
+        Choice("Manual", Mode.Exact, null),
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val picked = choices.indexOfFirst { c -> if (c.preset == null) settings.mode == c.mode else settings.mode == Mode.Preset && settings.preset == c.preset }
@@ -340,7 +340,7 @@ private fun ModeSection(settings: Settings, entries: List<Entry>, onChange: ((Se
 private fun TargetSizeControls(settings: Settings, entries: List<Entry>, onChange: ((Settings) -> Settings) -> Unit) {
     val largestMb = max(2, ((entries.maxOfOrNull { it.probed.sizeBytes } ?: 100_000_000L) / 1_000_000L).toInt())
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Each video up to ${settings.targetMb} MB", style = MaterialTheme.typography.titleMedium)
+        Text("Aim for a file under ${settings.targetMb} MB", style = MaterialTheme.typography.titleMedium)
         Slider(
             value = settings.targetMb.toFloat().coerceIn(1f, largestMb.toFloat()),
             onValueChange = { v -> onChange { it.copy(targetMb = v.roundToInt().coerceAtLeast(1)) } },
@@ -391,7 +391,7 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
             onValueChange = { t -> sideText = t.filter(Char::isDigit).take(4); sideText.toIntOrNull()?.takeIf { it in 96..4320 }?.let { v -> onChange { it.copy(exactShortSide = v / 2 * 2) } } },
         )
         Text(
-            "Exactly what you set, even if it makes the file bigger. The other side follows the video's shape.",
+             "Higher bitrate keeps more detail and can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -553,10 +553,20 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
                 if (!queue.active) {
                     firstDone?.let { entry ->
                         item {
-                            CompareBlock(
-                                entry, beforeFile = vm.frameFile(entry.id, before = true), afterFile = vm.frameFile(entry.id, before = false),
-                                clipFile = vm.clipFile(entry.id), modifier = Modifier.fillMaxWidth(),
-                            )
+                            Column {
+                                val sourceRate = entry.before.fps
+                                val outputRate = entry.after.fps
+                                if (sourceRate > 0 && outputRate > 0) {
+                                    Sub("Frame rate · ${sourceRate.roundToInt()} → ${outputRate.roundToInt()} fps")
+                                    if (outputRate + 1 < sourceRate) {
+                                        Sub("The smaller copy shows fewer frames per second. Fast motion may look less smooth.")
+                                    }
+                                }
+                                CompareBlock(
+                                    entry, beforeFile = vm.frameFile(entry.id, before = true), afterFile = vm.frameFile(entry.id, before = false),
+                                    clipFile = vm.clipFile(entry.id), modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                     item { FunFacts(queue) }
@@ -572,44 +582,49 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
 private fun ResultRow(job: Item, context: android.content.Context, onOpen: (String) -> Unit, library: List<LibraryEntry>, onRename: (LibraryEntry) -> Unit) {
     val libraryId = (job.status as? Status.Done)?.libraryId
     val entry = libraryId?.let { id -> library.firstOrNull { it.id == id } }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (libraryId != null) Modifier.clickable { onOpen(libraryId) } else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        VideoThumb(job.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), job.source.durationMs)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(entry?.name ?: job.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            when (val s = job.status) {
-                Status.Queued -> Sub("Waiting")
-                // The big card above already shows this one's progress; saying it twice just made two bars fight.
-                is Status.Running -> Sub("Squeezing now")
-                is Status.Done -> {
-                    Text(
-                        "${formatBytes(job.source.sizeBytes)} → ${formatBytes(s.outputBytes)}  (−${percentSaved(job.source.sizeBytes, s.outputBytes)}%)",
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    )
-                    if (s.libraryId != null) Sub("Tap to compare and see stats")
-                    OriginalActions(job, s)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (libraryId != null) Modifier.clickable { onOpen(libraryId) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            VideoThumb(job.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), job.source.durationMs)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry?.name ?: job.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                when (val s = job.status) {
+                    Status.Queued -> Sub("Waiting")
+                    // The big card above already shows this one's progress; saying it twice just made two bars fight.
+                    is Status.Running -> Sub("Squeezing now")
+                    is Status.Done -> {
+                        Text(
+                            "${formatBytes(job.source.sizeBytes)} → ${formatBytes(s.outputBytes)}  (−${percentSaved(job.source.sizeBytes, s.outputBytes)}%)",
+                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        )
+                        if (s.libraryId != null) Sub("Tap to compare and see stats")
+                    }
+                    is Status.Skipped -> Sub(s.reason)
+                    is Status.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Status.Cancelled -> Sub("Cancelled")
                 }
-                is Status.Skipped -> Sub(s.reason)
-                is Status.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Status.Cancelled -> Sub("Cancelled")
+            }
+            when (job.status) {
+                is Status.Failed -> Icon(Icons.Rounded.Error, null, tint = MaterialTheme.colorScheme.error)
+                is Status.Skipped -> Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.outline)
+                else -> {}
             }
         }
-        when (val s = job.status) {
-            is Status.Done -> {
-                if (entry != null) IconButton({ onRename(entry) }) { Icon(Icons.Rounded.Edit, "Rename ${entry.name}") }
-                IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(s.output, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }) { Icon(Icons.Rounded.PlayArrow, "Play") }
-                sendToComputer(context)?.let { go -> IconButton({ go(s.output) }) { Icon(Icons.Rounded.Computer, "Send to your computer") } }
-                IconButton({
-                    val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, s.output).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, "Share video"))
-                }) { Icon(Icons.Rounded.Share, "Share") }
+        val result = job.status as? Status.Done
+        if (result != null) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    if (entry != null) IconButton({ onRename(entry) }) { Icon(Icons.Rounded.Edit, "Rename ${entry.name}") }
+                    IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(result.output, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }) { Icon(Icons.Rounded.PlayArrow, "Play") }
+                    sendToComputer(context)?.let { go -> IconButton({ go(result.output) }) { Icon(Icons.Rounded.Computer, "Send to your computer") } }
+                    IconButton({
+                        val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, result.output).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, "Share video"))
+                    }) { Icon(Icons.Rounded.Share, "Share") }
             }
-            is Status.Failed -> Icon(Icons.Rounded.Error, null, tint = MaterialTheme.colorScheme.error)
-            is Status.Skipped -> Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.outline)
-            else -> {}
+            OriginalActions(job, result)
         }
     }
 }
@@ -633,14 +648,13 @@ private fun OriginalActions(job: Item, s: Status.Done) {
     var watching by remember { mutableStateOf(false) }
     OriginalsState.deleted.size                                    // reading this makes the row notice a deletion made from the big card
     val gone = !Originals.exists(context, job.uri, job.source.sizeBytes)
-    val freed = job.source.sizeBytes
     val delete = rememberDeleteOriginal { ok ->
-        android.widget.Toast.makeText(context, if (ok) "Original deleted. ${formatBytes(job.source.sizeBytes)} freed" else "The original was kept", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, if (ok) "Original removed. Check Trash for storage use." else "The original was kept", android.widget.Toast.LENGTH_SHORT).show()
     }
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.AssistChip({ watching = true }, { Text("Watch both") }, enabled = !gone)
+        androidx.compose.material3.AssistChip({ watching = true }, { Text("Compare") }, enabled = !gone)
         if (gone) Sub("Original deleted")
-        else if (Originals.canDelete(context, job.uri, job.source.sizeBytes)) androidx.compose.material3.AssistChip({ delete(job.uri, job.source.sizeBytes) }, { Text("Delete original · frees ${formatBytes(freed)}") })
+        else if (Originals.canDelete(context, job.uri, job.source.sizeBytes)) androidx.compose.material3.AssistChip({ delete(job.uri, job.source.sizeBytes) }, { Text("Delete original") })
         else Sub("This original can't be deleted from here; delete it in Gallery or Files")
     }
     if (watching) WatchBoth(job.uri, s.output, "Original · ${formatBytes(job.source.sizeBytes)}", "Squeezed · ${formatBytes(s.outputBytes)}") { watching = false }

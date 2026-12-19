@@ -90,7 +90,7 @@ class CompressionManager(private val app: Context, private val library: LibraryS
         if (s.jobs.isEmpty()) return WorkSnapshot()
         val done = s.jobs.count { it.status is Status.Done }
         return WorkSnapshot(
-            doneTitle = if (done == 0) "Squeeze finished" else "${formatBytes(s.savedBytes)} freed",
+            doneTitle = if (done == 0) "Squeeze finished" else "${formatBytes(s.savedBytes)} smaller",
             doneText = if (done == 0) "Nothing needed compressing" else s.jobs.filter { it.status is Status.Done }.joinToString(limit = 3) { it.name } + " · $done video${if (done == 1) "" else "s"} smaller",
         )
     }
@@ -151,7 +151,7 @@ class CompressionManager(private val app: Context, private val library: LibraryS
                 setStatus(job.id, result)
             }
             val s = _state.value
-            log.ok("Finished · ${s.jobs.count { it.status is Status.Done }} saved · ${formatBytes(s.savedBytes)} freed")
+            log.ok("Finished · ${s.jobs.count { it.status is Status.Done }} saved · ${formatBytes(s.savedBytes)} smaller")
         } catch (e: CancellationException) {
             log.warn("Cancelled")
             _state.update { s ->
