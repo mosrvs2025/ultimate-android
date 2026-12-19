@@ -123,6 +123,22 @@ Drive mode doesn't bring it back). It also fades by itself after 3 minutes. If t
 after you dismissed it, it comes back once as "That chime · seat belt on?". It never claims to know whether a belt is fastened. The
 rules are in `SeatbeltNudge` (main, tested in `SeatbeltNudgeTest`), with a switch in Drive settings (on by default).
 
+## Front camera belt check (3.2, experiment)
+
+Off by default; a switch under the seat belt reminder in Drive settings. When the dash cam starts with it on, it asks CameraX
+for a front and back pair that can run at once (`availableConcurrentCameraInfos`) and binds the usual back camera recording plus a
+small front analysis stream together. If the phone has no such pair, or refuses recording plus the front stream, it unbinds and falls
+back to the normal back-only binding, and the switch says why. Recording is never given up for the check.
+
+The front stream is dropped frame by frame except while Drive mode shows the reminder (`DashCam.beltWanted`). Then, at most every
+1.5 s, MediaPipe Pose finds the shoulders and hips (a hip out of view is guessed below its shoulder) and `BeltStrap` (main, tested in
+`BeltStrapTest` with synthetic pictures only) measures the edges in a corridor along each shoulder-to-opposite-hip diagonal. A strap
+makes edges that run across one diagonal and not the other; plain, striped and checked shirts don't. Two of the last three looks
+must agree before it says "Belt strap seen" (the reminder then hides after 4 s); three misses in a row say "No strap seen". Too
+dark, too far, or no shoulders is "can't tell" and leaves the reminder as it was. It never says the belt is buckled. Front frames are
+looked at in memory and dropped; nothing from the front camera is saved or sent. It hasn't been tested on a physical device yet; the
+Z Fold6 is the first to try.
+
 ## Next turn and chats (2.67)
 
 With notification access (the same as Inbox), the navigation notification of Google Maps, Waze, HERE, OsmAnd, Organic Maps, Sygic,

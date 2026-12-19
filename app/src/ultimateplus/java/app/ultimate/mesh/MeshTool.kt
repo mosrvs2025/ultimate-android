@@ -1,4 +1,5 @@
 package app.ultimate.mesh
+import app.ultimate.drive.SceneLink
 
 import android.Manifest
 import android.content.Context
@@ -55,6 +56,7 @@ import kotlin.math.sin
 /** Registered reflectively from main so offline editions, which have no INTERNET permission, never include it. */
 class MeshTool(context: Context) : Tool {
     private val manager = MeshManager.get(context)
+    init { SceneLink.transport = SceneTransportPlus(context.applicationContext,manager) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     override val id = "mesh"
     override val title = "Octopus Mesh"

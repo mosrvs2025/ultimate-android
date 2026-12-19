@@ -223,6 +223,7 @@ class DashCamService : LifecycleService() {
             fx?.let { addEffect(it) }
         }.build()
         p.unbindAll()
+        if (bindWithFront(p, rotation, ::group)) { nextClip(sound); return }
         // Frames for the live view in Drive mode and for road watch: a small copy the shape of the video, or else whatever size
         // the camera offers. Some cameras can't record and hand out frames together: then it only records, and says so.
         val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = true))) }.recoverCatching { first ->
@@ -242,6 +243,79 @@ class DashCamService : LifecycleService() {
         }
         readLens(camera)
         nextClip(sound)
+    }
+
+    // The front camera belt check (an experiment, off unless turned on). Only on phones that can run the front and back cameras
+    // at once: the dash cam keeps recording from the back while the front looks, a few times a minute, for a belt strap across
+    // the chest, and only while Drive mode shows the seat belt reminder. Front frames are looked at and dropped, never saved.
+    private val beltRun = Executors.newSingleThreadExecutor()
+    @Volatile private var pose: com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker? = null
+    @Volatile private var triedPose = false
+    private var lastBeltMs = 0L
+    private val beltSteady = BeltStrap.Steady()
+
+    /** Binds the back camera (as usual) and the front one together. False, with everything unbound, when it can't. */
+    private fun bindWithFront(p: ProcessCameraProvider, rotation: Int, group: (androidx.camera.core.UseCase?) -> UseCaseGroup): Boolean {
+        if (!settings.beltCam || !settings.beltNudge) { DashCam.belt.value = BeltCam(); return false }
+        val pair = runCatching {
+            p.availableConcurrentCameraInfos.firstNotNullOfOrNull { infos ->
+                val front = CameraSelector.DEFAULT_FRONT_CAMERA.filter(infos).firstOrNull()
+                val back = CameraSelector.DEFAULT_BACK_CAMERA.filter(infos).firstOrNull()
+                if (front != null && back != null) front to back else null
+            }
+        }.getOrNull()
+        if (pair == null) { DashCam.belt.value = BeltCam(false, why = "This phone can't run the front and back cameras at the same time."); return false }
+        return runCatching {
+            val front = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
+                .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
+            front.setAnalyzer(beltRun) { proxy -> try { beltLook(proxy) } catch (_: Throwable) { } finally { proxy.close() } }
+            val both = p.bindToLifecycle(listOf(
+                androidx.camera.core.ConcurrentCamera.SingleCameraConfig(pair.second.cameraSelector, group(watchUseCase(rotation, shaped = true)), this),
+                androidx.camera.core.ConcurrentCamera.SingleCameraConfig(pair.first.cameraSelector, UseCaseGroup.Builder().addUseCase(front).build(), this),
+            ))
+            both.cameras.firstOrNull { CameraSelector.DEFAULT_BACK_CAMERA.filter(listOf(it.cameraInfo)).isNotEmpty() }?.let { readLens(it) }
+            DashCam.belt.value = BeltCam(true)
+            true
+        }.getOrElse { err ->
+            android.util.Log.w("DashCam", "front and back together failed", err)
+            runCatching { p.unbindAll() }; analysis = null
+            DashCam.belt.value = BeltCam(false, why = "This phone wouldn't record and use the front camera together (${err.message ?: err.javaClass.simpleName}).")
+            false
+        }
+    }
+
+    /** One look from the front camera, at most every 1.5 seconds, and only while the reminder is up. */
+    private fun beltLook(proxy: ImageProxy) {
+        if (!DashCam.beltWanted || !running || stopping) { beltSteady.clear(); return }
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastBeltMs < 1500) return
+        lastBeltMs = now
+        val model = pose ?: if (triedPose) null else {
+            triedPose = true
+            runCatching {
+                com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker.createFromOptions(this, com.google.mediapipe.tasks.vision.poselandmarker.PoseLandmarker.PoseLandmarkerOptions.builder()
+                    .setBaseOptions(com.google.mediapipe.tasks.core.BaseOptions.builder().setModelAssetPath("pose_landmarker_lite.task").build())
+                    .setRunningMode(com.google.mediapipe.tasks.vision.core.RunningMode.IMAGE).setNumPoses(1)
+                    .setMinPoseDetectionConfidence(0.4f).setMinPosePresenceConfidence(0.4f).build())
+            }.getOrNull()?.also { pose = it }
+        }
+        if (model == null) { DashCam.belt.value = DashCam.belt.value.copy(look = BeltStrap.Look.CantTell, why = "The body tracker isn't in this build."); return }
+        val rot = proxy.imageInfo.rotationDegrees
+        val raw = proxy.toBitmap()
+        val bmp = if (rot == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(rot.toFloat()) }, true).also { raw.recycle() }
+        try {
+            val body = model.detect(com.google.mediapipe.framework.image.BitmapImageBuilder(bmp).build()).landmarks().firstOrNull()?.takeIf { it.size >= 25 }
+            val sw = 240; val sh = (bmp.height * sw / bmp.width).coerceAtLeast(1)
+            val small = Bitmap.createScaledBitmap(bmp, sw, sh, true)
+            val px = IntArray(sw * sh); small.getPixels(px, 0, sw, 0, 0, sw, sh); if (small !== bmp) small.recycle()
+            val luma = IntArray(px.size) { val c = px[it]; (((c shr 16) and 255) * 77 + ((c shr 8) and 255) * 150 + (c and 255) * 29) shr 8 }
+            px.fill(0)
+            fun pt(i: Int) = body?.getOrNull(i)?.takeIf { it.visibility().orElse(1f) >= 0.5f }?.let { BeltStrap.Pt(it.x() * sw, it.y() * sh) }
+            val r = BeltStrap.look(luma, sw, sh, pt(11), pt(12), pt(23), pt(24))
+            luma.fill(0)
+            DashCam.belt.value = BeltCam(true, beltSteady.add(r.look), r.why)
+        } finally { bmp.recycle() }
     }
 
     /** A small copy of the picture, the same shape as the video, for the live view and road watch. Only the newest frame is kept. */
@@ -707,6 +781,8 @@ class DashCamService : LifecycleService() {
         roadDetector?.let { d -> runCatching { detectRun.execute { d.close() } } }; roadDetector = null; triedDetector = false
         DashCam.road.value = DashCam.road.value.copy(on = false, view = null)
         DashCam.frame.value = null
+        DashCam.belt.value = BeltCam(); beltSteady.clear()
+        pose?.let { m -> runCatching { beltRun.execute { runCatching { m.close() } } } }; pose = null; triedPose = false
         runCatching { overlay?.close() }; overlay = null
         drawThread?.quitSafely(); drawThread = null
         runCatching { wake?.release() }; wake = null
@@ -758,6 +834,7 @@ class DashCamService : LifecycleService() {
         io.shutdown()
         analysisRun.shutdown()
         detectRun.shutdown()
+        beltRun.shutdown()
         super.onDestroy()
     }
 

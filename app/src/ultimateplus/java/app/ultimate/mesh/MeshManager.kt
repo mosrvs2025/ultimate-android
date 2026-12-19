@@ -1,4 +1,5 @@
 package app.ultimate.mesh
+import app.ultimate.drive.SceneLink
 
 import android.Manifest
 import android.app.NotificationChannel
@@ -224,7 +225,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
                 val cap = Kernels.calibrate()
                 val n = MeshNode(Build.MODEL, k, id = store.nodeId, port = PORT, capacity = cap, battery = ::battery, log = ::log, profile = ::profile).start()
                 node = n
-                n.commands = MeshNode.CommandHandler { from, cmd, args -> host.handle(from, cmd, args) }
+                n.commands = MeshNode.CommandHandler { from, cmd, args ->
+                    if (cmd == SceneLink.POLL) {
+                        if (store.lends && from.id in state.value.alive) SceneLink.reply(from.id, android.os.SystemClock.elapsedRealtime()) else emptyMap()
+                    } else host.handle(from, cmd, args)
+                }
                 carNet?.let { c -> n.bindFor = { sock, h -> c.bind(sock, h) } }
                 n.onEvent = ::onPeerEvent
                 lock = (app.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).createMulticastLock("ultimate-mesh").apply { setReferenceCounted(false); acquire() }
@@ -491,6 +496,8 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
     }
 
     /** Sends [text] (your clipboard) to [peerId], where it can be copied. */
+    internal fun sampleScene(id: String) = node?.command(id, SceneLink.POLL, emptyMap(), 1200L).orEmpty()
+
     fun sendClip(peerId: String, text: String) = scope.launch {
         val err = text(peerId, text)
         notice(err?.let { MeshWords.error("send your clipboard to ${peerName(peerId)}", it, peerName(peerId)) } ?: "Sent your clipboard to ${peerName(peerId)}.")

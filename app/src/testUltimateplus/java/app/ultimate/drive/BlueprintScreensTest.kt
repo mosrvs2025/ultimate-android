@@ -41,7 +41,7 @@ class BlueprintScreensTest {
     @Test fun capture() {
         val path = output("blueprint-capture.png")
         compose.setContent { MaterialTheme { BlueprintScreen {} } }
-        compose.onNodeWithText("Record audio + signals").assertExists()
+        compose.onNodeWithText("Record audio + sensors").assertExists()
         compose.onRoot().captureRoboImage(path)
     }
 }

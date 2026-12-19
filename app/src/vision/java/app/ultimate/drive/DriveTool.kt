@@ -441,7 +441,7 @@ private fun FlexDrive(
                     Text(it, color = if (dash.error != null) Color(0xFFFFBF70) else Accent, fontSize = 16.sp)
                 }
                 gauge()
-                BeltNudge(s.beltNudge, dash, driving, now)
+                BeltNudge(s.beltNudge, s.beltCam, dash, driving, now)
                 turn()
                 if (s.watch) RoadPanel(s, dash, road, onSettings)
             }
@@ -506,7 +506,7 @@ private fun DrivePage(
         // The next turn from Google Maps or Waze, biggest of all.
         NextTurnCard(onOpenNav = openMaps)
         gauge()
-        BeltNudge(s.beltNudge, dash, driving, now)
+        BeltNudge(s.beltNudge, s.beltCam, dash, driving, now)
         CarGuessCard(store, s)
 
         DashPanel(mps != null && mps < 0.5f, s, dash, road, driving, offered, onRecord, onDismissOffer)
@@ -697,6 +697,11 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         DashStart.entries.forEach { d -> Choice(d.label, d.sub, s.dashStart == d) { store.update { it.copy(dashStart = d) } } }
         Toggle("Record sound", "Off by default. In some places, recording passengers needs their consent.", s.sound) { v -> store.update { it.copy(sound = v) } }
         Toggle("Seat belt reminder", "A small \"Seat belt on?\" at the start of each drive. Tap Yes or swipe it away; it doesn't come back that drive.", s.beltNudge) { v -> store.update { it.copy(beltNudge = v) } }
+        if (s.beltNudge) {
+            val beltCam by DashCam.belt.collectAsState()
+            val status = when (beltCam.available) { true -> " Running with the dash cam now."; false -> " " + beltCam.why; null -> "" }
+            Toggle("Front camera belt check (experiment)", "While the reminder shows, the front camera looks for a belt strap across your chest and says if it sees one. It can't tell if the belt is clicked in. Needs a phone that runs both cameras at once; the front camera stays on with the dash cam and nothing from it is saved. Starts with the next dash cam start.$status", s.beltCam) { v -> store.update { it.copy(beltCam = v) } }
+        }
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
         val bpContext = LocalContext.current
         var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
@@ -956,7 +961,7 @@ private object BeltState {
 
 /** A slim "Seat belt on?" bar: tap Yes, the x, or swipe it either way, and it's gone for this drive. */
 @Composable
-private fun BeltNudge(enabled: Boolean, dash: DashState, driving: Boolean, now: Long) {
+private fun BeltNudge(enabled: Boolean, camera: Boolean, dash: DashState, driving: Boolean, now: Long) {
     if (driving && BeltState.drivingSince == 0L) BeltState.drivingSince = now
     val drive = if (dash.startedMs > 0) dash.startedMs else BeltState.drivingSince
     LaunchedEffect(dash.cabinMessage) { if (dash.cabinMessage?.contains("chime", ignoreCase = true) == true && dash.cabinMessage.contains("belt")) BeltState.chimeAt = System.currentTimeMillis() }
@@ -966,6 +971,12 @@ private fun BeltNudge(enabled: Boolean, dash: DashState, driving: Boolean, now: 
     val scope = rememberCoroutineScope()
     val offset = remember { androidx.compose.animation.core.Animatable(0f) }
     fun dismiss() { BeltState.dismissedDrive = drive; BeltState.dismissedAt = System.currentTimeMillis(); tick++; scope.launch { offset.snapTo(0f) } }
+    // The front camera only looks while this is on screen (and only if the experiment is on and the phone could start it).
+    val belt by DashCam.belt.collectAsState()
+    val looking = visible && camera && belt.available == true
+    DisposableEffect(looking) { DashCam.beltWanted = looking; onDispose { DashCam.beltWanted = false } }
+    val seen = looking && belt.look == BeltStrap.Look.Seen
+    LaunchedEffect(seen) { if (seen) { delay(4000); dismiss() } }
     androidx.compose.animation.AnimatedVisibility(visible, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
         val chime = BeltState.chimeAt > BeltState.dismissedAt && BeltState.chimeAt >= drive
         Row(
@@ -977,7 +988,13 @@ private fun BeltNudge(enabled: Boolean, dash: DashState, driving: Boolean, now: 
                 .padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(if (chime) "That chime \u00b7 seat belt on?" else "Seat belt on?", color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            val words = when {
+                seen -> "Belt strap seen \u2713"
+                chime -> "That chime \u00b7 seat belt on?"
+                looking && belt.look == BeltStrap.Look.NotSeen -> "No strap seen \u00b7 seat belt on?"
+                else -> "Seat belt on?"
+            }
+            Text(words, color = Color.White, fontSize = 17.sp, modifier = Modifier.weight(1f))
             Text("Yes", color = Accent, fontSize = 17.sp, fontWeight = FontWeight.Bold,
                 modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Yes, dismiss the reminder") { dismiss() }.padding(horizontal = 18.dp, vertical = 12.dp))
             IconButton({ dismiss() }) { Icon(Icons.Rounded.Close, "Dismiss", tint = Dim) }

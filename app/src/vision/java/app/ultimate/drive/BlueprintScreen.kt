@@ -11,6 +11,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -91,7 +93,7 @@ internal fun BlueprintScreen(exit: () -> Unit) {
         LaunchedEffect(Unit) { items = withContext(Dispatchers.IO) { BlueprintFiles.all(ctx) } }
         Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Action("‹  Capture") { library = false }
-            Text("My Blueprints",fontSize=28.sp,color=Color.White)
+            Text("Analyze a Blueprint",fontSize=28.sp,color=Color.White)
             Text("Private on this phone · exports include any recorded location and audio.",color=haze)
             if (items?.isEmpty() == true) Text("Your first capture will appear here.",color=mint)
             items.orEmpty().forEach { folder ->
@@ -99,7 +101,7 @@ internal fun BlueprintScreen(exit: () -> Unit) {
                     File(folder,"capture.m4a").exists() -> "Audio"
                     File(folder,"capture.jpg").exists() -> "Photo"
                     File(folder,"capture.mp4").exists() -> "Video"
-                    else -> "Signals"
+                    else -> "Sensor snapshot"
                 }
                 Action("$mode   ·   ${date(folder)}   ›") { review = folder }
             }
@@ -116,6 +118,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     val scope = rememberCoroutineScope()
     val dash by DashCam.state.collectAsState()
     var resumed by remember { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
+    var mode by remember { mutableStateOf("Record") }
     var movie by remember { mutableStateOf(false) }
     var camera by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf(false) }
@@ -186,61 +189,84 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             delay(100)
         }
     }
+    LaunchedEffect(cam.saved,resumed) {
+        if (resumed) cam.saved?.let(inspect)
+    }
     BackHandler { if (cam.listening) cam.finishAudio("Manual") else if (cam.filming) cam.stop() else if (!cam.busy) exit() }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102E36),ink,ink)))
         .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Action("‹  Back",!cam.busy) { exit() }
-            Text("Blueprint",color=Color.White,fontWeight=FontWeight.Bold,fontSize=22.sp)
-            Action("Library",!cam.busy) { library() }
+            Text("Blueprint",Modifier.weight(1f).padding(start=10.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=21.sp)
+            Action("Analyze",!cam.busy) { library() }
         }
-        Box(Modifier.fillMaxWidth().then(if (camera) Modifier.height(226.dp) else Modifier.heightIn(min=226.dp)).clip(curve).background(panel),contentAlignment=Alignment.Center) {
-            if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxSize())
-            else Column(Modifier.padding(top=16.dp,bottom=54.dp,start=8.dp,end=8.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                Text(if (cam.listening) "●  Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s" else "Record your surroundings",
-                    color=if (cam.listening) Color(0xFFFFAD99) else Color.White,fontSize=21.sp)
-                Text("Microphone + sensors · keep open",color=haze,fontSize=14.sp)
-                Spacer(Modifier.height(8.dp))
-                Action(if (cam.listening) "Stop & save" else "Record audio + signals",
-                    cam.listening || (resumed && !cam.busy && dash.startedMs == 0L),true) {
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf("Snapshot","Record","Video").forEach { label ->
+                Box(Modifier.weight(1f).clip(curve).background(if (mode == label) mint else panel)
+                    .clickable(enabled=!cam.busy) {
+                        if (mode!=label) {
+                            camera=false; audio=false; movie=label=="Video"; mode=label; notice=""
+                            if (movie && dash.startedMs==0L) request("Camera",Manifest.permission.CAMERA)
+                        }
+                    }.heightIn(min=48.dp),contentAlignment=Alignment.Center) {
+                    Text(label,color=if (mode==label) ink else Color.White,fontWeight=FontWeight.Bold,fontSize=14.sp)
+                }
+            }
+        }
+        Column(Modifier.fillMaxWidth().clip(curve).background(panel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+            Text(when {
+                cam.listening || cam.filming -> "● Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s"
+                mode=="Record" -> "Record your surroundings"
+                mode=="Snapshot" -> "Keep the last few seconds"
+                else -> "Film with sensor readings"
+            },color=if(cam.listening || cam.filming) Color(0xffffab93) else Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)
+            Text(when(mode) {
+                "Snapshot" -> "Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent readings. Add a photo or collect 10 more seconds. No audio."
+                "Video" -> "Up to 60 seconds of video with readings. Microphone ${if(audio) "on" else "off"}."
+                else -> "Microphone and sensors together. Keep this screen open. Leaving ends and saves the recording."
+            },color=haze,fontSize=14.sp)
+            if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxWidth().height(216.dp).clip(curve))
+            if (mode=="Record") {
+                Action(if(cam.listening) "Stop & save" else "Record audio + sensors",
+                    cam.listening || (resumed && !cam.busy && dash.startedMs==0L),true) {
                     if (cam.listening) cam.finishAudio("Manual")
                     else if (allowed(Manifest.permission.RECORD_AUDIO)) { notice=""; cam.listen() }
                     else recordPermission.launch(Manifest.permission.RECORD_AUDIO)
                 }
-                if (!cam.listening) Action(if (dash.startedMs > 0L) "Dash cam active" else "Open camera",!cam.busy && dash.startedMs == 0L,false) { request("Camera",Manifest.permission.CAMERA) }
-            }
-            Text(if (cam.filming) "● REC  ${(now-cam.trigger)/1_000_000_000}s" else "${feed.channels} sources  ·  $count observations",
-                modifier=Modifier.align(Alignment.BottomStart).padding(10.dp).clip(curve).background(ink.copy(alpha=.86f)).padding(10.dp),
-                color=if (cam.filming) Color(0xFFFFAD99) else mint,fontSize=13.sp)
-        }
-        if (camera) Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
-            Action("Photo",!cam.busy,!movie) { movie=false; audio=false }
-            Action("Video",!cam.busy,movie) { movie=true }
-            if (movie) Action(if (audio) "Mic on" else "Mic off",!cam.busy,audio) {
-                if (audio) audio=false else request("Mic",Manifest.permission.RECORD_AUDIO)
-            }
-            Action("Close camera",!cam.busy) { camera=false; audio=false }
-        }
-        Row(horizontalArrangement=Arrangement.spacedBy(10.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
-            if (camera) Action(if (cam.filming) "Stop & save" else if (movie) "Record" else "Take photo",
-                cam.filming || (resumed && cam.ready && !cam.busy),true) {
-                if (cam.filming) cam.stop() else cam.capture(movie,audio)
-            }
-            Action("Save signals",resumed && !cam.busy,!camera) { cam.begin(); cam.commit("Signals") }
-            Action("Moment",resumed && !cam.busy) {
-                cam.begin()
-                scope.launch {
-                    for (i in 10 downTo 1) { cam.status = "Collecting signals · $i s left"; delay(1000) }
-                    cam.commit("Moment")
+            } else if (camera) {
+                Action(if(cam.filming) "Stop & save" else if(movie) "Record video" else "Take photo + readings",
+                    cam.filming || (resumed && cam.ready && !cam.busy),true) {
+                    if(cam.filming) cam.stop() else cam.capture(movie,audio)
+                }
+                if (movie) TextButton(enabled=!cam.busy,onClick={
+                    if (audio) audio=false else request("Mic",Manifest.permission.RECORD_AUDIO)
+                }) { Text(if(audio) "Mute microphone" else "Include microphone",color=mint) }
+                else TextButton(enabled=!cam.busy,onClick={ camera=false }) { Text("Remove camera",color=mint) }
+            } else {
+                if (mode=="Snapshot") {
+                    Action("Save recent readings",resumed && !cam.busy,true) { cam.begin(); cam.commit("Signals") }
+                    TextButton(enabled=resumed && !cam.busy,onClick={
+                        cam.begin()
+                        scope.launch {
+                            for (i in 10 downTo 1) { cam.status = "Collecting readings · $i s left"; delay(1000) }
+                            cam.commit("Moment")
+                        }
+                    }) { Text("Include the next 10 seconds",color=mint) }
+                }
+                TextButton(enabled=!cam.busy && dash.startedMs==0L,onClick={ request("Camera",Manifest.permission.CAMERA) }) {
+                    Text(if(movie) "Enable camera" else "Add a photo",color=mint)
                 }
             }
+            if (dash.startedMs>0L) Text("Stop the dash cam before using the microphone or camera.",color=haze)
+            if (cam.busy || camera || cam.status.startsWith("Save failed") || cam.status.startsWith("Cannot record"))
+                Text(cam.status,color=mint,fontSize=14.sp)
+            if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
         }
-        if (cam.saved != null) Action("Review saved Blueprint  ›",!cam.busy,true) { cam.saved?.let(inspect) }
-        Text(if (camera || cam.busy || cam.saved != null || cam.status.startsWith("Save failed") || cam.status.startsWith("Cannot record")) cam.status else "Private on this phone · stops when you leave",color=mint)
-        Text("Motion  ·  acceleration including gravity (m/s²)",color=haze,fontSize=13.sp)
-        Trace(graph)
-        Text(listOfNotNull(feed.lux?.let { "${it.toInt()} lx" },feed.pressure?.let { "${it.toInt()} hPa" },
-            feed.strength?.let { "Last BLE $it dBm" }).joinToString("   ·   "),color=Color.White)
+        Text("After saving, see what changed. Analyze opens your library.",color=haze,fontSize=13.sp)
+        SceneLink.transport?.let { transport ->
+            ScenePanel(transport,feed,resumed,cam.busy,cam.listening || cam.filming)
+        }
+        Text("Optional sources",color=Color.White,fontWeight=FontWeight.Bold)
         Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
             Action(if (!location) "GPS off" else if (feed.fixTime == null) "GPS · ${feed.gps}" else BlueprintClock.state(feed.fixTime,now),!cam.busy,location) {
                 if (location) location=false else request("GPS",Manifest.permission.ACCESS_FINE_LOCATION)
@@ -250,59 +276,49 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             }
         }
         if (location) Action("Read Wi-Fi cache · ${feed.wifi}",!cam.busy) { feed.wifiSnapshot() }
-        if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
-        if (!cam.listening) Text("Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent signals available. Moment adds 10 s after your tap. No pre-roll video or audio.",color=haze)
+        Text("Live preview · $count readings since opening",color=mint,fontSize=14.sp)
+        Trace(graph)
+        Text("Acceleration includes gravity. The phone can read about 9.81 m/s² even at rest.",color=haze,fontSize=13.sp)
+        Text(listOfNotNull(feed.lux?.let { "${it.toInt()} lx" },feed.pressure?.let { "${it.toInt()} hPa" },
+            feed.strength?.let { "Last Bluetooth $it dBm" }).joinToString("   ·   "),color=Color.White)
         Text("GPS enables an optional Wi-Fi cache reading. Results up to 30 seconds old retain their scan time. No network names or addresses.",color=haze,fontSize=13.sp)
         Text("Changing GPS or Bluetooth starts a new signal buffer. BLE samples signal strength only. Saved captures stay private until exported. Use while parked.",color=haze,fontSize=13.sp)
     }
 }
 
-private data class Playback(val title: String,val summary: String,val points: List<Pair<Long,Float>>,val trigger: Long, val tracks: Map<String,BlueprintTrack>)
+private data class Playback(val title:String,val analysis:BlueprintAnalysis,val warnings:List<String>)
+
 private fun loadTake(dir: File): Playback {
-    val m = JSONObject(File(dir,"manifest.json").readText())
-    val points = mutableListOf<Pair<Long,Float>>()
-    val tracks = linkedMapOf<String,BlueprintTrack>()
-    val origin = m.getLong("triggerNs")
-    val end = m.getLong("endNs")
-    val sound = m.getString("mode") == "Audio"
-    val counts = linkedMapOf<String,Int>()
-    File(dir,"timeline.jsonl").forEachLine { line ->
-        val row = JSONObject(line)
-        val name = row.getString("source")
-        counts[name] = (counts[name] ?: 0)+1
-        if (sound) {
-            val values = row.optJSONArray("values")
-            val label = when (name) {
-                "ble" -> "Bluetooth" to "dBm"
-                "android.sensor.relative_humidity" -> "Humidity" to "%"
-                "android.sensor.ambient_temperature" -> "Air temperature" to "°C"
-                "android.sensor.proximity" -> "Proximity" to "cm"
-                "android.sensor.hinge_angle" -> "Hinge" to "°"
-                "audio_peak" -> "Sound" to "relative"
-                "android.sensor.accelerometer" -> "Motion" to "m/s²"
-                "android.sensor.magnetic_field" -> "Magnetic field" to "µT"
-                "android.sensor.light" -> "Light" to "lx"
-                "android.sensor.pressure" -> "Pressure" to "hPa"
-                "android.sensor.gyroscope" -> "Rotation" to "rad/s"
-                else -> null
-            }
-            if (label != null) {
-                val value = when {
-                    name == "ble" -> row.getDouble("rssiDbm")
-                    values == null -> row.getDouble("peak")
-                    values.length() >= 3 -> kotlin.math.sqrt((0..2).sumOf { val x = values.getDouble(it); x*x })
-                    else -> values.getDouble(0)
-                }
-                tracks.getOrPut(label.first) { BlueprintTrack(origin,end,label.second) }
-                    .add(row.getLong("eventNs"),value.toFloat())
-            }
-        } else if (name == "android.sensor.accelerometer") {
-            val values = row.getJSONArray("values")
-            points.add(row.getLong("eventNs") to kotlin.math.sqrt((0..2).sumOf { val x=values.getDouble(it); x*x }).toFloat())
-        }
+    val m=JSONObject(File(dir,"manifest.json").readText())
+    val origin=m.getLong("triggerNs")
+    val end=m.getLong("endNs")
+    val mode=m.getString("mode")
+    val earliest=origin-m.optLong("requestedLeadSec",0L)*1_000_000_000L
+    val file=File(dir,"timeline.jsonl")
+    var start=origin
+    // Snapshot buffers may have just started. Show only the time actually covered.
+    if (earliest<origin) file.forEachLine { line ->
+        val t=JSONObject(line).getLong("eventNs")
+        if (t in earliest until start) start=t
     }
-    return Playback(m.getString("mode")+" · "+m.getString("reason"),
-        counts.entries.joinToString("\n") { "${it.key.removePrefix("android.sensor.").replace('_',' ')}   ·   ${it.value}" },points,origin,tracks.filterValues { it.max.isFinite() })
+    val analysis=BlueprintAnalysis(origin,start,end)
+    file.forEachLine { line -> analysis.read(JSONObject(line)) }
+    val audio=File(dir,"capture.m4a")
+    val video=File(dir,"capture.mp4")
+    if (audio.isFile || video.isFile) runCatching {
+        analyzeSound(if (audio.isFile) audio else video,analysis,analysis.newestVideoStart ?: origin)
+    }
+    val warnings=buildList {
+        if (analysis.excluded>0) add("${analysis.excluded} readings outside the time window were left out of the charts.")
+        if (m.optInt("streamDropped")>0) add("Storage could not keep up. Some readings are missing.")
+        if (mode=="Audio" && !audio.isFile) add("The microphone recording was unavailable. Sensor readings were saved.")
+        if (m.optString("reason") !in listOf("Manual","")) add("Capture ended · ${m.optString("reason")}")
+    }
+    return Playback(when(mode) {
+        "Signals","Moment" -> "Sensor snapshot"
+        "Audio" -> if (audio.isFile) "Audio + sensors" else "Sensors only"
+        else -> "$mode + sensors"
+    },analysis,warnings)
 }
 
 @Composable
@@ -313,8 +329,8 @@ private fun Review(dir: File, back: () -> Unit) {
     var note by remember { mutableStateOf("") }
     var confirm by remember { mutableStateOf(false) }
     var data by remember { mutableStateOf<Playback?>(null) }
-    var slider by remember { mutableFloatStateOf(0f) }
-    var player by remember { mutableStateOf<VideoView?>(null) }
+    var details by remember { mutableStateOf(false) }
+
     val movie = File(dir,"capture.mp4")
     val sound = File(dir,"capture.m4a")
     val image = File(dir,"capture.jpg")
@@ -335,11 +351,26 @@ private fun Review(dir: File, back: () -> Unit) {
         if (data == null) note = "Cannot read timeline"
     }
     BackHandler { if (!busy) back() }
-    DisposableEffect(dir) { onDispose { player?.stopPlayback() } }
+
     Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
         Action("‹  Library",!busy) { back() }
         Text(data?.title ?: "Blueprint",color=Color.White,fontSize=24.sp)
         Text(date(dir),color=mint)
+        if (data==null && note.isEmpty()) Text("Analyzing on this phone…",color=haze)
+        data?.let { d ->
+            val a=d.analysis
+            Text("What changed",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
+            Text("%.2f s  ·  %d timeline entries".format(a.span/1e9,a.counts.values.sum()),color=mint)
+            d.warnings.forEach { Text(it,color=Color(0xFFFFCB99)) }
+            val insights=remember(d) { a.highlights() }
+            if (insights.isEmpty()) Text("Too few supported readings for a summary.",color=haze)
+            insights.take(3).forEach { Text(it,color=Color.White) }
+            if (insights.size>3) {
+                var more by remember { mutableStateOf(false) }
+                TextButton(onClick={ more=!more }) { Text(if(more) "Show less" else "More findings",color=mint) }
+                if(more) insights.drop(3).forEach { Text(it,color=haze) }
+            }
+        }
         if (image.exists()) {
             var pic by remember(dir) { mutableStateOf<android.graphics.Bitmap?>(null) }
             LaunchedEffect(dir) {
@@ -352,38 +383,12 @@ private fun Review(dir: File, back: () -> Unit) {
             }
             pic?.let { Image(it.asImageBitmap(),"Captured photo",Modifier.fillMaxWidth().height(280.dp)) }
         }
-        if (sound.exists() || data?.tracks?.isNotEmpty() == true) {
-            data?.let { AudioReview(sound,it) }
-        }
-        if (movie.exists()) {
-            AndroidView(factory={ c -> VideoView(c).apply {
-                player=this
-                setVideoPath(movie.path)
-                setOnPreparedListener { seekTo(1) }
-                setMediaController(android.widget.MediaController(c).also { it.setAnchorView(this) })
-            } },modifier=Modifier.fillMaxWidth().height(260.dp))
-            Action("Play / pause") { player?.let { if (it.isPlaying) it.pause() else it.start() } }
-        }
         data?.let { d ->
-            if (d.points.isNotEmpty()) {
-                val peak = remember(d) { d.points.indices.maxByOrNull { kotlin.math.abs(d.points[it].second-9.81f) } ?: 0 }
-                val p = d.points[(slider*d.points.lastIndex).toInt()]
-                val seconds = (p.first-d.trigger)/1e9
-                Text("%+.2f s from tap or Keep   ·   %.2f m/s²".format(seconds,p.second),color=mint)
-                Trace(remember(d) { d.points.map { it.second } },slider)
-                Action("Jump to strongest motion") {
-                    slider = peak.toFloat()/d.points.lastIndex.coerceAtLeast(1)
-                    player?.pause()
-                    player?.seekTo(((d.points[peak].first-d.trigger)/1_000_000L).coerceAtLeast(0L).toInt())
-                }
-                Slider(value=slider,onValueChange={ slider=it; player?.pause() },onValueChangeFinished={
-                    val stamp = d.points[(slider*d.points.lastIndex).toInt()].first
-                    player?.seekTo(((stamp-d.trigger)/1_000_000L).coerceAtLeast(0L).toInt())
-                })
-                if (movie.exists()) Text("Drag to seek approximately. Camera startup can shift video timing.",color=haze)
+            ExploreTake(d.analysis,sound,movie)
+            TextButton(onClick={details=!details}) { Text(if(details) "Hide advanced details" else "Advanced details",color=mint) }
+            if(details) d.analysis.counts.forEach { (key,count) ->
+                Text("${key.removePrefix("android.sensor.").replace('_',' ')}   ·   $count",color=haze)
             }
-            Text("Observed channels",color=Color.White,fontWeight=FontWeight.Bold)
-            Text(d.summary.ifBlank { "No samples available" },color=haze)
         }
         Text("Exports include all collected data, including precise GPS and audio if enabled. Drive clips stay in your gallery.",color=haze)
         Text("Your export is an unencrypted ZIP archive.",color=haze,fontSize=13.sp)
@@ -394,7 +399,7 @@ private fun Review(dir: File, back: () -> Unit) {
     if (confirm) AlertDialog(onDismissRequest={ confirm=false },title={ Text("Delete this Blueprint?") },
         text={ Text("This removes the local capture and sensor history. Gallery clips and exported copies remain.") },
         confirmButton={ TextButton(onClick={
-            confirm=false; player?.stopPlayback(); busy=true
+            confirm=false; busy=true
             scope.launch {
                 val ok = withContext(Dispatchers.IO) { runCatching { dir.deleteRecursively() }.getOrDefault(false) }
                 busy=false
@@ -403,68 +408,131 @@ private fun Review(dir: File, back: () -> Unit) {
         }) { Text("Delete") } },dismissButton={ TextButton(onClick={ confirm=false }) { Text("Cancel") } })
 }
 
+private fun explain(name:String) = when(name) {
+    "Movement" -> "Acceleration after the phone estimates and removes gravity. A peak can come from handling the phone."
+    "Acceleration with gravity" -> "This includes gravity. A reading around 9.81 m/s² is normal at rest."
+    "Recorded sound" -> "Average recording level in 50 ms windows. Closer to zero means louder. This cannot measure room loudness."
+    "Mic peak" -> "Largest microphone samples between updates. These are uncalibrated and can differ from sustained loudness."
+    "Bluetooth" -> "Less negative means a stronger signal. Each sample may come from a different device."
+    "Light" -> "Light at the phone sensor. Shadows, tilt and screen placement can affect it."
+    "Pressure" -> "Small pressure changes are magnified here. They cannot establish an elevation change on their own."
+    "Rotation" -> "How quickly the phone turned, regardless of direction."
+    "Magnetic field" -> "Combined strength on three axes. A nearby object can affect the reading."
+    "Proximity" -> "Some phones report only a near or far value."
+    "Humidity" -> "Relative humidity near the phone."
+    "Air temperature" -> "Temperature at the ambient sensor."
+    "Hinge" -> "Fold angle reported by the device."
+    else -> "Linked device reading. Network timing is approximate."
+}
+
 @Composable
-private fun AudioReview(file: File, take: Playback) {
-    val owner = LocalLifecycleOwner.current
-    val player = remember(file,owner) { android.media.MediaPlayer() }
-    var ready by remember { mutableStateOf(false) }
+private fun ExploreTake(a: BlueprintAnalysis,sound: File,movie: File) {
+    val owner=LocalLifecycleOwner.current
+    val video=movie.isFile
+    val media=video || sound.isFile
+    val zero=if(video) a.newestVideoStart ?: a.origin else a.origin
+    var player by remember { mutableStateOf<android.media.MediaPlayer?>(null) }
+    var view by remember { mutableStateOf<VideoView?>(null) }
     var playing by remember { mutableStateOf(false) }
-    var fraction by remember { mutableFloatStateOf(0f) }
     var issue by remember { mutableStateOf("") }
-    val span = take.tracks.values.firstOrNull()?.let { (it.end-it.start)/1_000_000L } ?: 0L
-    DisposableEffect(player,owner) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE && playing) { player.pause(); playing=false }
-        }
+    var length by remember { mutableLongStateOf(0L) }
+    var cursor by remember { mutableFloatStateOf(if(media) a.fraction(zero) else 0f) }
+    val time=a.time(cursor)
+    fun prepared(p:android.media.MediaPlayer) {
+        player=p
+        length=p.duration.toLong()*1_000_000L
+        p.setOnCompletionListener { playing=false; cursor=a.fraction(zero+length) }
+    }
+    fun pause() {
+        if (playing) runCatching { player?.pause() }
+        playing=false
+    }
+    fun jump(f:Float) {
+        pause()
+        cursor=f.coerceIn(0f,1f)
+        val ms=(a.time(cursor)-zero).coerceIn(0L,length)/1_000_000L
+        player?.seekTo(ms,android.media.MediaPlayer.SEEK_CLOSEST)
+    }
+    if (video) AndroidView(factory={ context -> VideoView(context).apply {
+        view=this
+        setOnPreparedListener { prepared(it); it.seekTo(1) }
+        setOnErrorListener { _,_,_ -> playing=false; player=null; issue="Video unavailable"; true }
+        setVideoPath(movie.path)
+    } },modifier=Modifier.fillMaxWidth().height(230.dp))
+    DisposableEffect(owner,a) {
+        val observer=LifecycleEventObserver { _,ev -> if (ev==Lifecycle.Event.ON_PAUSE) pause() }
         owner.lifecycle.addObserver(observer)
-        if (file.isFile) runCatching {
-            player.setOnPreparedListener { ready = true }
-            player.setOnCompletionListener { playing = false; fraction = 1f }
-            player.setOnErrorListener { _,_,_ -> ready=false; playing=false; issue="Audio unavailable"; true }
-            player.setDataSource(file.path)
-            player.prepareAsync()
-        }.onFailure { issue="Audio unavailable" } else issue="Signals only · microphone interrupted"
-        onDispose { owner.lifecycle.removeObserver(observer); player.release() }
+        val audio=if(!video && sound.isFile) android.media.MediaPlayer() else null
+        if (audio!=null) runCatching {
+            audio.setOnPreparedListener { prepared(it) }
+            audio.setOnErrorListener { _,_,_ -> playing=false; player=null; issue="Audio unavailable"; true }
+            audio.setDataSource(sound.path)
+            audio.prepareAsync()
+        }.onFailure { issue="Audio unavailable" }
+        onDispose { owner.lifecycle.removeObserver(observer); playing=false; audio?.release(); view?.stopPlayback(); player=null }
     }
-    val duration = span.coerceAtLeast(if (ready) player.duration.toLong() else 1L)
     LaunchedEffect(playing) {
-        while (playing) {
-            fraction = (player.currentPosition.toFloat()/duration).coerceIn(0f,1f)
-            delay(80)
+        while(playing) {
+            val p=player ?: break
+            val ms=runCatching { p.currentPosition }.getOrNull() ?: break
+            cursor=a.fraction(zero+ms*1_000_000L)
+            delay(65)
         }
-    }
-    fun seek(f: Float) {
-        if (playing) { player.pause(); playing=false }
-        fraction=f
-        if (ready) player.seekTo((duration*f).toLong().coerceAtMost(player.duration.toLong()),android.media.MediaPlayer.SEEK_CLOSEST)
     }
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Action(if (playing) "Pause" else "Play",ready,true) {
-            if (playing) { player.pause(); playing=false }
-            else { if (fraction >= .999f) seek(0f); player.start(); playing=true }
-        }
-        Text("%.1f / %.1f s".format(fraction*duration/1000f,duration/1000f),color=mint)
-    }
-    if (issue.isNotEmpty()) Text(issue,color=haze)
-    Slider(value=fraction,onValueChange={ seek(it) })
-    Text("Peak per interval · gaps mean no sample. Timing is approximate.",color=haze,fontSize=13.sp)
-    val cursor = (fraction*duration/span.coerceAtLeast(1L)).coerceIn(0f,1f)
-    take.tracks.forEach { (name,t) ->
-        val v = t.bins[t.index(cursor)]
-        val label = if (v.isFinite()) "%.2f %s".format(v,t.unit) else "—"
-        Text("$name   ·   $label",color=Color.White,fontWeight=FontWeight.Bold)
-        Canvas(Modifier.fillMaxWidth().height(52.dp).clip(curve).background(panel)) {
-            val step = size.width/t.bins.size
-            t.bins.forEachIndexed { i,x ->
-                if (x.isFinite()) {
-                    val y = .12f+.8f*(x-t.min)/(t.max-t.min).coerceAtLeast(.0001f)
-                    drawLine(mint,Offset(i*step,size.height),Offset(i*step,size.height*(1-y)),step.coerceAtLeast(1f))
-                }
+        if (media) Action(if(playing) "Pause" else "Play",player!=null,true) {
+            if(playing) pause() else player?.let { p ->
+                if (time<zero || time>=zero+length-10_000_000 || cursor>=.99999f) jump(a.fraction(zero))
+                runCatching { p.start(); playing=true }.onFailure { issue="Playback unavailable" }
             }
-            drawLine(Color.White,Offset(cursor*size.width,0f),Offset(cursor*size.width,size.height),2.dp.toPx())
         }
-        TextButton(onClick={ seek(t.fraction(t.peak)*span/duration) }) {
-            Text("Peak %.2f %s  ·  %.1f s  ›".format(t.max,t.unit,(t.peak-t.start)/1e9),color=mint)
+        Text("%+.2f s from tap".format(a.seconds(time)),color=mint)
+    }
+    if (issue.isNotBlank()) Text(issue,color=haze)
+    if (media && length>0L) {
+        Text("Media %.2f s · readings %.2f s · alignment is approximate".format(length/1e9,a.span/1e9),color=haze,fontSize=13.sp)
+        if (time<zero-1_000_000L || time>zero+length+1_000_000L)
+            Text("Only sensor readings here. Play starts from the beginning of the media.",color=Color(0xffffc89b))
+    }
+    Slider(value=cursor,onValueChange={ pause(); cursor=it },onValueChangeFinished={ jump(cursor) })
+    val names=remember(a) {
+        (listOf("Movement","Recorded sound","Light","Bluetooth","Acceleration with gravity")+a.tracks.keys)
+            .distinct().filter { it in a.tracks }
+    }
+    if (names.isEmpty()) return
+    var chosen by remember(a) { mutableStateOf(names.first()) }
+    val track=a.tracks.getValue(chosen)
+    Text("Explore a reading",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+    var menu by remember { mutableStateOf(false) }
+    Box {
+        Action("$chosen  ▾") { menu=true }
+        DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+            names.forEach { key -> DropdownMenuItem(text={Text(key)},onClick={chosen=key; menu=false}) }
+        }
+    }
+    val current=track.bins[track.index(cursor)]
+    val fmt=if(chosen=="Pressure") "%.3f" else "%.2f"
+    Text(if(current.isFinite()) fmt.format(current)+" "+track.unit else "No sample in this interval",color=mint,fontSize=18.sp)
+    Canvas(Modifier.fillMaxWidth().height(100.dp).clip(curve).background(panel)
+        .pointerInput(track,player,length) { detectTapGestures { jump(it.x/size.width.coerceAtLeast(1)) } }) {
+        val step=size.width/track.bins.size
+        track.bins.forEachIndexed { i,x ->
+            if (x.isFinite()) {
+                val y=.1f+.84f*(x-track.min)/(track.max-track.min).coerceAtLeast(.0001f)
+                drawLine(mint,Offset(i*step,size.height),Offset(i*step,size.height*(1-y)),step.coerceAtLeast(1f))
+            }
+        }
+        drawLine(Color.White,Offset(size.width*cursor,0f),Offset(size.width*cursor,size.height),2.dp.toPx())
+    }
+    Text("Range ${fmt.format(track.min)} to ${fmt.format(track.max)} ${track.unit}. Tap a bar to seek. Each bar shows the highest reading in its interval.",color=haze,fontSize=13.sp)
+    Text(explain(chosen),color=Color.White)
+    Text("Jump to an event",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+    val events=listOf(chosen,"Movement",if ("Recorded sound" in names) "Recorded sound" else "Mic peak").distinct()
+    events.forEach { key ->
+        a.tracks[key]?.let { t ->
+            TextButton(onClick={chosen=key; jump(a.fraction(t.peak))}) {
+                Text("$key peak  ·  %+.2f s  ›".format(a.seconds(t.peak)),color=mint)
+            }
         }
     }
 }

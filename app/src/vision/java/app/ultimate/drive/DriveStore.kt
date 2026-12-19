@@ -43,6 +43,8 @@ data class DriveSettings(
     val cabinReminder: Boolean = false,
     /** A small "Seat belt on?" at the start of each drive, gone with a tap or a swipe. */
     val beltNudge: Boolean = true,
+    /** Experiment: the front camera looks for a belt strap while the reminder shows (only on phones that run both cameras at once). */
+    val beltCam: Boolean = false,
 )
 
 /** A clip kept from the dash cam (a bump, a sudden stop, or you tapped Keep): saved to the gallery, in Movies/Ultimate Dash Cam. */
@@ -66,7 +68,7 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
             .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine)
-            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).apply()
+            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
     }
 
     private fun read(): DriveSettings {
@@ -82,7 +84,7 @@ class DriveStore private constructor(context: Context) {
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
             warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
-            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true),
+            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
         )
     }
 
@@ -157,5 +159,12 @@ object DashCam {
     val frame = MutableStateFlow<android.graphics.Bitmap?>(null)
     /** Whether the dash cam was started by Drive noticing a drive (so it may stop itself when the drive ends). */
     @Volatile var startedByDrive = false
+    /** The front camera belt check: whether it's running and what it last saw. */
+    val belt = MutableStateFlow(BeltCam())
+    /** Set by Drive mode while the seat belt reminder is on screen; the front camera only looks then. */
+    @Volatile var beltWanted = false
 }
+
+/** [available] is null until the dash cam has tried both cameras; [why] says why not, or what's in the way of a look. */
+data class BeltCam(val available: Boolean? = null, val look: BeltStrap.Look = BeltStrap.Look.CantTell, val why: String = "")
 
