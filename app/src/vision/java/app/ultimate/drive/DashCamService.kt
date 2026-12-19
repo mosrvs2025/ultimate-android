@@ -479,7 +479,6 @@ class DashCamService : LifecycleService() {
         canvas.restore()
     }
 
-    @SuppressLint("MissingPermission")
     // Main thread only. Never start a second recorder while CameraX owns the old file.
     private var lastAdvance = 0L
     private var stalled = false
@@ -512,7 +511,19 @@ class DashCamService : LifecycleService() {
         val start = System.currentTimeMillis()
         val file = File(loopDir, DashLoop.name(start)); current = file
         val opts = FileOutputOptions.Builder(file).setDurationLimitMillis(DashLoop.CLIP_MS).apply { freshLocation()?.let { setLocation(it) } }.build()
-        val pending = vc.output.prepareRecording(this, opts).let { if (sound && has(Manifest.permission.RECORD_AUDIO)) it.withAudioEnabled() else it }
+        val pending = vc.output.prepareRecording(this, opts)
+        if (sound) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                fail("Microphone permission lost. Allow microphone access or turn off Record sound.")
+                return
+            }
+            try {
+                pending.withAudioEnabled()
+            } catch (_: SecurityException) {
+                fail("Microphone access denied. Check Record sound in Drive settings.")
+                return
+            }
+        }
         stalled = false
         lastAdvance = SystemClock.elapsedRealtime()
         main.postDelayed(checkProgress, 2_000L)
