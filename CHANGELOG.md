@@ -3,6 +3,9 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 2.76.0
+- Drive mode asks "Seat belt on?" at the start of each drive, in a slim bar that stays out of the way. Tap Yes, tap the x, or swipe it away and it's gone for that drive; it also fades by itself after a few minutes. If the chime check hears your car's seat belt chime, it asks once more. It can't tell whether a belt is fastened, it only reminds. Switch it off in Drive settings.
+
 ## 2.75.0
 - New: a Schedule card for the home screen. It shows when work starts and ends today ("Work 9 am \u2013 5:30 pm \u00b7 starts in 2 h 10 min", then "At work until 5:30 pm"), the next couple of things on your calendar, and tomorrow's hours once you're done. Switch it on in the launcher settings under Cards.
 - New: Schedule, a page with today and tomorrow from your phone's calendar (Samsung Calendar, Google Calendar, Outlook, or a shift app that syncs to it). Events with "work" or "shift" in the title count as work; change the words, or pick a whole calendar. Tap an event to open it in your calendar app. The calendar is read on the phone only, never saved or sent anywhere, and Ultimate asks for it only when you tap "Show my schedule".

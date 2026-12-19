@@ -115,6 +115,14 @@ route cut down to 300 points. The trip also takes the counts from road watch, pl
 hard start, 5 per too-close moment and 8 per brake warning. Trips under 300 m are dropped. The last 200 trips are kept as tab-separated text in the app's private `files/trips.txt`;
 nothing is uploaded, and the route sketch is drawn from the points themselves, without map tiles.
 
+## Seat belt reminder (2.76)
+
+A slim "Seat belt on?" bar at the top of Drive mode, once per drive. A drive is the dash cam's start, or when Drive first saw you
+moving. It goes away with Yes, the x, or a swipe either way, and stays gone for that drive (kept while the app runs, so leaving
+Drive mode doesn't bring it back). It also fades by itself after 3 minutes. If the opt-in chime check (2.74) hears a repeating chime
+after you dismissed it, it comes back once as "That chime · seat belt on?". It never claims to know whether a belt is fastened. The
+rules are in `SeatbeltNudge` (main, tested in `SeatbeltNudgeTest`), with a switch in Drive settings (on by default).
+
 ## Next turn and chats (2.67)
 
 With notification access (the same as Inbox), the navigation notification of Google Maps, Waze, HERE, OsmAnd, Organic Maps, Sygic,
