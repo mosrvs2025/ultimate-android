@@ -314,10 +314,18 @@ private fun DrivePage(
         CarGuessCard(store, s)
 
         DashPanel(s, dash, road, driving, offered, onRecord, onDismissOffer)
+        if (dash.startedMs == 0L && !driving) {
+            Toggle("Record sound", "Applies to future recordings. Get passenger consent first.", s.sound) { enabled ->
+                store.update { it.copy(sound = enabled) }
+            }
+        }
         if (s.watch) RoadPanel(s, dash, road, onSettings)
         if (dash.startedMs == 0L) {
             val host = context.applicationContext as UltimateApp
-            host.tools.firstOrNull { it.id == "blueprint" }?.let { tool -> BlueprintEntry { host.shell.open(tool) } }
+            host.tools.firstOrNull { it.id == "blueprint" }?.let { tool ->
+                Note("Blueprint opens a separate recorder for sound and sensors. To keep sensor data with saved dash clips, use Keep a Blueprint in Drive settings.")
+                BlueprintEntry { host.shell.open(tool) }
+            }
         }
         // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
         PhonesStrip()
@@ -367,7 +375,7 @@ private fun DashPanel(s: DriveSettings, dash: DashState, road: RoadState, drivin
                     dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
                     dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
-                    else -> "Records in a loop and keeps the clip after a bump or a sudden stop"
+                    else -> "Records continuously in 60-second clips. Bumps and sudden stops trigger a save."
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
@@ -418,7 +426,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
         Text(if (v == null) "Road watch" else "Road watch · ${if (road.dark) "low light" else "standard"} · ${road.frames} scans", color = Dim, fontSize = 14.sp)
         when {
             alert != null -> Text(alert.text, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            !live -> Text("Watches the road while the dash cam records: the car ahead, your gap to it, people and bikes. Face the phone forward through the windscreen.", color = Color.White, fontSize = 16.sp)
+            !live -> Text("Road Watch estimates the gap to the car ahead and looks for people and bikes while recording. Aim the camera forward with the road centered.", color = Color.White, fontSize = 16.sp)
             road.available == false -> Text(road.why ?: "Road watch isn't available on this phone.", color = Color.White, fontSize = 16.sp)
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
             v?.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
