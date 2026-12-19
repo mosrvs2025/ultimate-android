@@ -78,6 +78,10 @@ object Changelog {
             "Play back a recording and jump to peaks in sound, motion, light, pressure, rotation and magnetic field when available. Sound levels are relative. Timing is approximate.",
             "GPS and Bluetooth stay optional. Export the original readings and audio together in a private Blueprint archive. Exported files are unencrypted."
         )),
+        Entry("2.75.0", listOf(
+            "New: a Schedule card for the home screen. It shows when work starts and ends today (\"Work 9 am \u2013 5:30 pm \u00b7 starts in 2 h 10 min\", then \"At work until 5:30 pm\"), the next couple of things on your calendar, and tomorrow's hours once you're done. Switch it on in the launcher settings under Cards.",
+            "New: Schedule, a page with today and tomorrow from your phone's calendar (Samsung Calendar, Google Calendar, Outlook, or a shift app that syncs to it). Events with \"work\" or \"shift\" in the title count as work; change the words, or pick a whole calendar. Tap an event to open it in your calendar app. The calendar is read on the phone only, never saved or sent anywhere, and Ultimate asks for it only when you tap \"Show my schedule\".",
+        ), tries = listOf("schedule", "launcher")),
         Entry("2.74.0", listOf(
             "Drive now shows a wider road preview in portrait. Tap Full frame to see the entire picture. The saved video keeps its full frame.",
             "Check recording progress, clip size, light conditions and scan count. Blue boxes show possible objects from a closer scan when processing capacity allows. They do not trigger driving alerts.",

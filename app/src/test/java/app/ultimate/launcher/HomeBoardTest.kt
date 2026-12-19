@@ -55,7 +55,7 @@ class HomeBoardTest {
 
     @Test fun addableCardsSkipThoseAlreadyThereAndDevicesWithoutMesh() {
         val b = listOf(devices, battery)
-        assertEquals(listOf(HomeCard.Activity, HomeCard.Heart, HomeCard.Cameras, HomeCard.You), HomeBoard.addableCards(b, mesh = true))
+        assertEquals(listOf(HomeCard.Activity, HomeCard.Heart, HomeCard.Cameras, HomeCard.You, HomeCard.Schedule), HomeBoard.addableCards(b, mesh = true))
         assertFalse(HomeCard.Devices in HomeBoard.addableCards(emptyList(), mesh = false))
         assertTrue(HomeCard.Devices in HomeBoard.addableCards(emptyList(), mesh = true))
         assertFalse(HomeCard.Devices in HomeCards.offered(mesh = false))
