@@ -289,8 +289,9 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 private fun DrivePlayer() {
     val context = LocalContext.current
     val track = rememberTrack()
-    val preferred by androidx.compose.runtime.produceState<Pair<String, String>?>(null, context) {
-        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    var preferred by remember(context) { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(context) {
+        preferred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
             runCatching {
                 val pm = context.packageManager
                 val suno = "com.suno.android"
