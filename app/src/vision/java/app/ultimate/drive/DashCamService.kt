@@ -150,8 +150,9 @@ class DashCamService : LifecycleService() {
         val state = DashCam.state.value
         val scans = DashCam.road.value.frames
         val heap = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) / 1048576L }
+        val native = android.os.Debug.getNativeHeapAllocatedSize() / 1048576L
         DriveSignal.checkpoint(this, "${(now-sessionClock)/1000}s · clip $clipNumber at ${state.recordedMs/1000}s" +
-            " · thermal $level · Java heap $heap MB · $scans scans")
+            " · thermal $level · heap $heap MB, native $native MB · $scans scans")
     }
     private val detectRun = Executors.newSingleThreadExecutor()
     private val detecting = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -333,7 +334,8 @@ class DashCamService : LifecycleService() {
         val raw = proxy.toBitmap()
         val bmp = if (rot == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(rot.toFloat()) }, true).also { raw.recycle() }
         try {
-            val body = model.detect(com.google.mediapipe.framework.image.BitmapImageBuilder(bmp).build()).landmarks().firstOrNull()?.takeIf { it.size >= 25 }
+            val input = com.google.mediapipe.framework.image.BitmapImageBuilder(bmp).build()
+            val body = try { model.detect(input).landmarks().firstOrNull()?.takeIf { it.size >= 25 } } finally { input.close() }
             val sw = 240; val sh = (bmp.height * sw / bmp.width).coerceAtLeast(1)
             val small = Bitmap.createScaledBitmap(bmp, sw, sh, true)
             val px = IntArray(sw * sh); small.getPixels(px, 0, sw, 0, 0, sw, sh); if (small !== bmp) small.recycle()
@@ -427,7 +429,9 @@ class DashCamService : LifecycleService() {
         // which crashed Drive mode.
         val scaled = Bitmap.createScaledBitmap(upright, 360, (360f * upright.height / upright.width).toInt().coerceAtLeast(1), true)
         val small = if (scaled === upright) scaled.copy(Bitmap.Config.ARGB_8888, false) else scaled
-        DashCam.frame.value = small
+        // Only hand it to the screen while something shows it; otherwise it's dropped as soon as it has been measured below.
+        val shown = DashCam.frame.subscriptionCount.value > 0
+        if (shown) DashCam.frame.value = small else DashCam.frame.value = null
         val target = timeline
         val tick = SystemClock.elapsedRealtimeNanos()
         if (target != null && tick-lastQualityNs >= 500_000_000L) {
@@ -437,9 +441,12 @@ class DashCamService : LifecycleService() {
             },32)
             main.post { if (target === timeline) target.frame(tick,stats) }
         }
-        if (!settings.watch || now - lastFrameMs < (if (heat >= PowerManager.THERMAL_STATUS_MODERATE) 500L else 250L) || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
-        lastFrameMs = now
         val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
+        if (!shown) small.recycle()
+        // Severe heat: keep recording, but road watch rests until the phone cools.
+        val tooHot = heat >= PowerManager.THERMAL_STATUS_SEVERE
+        if (!settings.watch || tooHot || now - lastFrameMs < (if (heat >= PowerManager.THERMAL_STATUS_MODERATE) 500L else 250L) || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
+        lastFrameMs = now
         runCatching {
             detectRun.execute {
                 try { if (running && !stopping) runCatching { detect(upright, now, dark) } }
@@ -674,9 +681,12 @@ class DashCamService : LifecycleService() {
                     if (!ok && e.error != VideoRecordEvent.Finalize.ERROR_NO_VALID_DATA) DashCam.state.value = DashCam.state.value.copy(error = "A clip could not be saved (code ${e.error})")
                     if (!ok && file.length() == 0L) file.delete()
                     keepPending.remove(file.name)?.let { why -> publish(file, why) }
+                    // Release the finished recording before the next one opens, and open it on the next turn of the main
+                    // loop rather than inside the recorder's own callback, so the recorder has reset first.
+                    runCatching { recording?.close() }
                     recording = null
                     if (stopping) finish() else if (running) {
-                        if (ok && !stalled) { failures = 0; continueRecording(sound) }
+                        if (ok && !stalled) { failures = 0; main.post { continueRecording(sound) } }
                         else {
                             failures++
                             if (!stalled) DriveSignal.recordIssue(this,"Clip ended with camera code ${e.error}")
@@ -729,7 +739,12 @@ class DashCamService : LifecycleService() {
 
     private fun publish(file: File, why: String) {
         if (!file.exists() || file.length() == 0L) return
-        io.execute {
+        // Everything here runs on the io thread: any failure must stay here, never take the dash cam down with it.
+        runCatching { io.execute { runCatching { publishNow(file, why) }.onFailure { android.util.Log.w("DashCam", "keeping a clip failed", it) } } }
+    }
+
+    private fun publishNow(file: File, why: String) {
+        run {
             val values = ContentValues().apply {
                 put(MediaStore.Video.Media.DISPLAY_NAME, file.name)
                 put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
@@ -737,9 +752,9 @@ class DashCamService : LifecycleService() {
                 put(MediaStore.Video.Media.IS_PENDING, 1)
             }
             val r = contentResolver
-            val uri = runCatching { r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) }.getOrNull() ?: return@execute
+            val uri = runCatching { r.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values) }.getOrNull() ?: return
             val ok = runCatching { r.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } } }.isSuccess
-            if (!ok) { runCatching { r.delete(uri, null, null) }; return@execute }
+            if (!ok) { runCatching { r.delete(uri, null, null) }; return }
             r.update(uri, ContentValues().apply { put(MediaStore.Video.Media.IS_PENDING, 0) }, null, null)
             val bytes = file.length()
             file.delete()
