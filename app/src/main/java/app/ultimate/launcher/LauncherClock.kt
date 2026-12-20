@@ -62,7 +62,7 @@ internal object PulseTime {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings) {
+internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, entry: Boolean = true) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
     val system24 = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
@@ -158,8 +158,8 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings) 
         }
         ClockLayout.Hidden -> Unit
     }
-    // A quiet way into Ultimate itself.
-    Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).combinedClickable(onClick = onOpenUltimate).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    // A quiet way into Ultimate itself (in the dock's search bar instead, when the dock is on).
+    if (entry) Row(Modifier.padding(top = 10.dp).clip(RoundedCornerShape(14.dp)).combinedClickable(onClick = onOpenUltimate).padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).background(Brush.linearGradient(listOf(th.a, th.b)), CircleShape))
         Spacer(Modifier.width(8.dp))
         Text("Ultimate", color = look.dim, fontSize = 13.sp, fontFamily = family)

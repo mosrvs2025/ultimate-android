@@ -548,7 +548,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         GlassCard(title = "Home screen", accent = s.ink) {
             Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
             Toggle("Tick on each letter", "A light tick under your thumb while you slide the letters.", s.railTicks) { v -> edit { it.copy(railTicks = v) } }
-            Toggle("Smart dock", "A row along the bottom with the apps you open most, learned on this phone. Scroll it; hold an app to pin or hide it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }
+            Toggle("Smart dock", "A dock along the bottom with search, your own apps and the ones you open most (learned on this phone). Hold an icon and drag to rearrange it, or drag it up to remove it. Swipe the dock down to shrink it, up to grow it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }
             if (s.smartDock) {
                 val allowed = remember { repo.usageAllowed() }
                 if (!allowed) LiquidButton("Let the dock see apps opened elsewhere", { repo.openUsageAccess() }, Modifier.fillMaxWidth())

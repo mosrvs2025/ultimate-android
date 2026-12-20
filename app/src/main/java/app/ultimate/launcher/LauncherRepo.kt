@@ -249,6 +249,24 @@ class LauncherRepo(context: Context) {
     /** Apps you asked the dock not to offer. */
     val dockHidden: StateFlow<Set<String>> = _dockHidden
     fun hideFromDock(pkg: String) { _dockHidden.value = _dockHidden.value + pkg; prefs.edit().putString("dockHidden", _dockHidden.value.joinToString(",")).apply() }
+    private val _dockPinned = MutableStateFlow(DockOrder.decode(prefs.getString("dockPinned", null)))
+    /** The apps you put in the dock yourself, in your order, ahead of the learned ones. */
+    val dockPinned: StateFlow<List<String>> = _dockPinned
+    fun setDockPinned(pkgs: List<String>) {
+        val list = DockOrder.decode(DockOrder.encode(pkgs))
+        _dockPinned.value = list; prefs.edit().putString("dockPinned", DockOrder.encode(list)).apply()
+        if (list.any { it in _dockHidden.value }) { _dockHidden.value = _dockHidden.value - list.toSet(); prefs.edit().putString("dockHidden", _dockHidden.value.joinToString(",")).apply() }
+    }
+    fun pinToDock(pkg: String, at: Int = Int.MAX_VALUE) {
+        val rest = _dockPinned.value - pkg
+        setDockPinned(rest.toMutableList().apply { add(at.coerceIn(0, rest.size), pkg) })
+    }
+    fun unpinFromDock(pkg: String) = setDockPinned(_dockPinned.value - pkg)
+    /** Into the dock and out of the favourites list, so it's in one place. */
+    fun moveToDock(pkg: String) { pinToDock(pkg); if (pkg in _favourites.value) setFavourites(_favourites.value - pkg) }
+    /** Whether the dock was left grown (icons with names and the search bar) or shrunk to a slim row. */
+    fun dockOpen(): Boolean = prefs.getBoolean("dockOpen", true)
+    fun setDockOpen(open: Boolean) { prefs.edit().putBoolean("dockOpen", open).apply() }
     fun resetDockHidden() { _dockHidden.value = emptySet(); prefs.edit().remove("dockHidden").apply() }
 
     @Synchronized private fun logOpen(pkg: String) {

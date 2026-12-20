@@ -174,8 +174,8 @@ class LauncherFixesShotsTest {
     @Test fun holdingEmptySpaceOpensTheEditPanel() {
         val repo = show(listOf("Gmail", "Photos", "Phone", "Maps", "Chrome"), favs = listOf("Gmail", "Photos"))
         compose.onNodeWithContentDescription("Letter rail: slide to find an app").assertExists()
-        // The bare background, left of the rail and below the favourites.
-        compose.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.85f)) }
+        // The bare background, left of the rail, below the favourites and above the dock.
+        compose.onRoot().performTouchInput { down(Offset(width * 0.5f, height * 0.70f)) }
         compose.mainClock.advanceTimeBy(900)
         compose.onRoot().performTouchInput { up() }
         frames(30)
