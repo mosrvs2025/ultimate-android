@@ -651,7 +651,6 @@ private fun Sub(text: String) = Text(text, style = MaterialTheme.typography.body
 
 
 /** After a squeeze: watch the two side by side, then free the space by deleting the original. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun OriginalActions(job: Item, s: Status.Done) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -661,11 +660,37 @@ private fun OriginalActions(job: Item, s: Status.Done) {
     val delete = rememberDeleteOriginal { ok ->
         android.widget.Toast.makeText(context, if (ok) "Original removed. Check Trash for storage use." else "The original was kept", android.widget.Toast.LENGTH_SHORT).show()
     }
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.AssistChip({ watching = true }, { Text("Compare") }, enabled = !gone)
-        if (gone) Sub("Original deleted")
-        else if (Originals.canDelete(context, job.uri, job.source.sizeBytes)) androidx.compose.material3.AssistChip({ delete(job.uri, job.source.sizeBytes) }, { Text("Delete original") })
-        else Sub("This original can't be deleted from here; delete it in Gallery or Files")
-    }
+    ResultActions(
+        gone = gone,
+        canDelete = !gone && Originals.canDelete(context, job.uri, job.source.sizeBytes),
+        compare = { watching = true },
+        remove = { delete(job.uri, job.source.sizeBytes) },
+    )
     if (watching) WatchBoth(job.uri, s.output, "Original · ${formatBytes(job.source.sizeBytes)}", "Squeezed · ${formatBytes(s.outputBytes)}") { watching = false }
+}
+
+@Composable
+internal fun ResultActions(gone: Boolean, canDelete: Boolean, compare: () -> Unit, remove: () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 340.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val actions: @Composable (Modifier) -> Unit = { button ->
+            androidx.compose.material3.FilledTonalButton(compare, modifier = button, enabled = !gone) {
+                Text("Compare")
+            }
+            when {
+                gone -> Sub("Original unavailable")
+                canDelete -> TextButton(remove, modifier = button) {
+                    Text("Delete original", color = MaterialTheme.colorScheme.error)
+                }
+                else -> Sub("Use Gallery or Files to delete this original.")
+            }
+        }
+        if (stacked || !canDelete) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { actions(Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                actions(Modifier.weight(1f))
+            }
+        }
+    }
 }

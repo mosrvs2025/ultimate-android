@@ -10,7 +10,6 @@ import app.ultimate.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -288,12 +287,7 @@ private fun CompareSlider(before: Bitmap, after: Bitmap, modifier: Modifier = Mo
             .aspectRatio(before.width.toFloat() / before.height)
             .clip(shape)
             .pointerInput(Unit) { detectTapGestures { fraction = (it.x / size.width).coerceIn(0f, 1f) } }
-            .pointerInput(Unit) {
-                detectHorizontalDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
-                    change.consume()
-                    fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                }
-            },
+            .comparisonDivider(fraction) { fraction = it },
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         Image(after.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
