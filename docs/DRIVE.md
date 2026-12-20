@@ -123,6 +123,24 @@ Drive mode doesn't bring it back). It also fades by itself after 3 minutes. If t
 after you dismissed it, it comes back once as "That chime · seat belt on?". It never claims to know whether a belt is fastened. The
 rules are in `SeatbeltNudge` (main, tested in `SeatbeltNudgeTest`), with a switch in Drive settings (on by default).
 
+## Dash cam clip handover and interruption reports (3.5)
+
+Reports said recording was interrupted near 2:06, early in the third 60-second clip, and it hasn't been reproduced off the phone.
+3.5 hardens what changes at that moment and makes the next interruption report its own cause:
+
+- At each Finalize the finished `Recording` is closed, and the next clip starts on the next main-loop turn (`main.post`), not
+  inside the recorder's callback. CameraX allows one recording at a time and wants the last one stopped or closed first.
+- Copying a kept clip to the gallery runs entirely inside `runCatching` on the io thread. An uncaught exception there (for example
+  from `ContentResolver.update`) used to end the whole process.
+- The 360-px live frame goes to `DashCam.frame` only while the Drive screen collects it. Otherwise it is recycled once measured.
+- At `THERMAL_STATUS_SEVERE` and above, road watch skips detection while recording continues. From moderate up, preview and analysis
+  already slowed down (3.4.x).
+- The 2-second checkpoint records native heap too. When Android reports the exit, the Drive note adds its description, PSS, and
+  for a Java crash the app's own crash record (type and first Ultimate stack frame) when it is within 10 s of the exit
+  (`DriveCheckpoint.sameCrash`). Everything stays in app-private storage.
+
+The belt check's MediaPipe input image is now closed after each look.
+
 ## Front camera belt check (3.2, experiment)
 
 Off by default; a switch under the seat belt reminder in Drive settings. When the dash cam starts with it on, it asks CameraX

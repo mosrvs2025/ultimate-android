@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.5.0
+- Dash cam: each clip now hands over to the next more carefully. The finished clip is closed before the next one opens. A problem while saving a kept clip to the gallery can no longer stop recording. The live picture isn't made while nothing on screen shows it.
+- When the phone gets very hot, road watch rests and recording carries on. When moderately warm, the live view and road watch slow down to ease the load.
+- If Drive is interrupted, the note under Drive now says why: the crash and where it happened, or how much memory was in use. It also shows the last clip, temperature and memory check from just before. All of this stays on the phone.
+- Drive shows "Low light · Near" with the street when nearby street is on, and says when road watch's analysis is delayed rather than showing old boxes. Open Suno appears when it's installed; turn it off under Drive settings \u2192 Music.
+
 ## 3.4.0
 - The You tab comes first by default. If you already picked your tabs, they stay as you left them.
 - Go straight to Chakra from the You card, Home, Edge gestures, the orb or search. If you locked You, unlock it first.

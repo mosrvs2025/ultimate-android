@@ -128,7 +128,14 @@ object DriveSignal {
             DriveCheckpoint.matches(p.getLong("dashSince", 0L), sampleAt, exit.timestamp)
         }
         val details = if (sample == null) "" else " · Last sample: $sample"
-        p.edit().putString("dashIssue","Android reported $reason$details").putLong("dashIssueAt",exit.timestamp).apply()
+        // What Android and the app's own crash catcher know about this exit: the crash's type and first own frame, or the memory in use.
+        val crash = if (exit.reason == android.app.ApplicationExitInfo.REASON_CRASH)
+            runCatching { (context.applicationContext as? app.ultimate.UltimateApp)?.insights?.crashes() }.getOrNull()
+                ?.lastOrNull { DriveCheckpoint.sameCrash(it.at, exit.timestamp) }
+                ?.let { c -> " · ${c.type.substringAfterLast('.')}" + (c.frames.firstOrNull()?.let { " at $it" } ?: "") } ?: "" else ""
+        val memory = if (exit.pss > 0) " · PSS ${exit.pss / 1024} MB" else ""
+        val text = exit.description?.takeIf { it.isNotBlank() }?.let { " (${it.take(60)})" } ?: ""
+        p.edit().putString("dashIssue","Android reported $reason$text$crash$memory$details").putLong("dashIssueAt",exit.timestamp).apply()
     }
 
     fun latestIssue(context: Context): String? {
@@ -175,4 +182,6 @@ object NavText {
 internal object DriveCheckpoint {
     fun matches(start: Long, sample: Long, exit: Long): Boolean =
         start > 0L && sample >= start && exit - sample in 0L..15_000L
+    /** The app's crash record and Android's exit report describe the same crash when they're within a few seconds. */
+    fun sameCrash(crashAt: Long, exit: Long): Boolean = kotlin.math.abs(exit - crashAt) <= 10_000L
 }
