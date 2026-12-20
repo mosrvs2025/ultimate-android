@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <queries>
+        <package android:name="com.suno.android" />
+    </queries>
 
     <!-- Deliberately no INTERNET permission: Ultimate cannot talk to the network. -->
     <!-- Edition-specific pieces (app listing permission, share targets) live in src/<edition>/AndroidManifest.xml. -->
