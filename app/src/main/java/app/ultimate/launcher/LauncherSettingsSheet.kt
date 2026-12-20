@@ -548,6 +548,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         GlassCard(title = "Home screen", accent = s.ink) {
             Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
             Toggle("Tick on each letter", "A light tick under your thumb while you slide the letters.", s.railTicks) { v -> edit { it.copy(railTicks = v) } }
+            Toggle("Smart dock", "A row along the bottom with the apps you open most, learned on this phone. Scroll it; hold an app to pin or hide it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }
+            if (s.smartDock) {
+                val allowed = remember { repo.usageAllowed() }
+                if (!allowed) LiquidButton("Let the dock see apps opened elsewhere", { repo.openUsageAccess() }, Modifier.fillMaxWidth())
+                Text(if (allowed) "It counts every app you open, however you open it (Usage access is on). Nothing leaves the phone."
+                    else "Right now it learns from apps you open here. With Usage access it also counts apps opened from the side key, notifications or recents. Nothing leaves the phone.", color = Liquid.dim, fontSize = 12.sp)
+                val hiddenDock by repo.dockHidden.collectAsState()
+                if (hiddenDock.isNotEmpty()) LiquidButton("Bring back ${hiddenDock.size} hidden from the dock", { repo.resetDockHidden() }, Modifier.fillMaxWidth())
+            }
+            Toggle("Live line", "One line under the date: what's playing (tap to pause), charging and when it'll be full, tonight's alarm.", s.liveLine) { v -> edit { it.copy(liveLine = v) } }
             Text("Press and hold any app to add it to your favourites or remove it.", color = Liquid.dim, fontSize = 12.sp)
             LiquidButton(if (reset) "Start over? Tap again" else "Start favourites over", {
                 if (!reset) reset = true else { reset = false; scope.launch { repo.resetFavourites() } }

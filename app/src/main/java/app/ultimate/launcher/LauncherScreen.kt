@@ -304,19 +304,30 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // A home style other than the original holds every app itself, so it has no letter rail and uses the room the rail would have had.
         val styled = settings.homeStyle != HomeStyle.Lists
         LaunchedEffect(styled) { if (styled) { sticky = null } }
+        // What is worth offering right now: refreshed every half minute and whenever you come home.
+        var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
+        LaunchedEffect(homePresses, apps.size) { while (true) { nowItems = repo.now(); delay(30_000) } }
+        // The smart dock along the bottom: the apps you open that aren't already favourites on screen. Refreshed each minute and on coming home.
+        val dockHidden by repo.dockHidden.collectAsState()
+        var dockApps by remember { mutableStateOf<List<String>>(emptyList()) }
+        val favsOnScreen = favs.take(settings.favouritesShown).toSet()
+        LaunchedEffect(homePresses, apps.size, favsOnScreen, dockHidden, settings.smartDock) {
+            if (!settings.smartDock) { dockApps = emptyList(); return@LaunchedEffect }
+            while (true) { dockApps = repo.dock(favsOnScreen); delay(60_000) }
+        }
+        val dockShown = settings.smartDock && settings.homeStyle == HomeStyle.Lists && dockApps.isNotEmpty() && current == null
         Column(Modifier.fillMaxSize().graphicsLayer {
                 // Shrinks with a pinch on the way to the styles, and sinks back while the drawer comes up over it.
                 val sc = PinchMath.homeScale(pinchShown) * (1f - 0.06f * drawer.pull)
                 scaleX = sc; scaleY = sc; alpha = (1f - 0.45f * pinchShown) * (1f - 0.8f * drawer.pull)
-            }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 48.dp),
+            }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 48.dp,
+                bottom = if (dockShown) DOCK_HEIGHT + 20.dp else 0.dp),
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             ClockBlock(onOpenUltimate, settings)
+            if (settings.liveLine && current == null && settings.homeStyle != HomeStyle.Desktop) LiveLineView(repo, Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(if (settings.cards.isEmpty() || settings.homeStyle == HomeStyle.Desktop) 36.dp else 24.dp))
             // Desktop keeps its cards on its Today page, with your widgets.
             if (current == null && settings.homeStyle != HomeStyle.Desktop) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
-            // What is worth offering right now: refreshed every half minute and whenever you come home.
-            var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
-            LaunchedEffect(homePresses, apps.size) { while (true) { nowItems = repo.now(); delay(30_000) } }
             if (settings.suggestions && nowItems.isNotEmpty() && current == null) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val favAlpha = (1f - (if (current != null) 1f else 0f)).coerceIn(0f, 1f)
@@ -386,6 +397,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 }
             }) {
             RailVisual(letters, follow, wave, pop.value, current, dragging)
+        }
+
+        // ---- the smart dock, on the empty bottom of the screen
+        androidx.compose.animation.AnimatedVisibility(dockShown && !searching && !settingsOpen && !styles,
+            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+            enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
+            exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
+            val labels = remember(apps) { apps.associate { it.pkg to it.label } }
+            SmartDockRow(repo, dockApps, labels, glow = nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps } })
         }
 
         // ---- Desktop's A–Z drawer
