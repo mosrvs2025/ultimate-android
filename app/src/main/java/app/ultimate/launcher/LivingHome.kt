@@ -132,6 +132,8 @@ internal fun HomeDock(
     val rangePx = with(density) { 90.dp.toPx() }
     var lastDy by remember { mutableFloatStateOf(0f) }
     fun settle() {
+        // Already grown and pulled further up: that's the swipe up for search.
+        if (grow.value > 1.07f && lastDy <= 0f) { repo.setDockOpen(true); onSearch(); scope.launch { grow.snapTo(1f) }; return }
         val open = when { lastDy < -1.5f -> true; lastDy > 1.5f -> false; else -> grow.value > 0.5f }
         repo.setDockOpen(open)
         scope.launch { grow.animateTo(if (open) 1f else 0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)) }

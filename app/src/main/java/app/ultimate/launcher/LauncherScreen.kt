@@ -427,7 +427,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
 
         // ---- the smart dock, on the empty bottom of the screen
-        androidx.compose.animation.AnimatedVisibility(dockShown && !searching && !settingsOpen && !styles && !picking,
+        // It steps aside while a letter's apps are open (its room stays reserved, so nothing jumps).
+        androidx.compose.animation.AnimatedVisibility(dockShown && current == null && !searching && !settingsOpen && !styles && !picking,
             modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
                 .onGloballyPositioned { if (current == null && !dragging) dockTop = it.positionInRoot().y },
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
@@ -803,8 +804,10 @@ internal fun AppRow(
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            val dockOn by repo.settings.collectAsState()
+            val inDock by repo.dockPinned.collectAsState()
             DropdownMenuItem({ Text(if (a.pkg in favs) "Remove from favourites" else "Add to favourites") }, { repo.toggleFavourite(a.pkg); menu = false })
-            if (repo.settings.value.smartDock && a.pkg !in repo.dockPinned.value) DropdownMenuItem({ Text("Move to dock") }, { repo.moveToDock(a.pkg); menu = false })
+            if (dockOn.smartDock && a.pkg !in inDock) DropdownMenuItem({ Text("Move to dock") }, { repo.moveToDock(a.pkg); menu = false })
             DropdownMenuItem({ Text("App info") }, { repo.appInfo(a.pkg); menu = false })
             // The same as dragging it onto a drop, for when a drag is awkward.
             if (fling != null) DeviceFling.targets().forEach { t ->

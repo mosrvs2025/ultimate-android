@@ -104,7 +104,8 @@ class LauncherSettingsBehaviourTest {
         val row = compose.onNodeWithText("Mapper 05")
         var from = Offset.Zero
         row.performTouchInput { from = center }
-        drag(row, from, Offset(from.x, from.y - 900f), steps = 10)
+        // A long swipe: the list sits between the clock and the dock, so it is shorter and has further to scroll.
+        drag(row, from, Offset(from.x, from.y - 1_200f), steps = 10)
         waitUntilDisplayed("Mapper 24")
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
         compose.onAllNodesWithText("Search apps").assertCountEquals(0)
