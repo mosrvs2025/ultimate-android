@@ -127,6 +127,32 @@ class DashCamService : LifecycleService() {
     private var lastFrameMs = 0L
     /** The live picture refreshes about ten times a second; road watch looks on its own thread, so a slow look never holds it up. */
     private var lastLiveMs = 0L
+    @Volatile private var heat = PowerManager.THERMAL_STATUS_NONE
+    private var clipNumber = 0
+    private val sessionClock = SystemClock.elapsedRealtime()
+    private fun previewInterval() = when {
+        heat >= PowerManager.THERMAL_STATUS_SEVERE -> 350L
+        heat >= PowerManager.THERMAL_STATUS_MODERATE -> 200L
+        else -> LIVE_MS
+    }
+
+    private fun sampleHealth(now: Long) {
+        heat = runCatching { (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus }
+            .getOrDefault(-1)
+        val level = when (heat) {
+            -1 -> "unknown"
+            0 -> "normal"
+            1 -> "light"
+            2 -> "moderate"
+            3 -> "severe"
+            else -> "critical or higher"
+        }
+        val state = DashCam.state.value
+        val scans = DashCam.road.value.frames
+        val heap = Runtime.getRuntime().let { (it.totalMemory() - it.freeMemory()) / 1048576L }
+        DriveSignal.checkpoint(this, "${(now-sessionClock)/1000}s · clip $clipNumber at ${state.recordedMs/1000}s" +
+            " · thermal $level · Java heap $heap MB · $scans scans")
+    }
     private val detectRun = Executors.newSingleThreadExecutor()
     private val detecting = java.util.concurrent.atomic.AtomicBoolean(false)
     @Volatile private var focalMm: Float? = null
@@ -357,7 +383,7 @@ class DashCamService : LifecycleService() {
                 val img = runCatching { r.acquireLatestImage() }.getOrNull() ?: return@setOnImageAvailableListener
                 try {
                     val now = System.currentTimeMillis()
-                    if (running && !stopping && now - lastLiveMs >= LIVE_MS && previewBusy.compareAndSet(false,true)) {
+                    if (running && !stopping && now - lastLiveMs >= previewInterval() && previewBusy.compareAndSet(false,true)) {
                         lastLiveMs = now
                         runCatching {
                             val frame = Yuv.toBitmap(img); val rot = previewRotation
@@ -385,7 +411,7 @@ class DashCamService : LifecycleService() {
     private fun look(image: ImageProxy) {
         try {
             val now = System.currentTimeMillis()
-            if (!running || stopping || now - lastLiveMs < LIVE_MS) return
+            if (!running || stopping || now - lastLiveMs < previewInterval()) return
             lastLiveMs = now
             lookAt(image.toBitmap(), image.imageInfo.rotationDegrees, now)
         } catch (_: Throwable) {
@@ -411,7 +437,7 @@ class DashCamService : LifecycleService() {
             },32)
             main.post { if (target === timeline) target.frame(tick,stats) }
         }
-        if (!settings.watch || now - lastFrameMs < 250 || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
+        if (!settings.watch || now - lastFrameMs < (if (heat >= PowerManager.THERMAL_STATUS_MODERATE) 500L else 250L) || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
         lastFrameMs = now
         val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
         runCatching {
@@ -434,7 +460,7 @@ class DashCamService : LifecycleService() {
         val started = SystemClock.elapsedRealtime()
         det.read(upright) { seen ->
             val quick = SystemClock.elapsedRealtime() - started < 105L
-            val cool = (getSystemService(POWER_SERVICE) as PowerManager).currentThermalStatus < PowerManager.THERMAL_STATUS_MODERATE
+            val cool = heat in 0 until PowerManager.THERMAL_STATUS_MODERATE
             val closer = quick && cool && upright.width < upright.height && now-lastCloseLook >= 480 &&
                 (dark || seen.none { it.kind.vehicle && RoadGeometry.inPath(it) })
             val hints = if (closer) {
@@ -515,7 +541,7 @@ class DashCamService : LifecycleService() {
     /** Boxes round what road watch found (the car ahead brighter, with its distance), and a warning while it is fresh. */
     private fun drawRoad(canvas: Canvas, crop: android.graphics.Rect, rotation: Int, w: Int, h: Int) {
         val r = DashCam.road.value
-        val v = r.view?.takeIf { System.currentTimeMillis() - it.atMs < 800 } ?: return
+        val v = r.view?.takeIf { System.currentTimeMillis() - it.atMs in 0L until 800L } ?: return
         canvas.save()
         canvas.rotate(-rotation.toFloat(), crop.exactCenterX(), crop.exactCenterY())
         val x0 = crop.exactCenterX() - w / 2f; val y0 = crop.exactCenterY() - h / 2f
@@ -531,7 +557,13 @@ class DashCamService : LifecycleService() {
             boxPaint.strokeWidth = if (lead) size * 0.22f else size * 0.08f
             val rect = RectF(x0 + s.left * w, y0 + s.top * h, x0 + s.right * w, y0 + s.bottom * h)
             canvas.drawRect(rect, boxPaint)
-            if (lead) v.lead?.let { l -> val t = RoadText.distance(l.distanceM, settings.mph); canvas.drawText(t, rect.left, rect.top - size * 0.3f, edge); canvas.drawText(t, rect.left, rect.top - size * 0.3f, text) }
+            if (lead) {
+                val x = rect.centerX()
+                val y = rect.top - size * 0.18f
+                canvas.drawLine(x-size*0.6f, y-size*0.45f, x, y, boxPaint)
+                canvas.drawLine(x, y, x+size*0.6f, y-size*0.45f, boxPaint)
+            }
+            if (lead) v.lead?.let { l -> val t = RoadText.distance(l.distanceM, settings.mph); canvas.drawText(t, rect.left, rect.top - size * 0.95f, edge); canvas.drawText(t, rect.left, rect.top - size * 0.95f, text) }
         }
         r.alert?.takeIf { System.currentTimeMillis() - r.alertAtMs < 2_500 }?.let { a ->
             val big = size * 1.8f
@@ -572,6 +604,7 @@ class DashCamService : LifecycleService() {
             val active = recording ?: return
             if (!running || stopping || finished) return
             val now = SystemClock.elapsedRealtime()
+            sampleHealth(now)
             if (stalled) {
                 fail("Camera did not finish the stalled clip. Check saved clips before resuming.")
                 return
@@ -609,8 +642,10 @@ class DashCamService : LifecycleService() {
                 return
             }
         }
+        clipNumber++
         stalled = false
         lastAdvance = SystemClock.elapsedRealtime()
+        sampleHealth(lastAdvance)
         main.postDelayed(checkProgress, 2_000L)
         android.util.Log.i("DashCam", "Opening clip at elapsedMs=$lastAdvance")
         recording = pending.start(ContextCompat.getMainExecutor(this)) { e ->
