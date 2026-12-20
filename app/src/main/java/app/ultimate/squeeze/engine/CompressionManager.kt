@@ -55,6 +55,16 @@ sealed interface Status {
 
 data class Item(val id: Int, val uri: Uri, val name: String, val source: Source, val plan: Plan, val status: Status = Status.Queued)
 
+internal fun <T, K> additionalItems(items: List<T>, busy: Set<K>, key: (T) -> K): List<T> {
+    val seen = busy.toMutableSet()
+    return items.filter { seen.add(key(it)) }
+}
+
+internal fun Status.retryStatus(): Status = when (this) {
+    is Status.Failed, Status.Cancelled -> Status.Queued
+    else -> this
+}
+
 data class QueueState(val jobs: List<Item> = emptyList(), val active: Boolean = false) {
     val finished get() = !active && jobs.isNotEmpty()
     val savedBytes get() = jobs.sumOf { (it.status as? Status.Done)?.let { d -> it.source.sizeBytes - d.outputBytes } ?: 0L }
@@ -90,7 +100,7 @@ class CompressionManager(private val app: Context, private val library: LibraryS
         if (s.jobs.isEmpty()) return WorkSnapshot()
         val done = s.jobs.count { it.status is Status.Done }
         return WorkSnapshot(
-            doneTitle = if (done == 0) "Squeeze finished" else "${formatBytes(s.savedBytes)} freed",
+            doneTitle = if (done == 0) "Squeeze finished" else "${formatBytes(s.savedBytes)} smaller",
             doneText = if (done == 0) "Nothing needed compressing" else s.jobs.filter { it.status is Status.Done }.joinToString(limit = 3) { it.name } + " · $done video${if (done == 1) "" else "s"} smaller",
         )
     }
@@ -98,20 +108,43 @@ class CompressionManager(private val app: Context, private val library: LibraryS
 
     private val workDir get() = File(app.cacheDir, "work").apply { mkdirs() }
 
-    fun submit(items: List<Pending>, settings: Settings) {
-        if (_state.value.active || items.isEmpty()) return
-        workDir.listFiles()?.forEach { it.delete() }
-        val jobs = items.mapIndexed { i, p ->
-            val skip = p.plan.skipReason
-            Item(i, p.uri, p.name, p.source, p.plan, if (skip != null) Status.Skipped(skip) else Status.Queued)
+    // Queue mutations and the worker loop run on Main.immediate.
+    private val options = mutableMapOf<Int, Settings>()
+
+    fun retry() {
+        val state = _state.value
+        if (state.active || state.jobs.none { it.status is Status.Failed || it.status is Status.Cancelled }) return
+        _state.value = state.copy(active = true, jobs = state.jobs.map {
+            it.copy(status = it.status.retryStatus())
+        })
+        hub.start()
+        runner = scope.launch { runAll() }
+    }
+
+    fun submit(items: List<Pending>, settings: Settings): Boolean {
+        val state = _state.value
+        if (state.active && runner?.isCancelled == true) return false
+        val busy = state.jobs.filter { it.status is Status.Queued || it.status is Status.Running }.map { it.uri }.toSet()
+        val fresh = additionalItems(items, busy) { it.uri }
+        if (fresh.isEmpty()) return false
+        val jobs = fresh.mapIndexed { i, p ->
+            val id = state.jobs.size + i
+            options[id] = settings
+            Item(id, p.uri, p.name, p.source, p.plan, p.plan.skipReason?.let { Status.Skipped(it) } ?: Status.Queued)
         }
-        _state.value = QueueState(jobs, active = true)
-        log.reset()
+        _state.value = QueueState(state.jobs + jobs, active = true)
+        if (state.active) {
+            log.info("Added ${jobs.size} · ${settingsLine(settings)}")
+            return true
+        }
+        workDir.listFiles()?.forEach { it.delete() }
+        if (state.jobs.isEmpty()) log.reset()
         log.info("Squeeze · ${jobs.size} video${if (jobs.size == 1) "" else "s"} · ${settingsLine(settings)}")
         val caps = DeviceCodecs.detect()
         log.detail("Hardware encoders: HEVC ${if (caps.hevc) "yes" else "no"} · AV1 ${if (caps.av1) "yes" else "no"}")
         hub.start()
-        runner = scope.launch { runAll(settings) }
+        runner = scope.launch { runAll() }
+        return true
     }
 
     fun cancel() {
@@ -120,19 +153,19 @@ class CompressionManager(private val app: Context, private val library: LibraryS
 
     /** Leaves the results screen. No-op while work is running. */
     fun dismiss() {
-        if (!_state.value.active) _state.value = QueueState()
+        if (!_state.value.active) {
+            options.clear()
+            _state.value = QueueState()
+        }
     }
 
-    private suspend fun runAll(settings: Settings) {
+    private suspend fun runAll() {
         try {
-            for (job in _state.value.jobs) {
+            while (true) {
+                val job = _state.value.jobs.firstOrNull { it.status is Status.Queued } ?: break
+                val settings = options.getValue(job.id)
                 log.info("▶ ${job.name}")
                 log.detail("  source  ${sourceLine(job.source)}")
-                val skipped = job.status as? Status.Skipped
-                if (skipped != null) {
-                    log.warn("  skip    ${skipped.reason}")
-                    continue
-                }
                 log.detail("  plan    ${planLine(job.plan)}")
                 job.plan.warning?.let { log.warn("  note    $it") }
                 val result = try {
@@ -151,7 +184,7 @@ class CompressionManager(private val app: Context, private val library: LibraryS
                 setStatus(job.id, result)
             }
             val s = _state.value
-            log.ok("Finished · ${s.jobs.count { it.status is Status.Done }} saved · ${formatBytes(s.savedBytes)} freed")
+            log.ok("Finished · ${s.jobs.count { it.status is Status.Done }} saved · ${formatBytes(s.savedBytes)} smaller")
         } catch (e: CancellationException) {
             log.warn("Cancelled")
             _state.update { s ->

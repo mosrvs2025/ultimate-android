@@ -1,5 +1,7 @@
 package app.ultimate.home
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -77,12 +79,34 @@ fun HandSheet(app: UltimateApp, pending: Incoming) {
     val seen = remember { mutableSetOf<Any>() }
     val kind = when { pending.mime.startsWith("video/") -> "video"; pending.mime.startsWith("image/") -> "photo"; pending.mime.startsWith("audio/") -> "audio file"; else -> "file" }
     ModalBottomSheet(onDismissRequest = shell::dismissIncoming, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(pending.uris.take(8)) { Preview(it) } }
             Text(
                 if (pending.uris.size == 1) "What should happen to this $kind?" else "What should happen to these ${pending.uris.size} ${kind}s?",
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
             )
+            @Composable
+            fun RecipesRow() {
+                val kindOf = RecipeRules.kindOf(pending.mime)
+                val recipes = if (kindOf == null || app.tools.none { it.id == "recipes" }) emptyList()
+                    else RecipeRules.forKind(app.recipes.all, kindOf, app.tools.map { it.id }.toSet())
+                if (recipes.isNotEmpty()) {
+                    Text("Recipes · Run multiple steps", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(recipes) { r ->
+                            Column(
+                                Modifier.width(200.dp).pressScale(0.96f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+                                    .clickable { app.insights.count("hand.recipe.${r.id}"); shell.dismissIncoming(); app.recipes.run(r, pending.uris); app.tools.firstOrNull { it.id == "recipes" }?.let(shell::open) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                            ) {
+                                Text(r.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(r.steps.joinToString(" → ") { it.label }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 3)
+                            }
+                        }
+                    }
+                }
+            }
+            if (actions.isEmpty()) RecipesRow()
             actions.forEachIndexed { i, a ->
                 val tool = app.tools.firstOrNull { it.id == a.toolId }
                 Row(
@@ -102,24 +126,7 @@ fun HandSheet(app: UltimateApp, pending: Incoming) {
                     }
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.outline)
                 }
-            }
-            val kindOf = RecipeRules.kindOf(pending.mime)
-            val recipes = if (kindOf == null || app.tools.none { it.id == "recipes" }) emptyList()
-                else RecipeRules.forKind(app.recipes.all, kindOf, app.tools.map { it.id }.toSet())
-            if (recipes.isNotEmpty()) {
-                Text("Recipes", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 6.dp))
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(recipes) { r ->
-                        Column(
-                            Modifier.pressScale(0.96f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
-                                .clickable { app.insights.count("hand.recipe.${r.id}"); shell.dismissIncoming(); app.recipes.run(r, pending.uris); app.tools.firstOrNull { it.id == "recipes" }?.let(shell::open) }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                        ) {
-                            Text(r.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            Text(r.steps.joinToString(" → ") { it.label }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer, maxLines = 1)
-                        }
-                    }
-                }
+                if (i == 0) RecipesRow()
             }
         }
     }

@@ -1,5 +1,9 @@
 package app.ultimate.drive
 
+import app.ultimate.launcher.PlayerStrip
+import app.ultimate.launcher.rememberTrack
+import app.ultimate.launcher.openPlayer
+import app.ultimate.launcher.sendTransport
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothManager
@@ -13,7 +17,6 @@ import android.os.Build
 import android.os.Looper
 import android.provider.Settings
 import android.speech.RecognizerIntent
-import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -51,8 +54,6 @@ import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
@@ -267,15 +268,48 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
-            Page.Drive -> DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking && fresh, checkLights, placeFix.takeIf { fresh && located },
-                onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
-                onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
-                onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
+            Page.Drive -> Column(Modifier.fillMaxSize()) {
+                Box(Modifier.weight(1f)) {
+                    DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking && fresh, checkLights, placeFix.takeIf { fresh && located },
+                        onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
+                        onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
+                        onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
+                }
+                DrivePlayer()
+            }
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
             Page.Trips -> TripsPage(store, s) { page = Page.Drive }
         }
     }
+}
+
+/** Outside the scrolling page so the buttons stay in reach in both normal and Flex views. */
+@Composable
+private fun DrivePlayer() {
+    val context = LocalContext.current
+    val track = rememberTrack()
+    var preferred by remember(context) { mutableStateOf<Pair<String, String>?>(null) }
+    LaunchedEffect(context) {
+        preferred = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            runCatching {
+                val pm = context.packageManager
+                val suno = "com.suno.android"
+                if (placePrefs(context).getBoolean("preferSuno", true) && pm.getLaunchIntentForPackage(suno) != null) {
+                    suno to "Open Suno"
+                } else {
+                    val installed = pm.getInstalledApplications(0).map { it.packageName }.toSet()
+                    MusicApp.current(context, installed)?.let { pkg ->
+                        pkg to "Open ${pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0))}"
+                    }
+                }
+            }.getOrNull()
+        }
+    }
+    PlayerStrip(track, preferred?.second ?: "Open music", Color.White, Accent, Card,
+        Modifier.padding(horizontal = 8.dp, vertical = 4.dp), drive = true,
+        onOpen = { openPlayer(context, track, preferred?.first) },
+        onAction = { sendTransport(context, track, it) })
 }
 
 private fun navigate(context: Context, dest: String, app: NavApp) {
@@ -284,11 +318,6 @@ private fun navigate(context: Context, dest: String, app: NavApp) {
     runCatching { context.startActivity(i) }.onFailure {
         runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, NavApp.Any))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
-}
-
-private fun mediaKey(context: Context, code: Int) {
-    val am = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
-    am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, code)); am.dispatchMediaKeyEvent(KeyEvent(KeyEvent.ACTION_UP, code))
 }
 
 /** Optional setup layer. The guide is never burned into the recording. */
@@ -638,23 +667,6 @@ private fun DrivePage(
         }
         // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
         TalkRow()
-        // Music: your music app (the one you actually use, learned), and whatever is playing, like the buttons on headphones.
-        val suno = remember(context) {
-            if (placePrefs(context).getBoolean("preferSuno", true))
-                context.packageManager.getLaunchIntentForPackage("com.suno.android") else null
-        }
-        if (suno == null) MusicAppTile() else {
-            Tile(Icons.Rounded.PlayArrow, "Open Suno", Modifier.fillMaxWidth()) {
-                runCatching { context.startActivity(suno) }.onFailure {
-                    android.widget.Toast.makeText(context, "Could not open Suno", android.widget.Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
-        Row(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(24.dp)).background(Card), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            BigIcon(Icons.Rounded.SkipPrevious, "Previous track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-            BigIcon(Icons.Rounded.PlayArrow, "Play or pause music") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
-            BigIcon(Icons.Rounded.SkipNext, "Next track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_NEXT) }
-        }
         if (s.recent.isNotEmpty()) {
             Text("Recent", color = Dim, fontSize = 14.sp, modifier = Modifier.padding(start = 4.dp, top = 4.dp))
             s.recent.forEach { d ->
@@ -1061,13 +1073,6 @@ private fun BigButton(t: String, color: Color, modifier: Modifier, icon: ImageVe
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
         icon?.let { Icon(it, null, tint = ink, modifier = Modifier.size(24.dp)); Spacer(Modifier.width(8.dp)) }
         Text(t, color = ink, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 1)
-    }
-}
-
-@Composable
-private fun BigIcon(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Box(Modifier.size(80.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
-        Icon(icon, null, tint = Color.White, modifier = Modifier.size(44.dp))
     }
 }
 

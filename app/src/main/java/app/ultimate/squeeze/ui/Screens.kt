@@ -138,11 +138,11 @@ fun SqueezeScreen(c: SqueezeController, onExit: () -> Unit, launch: ToolLaunch, 
             entry = detail, beforeFile = c.frameFile(detail.id, before = true), afterFile = c.frameFile(detail.id, before = false), clipFile = c.clipFile(detail.id),
             onBack = { c.closeDetail(onExit) }, onRemove = { deleteFile -> c.removeFromLibrary(detail.id, deleteFile) },
         )
-        queue.jobs.isNotEmpty() -> RunScreen(queue, library, c, onCancel = c::cancel, onDone = c::dismissResults, onOpen = { c.openDetail(it) })
         entries.isNotEmpty() || probing -> ConfigureScreen(
-            entries = entries, probing = probing, settings = settings, hevc = c.capabilities.hevc, av1 = c.capabilities.av1,
+            adding = queue.active, entries = entries, probing = probing, settings = settings, hevc = c.capabilities.hevc, av1 = c.capabilities.av1,
             onChange = c::update, onAdd = onPick, onRemove = c::remove, onBack = c::clear, onStart = { withConsent { c.start() } },
         )
+        queue.jobs.isNotEmpty() -> RunScreen(queue, library, c, onAdd = onPick, onCancel = c::cancel, onDone = c::dismissResults, onOpen = { c.openDetail(it) })
         else -> HomeScreen(tool, onPick, onExit, onOpen = { c.openDetail(it.id) })
     }
 }
@@ -208,6 +208,7 @@ private fun Fact(icon: androidx.compose.ui.graphics.vector.ImageVector, label: S
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ConfigureScreen(
+    adding: Boolean,
     entries: List<Entry>,
     probing: Boolean,
     settings: Settings,
@@ -239,13 +240,14 @@ private fun ConfigureScreen(
                 Button(
                     onClick = onStart,
                     enabled = toEncode > 0 && !probing,
-                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(56.dp),
+                    modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp).height(52.dp),
                     shape = RoundedCornerShape(18.dp),
                 ) {
                     Text(
                         when {
                             probing -> "Reading videos…"
                             toEncode == 0 -> "Nothing to compress"
+                            adding -> "Add to queue ($toEncode)"
                             toEncode == 1 -> if (settings.edits) "Save video" else "Compress video"
                             else -> if (settings.edits) "Save $toEncode videos" else "Compress $toEncode videos"
                         },
@@ -289,12 +291,11 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
             Text("Estimated result", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Spacer(Modifier.height(4.dp))
             if (!show) {
-                Text("…", style = MaterialTheme.typography.displayMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text("…", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 return@Column
             }
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("≈ ${formatBytes(after)}", style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                Spacer(Modifier.width(12.dp))
+            Column {
+                Text("≈ ${formatBytes(after)}", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text("from ${formatBytes(before)}", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(14.dp))
@@ -307,7 +308,7 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                if (after > before) "About ${percentSaved(after, before)}% larger than the original. Real size varies with how busy the footage is."
+                if (after > before) "About ${((after - before) * 100.0 / before.coerceAtLeast(1L)).roundToInt()}% larger than the original. Real size varies with how busy the footage is."
                 else "Saves about ${percentSaved(before, after)}%. Real size varies with how busy the footage is.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -322,8 +323,8 @@ private fun ModeSection(settings: Settings, entries: List<Entry>, onChange: ((Se
         Choice("Balanced", Mode.Preset, Preset.Balanced),
         Choice("Small", Mode.Preset, Preset.Small),
         Choice("Tiny", Mode.Preset, Preset.Tiny),
-        Choice("Size", Mode.TargetSize, null),
-        Choice("Exact", Mode.Exact, null),
+        Choice("Target size", Mode.TargetSize, null),
+        Choice("Manual", Mode.Exact, null),
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         val picked = choices.indexOfFirst { c -> if (c.preset == null) settings.mode == c.mode else settings.mode == Mode.Preset && settings.preset == c.preset }
@@ -340,7 +341,7 @@ private fun ModeSection(settings: Settings, entries: List<Entry>, onChange: ((Se
 private fun TargetSizeControls(settings: Settings, entries: List<Entry>, onChange: ((Settings) -> Settings) -> Unit) {
     val largestMb = max(2, ((entries.maxOfOrNull { it.probed.sizeBytes } ?: 100_000_000L) / 1_000_000L).toInt())
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Each video up to ${settings.targetMb} MB", style = MaterialTheme.typography.titleMedium)
+        Text("Aim for a file under ${settings.targetMb} MB", style = MaterialTheme.typography.titleMedium)
         Slider(
             value = settings.targetMb.toFloat().coerceIn(1f, largestMb.toFloat()),
             onValueChange = { v -> onChange { it.copy(targetMb = v.roundToInt().coerceAtLeast(1)) } },
@@ -364,7 +365,7 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
     var kbpsText by remember { mutableStateOf(settings.exactKbps.toString()) }
     var sideText by remember { mutableStateOf(settings.exactShortSide?.takeIf { it !in Planner.EXACT_SIDES }?.toString().orEmpty()) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Label("Video bitrate")
+        Label("Video bitrate · more kbps keeps more detail")
         Row(verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(
                 value = kbpsText, singleLine = true, modifier = Modifier.width(140.dp), suffix = { Text("kbps") },
@@ -390,8 +391,11 @@ private fun ExactControls(settings: Settings, onChange: ((Settings) -> Settings)
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             onValueChange = { t -> sideText = t.filter(Char::isDigit).take(4); sideText.toIntOrNull()?.takeIf { it in 96..4320 }?.let { v -> onChange { it.copy(exactShortSide = v / 2 * 2) } } },
         )
+        TextButton({ onChange { it.copy(mode = Mode.Preset, preset = Preset.Balanced) } }) {
+            Text("Return to Balanced")
+        }
         Text(
-            "Exactly what you set, even if it makes the file bigger. The other side follows the video's shape.",
+            "Higher bitrates can make files larger. Resolution sets the shorter edge. Use Target size for an upload limit.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -519,9 +523,10 @@ private fun planSummary(p: Plan) = buildString {
 // ───────────────────────────── Run ──────────────────────────────
 
 @Composable
-private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: SqueezeController, onCancel: () -> Unit, onDone: () -> Unit, onOpen: (String) -> Unit) {
+private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: SqueezeController, onAdd: () -> Unit, onCancel: () -> Unit, onDone: () -> Unit, onOpen: (String) -> Unit) {
     val context = LocalContext.current
     BackHandler(enabled = !queue.active, onBack = onDone)
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420
     val firstDone = queue.jobs.firstNotNullOfOrNull { job -> (job.status as? Status.Done)?.libraryId?.let { id -> library.firstOrNull { it.id == id } } }
     val celebrate = !queue.active && queue.jobs.any { it.status is Status.Done }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
@@ -531,32 +536,48 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
     Scaffold(
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
-                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp)) {
+                Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 16.dp)) {
                     if (queue.active) {
                         // Quiet, so it is not pressed by accident, and plainly a stop.
                         androidx.compose.material3.FilledTonalButton(onCancel, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("✕  Cancel squeeze") }
+                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("Cancel entire queue") }
                     } else {
-                        Button(onDone, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) { Text("Done", style = MaterialTheme.typography.titleMedium) }
+                        Button(onDone, Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp), shape = RoundedCornerShape(18.dp)) { Text("Done", style = MaterialTheme.typography.titleMedium) }
                     }
                 }
             }
         },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
-            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(if (compact) 10.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
+                if (queue.active) item {
+                    Button(onAdd, Modifier.fillMaxWidth()) { Text("Add videos to queue") }
+                }
+                if (!queue.active && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) item {
+                    Button(vm::retry, Modifier.fillMaxWidth()) { Text("Retry failed or cancelled videos") }
+                }
                 item { if (queue.active) ProgressHero(queue) else DoneHero(queue) }
                 item {
                     val lines by vm.log.lines.collectAsStateWithLifecycle()
-                    Terminal(lines, live = queue.active, startExpanded = queue.active)
+                    Terminal(lines, live = queue.active, startExpanded = queue.active && !compact)
                 }
                 if (!queue.active) {
                     firstDone?.let { entry ->
                         item {
-                            CompareBlock(
-                                entry, beforeFile = vm.frameFile(entry.id, before = true), afterFile = vm.frameFile(entry.id, before = false),
-                                clipFile = vm.clipFile(entry.id), modifier = Modifier.fillMaxWidth(),
-                            )
+                            Column {
+                                val sourceRate = entry.before.fps
+                                val outputRate = entry.after.fps
+                                if (sourceRate > 0 && outputRate > 0) {
+                                    Sub("Frame rate · ${sourceRate.roundToInt()} → ${outputRate.roundToInt()} fps")
+                                    if (outputRate + 1 < sourceRate) {
+                                        Sub("The smaller copy shows fewer frames per second. Fast motion may look less smooth.")
+                                    }
+                                }
+                                CompareBlock(
+                                    entry, beforeFile = vm.frameFile(entry.id, before = true), afterFile = vm.frameFile(entry.id, before = false),
+                                    clipFile = vm.clipFile(entry.id), modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
                         }
                     }
                     item { FunFacts(queue) }
@@ -572,44 +593,49 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
 private fun ResultRow(job: Item, context: android.content.Context, onOpen: (String) -> Unit, library: List<LibraryEntry>, onRename: (LibraryEntry) -> Unit) {
     val libraryId = (job.status as? Status.Done)?.libraryId
     val entry = libraryId?.let { id -> library.firstOrNull { it.id == id } }
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (libraryId != null) Modifier.clickable { onOpen(libraryId) } else Modifier),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        VideoThumb(job.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), job.source.durationMs)
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(entry?.name ?: job.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-            when (val s = job.status) {
-                Status.Queued -> Sub("Waiting")
-                // The big card above already shows this one's progress; saying it twice just made two bars fight.
-                is Status.Running -> Sub("Squeezing now")
-                is Status.Done -> {
-                    Text(
-                        "${formatBytes(job.source.sizeBytes)} → ${formatBytes(s.outputBytes)}  (−${percentSaved(job.source.sizeBytes, s.outputBytes)}%)",
-                        color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
-                    )
-                    if (s.libraryId != null) Sub("Tap to compare and see stats")
-                    OriginalActions(job, s)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).then(if (libraryId != null) Modifier.clickable { onOpen(libraryId) } else Modifier),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            VideoThumb(job.uri, Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)), job.source.durationMs)
+            Spacer(Modifier.width(14.dp))
+            Column(Modifier.weight(1f)) {
+                Text(entry?.name ?: job.name, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
+                when (val s = job.status) {
+                    Status.Queued -> Sub("Waiting")
+                    // The big card above already shows this one's progress; saying it twice just made two bars fight.
+                    is Status.Running -> Sub("Squeezing now")
+                    is Status.Done -> {
+                        Text(
+                            "${formatBytes(job.source.sizeBytes)} → ${formatBytes(s.outputBytes)}  (−${percentSaved(job.source.sizeBytes, s.outputBytes)}%)",
+                            color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold,
+                        )
+                        if (s.libraryId != null) Sub("Tap to compare and see stats")
+                    }
+                    is Status.Skipped -> Sub(s.reason)
+                    is Status.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    Status.Cancelled -> Sub("Cancelled")
                 }
-                is Status.Skipped -> Sub(s.reason)
-                is Status.Failed -> Text(s.message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-                Status.Cancelled -> Sub("Cancelled")
+            }
+            when (job.status) {
+                is Status.Failed -> Icon(Icons.Rounded.Error, null, tint = MaterialTheme.colorScheme.error)
+                is Status.Skipped -> Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.outline)
+                else -> {}
             }
         }
-        when (val s = job.status) {
-            is Status.Done -> {
-                if (entry != null) IconButton({ onRename(entry) }) { Icon(Icons.Rounded.Edit, "Rename ${entry.name}") }
-                IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(s.output, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }) { Icon(Icons.Rounded.PlayArrow, "Play") }
-                sendToComputer(context)?.let { go -> IconButton({ go(s.output) }) { Icon(Icons.Rounded.Computer, "Send to your computer") } }
-                IconButton({
-                    val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, s.output).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    context.startActivity(Intent.createChooser(send, "Share video"))
-                }) { Icon(Icons.Rounded.Share, "Share") }
+        val result = job.status as? Status.Done
+        if (result != null) {
+            Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+                    if (entry != null) IconButton({ onRename(entry) }) { Icon(Icons.Rounded.Edit, "Rename ${entry.name}") }
+                    IconButton({ context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(result.output, "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }) { Icon(Icons.Rounded.PlayArrow, "Play") }
+                    sendToComputer(context)?.let { go -> IconButton({ go(result.output) }) { Icon(Icons.Rounded.Computer, "Send to your computer") } }
+                    IconButton({
+                        val send = Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, result.output).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        context.startActivity(Intent.createChooser(send, "Share video"))
+                    }) { Icon(Icons.Rounded.Share, "Share") }
             }
-            is Status.Failed -> Icon(Icons.Rounded.Error, null, tint = MaterialTheme.colorScheme.error)
-            is Status.Skipped -> Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.outline)
-            else -> {}
+            OriginalActions(job, result)
         }
     }
 }
@@ -626,22 +652,46 @@ private fun Sub(text: String) = Text(text, style = MaterialTheme.typography.body
 
 
 /** After a squeeze: watch the two side by side, then free the space by deleting the original. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 private fun OriginalActions(job: Item, s: Status.Done) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var watching by remember { mutableStateOf(false) }
     OriginalsState.deleted.size                                    // reading this makes the row notice a deletion made from the big card
     val gone = !Originals.exists(context, job.uri, job.source.sizeBytes)
-    val freed = job.source.sizeBytes
     val delete = rememberDeleteOriginal { ok ->
-        android.widget.Toast.makeText(context, if (ok) "Original deleted. ${formatBytes(job.source.sizeBytes)} freed" else "The original was kept", android.widget.Toast.LENGTH_SHORT).show()
+        android.widget.Toast.makeText(context, if (ok) "Original removed. Check Trash for storage use." else "The original was kept", android.widget.Toast.LENGTH_SHORT).show()
     }
-    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.AssistChip({ watching = true }, { Text("Watch both") }, enabled = !gone)
-        if (gone) Sub("Original deleted")
-        else if (Originals.canDelete(context, job.uri, job.source.sizeBytes)) androidx.compose.material3.AssistChip({ delete(job.uri, job.source.sizeBytes) }, { Text("Delete original · frees ${formatBytes(freed)}") })
-        else Sub("This original can't be deleted from here; delete it in Gallery or Files")
-    }
+    ResultActions(
+        gone = gone,
+        canDelete = !gone && Originals.canDelete(context, job.uri, job.source.sizeBytes),
+        compare = { watching = true },
+        remove = { delete(job.uri, job.source.sizeBytes) },
+    )
     if (watching) WatchBoth(job.uri, s.output, "Original · ${formatBytes(job.source.sizeBytes)}", "Squeezed · ${formatBytes(s.outputBytes)}") { watching = false }
+}
+
+@Composable
+internal fun ResultActions(gone: Boolean, canDelete: Boolean, compare: () -> Unit, remove: () -> Unit) {
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth < 340.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
+        val actions: @Composable (Modifier) -> Unit = { button ->
+            androidx.compose.material3.FilledTonalButton(compare, modifier = button, enabled = !gone) {
+                Text("Compare")
+            }
+            when {
+                gone -> Sub("Original unavailable")
+                canDelete -> TextButton(remove, modifier = button) {
+                    Text("Delete original", color = MaterialTheme.colorScheme.error)
+                }
+                else -> Sub("Use Gallery or Files to delete this original.")
+            }
+        }
+        if (stacked || !canDelete) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) { actions(Modifier.fillMaxWidth()) }
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                actions(Modifier.weight(1f))
+            }
+        }
+    }
 }
