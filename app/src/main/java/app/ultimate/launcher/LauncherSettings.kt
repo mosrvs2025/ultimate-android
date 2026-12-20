@@ -120,6 +120,10 @@ data class LauncherSettings(
     val homeStyle: HomeStyle = HomeStyle.Lists,
     /** Which search engine the web search uses. */
     val searchEngine: SearchEngine = SearchEngine.Google,
+    /** A scrollable row along the bottom with the apps you actually open (see [DockRank]). */
+    val smartDock: Boolean = true,
+    /** One line under the date with what's happening now: music, charging, tonight's alarm (see [LiveLine]). */
+    val liveLine: Boolean = true,
 ) {
     fun clamped() = copy(favouritesShown = favouritesShown.coerceIn(MIN_FAVS, MAX_FAVS))
 
@@ -142,7 +146,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -161,6 +165,7 @@ object SettingsCodec {
             slots = get("slots")?.let { LookSlots.decode(it) } ?: base.slots,
             homeStyle = enumOr(get("homeStyle"), base.homeStyle),
             searchEngine = enumOr(get("searchEngine"), base.searchEngine),
+            smartDock = bool("smartDock", base.smartDock), liveLine = bool("liveLine", base.liveLine),
         )
     }
 
@@ -176,6 +181,7 @@ object SettingsCodec {
         "slots" to LookSlots.encode(s.slots),
         "homeStyle" to s.homeStyle.name,
         "searchEngine" to s.searchEngine.name,
+        "smartDock" to s.smartDock.toString(), "liveLine" to s.liveLine.toString(),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 

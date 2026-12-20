@@ -199,6 +199,7 @@ class LauncherRepo(context: Context) {
         val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
         val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
+        if (ok) runCatching { logOpen(pkg) }
         if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }
         return ok
     }
@@ -241,6 +242,63 @@ class LauncherRepo(context: Context) {
         val now = System.currentTimeMillis()
         um.queryAndAggregateUsageStats(now - 14L * 86_400_000, now).map { (k, v) -> k to v.totalTimeInForeground / 60_000 }
     }.getOrDefault(emptyList())
+
+    // ---- the smart dock
+
+    private val _dockHidden = MutableStateFlow(prefs.getString("dockHidden", null).orEmpty().split(',').filter { it.isNotBlank() }.toSet())
+    /** Apps you asked the dock not to offer. */
+    val dockHidden: StateFlow<Set<String>> = _dockHidden
+    fun hideFromDock(pkg: String) { _dockHidden.value = _dockHidden.value + pkg; prefs.edit().putString("dockHidden", _dockHidden.value.joinToString(",")).apply() }
+    fun resetDockHidden() { _dockHidden.value = emptySet(); prefs.edit().remove("dockHidden").apply() }
+
+    @Synchronized private fun logOpen(pkg: String) {
+        val log = DockRank.decodeLog(prefs.getString("dockLog", null)) + (pkg to System.currentTimeMillis())
+        prefs.edit().putString("dockLog", DockRank.encodeLog(log)).apply()
+    }
+
+    /** Whether Usage access is allowed (then the dock also learns from apps opened elsewhere: the side key, notifications, recents). Never asked for here. */
+    fun usageAllowed(): Boolean = usageForTests ?: runCatching {
+        val ops = app.getSystemService(android.app.AppOpsManager::class.java)
+        ops.unsafeCheckOpNoThrow(android.app.AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), app.packageName) == android.app.AppOpsManager.MODE_ALLOWED
+    }.getOrDefault(false)
+
+    /** For previews and tests: pretend Usage access is (or isn't) allowed. */
+    internal var usageForTests: Boolean? = null
+
+    /** Android's page for Usage access, opened only from a tap. */
+    fun openUsageAccess() { start(Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) }
+
+    private var eventsCache: Pair<Long, Map<String, List<Long>>>? = null
+    /** When each app came to the front over the last two weeks, from Usage access; cached for five minutes. */
+    private fun opensElsewhere(now: Long): Map<String, List<Long>>? {
+        if (!usageAllowed()) return null
+        eventsCache?.takeIf { now - it.first < 5 * 60_000L }?.let { return it.second }
+        val um = app.getSystemService(UsageStatsManager::class.java) ?: return null
+        val events = um.queryEvents(now - 14L * 86_400_000L, now)
+        val list = ArrayList<Pair<String, Long>>()
+        val e = android.app.usage.UsageEvents.Event()
+        while (events.hasNextEvent()) {
+            events.getNextEvent(e)
+            if (e.eventType == android.app.usage.UsageEvents.Event.ACTIVITY_RESUMED) list += e.packageName to e.timeStamp
+        }
+        val homes = runCatching { app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0).map { it.activityInfo.packageName } }.getOrDefault(emptyList())
+        val opens = DockRank.opensFromEvents(list, (homes + app.packageName + "com.android.systemui").toSet())
+        eventsCache = now to opens
+        return opens
+    }
+
+    /** The smart dock: apps you open, best first, leaving out [exclude] (the favourites already on screen). Off the main thread. */
+    suspend fun dock(exclude: Set<String>): List<String> = withContext(Dispatchers.IO) {
+        runCatching {
+            val now = System.currentTimeMillis()
+            val own = DockRank.decodeLog(prefs.getString("dockLog", null)).groupBy({ it.first }, { it.second })
+            // Usage history when it has something; our own record of opens otherwise (fresh access, or a quiet phone).
+            val opens = opensElsewhere(now)?.takeIf { it.isNotEmpty() } ?: own
+            val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+            val installed = _apps.value.map { it.pkg }.toSet() - _settings.value.hidden
+            DockRank.rank(opens, installed, exclude + _dockHidden.value + app.packageName, now, hour)
+        }.getOrDefault(emptyList())
+    }
 
     /** The phone's own dialer, messages, camera and browser, whichever apps those are on this phone. */
     private fun phoneDefaults(): List<String> {

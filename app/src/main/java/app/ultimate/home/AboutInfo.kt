@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.6.0", listOf(
+            "Home has a smart dock: a scrollable row of glass app icons at the bottom, picked from the apps you open most, weighted toward this time of day. Favourites aren't repeated there. Long-press an icon to pin it, hide it from the dock or open App info.",
+            "The dock learns from apps you open from Home. Give it Usage access in Home settings and it also counts apps you open from elsewhere. Nothing leaves the phone.",
+            "A live line under the clock shows what's playing (tap to pause or play), charging with a full-by time, or tonight's alarm. It only updates while Home is on screen, so it doesn't drain the battery.",
+            "Turn either off under Home settings \u2192 Home. \"Bring back hidden\" returns apps you removed from the dock.",
+        ), tries = listOf("launcher")),
         Entry("3.5.0", listOf(
             "Dash cam: each clip now hands over to the next more carefully. The finished clip is closed before the next one opens. A problem while saving a kept clip to the gallery can no longer stop recording. The live picture isn't made while nothing on screen shows it.",
             "When the phone gets very hot, road watch rests and recording carries on. When moderately warm, the live view and road watch slow down to ease the load.",
