@@ -125,7 +125,7 @@ object DriveSignal {
         val p = prefs(context)
         val sampleAt = p.getLong("dashSampleAt", 0L)
         val sample = p.getString("dashSample", null)?.takeIf {
-            sampleAt >= p.getLong("dashSince", 0L) && exit.timestamp - sampleAt in 0L..15_000L
+            DriveCheckpoint.matches(p.getLong("dashSince", 0L), sampleAt, exit.timestamp)
         }
         val details = if (sample == null) "" else " · Last sample: $sample"
         p.edit().putString("dashIssue","Android reported $reason$details").putLong("dashIssueAt",exit.timestamp).apply()
@@ -170,3 +170,9 @@ object NavText {
     }
 }
 
+
+/** A prior session's temperature must never appear on the next interruption. */
+internal object DriveCheckpoint {
+    fun matches(start: Long, sample: Long, exit: Long): Boolean =
+        start > 0L && sample >= start && exit - sample in 0L..15_000L
+}
