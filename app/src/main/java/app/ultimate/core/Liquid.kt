@@ -1,5 +1,6 @@
 package app.ultimate.core
 
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -140,6 +141,7 @@ fun GlassCard(modifier: Modifier = Modifier, title: String? = null, live: Boolea
 fun LiquidInput(
     value: String, onValueChange: (String) -> Unit, placeholder: String, onSend: () -> Unit,
     modifier: Modifier = Modifier, numeric: Boolean = false, sendLabel: String = "Send", sendEnabled: Boolean = value.isNotBlank(),
+    focusRequester: androidx.compose.ui.focus.FocusRequester? = null,
 ) {
     val focus = LocalFocusManager.current
     val source = remember { MutableInteractionSource() }
@@ -162,7 +164,7 @@ fun LiquidInput(
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (value.isEmpty()) Text(placeholder, color = Liquid.dim, fontSize = 16.sp, maxLines = 2)
             BasicTextField(
-                value, onValueChange, Modifier.fillMaxWidth(), singleLine = true, interactionSource = source,
+                value, onValueChange, Modifier.fillMaxWidth().then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier), singleLine = true, interactionSource = source,
                 textStyle = TextStyle(color = Color.White, fontSize = 16.sp), cursorBrush = SolidColor(Liquid.teal),
                 keyboardOptions = KeyboardOptions(keyboardType = if (numeric) KeyboardType.Decimal else KeyboardType.Text, imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send() }),

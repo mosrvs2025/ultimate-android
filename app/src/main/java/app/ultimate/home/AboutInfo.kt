@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.7.0", listOf(
+            "The dock is yours now. Hold an icon and drag it to rearrange. Drop a suggested app among yours to keep it, or drag an icon up off the dock to remove it. Tap + to add any app. Hold an app in your favourites and pick Move to dock.",
+            "Search is always at the bottom: a search bar in the dock, with the Ultimate button at its start. Search opens with the keyboard ready.",
+            "Swipe the dock down to shrink it to a slim row, and up to grow it back. It follows your finger.",
+            "What's playing is now a card: the cover, song and artist, a progress bar, and previous, play/pause and next. Swipe it sideways to skip, or tap it to open the player.",
+            "The clock and the playing card use the full width, and the letter rail sits between them and the dock, so nothing overlaps.",
+        ), tries = listOf("launcher")),
         Entry("3.6.0", listOf(
             "Home has a smart dock: a scrollable row of glass app icons at the bottom, picked from the apps you open most, weighted toward this time of day. Favourites aren't repeated there. Long-press an icon to pin it, hide it from the dock or open App info.",
             "The dock learns from apps you open from Home. Give it Usage access in Home settings and it also counts apps you open from elsewhere. Nothing leaves the phone.",

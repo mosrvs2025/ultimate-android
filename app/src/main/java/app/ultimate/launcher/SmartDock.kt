@@ -86,3 +86,45 @@ object LiveLine {
         return null
     }
 }
+
+/**
+ * Your own part of the dock: the apps you put there, in the order you dragged them, ahead of the learned ones. Pure, so the rules
+ * for a drop are tested.
+ */
+object DockOrder {
+    const val MAX_PINNED = 12
+
+    /**
+     * The dock shows [pinned] then [smart]. An icon was dragged from [from] to [to] (indices in that combined row). Returns the new
+     * pinned list: a pinned app moved within the pinned part is reordered; dragged past it, it's unpinned (and goes back to being
+     * learned). A learned app dropped among the pinned ones, or right after them, is pinned there. Anything else changes nothing.
+     */
+    fun drop(pinned: List<String>, smart: List<String>, from: Int, to: Int): List<String> {
+        val all = pinned + smart
+        if (from !in all.indices || to !in all.indices || from == to) return pinned
+        val moved = all.toMutableList().apply { add(to, removeAt(from)) }
+        val x = all[from]
+        return if (from < pinned.size) {
+            if (to < pinned.size) moved.take(pinned.size) else pinned - x
+        } else {
+            if (to <= pinned.size) moved.take(pinned.size + 1).take(MAX_PINNED) else pinned
+        }
+    }
+
+    /** Which slot a dragged icon is over: [dx] pixels from where it started, slots [slot] pixels apart, [size] icons in the row. */
+    fun target(from: Int, dx: Float, slot: Float, size: Int): Int =
+        if (size <= 0 || slot <= 0f) from else (from + kotlin.math.round(dx / slot).toInt()).coerceIn(0, size - 1)
+
+    fun encode(pinned: List<String>): String = pinned.distinct().take(MAX_PINNED).joinToString(",")
+    fun decode(s: String?): List<String> = s.orEmpty().split(',').map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(MAX_PINNED)
+}
+
+/** Where the song is: Android reports a position and when it was taken; while playing it has moved on since. Pure. */
+object TrackTime {
+    fun position(reported: Long, reportedAt: Long, speed: Float, playing: Boolean, now: Long, duration: Long): Long {
+        val p = if (playing && reportedAt > 0) reported + ((now - reportedAt) * speed.coerceAtLeast(0f)).toLong() else reported
+        return if (duration > 0) p.coerceIn(0L, duration) else p.coerceAtLeast(0L)
+    }
+    fun fraction(position: Long, duration: Long): Float = if (duration <= 0) 0f else (position.toFloat() / duration).coerceIn(0f, 1f)
+    fun label(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return "%d:%02d".format(s / 60, s % 60) }
+}

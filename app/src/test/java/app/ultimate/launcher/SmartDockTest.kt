@@ -67,4 +67,42 @@ class SmartDockTest {
         assertNull(LiveLine.pick(null, null, now + 3_600_000L, now, 9, t))
         assertEquals("Charging · 40%", LiveLine.pick(null, LiveLine.Charging(40, null), null, now, 9, t)?.text)
     }
+
+    @Test fun draggingWithinThePinnedPartReordersIt() {
+        val p = listOf("grok", "claude", "chatgpt"); val smart = listOf("maps", "yt")
+        assertEquals(listOf("claude", "chatgpt", "grok"), DockOrder.drop(p, smart, from = 0, to = 2))
+        assertEquals(listOf("chatgpt", "grok", "claude"), DockOrder.drop(p, smart, from = 2, to = 0))
+    }
+
+    @Test fun draggingAPinnedAppPastThePinnedPartUnpinsIt() {
+        assertEquals(listOf("claude"), DockOrder.drop(listOf("grok", "claude"), listOf("maps", "yt"), from = 0, to = 3))
+    }
+
+    @Test fun droppingALearnedAppAmongThePinnedOnesPinsIt() {
+        val p = listOf("grok", "claude"); val smart = listOf("gemini", "maps")
+        assertEquals(listOf("gemini", "grok", "claude"), DockOrder.drop(p, smart, from = 2, to = 0))
+        assertEquals(listOf("grok", "claude", "maps"), DockOrder.drop(p, smart, from = 3, to = 2)) // right after the pinned ones
+        assertEquals(p, DockOrder.drop(p, smart, from = 2, to = 3)) // moved within the learned part: nothing to keep
+        assertEquals(listOf("gemini"), DockOrder.drop(emptyList(), listOf("maps", "gemini"), from = 1, to = 0))
+    }
+
+    @Test fun theSlotUnderADragFollowsTheFingerAndStaysInTheRow() {
+        assertEquals(2, DockOrder.target(0, 150f, 70f, 5))
+        assertEquals(0, DockOrder.target(1, -400f, 70f, 5))
+        assertEquals(4, DockOrder.target(3, 999f, 70f, 5))
+        assertEquals(1, DockOrder.target(1, 30f, 70f, 5))
+    }
+
+    @Test fun pinnedAppsSurviveASaveAndLoad() {
+        assertEquals(listOf("a", "b"), DockOrder.decode(DockOrder.encode(listOf("a", "b", "a"))))
+        assertTrue(DockOrder.decode(null).isEmpty())
+    }
+
+    @Test fun aPlayingSongMovesOnFromItsLastReportAndAPausedOneDoesnt() {
+        assertEquals(15_000L, TrackTime.position(10_000, 1_000, 1f, playing = true, now = 6_000, duration = 200_000))
+        assertEquals(10_000L, TrackTime.position(10_000, 1_000, 1f, playing = false, now = 6_000, duration = 200_000))
+        assertEquals(200_000L, TrackTime.position(199_000, 0 + 1, 1f, true, 50_000, 200_000))
+        assertEquals(0.5f, TrackTime.fraction(100, 200))
+        assertEquals("3:07", TrackTime.label(187_400))
+    }
 }
