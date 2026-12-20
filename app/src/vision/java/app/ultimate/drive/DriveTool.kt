@@ -570,6 +570,7 @@ private fun DrivePage(
     var flex by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     val street = nearbyStreet(placeFix)
     val status = when {
+        checkLights && street != null -> "Low light · Near " + street.take(24)
         checkLights -> "Low light · check headlights"
         parking -> "Possibly parked"
         !located -> "Location off"
@@ -581,6 +582,7 @@ private fun DrivePage(
     }
     val gauge: @Composable () -> Unit = {
         DriveGauge(mps, s.mph, bearing, now, status)
+        if (checkLights && street != null) Note("Check headlights")
         if (!located) Pill("Allow location", onAllowGps)
         if ((dash.startedMs == 0L && (mps == null || mps < 1.8f)) || parking || (mps != null && mps < 0.65f && !driving)) {
             ParkingCard(placeFix, mps != null && mps < 0.65f)
@@ -637,7 +639,17 @@ private fun DrivePage(
         // Calls and chats: Phone, Messages, Discord, WhatsApp… whichever you have.
         TalkRow()
         // Music: your music app (the one you actually use, learned), and whatever is playing, like the buttons on headphones.
-        MusicAppTile()
+        val suno = remember(context) {
+            if (placePrefs(context).getBoolean("preferSuno", true))
+                context.packageManager.getLaunchIntentForPackage("com.suno.android") else null
+        }
+        if (suno == null) MusicAppTile() else {
+            Tile(Icons.Rounded.PlayArrow, "Open Suno", Modifier.fillMaxWidth()) {
+                runCatching { context.startActivity(suno) }.onFailure {
+                    android.widget.Toast.makeText(context, "Could not open Suno", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
         Row(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(24.dp)).background(Card), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
             BigIcon(Icons.Rounded.SkipPrevious, "Previous track") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
             BigIcon(Icons.Rounded.PlayArrow, "Play or pause music") { mediaKey(context, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
@@ -721,8 +733,10 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
             !live -> Text("Road Watch estimates the gap to the car ahead and looks for people and bikes while recording. Aim the camera forward with the road centered.", color = Color.White, fontSize = 16.sp)
             road.available == false -> Text(road.why ?: "Road watch isn't available on this phone.", color = Color.White, fontSize = 16.sp)
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
-            v?.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            else -> Text(DashHealth.summary(road.available,road.frames,v != null,v?.vehicles ?: 0), color = Color.White, fontSize = 22.sp)
+            v == null -> Text("Analysis delayed · detections hidden", color = Dim, fontSize = 18.sp)
+            v.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+            road.dark && v.vehicles == 0 -> Text("Low light · no vehicle confirmed", color = Dim, fontSize = 18.sp)
+            else -> Text(DashHealth.summary(road.available,road.frames,true,v.vehicles), color = Color.White, fontSize = 22.sp)
         }
         if (live && v != null) TracePanel(now)
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
@@ -791,6 +805,12 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Pill("Allow opening by itself") { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
 
+        Section("Music")
+        var preferSuno by remember { mutableStateOf(placePrefs(context).getBoolean("preferSuno", true)) }
+        Toggle("Prefer Suno", "Show Open Suno when installed. Playback buttons control Android’s active player.", preferSuno) { enabled ->
+            placePrefs(context).edit().putBoolean("preferSuno", enabled).apply()
+            preferSuno = enabled
+        }
         Section("Location")
         var streets by remember { mutableStateOf(placePrefs(context).getBoolean("streets", false)) }
         Toggle("Nearby street", "Uses Android’s geocoder. Your location may be sent to its provider. Availability varies.", streets) { value ->
