@@ -145,6 +145,7 @@ private fun statusLine(p: Float) = when {
 @Composable
 fun DoneHero(queue: QueueState) {
     val done = queue.jobs.filter { it.status is Status.Done }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420
     val saved = queue.savedBytes
     val view = LocalView.current
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -158,7 +159,7 @@ fun DoneHero(queue: QueueState) {
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
-        Column(Modifier.fillMaxWidth().padding(24.dp)) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 14.dp else 24.dp)) {
             if (done.isEmpty() && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) {
                 Text("No videos saved", style = MaterialTheme.typography.headlineSmall, color = onContainer)
                 Text("Check each result below. You can retry failed or cancelled videos.", color = onContainer)
@@ -178,16 +179,18 @@ fun DoneHero(queue: QueueState) {
                 val deleteAll = rememberDeleteOriginals { ok ->
                     android.widget.Toast.makeText(context, if (ok) "Originals removed. Check Trash for storage use." else "The originals were kept", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                Text("Size reduction", style = MaterialTheme.typography.labelLarge, color = onContainer)
-                Text(formatBytes(count.value.toLong()), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
+                if (!compact) Text("Size reduction", style = MaterialTheme.typography.labelLarge, color = onContainer)
+                Text(formatBytes(count.value.toLong()) + if (compact) " smaller" else "", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
                 Text(
-                    if (done.size == 1) "${done.first().name} is now ${String.format(Locale.US, "%.1f", before.toDouble() / max(after, 1))}× smaller"
+                    if (compact) "${formatBytes(before)} → ${formatBytes(after)} · ${percentSaved(before, after)}% smaller"
+                    else if (done.size == 1) "${done.first().name} is now ${String.format(Locale.US, "%.1f", before.toDouble() / max(after, 1))}× smaller"
                     else "${done.size} videos, ${percentSaved(before, after)}% smaller on average",
                     style = MaterialTheme.typography.titleMedium, color = onContainer,
                 )
                 Spacer(Modifier.height(6.dp))
                 val plural = if (left.size == 1) "original" else "originals"
                 Text(when {
+                    compact && left.isNotEmpty() -> "Saved to Movies/Squeeze. Originals still use storage."
                     left.isEmpty() -> "Saved to Movies/Squeeze. Storage may remain in use until Trash is emptied."
                     else -> "Saved to Movies/Squeeze. Your $plural still ${if (left.size == 1) "takes" else "take"} up ${formatBytes(left.sumOf { it.source.sizeBytes })}: delete ${if (left.size == 1) "it" else "them"} and empty Trash to reclaim storage."
                 }, style = MaterialTheme.typography.bodySmall, color = onContainer.copy(alpha = 0.85f))
@@ -196,7 +199,7 @@ fun DoneHero(queue: QueueState) {
                     androidx.compose.material3.Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
                         Text("Delete ${if (deletable.size == 1) "the original" else "${deletable.size} originals"}")
                     }
-                    Text(if (Build.VERSION.SDK_INT >= 30) "It goes to Android's trash for 30 days, after Android asks you to confirm." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))
+                    Text(if (Build.VERSION.SDK_INT >= 30) "Android asks first. Trash may hold files for 30 days." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))
                 }
                 if (stuck > 0) {
                     Spacer(Modifier.height(6.dp))

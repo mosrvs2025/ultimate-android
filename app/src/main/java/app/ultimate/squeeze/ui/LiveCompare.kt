@@ -202,8 +202,8 @@ fun LiveCompare(
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.SwapHoriz, null, tint = Color.Black) }
             // Along the bottom: the top of a screen recording carries its own status bar, and the labels used to sit right on it.
-            if (fraction > 0f) Label("Original", Modifier.align(Alignment.BottomStart))
-            if (fraction < 1f) Label("Squeezed", Modifier.align(Alignment.BottomEnd))
+            if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale && fraction > 0f) Label("Original", Modifier.align(Alignment.BottomStart))
+            if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale && fraction < 1f) Label("Squeezed", Modifier.align(Alignment.BottomEnd))
         }
 
     }
@@ -238,12 +238,12 @@ fun LiveCompare(
         }
         Text(
             java.lang.String.format(java.util.Locale.US, "%.1fs / %.1fs · ", positionMs / 1000f, clipMs / 1000f) +
-                if (expanded) "Pinch to zoom. Pan with two fingers." else "Drag to compare. Tap to play or pause.",
+                if (expanded) "Pinch to zoom. Pan with two fingers." else "Original left · Squeezed right",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
     if (expanded) {
-        Box(modifier.aspectRatio(aspect).background(Color.Black))
+        InlinePreview(modifier) { Box(Modifier.aspectRatio(aspect).background(Color.Black)) }
         androidx.compose.ui.window.Dialog(
             onDismissRequest = { expanded = false; zoom = 1f; pan = androidx.compose.ui.geometry.Offset.Zero },
             properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
@@ -259,7 +259,7 @@ fun LiveCompare(
         }
     } else {
         Column(modifier) {
-            viewer(Modifier.fillMaxWidth())
+            InlinePreview { viewer(Modifier) }
             controls()
         }
     }

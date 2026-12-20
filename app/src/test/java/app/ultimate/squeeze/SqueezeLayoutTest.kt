@@ -60,6 +60,29 @@ class SqueezeLayoutTest {
         ui.runOnIdle { assertEquals(1, deletes) }
     }
 
+    @Test fun coverScreenFitsTallRecordingAndKeepsControlsInView() {
+        val tall = mutableStateOf(true)
+        ui.setContent {
+            Column(Modifier.width(320.dp)) {
+                InlinePreview(screenHeightDp = 800) {
+                    Box(Modifier.testTag("frame").aspectRatio(if (tall.value) 1080f / 2652f else 16f / 9f))
+                }
+                Box(Modifier.testTag("controls").fillMaxWidth().height(112.dp))
+            }
+        }
+        val frame = ui.onNodeWithTag("frame")
+        val bounds = frame.getUnclippedBoundsInRoot()
+        val height = bounds.bottom - bounds.top
+        assertTrue(height >= 334.dp && height <= 337.dp)
+        assertEquals(1080f / 2652f, (bounds.right - bounds.left).value / height.value, 0.01f)
+        assertTrue(ui.onNodeWithTag("controls").getUnclippedBoundsInRoot().bottom <= 450.dp)
+        ui.runOnIdle { tall.value = false }
+        ui.waitForIdle()
+        val landscape = frame.getUnclippedBoundsInRoot()
+        assertEquals(320f, (landscape.right - landscape.left).value, 1f)
+        assertEquals(180f, (landscape.bottom - landscape.top).value, 1f)
+    }
+
     @Test fun verticalDragScrollsAndHorizontalDragMovesOnlyDivider() {
         lateinit var scroll: ScrollState
         val fraction = mutableStateOf(0.5f)

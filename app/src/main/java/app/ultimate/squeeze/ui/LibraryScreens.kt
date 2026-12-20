@@ -302,8 +302,10 @@ private fun CompareSlider(before: Bitmap, after: Bitmap, modifier: Modifier = Mo
                 .size(36.dp).clip(CircleShape).background(Color.White),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.SwapHoriz, null, tint = Color.Black) }
-        Tag("Original", Modifier.align(Alignment.BottomStart))
-        Tag("Squeezed", Modifier.align(Alignment.BottomEnd))
+        if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) {
+            Tag("Original", Modifier.align(Alignment.BottomStart))
+            Tag("Squeezed", Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 
@@ -350,9 +352,9 @@ fun CompareBlock(entry: LibraryEntry, beforeFile: File, afterFile: File, clipFil
     when {
         entry.hasClip && clipFile.exists() -> LiveCompare(clipFile, Uri.parse(entry.outputUri), entry.clipStartMs, aspect, before, after, modifier)
         before != null && after != null -> Column(modifier) {
-            CompareSlider(before, after, Modifier.fillMaxWidth())
+            InlinePreview { CompareSlider(before, after) }
             Text(
-                "Drag to compare the same moment, before and after.",
+                "Drag to compare · Original left · Squeezed right",
                 Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
