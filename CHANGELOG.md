@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.8.0
+- Drive has music controls pinned below the dashboard, Flex included: open the player, previous, play/pause and next, as big 56 dp buttons. They show the song, cover and progress when notification access is on. Without it they still send media keys to your music app.
+- Squeeze can queue more batches while one is compressing, each with its own settings. Duplicates are skipped and interrupted jobs can be retried.
+- Squeeze's compare view can go fullscreen side by side, with shared zoom and pan, quick views and clip time. The results screen is roomier, and labels say which sizes are estimates.
+
 ## 3.7.0
 - The dock is yours now. Hold an icon and drag it to rearrange. Drop a suggested app among yours to keep it, or drag an icon up off the dock to remove it. Tap + to add any app. Hold an app in your favourites and pick Move to dock.
 - Search is always at the bottom: a search bar in the dock, with the Ultimate button at its start. Search opens with the keyboard ready.
