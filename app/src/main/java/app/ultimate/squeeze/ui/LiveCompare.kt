@@ -6,7 +6,13 @@ import android.net.Uri
 import android.view.TextureView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -141,32 +147,51 @@ fun LiveCompare(
         }
     }
 
-    Column(modifier) {
+    var expanded by remember { mutableStateOf(false) }
+    var zoom by remember { mutableFloatStateOf(1f) }
+    var pan by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    val viewer: @Composable (Modifier) -> Unit = { frame ->
         BoxWithConstraints(
-            Modifier
-                .fillMaxWidth()
+            frame
                 .aspectRatio(aspect)
+                .pointerInput(expanded) {
+                    if (expanded) awaitEachGesture {
+                        awaitFirstDown(requireUnconsumed = false)
+                        do {
+                            val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                            if (event.changes.count { it.pressed } >= 2) {
+                                zoom = (zoom * event.calculateZoom()).coerceIn(1f, 5f)
+                                val delta = pan + event.calculatePan()
+                                val x = size.width * (zoom - 1f) / 2f
+                                val y = size.height * (zoom - 1f) / 2f
+                                pan = androidx.compose.ui.geometry.Offset(delta.x.coerceIn(-x, x), delta.y.coerceIn(-y, y))
+                                event.changes.forEach { it.consume() }
+                            }
+                        } while (event.changes.any { it.pressed })
+                    }
+                }
                 .clip(RoundedCornerShape(20.dp))
                 .background(Color.Black)
                 .pointerInput(Unit) { detectTapGestures { playing = !playing } }
-                .pointerInput(Unit) {
-                    detectDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
-                        change.consume()
-                        fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                    }
-                },
+                .comparisonDivider(fraction) { fraction = it },
         ) {
             val w = maxWidth
             val h = maxHeight
             val widthPx = constraints.maxWidth.toFloat()
-            afterStill?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            AndroidView({ ctx -> TextureView(ctx).also { b.setVideoTextureView(it) } }, Modifier.fillMaxSize())
+            val video = Modifier.fillMaxSize().graphicsLayer {
+                scaleX = zoom
+                scaleY = zoom
+                translationX = pan.x
+                translationY = pan.y
+            }
+            afterStill?.let { Image(it.asImageBitmap(), null, video, contentScale = ContentScale.Crop) }
+            AndroidView({ ctx -> TextureView(ctx).also { b.setVideoTextureView(it) } }, video)
 
             // The original sits on top, clipped to the left of the handle by layout so it works with any video surface.
             Box(Modifier.width((w * fraction).coerceIn(0.dp, 4000.dp)).fillMaxHeight().clipToBounds()) {
                 Box(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).requiredSize(w.coerceIn(0.dp, 4000.dp), h.coerceIn(0.dp, 4000.dp))) {
-                    beforeStill?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                    AndroidView({ ctx -> TextureView(ctx).also { a.setVideoTextureView(it) } }, Modifier.fillMaxSize())
+                    beforeStill?.let { Image(it.asImageBitmap(), null, video, contentScale = ContentScale.Crop) }
+                    AndroidView({ ctx -> TextureView(ctx).also { a.setVideoTextureView(it) } }, video)
                 }
             }
 
@@ -177,10 +202,12 @@ fun LiveCompare(
                 contentAlignment = Alignment.Center,
             ) { Icon(Icons.Rounded.SwapHoriz, null, tint = Color.Black) }
             // Along the bottom: the top of a screen recording carries its own status bar, and the labels used to sit right on it.
-            Label("Original", Modifier.align(Alignment.BottomStart))
-            Label("Squeezed", Modifier.align(Alignment.BottomEnd))
+            if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale && fraction > 0f) Label("Original", Modifier.align(Alignment.BottomStart))
+            if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale && fraction < 1f) Label("Squeezed", Modifier.align(Alignment.BottomEnd))
         }
 
+    }
+    val controls: @Composable () -> Unit = {
         Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ playing = !playing }) { Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, if (playing) "Pause" else "Play") }
             Slider(
@@ -195,10 +222,46 @@ fun LiveCompare(
             )
             IconButton({ muted = !muted }) { Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, if (muted) "Unmute" else "Mute") }
         }
+        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.TextButton({
+                expanded = !expanded
+                zoom = 1f
+                pan = androidx.compose.ui.geometry.Offset.Zero
+            }) { Text(if (expanded) "Close" else "Fullscreen") }
+            androidx.compose.material3.TextButton({ fraction = 1f }) { Text("Original") }
+            androidx.compose.material3.TextButton({ fraction = 0.5f }) { Text("Split") }
+            androidx.compose.material3.TextButton({ fraction = 0f }) { Text("Squeezed") }
+            if (expanded) androidx.compose.material3.TextButton({
+                zoom = 1f
+                pan = androidx.compose.ui.geometry.Offset.Zero
+            }) { Text("Reset zoom") }
+        }
         Text(
-            "Drag across the video to reveal the original. Tap to pause.",
-            Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            java.lang.String.format(java.util.Locale.US, "%.1fs / %.1fs · ", positionMs / 1000f, clipMs / 1000f) +
+                if (expanded) "Pinch to zoom. Pan with two fingers." else "Original left · Squeezed right",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+    if (expanded) {
+        InlinePreview(modifier) { Box(Modifier.aspectRatio(aspect).background(Color.Black)) }
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { expanded = false; zoom = 1f; pan = androidx.compose.ui.geometry.Offset.Zero },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        viewer(Modifier)
+                    }
+                    controls()
+                }
+            }
+        }
+    } else {
+        Column(modifier) {
+            InlinePreview { viewer(Modifier) }
+            controls()
+        }
     }
 }
 

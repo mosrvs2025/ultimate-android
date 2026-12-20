@@ -83,20 +83,14 @@ fun ProgressHero(queue: QueueState) {
 
     val before = encoded.sumOf { it.source.sizeBytes }
     val target = encoded.sumOf { it.plan.estimatedBytes }
-    val ratio = if (before > 0) (target.toFloat() / before).coerceIn(0.02f, 1f) else 1f
-    // Ease so the bar visibly bites early, then settles toward the target.
-    val width = 1f - (1f - ratio) * FastOutSlowInEasing.transform(shown)
 
     val shimmer = rememberInfiniteTransition(label = "shimmer").animateFloat(
         0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing), RepeatMode.Restart), label = "shimmerX",
     )
     val primary = MaterialTheme.colorScheme.primary
     val tertiary = MaterialTheme.colorScheme.tertiary
-    val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
 
     val eased = FastOutSlowInEasing.transform(shown)
-    val sizeNow = (before - (before - target) * eased).toLong()
-    val saved = percentSaved(before, sizeNow)
     val dark = Color.Black.copy(alpha = 0.62f)
 
     val flipbook = rememberFlipbook(running?.uri, running?.source?.durationMs ?: 0)
@@ -122,14 +116,8 @@ fun ProgressHero(queue: QueueState) {
                 ) { Text(it, Modifier.clip(RoundedCornerShape(50)).background(dark).padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelMedium) }
             }
             if (flipbook != null && flipbook.size > 1) FilmStrip(flipbook, flipPosition, videoShown, primary, Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)))
-            // The number that matters, falling as it goes.
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(formatBytes(before), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough)
-                Text("  ➔  ", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(formatBytes(sizeNow), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.weight(1f))
-                Text("−$saved%", Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.primaryContainer).padding(horizontal = 12.dp, vertical = 5.dp), color = onContainer, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-            }
+            Text("Original · ${formatBytes(before)}", style = MaterialTheme.typography.bodyMedium)
+            Text("Estimated output ≈ ${formatBytes(target)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             // One thin bar, the only progress on the screen.
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(shown.coerceAtLeast(0.01f)).fillMaxHeight().clip(CircleShape).background(Brush.linearGradient(listOf(primary, tertiary, primary), start = Offset(-600f + 1800f * shimmer.value, 0f), end = Offset(600f + 1800f * shimmer.value, 200f))))
@@ -139,7 +127,7 @@ fun ProgressHero(queue: QueueState) {
                 live?.etaMs?.let { add(formatEta(it) + " left") }
             }.joinToString(" · ")
             Text("Video ${minOf(finished + 1, total)} of $total" + if (detail.isNotEmpty()) " · $detail" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text("Aiming for ≈ ${formatBytes(target)}. You can leave the app; it keeps working.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
+            Text("You can leave the app; it keeps working.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f))
         }
     }
 }
@@ -157,6 +145,7 @@ private fun statusLine(p: Float) = when {
 @Composable
 fun DoneHero(queue: QueueState) {
     val done = queue.jobs.filter { it.status is Status.Done }
+    val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420
     val saved = queue.savedBytes
     val view = LocalView.current
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
@@ -170,8 +159,11 @@ fun DoneHero(queue: QueueState) {
     }
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
-        Column(Modifier.fillMaxWidth().padding(24.dp)) {
-            if (done.isEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(if (compact) 14.dp else 24.dp)) {
+            if (done.isEmpty() && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) {
+                Text("No videos saved", style = MaterialTheme.typography.headlineSmall, color = onContainer)
+                Text("Check each result below. You can retry failed or cancelled videos.", color = onContainer)
+            } else if (done.isEmpty()) {
                 Text("Already lean", style = MaterialTheme.typography.labelLarge, color = onContainer)
                 Text("Nothing to squeeze", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
                 Text("These videos were already efficient, so they were left alone.", style = MaterialTheme.typography.bodyMedium, color = onContainer)
@@ -185,27 +177,29 @@ fun DoneHero(queue: QueueState) {
                 val deletable = left.filter { Originals.canDelete(context, it.uri, it.source.sizeBytes) }
                 val stuck = left.size - deletable.size
                 val deleteAll = rememberDeleteOriginals { ok ->
-                    android.widget.Toast.makeText(context, if (ok) "Done. The space is back" else "The originals were kept", android.widget.Toast.LENGTH_SHORT).show()
+                    android.widget.Toast.makeText(context, if (ok) "Originals removed. Check Trash for storage use." else "The originals were kept", android.widget.Toast.LENGTH_SHORT).show()
                 }
-                Text(if (left.isEmpty()) "Space, reclaimed" else "Space you can reclaim", style = MaterialTheme.typography.labelLarge, color = onContainer)
-                Text(formatBytes(count.value.toLong()), style = MaterialTheme.typography.displayLarge, fontWeight = FontWeight.Bold, color = onContainer)
+                if (!compact) Text("Size reduction", style = MaterialTheme.typography.labelLarge, color = onContainer)
+                Text(formatBytes(count.value.toLong()) + if (compact) " smaller" else "", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = onContainer)
                 Text(
-                    if (done.size == 1) "${done.first().name} is now ${String.format(Locale.US, "%.1f", before.toDouble() / max(after, 1))}× smaller"
+                    if (compact) "${formatBytes(before)} → ${formatBytes(after)} · ${percentSaved(before, after)}% smaller"
+                    else if (done.size == 1) "${done.first().name} is now ${String.format(Locale.US, "%.1f", before.toDouble() / max(after, 1))}× smaller"
                     else "${done.size} videos, ${percentSaved(before, after)}% smaller on average",
                     style = MaterialTheme.typography.titleMedium, color = onContainer,
                 )
                 Spacer(Modifier.height(6.dp))
                 val plural = if (left.size == 1) "original" else "originals"
                 Text(when {
-                    left.isEmpty() -> "Saved to Movies/Squeeze. The ${if (done.size == 1) "original is" else "originals are"} deleted, so the space is back."
-                    else -> "Saved to Movies/Squeeze. Your $plural still ${if (left.size == 1) "takes" else "take"} up ${formatBytes(left.sumOf { it.source.sizeBytes })}: delete ${if (left.size == 1) "it" else "them"} to get the space back."
+                    compact && left.isNotEmpty() -> "Saved to Movies/Squeeze. Originals still use storage."
+                    left.isEmpty() -> "Saved to Movies/Squeeze. Storage may remain in use until Trash is emptied."
+                    else -> "Saved to Movies/Squeeze. Your $plural still ${if (left.size == 1) "takes" else "take"} up ${formatBytes(left.sumOf { it.source.sizeBytes })}: delete ${if (left.size == 1) "it" else "them"} and empty Trash to reclaim storage."
                 }, style = MaterialTheme.typography.bodySmall, color = onContainer.copy(alpha = 0.85f))
                 if (deletable.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
                     androidx.compose.material3.Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
-                        Text("Delete ${if (deletable.size == 1) "the original" else "${deletable.size} originals"} · frees ${formatBytes(deletable.sumOf { it.source.sizeBytes })}")
+                        Text("Delete ${if (deletable.size == 1) "the original" else "${deletable.size} originals"}")
                     }
-                    Text(if (Build.VERSION.SDK_INT >= 30) "It goes to Android's trash for 30 days, after Android asks you to confirm." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))
+                    Text(if (Build.VERSION.SDK_INT >= 30) "Android asks first. Trash may hold files for 30 days." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))
                 }
                 if (stuck > 0) {
                     Spacer(Modifier.height(6.dp))

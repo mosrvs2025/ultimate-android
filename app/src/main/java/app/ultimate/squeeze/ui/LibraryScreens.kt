@@ -10,7 +10,6 @@ import app.ultimate.core.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -264,7 +263,7 @@ private fun EncodeStats(e: LibraryEntry) {
             EncodeLine("Settings", e.label)
             EncodeLine("Time taken", formatDuration(e.encodeMs))
             EncodeLine("Speed", String.format(Locale.US, "%.1f× real time", speed))
-            EncodeLine("Space freed", formatBytes(e.savedBytes))
+            EncodeLine("Size reduction", formatBytes(e.savedBytes))
             EncodeLine("Estimate", "${formatBytes(e.plannedBytes)} planned · $accuracy")
             EncodeLine("Average data rate", "${formatBytes(e.after.sizeBytes * 1000 / max(e.after.durationMs, 1))}/s")
         }
@@ -288,12 +287,7 @@ private fun CompareSlider(before: Bitmap, after: Bitmap, modifier: Modifier = Mo
             .aspectRatio(before.width.toFloat() / before.height)
             .clip(shape)
             .pointerInput(Unit) { detectTapGestures { fraction = (it.x / size.width).coerceIn(0f, 1f) } }
-            .pointerInput(Unit) {
-                detectDragGestures(onDragStart = { fraction = (it.x / size.width).coerceIn(0f, 1f) }) { change, _ ->
-                    change.consume()
-                    fraction = (change.position.x / size.width).coerceIn(0f, 1f)
-                }
-            },
+            .comparisonDivider(fraction) { fraction = it },
     ) {
         val widthPx = constraints.maxWidth.toFloat()
         Image(after.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -308,8 +302,10 @@ private fun CompareSlider(before: Bitmap, after: Bitmap, modifier: Modifier = Mo
                 .size(36.dp).clip(CircleShape).background(Color.White),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.SwapHoriz, null, tint = Color.Black) }
-        Tag("Original", Modifier.align(Alignment.BottomStart))
-        Tag("Squeezed", Modifier.align(Alignment.BottomEnd))
+        if (maxWidth >= 216.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale) {
+            Tag("Original", Modifier.align(Alignment.BottomStart))
+            Tag("Squeezed", Modifier.align(Alignment.BottomEnd))
+        }
     }
 }
 
@@ -356,9 +352,9 @@ fun CompareBlock(entry: LibraryEntry, beforeFile: File, afterFile: File, clipFil
     when {
         entry.hasClip && clipFile.exists() -> LiveCompare(clipFile, Uri.parse(entry.outputUri), entry.clipStartMs, aspect, before, after, modifier)
         before != null && after != null -> Column(modifier) {
-            CompareSlider(before, after, Modifier.fillMaxWidth())
+            InlinePreview { CompareSlider(before, after) }
             Text(
-                "Drag to compare the same moment, before and after.",
+                "Drag to compare · Original left · Squeezed right",
                 Modifier.fillMaxWidth().padding(top = 8.dp), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
