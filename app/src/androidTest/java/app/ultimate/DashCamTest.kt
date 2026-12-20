@@ -16,6 +16,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
+import kotlinx.coroutines.launch
 
 /**
  * The dash cam on a real (emulated) camera: it records a clip with the stamp drawn on, Keep copies it to the gallery, and Stop ends
@@ -41,6 +42,8 @@ class DashCamTest {
         val keptBefore = DriveStore.get(ctx).kept.value.size
 
         // Started from the app on screen, as a tap on Record would.
+        // Watch the live view the way Drive mode's screen does: frames are only made while something collects them.
+        val watcher = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Default).launch { DashCam.frame.collect { } }
         ActivityScenario.launch(MainActivity::class.java).use {
             DashCamService.start(ctx, byDrive = false)
             assertTrue("dash cam should start recording: ${DashCam.state.value.error}", waitFor(30_000) { DashCam.state.value.recording })
@@ -58,6 +61,7 @@ class DashCamTest {
             DashCamService.stop(ctx)
             assertTrue("dash cam should stop", waitFor(20_000) { DashCam.state.value.startedMs == 0L })
         }
+        watcher.cancel()
 
         // The clip that was recording when Keep was tapped went to the gallery; the loop folder holds whatever was not kept.
         assertTrue("a kept clip should be listed", waitFor(15_000) { DriveStore.get(ctx).kept.value.size > keptBefore })
