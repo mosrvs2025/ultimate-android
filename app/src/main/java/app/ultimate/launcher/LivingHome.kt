@@ -1,13 +1,9 @@
 package app.ultimate.launcher
 
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.media.session.MediaController
-import android.media.session.MediaSessionManager
-import android.media.session.PlaybackState
 import android.os.BatteryManager
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -59,7 +55,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.ultimate.core.motionOn
-import app.ultimate.inbox.NotificationCatcher
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -142,9 +137,7 @@ private fun DockIcon(repo: LauncherRepo, pkg: String, label: String, glowing: Bo
 internal val DOCK_HEIGHT = 84.dp
 
 /**
- * The live line under the date (see [LiveLine]): what's playing, with a tap to pause or play and a hold to open the player; else
- * charging and when it'll be full; else tonight's alarm. It listens only while the home screen is on screen, and only to events
- * Android sends anyway (music changes, battery changes), so it never polls.
+ * A music strip when a session is present, otherwise charging or the next alarm.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -153,8 +146,7 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val th = LocalLauncherTheme.current
     val owner = LocalLifecycleOwner.current
-    var playing by remember { mutableStateOf<LiveLine.Playing?>(null) }
-    var controller by remember { mutableStateOf<MediaController?>(null) }
+    val track = rememberTrack()
     var charging by remember { mutableStateOf<LiveLine.Charging?>(null) }
     var alarm by remember { mutableStateOf<Long?>(null) }
     var now by remember { mutableStateOf(System.currentTimeMillis()) }
@@ -162,24 +154,6 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             val app = context.applicationContext
-            // Music: only with notification access (already given for Inbox); never asked for here.
-            val msm = app.getSystemService(MediaSessionManager::class.java)
-            val component = ComponentName(app, NotificationCatcher::class.java)
-            var watched: MediaController? = null
-            val callback = object : MediaController.Callback() {
-                override fun onPlaybackStateChanged(state: PlaybackState?) { playing = watched?.let { read(it) } }
-                override fun onMetadataChanged(metadata: android.media.MediaMetadata?) { playing = watched?.let { read(it) } }
-                override fun onSessionDestroyed() { playing = null; controller = null }
-            }
-            fun pick(list: List<MediaController>?) {
-                watched?.unregisterCallback(callback)
-                val c = list.orEmpty().firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.orEmpty().firstOrNull { it.metadata != null }
-                watched = c; controller = c
-                c?.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-                playing = c?.let { read(it) }
-            }
-            val sessions = MediaSessionManager.OnActiveSessionsChangedListener { pick(it) }
-            val music = runCatching { msm.addOnActiveSessionsChangedListener(sessions, component); pick(msm.getActiveSessions(component)); true }.getOrDefault(false)
             // Battery: the sticky broadcast Android sends on every change; read right away and then on each one.
             val bm = app.getSystemService(BatteryManager::class.java)
             val receiver = object : BroadcastReceiver() {
@@ -204,16 +178,19 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
                 }
             } finally {
                 runCatching { app.unregisterReceiver(receiver) }
-                if (music) runCatching { msm.removeOnActiveSessionsChangedListener(sessions) }
-                watched?.unregisterCallback(callback)
             }
         }
     }
 
     val fmt = remember { android.text.format.DateFormat.getTimeFormat(context) }
     val hour = java.util.Calendar.getInstance().apply { timeInMillis = now }.get(java.util.Calendar.HOUR_OF_DAY)
-    val line = LiveLine.pick(playing, charging, alarm, now, hour) { fmt.format(java.util.Date(it)) } ?: return
-    val haptic = LocalHapticFeedback.current
+    if (track != null) {
+        PlayerStrip(track, "Music", look.fg, th.a, th.a.copy(alpha = 0.13f), modifier,
+            onOpen = { openPlayer(context, track, null, repo::launch) },
+            onAction = { sendTransport(context, track, it) })
+        return
+    }
+    val line = LiveLine.pick(null, charging, alarm, now, hour) { fmt.format(java.util.Date(it)) } ?: return
     val enter = remember(line::class) { Animatable(0f) }
     LaunchedEffect(line::class) { enter.animateTo(1f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessLow)) }
     val tint = when (line) { is LiveLine.Music -> th.a; is LiveLine.Power -> look.ok; is LiveLine.Alarm -> th.b }
@@ -221,21 +198,5 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
         modifier = modifier.alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 12f }
             .clip(RoundedCornerShape(50))
             .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.16f), tint.copy(alpha = 0.04f))))
-            .combinedClickable(
-                onClick = {
-                    val c = controller
-                    if (line is LiveLine.Music && c != null) {
-                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                        if (line.playing) c.transportControls.pause() else c.transportControls.play()
-                    }
-                },
-                onLongClick = { if (line is LiveLine.Music) repo.launch(line.pkg) })
             .padding(horizontal = 12.dp, vertical = 6.dp))
-}
-
-private fun read(c: MediaController): LiveLine.Playing? {
-    val m = c.metadata ?: return null
-    val title = m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() } ?: return null
-    val artist = m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST) ?: m.getString(android.media.MediaMetadata.METADATA_KEY_ALBUM_ARTIST)
-    return LiveLine.Playing(title, artist, c.playbackState?.state == PlaybackState.STATE_PLAYING, c.packageName)
 }
