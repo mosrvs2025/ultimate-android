@@ -35,16 +35,14 @@ class SqueezeLayoutTest {
         repeat(8) { ui.mainClock.advanceTimeByFrame() }
     }
 
-    @Test fun narrowLargeTextThenUnfoldedKeepsActionsSeparate() {
-        val compact = mutableStateOf(true)
+    @Test fun narrowLargeTextKeepsActionsSeparate() {
         var compares = 0
         var deletes = 0
         ui.setContent {
-            val narrow = compact.value
-            val density = Density(LocalDensity.current.density, if (narrow) 1.5f else 1f)
+            val density = Density(LocalDensity.current.density, 1.5f)
             CompositionLocalProvider(LocalDensity provides density) {
                 MaterialTheme {
-                    Box(Modifier.width(if (narrow) 288.dp else 540.dp)) {
+                    Box(Modifier.width(288.dp)) {
                         ResultActions(false, true, { compares++ }, { deletes++ })
                     }
                 }
@@ -61,20 +59,30 @@ class SqueezeLayoutTest {
         ui.runOnIdle {
             assertEquals(1, compares)
             assertEquals(0, deletes)
-            compact.value = false
         }
-        frames()
-        assertTrue(compare.getUnclippedBoundsInRoot().right <= delete.getUnclippedBoundsInRoot().left)
         delete.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         ui.runOnIdle { assertEquals(1, deletes) }
     }
 
+    @Test fun wideWindowPlacesActionsSideBySide() {
+        ui.setContent {
+            MaterialTheme {
+                Box(Modifier.requiredWidth(540.dp)) {
+                    ResultActions(false, true, {}, {})
+                }
+            }
+        }
+        frames()
+        val compare = ui.onNodeWithText("Compare").getUnclippedBoundsInRoot()
+        val delete = ui.onNodeWithText("Delete original").getUnclippedBoundsInRoot()
+        assertTrue("Buttons overlap: $compare and $delete", compare.right <= delete.left)
+    }
+
     @Test fun coverScreenFitsTallRecordingAndKeepsControlsInView() {
-        val tall = mutableStateOf(true)
         ui.setContent {
             Column(Modifier.width(320.dp)) {
                 InlinePreview(screenHeightDp = 800) {
-                    Box(Modifier.testTag("frame").aspectRatio(if (tall.value) 1080f / 2652f else 16f / 9f))
+                    Box(Modifier.testTag("frame").aspectRatio(1080f / 2652f))
                 }
                 Box(Modifier.testTag("controls").fillMaxWidth().height(112.dp))
             }
@@ -86,9 +94,18 @@ class SqueezeLayoutTest {
         assertTrue(height >= 334.dp && height <= 337.dp)
         assertEquals(1080f / 2652f, (bounds.right - bounds.left).value / height.value, 0.01f)
         assertTrue(ui.onNodeWithTag("controls").getUnclippedBoundsInRoot().bottom <= 450.dp)
-        ui.runOnIdle { tall.value = false }
+    }
+
+    @Test fun landscapeUsesAvailableWidth() {
+        ui.setContent {
+            Box(Modifier.requiredWidth(320.dp)) {
+                InlinePreview(screenHeightDp = 800) {
+                    Box(Modifier.testTag("landscape").aspectRatio(16f / 9f))
+                }
+            }
+        }
         frames()
-        val landscape = frame.getUnclippedBoundsInRoot()
+        val landscape = ui.onNodeWithTag("landscape").getUnclippedBoundsInRoot()
         assertEquals(320f, (landscape.right - landscape.left).value, 1f)
         assertEquals(180f, (landscape.bottom - landscape.top).value, 1f)
     }
