@@ -1,6 +1,6 @@
 package app.ultimate.squeeze.ui
 
-import android.app.Application
+import app.ultimate.UltimateApp
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -23,9 +23,17 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = Application::class, qualifiers = "w720dp-h900dp")
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w720dp-h900dp-xhdpi")
 class SqueezeLayoutTest {
     @get:Rule val ui = createComposeRule()
+
+    @org.junit.Before fun controlFrames() {
+        ui.mainClock.autoAdvance = false
+    }
+
+    private fun frames() {
+        repeat(8) { ui.mainClock.advanceTimeByFrame() }
+    }
 
     @Test fun narrowLargeTextThenUnfoldedKeepsActionsSeparate() {
         val compact = mutableStateOf(true)
@@ -42,21 +50,22 @@ class SqueezeLayoutTest {
                 }
             }
         }
+        frames()
         val compare = ui.onNodeWithText("Compare")
         val delete = ui.onNodeWithText("Delete original")
         val first = compare.assertIsDisplayed().getUnclippedBoundsInRoot()
         val second = delete.assertIsDisplayed().getUnclippedBoundsInRoot()
         assertTrue(first.bottom <= second.top)
         assertTrue(second.right - second.left >= 260.dp)
-        compare.performClick()
+        compare.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         ui.runOnIdle {
             assertEquals(1, compares)
             assertEquals(0, deletes)
             compact.value = false
         }
-        ui.waitForIdle()
+        frames()
         assertTrue(compare.getUnclippedBoundsInRoot().right <= delete.getUnclippedBoundsInRoot().left)
-        delete.performClick()
+        delete.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         ui.runOnIdle { assertEquals(1, deletes) }
     }
 
@@ -70,6 +79,7 @@ class SqueezeLayoutTest {
                 Box(Modifier.testTag("controls").fillMaxWidth().height(112.dp))
             }
         }
+        frames()
         val frame = ui.onNodeWithTag("frame")
         val bounds = frame.getUnclippedBoundsInRoot()
         val height = bounds.bottom - bounds.top
@@ -77,7 +87,7 @@ class SqueezeLayoutTest {
         assertEquals(1080f / 2652f, (bounds.right - bounds.left).value / height.value, 0.01f)
         assertTrue(ui.onNodeWithTag("controls").getUnclippedBoundsInRoot().bottom <= 450.dp)
         ui.runOnIdle { tall.value = false }
-        ui.waitForIdle()
+        frames()
         val landscape = frame.getUnclippedBoundsInRoot()
         assertEquals(320f, (landscape.right - landscape.left).value, 1f)
         assertEquals(180f, (landscape.bottom - landscape.top).value, 1f)
@@ -93,14 +103,17 @@ class SqueezeLayoutTest {
                 Spacer(Modifier.height(600.dp))
             }
         }
+        frames()
         val preview = ui.onNodeWithTag("preview")
         preview.performTouchInput { swipeRight() }
+        frames()
         ui.runOnIdle {
             assertTrue(fraction.value > 0.7f)
             assertEquals(0, scroll.value)
         }
         val previous = ui.runOnIdle { fraction.value }
         preview.performTouchInput { swipeUp() }
+        frames()
         ui.runOnIdle {
             assertTrue(scroll.value > 0)
             assertEquals(previous, fraction.value, 0.001f)
