@@ -80,6 +80,8 @@
         <package android:name="com.tailscale.ipn" /><package android:name="com.google.android.apps.healthdata" /></queries>
     <!-- The terminal's vibrate command. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- "timer 10 min" and "alarm 7 am" typed in search are handed to the clock app. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
     <!-- The floating orb draws over other apps once the user allows it. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 

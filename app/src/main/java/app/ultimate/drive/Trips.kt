@@ -158,7 +158,7 @@ data class Trip(
  * GPS speed changes over two seconds, which smooths out single noisy fixes; fixes that are vague (over 30 m) are not used for
  * distance.
  */
-class TripLog(private val startMs: Long) {
+class TripLog(val startMs: Long, private val onEvent: (RoadEvent) -> Unit = {}) {
     private val points = ArrayList<TripPoint>()
     private var distance = 0.0
     private var last: TripPoint? = null
@@ -193,8 +193,8 @@ class TripLog(private val startMs: Long) {
             val span = (p.atMs - t0) / 1000f
             if (span >= 1.5f) {
                 val a = (v - v0) / span
-                if (a <= -HARD_BRAKE && v0 >= 4f && p.atMs - lastBrakeMs > 8_000) { hardBrakes++; lastBrakeMs = p.atMs }
-                if (a >= HARD_START && p.atMs - lastStartMs > 8_000) { hardStarts++; lastStartMs = p.atMs }
+                if (a <= -HARD_BRAKE && v0 >= 4f && p.atMs - lastBrakeMs > 8_000) { hardBrakes++; lastBrakeMs = p.atMs; onEvent(RoadEvent(RoadEventKind.HardBrake, p.atMs, p.lat, p.lon, 0f, v0)) }
+                if (a >= HARD_START && p.atMs - lastStartMs > 8_000) { hardStarts++; lastStartMs = p.atMs; onEvent(RoadEvent(RoadEventKind.HardStart, p.atMs, p.lat, p.lon, 0f, v)) }
             }
             // A stop: standing still for 3 s after moving.
             if (v < RoadWatch.STOPPED_MPS) {

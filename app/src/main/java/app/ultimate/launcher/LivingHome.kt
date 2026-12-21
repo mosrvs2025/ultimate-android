@@ -132,8 +132,7 @@ internal fun HomeDock(
     val rangePx = with(density) { 90.dp.toPx() }
     var lastDy by remember { mutableFloatStateOf(0f) }
     fun settle() {
-        // Already grown and pulled further up: that's the swipe up for search.
-        if (grow.value > 1.07f && lastDy <= 0f) { repo.setDockOpen(true); onSearch(); scope.launch { grow.snapTo(1f) }; return }
+        // Pulling up only ever makes the dock bigger. Search opens from its bar, or a swipe up above the dock.
         val open = when { lastDy < -1.5f -> true; lastDy > 1.5f -> false; else -> grow.value > 0.5f }
         repo.setDockOpen(open)
         scope.launch { grow.animateTo(if (open) 1f else 0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)) }
@@ -188,7 +187,7 @@ internal fun HomeDock(
             if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) { UltimateOrb(onOpenUltimate, 30.dp) }
             Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { viewport = it.width }.fadeEdges(dragging == null), contentAlignment = Alignment.CenterStart) {
                 if (row.isEmpty()) Text("Tap + to add apps, or hold one anywhere and pick Move to dock", color = look.dim, fontSize = 12.sp, maxLines = 2,
-                    fontFamily = look.face, modifier = Modifier.padding(start = 16.dp, end = 64.dp))
+                    fontFamily = look.face, modifier = Modifier.padding(start = 76.dp, end = 16.dp))
                 Row(Modifier.horizontalScroll(scroll, enabled = dragging == null)
                     .drawBehind {
                         // A hairline between your apps and the learned ones.
@@ -281,12 +280,12 @@ internal fun HomeDock(
         // Grown: the search bar, with the way into Ultimate at its start.
         if (g > 0.01f) Row(Modifier.padding(horizontal = 10.dp).padding(top = (2f * g).dp).fillMaxWidth().height((46f * g).dp).alpha(g)
             .clip(RoundedCornerShape(23.dp)).background(look.fg.copy(alpha = 0.07f)).clickable(onClick = onSearch)
-            .semantics { contentDescription = "Search apps" }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
+            .semantics { contentDescription = "Search or ask" }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
             UltimateOrb(onOpenUltimate, 32.dp)
             Spacer(Modifier.width(12.dp))
             androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Search apps", color = look.fg.copy(alpha = 0.55f), fontSize = 15.sp, fontFamily = look.face, maxLines = 1, modifier = Modifier.weight(1f))
+            Text("Search or ask", color = look.fg.copy(alpha = 0.55f), fontSize = 15.sp, fontFamily = look.face, maxLines = 1, modifier = Modifier.weight(1f))
         }
     }
 }

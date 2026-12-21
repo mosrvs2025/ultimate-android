@@ -70,7 +70,7 @@ enum class AppSort(val label: String) { AZ("A to Z"), ZA("Z to A"), Newest("Newe
 
 /** What a gesture on an empty part of the home screen can do. */
 enum class GestureAction(val label: String) {
-    None("Nothing"), Search("Search apps"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
+    None("Nothing"), Search("Search or ask"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
     Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"), Styles("Change home style"),
 }
 

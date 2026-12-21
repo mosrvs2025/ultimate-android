@@ -117,6 +117,8 @@ class FlavorIsolationTest {
             "REQUEST_INSTALL_PACKAGES",
             "SYSTEM_ALERT_WINDOW",
             "VIBRATE",
+            // 3.13.0: "timer 10 min" in search is handed to the clock app (a normal permission).
+            "SET_ALARM",
             "WAKE_LOCK",
             "WRITE_EXTERNAL_STORAGE",
             "WRITE_SETTINGS",

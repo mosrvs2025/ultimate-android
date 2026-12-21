@@ -204,10 +204,10 @@ internal fun SearchBarItem(enabled: Boolean) {
         if (r.resultCode == android.app.Activity.RESULT_OK && !said.isNullOrBlank()) drawer.search(said, keyboard = false)
     }
     Row(Modifier.fillMaxWidth().height(52.dp).clip(RoundedCornerShape(26.dp)).background(look.fg.copy(alpha = 0.12f))
-        .clickable(enabled = enabled && !preview, onClickLabel = "Search apps") { drawer.search("", keyboard = true) }.padding(start = 16.dp, end = 4.dp),
+        .clickable(enabled = enabled && !preview, onClickLabel = "Search or ask") { drawer.search("", keyboard = true) }.padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Search, null, tint = look.dim)
-        Text("Search apps", color = look.dim, fontSize = 16.sp, fontFamily = look.face, modifier = Modifier.weight(1f).padding(start = 12.dp))
+        Text("Search or ask", color = look.dim, fontSize = 16.sp, fontFamily = look.face, modifier = Modifier.weight(1f).padding(start = 12.dp))
         if (canSpeak) Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = "Say an app") { runCatching { listen.launch(speech) } }
             .semantics { contentDescription = "Search by voice" }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Mic, null, tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))

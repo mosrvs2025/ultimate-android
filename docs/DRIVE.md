@@ -199,3 +199,17 @@ While the dash cam records, leaving Ultimate (Home, or switching to maps) turns 
 ## Keep this moment
 
 The dash cam records one-minute clips into a loop that keeps only the newest few GB (Settings), recording over the oldest. **Keep this moment** (formerly "Save last 60 s") copies the clip you are in to your gallery when it ends, plus the one before it if you tap in its first 30 s, so you always have at least 30 s before the tap. Bumps and sudden stops do the same by themselves.
+
+## Where the road was bad (3.13.0)
+
+While the dash cam records with "Keep trip reports" on and location allowed, `drive/RoadLog.kt` also notes what was felt and where:
+bumps, hard braking and starts, sudden stops and warnings. Ask for it from the home screen, or see Trips. The file is the private `files/road.txt`.
+
+- **Bumps** (`RoadBump`): only the push along gravity counts, so turning and braking don't. It must reach 0.45 g and stand 3.2 times above the
+  usual shaking of the holder, at 4 m/s or faster. "Big" is 1 g. These numbers were chosen by reasoning and tested with synthetic motion; they
+  have not been tuned on real roads yet.
+- **Bad spots**: bumps within 30 m of each other are the same one, over every drive kept. GPS is good to about 20 m at speed.
+- **A report** shares only the spots, as text with map links. It never says where a drive began or ended.
+- **Wi-Fi**: every 20 s it reads the names the phone already hears. Only the number of networks, and the names of any that came along for
+  1.5 km or more, are saved. Those are in your car, or in one going your way.
+- **Deleting a trip** deletes what was felt on it. Drives from before 3.13.0 have no bumps.

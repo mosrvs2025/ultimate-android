@@ -3,7 +3,9 @@ package app.ultimate.shots
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -88,18 +90,18 @@ class LauncherFixesShotsTest {
         drag(row, from, Offset(from.x, from.y - 900f), steps = 10)
         frames(30)
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
-        compose.onAllNodesWithText("Search apps").assertCountEquals(0)
+        compose.onAllNodesWithText("Search or ask").assertCountEquals(0)
         save("launcher-long-letter-scrolled")
     }
 
     @Test fun searchListsEveryApp() {
         assumeTrue(dir != null)
         show((1..120).map { "App %03d".format(it) })
-        drag(compose.onRoot(), Offset(300f, 1_900f), Offset(300f, 800f), steps = 10)
+        drag(compose.onRoot(), Offset(300f, 1_600f), Offset(300f, 500f), steps = 10)   // from above the dock: a swipe on it only grows the dock
         frames(40)
         save("launcher-search-all")
         compose.mainClock.autoAdvance = true            // scrolling to a node waits for the screen to settle, which a manual clock never lets it do
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("App 120"))   // well past the old limit of 60
+        compose.onAllNodes(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("App 120"))   // well past the old limit of 60
         frames(10)
         compose.onNodeWithText("App 120").assertIsDisplayed()
         save("launcher-search-all")

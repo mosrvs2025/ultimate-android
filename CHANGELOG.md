@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.13.0
+- Ask your phone. Search on your home screen now answers questions: "how long was I on YouTube yesterday", "what did Sam text me", "photos from last weekend", "where is my resume". It all happens on the phone, with no AI service.
+- If it takes a question the wrong way, tap Not what you meant? and pick the right one. It remembers how you put it, never the names in it.
+- Controls in search: type brightness or volume for a slider, flashlight for a switch, wifi for Android's panel. Sums, timers and alarms work too.
+- Search looks around when it opens. In the dark it offers the flashlight, in bright sun brightness, with headphones on volume, and on a low battery the battery saver.
+- Drives remember the road. With the dash cam on, your phone notes bumps, hard stops and where they were. Ask "where were the bumps on my last drive" or "anything curious on my last drive", open a spot on the map, or share a report to get it fixed. Trips lists the worst spots too. It starts with your next drive.
+- Pulling up on the bottom row only makes it bigger. It no longer jumps into search. Swipe up above it, or tap its search bar, for that.
+
 ## 3.12.0
 - Moments: one card on your home screen for what you're in the middle of. It says why it's there, has the buttons you need next, and goes away when the moment is over. Put the same kind away three times in a row and it rests for two weeks. Turn it off in Home settings.
 - Driving: Drive mode, dash cam, your maps, your music, and the camera of another of your phones if it's on Mesh. It replaces the old driving card.

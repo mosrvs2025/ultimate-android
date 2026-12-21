@@ -108,7 +108,7 @@ class LauncherSettingsBehaviourTest {
         drag(row, from, Offset(from.x, from.y - 1_200f), steps = 10)
         waitUntilDisplayed("Mapper 24")
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
-        compose.onAllNodesWithText("Search apps").assertCountEquals(0)
+        compose.onAllNodesWithText("Search or ask").assertCountEquals(0)
     }
 
     @Test fun searchListsEveryApp() {

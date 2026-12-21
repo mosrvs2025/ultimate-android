@@ -91,16 +91,19 @@ class HomeDockTest {
         assertTrue(repo.dockOpen())
     }
 
-    @Test fun swipingUpOnTheGrownDockOpensSearch() {
-        dock()
-        compose.onNodeWithContentDescription("Dock.", substring = true).performTouchInput { swipeUp() }
-        compose.mainClock.advanceTimeBy(1_000)
-        assertEquals(1, searched)
+    @Test fun swipingUpOnTheDockNeverJumpsIntoSearch() {
+        val repo = dock()
+        repeat(3) {
+            compose.onNodeWithContentDescription("Dock.", substring = true).performTouchInput { swipeUp() }
+            compose.mainClock.advanceTimeBy(1_000)
+        }
+        assertEquals(0, searched)
+        assertTrue(repo.dockOpen())
     }
 
     @Test fun theSearchBarOpensSearch() {
         dock()
-        compose.onNodeWithContentDescription("Search apps").performClick()
+        compose.onNodeWithContentDescription("Search or ask").performClick()
         assertEquals(1, searched)
     }
 }

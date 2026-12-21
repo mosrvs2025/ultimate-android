@@ -73,12 +73,14 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -239,6 +241,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     var rootH by remember { mutableFloatStateOf(0f) }
     var headerBottom by remember { mutableFloatStateOf(0f) }
     var dockTop by remember { mutableFloatStateOf(0f) }
+    val fingerDownY = remember { FloatArray(1) }
     var dockH by remember { mutableStateOf(DOCK_HEIGHT) }
 
     val pulseBackdrop = settings.backdrop == Backdrop.Pulse
@@ -269,7 +272,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // Two fingers pinched together anywhere on home show every style (watched before the styles' own drags, which still get one finger).
         .pointerInput(Unit) {
             awaitEachGesture {
-                awaitFirstDown(requireUnconsumed = false)
+                // Where the finger really came down: a drag only reports itself after it has moved, a long way on a quick flick.
+                fingerDownY[0] = awaitFirstDown(requireUnconsumed = false).position.y
                 var zoom = 1f
                 do {
                     val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
@@ -288,11 +292,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             var total = 0f
             // On Desktop a swipe up pulls the A–Z drawer, following the finger, instead of the swipe-up gesture.
             var pulling = false
+            // A swipe that starts on or just above the dock was meant for the dock, so it never opens search.
+            var forDock = false
             fun end() { if (pulling) drawer.release(); total = 0f; pulling = false }
-            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
+            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
                 if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && !deskOverview.open && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
                 if (pulling) drawer.dragBy(dy)
-                else if (!dragging && stickyNow == null) {
+                else if (!dragging && stickyNow == null && !forDock) {
                     total += dy
                     if (total < -72.dp.toPx()) { performNow(settingsNow.swipeUp); total = 0f }
                     else if (total > 72.dp.toPx()) { performNow(settingsNow.swipeDown); total = 0f }
@@ -457,7 +463,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
 
         // ---- search
-        if (searching) SearchSheet(repo, apps, settings, onClose = { searching = false })
+        if (searching) SearchSheet(repo, apps, settings, onClose = { searching = false }, hidden = settings.hidden.toSet())
         if (picking) DockPicker(repo, apps, pickFor, onClose = { picking = false; pickFor = null })
         if (editing && !settingsOpen) EditHomePanel(settings.accent, onWallpaper = { editing = false; repo.changeWallpaper() }, onColours = { openSettings(SettingsPage.Colours) },
             onSettings = { openSettings() }, onClose = { editing = false })
@@ -824,7 +830,7 @@ internal fun AppRow(
 }
 
 @Composable
-private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: LauncherSettings, onClose: () -> Unit) {
+private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: LauncherSettings, onClose: () -> Unit, hidden: Set<String> = emptySet()) {
     var q by remember { mutableStateOf("") }
     val results = remember(q, apps, settings.drawerSort, settings.searchShowsAll) {
         if (q.isBlank()) (if (settings.searchShowsAll) LauncherMath.sorted(apps, settings.drawerSort) else emptyList()) else LauncherMath.search(apps, q)
@@ -838,23 +844,54 @@ private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: Launc
     Column(Modifier.fillMaxSize().background(look.sheet).statusBarsPadding().navigationBarsPadding().imePadding()
         .offset { IntOffset(0, ((1f - enter.value) * 400).roundToInt()) }.padding(horizontal = 20.dp)) {
         // Results above, the box at the bottom where the thumb already is; the closest match sits right above the box.
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), reverseLayout = true) {
-            // With reverseLayout the first item sits at the bottom, nearest the box: a web search for what is typed goes there when asked for.
-            if (settings.searchWeb && q.isNotBlank()) item(key = "web") {
-                Text("Search ${settings.searchEngine.label} for \"${q.trim()}\"", color = LocalLauncherTheme.current.a, fontSize = 16.sp, maxLines = 1,
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { if (repo.webSearch(q, settings.searchEngine)) onClose() }.padding(horizontal = 6.dp, vertical = 14.dp))
-            }
+        val ask = rememberAsk(q, apps, hidden)
+        val context = LocalContext.current
+        val quick = ask?.quick.takeIf { q.isNotBlank() }; val answer = ask?.answer.takeIf { q.isNotBlank() }; val asked = ask?.query.takeIf { q.isNotBlank() }
+        // A control typed in full comes before apps; only the start of its name ("sou") comes after them.
+        val quickFirst = quick != null && (quick !is app.ultimate.ask.Quick.Controls || quick.exact || quick.value != null || results.isEmpty())
+        val list = androidx.compose.foundation.lazy.rememberLazyListState()
+        // An answer that arrives after the apps goes in nearest the box, so stay there to show it.
+        LaunchedEffect(answer, quick != null, q) { list.scrollToItem(0) }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true) {
+            @Composable fun Web() = Text("Search ${settings.searchEngine.label} for \"${q.trim()}\"", color = LocalLauncherTheme.current.a, fontSize = 16.sp, maxLines = 1,
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { if (repo.webSearch(q, settings.searchEngine)) onClose() }.padding(horizontal = 6.dp, vertical = 14.dp))
+            val web = settings.searchWeb && q.isNotBlank()
+            if (ask != null && q.isBlank()) item(key = "before") { BeforeYouType(ask) { q = it } }
+            if (quick != null && quickFirst) item(key = "quick") { QuickPanel(quick) }
+            if (answer != null && asked != null) item(key = "answer") { AnswerPanel(ask!!, asked, answer) }
+            // With reverseLayout the first item sits at the bottom, nearest the box: a web search for what is typed goes there when asked for, unless the phone has the answer.
+            if (web && answer == null && !quickFirst) item(key = "web") { Web() }
             items(results, key = { it.pkg }) { a -> AppRow(repo, a, highlighted = a == results.firstOrNull() && q.isNotBlank(), delayIndex = 0, onOpen = { repo.launch(a.pkg); onClose() }, big = false, iconScale = settings.drawerIcons.scale, showIcon = settings.drawerShowIcons) }
+            if (quick != null && !quickFirst) item(key = "quick") { QuickPanel(quick) }
+            if (ask != null && answer == null && quick == null && asked != null && asked.text == q.trim() && results.isEmpty() && asked.text.contains(' ')) {
+                // Half sure: offer the likely kinds instead of guessing. Not about the phone: an AI app you already have.
+                if (asked.maybe.isNotEmpty()) item(key = "meant") { MeantChips(ask, asked.copy(next = asked.maybe), "Is this about") }
+                if (asked.kind == app.ultimate.ask.AskKind.Other && asked.text.count { it == ' ' } >= 2) item(key = "elsewhere") { AskElsewhere(asked.text) }
+            }
+            if (ask != null && q.isNotBlank()) phoneHits(ask, onClose)
+            if (web && (answer != null || quickFirst)) item(key = "web") { Web() }
         }
         // Enter opens the best match; with nothing to open it searches the web, if that is switched on, so a miss isn't a dead end.
         // The keyboard comes up straight away: opening search means you're about to type.
         val focus = remember { androidx.compose.ui.focus.FocusRequester() }
         LaunchedEffect(Unit) { delay(120); runCatching { focus.requestFocus() } }
-        LiquidInput(q, { q = it }, "Search apps", {
-            val first = results.firstOrNull()
-            if (first != null) { repo.launch(first.pkg); onClose() }
-            else if (settings.searchWeb && q.isNotBlank() && repo.webSearch(q, settings.searchEngine)) onClose()
-        }, Modifier.padding(vertical = 12.dp), sendLabel = if (results.isEmpty() && settings.searchWeb && q.isNotBlank()) "Search" else "Open", focusRequester = focus)
+        val keys = androidx.compose.ui.platform.LocalFocusManager.current
+        val listen = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
+            r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { q = it }
+        }
+        Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            LiquidInput(q, { q = it }, "Search or ask", {
+                val first = results.firstOrNull()
+                if (quick != null && quickFirst && runQuick(context, quick)) keys.clearFocus()
+                else if (answer != null) keys.clearFocus()
+                else if (first != null) { repo.launch(first.pkg); onClose() }
+                else if (settings.searchWeb && q.isNotBlank() && repo.webSearch(q, settings.searchEngine)) onClose()
+            }, Modifier.weight(1f), sendLabel = if (quickFirst || answer != null) "Done" else if (results.isEmpty() && settings.searchWeb && q.isNotBlank()) "Search" else "Open", focusRequester = focus)
+            if (q.isBlank()) Box(Modifier.padding(start = 8.dp).size(52.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.10f)).clickable(onClickLabel = "Speak", role = androidx.compose.ui.semantics.Role.Button) {
+                runCatching { listen.launch(android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
+                    .onFailure { android.widget.Toast.makeText(context, "No voice typing on this phone", android.widget.Toast.LENGTH_SHORT).show() }
+            }, contentAlignment = Alignment.Center) { androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Rounded.Mic, "Speak", tint = look.fg) }
+        }
     }
     }
 }

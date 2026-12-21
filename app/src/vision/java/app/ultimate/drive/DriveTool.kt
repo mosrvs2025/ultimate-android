@@ -883,7 +883,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             blueprint = v
         }
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
-        Toggle("Keep trip reports", "Distance, time, hard brakes and the route of each drive, kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
+        Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -975,6 +975,10 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
     val trips by store.trips.collectAsState()
     var open by remember { mutableStateOf<Long?>(null) }
     var clearing by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    var felt by remember { mutableStateOf<List<RoadEvent>>(emptyList()) }
+    LaunchedEffect(trips) { felt = withContext(Dispatchers.IO) { RoadStore.events(context) } }
+    val spots = remember(felt, trips) { RoadMath.spots(felt, trips) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
@@ -1002,7 +1006,9 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
             val week = trips.filter { System.currentTimeMillis() - it.startMs < 7 * 86_400_000L }
             if (week.isNotEmpty()) Note("Last 7 days: ${week.size} drive${if (week.size == 1) "" else "s"} · ${TripText.distance(week.sumOf { it.distanceM }, s.mph)} · ${TripText.duration(week.sumOf { it.durationMs })} · average smoothness ${week.map { it.smoothness }.average().toInt()}")
         }
+        if (spots.isNotEmpty()) BadSpots(spots)
         trips.forEach { t ->
+            val bumps = remember(felt, t) { RoadMath.during(felt, t).filter { it.kind == RoadEventKind.Bump } }
             val expanded = open == t.startMs
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).clickable { open = if (expanded) null else t.startMs }.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1018,10 +1024,11 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
                 }
                 if (expanded) {
                     Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
-                    RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp))
+                    RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp), bumps.map { it.lat to it.lon })
                     Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
+                    if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
                     Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.removeTrip(t.startMs) }.padding(vertical = 8.dp))
                 }
             }
@@ -1029,9 +1036,38 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
     }
 }
 
+/** Where the road is bad: each spot opens in your maps app, and all of them can be shared as text for a repair form. */
+@Composable
+private fun BadSpots(spots: List<BadSpot>) {
+    val context = LocalContext.current
+    var all by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Bumps in the road", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text("Share a report", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, RoadMath.report(spots.take(10))), null)) }
+            }.padding(10.dp))
+        }
+        spots.take(if (all) 30 else 3).forEach { p ->
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
+                val at = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(RoadMath.size(p.strongest))})"))) }
+            }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(12.dp).clip(CircleShape).background(if (p.strongest >= RoadMath.BIG_G) Rec else Color(0xFFFFB300)))
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Text(RoadMath.size(p.strongest) + if (p.drives > 1) " on ${p.drives} drives" else "", color = Color.White, fontSize = 15.sp)
+                    Text("Last felt ${when0(p.lastAt)}", color = Dim, fontSize = 13.sp)
+                }
+                Text("Map", color = Accent, fontSize = 15.sp)
+            }
+        }
+        if (spots.size > 3) Text(if (all) "Show fewer" else "Show all ${spots.size}", color = Dim, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { all = !all }.padding(8.dp))
+    }
+}
+
 /** The route's shape, drawn from its own GPS points (no map, so nothing is fetched from the internet). */
 @Composable
-private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier) {
+private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier, dots: List<Pair<Double, Double>> = emptyList()) {
     androidx.compose.foundation.Canvas(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF0B1016))) {
         if (route.size < 2) return@Canvas
         val lat0 = route.minOf { it.first }; val lat1 = route.maxOf { it.first }
@@ -1045,6 +1081,7 @@ private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier) {
         fun pt(i: Int) = androidx.compose.ui.geometry.Offset((ox + (xs[i] - minX) * scale).toFloat(), (size.height - oy - (ys[i] - minY) * scale).toFloat())
         val path = androidx.compose.ui.graphics.Path().apply { moveTo(pt(0).x, pt(0).y); for (i in 1 until route.size) lineTo(pt(i).x, pt(i).y) }
         drawPath(path, Accent, style = androidx.compose.ui.graphics.drawscope.Stroke(width = maxOf(2f, size.minDimension / 60f), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        dots.forEach { (la, lo) -> drawCircle(Color(0xFFFFB300), size.minDimension / 34f, androidx.compose.ui.geometry.Offset((ox + (lo * k - minX) * scale).toFloat(), (size.height - oy - (la - minY) * scale).toFloat())) }
         drawCircle(Color.White, size.minDimension / 30f, pt(0))
         drawCircle(Rec, size.minDimension / 30f, pt(route.size - 1))
     }
