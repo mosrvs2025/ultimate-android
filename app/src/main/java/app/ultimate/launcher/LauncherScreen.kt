@@ -885,6 +885,8 @@ private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: Launc
                 if (quick != null && quickFirst && runQuick(context, quick)) keys.clearFocus()
                 else if (answer != null) keys.clearFocus()
                 else if (first != null) { repo.launch(first.pkg); onClose() }
+                // Still looking on the phone: wait for that, rather than send a question about you to a web search.
+                else if (ask != null && q.trim().length >= 2 && ask.query?.text != q.trim()) keys.clearFocus()
                 else if (settings.searchWeb && q.isNotBlank() && repo.webSearch(q, settings.searchEngine)) onClose()
             }, Modifier.weight(1f), sendLabel = if (quickFirst || answer != null) "Done" else if (results.isEmpty() && settings.searchWeb && q.isNotBlank()) "Search" else "Open", focusRequester = focus)
             if (q.isBlank()) Box(Modifier.padding(start = 8.dp).size(52.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.10f)).clickable(onClickLabel = "Speak", role = androidx.compose.ui.semantics.Role.Button) {

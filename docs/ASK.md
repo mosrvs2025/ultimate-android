@@ -34,10 +34,10 @@ words ─┬─ QuickAsk ──► a control (slider, switch), a sum, a timer or
 
 Measured in `AskTest`, on questions that are not in the training phrases:
 
-| Set | Right kind | Answered | Answered wrongly |
-| --- | --- | --- | --- |
-| 82 questions, some used to improve the phrases | 82 | 70 | 0 |
-| 24 fresh questions, never used for tuning | 19 | see test | 1 |
+| Set | Right kind | Answered wrongly |
+| --- | --- | --- |
+| 82 questions, some used to improve the phrases | 82 | 0 |
+| 24 fresh questions, never used for tuning | 19 | 1 |
 
 Of the 5 it missed in the fresh set, 4 still showed the right choice as a chip. Both sets were written by the developer, so real use will differ.
 [Needle](LOCAL_AI.md) was tried for this first: 27 of 60 at best when picking between tools, 31 of 60 by comparing embeddings.
