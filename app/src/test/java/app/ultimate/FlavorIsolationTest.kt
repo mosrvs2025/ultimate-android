@@ -117,8 +117,6 @@ class FlavorIsolationTest {
             "REQUEST_INSTALL_PACKAGES",
             "SYSTEM_ALERT_WINDOW",
             "VIBRATE",
-            // 3.13.0: "timer 10 min" in search is handed to the clock app (a normal permission).
-            "SET_ALARM",
             "WAKE_LOCK",
             "WRITE_EXTERNAL_STORAGE",
             "WRITE_SETTINGS",
@@ -149,7 +147,8 @@ class FlavorIsolationTest {
             "INTERNET",
             "READ_PHONE_STATE",
         )
-        val baseline = allowed.map { "android.permission.$it" } + "${ctx.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        // 3.13.0: "timer 10 min" in search is handed to the clock app (a normal permission, with its own prefix).
+        val baseline = allowed.map { "android.permission.$it" } + "com.android.alarm.permission.SET_ALARM" + "${ctx.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         assertEquals(emptySet<String>(), requested - baseline.toSet())
     }
 

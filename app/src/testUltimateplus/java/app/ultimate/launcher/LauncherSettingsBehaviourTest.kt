@@ -7,7 +7,9 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -113,10 +115,10 @@ class LauncherSettingsBehaviourTest {
 
     @Test fun searchListsEveryApp() {
         show((1..120).map { "App %03d".format(it) })
-        drag(compose.onRoot(), Offset(300f, 1_900f), Offset(300f, 800f), steps = 10)
+        drag(compose.onRoot(), Offset(300f, 1_600f), Offset(300f, 500f), steps = 10)   // from above the dock: a swipe on it only grows the dock
         frames(40)
         compose.mainClock.autoAdvance = true
-        compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText("App 120"))
+        compose.onAllNodes(hasScrollToIndexAction() and SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange)).onFirst().performScrollToNode(hasText("App 120"))
         frames(10)
         compose.onNodeWithText("App 120").assertIsDisplayed()
     }
