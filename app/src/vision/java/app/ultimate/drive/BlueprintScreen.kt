@@ -134,7 +134,10 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     var count by remember { mutableLongStateOf(0) }
     var opened by remember { mutableLongStateOf(now) }
     val blePermission = if (Build.VERSION.SDK_INT >= 31) Manifest.permission.BLUETOOTH_SCAN else Manifest.permission.ACCESS_FINE_LOCATION
-    fun allowed(p: String) = ContextCompat.checkSelfPermission(ctx,p) == PackageManager.PERMISSION_GRANTED
+    // Bluetooth scans that may place devices on a map (Ambient's signal map) need Location too, so Android delivers results only with both.
+    val bleNeeds = listOfNotNull(blePermission, Manifest.permission.ACCESS_FINE_LOCATION).distinct()
+    fun allowed(p: String) = if (p == blePermission) bleNeeds.all { ContextCompat.checkSelfPermission(ctx,it) == PackageManager.PERMISSION_GRANTED }
+        else ContextCompat.checkSelfPermission(ctx,p) == PackageManager.PERMISSION_GRANTED
     fun enable(which: String, ok: Boolean) {
         notice = if (ok) "" else "Permission unavailable · other channels still work"
         when(which) {
@@ -154,8 +157,10 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     }
     fun request(which: String, p: String) {
         pending = which
-        if (allowed(p)) enable(which,true) else permissions.launch(if (p == Manifest.permission.ACCESS_FINE_LOCATION)
-            arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,p) else arrayOf(p))
+        if (allowed(p)) enable(which,true) else permissions.launch(when {
+            p == blePermission -> (bleNeeds + Manifest.permission.ACCESS_COARSE_LOCATION).toTypedArray()
+            p == Manifest.permission.ACCESS_FINE_LOCATION -> arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,p)
+            else -> arrayOf(p) })
     }
     val recordPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         notice = if (granted) "Microphone ready · tap Record to start" else "Mic unavailable · signal capture still works"

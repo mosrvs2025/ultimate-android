@@ -52,7 +52,8 @@ class MeshBle(context: Context, private val key: ByteArray, private val selfId: 
 
     fun permitted(): Boolean {
         fun ok(p: String) = app.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
-        return if (Build.VERSION.SDK_INT >= 31) ok(android.Manifest.permission.BLUETOOTH_SCAN) && ok(android.Manifest.permission.BLUETOOTH_ADVERTISE)
+        // Without the "never for location" promise (Blueprint's signal map places devices), Android 12+ hands scan results only with Location too.
+        return if (Build.VERSION.SDK_INT >= 31) ok(android.Manifest.permission.BLUETOOTH_SCAN) && ok(android.Manifest.permission.BLUETOOTH_ADVERTISE) && ok(android.Manifest.permission.ACCESS_FINE_LOCATION)
         else ok(android.Manifest.permission.ACCESS_FINE_LOCATION)
     }
 
@@ -63,7 +64,7 @@ class MeshBle(context: Context, private val key: ByteArray, private val selfId: 
         when {
             a == null || !app.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) -> { note = "this phone has no Bluetooth LE"; return false }
             !a.isEnabled -> { note = "Bluetooth is off"; return false }
-            !permitted() -> { note = "Bluetooth permission not given yet"; return false }
+            !permitted() -> { note = "Bluetooth and Location permission not given yet"; return false }
         }
         val advertiser = a!!.bluetoothLeAdvertiser; val scanner = a.bluetoothLeScanner
         if (advertiser == null || scanner == null) { note = "Bluetooth LE advertising is not available"; return false }

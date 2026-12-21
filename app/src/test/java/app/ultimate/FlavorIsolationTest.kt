@@ -88,6 +88,8 @@ class FlavorIsolationTest {
             "BLUETOOTH_CONNECT",
             "BLUETOOTH_SCAN",
             "CALL_PHONE",
+            // 3.11.0 Blueprint signal map: reads the Wi-Fi networks Android already heard (read only; still no INTERNET in plain Ultimate).
+            "ACCESS_WIFI_STATE",
             // 2.75.0 Schedule: work hours from the phone's calendar, read only, on the phone, asked for only on a tap.
             "READ_CALENDAR",
             "CAMERA",

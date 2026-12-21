@@ -27,6 +27,7 @@ internal fun AmbientPanel() {
     val state by AmbientLog.state
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
+    var radio by remember { mutableStateOf(false) }
     var gps by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
@@ -42,7 +43,7 @@ internal fun AmbientPanel() {
         }
         message = ""
         runCatching {
-            context.startForegroundService(Intent(context,AmbientService::class.java).putExtra("gps",gps))
+            context.startForegroundService(Intent(context,AmbientService::class.java).putExtra("gps",gps).putExtra("radio",gps && radio))
         }.onFailure { message = "Could not start. Reopen Blueprint and retry." }
     }
     val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { start() }
@@ -88,14 +89,20 @@ internal fun AmbientPanel() {
                 Text("Spot walks, runs, covered-phone moments and long periods of stillness. Estimates only.",color=soft)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("GPS stop detection",Modifier.weight(1f),color=Color.White)
-                    Switch(checked=gps,onCheckedChange={ gps=it })
+                    Switch(checked=gps,onCheckedChange={ gps=it; if (!it) radio=false })
                 }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Signal map · BLE + Wi-Fi",Modifier.weight(1f),color=Color.White)
+                    Switch(checked=radio,onCheckedChange={ radio=it; if (it) gps=true })
+                }
+                if (radio) Text("Turns on GPS. Logs approximate areas, times, strength and session labels. No names or addresses saved. Rotating IDs can inflate counts. Screen-off BLE and cached Wi-Fi may miss signals.",color=soft,fontSize=13.sp)
                 Text("Runs with screen off for up to 12 h. Uses extra battery. Encrypted on this phone. No mic or camera." +
                     if (gps) " Saves speeds and stop coordinates." else "",color=soft,fontSize=13.sp)
                 Button(onClick={
                     val wanted = mutableListOf<String>()
                     if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS)
                     if (gps) wanted.addAll(listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
+                    if (radio && Build.VERSION.SDK_INT >= 31) wanted.add(Manifest.permission.BLUETOOTH_SCAN)
                     if (wanted.isEmpty()) start() else permissions.launch(wanted.toTypedArray())
                 },modifier=Modifier.fillMaxWidth(),colors=ButtonDefaults.buttonColors(containerColor=accent,contentColor=Color.Black)) {
                     Text("Start session")
@@ -114,6 +121,7 @@ internal fun AmbientPanel() {
                 }
             }
             if (state.active || saved) {
+                SignalMap(saved)
                 Text("Returns are stops within 25 m of an earlier stop. Traffic, parking and signs can look alike. Stillness doesn’t prove sleep.",color=soft,fontSize=13.sp)
                 if (state.history.isEmpty()) Text(if (state.active) "Listening for changes…" else "Export to review the saved timeline.",color=soft)
                 state.history.take(count).forEach { Text(it,color=Color.White,fontSize=14.sp) }
@@ -121,7 +129,7 @@ internal fun AmbientPanel() {
             }
             if (!state.active && state.status != "Ready") Text(state.status,color=soft)
             if (saved) {
-                Text("Export creates an unencrypted copy, including any stop locations. Delete this session before starting another.",color=soft,fontSize=13.sp)
+                Text("Export creates an unencrypted copy, including any stop locations and signal map. Delete this session before starting another.",color=soft,fontSize=13.sp)
                 Button(onClick={export.launch("Blueprint-${System.currentTimeMillis()}.jsonl")},enabled=!busy) { Text("Export for analysis") }
                 TextButton(onClick={deleting=true},enabled=!busy) { Text("Delete session",color=Color(0xFFFFB4A8)) }
             }
@@ -133,6 +141,7 @@ internal fun AmbientPanel() {
         confirmButton={ TextButton(onClick={
             deleting=false
             if (AmbientLog.file(context).delete()) {
+                RadioView.clear()
                 AmbientLog.state.value=AmbientState()
                 message=""
                 count=4
