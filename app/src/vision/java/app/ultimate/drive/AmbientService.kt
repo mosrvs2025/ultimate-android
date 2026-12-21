@@ -55,6 +55,18 @@ internal object AmbientLog {
         }
     }
     fun drain(done: () -> Unit) { io.execute { main.post { done() } } }
+    fun restore(c: Context): List<Signal> {
+        val atlas = Atlas()
+        val k = key()
+        file(c).forEachLine { line ->
+            val bytes = Base64.decode(line,Base64.NO_WRAP)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,bytes,0,12))
+            JSONObject(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
+                .optJSONArray("signals")?.let { atlas.read(it) }
+        }
+        return atlas.entries.values.toList()
+    }
     fun export(c: Context, out: OutputStream) {
         val k = key()
         out.bufferedWriter().use { writer ->
@@ -78,6 +90,7 @@ class AmbientService : Service(), SensorEventListener, LocationListener {
     private var fix = -1L
     private var speed = -1f
     private var pressure = -1f
+    private var radio: AmbientRadio? = null
     private var gps = false
     private var ending = false
     private var reason = "Session ended"
@@ -101,19 +114,22 @@ class AmbientService : Service(), SensorEventListener, LocationListener {
             check(!AmbientLog.file(this).exists())
             gps = intent?.getBooleanExtra("gps",false) == true &&
                 checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+            val mapping = gps && intent?.getBooleanExtra("radio",false) == true
             val notifications = getSystemService(NotificationManager::class.java)!!
             notifications.createNotificationChannel(NotificationChannel("ambient","Blueprint sessions",NotificationManager.IMPORTANCE_LOW))
             val stop = PendingIntent.getService(this,0,Intent(this,AmbientService::class.java).setAction("end"),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             val note = Notification.Builder(this,"ambient").setSmallIcon(android.R.drawable.ic_menu_compass)
                 .setContentTitle("Blueprint is recording")
-                .setContentText(if (gps) "Motion, environment and GPS" else "Motion and environment")
+                .setContentText(if (mapping) "Signal map, motion and GPS" else if (gps) "Motion, environment and GPS" else "Motion and environment")
                 .setOngoing(true).addAction(Notification.Action.Builder(null,"Stop",stop).build()).build()
             val type = (if (gps) ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION else 0) or
                 (if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0)
             startForeground(7142,note,type)
             started = SystemClock.elapsedRealtime()
             previous = started
+            RadioView.clear()
+            if (mapping) radio = AmbientRadio(applicationContext,started).also { it.begin() }
             AmbientLog.state.value = AmbientState(true,"Learning motion")
             lock = getSystemService(PowerManager::class.java)!!.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK,"Ultimate:Blueprint")
                 .apply { acquire(12*3600_000L + 10000) }
@@ -144,6 +160,7 @@ class AmbientService : Service(), SensorEventListener, LocationListener {
     @Deprecated("Legacy callback")
     override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
     override fun onLocationChanged(l: Location) {
+        radio?.fix(l)
         val t = l.elapsedRealtimeNanos/1000000
         if (t < started || t <= fix || SystemClock.elapsedRealtime()-t !in 0L..3000L ||
             !l.hasAccuracy() || l.accuracy > 15 || !l.hasSpeed() ||
@@ -170,6 +187,7 @@ class AmbientService : Service(), SensorEventListener, LocationListener {
         if (lux >= 0 && lux.isFinite()) row.put("lux",lux)
         near?.let { row.put("near",it) }
         if (now-previous >= 4000 && engine.spread >= 0) row.put("accelStdMps2",engine.spread).put("peaksPerMinute",engine.cadence)
+        radio?.flush(row,now)
         AmbientLog.append(applicationContext,row.toString()) { end("Stopped · storage error") }
         val lines = engine.events.reversed().map { "%d:%02d  ·  %s".format(seconds/60,seconds%60,it) }
         AmbientLog.state.value = AmbientState(true,engine.activity,engine.stops,engine.repeats,seconds,label,
@@ -188,7 +206,8 @@ class AmbientService : Service(), SensorEventListener, LocationListener {
     override fun onDestroy() {
         ending = true
         handler.removeCallbacksAndMessages(null)
-        if (started != 0L && reason == "Session ended" && (engine.events.isNotEmpty() || SystemClock.elapsedRealtime()-previous >= 1000)) tick(true)
+        if (started != 0L && reason == "Session ended" && (radio != null || engine.events.isNotEmpty() || SystemClock.elapsedRealtime()-previous >= 1000)) tick(true)
+        radio?.close()
         sensors.unregisterListener(this)
         runCatching { locations.removeUpdates(this) }
         lock?.let { if (it.isHeld) it.release() }
