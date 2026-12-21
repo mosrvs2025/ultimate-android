@@ -1,5 +1,23 @@
 # Blueprint
 
+![Around you](screenshots/blueprint-around-you.png)
+
+## Around you (3.9.0)
+The live screen opens on plain-language tiles. `BlueprintSense` (pure, tested) turns each reading into a label, a value and one sentence of meaning.
+- **Motion** is the standard deviation of total acceleration over about the last second: under 0.06 still, under 0.35 held, under 2 moving, above that shaking.
+- **Light** bands are under 1, 100, 400, 1 000 and 10 000 lux.
+- **Heading** comes from the rotation vector's azimuth, named to 8 compass points.
+- **Tilt** comes from the gravity vector.
+- **Air pressure** gives height using the standard atmosphere. The change over about a minute is read at 0.12 hPa per metre, and it only reports up or down from 0.30 hPa.
+- **Magnetic field** reads 25–65 µT as the Earth's field, and calls metal or a magnet above that.
+- **Location** gives accuracy and movement from speed.
+- **Bluetooth** counts the devices heard in the last 12 s. It uses an in-memory hash of each address, kept only for the count and never saved.
+- **Wi-Fi** shows networks from the recent scan cache, with bands and the strongest signal.
+- Optional sources show their state and what they found, with a breathing dot while they're still searching.
+
+The review screen's **What happened** uses `BlueprintAnalysis.highlights()`. It sorts movement peaks into nudge, jolt, knock or impact, and light into where it started and ended up. It reports pressure as steady or as a height change, and the strongest Bluetooth signal by distance band. The sensor list uses friendly names and rates.
+
+
 Open Blueprint from the tool list or Drive while parked. The live trace is acceleration magnitude, including gravity. Tap **Save signals** for up to ten seconds of recent readings. **Moment** collects ten more seconds after the tap. Keep the screen open. Backgrounding pauses sensors. Changing radio or GPS selection clears the recent buffer.
 
 **Open camera** adds a photo or up to one minute of video. Microphone recording is an explicit choice in video mode. Camera media starts at capture, with no media pre-roll. GPS and Bluetooth are independent opt-ins. Bluetooth captures at most ten signal observations per second across all advertising devices. Wi-Fi uses only a requested snapshot of recent cached channels and strengths. Neither stores names or addresses. The optional sources depend on permissions, settings and hardware.
