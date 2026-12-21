@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.11.0
+- Blueprint Ambient can draw a signal map (from Codex): during a session with GPS on, it notes the Bluetooth LE and Wi-Fi signals your phone hears, with rough areas and strength, on an offline map and in an encounter list. No device names or addresses are saved, labels like "BLE 3" only last for that session, and nothing leaves the phone unless you export it.
+- Save last 60 s is now Keep this moment, which says what it does: the dash cam only keeps the newest few GB, and this keeps the clip around now (at least 30 s before your tap) in your gallery.
+- Bluetooth in Blueprint and phone-to-phone Mesh now ask for Location as well, because Android only hands Bluetooth scan results to apps that may place them on a map.
+
 ## 3.10.0
 - The dash cam pops out. While it records, leaving Ultimate (Home, or switching apps) turns Drive into a small floating window with the live picture and how long it has recorded. Tap it to come back, drag it to a corner, or flick it to the edge to tuck it away. It turns red at the edge when the car ahead is under a second away.
 - The floating window has Save last 60 s and Stop, the same as the notification.

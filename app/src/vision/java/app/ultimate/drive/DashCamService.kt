@@ -885,7 +885,7 @@ class DashCamService : LifecycleService() {
             .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE).setUsesChronometer(true).setWhen(st.startedMs.takeIf { it > 0 } ?: System.currentTimeMillis())
             .setContentTitle(if (st.recording) "Dash cam recording" else "Dash cam starting").setContentText(body).setContentIntent(open(this))
-            .addAction(0, "Save last 60 s", PendingIntent.getService(this, 92, Intent(this, DashCamService::class.java).setAction(ACTION_KEEP), PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0, "Keep this moment", PendingIntent.getService(this, 92, Intent(this, DashCamService::class.java).setAction(ACTION_KEEP), PendingIntent.FLAG_IMMUTABLE))
             .addAction(0, "Stop", PendingIntent.getService(this, 93, Intent(this, DashCamService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)).build()
     }
 

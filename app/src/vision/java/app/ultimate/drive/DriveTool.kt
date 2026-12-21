@@ -172,7 +172,7 @@ private fun popActions(context: Context): List<android.app.RemoteAction> {
         android.graphics.drawable.Icon.createWithResource(context, icon), title, what,
         android.app.PendingIntent.getService(context, code, android.content.Intent(context, DashCamService::class.java).setAction(action), android.app.PendingIntent.FLAG_IMMUTABLE))
     return listOf(
-        act(app.ultimate.R.drawable.ic_pip_save, "Save last 60 s", "Keep the last 60 seconds", DashCamService.ACTION_KEEP, 94),
+        act(app.ultimate.R.drawable.ic_pip_save, "Keep this moment", "Keep the clip around now in your gallery", DashCamService.ACTION_KEEP, 94),
         act(app.ultimate.R.drawable.ic_pip_stop, "Stop", "Stop the dash cam", DashCamService.ACTION_STOP, 95),
     )
 }
@@ -717,7 +717,7 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
                     dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
                     dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
-                    else -> "Records continuously in 60-second clips. Bumps and sudden stops trigger a save."
+                    else -> "Records in one-minute clips and keeps only the newest few GB. Bumps, sudden stops and Keep this moment save a clip for good."
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
@@ -734,9 +734,10 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             ClipTrack(dash.recordedMs, stalled)
         }
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
+            BigButton("Keep this moment", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         }
+        if (on) Text("Only the newest ${s.limitGb} GB is kept; older minutes are recorded over. Keep this moment saves the clip around now (at least 30 s before your tap) to your gallery.", color = Dim, fontSize = 13.sp)
         // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
         if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .clickable { PopOut.enterNow?.invoke() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -949,7 +950,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
             Text("Kept clips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
         }
         Note(if (dash.loopClips > 0) "Loop: ${dash.loopClips} clips, ${DriveText.size(dash.loopBytes)}. Kept clips are in your gallery under Movies/Ultimate Dash Cam." else "Kept clips are in your gallery under Movies/Ultimate Dash Cam.")
-        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Save last 60 s saves the clip here.")
+        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Keep this moment saves the clip here.")
         kept.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
