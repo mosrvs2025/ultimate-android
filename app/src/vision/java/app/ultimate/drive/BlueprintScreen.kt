@@ -203,6 +203,8 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         }
         Text("What your phone senses around you, right now. Tap any tile to see what it means.",color=haze,fontSize=14.sp)
 
+        AmbientPanel()
+
         // ---- around you, live
         Row(verticalAlignment=Alignment.CenterVertically) {
             Text("Around you",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.weight(1f))
