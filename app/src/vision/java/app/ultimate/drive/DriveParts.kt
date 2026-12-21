@@ -7,6 +7,7 @@ import android.provider.Settings
 import android.provider.Telephony
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -249,3 +250,28 @@ internal fun PhonesStrip() {
     }
 }
 
+
+/**
+ * The dash cam as a small floating window over other apps (while it records and you leave Ultimate): the live picture,
+ * how long it has recorded, and a red edge when the car ahead is less than a second away. Tap it to come back.
+ */
+@Composable
+internal fun PopOutView(dash: DashState, road: RoadState) {
+    val frame by DashCam.frame.collectAsState()
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(500) } }
+    val close = road.view?.takeIf { road.available == true && DashHealth.fresh(now, it.atMs) }?.lead?.gapS?.let { it < 1f } == true
+    Box(Modifier.fillMaxSize().background(Color.Black).semantics { contentDescription = "Dash cam, floating" }) {
+        val f = frame?.takeIf { !it.isRecycled }
+        if (f != null) Image(f.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        else Text(if (dash.recording) "Waiting for the picture…" else "Dash cam stopped", color = PartDim, fontSize = 12.sp,
+            modifier = Modifier.align(Alignment.Center))
+        if (close) Box(Modifier.fillMaxSize().border(4.dp, Color(0xFFFF5252)))
+        Row(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.6f))
+            .padding(horizontal = 7.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(7.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                .background(if (!dash.recording) PartDim else Color(0xFFFF4757).copy(alpha = if ((now / 500) % 2 == 0L) 1f else 0.35f)))
+            Text(if (dash.recording) " REC ${DriveText.elapsed(now - dash.startedMs)}" else " Stopped", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}

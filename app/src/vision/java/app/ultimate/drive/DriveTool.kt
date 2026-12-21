@@ -1,5 +1,6 @@
 package app.ultimate.drive
 
+import app.ultimate.core.PopOut
 import app.ultimate.launcher.PlayerStrip
 import app.ultimate.launcher.rememberTrack
 import app.ultimate.launcher.openPlayer
@@ -50,6 +51,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Map
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Movie
+import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.Route
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -162,6 +164,19 @@ private val Rec = Color(0xFFFF4757)
 
 private enum class Page { Drive, Settings, Clips, Trips }
 
+private const val POP_OWNER = "drive"
+
+/** The floating window's two buttons: the same as the notification's. */
+private fun popActions(context: Context): List<android.app.RemoteAction> {
+    fun act(icon: Int, title: String, what: String, action: String, code: Int) = android.app.RemoteAction(
+        android.graphics.drawable.Icon.createWithResource(context, icon), title, what,
+        android.app.PendingIntent.getService(context, code, android.content.Intent(context, DashCamService::class.java).setAction(action), android.app.PendingIntent.FLAG_IMMUTABLE))
+    return listOf(
+        act(app.ultimate.R.drawable.ic_pip_save, "Save last 60 s", "Keep the last 60 seconds", DashCamService.ACTION_KEEP, 94),
+        act(app.ultimate.R.drawable.ic_pip_stop, "Stop", "Stop the dash cam", DashCamService.ACTION_STOP, 95),
+    )
+}
+
 private fun Context.granted(p: String) = ContextCompat.checkSelfPermission(this, p) == PackageManager.PERMISSION_GRANTED
 
 @SuppressLint("MissingPermission")
@@ -265,6 +280,15 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     LaunchedEffect(driving, s.dashStart) {
         if (driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
     }
+
+    // While the dash cam records, leaving Ultimate (Home, or switching apps) pops the live picture out into a small floating window.
+    DisposableEffect(dash.recording) {
+        if (dash.recording) PopOut.offer(PopOut.Offer(POP_OWNER, 16, 9, popActions(context)))
+        else PopOut.withdraw(POP_OWNER)
+        onDispose { PopOut.withdraw(POP_OWNER) }
+    }
+    val popped by PopOut.active.collectAsState()
+    if (popped) { PopOutView(dash, road); return }
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
         when (page) {
@@ -712,7 +736,17 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             BigButton("Save last 60 s", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
-        } else {
+        }
+        // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
+        if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .clickable { PopOut.enterNow?.invoke() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.PictureInPictureAlt, null, tint = Accent, modifier = Modifier.size(22.dp))
+            Column(Modifier.padding(start = 10.dp)) {
+                Text("Pop out", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Keeps the camera in a small window over your other apps. It pops out by itself when you leave.", color = Dim, fontSize = 13.sp)
+            }
+        }
+        if (!on) {
             if (driving && s.dashStart == DashStart.Ask && !offered) Text("You're driving. Start the dash cam?", color = Color.White, fontSize = 16.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 BigButton("Record", Rec, Modifier.weight(1f), icon = Icons.Rounded.FiberManualRecord, onClick = onRecord)

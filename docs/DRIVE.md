@@ -188,3 +188,9 @@ Messenger, Slack, Teams and Meet are installed.
 Not yet tried on a phone: the car network and starting another phone's camera from Drive mode, and everything in a real car (Bluetooth connect and disconnect, opening over other apps, GPS speed, bumps,
 the stamp's orientation on a mounted phone, recording with the screen off for a whole drive, battery and heat), road watch's
 distances and warnings on real roads, the home screen card while driving, and next turns from Maps and Waze.
+
+## Pop-out dash cam
+
+While the dash cam records, leaving Ultimate (Home, or switching to maps) turns Drive into a small floating window (Android's picture-in-picture): the live picture, a REC timer, and a red edge when the car ahead is under a second away. Its buttons are **Save last 60 s** and **Stop**, the same as the notification. Tap it to come back, drag it anywhere, or flick it to the edge to tuck it away. **Pop out** in the dash cam card does it at once. Nothing pops out unless the dash cam is recording, and the window only shows the picture already on the screen: nothing extra is saved or sent.
+
+![The floating dash cam window](screenshots/dashcam-popout.png)

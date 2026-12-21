@@ -314,6 +314,8 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 Text(cam.status,color=mint,fontSize=14.sp)
         }
         Text("Saved moments open in Saved, with a plain summary of what changed.",color=haze,fontSize=13.sp)
+        // Long sessions with the screen off (Codex's Ambient): started only by you, with a notification to stop it.
+        AmbientPanel()
         SceneLink.transport?.let { transport ->
             ScenePanel(transport,feed,resumed,cam.busy,cam.listening || cam.filming)
         }
