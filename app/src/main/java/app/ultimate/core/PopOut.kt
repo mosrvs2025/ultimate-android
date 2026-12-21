@@ -26,19 +26,19 @@ object PopOut {
     fun withdraw(owner: String) { if (offer.value?.owner == owner) offer.value = null }
 
     /** Android accepts shapes from 1:2.39 to 2.39:1 only. */
-    fun ratio(width: Int, height: Int): Rational {
-        if (width <= 0 || height <= 0) return Rational(16, 9)
+    fun ratio(width: Int, height: Int): Pair<Int, Int> {
+        if (width <= 0 || height <= 0) return 16 to 9
         val r = width.toDouble() / height
         return when {
-            r > 2.39 -> Rational(239, 100)
-            r < 1 / 2.39 -> Rational(100, 239)
-            else -> Rational(width, height)
+            r > 2.39 -> 239 to 100
+            r < 1 / 2.39 -> 100 to 239
+            else -> width to height
         }
     }
 
     fun params(o: Offer?): PictureInPictureParams {
         val b = PictureInPictureParams.Builder()
-        if (o != null) b.setAspectRatio(ratio(o.width, o.height)).setActions(o.actions)
+        if (o != null) b.setAspectRatio(ratio(o.width, o.height).let { Rational(it.first, it.second) }).setActions(o.actions)
         if (Build.VERSION.SDK_INT >= 31) b.setAutoEnterEnabled(o != null).setSeamlessResizeEnabled(true)
         return b.build()
     }

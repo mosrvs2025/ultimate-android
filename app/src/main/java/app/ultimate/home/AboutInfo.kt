@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.10.0", listOf(
+            "The dash cam pops out. While it records, leaving Ultimate (Home, or switching apps) turns Drive into a small floating window with the live picture and how long it has recorded. Tap it to come back, drag it to a corner, or flick it to the edge to tuck it away. It turns red at the edge when the car ahead is under a second away.",
+            "The floating window has Save last 60 s and Stop, the same as the notification.",
+            "Pop out in Drive's dash cam card does it right away, so you can open your maps with the camera on top. Nothing pops out unless the dash cam is recording.",
+            "Blueprint can run a long session with the screen off (from Codex): motion, light, pressure and, if you turn it on, GPS, saved encrypted on the phone. You start it; a notification stops it, and it ends on its own after 12 hours. It finds stops and repeated stops, and you can export or delete the timeline.",
+        ), tries = listOf("drive")),
         Entry("3.9.0", listOf(
             "Blueprint now says what your phone senses, in plain words. Around you shows live tiles: Motion (still, held, moving), Light (dim, indoor, daylight), Heading (facing north-east), Tilt, Air pressure with your height and whether you went up or down a floor, Magnetic field (metal or a magnet nearby), plus Humidity, Temperature and Proximity on phones that have them.",
             "Tap any tile for one sentence on what it means.",
