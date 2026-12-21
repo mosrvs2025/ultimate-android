@@ -7,6 +7,8 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import app.ultimate.core.UltimateTheme
 import app.ultimate.home.UltimateRoot
 import app.ultimate.home.EntryOrigin
@@ -30,6 +32,28 @@ class MainActivity : FragmentActivity() {
             prefs.edit().putLong("lastCode", code).apply()
         }
         setContent { UltimateTheme { UltimateRoot(ultimate) } }
+        // A screen that offers a floating window (the dash cam while it records) pops out when you leave Ultimate.
+        app.ultimate.core.PopOut.enterNow = { app.ultimate.core.PopOut.enter(this) }
+        lifecycleScope.launch {
+            var last: app.ultimate.core.PopOut.Offer? = null
+            app.ultimate.core.PopOut.offer.collect { o -> if (o != last) { if (o != null || last != null) app.ultimate.core.PopOut.apply(this@MainActivity, o); last = o } }
+        }
+    }
+
+    override fun onDestroy() {
+        app.ultimate.core.PopOut.enterNow = null
+        super.onDestroy()
+    }
+
+    // Android 12 and later pop out by themselves (auto-enter); older versions are asked here, when you press Home.
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (Build.VERSION.SDK_INT < 31 && !isInPictureInPictureMode) app.ultimate.core.PopOut.enter(this)
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        app.ultimate.core.PopOut.active.value = isInPictureInPictureMode
     }
 
     override fun onStart() {
