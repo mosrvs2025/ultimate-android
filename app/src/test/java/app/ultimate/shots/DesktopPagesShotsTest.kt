@@ -59,7 +59,7 @@ class DesktopPagesShotsTest {
 
     @Test fun pageWithSearchBar() {
         assumeTrue(dir != null); desktop()
-        compose.onNodeWithText("Search apps").assertExists()
+        compose.onNodeWithText("Search or ask").assertExists()
         save("desktop-page-search")
     }
 

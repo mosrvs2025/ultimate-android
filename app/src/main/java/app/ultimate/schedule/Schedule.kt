@@ -141,6 +141,12 @@ object ScheduleReader {
         // A day of slack either side so all-day events (stored in UTC) are not missed.
         val from = today.minusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
         val to = today.plusDays(3).atStartOfDay(zone).toInstant().toEpochMilli()
+        return between(ctx, from, to)
+    }
+
+    /** Everything between two moments, soonest first; null without calendar access. */
+    fun between(ctx: Context, from: Long, to: Long): List<CalEvent>? {
+        if (!allowed(ctx)) return null
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also { android.content.ContentUris.appendId(it, from); android.content.ContentUris.appendId(it, to) }.build()
         val cols = arrayOf(
             CalendarContract.Instances.EVENT_ID, CalendarContract.Instances.TITLE, CalendarContract.Instances.BEGIN, CalendarContract.Instances.END,

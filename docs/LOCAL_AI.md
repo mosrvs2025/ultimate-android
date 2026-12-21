@@ -73,3 +73,9 @@ The stock model was run with a draft of this tool list on 27 everyday requests:
   played media, Echo sessions), such as "how many times did I check Instagram last night". The app computes the
   answer; Needle only picks the query.
 - **Whistle.** Cactus's speech model shares the engine, so the same bridge can take spoken requests.
+
+## Tried for asking about the phone (3.13.0)
+
+Needle was measured on 60 questions about the phone ("how long was I on Discord yesterday") before [Ask](ASK.md) was built: 26 right with one tool
+and a list of kinds, 27 with 13 tools, 31 by comparing its embeddings. A small classifier trained from example phrases did far better on the same
+questions, so Ask uses that. Needle still turns requests into actions on Ultimate's own Home.

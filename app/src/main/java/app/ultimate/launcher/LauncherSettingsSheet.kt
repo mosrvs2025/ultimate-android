@@ -498,7 +498,7 @@ internal fun AppListThumb(s: LauncherSettings, scale: Float = 1f, apps: List<Hom
 @Composable
 internal fun SearchThumb(s: LauncherSettings, scale: Float = 1f) = ThumbFrame(s, false, s.ink, "Search", scale, null) { t ->
     Column(Modifier.padding(start = 10.dp, top = 12.dp, end = 10.dp)) {
-        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(50)).background(t.fg.copy(alpha = 0.12f)).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) { Text("Search apps", color = t.dim, fontSize = 7.sp, fontFamily = t.face) }
+        Box(Modifier.fillMaxWidth().height(16.dp).clip(RoundedCornerShape(50)).background(t.fg.copy(alpha = 0.12f)).padding(horizontal = 8.dp), contentAlignment = Alignment.CenterStart) { Text("Search or ask", color = t.dim, fontSize = 7.sp, fontFamily = t.face) }
         Spacer(Modifier.height(8.dp))
         if (s.searchShowsAll) listOf("Calendar", "Camera", "Chrome", "Clock", "Contacts").forEach { n ->
             Row(Modifier.padding(bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {

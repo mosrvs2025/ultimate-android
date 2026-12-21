@@ -195,7 +195,7 @@ private fun SetupScreen(c: TrafficController, onExit: () -> Unit, error: String?
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     OutlinedTextField(
                         value = query, onValueChange = { query = it }, modifier = Modifier.weight(1f), singleLine = true,
-                        placeholder = { Text("Search apps") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
+                        placeholder = { Text("Search or ask") }, leadingIcon = { Icon(Icons.Rounded.Search, null) },
                         trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Rounded.Close, "Clear") } }, shape = RoundedCornerShape(28.dp),
                     )
                     TextButton(

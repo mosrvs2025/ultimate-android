@@ -32,7 +32,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * what you copied, files, settings pages, your records, Echo's readings and rules. Each source runs at once with a
  * time limit, so a slow one never holds up the rest; one that fails (no permission, say) simply finds nothing.
  */
-class PaletteSources(private val app: UltimateApp) {
+class PaletteSources(
+    private val app: UltimateApp,
+    /** How a tool is opened: inside Ultimate by default; the home screen, which is another window, starts Ultimate with it instead. */
+    private val show: (id: String, launch: ToolLaunch) -> Unit = { id, l -> app.tools.firstOrNull { it.id == id }?.let { app.shell.open(it, l) } },
+) {
     private data class Launchable(val label: String, val pkg: String)
     @Volatile private var apps: List<Launchable>? = null
     @Volatile private var records: List<Moment>? = null
@@ -51,7 +55,7 @@ class PaletteSources(private val app: UltimateApp) {
     }
 
     private fun start(i: Intent) { runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-    private fun tool(id: String, query: String? = null) = app.tools.firstOrNull { it.id == id }?.let { app.shell.open(it, ToolLaunch(query = query)) }
+    private fun tool(id: String, query: String? = null) = show(id, ToolLaunch(query = query))
 
     private fun apps(q: String): List<Hit> {
         val list = apps ?: app.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -69,14 +73,14 @@ class PaletteSources(private val app: UltimateApp) {
         val ids = app.tools.map { it.id }.toSet()
         val found = app.tools.mapNotNull { t ->
             val s = PaletteMath.best(q, t.title, t.tagline, t.id).takeIf { it > 0 } ?: return@mapNotNull null
-            Hit(Kind.Tool, t.title, t.tagline, s + 8, "tool:${t.id}") { app.shell.open(t) }
+            Hit(Kind.Tool, t.title, t.tagline, s + 8, "tool:${t.id}") { show(t.id, ToolLaunch()) }
         }
         val shortcut = Commands.shortcut(q)
         val actions = Commands.available(Commands.search(q), ids, false).take(3).mapNotNull { a ->
             val t = app.tools.firstOrNull { it.id == a.toolId } ?: return@mapNotNull null
             // "YouTube notifications" opens Notification history already searching for YouTube.
             val rest = if (a != shortcut && a.target == null) PaletteMath.leftover(q) else null
-            Hit(Kind.Action, a.label, if (rest != null) "${a.detail} · \"$rest\"" else a.detail, if (a == shortcut) 110 else 45, "action:${a.id}") { app.shell.open(t, ToolLaunch(query = rest, source = a.target?.source)) }
+            Hit(Kind.Action, a.label, if (rest != null) "${a.detail} · \"$rest\"" else a.detail, if (a == shortcut) 110 else 45, "action:${a.id}") { show(t.id, ToolLaunch(query = rest, source = a.target?.source)) }
         }
         return found + actions
     }

@@ -220,7 +220,8 @@ class DashCamService : LifecycleService() {
             }
         }
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultimate:dashcam").apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }
-        tripLog = if (located && settings.trips) TripLog(System.currentTimeMillis()) else null
+        tripLog = if (located && settings.trips) TripLog(System.currentTimeMillis(), ::note) else null
+        if (tripLog != null) { radio = RoadRadio(); main.removeCallbacks(listenRadio); main.postDelayed(listenRadio, 15_000) }
         if (located) startLocation()
         startSensors()
         if (BlueprintFeed.enabled(this)) timeline = BlueprintFeed(this).also { it.start() }
@@ -524,6 +525,7 @@ class DashCamService : LifecycleService() {
                 RoadAlert.LightGreen -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
             }
         }
+        when (a) { RoadAlert.Brake -> noteHere(RoadEventKind.BrakeWarning, System.currentTimeMillis()); RoadAlert.TooClose -> noteHere(RoadEventKind.TooClose, System.currentTimeMillis()); else -> {} }
         if (ttsReady) main.postDelayed({ runCatching { tts?.speak(a.say, TextToSpeech.QUEUE_FLUSH, null, "road") } }, if (a == RoadAlert.Brake) 750 else 350)
         if (a == RoadAlert.Brake && settings.keepNearMiss) keep("Near miss (braking warning)")
     }
@@ -770,7 +772,9 @@ class DashCamService : LifecycleService() {
         val now = System.currentTimeMillis()
         tripLog?.add(TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (l.hasSpeed()) {
-            if (sudden.sample(now, l.speed)) main.post { if (running) keep("Sudden stop") }
+            val before = roadMps ?: l.speed
+            roadMps = l.speed
+            if (sudden.sample(now, l.speed)) { noteHere(RoadEventKind.SuddenStop, now, mps = before); main.post { if (running) keep("Sudden stop") } }
             detector.onSpeed(now, l.speed)
             // Started by a drive: a long stop with the car gone ends it (the car leaving ends it sooner, from CarLink).
             if (DashCam.startedByDrive && !CarLink.connected) {
@@ -786,12 +790,20 @@ class DashCamService : LifecycleService() {
     }
 
     private val sensorListener = object : SensorEventListener {
-        override fun onSensorChanged(e: SensorEvent) { if (bump.sample(System.currentTimeMillis(), e.values[0], e.values[1], e.values[2])) main.post { if (running) keep("Bump") } }
+        override fun onSensorChanged(e: SensorEvent) {
+            if (e.sensor.type == Sensor.TYPE_GRAVITY) { roadBump.gravity(e.values[0], e.values[1], e.values[2]); return }
+            val at = System.currentTimeMillis()
+            // A speed from more than a few seconds ago says nothing about now (a tunnel, or GPS lost).
+            val fresh = lastLoc?.let { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 4_000_000_000L } == true
+            roadBump.sample(at, e.values[0], e.values[1], e.values[2], roadMps.takeIf { fresh })?.let { g -> noteHere(RoadEventKind.Bump, at, g) }
+            if (bump.sample(System.currentTimeMillis(), e.values[0], e.values[1], e.values[2])) main.post { if (running) keep("Bump") }
+        }
         override fun onAccuracyChanged(s: Sensor?, a: Int) {}
     }
 
     private fun startSensors() {
         val sm = getSystemService(SENSOR_SERVICE) as SensorManager
+        if (tripLog != null) sm.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
         sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
@@ -823,7 +835,42 @@ class DashCamService : LifecycleService() {
         tripLog = null
         val r = DashCam.road.value
         val t = log.finish(System.currentTimeMillis(), r.tooClose, r.brakes, signals.redWaits, signals.stopSigns)
-        if (t.distanceM >= TripLog.MIN_KEEP_M) runCatching { DriveStore.get(this).addTrip(t) }
+        val felt = synchronized(road) { road.toList().also { road.clear() } }
+        if (t.distanceM < TripLog.MIN_KEEP_M) return
+        runCatching { DriveStore.get(this).addTrip(t) }
+        runCatching { RoadStore.add(this, felt, radio.count.takeIf { it > 0 }?.let { RoadSignals(t.startMs, it, radio.travelling()) }) }
+    }
+
+    // ---- the drive log: what was felt and picked up, with the place, saved with the trip
+    private val roadBump = RoadBump()
+    @Volatile private var roadMps: Float? = null
+    private val road = ArrayList<RoadEvent>()
+    private var radio = RoadRadio()
+    private fun note(e: RoadEvent) { synchronized(road) { if (road.size < 2_000) road += e } }
+    private fun noteHere(kind: RoadEventKind, atMs: Long, strength: Float = 0f, mps: Float? = null) {
+        if (tripLog == null) return
+        val l = lastLoc?.takeIf { it.hasAccuracy() && it.accuracy <= 40f } ?: return
+        note(RoadEvent(kind, atMs, l.latitude, l.longitude, strength, mps ?: l.speed))
+    }
+
+    /** Reads the Wi-Fi names the phone already heard while scanning, every 20 s on the road. Joins nothing and sends nothing. */
+    private val listenRadio = object : Runnable {
+        @SuppressLint("MissingPermission")
+        override fun run() {
+            if (!running || tripLog == null) return
+            val l = lastLoc
+            if (l != null) runCatching {
+                val wifi = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
+                val now = SystemClock.elapsedRealtime()
+                @Suppress("DEPRECATION")
+                wifi.scanResults.forEach { r ->
+                    // Only names heard just now belong to this place.
+                    if (now - r.timestamp / 1000 < 12_000) radio.seen(System.currentTimeMillis(), l.latitude, l.longitude, r.BSSID.orEmpty(), r.SSID.orEmpty())
+                }
+                @Suppress("DEPRECATION") runCatching { wifi.startScan() }
+            }
+            main.postDelayed(this, 20_000)
+        }
     }
 
     private fun cleanup() {

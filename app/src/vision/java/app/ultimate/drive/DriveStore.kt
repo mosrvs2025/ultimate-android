@@ -52,6 +52,7 @@ data class KeptClip(val uri: String, val atMs: Long, val bytes: Long, val why: S
 
 /** Where Drive mode's settings and kept clips live, and what the dash cam is doing right now. */
 class DriveStore private constructor(context: Context) {
+    private val app = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
     private val _settings = MutableStateFlow(read())
     val settings: StateFlow<DriveSettings> = _settings
@@ -101,8 +102,8 @@ class DriveStore private constructor(context: Context) {
     val trips: StateFlow<List<Trip>> = _trips
 
     @Synchronized fun addTrip(t: Trip) { val l = (listOf(t) + _trips.value).take(200); _trips.value = l; saveTrips(l) }
-    @Synchronized fun removeTrip(startMs: Long) { val l = _trips.value.filter { it.startMs != startMs }; _trips.value = l; saveTrips(l) }
-    @Synchronized fun clearTrips() { _trips.value = emptyList(); saveTrips(emptyList()) }
+    @Synchronized fun removeTrip(startMs: Long) { _trips.value.firstOrNull { it.startMs == startMs }?.let { RoadStore.forget(app, it.startMs, it.endMs) }; val l = _trips.value.filter { it.startMs != startMs }; _trips.value = l; saveTrips(l) }
+    @Synchronized fun clearTrips() { RoadStore.clear(app); _trips.value = emptyList(); saveTrips(emptyList()) }
     private fun saveTrips(l: List<Trip>) { runCatching { tripFile.writeText(l.joinToString("\n") { it.encode() }) } }
 
     companion object {
