@@ -70,13 +70,14 @@ country), the time, and the drive status. Keeps the screen on; optional Do Not D
   turned back by the buffer's rotation so it is upright in the video.
 - A drive-started dash cam stops when the car disconnects, or after 10 minutes stopped with no car connected.
 
-## Home screen (2.67)
+## Home screen (2.67, a moment since 3.12)
 
-While Ultimate's home screen shows (`DrivingCard`), it notices a drive from your car's Bluetooth (`DriveSignal.car`, set by `CarLink`)
-or GPS speed through `DriveDetector`, only when Ultimate already has location (it never asks there). Then "When you start driving"
-decides: *Open Drive mode* opens it (with the dash cam when the dash cam is set to start automatically), *Ask me* shows a big card
-(Drive mode, + dash cam, Not now), *Do nothing* shows nothing. A Bluetooth device whose class says car audio counts even when it
-isn't marked; Drive mode then asks "Is this your car?" and remembers it.
+While Ultimate's home screen shows (`rememberDrive`), it notices a drive from your car's Bluetooth (`DriveSignal.car`, set by
+`CarLink`) or GPS speed through `DriveDetector`, only when Ultimate already has location (it never asks there). Then "When you start
+driving" decides: *Open Drive mode* opens it (with the dash cam when the dash cam is set to start automatically), *Ask me* leaves it to
+the driving moment (see [MOMENTS.md](MOMENTS.md)), *Do nothing* shows nothing. A Bluetooth device whose class says car audio counts
+even when it isn't marked; Drive mode then asks "Is this your car?" and remembers it. A drive noticed from speed ends when home comes
+back after longer than a stop takes to count (`DriveDetector.expire`).
 
 ## Road watch (2.67)
 

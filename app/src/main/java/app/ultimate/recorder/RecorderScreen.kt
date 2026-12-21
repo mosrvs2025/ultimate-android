@@ -76,9 +76,15 @@ private val RED = Color(0xFFE53935)
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false) {
+fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false, launch: app.ultimate.core.ToolLaunch? = null) {
     var open by rememberSaveable { mutableStateOf(openId) }
-    open?.let { id -> RecordingView(tool.manager, id) { open = null }; return }
+    var transcribe by androidx.compose.runtime.remember { mutableStateOf(false) }
+    // Asked for one recording (from the home screen) while the Recorder may already be open on something else.
+    androidx.compose.runtime.LaunchedEffect(launch) {
+        val id = launch?.openItemId ?: return@LaunchedEffect
+        if (!launch.consumed) { launch.consumed = true; open = id; transcribe = launch.source == "transcript" }
+    }
+    open?.let { id -> androidx.compose.runtime.key(id) { RecordingView(tool.manager, id, transcribe, { transcribe = false }) { open = null } }; return }
     val m = tool.manager
     val snack = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
     val actions = rememberRecordingActions(m, snack)

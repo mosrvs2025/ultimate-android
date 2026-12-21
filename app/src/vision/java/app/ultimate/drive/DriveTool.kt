@@ -583,7 +583,7 @@ private fun FlexDrive(
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (active) {
-                    BigButton("Save 60 s", Accent, Modifier.weight(1.3f), Icons.Rounded.Bookmark) { DashCamService.keep(context) }
+                    BigButton("Keep this", Accent, Modifier.weight(1.3f), Icons.Rounded.Bookmark) { DashCamService.keep(context) }
                     BigButton("Stop", Card, Modifier.weight(1f), Icons.Rounded.Stop) { DashCamService.stop(context) }
                 } else BigButton("Record", Rec, Modifier.weight(1f), Icons.Rounded.FiberManualRecord, onRecord)
             }

@@ -76,11 +76,17 @@ object DriveSignal {
         runCatching { WhenDriving.valueOf(prefs(context).getString("when", null)!!) }.getOrDefault(WhenDriving.Ask)
     fun dashStart(context: Context): DashStart =
         runCatching { DashStart.valueOf(prefs(context).getString("dash", null)!!) }.getOrDefault(DashStart.Ask)
+    fun nav(context: Context): NavApp =
+        runCatching { NavApp.valueOf(prefs(context).getString("nav", null)!!) }.getOrDefault(NavApp.Maps)
     fun mph(context: Context): Boolean = prefs(context).getBoolean("mph", DriveText.milesHere(java.util.Locale.getDefault().country))
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("drive", Context.MODE_PRIVATE)
 
     /** The dash cam is recording in this process right now (set by the dash cam itself). */
     @Volatile var dashLive = false
+        set(v) { val was = field; field = v; if (was != v) onChange?.invoke(if (v) "dash_on" else "dash_off") }
+
+    /** Told when the dash cam starts or stops ("dash_on", "dash_off") and when a car you marked connects or drops ("car_on", "car_off"). */
+    @Volatile var onChange: ((String) -> Unit)? = null
 
     /**
      * The dash cam marks when it starts and clears the mark when it stops properly, so a recording that ended without Stop (the app

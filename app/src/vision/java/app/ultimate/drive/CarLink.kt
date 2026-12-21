@@ -45,8 +45,8 @@ class CarLink : BroadcastReceiver() {
             return
         }
         when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> { connected = true; carName = s.cars[address]; DriveSignal.car.value = DriveSignal.CarSeen(address, carName, marked = true); started(context, s) }
-            BluetoothDevice.ACTION_ACL_DISCONNECTED -> { connected = false; if (DriveSignal.car.value?.address == address) DriveSignal.car.value = null; ended(context) }
+            BluetoothDevice.ACTION_ACL_CONNECTED -> { connected = true; carName = s.cars[address]; DriveSignal.car.value = DriveSignal.CarSeen(address, carName, marked = true); tell("car_on"); started(context, s) }
+            BluetoothDevice.ACTION_ACL_DISCONNECTED -> { connected = false; if (DriveSignal.car.value?.address == address) DriveSignal.car.value = null; tell("car_off"); ended(context) }
         }
     }
 
@@ -56,6 +56,9 @@ class CarLink : BroadcastReceiver() {
         @Volatile var carName: String? = null
         private const val CHANNEL = "drive"
         private const val ID = 97
+
+        // Posted, so that when this broadcast is what started the app, Rules is listening by the time it goes out.
+        private fun tell(what: String) { android.os.Handler(android.os.Looper.getMainLooper()).post { DriveSignal.onChange?.invoke(what) } }
 
         fun started(context: Context, s: DriveSettings) {
             val withCam = s.dashStart == DashStart.Auto

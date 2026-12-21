@@ -247,6 +247,11 @@ object SenseNames {
         "identity:walking" to "I am Walking (Identities)",
         "identity:left_walking" to "I stop Walking (Identities)",
         "identity:" to "my environment identity changes (Identities)",
+        "drive:car_on" to "my car's Bluetooth connects (Drive)",
+        "drive:car_off" to "my car's Bluetooth disconnects (Drive)",
+        "drive:dash_on" to "the dash cam starts",
+        "drive:dash_off" to "the dash cam stops",
+        "recorder:saved" to "I finish a recording",
         "spatial:watch_near" to "my watch comes close to the phone",
         "spatial:watch_far" to "my watch moves away from the phone",
         "spatial:watch_gone" to "my watch goes out of range",
@@ -313,6 +318,7 @@ object SenseNames {
      * or null for non-paired or already-leave signals.
      */
     fun leaveKeyFor(key: String): String? {
+        if (key == "drive:car_on" || key == "drive:dash_on") return key.removeSuffix("on") + "off"
         if (!key.startsWith("identity:")) return null
         val slug = key.removePrefix("identity:")
         if (slug.isEmpty() || slug == "unknown" || slug.startsWith("left_")) return null

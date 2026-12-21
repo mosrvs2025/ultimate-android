@@ -172,6 +172,12 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
         automations.watchScreenRecordings()
         // Everything sensed is offered to Automations: the modules never need to know who listens.
         if (BuildConfig.HAS_RULES) watch.launch { senses.signals.collect { s -> rules.fire(app.ultimate.rules.Event.Sensed(s.key, s.label)) } }
+        // Drive tells the bus too, so rules can react to your car and the dash cam.
+        app.ultimate.drive.DriveSignal.onChange = { k ->
+            senses.publish(app.ultimate.core.Signal("drive", k, when (k) {
+                "car_on" -> "Your car connected"; "car_off" -> "Your car disconnected"; "dash_on" -> "The dash cam started"; else -> "The dash cam stopped"
+            }))
+        }
         // Spatial gestures: bring the watch close to open the Orb, move it away to close it (when turned on in Spatial).
         watch.launch {
             senses.signals.collect { s ->
