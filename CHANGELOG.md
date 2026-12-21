@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.9.0
+- Blueprint now says what your phone senses, in plain words. Around you shows live tiles: Motion (still, held, moving), Light (dim, indoor, daylight), Heading (facing north-east), Tilt, Air pressure with your height and whether you went up or down a floor, Magnetic field (metal or a magnet nearby), plus Humidity, Temperature and Proximity on phones that have them.
+- Tap any tile for one sentence on what it means.
+- Location, Bluetooth and Wi-Fi say what they found: "Found you · within 8 m", "12 devices nearby", "9 networks". Their dot breathes while they're still looking.
+- Saving is simpler: Save last few seconds, Save next 10 s, or add a photo. The long notes are folded into How Blueprint works & privacy.
+- Saved moments tell you what happened, for example "Light went from bright indoors to dim", "Biggest movement at −7.9 s: a quick jolt" or "Air pressure held steady". The sensor list uses everyday names.
+
 ## 3.8.0
 - Drive has music controls pinned below the dashboard, Flex included: open the player, previous, play/pause and next, as big 56 dp buttons. They show the song, cover and progress when notification access is on. Without it they still send media keys to your music app.
 - Squeeze can queue more batches while one is compressing, each with its own settings. Duplicates are skipped and interrupted jobs can be retried.

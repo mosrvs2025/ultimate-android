@@ -51,21 +51,74 @@ internal class BlueprintAnalysis(val origin: Long, val start: Long, val end: Lon
         if (value.isFinite()) tracks.getOrPut(label.first) { BlueprintTrack(start,end,label.second) }.add(stamp,value)
     }
 
+    /** What happened, in plain words: each line says what the reading means, not just its number. */
     fun highlights(): List<String> = buildList {
         val motion = tracks["Movement"]
-        if (motion != null) add("Acceleration without gravity peaked at %.2f m/s², %.2f s from the tap.".format(motion.max,seconds(motion.peak)))
-        else tracks["Acceleration with gravity"]?.let {
-            add("Acceleration reached %.2f m/s² including gravity. A resting phone typically reads about 9.81.".format(it.max))
+        if (motion != null) {
+            val what = when {
+                motion.max < 0.5f -> "a small nudge"
+                motion.max < 3f -> "a quick jolt, like picking up or putting down the phone"
+                motion.max < 10f -> "a hard knock, or a drop onto something soft"
+                else -> "a strong impact"
+            }
+            add("Biggest movement at %+.1f s: %s (%.2f m/s² without gravity).".format(seconds(motion.peak), what, motion.max))
+        } else tracks["Acceleration with gravity"]?.let {
+            add("The phone moved by up to %.1f m/s² beyond gravity (a resting phone reads about 9.81).".format((it.max - 9.81f).coerceAtLeast(0f)))
         }
         tracks["Recorded sound"]?.let {
-            add("The loudest 50 ms window began at %.2f s from the tap. This measures the recording level.".format(seconds(it.peak)))
+            add("The loudest moment was at %+.1f s. This is the recording's level, not a sound meter.".format(seconds(it.peak)))
         } ?: tracks["Mic peak"]?.let {
-            add("The highest microphone reading arrived at %.2f s. The phone measures relative sound level.".format(seconds(it.peak)))
+            add("The loudest moment was at %+.1f s.".format(seconds(it.peak)))
         }
-        tracks["Light"]?.let { add("Light at the phone ranged from %.0f to %.0f lux. A shadow or tilt can change the reading.".format(it.min,it.max)) }
-        tracks["Pressure"]?.let { add("Air pressure varied by %.3f hPa.".format(it.max-it.min)) }
-        counts["ble"]?.let { add("$it Bluetooth signal samples. One device can produce many samples.") }
-        if (linked>0) add("$linked measurements came from linked devices. Their timing is approximate.")
+        tracks["Light"]?.let {
+            val from = BlueprintSense.light(it.first.takeIf { v -> v.isFinite() } ?: it.min)
+            val to = BlueprintSense.light(it.last.takeIf { v -> v.isFinite() } ?: it.max)
+            val low = BlueprintSense.light(it.min); val high = BlueprintSense.light(it.max)
+            add(when {
+                low.label == high.label -> "Light stayed ${low.label.lowercase()} (%.0f to %.0f lux).".format(it.min, it.max)
+                from.label != to.label -> "Light went from ${from.label.lowercase()} to ${to.label.lowercase()} (${from.value} → ${to.value}): the phone was moved, turned or covered."
+                else -> "Light dipped or flared between ${low.label.lowercase()} and ${high.label.lowercase()} (%.0f to %.0f lux), then came back: a shadow, a hand, or a turn.".format(it.min, it.max)
+            })
+        }
+        tracks["Pressure"]?.let {
+            val change = it.max - it.min
+            add(if (change < 0.15f) "Air pressure held steady, so the phone stayed at the same height."
+                else "Air pressure changed by %.2f hPa: about %.0f m up or down (a floor is about 3 m).".format(change, change / 0.12f))
+        }
+        tracks["Magnetic field"]?.let {
+            if (it.max > 80f) add("The magnetic field rose to %.0f µT: metal or a magnet came close to the phone.".format(it.max))
+        }
+        tracks["Bluetooth"]?.let {
+            add("Bluetooth signals heard %d times. The strongest was ${BlueprintSense.signalPlace(it.max.toInt())}.".format(counts["ble"] ?: 0))
+        }
+        if (linked>0) add("$linked readings came from your linked devices. Their timing is approximate.")
+    }
+
+    /** A sensor's name as a person would say it, for the list of readings. */
+    fun friendly(source: String): String = when {
+        source.startsWith("mesh.") -> "Linked " + source.removePrefix("mesh.").replace('.', ' ')
+        else -> when (source.removePrefix("android.sensor.")) {
+            "accelerometer" -> "Acceleration"
+            "linear_acceleration" -> "Movement (without gravity)"
+            "gravity" -> "Gravity (which way is down)"
+            "gyroscope" -> "Rotation speed"
+            "magnetic_field" -> "Magnetic field"
+            "rotation_vector" -> "Orientation (with compass)"
+            "game_rotation_vector" -> "Orientation (without compass)"
+            "light" -> "Light"
+            "pressure" -> "Air pressure"
+            "proximity" -> "Proximity"
+            "relative_humidity" -> "Humidity"
+            "ambient_temperature" -> "Air temperature"
+            "hinge_angle" -> "Hinge angle"
+            "location" -> "Location (GPS)"
+            "ble" -> "Bluetooth signals"
+            "wifi_cache" -> "Wi-Fi signals"
+            "audio_peak" -> "Microphone level"
+            "preview" -> "Camera brightness"
+            "marker" -> "Markers (taps and starts)"
+            else -> source.removePrefix("android.sensor.").replace('_', ' ')
+        }
     }
 }
 

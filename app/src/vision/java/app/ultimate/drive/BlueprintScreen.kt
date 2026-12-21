@@ -92,10 +92,10 @@ internal fun BlueprintScreen(exit: () -> Unit) {
         var items by remember { mutableStateOf<List<File>?>(null) }
         LaunchedEffect(Unit) { items = withContext(Dispatchers.IO) { BlueprintFiles.all(ctx) } }
         Column(Modifier.fillMaxSize().background(ink).verticalScroll(rememberScrollState()).padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Action("‹  Capture") { library = false }
-            Text("Analyze a Blueprint",fontSize=28.sp,color=Color.White)
-            Text("Private on this phone · exports include any recorded location and audio.",color=haze)
-            if (items?.isEmpty() == true) Text("Your first capture will appear here.",color=mint)
+            Action("‹  Back to live") { library = false }
+            Text("Saved moments",fontSize=28.sp,color=Color.White)
+            Text("Tap one to see what happened. Private on this phone; an export includes any location and sound it recorded.",color=haze)
+            if (items?.isEmpty() == true) Text("Nothing saved yet. Use Save a moment on the live screen.",color=mint)
             items.orEmpty().forEach { folder ->
                 val mode = when {
                     File(folder,"capture.m4a").exists() -> "Audio"
@@ -193,13 +193,63 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         if (resumed) cam.saved?.let(inspect)
     }
     BackHandler { if (cam.listening) cam.finishAudio("Manual") else if (cam.filming) cam.stop() else if (!cam.busy) exit() }
+    var about by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102E36),ink,ink)))
         .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
             Action("‹  Back",!cam.busy) { exit() }
             Text("Blueprint",Modifier.weight(1f).padding(start=10.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=21.sp)
-            Action("Analyze",!cam.busy) { library() }
+            Action("Saved  ›",!cam.busy) { library() }
         }
+        Text("What your phone senses around you, right now. Tap any tile to see what it means.",color=haze,fontSize=14.sp)
+
+        // ---- around you, live
+        Row(verticalAlignment=Alignment.CenterVertically) {
+            Text("Around you",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.weight(1f))
+            val rate=if(now>opened) (count*1_000_000_000L/(now-opened).coerceAtLeast(1L)) else 0L
+            Text(if(resumed) "● Live · $rate readings/s" else "Paused",color=if(resumed) mint else haze,fontSize=12.sp)
+        }
+        AroundYou(tiles(feed,graph,location,bluetooth,now))
+
+        // ---- optional sources, each saying what it found
+        Text("Sense more",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
+        Text("These use extra permissions and battery, so they're off until you turn them on.",color=haze,fontSize=13.sp)
+        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
+            val gpsState = when {
+                !location -> "Off"
+                feed.fixTime != null -> feed.accuracyM?.let { "Found you · within ${it.toInt()} m" } ?: "Found you"
+                feed.gps == "Searching" -> "Looking for satellites…"
+                feed.gps == "Unavailable" -> "Location is off in settings"
+                else -> feed.gps
+            }
+            SourceChip("Location",gpsState,location,location && feed.fixTime==null && feed.gps=="Searching",!cam.busy) {
+                if (location) location=false else request("GPS",Manifest.permission.ACCESS_FINE_LOCATION)
+            }
+            val (devices,_) = if (bluetooth) feed.devices(now) else 0 to null
+            val bleState = when {
+                !bluetooth -> "Off"
+                feed.radio == "Scanning" -> if (devices==0) "Listening for devices…" else "$devices ${if(devices==1) "device" else "devices"} nearby"
+                feed.radio == "Unavailable" -> "Bluetooth is off"
+                else -> feed.radio
+            }
+            SourceChip("Bluetooth",bleState,bluetooth,bluetooth && feed.radio=="Scanning" && devices==0,!cam.busy) {
+                if (bluetooth) bluetooth=false else request("BLE",blePermission)
+            }
+            val wifiState = when {
+                !location -> "Needs Location on"
+                feed.wifiSeen.isNotEmpty() -> "${feed.wifiSeen.size} networks · tap to refresh"
+                feed.wifi == "Off" -> "Tap to read"
+                feed.wifi == "No recent results" -> "None in the last 30 s"
+                else -> feed.wifi
+            }
+            SourceChip("Wi-Fi",wifiState,location && feed.wifiSeen.isNotEmpty(),false,!cam.busy) {
+                if (!location) request("GPS",Manifest.permission.ACCESS_FINE_LOCATION) else feed.wifiSnapshot()
+            }
+        }
+        if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
+
+        // ---- save a moment
+        Text("Save a moment",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp,modifier=Modifier.padding(top=6.dp))
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
             listOf("Snapshot","Record","Video").forEach { label ->
                 Box(Modifier.weight(1f).clip(curve).background(if (mode == label) mint else panel)
@@ -216,18 +266,18 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         Column(Modifier.fillMaxWidth().clip(curve).background(panel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(when {
                 cam.listening || cam.filming -> "● Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s"
-                mode=="Record" -> "Record your surroundings"
-                mode=="Snapshot" -> "Keep the last few seconds"
+                mode=="Record" -> "Record sound and sensors"
+                mode=="Snapshot" -> "Save the last few seconds"
                 else -> "Film with sensor readings"
-            },color=if(cam.listening || cam.filming) Color(0xffffab93) else Color.White,fontSize=21.sp,fontWeight=FontWeight.Bold)
+            },color=if(cam.listening || cam.filming) Color(0xffffab93) else Color.White,fontSize=19.sp,fontWeight=FontWeight.Bold)
             Text(when(mode) {
-                "Snapshot" -> "Up to ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of recent readings. Add a photo or collect 10 more seconds. No audio."
-                "Video" -> "Up to 60 seconds of video with readings. Microphone ${if(audio) "on" else "off"}."
-                else -> "Microphone and sensors together. Keep this screen open. Leaving ends and saves the recording."
+                "Snapshot" -> "Something just happened? Save the last ${((now-opened)/1_000_000_000).coerceIn(0L,10L)} s of readings, or the next 10 s. Add a photo if you like. No sound."
+                "Video" -> "Up to a minute of video with every reading alongside. Microphone ${if(audio) "on" else "off"}."
+                else -> "Sound and sensors together, until you tap Stop. Keep this screen open; leaving saves it."
             },color=haze,fontSize=14.sp)
             if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxWidth().height(216.dp).clip(curve))
             if (mode=="Record") {
-                Action(if(cam.listening) "Stop & save" else "Record audio + sensors",
+                Action(if(cam.listening) "Stop & save" else "Start recording",
                     cam.listening || (resumed && !cam.busy && dash.startedMs==0L),true) {
                     if (cam.listening) cam.finishAudio("Manual")
                     else if (allowed(Manifest.permission.RECORD_AUDIO)) { notice=""; cam.listen() }
@@ -244,45 +294,44 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 else TextButton(enabled=!cam.busy,onClick={ camera=false }) { Text("Remove camera",color=mint) }
             } else {
                 if (mode=="Snapshot") {
-                    Action("Save recent readings",resumed && !cam.busy,true) { cam.begin(); cam.commit("Signals") }
-                    TextButton(enabled=resumed && !cam.busy,onClick={
-                        cam.begin()
-                        scope.launch {
-                            for (i in 10 downTo 1) { cam.status = "Collecting readings · $i s left"; delay(1000) }
-                            cam.commit("Moment")
+                    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        Action("Save last few seconds",resumed && !cam.busy,true) { cam.begin(); cam.commit("Signals") }
+                        Action("Save next 10 s",resumed && !cam.busy) {
+                            cam.begin()
+                            scope.launch {
+                                for (i in 10 downTo 1) { cam.status = "Collecting readings · $i s left"; delay(1000) }
+                                cam.commit("Moment")
+                            }
                         }
-                    }) { Text("Include the next 10 seconds",color=mint) }
+                    }
                 }
                 TextButton(enabled=!cam.busy && dash.startedMs==0L,onClick={ request("Camera",Manifest.permission.CAMERA) }) {
-                    Text(if(movie) "Enable camera" else "Add a photo",color=mint)
+                    Text(if(movie) "Turn on the camera" else "+ Add a photo",color=mint)
                 }
             }
             if (dash.startedMs>0L) Text("Stop the dash cam before using the microphone or camera.",color=haze)
             if (cam.busy || camera || cam.status.startsWith("Save failed") || cam.status.startsWith("Cannot record"))
                 Text(cam.status,color=mint,fontSize=14.sp)
-            if (notice.isNotBlank()) Text(notice,color=Color(0xFFFFCB99))
         }
-        Text("After saving, see what changed. Analyze opens your library.",color=haze,fontSize=13.sp)
+        Text("Saved moments open in Saved, with a plain summary of what changed.",color=haze,fontSize=13.sp)
         SceneLink.transport?.let { transport ->
             ScenePanel(transport,feed,resumed,cam.busy,cam.listening || cam.filming)
         }
-        Text("Optional sources",color=Color.White,fontWeight=FontWeight.Bold)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
-            Action(if (!location) "GPS off" else if (feed.fixTime == null) "GPS · ${feed.gps}" else BlueprintClock.state(feed.fixTime,now),!cam.busy,location) {
-                if (location) location=false else request("GPS",Manifest.permission.ACCESS_FINE_LOCATION)
-            }
-            Action("BLE · ${feed.radio}",!cam.busy,bluetooth) {
-                if (bluetooth) bluetooth=false else request("BLE",blePermission)
-            }
+
+        // ---- the fine print, folded away
+        Row(Modifier.fillMaxWidth().clip(curve).clickable { about=!about }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
+            Text("How Blueprint works & privacy",color=mint,fontSize=15.sp,modifier=Modifier.weight(1f))
+            Text(if(about) "▴" else "▾",color=mint)
         }
-        if (location) Action("Read Wi-Fi cache · ${feed.wifi}",!cam.busy) { feed.wifiSnapshot() }
-        Text("Live preview · $count readings since opening",color=mint,fontSize=14.sp)
-        Trace(graph)
-        Text("Acceleration includes gravity. The phone can read about 9.81 m/s² even at rest.",color=haze,fontSize=13.sp)
-        Text(listOfNotNull(feed.lux?.let { "${it.toInt()} lx" },feed.pressure?.let { "${it.toInt()} hPa" },
-            feed.strength?.let { "Last Bluetooth $it dBm" }).joinToString("   ·   "),color=Color.White)
-        Text("GPS enables an optional Wi-Fi cache reading. Results up to 30 seconds old retain their scan time. No network names or addresses.",color=haze,fontSize=13.sp)
-        Text("Changing GPS or Bluetooth starts a new signal buffer. BLE samples signal strength only. Saved captures stay private until exported. Use while parked.",color=haze,fontSize=13.sp)
+        if (about) Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            listOf(
+                "Blueprint reads the phone's own sensors about 25 times a second while this screen is open, and keeps the last minute or so in memory. Nothing is saved until you save a moment.",
+                "Motion includes gravity: a phone lying still reads about 9.81 m/s². The Motion tile shows how much that wobbles, which is what moving looks like.",
+                "Location is only used while it's on. Wi-Fi reads the phone's recent scan (up to 30 s old): signal strengths and channels only, no network names or addresses.",
+                "Bluetooth saves signal strength only. To count devices, the screen keeps a throwaway number for each for a few seconds; it's never saved.",
+                "Turning Location or Bluetooth on or off starts a fresh buffer. Saved moments stay private on this phone until you export them. Use while parked.",
+            ).forEach { Text(it,color=haze,fontSize=13.sp,lineHeight=18.sp) }
+        }
     }
 }
 
@@ -359,16 +408,16 @@ private fun Review(dir: File, back: () -> Unit) {
         if (data==null && note.isEmpty()) Text("Analyzing on this phone…",color=haze)
         data?.let { d ->
             val a=d.analysis
-            Text("What changed",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
-            Text("%.2f s  ·  %d timeline entries".format(a.span/1e9,a.counts.values.sum()),color=mint)
+            Text("What happened",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
+            Text("%.1f seconds  ·  %d readings from %d sensors".format(a.span/1e9,a.counts.values.sum(),a.counts.size),color=mint)
             d.warnings.forEach { Text(it,color=Color(0xFFFFCB99)) }
             val insights=remember(d) { a.highlights() }
-            if (insights.isEmpty()) Text("Too few supported readings for a summary.",color=haze)
-            insights.take(3).forEach { Text(it,color=Color.White) }
-            if (insights.size>3) {
+            if (insights.isEmpty()) Text("Too few readings to say what happened.",color=haze)
+            insights.take(4).forEach { Row { Text("•  ",color=mint); Text(it,color=Color.White,lineHeight=20.sp) } }
+            if (insights.size>4) {
                 var more by remember { mutableStateOf(false) }
                 TextButton(onClick={ more=!more }) { Text(if(more) "Show less" else "More findings",color=mint) }
-                if(more) insights.drop(3).forEach { Text(it,color=haze) }
+                if(more) insights.drop(4).forEach { Row { Text("•  ",color=mint); Text(it,color=haze,lineHeight=20.sp) } }
             }
         }
         if (image.exists()) {
@@ -385,9 +434,12 @@ private fun Review(dir: File, back: () -> Unit) {
         }
         data?.let { d ->
             ExploreTake(d.analysis,sound,movie)
-            TextButton(onClick={details=!details}) { Text(if(details) "Hide advanced details" else "Advanced details",color=mint) }
-            if(details) d.analysis.counts.forEach { (key,count) ->
-                Text("${key.removePrefix("android.sensor.").replace('_',' ')}   ·   $count",color=haze)
+            TextButton(onClick={details=!details}) { Text(if(details) "Hide the sensor list" else "Which sensors were read",color=mint) }
+            if(details) d.analysis.counts.entries.sortedByDescending { it.value }.forEach { (key,count) ->
+                Row(Modifier.fillMaxWidth()) {
+                    Text(d.analysis.friendly(key),color=Color.White,modifier=Modifier.weight(1f))
+                    Text("$count  ·  %.0f/s".format(count/(d.analysis.span/1e9).coerceAtLeast(0.1)),color=haze)
+                }
             }
         }
         Text("Exports include all collected data, including precise GPS and audio if enabled. Drive clips stay in your gallery.",color=haze)
@@ -512,7 +564,15 @@ private fun ExploreTake(a: BlueprintAnalysis,sound: File,movie: File) {
     }
     val current=track.bins[track.index(cursor)]
     val fmt=if(chosen=="Pressure") "%.3f" else "%.2f"
-    Text(if(current.isFinite()) fmt.format(current)+" "+track.unit else "No sample in this interval",color=mint,fontSize=18.sp)
+    val meaning = if (!current.isFinite()) null else when (chosen) {
+        "Light" -> BlueprintSense.light(current).label
+        "Movement" -> BlueprintSense.motion(current).label
+        "Magnetic field" -> BlueprintSense.magnetic(current).label
+        "Pressure" -> BlueprintSense.pressure(current).label
+        "Bluetooth" -> BlueprintSense.signalPlace(current.toInt())
+        else -> null
+    }
+    Text(if(current.isFinite()) fmt.format(current)+" "+track.unit+(meaning?.let { "  ·  $it" } ?: "") else "No reading at this moment",color=mint,fontSize=18.sp)
     Canvas(Modifier.fillMaxWidth().height(100.dp).clip(curve).background(panel)
         .pointerInput(track,player,length) { detectTapGestures { jump(it.x/size.width.coerceAtLeast(1)) } }) {
         val step=size.width/track.bins.size

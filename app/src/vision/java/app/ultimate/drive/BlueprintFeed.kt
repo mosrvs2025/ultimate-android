@@ -55,6 +55,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
             val now = SystemClock.elapsedRealtimeNanos()
             val fresh = cached.filter { it.timestamp > 0 && now-it.timestamp*1000L in 0L..30_000_000_000L }
             // Store channel conditions only. No SSIDs, BSSIDs or other device identifiers.
+            wifiSeen = fresh.map { it.frequency to it.level }
             fresh.sortedByDescending { it.level }.take(32).forEach {
                 add("wifi_cache", it.timestamp*1000L,JSONObject().put("mhz",it.frequency).put("rssiDbm",it.level))
             }
@@ -64,6 +65,30 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
     var strength: Int? = null
     var lux: Float? = null
     var pressure: Float? = null
+    // What the "Around you" panel reads. Held in memory only, for the screen; nothing here is written to a capture beyond the usual rows.
+    var gravity: FloatArray? = null; private set
+    var fieldUt: Float? = null; private set
+    var azimuth: Float? = null; private set
+    var humidity: Float? = null; private set
+    var temperature: Float? = null; private set
+    var near: Boolean? = null; private set
+    var accuracyM: Float? = null; private set
+    var speedMps: Float? = null; private set
+    var wifiSeen: List<Pair<Int, Int>> = emptyList(); private set
+    private val pressures = java.util.ArrayDeque<Pair<Long, Float>>()
+    /** How much the air pressure moved over about the last minute (positive = rising), once there's half a minute to go on. */
+    fun pressureChange(now: Long = SystemClock.elapsedRealtimeNanos()): Float? {
+        val first = pressures.firstOrNull() ?: return null
+        val lastP = pressures.lastOrNull() ?: return null
+        if (now - first.first < 30_000_000_000L) return null
+        return lastP.second - first.second
+    }
+    // Bluetooth devices heard recently: a throwaway number per device so they can be counted, kept a few seconds, never saved.
+    private val heard = HashMap<Int, Pair<Int, Long>>()
+    fun devices(now: Long = SystemClock.elapsedRealtimeNanos()): Pair<Int, Int?> {
+        heard.entries.removeAll { now - it.value.second > 12_000_000_000L }
+        return heard.size to heard.values.maxOfOrNull { it.first }
+    }
     val channels get() = last.size
     fun graph() = trace.toList()
     fun start() {
@@ -121,7 +146,23 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
                 trace.addLast(kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat())
             }
             Sensor.TYPE_LIGHT -> lux = e.values[0]
-            Sensor.TYPE_PRESSURE -> pressure = e.values[0]
+            Sensor.TYPE_PRESSURE -> {
+                pressure = e.values[0]
+                val now = SystemClock.elapsedRealtimeNanos()
+                if ((pressures.lastOrNull()?.first ?: 0L) < now - 1_000_000_000L) pressures.addLast(now to e.values[0])
+                while (pressures.size > 2 && now - pressures.first().first > 75_000_000_000L) pressures.removeFirst()
+            }
+            Sensor.TYPE_GRAVITY -> gravity = e.values.copyOf(3)
+            Sensor.TYPE_MAGNETIC_FIELD -> fieldUt = kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble() * it }).toFloat()
+            Sensor.TYPE_ROTATION_VECTOR -> {
+                val r = FloatArray(9); val o = FloatArray(3)
+                SensorManager.getRotationMatrixFromVector(r, e.values)
+                SensorManager.getOrientation(r, o)
+                azimuth = ((Math.toDegrees(o[0].toDouble()) + 360) % 360).toFloat()
+            }
+            Sensor.TYPE_RELATIVE_HUMIDITY -> humidity = e.values[0]
+            Sensor.TYPE_AMBIENT_TEMPERATURE -> temperature = e.values[0]
+            Sensor.TYPE_PROXIMITY -> near = e.values[0] < e.sensor.maximumRange.coerceAtMost(5f)
         }
         add(e.sensor.stringType,e.timestamp,JSONObject().put("accuracy",e.accuracy).put("values",JSONArray(e.values)))
     }
@@ -131,6 +172,8 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         fixTime = l.elapsedRealtimeNanos
         gps = "Live"
         val row = JSONObject().put("latitude",l.latitude).put("longitude",l.longitude).put("provider",l.provider)
+        accuracyM = if (l.hasAccuracy()) l.accuracy else null
+        speedMps = if (l.hasSpeed()) l.speed else null
         if (l.hasAccuracy()) row.put("accuracyM",l.accuracy)
         if (l.hasSpeed()) row.put("speedMps",l.speed.toDouble())
         if (l.hasBearing()) row.put("bearingDeg",l.bearing.toDouble())
@@ -150,6 +193,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         override fun onScanResult(type: Int, result: ScanResult) {
             if (!open) return
             val now = SystemClock.elapsedRealtimeNanos()
+            runCatching { heard[result.device.address.hashCode()] = result.rssi to now }
             if (now-lastRadio < 100_000_000L) { skipped++; return }
             strength = result.rssi
             lastRadio = now
@@ -188,6 +232,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
     }
     fun close() {
         shared.clear()
+        heard.clear()
         open = false
         sm.unregisterListener(this)
         runCatching { lm.removeUpdates(listener) }

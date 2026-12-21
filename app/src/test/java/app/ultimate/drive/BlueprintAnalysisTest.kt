@@ -19,7 +19,7 @@ class BlueprintAnalysisTest {
         assertEquals(350L,a.tracks.getValue("Movement").peak)
         assertEquals(1.5f,a.tracks.getValue("Movement").max,0f)
         assertEquals(14f,a.tracks.getValue("Acceleration with gravity").max,0f)
-        assertTrue(a.highlights().first().contains("without gravity"))
+        assertTrue(a.highlights().first().contains("a quick jolt"))
     }
 
     @Test fun unknownPeerChannelsAreCountedWithoutInventingUnits() {
@@ -46,5 +46,18 @@ class BlueprintAnalysisTest {
         repeat(20) { meter.sample(32767) }
         assertEquals(50_000_000L,track.peak)
         assertEquals(-6.02f,track.max,.01f)
+    }
+
+    @Test fun findingsSayWhatTheReadingsMean() {
+        val a=BlueprintAnalysis(5_000_000_000L,0,10_000_000_000L)
+        a.read(reading(1_000_000_000L,"light",560.0))
+        a.read(reading(9_000_000_000L,"light",59.0))
+        a.read(reading(2_000_000_000L,"pressure",1002.10))
+        a.read(reading(8_000_000_000L,"pressure",1002.14))
+        val h=a.highlights()
+        assertTrue(h.toString(), h.any { it.startsWith("Light went from bright indoors to dim") })
+        assertTrue(h.toString(), h.any { it.startsWith("Air pressure held steady") })
+        assertEquals("Orientation (with compass)", a.friendly("android.sensor.rotation_vector"))
+        assertEquals("Bluetooth signals", a.friendly("ble"))
     }
 }
