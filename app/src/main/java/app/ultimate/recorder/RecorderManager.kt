@@ -285,6 +285,7 @@ class RecorderManager(private val context: Context) {
                     val ms = AacRemux.copy(context, android.net.Uri.fromFile(file), m4a)
                     if (ms <= 0) error(if (ok) "nothing was recorded" else "the microphone stopped")
                     publishFile(m4a, RecorderMath.defaultName(s.startedAt), s.startedAt, ms, RecorderMath.downsample(allLevels, 400), s.bookmarks.filter { it < ms }, s.quality.name)
+                    (context.applicationContext as? app.ultimate.UltimateApp)?.senses?.publish(app.ultimate.core.Signal("recorder", "saved", "You finished a recording"))
                 }.onFailure { error.value = "Couldn't save the recording: ${it.message}" }
                 m4a?.delete(); file?.delete(); file?.let { File(it.path + ".json").delete() }; temp = null
                 _state.value = State.Idle

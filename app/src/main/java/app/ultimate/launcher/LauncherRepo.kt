@@ -1,5 +1,9 @@
 package app.ultimate.launcher
 
+import app.ultimate.moments.DriveFacts
+import app.ultimate.moments.MomentFacts
+import app.ultimate.moments.MomentReader
+import app.ultimate.moments.MomentStore
 import app.ultimate.schedule.ScheduleReader
 import app.ultimate.schedule.ScheduleSettings
 import app.ultimate.timeline.ChargeLog
@@ -182,6 +186,21 @@ class LauncherRepo(context: Context) {
     }
 
     fun act(id: String) = NowReader.act(app, id)
+
+    /** What you did with earlier moments, and the facts the current one is picked from. */
+    val moments = MomentStore(app)
+    private val _momentFacts = MutableStateFlow<MomentFacts?>(null)
+    val momentFacts: StateFlow<MomentFacts?> = _momentFacts
+    private var momentsSeeded = false
+
+    /** Reads what you're in the middle of, off the main thread. [drive] is what the home screen itself has noticed. */
+    suspend fun refreshMoments(drive: DriveFacts?) {
+        if (momentsSeeded) return
+        val labels = _apps.value.associate { it.pkg to it.label }
+        _momentFacts.value = withContext(Dispatchers.IO) { runCatching { MomentReader.read(app, labels, drive) }.getOrNull() }
+    }
+
+    internal fun seedMoments(facts: MomentFacts) { momentsSeeded = true; _momentFacts.value = facts }
 
     /** For previews and tests: a fixed set of apps instead of the phone's. */
     internal fun seed(apps: List<HomeApp>, favourites: List<String>) { _apps.value = apps; _favourites.value = favourites }

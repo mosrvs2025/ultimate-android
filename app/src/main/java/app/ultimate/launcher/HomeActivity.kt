@@ -42,9 +42,7 @@ class HomeActivity : FragmentActivity() {
                 val openTool = { tool: String, source: String? -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, tool).also { i -> source?.let { i.putExtra(MainActivity.EXTRA_SOURCE, it) } }) }
                 androidx.compose.foundation.layout.Box {
                     LauncherHome(repo, presses.intValue, onOpenUltimate = { startActivity(Intent(this@HomeActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                        onOpenTool = { tool, source -> openTool(tool, source) })
-                    // "You're driving" over the home screen, in the editions that have Drive mode.
-                    if (hasDrive) DrivingCard { source -> openTool("drive", source) }
+                        onOpenTool = { tool, source -> openTool(tool, source) }, hasDrive = hasDrive)
                 }
             }
         }

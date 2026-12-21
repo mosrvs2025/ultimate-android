@@ -546,6 +546,15 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         var reset by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         GlassCard(title = "Home screen", accent = s.ink) {
+            Toggle("Moments", "One card for what you're in the middle of: driving, a recording you just finished, or a big video you just made. It always says why it's there.", s.moments) { v -> edit { it.copy(moments = v) } }
+            if (s.moments) {
+                val memory by repo.moments.memory.collectAsState()
+                val resting = app.ultimate.moments.MomentKind.entries.filter { memory.resting(it, System.currentTimeMillis()) }
+                if (resting.isNotEmpty()) {
+                    Text("Resting because you kept putting them away: ${resting.joinToString { it.label.lowercase() }}.", color = Liquid.dim, fontSize = 12.sp)
+                    LiquidButton("Show them again", { repo.moments.wake() }, Modifier.fillMaxWidth())
+                }
+            }
             Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
             Toggle("Tick on each letter", "A light tick under your thumb while you slide the letters.", s.railTicks) { v -> edit { it.copy(railTicks = v) } }
             Toggle("Smart dock", "A dock along the bottom with search, your own apps and the ones you open most (learned on this phone). Hold an icon and drag to rearrange it, or drag it up to remove it. Swipe the dock down to shrink it, up to grow it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }

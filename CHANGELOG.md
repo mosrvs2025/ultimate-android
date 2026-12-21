@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.12.0
+- Moments: one card on your home screen for what you're in the middle of. It says why it's there, has the buttons you need next, and goes away when the moment is over. Put the same kind away three times in a row and it rests for two weeks. Turn it off in Home settings.
+- Driving: Drive mode, dash cam, your maps, your music, and the camera of another of your phones if it's on Mesh. It replaces the old driving card.
+- Just finished a recording: get the transcript (on the phone), name it, or share it, right from home.
+- Just made a big video: make it smaller or fit it for Discord. When it's ready, send it from the same card. You still pick the chat and press send.
+- Rules can start when your car connects or disconnects, when the dash cam starts or stops, and when a recording is saved.
+- The floating dash cam button now says Keep this, the same as everywhere else.
+
 ## 3.11.0
 - Blueprint Ambient can draw a signal map (from Codex): during a session with GPS on, it notes the Bluetooth LE and Wi-Fi signals your phone hears, with rough areas and strength, on an offline map and in an encounter list. No device names or addresses are saved, labels like "BLE 3" only last for that session, and nothing leaves the phone unless you export it.
 - Save last 60 s is now Keep this moment, which says what it does: the dash cam only keeps the newest few GB, and this keeps the clip around now (at least 30 s before your tap) in your gallery.

@@ -109,7 +109,7 @@ private val RED = Color(0xFFE53935)
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
-fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
+fun RecordingView(m: RecorderManager, id: String, autoTranscribe: Boolean = false, onAutoTranscribe: () -> Unit = {}, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val all by m.recordings.collectAsStateWithLifecycle()
     val rec = all.firstOrNull { it.id == id } ?: run { LaunchedEffect(Unit) { onBack() }; return }
@@ -190,6 +190,9 @@ fun RecordingView(m: RecorderManager, id: String, onBack: () -> Unit) {
             } finally { progress = null; job = null }
         }
     }
+
+    // "Get transcript" on the home screen: start right away, unless there already is one.
+    LaunchedEffect(autoTranscribe, loaded) { if (autoTranscribe && loaded) { onAutoTranscribe(); if (doc == null && job == null) transcribe() } }
 
     var editing by remember { mutableStateOf<Int?>(null) }
     var renaming by remember { mutableStateOf<Int?>(null) }

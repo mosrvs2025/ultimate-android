@@ -15,7 +15,7 @@ import app.ultimate.home.EntryOrigin
 import app.ultimate.home.YouTarget
 
 class MainActivity : FragmentActivity() {
-    companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES" }
+    companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES"; const val EXTRA_ITEM = "app.ultimate.ITEM" }
 
     private val ultimate get() = application as UltimateApp
 
@@ -94,7 +94,7 @@ class MainActivity : FragmentActivity() {
             val origin = if (chakra && !ultimate.inApp.value) EntryOrigin.EXTERNAL else EntryOrigin.OTHER
             ultimate.tools.firstOrNull { it.id == id }?.let {
                 if (chakra) ultimate.shell.hideAbout()
-                ultimate.shell.openFrom(it, origin, app.ultimate.core.ToolLaunch(files, source = source))
+                ultimate.shell.openFrom(it, origin, app.ultimate.core.ToolLaunch(files, openItemId = intent.getStringExtra(EXTRA_ITEM), source = source))
             }
             return
         }

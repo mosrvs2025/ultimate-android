@@ -72,6 +72,15 @@ class DriveDetector(
         return report()
     }
 
+    /**
+     * Called when GPS is listened to again after a break: with no car connected and no fix for as long as a stop takes to count,
+     * a drive noticed by speed is over (it ended while nothing was watching).
+     */
+    fun expire(nowMs: Long): State? {
+        if (!car && state.driving && lastFix >= 0 && nowMs - lastFix >= stopHoldMs) { state = State(false); fastSince = -1; slowSince = -1 }
+        return report()
+    }
+
     private var reported = false
     private fun report(): State? = if (state.driving != reported) { reported = state.driving; state } else null
 }

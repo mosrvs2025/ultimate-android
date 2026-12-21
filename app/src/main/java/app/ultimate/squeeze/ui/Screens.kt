@@ -129,6 +129,7 @@ fun SqueezeScreen(c: SqueezeController, onExit: () -> Unit, launch: ToolLaunch, 
         if (!launch.consumed) {
             launch.consumed = true
             if (launch.uris.isNotEmpty()) c.add(launch.uris)
+            if (launch.source == "discord") c.update { it.copy(mode = Mode.TargetSize, targetMb = app.ultimate.squeeze.model.SizeTargets.DISCORD_MB) }
             launch.openItemId?.let { c.openDetail(it, fromLibrary = true) }
         }
     }

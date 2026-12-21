@@ -112,7 +112,7 @@ import kotlin.math.sin
  */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }) {
+fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, hasDrive: Boolean = false, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }) {
     val allApps by repo.apps.collectAsState()
     // What is drawn is the owner's look with any living-look rule's look on top; the settings sheet edits the owner's own (repo.settings).
     val living by repo.living.collectAsState()
@@ -318,6 +318,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // What is worth offering right now: refreshed every half minute and whenever you come home.
         var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
         LaunchedEffect(homePresses, apps.size) { while (true) { nowItems = repo.now(); delay(30_000) } }
+        // The one thing you're in the middle of, if any.
+        val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
+        val moment = if (settings.moments) rememberMoment(repo, drive) else null
         // The smart dock along the bottom: the apps you open that aren't already favourites on screen. Refreshed each minute and on coming home.
         val dockHidden by repo.dockHidden.collectAsState()
         val dockPinned by repo.dockPinned.collectAsState()
@@ -341,12 +344,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
                 ClockBlock(onOpenUltimate, settings, entry = !dockShown)
                 if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                // While a letter's apps are open they need the room.
+                MomentSlot(repo, moment.takeIf { current == null }, onOpenTool, Modifier.padding(top = 14.dp))
             }
             Column(Modifier.weight(1f).padding(end = if (centred || styled) 0.dp else 76.dp), horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             Spacer(Modifier.height(if (settings.cards.isEmpty() || settings.homeStyle == HomeStyle.Desktop) 36.dp else 24.dp))
             // Desktop keeps its cards on its Today page, with your widgets.
             if (current == null && settings.homeStyle != HomeStyle.Desktop) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
-            if (settings.suggestions && nowItems.isNotEmpty() && current == null) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
+            if (settings.suggestions && nowItems.isNotEmpty() && current == null && moment == null) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
             Box(Modifier.fillMaxWidth().weight(1f)) {
                 val favAlpha = (1f - (if (current != null) 1f else 0f)).coerceIn(0f, 1f)
                 val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)

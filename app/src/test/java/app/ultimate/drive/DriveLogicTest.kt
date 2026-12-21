@@ -47,6 +47,16 @@ class DriveLogicTest {
         assertNull(DriveDetector().onSpeed(0, Float.NaN))
     }
 
+    @Test fun aSpeedDriveNobodyWatchedEndsAfterABreak() {
+        val d = DriveDetector()
+        for (t in 0..20) d.onSpeed(t * 1000L, 12f)
+        d.expire(60_000); assertTrue(d.state.driving)
+        assertFalse(d.expire(20_000 + 3_600_000L)!!.driving)
+        // With the car still connected it's still a drive.
+        val c = DriveDetector().apply { onCar(true) }
+        assertNull(c.expire(3_600_000L)); assertTrue(c.state.driving)
+    }
+
     @Test fun bumpsNeedTwoReadingsAndCoolDown() {
         val b = Impact.Bump()
         val hit = 3f * Impact.G
