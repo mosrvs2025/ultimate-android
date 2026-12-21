@@ -341,5 +341,10 @@
             android:name=".recorder.RecorderService"
             android:exported="false"
             android:foregroundServiceType="microphone" />
+        <service android:name="app.ultimate.drive.AmbientService"
+            android:exported="false" android:foregroundServiceType="specialUse|location">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-started Blueprint motion and environment timeline while screen is off, with notification stop control and 12 hour timeout" />
+        </service>
     </application>
 </manifest>
