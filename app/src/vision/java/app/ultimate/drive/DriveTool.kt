@@ -1,5 +1,6 @@
 package app.ultimate.drive
 
+import app.ultimate.core.PopOut
 import app.ultimate.launcher.PlayerStrip
 import app.ultimate.launcher.rememberTrack
 import app.ultimate.launcher.openPlayer
@@ -282,11 +283,11 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
 
     // While the dash cam records, leaving Ultimate (Home, or switching apps) pops the live picture out into a small floating window.
     DisposableEffect(dash.recording) {
-        if (dash.recording) app.ultimate.core.PopOut.offer(app.ultimate.core.PopOut.Offer(POP_OWNER, 16, 9, popActions(context)))
-        else app.ultimate.core.PopOut.withdraw(POP_OWNER)
-        onDispose { app.ultimate.core.PopOut.withdraw(POP_OWNER) }
+        if (dash.recording) PopOut.offer(PopOut.Offer(POP_OWNER, 16, 9, popActions(context)))
+        else PopOut.withdraw(POP_OWNER)
+        onDispose { PopOut.withdraw(POP_OWNER) }
     }
-    val popped by app.ultimate.core.PopOut.active.collectAsState()
+    val popped by PopOut.active.collectAsState()
     if (popped) { PopOutView(dash, road); return }
 
     Box(Modifier.fillMaxSize().background(Bg).statusBarsPadding().navigationBarsPadding()) {
@@ -737,8 +738,8 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         }
         // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
-        if (dash.recording && app.ultimate.core.PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .clickable { app.ultimate.core.PopOut.enterNow?.invoke() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            .clickable { PopOut.enterNow?.invoke() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.PictureInPictureAlt, null, tint = Accent, modifier = Modifier.size(22.dp))
             Column(Modifier.padding(start = 10.dp)) {
                 Text("Pop out", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
