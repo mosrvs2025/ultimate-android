@@ -57,13 +57,22 @@ internal fun HomePreview(
                 else Brush.verticalGradient(s.backdrop.colors))) {
                 Column(Modifier.fillMaxSize().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 96.dp, top = 76.dp, bottom = 24.dp),
                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
-                    ClockBlock({}, s)
-                    Spacer(Modifier.height(if (s.cards.isEmpty()) 36.dp else 24.dp))
-                    HomeCardsBlock(s.cards, cards, cards.at) { _, _ -> }
-                    if (s.suggestions && now.isNotEmpty()) { NowRow(repo, now); Spacer(Modifier.height(20.dp)) }
-                    Box(Modifier.fillMaxWidth().weight(1f)) {
-                        if (styled) HomeStyleBlock(s.homeStyle, repo, visible, dock, s, onSearch = {}, Modifier.fillMaxSize())
-                        else FavouritesBlock(repo, dock, favs.isEmpty() && visible.isNotEmpty(), s, Modifier)
+                    val a = if (styled) s.arrange.copy(order = HomePart.entries) else s.arrange
+                    val still = remember { ArrangeState() }
+                    a.order.forEachIndexed { at, part ->
+                        if (at == 1) Spacer(Modifier.height(if (s.cards.isEmpty()) 36.dp else 24.dp))
+                        when (part) {
+                            HomePart.Clock -> { if (at > 1) Spacer(Modifier.height(20.dp)); ArrangePart(part, still, a, centred, {}, Modifier.fillMaxWidth()) { Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock({}, s) } } }
+                            HomePart.Cards -> ArrangePart(part, still, a, centred, {}, Modifier.fillMaxWidth()) { Column {
+                                HomeCardsBlock(s.cards, cards, cards.at) { _, _ -> }
+                                if (s.suggestions && now.isNotEmpty()) { NowRow(repo, now); Spacer(Modifier.height(20.dp)) }
+                            } }
+                            HomePart.Apps -> {
+                                val room = Modifier.fillMaxWidth().weight(1f, fill = at == a.order.lastIndex)
+                                if (styled) Box(room) { HomeStyleBlock(s.homeStyle, repo, visible, dock, s, onSearch = {}, Modifier.fillMaxSize()) }
+                                else ArrangePart(part, still, a, centred, {}, room) { FavouritesBlock(repo, dock, favs.isEmpty() && visible.isNotEmpty(), s, Modifier) }
+                            }
+                        }
                     }
                 }
                 if (s.homeStyle == HomeStyle.Lists) Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight(0.74f).width(110.dp)) { RailVisual(letters, 0f, 0f, 1f, null, false) }

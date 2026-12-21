@@ -69,10 +69,20 @@ class ClipStore(private val context: Context) {
         onAdded?.invoke(text, source)
     }
 
+    private val seen = context.getSharedPreferences("clips", Context.MODE_PRIVATE)
+    private var seenAt: Long
+        get() = seen.getLong("seenAt", 0L)
+        set(v) { seen.edit().putLong("seenAt", v).apply() }
+
     /** Reads what is on the clipboard now; works only while Ultimate is in front. Returns whether something new was kept. */
     fun captureNow(source: String): Boolean {
         val cm = context.getSystemService(ClipboardManager::class.java)
+        // Android tells you "pasted from your clipboard" each time an app reads it, so an unchanged clipboard is left alone. Its description
+        // (when it was copied) can be looked at without reading it.
+        val at = runCatching { cm.primaryClipDescription?.timestamp }.getOrNull() ?: 0L
+        if (at != 0L && at == seenAt) return false
         val clip = runCatching { cm.primaryClip }.getOrNull() ?: return false
+        seenAt = at
         if (clip.description?.extras?.getBoolean("android.content.extra.IS_SENSITIVE") == true) return false // passwords marked sensitive stay out
         val text = (0 until clip.itemCount).mapNotNull { clip.getItemAt(it).coerceToText(context)?.toString() }.joinToString("\n").trim()
         if (text.isEmpty() || _clips.value.firstOrNull()?.text == text) return false

@@ -73,13 +73,22 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.14.0", listOf(
+            "Tap or hold the clock on your home screen to move and resize it, right there. The cards and favourites too: drag one past another to swap them. Undo everything with Reset.",
+            "Swiping up on your home screen no longer opens search. To get it back, choose Search in Settings, Gestures.",
+            "Fixed: a tap a little left of the letters could open a random app. Only the letters themselves react now.",
+            "Home no longer suggests an app that's already on it, and the clock no longer shows through search.",
+            "Blueprint in plain words. Record jumps to its button, the timer counts every second, it runs one recording at a time, and nearby devices are described by how close they are. Connecting a watch or phone says what to do on it.",
+            "Fixed: Blueprint said you'd gone up a floor when the air pressure only wobbled.",
+            "Fixed: the Octopus Mesh title sat under the status bar, the space saved counted up from 0 each time you came back, and Android said Ultimate pasted from your clipboard even when nothing was new.",
+        ), tries = listOf("blueprint", "mesh")),
         Entry("3.13.0", listOf(
             "Ask your phone. Search on your home screen now answers questions: \"how long was I on YouTube yesterday\", \"what did Sam text me\", \"photos from last weekend\", \"where is my resume\". It all happens on the phone, with no AI service.",
             "If it takes a question the wrong way, tap Not what you meant? and pick the right one. It remembers how you put it, never the names in it.",
             "Controls in search: type brightness or volume for a slider, flashlight for a switch, wifi for Android's panel. Sums, timers and alarms work too.",
             "Search looks around when it opens. In the dark it offers the flashlight, in bright sun brightness, with headphones on volume, and on a low battery the battery saver.",
             "Drives remember the road. With the dash cam on, your phone notes bumps, hard stops and where they were. Ask \"where were the bumps on my last drive\" or \"anything curious on my last drive\", open a spot on the map, or share a report to get it fixed. Trips lists the worst spots too. It starts with your next drive.",
-            "Pulling up on the bottom row only makes it bigger. It no longer jumps into search. Swipe up above it, or tap its search bar, for that.",
+            "Pulling up on the bottom row only makes it bigger. It no longer jumps into search. Tap its search bar for that.",
         ), tries = listOf("drive", "screentime")),
         Entry("3.12.0", listOf(
             "Moments: one card on your home screen for what you're in the middle of. It says why it's there, has the buttons you need next, and goes away when the moment is over. Put the same kind away three times in a row and it rests for two weeks. Turn it off in Home settings.",

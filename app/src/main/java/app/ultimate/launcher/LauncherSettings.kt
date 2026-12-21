@@ -97,7 +97,7 @@ data class LauncherSettings(
     val drawerIcons: IconSize = IconSize.Medium,
     val drawerShowIcons: Boolean = true,
     val drawerSort: AppSort = AppSort.AZ,
-    val swipeUp: GestureAction = GestureAction.Search,
+    val swipeUp: GestureAction = GestureAction.None,
     val swipeDown: GestureAction = GestureAction.None,
     val doubleTap: GestureAction = GestureAction.None,
     val longPress: GestureAction = GestureAction.EditPanel,
@@ -126,6 +126,8 @@ data class LauncherSettings(
     val liveLine: Boolean = true,
     /** One card for what you're in the middle of: a drive, a recording or a big video you just made (see [app.ultimate.moments.Moments]). */
     val moments: Boolean = true,
+    /** Where the clock, the cards and the favourites sit and how big they are (see [HomeArrange]): dragged into place on the home screen itself. */
+    val arrange: HomeArrange = HomeArrange(),
 ) {
     fun clamped() = copy(favouritesShown = favouritesShown.coerceIn(MIN_FAVS, MAX_FAVS))
 
@@ -148,7 +150,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -168,6 +170,7 @@ object SettingsCodec {
             homeStyle = enumOr(get("homeStyle"), base.homeStyle),
             searchEngine = enumOr(get("searchEngine"), base.searchEngine),
             smartDock = bool("smartDock", base.smartDock), liveLine = bool("liveLine", base.liveLine), moments = bool("moments", base.moments),
+            arrange = get("arrange")?.let { HomeArrange.decode(it) } ?: base.arrange,
         )
     }
 
@@ -183,7 +186,7 @@ object SettingsCodec {
         "slots" to LookSlots.encode(s.slots),
         "homeStyle" to s.homeStyle.name,
         "searchEngine" to s.searchEngine.name,
-        "smartDock" to s.smartDock.toString(), "liveLine" to s.liveLine.toString(), "moments" to s.moments.toString(),
+        "smartDock" to s.smartDock.toString(), "liveLine" to s.liveLine.toString(), "moments" to s.moments.toString(), "arrange" to s.arrange.encode(),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 

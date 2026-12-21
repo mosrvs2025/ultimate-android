@@ -356,3 +356,16 @@ with Add widgets, Wallpaper and Launcher settings.
 Checked: `DeskPagesTest` (storage, flow, add/remove pages, home page, widgets across pages) and `DesktopPagesShotsTest` renderings
 (a page with a search bar and a card above its apps; the overview after press-and-hold). Not yet tried on a phone: real widgets on
 app pages, the mic on a real phone, and how the overview feels under the finger.
+
+## Moving and resizing (3.14.0)
+
+Tap or hold the clock, or hold an empty spot and choose "Move & resize". The clock, the cards and the favourites get an outline: drag one to move it,
+drag it past another to swap them, pull the corner to resize it.
+
+- `HomeArrange` keeps it as the order of the parts and, for each, how far across it sits, extra room above it, and its size. It is stored under
+  `x.arrange`. Everything is relative, so it works folded and unfolded. A clock too wide for the screen is shrunk to fit.
+- `ArrangeMath` (pure, `HomeArrangeTest`) turns a drag into that. Apps are never pushed off the bottom.
+- `ArrangeView` draws it. While it is on, nothing on the home screen can be opened. Screen readers get Move up, Move down, Bigger and Smaller.
+- Only the original home can be reordered. The other styles fill the screen themselves, so there you can move and resize only the clock and cards.
+
+The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures.

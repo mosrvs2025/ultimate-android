@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
 
 @Composable
-internal fun AmbientPanel() {
+internal fun AmbientPanel(recording: Boolean = false) {
     val context = LocalContext.current
     val state by AmbientLog.state
     val scope = rememberCoroutineScope()
@@ -36,6 +36,10 @@ internal fun AmbientPanel() {
     val saved = !state.active && AmbientLog.file(context).exists()
     val accent = Color(0xFF71F6D3)
     val soft = Color(0xFFC2D6E9)
+    // The service reports every five seconds; the clock on screen counts every one.
+    var tick by remember { mutableLongStateOf(0L) }
+    LaunchedEffect(state.active,state.seconds) { tick=0L; while (state.active && tick<5) { delay(1000); tick++ } }
+    val seconds = state.seconds+tick
     fun start() {
         if (gps && context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
             message = "Allow precise location or switch off GPS."
@@ -65,18 +69,21 @@ internal fun AmbientPanel() {
         RoundedCornerShape(20.dp)).padding(14.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded },verticalAlignment=Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (state.active) "●  LIVE   /   %d:%02d".format(state.seconds/60,state.seconds%60)
-                    else "BLUEPRINT   /   AMBIENT",color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
+                Text(if (state.active) "●  RUNNING   %d:%02d".format(seconds/60,seconds%60)
+                    else "LONG SESSION",color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 Text(when {
                     state.active -> state.status
-                    saved -> "Saved session"
-                    else -> "Discover patterns"
+                    saved -> "Your last session"
+                    else -> "Record in the background"
                 },fontSize=19.sp,color=Color.White,fontWeight=FontWeight.Bold)
             }
             Text(if (expanded) "Close  ↑" else "Open  ↓",color=accent)
         }
         if (state.active || state.seconds > 0) {
-            Text("${state.stops} stops   ·   ${state.repeats} returns   ${state.gps}",color=soft,fontSize=13.sp)
+            Text(listOfNotNull(
+                if (state.stops==0) null else "Stopped ${state.stops} ${if (state.stops==1) "time" else "times"}",
+                if (state.repeats==0) null else "${state.repeats} at a place you'd stopped before",
+                state.gps.ifBlank { null }).ifEmpty { listOf(if (state.active) "Listening" else "No stops noticed") }.joinToString("  ·  "),color=soft,fontSize=13.sp)
         }
         if (state.active) {
             Button(onClick={ context.stopService(Intent(context,AmbientService::class.java)) },
@@ -86,19 +93,20 @@ internal fun AmbientPanel() {
         }
         if (expanded) {
             if (!saved && !state.active) {
-                Text("Spot walks, runs, covered-phone moments and long periods of stillness. Estimates only.",color=soft)
+                Text("Leave it running with the screen off. Afterwards you see when you walked, ran or stayed still, and what was around you. The times are estimates.",color=soft)
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("GPS stop detection",Modifier.weight(1f),color=Color.White)
+                    Text("Notice where I stop",Modifier.weight(1f),color=Color.White)
                     Switch(checked=gps,onCheckedChange={ gps=it; if (!it) radio=false })
                 }
                 Row(verticalAlignment=Alignment.CenterVertically) {
-                    Text("Signal map · BLE + Wi-Fi",Modifier.weight(1f),color=Color.White)
+                    Text("Map the Bluetooth and Wi-Fi around me",Modifier.weight(1f),color=Color.White)
                     Switch(checked=radio,onCheckedChange={ radio=it; if (it) gps=true })
                 }
-                if (radio) Text("Turns on GPS. Logs approximate areas, times, strength and session labels. No names or addresses saved. Rotating IDs can inflate counts. Screen-off BLE and cached Wi-Fi may miss signals.",color=soft,fontSize=13.sp)
-                Text("Runs with screen off for up to 12 h. Uses extra battery. Encrypted on this phone. No mic or camera." +
+                if (radio) Text("Uses GPS. Keeps rough areas, times and signal strength, never names or addresses. Some devices change their identity as they go, so one can be counted twice.",color=soft,fontSize=13.sp)
+                Text("Up to 12 hours. Uses extra battery. No microphone or camera. Encrypted on this phone." +
                     if (gps) " Saves speeds and stop coordinates." else "",color=soft,fontSize=13.sp)
-                Button(onClick={
+                if (recording) Text("Stop the recording above first, so there is one at a time.",color=soft,fontSize=13.sp)
+                Button(enabled=!recording,onClick={
                     val wanted = mutableListOf<String>()
                     if (Build.VERSION.SDK_INT >= 33) wanted.add(Manifest.permission.POST_NOTIFICATIONS)
                     if (gps) wanted.addAll(listOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION))
@@ -109,7 +117,7 @@ internal fun AmbientPanel() {
                 }
             }
             if (state.active) {
-                Text("Mark what happened · only while safe",color=soft,fontSize=13.sp)
+                Text("Something worth remembering? Mark it. Never while driving.",color=soft,fontSize=13.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                     listOf("Moment","Walk","Run","Pocket","Rest","Parked").forEach { tag ->
                         OutlinedButton(onClick={
@@ -122,15 +130,14 @@ internal fun AmbientPanel() {
             }
             if (state.active || saved) {
                 SignalMap(saved)
-                Text("Returns are stops within 25 m of an earlier stop. Traffic, parking and signs can look alike. Stillness doesn’t prove sleep.",color=soft,fontSize=13.sp)
-                if (state.history.isEmpty()) Text(if (state.active) "Listening for changes…" else "Export to review the saved timeline.",color=soft)
+                if (state.history.isEmpty()) Text(if (state.active) "What changes will be listed here." else "Nothing changed during this session.",color=soft)
                 state.history.take(count).forEach { Text(it,color=Color.White,fontSize=14.sp) }
                 if (state.history.size > count) TextButton(onClick={count+=6}) { Text("Show more",color=accent) }
             }
-            if (!state.active && state.status != "Ready") Text(state.status,color=soft)
+            if (!state.active && state.status !in listOf("Ready","Session ended")) Text(state.status,color=soft)
             if (saved) {
-                Text("Export creates an unencrypted copy, including any stop locations and signal map. Delete this session before starting another.",color=soft,fontSize=13.sp)
-                Button(onClick={export.launch("Blueprint-${System.currentTimeMillis()}.jsonl")},enabled=!busy) { Text("Export for analysis") }
+                Text("Sharing makes a copy anyone you give it to can read, places included. One session is kept at a time: delete this one to start another.",color=soft,fontSize=13.sp)
+                Button(onClick={export.launch("Blueprint-${System.currentTimeMillis()}.jsonl")},enabled=!busy && !recording) { Text("Save a copy") }
                 TextButton(onClick={deleting=true},enabled=!busy) { Text("Delete session",color=Color(0xFFFFB4A8)) }
             }
             if (message.isNotBlank()) Text(message,color=soft)

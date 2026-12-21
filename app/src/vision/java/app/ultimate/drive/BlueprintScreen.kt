@@ -14,6 +14,7 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -111,6 +112,7 @@ internal fun BlueprintScreen(exit: () -> Unit) {
     Capture(exit,{ library = true },{ review = it })
 }
 
+@OptIn(ExperimentalFoundationApi::class,ExperimentalLayoutApi::class)
 @Composable
 private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Unit) {
     val ctx = LocalContext.current
@@ -199,6 +201,11 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
     }
     BackHandler { if (cam.listening) cam.finishAudio("Manual") else if (cam.filming) cam.stop() else if (!cam.busy) exit() }
     var about by remember { mutableStateOf(false) }
+    val ambient by AmbientLog.state
+    // The panel a choice opens is under the fold on a phone: bring it up, so it's plain that something happened.
+    val panelView = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+    var chosen by remember { mutableIntStateOf(0) }
+    LaunchedEffect(chosen,cam.listening) { if (chosen>0 || cam.listening) { delay(60); panelView.bringIntoView() } }
     Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF102E36),ink,ink)))
         .verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
@@ -219,7 +226,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
         // ---- optional sources, each saying what it found
         Text("Sense more",color=Color.White,fontWeight=FontWeight.Bold,fontSize=18.sp)
         Text("These use extra permissions and battery, so they're off until you turn them on.",color=haze,fontSize=13.sp)
-        Row(horizontalArrangement=Arrangement.spacedBy(8.dp),modifier=Modifier.horizontalScroll(rememberScrollState())) {
+        FlowRow(horizontalArrangement=Arrangement.spacedBy(8.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
             val gpsState = when {
                 !location -> "Off"
                 feed.fixTime != null -> feed.accuracyM?.let { "Found you · within ${it.toInt()} m" } ?: "Found you"
@@ -241,7 +248,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 if (bluetooth) bluetooth=false else request("BLE",blePermission)
             }
             val wifiState = when {
-                !location -> "Needs Location on"
+                !location -> "Needs Location"
                 feed.wifiSeen.isNotEmpty() -> "${feed.wifiSeen.size} networks · tap to refresh"
                 feed.wifi == "Off" -> "Tap to read"
                 feed.wifi == "No recent results" -> "None in the last 30 s"
@@ -259,6 +266,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             listOf("Snapshot","Record","Video").forEach { label ->
                 Box(Modifier.weight(1f).clip(curve).background(if (mode == label) mint else panel)
                     .clickable(enabled=!cam.busy) {
+                        chosen++
                         if (mode!=label) {
                             camera=false; audio=false; movie=label=="Video"; mode=label; notice=""
                             if (movie && dash.startedMs==0L) request("Camera",Manifest.permission.CAMERA)
@@ -268,7 +276,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                 }
             }
         }
-        Column(Modifier.fillMaxWidth().clip(curve).background(panel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().bringIntoViewRequester(panelView).clip(curve).background(panel).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Text(when {
                 cam.listening || cam.filming -> "● Recording  ${((now-cam.trigger)/1_000_000_000).coerceAtLeast(0)} s"
                 mode=="Record" -> "Record sound and sensors"
@@ -283,7 +291,7 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             if (camera) AndroidView(factory={ view },modifier=Modifier.fillMaxWidth().height(216.dp).clip(curve))
             if (mode=="Record") {
                 Action(if(cam.listening) "Stop & save" else "Start recording",
-                    cam.listening || (resumed && !cam.busy && dash.startedMs==0L),true) {
+                    cam.listening || (resumed && !cam.busy && dash.startedMs==0L && !ambient.active),true) {
                     if (cam.listening) cam.finishAudio("Manual")
                     else if (allowed(Manifest.permission.RECORD_AUDIO)) { notice=""; cam.listen() }
                     else recordPermission.launch(Manifest.permission.RECORD_AUDIO)
@@ -314,13 +322,14 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
                     Text(if(movie) "Turn on the camera" else "+ Add a photo",color=mint)
                 }
             }
+            if (ambient.active && mode=="Record" && !cam.listening) Text("A long session is running below. Stop it first, so there is one recording at a time.",color=haze,fontSize=14.sp)
             if (dash.startedMs>0L) Text("Stop the dash cam before using the microphone or camera.",color=haze)
             if (cam.busy || camera || cam.status.startsWith("Save failed") || cam.status.startsWith("Cannot record"))
                 Text(cam.status,color=mint,fontSize=14.sp)
         }
         Text("Saved moments open in Saved, with a plain summary of what changed.",color=haze,fontSize=13.sp)
         // Long sessions with the screen off (Codex's Ambient): started only by you, with a notification to stop it.
-        AmbientPanel()
+        AmbientPanel(recording=cam.listening || cam.filming)
         SceneLink.transport?.let { transport ->
             ScenePanel(transport,feed,resumed,cam.busy,cam.listening || cam.filming)
         }
@@ -368,7 +377,12 @@ private fun loadTake(dir: File): Playback {
         if (analysis.excluded>0) add("${analysis.excluded} readings outside the time window were left out of the charts.")
         if (m.optInt("streamDropped")>0) add("Storage could not keep up. Some readings are missing.")
         if (mode=="Audio" && !audio.isFile) add("The microphone recording was unavailable. Sensor readings were saved.")
-        if (m.optString("reason") !in listOf("Manual","")) add("Capture ended · ${m.optString("reason")}")
+        when (val r=m.optString("reason")) {
+            "Manual","" -> {}
+            // The older wording, still in saved moments.
+            "Interrupted","Screen closed" -> add("Saved on its own when you left the screen.")
+            else -> add("Recording ended: $r")
+        }
     }
     return Playback(when(mode) {
         "Signals","Moment" -> "Sensor snapshot"
@@ -416,7 +430,7 @@ private fun Review(dir: File, back: () -> Unit) {
         data?.let { d ->
             val a=d.analysis
             Text("What happened",color=Color.White,fontWeight=FontWeight.Bold,fontSize=20.sp)
-            Text("%.1f seconds  ·  %d readings from %d sensors".format(a.span/1e9,a.counts.values.sum(),a.counts.size),color=mint)
+            Text("%.0f seconds  ·  %,d readings from %d sensors".format(a.span/1e9,a.counts.values.sum(),a.counts.size),color=mint)
             d.warnings.forEach { Text(it,color=Color(0xFFFFCB99)) }
             val insights=remember(d) { a.highlights() }
             if (insights.isEmpty()) Text("Too few readings to say what happened.",color=haze)

@@ -14,7 +14,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.*
-import java.text.SimpleDateFormat
 import java.util.*
 import kotlin.math.*
 
@@ -27,7 +26,7 @@ internal fun SignalMap(saved: Boolean) {
     var cell by remember { mutableStateOf<Cell?>(null) }
     var focus by remember { mutableStateOf<String?>(null) }
     var limit by remember { mutableIntStateOf(6) }
-    val clock = remember { SimpleDateFormat("HH:mm:ss",Locale.getDefault()) }
+    val clock = LocalContext.current.let { c -> remember { android.text.format.DateFormat.getTimeFormat(c) } }
     LaunchedEffect(saved) {
         if (saved && signals.isEmpty() && status.isEmpty()) {
             val result = withContext(Dispatchers.IO) { runCatching { AmbientLog.restore(context) } }
@@ -46,13 +45,14 @@ internal fun SignalMap(saved: Boolean) {
             s.cells.map { it to s.label.startsWith("BLE") }
         }.groupBy({it.first},{it.second})
     }
-    val list = remember(visible,cell) { val selected = cell; visible.filter { selected==null || selected in it.cells }.sortedByDescending { it.last } }
-    Text("Signal map  ·  ${signals.size} labels",color=Color.White,fontSize=18.sp)
-    if (status.isNotBlank()) Text(status,color=soft,fontSize=12.sp)
+    val list = remember(visible,cell) { val selected = cell; visible.filter { selected==null || selected in it.cells }.sortedByDescending { it.peak } }
+    Text(SignalWords.headline(signals),color=Color.White,fontSize=18.sp)
+    Text(SignalWords.meaning(signals),color=soft,fontSize=14.sp)
+    if (status.isNotBlank() && status !in listOf("Session complete","BLE scanning")) Text(SignalWords.status(status),color=soft,fontSize=12.sp)
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         for (name in listOf("All","BLE","Wi-Fi")) {
             val n = signals.count { name=="All" || it.label.startsWith(name) }
-            Text("$name  $n",color=if (name=="Wi-Fi") violet else mint,
+            Text("${if (name=="BLE") "Bluetooth" else name}  $n",color=if (name=="Wi-Fi") violet else mint,
                 modifier=Modifier.background(if (filter==name) Color(0xFF30475D) else Color.Transparent,
                     RoundedCornerShape(14.dp)).clickable { filter=name; cell=null; focus=null; limit=6 }.padding(10.dp))
         }
@@ -94,17 +94,38 @@ internal fun SignalMap(saved: Boolean) {
             }
             Text("↑ N",color=soft,modifier=Modifier.padding(10.dp),fontSize=11.sp)
         }
-        Text("Tap a dot to filter · approximate phone locations, rounded to 0.001°. Larger dots mean more labels.",color=soft,fontSize=12.sp)
-    } else Text("No matching GPS fixes yet. Signals without a fresh fix stay in the list.",color=soft)
+        Text("Each dot is where you were, to about 100 m. A bigger dot heard more. Tap one to see what.",color=soft,fontSize=12.sp)
+    } else Text("The map appears once GPS finds you.",color=soft)
     if (focus!=null || cell!=null) TextButton(onClick={focus=null;cell=null}) {
         Text("${focus.orEmpty()} ${cell ?: ""}  ·  Clear selection",color=mint)
     }
     list.take(limit).forEach { s ->
         Column(Modifier.fillMaxWidth().clickable { focus=if (focus==s.label) null else s.label; cell=null }.padding(vertical=5.dp)) {
-            Text("${s.label}  ·  ${s.kind}  ·  ${s.peak} dBm peak",color=if (s.label.startsWith("BLE")) mint else violet)
-            Text("${clock.format(Date(s.first))} – ${clock.format(Date(s.last))}   ·   ${s.samples} samples   ·   ${s.cells.size} areas",color=soft,fontSize=12.sp)
-            if (focus==s.label) Text(s.cells.joinToString("  /  ").ifBlank { "Unmapped" },color=Color.White,fontSize=12.sp)
+            Text("${SignalWords.name(s)}  ·  ${SignalWords.near(s.peak)}",color=if (s.label.startsWith("BLE")) mint else violet)
+            Text(listOfNotNull(if (clock.format(Date(s.first))==clock.format(Date(s.last))) "Heard at ${clock.format(Date(s.first))}" else "${clock.format(Date(s.first))} to ${clock.format(Date(s.last))}",
+                if (s.cells.size>1) "in ${s.cells.size} places" else null).joinToString("  ·  "),color=soft,fontSize=12.sp)
+            if (focus==s.label) Text("Strongest signal ${s.peak} dBm, heard ${s.samples} ${if (s.samples==1) "time" else "times"}. "+s.cells.joinToString("  /  ").ifBlank { "Place not known." },color=Color.White,fontSize=12.sp)
         }
     }
-    if (list.size>limit) TextButton(onClick={limit+=10}) { Text("More signals",color=mint) }
+    if (list.size>limit) TextButton(onClick={limit+=10}) { Text("Show more",color=mint) }
+}
+
+/** What the radio heard, in words. Strength only hints at distance: walls and pockets weaken it, so nothing here claims metres. */
+internal object SignalWords {
+    fun headline(all: List<Signal>): String {
+        val b=all.count { it.label.startsWith("BLE") }; val w=all.size-b
+        fun n(c: Int,one: String,many: String) = "$c ${if (c==1) one else many}"
+        return listOfNotNull(if (b>0) n(b,"Bluetooth device","Bluetooth devices") else null,if (w>0) n(w,"Wi-Fi network","Wi-Fi networks") else null)
+            .joinToString(" and ").ifEmpty { "Nothing heard yet" }.let { if (all.isEmpty()) it else "$it around you" }
+    }
+    fun meaning(all: List<Signal>): String {
+        if (all.isEmpty()) return "Phones, watches, earbuds, trackers, TVs and cars all send these."
+        val close=all.count { it.peak>=-60 }; val along=all.count { it.label.startsWith("BLE") && it.cells.size>=3 }
+        return listOfNotNull(when (close) { 0 -> "None was right beside you."; 1 -> "One was right beside you."; else -> "$close were right beside you." },
+            when (along) { 0 -> null; 1 -> "One came along with you to 3 or more places. It may be yours, or in the car."; else -> "$along came along with you to 3 or more places. They may be yours, or in the car." }).joinToString(" ")
+    }
+    fun near(dbm: Int) = when { dbm>=-60 -> "right beside you"; dbm>=-75 -> "close by"; dbm>=-88 -> "across the room or further"; else -> "faint, far away" }
+    fun name(s: Signal) = if (s.label.startsWith("BLE")) "Bluetooth device ${s.label.substringAfterLast(' ')}" else "Wi-Fi network ${s.label.substringAfterLast(' ')} (${s.kind})"
+    fun status(s: String) = s.replace("BLE scanning","Listening for Bluetooth").replace("BLE may pause","Bluetooth may pause while the screen is off").replace("BLE","Bluetooth")
+        .replace("No recent Wi-Fi","no fresh Wi-Fi list from Android yet").replace("4096 label limit","too many to keep, the newest are left out")
 }

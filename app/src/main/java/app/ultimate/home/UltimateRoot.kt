@@ -202,7 +202,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
                         Route.Library -> LibraryScreen(app, pad)
                         Route.Activity -> ActivityScreen(app, pad)
                         // The tool's own screen, kept clear of the bar; Back from it goes Home.
-                        is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(pad)) {
+                        is Route.InTool -> androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().padding(bottom = pad.calculateBottomPadding()).consumeWindowInsets(androidx.compose.foundation.layout.PaddingValues(bottom = pad.calculateBottomPadding()))) {
                             androidx.compose.runtime.key(r.tool.id) { r.tool.Screen(onExit = back, launch = r.launch) }
                         }
                         else -> HomeScreen(app, pad)

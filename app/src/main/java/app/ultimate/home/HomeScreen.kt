@@ -368,11 +368,15 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
     }
 }
 
+private var lastSaved: Float? = null
+
 /** Space saved so far, as a small counting-up chip beside the title. */
 @Composable
 private fun Hero(saved: Long, count: Int, onClick: () -> Unit) {
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(saved) { shown.animateTo(saved.toFloat(), tween(1400, easing = FastOutSlowInEasing)) }
+    // It counts up when more is saved, from the last total shown. It used to start over from nothing each time Home came back, so for a
+    // moment it said "0 B saved".
+    val shown = remember { Animatable(lastSaved ?: saved.toFloat()) }
+    LaunchedEffect(saved) { lastSaved = saved.toFloat(); shown.animateTo(saved.toFloat(), tween(1400, easing = FastOutSlowInEasing)); shown.snapTo(saved.toFloat()) }
     Column(
         Modifier.pressScale().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "See where your space went", onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.End,
