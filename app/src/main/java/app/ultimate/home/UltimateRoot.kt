@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.EaseOutBack
 import androidx.compose.animation.core.EaseOutCubic
@@ -152,6 +153,8 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
     BackHandler(enabled = route != Route.Home, onBack = back)
     Scaffold(
         bottomBar = {
+            // Not in the floating window (the dash cam popped out): only the tool's own picture shows there.
+            if (app.ultimate.core.PopOut.active.collectAsState().value) return@Scaffold
             // The highlight is a drop of liquid that stretches across to the tab you pick and lands with a squish. Home, then the owner's
             // two tools (You and Devices unless they chose others in Settings, Bottom bar); Library and Activity open from Home.
             GooeyNavBar(

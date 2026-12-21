@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import androidx.compose.runtime.collectAsState
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -62,6 +63,8 @@ private object BubblePlace {
  */
 @Composable
 fun ToolSwitcher(app: UltimateApp, current: Tool) {
+    // Not in the floating window (the dash cam popped out).
+    if (app.ultimate.core.PopOut.active.collectAsState().value) return
     var open by remember { mutableStateOf(false) }
     // After a moment of rest the bubble tucks half off the edge so it does not cover content; touching it brings it back.
     var tucked by remember { mutableStateOf(false) }
