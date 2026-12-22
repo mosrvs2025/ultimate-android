@@ -34,9 +34,10 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
     var share by remember { mutableStateOf<ScenePeer?>(null) }
     var now by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var lending by remember { mutableStateOf(false) }
-    val enabled = resumed && (expanded || selected.isNotEmpty() || share != null)
+    var spectrum by remember { mutableStateOf(false) }
+    val enabled = resumed && (spectrum || expanded || selected.isNotEmpty() || share != null)
     DisposableEffect(resumed) {
-        if (!resumed) { selected.clear(); readings.clear(); share=null; peers=emptyList() }
+        if (!resumed) { spectrum=false; selected.clear(); readings.clear(); share=null; peers=emptyList() }
         onDispose { SceneLink.offer=null }
     }
     LaunchedEffect(enabled) {
@@ -73,6 +74,33 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
             }
         }
     }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val trackers = remember(spectrum,feed) { mutableMapOf<String,Spectrum>() }
+    var results by remember(spectrum,feed) { mutableStateOf<Map<String,SpectrumReport>>(emptyMap()) }
+    LaunchedEffect(spectrum,resumed,feed) {
+        if (!spectrum || !resumed) return@LaunchedEffect
+        try {
+            while (isActive) {
+                val strength = withContext(Dispatchers.IO) {
+                    @Suppress("DEPRECATION")
+                    runCatching {
+                        val wifi = context.applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+                        wifi?.connectionInfo?.rssi
+                    }.getOrNull()
+                }
+                ensureActive()
+                feed.spectrumWifi(strength)
+                val time = SystemClock.elapsedRealtime()
+                val packet = mutableMapOf("" to feed.scene(time))
+                selected.forEach { peer -> readings[peer.id]?.let { packet[peer.id]=it.frame } }
+                trackers.keys.retainAll(packet.keys)
+                results = packet.mapValues { (id,frame) ->
+                    trackers.getOrPut(id) { Spectrum() }.apply { add(frame,time) }.report(time)
+                }
+                delay(1000)
+            }
+        } finally { feed.spectrumWifi(null) }
+    }
     val live = selected.filter { now-(readings[it.id]?.received ?: -10000L) < 2400 }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xff101e30))) {
         Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
@@ -91,6 +119,12 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
         }
         AnimatedVisibility(expanded) {
             Column(Modifier.padding(horizontal=14.dp,vertical=6.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text("Spectrum",color=aqua,fontSize=18.sp,modifier=Modifier.weight(1f))
+                    Switch(checked=spectrum,onCheckedChange={ spectrum=it })
+                }
+                Text("Enable on each phone for connected Wi-Fi strength. Shared only with your chosen receiver and included in Blueprint captures. No network names.",color=quiet,fontSize=12.sp)
+                if (spectrum) SpectrumCard(selected,results)
                 val nodes = (selected+peers).distinctBy { it.id }.take(5)
                 Orbit(nodes,live,recording,focus) { focus = if (focus==it) null else it }
                 val activeNode = nodes.firstOrNull { it.id==focus }
@@ -113,7 +147,7 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
                             active && sample!=null -> sample.frame.values.joinToString(" · ") { "%.1f %s".format(it.value,SceneFrame.units[it.key]) }
                             linked && sample!=null -> "Lost it for a moment. Trying again."
                             linked -> SceneSteps.of(p.watch,lending)
-                            else -> if (p.watch) "Shares its motion" else "Shares motion, light, air pressure and magnetic field"
+                            else -> if (p.watch) "Shares wrist motion and rotation" else "Shares motion, rotation, light, pressure, magnetic field and optional Wi-Fi strength"
                         },color=quiet,fontSize=13.sp)
                         Row {
                             TextButton(enabled=!busy && (linked || selected.size<5),onClick={

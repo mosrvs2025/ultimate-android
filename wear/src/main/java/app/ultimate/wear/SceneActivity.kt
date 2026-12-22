@@ -14,6 +14,7 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
     private val messages by lazy { Wearable.getMessageClient(this) }
     private var target: String? = null
+    private var rotation: Pair<Long,Float>? = null
     private var latest: Pair<Long,Float>? = null
     private lateinit var status: TextView
     private var generation = 0
@@ -38,6 +39,9 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
                             status.text = "Motion unavailable"
                             return@setOnClickListener
                         }
+                        sensors?.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { gyro ->
+                            sensors?.registerListener(this@SceneActivity,gyro,100000)
+                        }
                         target = phone.id
                         messages.addListener(this@SceneActivity)
                         status.text = "Sharing motion\n${phone.displayName.take(14)}"
@@ -59,6 +63,7 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
         generation++
         target = null
         latest = null
+        rotation = null
         sensors?.unregisterListener(this)
         messages.removeListener(this)
         super.onPause()
@@ -66,7 +71,8 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
     }
     override fun onSensorChanged(e: SensorEvent) {
         if (target == null) return
-        latest = e.timestamp/1000000L to kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat()
+        val sample = e.timestamp/1000000L to kotlin.math.sqrt(e.values.take(3).sumOf { it.toDouble()*it }).toFloat()
+        if (e.sensor.type==Sensor.TYPE_GYROSCOPE) rotation=sample else latest=sample
     }
     override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
     override fun onMessageReceived(event: MessageEvent) {
@@ -77,7 +83,11 @@ class SceneActivity : Activity(), SensorEventListener, MessageClient.OnMessageRe
         val (stamp,value) = latest ?: return
         val age = SystemClock.elapsedRealtime()-stamp
         if (age !in 0L..2000L) return
-        val reply = JSONObject().put("Motion","$value,$age").toString()
-        messages.sendMessage(id,"/ultimate/scene/reply/$token",reply.toByteArray())
+        val reply = JSONObject().put("Motion","$value,$age")
+        rotation?.let { (time,rate) ->
+            val delay = SystemClock.elapsedRealtime()-time
+            if (delay in 0L..2000L && rate.isFinite()) reply.put("Rotation","$rate,$delay")
+        }
+        messages.sendMessage(id,"/ultimate/scene/reply/$token",reply.toString().toByteArray())
     }
 }
