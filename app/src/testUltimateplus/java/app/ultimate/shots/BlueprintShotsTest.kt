@@ -92,7 +92,7 @@ class BlueprintShotsTest {
             Signal("BLE 2", "Bluetooth LE", at, at, -74, 1, listOf(here)), Signal("BLE 3", "Bluetooth LE", at + 60_000, at + 60_000, -91, 1, listOf(there)),
             Signal("Wi-Fi 4", "5 GHz", at, at + 120_000, -66, 3, listOf(far)))
         RadioView.status.value = "BLE scanning"
-        compose.setContent { Column(Modifier.background(Color(0xFF08111C)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SignalMap(false) } }
+        compose.setContent { Column(Modifier.background(Color(0xFF08111C)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SignalMap(RadioView.rows.value, RadioView.status.value) } }
         compose.onNodeWithText("3 Bluetooth devices and 1 Wi-Fi network around you").assertExists()
         dir?.let { compose.onRoot().captureRoboImage(it.resolve("blueprint-session.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
         RadioView.clear()
