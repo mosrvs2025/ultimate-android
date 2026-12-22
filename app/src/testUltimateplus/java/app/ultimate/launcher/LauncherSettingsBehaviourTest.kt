@@ -114,7 +114,8 @@ class LauncherSettingsBehaviourTest {
     }
 
     @Test fun searchListsEveryApp() {
-        show((1..120).map { "App %03d".format(it) })
+        val repo = show((1..120).map { "App %03d".format(it) })
+        repo.update { it.copy(swipeUp = GestureAction.Search) }; frames(4)
         drag(compose.onRoot(), Offset(300f, 1_600f), Offset(300f, 500f), steps = 10)   // from above the dock: a swipe on it only grows the dock
         frames(40)
         compose.mainClock.autoAdvance = true

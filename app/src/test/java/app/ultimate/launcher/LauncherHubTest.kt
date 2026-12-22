@@ -9,7 +9,7 @@ class LauncherHubTest {
         val d = LauncherSettings()
         assertEquals(IconSize.Medium, d.dockIcons); assertEquals(IconSize.Medium, d.drawerIcons)
         assertTrue(d.dockLabels && d.drawerShowIcons && d.searchShowsAll)
-        assertEquals(GestureAction.Search, d.swipeUp); assertEquals(GestureAction.EditPanel, d.longPress)
+        assertEquals("nothing until you choose", GestureAction.None, d.swipeUp); assertEquals(GestureAction.EditPanel, d.longPress)
         assertEquals(GestureAction.None, d.swipeDown); assertEquals(GestureAction.None, d.doubleTap)
         assertEquals(AppSort.AZ, d.drawerSort); assertEquals(false, d.searchWeb)
         assertEquals(1f, IconSize.Medium.scale, 0f)

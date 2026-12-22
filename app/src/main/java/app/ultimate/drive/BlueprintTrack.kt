@@ -16,6 +16,17 @@ internal class BlueprintTrack(val start: Long, val end: Long, val unit: String, 
         private set
     var last = Float.NaN
         private set
+    /**
+     * How much the reading had really changed by the end: the middle value of the last part against the middle value of the first. One odd reading, or
+     * a value that wobbles around the same level, comes to about nothing.
+     */
+    fun drift(): Float {
+        val seen = bins.filter { !it.isNaN() }
+        if (seen.size < 6) return if (first.isFinite() && last.isFinite()) last - first else 0f
+        val n = (seen.size / 5).coerceAtLeast(3)
+        fun mid(l: List<Float>) = l.sorted()[l.size / 2]
+        return mid(seen.takeLast(n)) - mid(seen.take(n))
+    }
     private var firstAt = Long.MAX_VALUE
     private var lastAt = Long.MIN_VALUE
     fun add(ns: Long, value: Float) {

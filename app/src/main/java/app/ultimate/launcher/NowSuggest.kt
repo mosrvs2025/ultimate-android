@@ -34,17 +34,17 @@ data class NowContext(
  * Up to three things for the top of the home screen and the edge rail, decided by plain rules from the moment (no model guesses
  * what you meant): a walk your watch noticed offers to record it, a recording in progress offers to open it, headphones in offers
  * your music app, and the habit model offers what you usually open at this time and place, when it has seen enough to be sure.
- * Every offer says why, so a strange one can be understood (and ignored).
+ * An app already on screen ([suggest]'s shown) is left out. Every offer says why, so a strange one can be understood (and ignored).
  */
 object NowSuggest {
-    fun suggest(c: NowContext, label: (String) -> String?): List<Now> {
+    fun suggest(c: NowContext, label: (String) -> String?, shown: Set<String> = emptySet()): List<Now> {
         val out = ArrayList<Now>()
         if (c.recording) out += Now.Action("movement.open", "Recording", "Movement is recording")
         else if (c.moving != null && c.canRecord) out += Now.Action("movement.record", if (c.moving == "running") "Record this run" else "Record this walk", "your watch says you're ${c.moving}")
         if (c.headphones && c.musicApp != null && c.musicApp in c.installed) label(c.musicApp)?.let { out += Now.App(c.musicApp, it, "your headphones are in") }
         for (p in c.habits) {
             if (out.size >= 3) break
-            if (p.tool !in c.installed || out.any { it is Now.App && it.pkg == p.tool }) continue
+            if (p.tool !in c.installed || p.tool in shown || out.any { it is Now.App && it.pkg == p.tool }) continue
             val name = label(p.tool) ?: continue
             out += Now.App(p.tool, name, p.because.firstOrNull()?.let { "you often open it $it" } ?: "you often open it now")
         }

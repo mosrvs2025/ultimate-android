@@ -27,6 +27,17 @@ class SignalAtlasTest {
         assertEquals(listOf(Cell(34001,-119000),Cell(34002,-119000)),s.cells)
     }
 
+    @Test fun saysWhatWasHeardInWords() {
+        val here = Cell(1,1); val there = Cell(2,1); val far = Cell(3,1)
+        val all = listOf(Signal("BLE 1","Bluetooth LE",1,1,-50,1,listOf(here,there,far)),Signal("BLE 2","Bluetooth LE",1,1,-93,1,listOf(here)),Signal("Wi-Fi 3","5 GHz",1,1,-70,2,emptyList()))
+        assertEquals("2 Bluetooth devices and 1 Wi-Fi network around you",SignalWords.headline(all))
+        assertEquals("One was right beside you. One came along with you to 3 or more places. It may be yours, or in the car.",SignalWords.meaning(all))
+        assertEquals("Nothing heard yet",SignalWords.headline(emptyList()))
+        assertEquals("Bluetooth device 2",SignalWords.name(all[1])); assertEquals("faint, far away",SignalWords.near(-93))
+        assertFalse(SignalWords.status("BLE scanning · No recent Wi-Fi").contains("BLE"))
+        assertTrue(SceneSteps.of(true,false).startsWith("Now on the watch"))
+    }
+
     @Test fun displayMemoryIsBounded() {
         val a = Atlas()
         repeat(80) { a.read(JSONArray().put(sample("BLE 1",it.toLong(),-55,it))) }

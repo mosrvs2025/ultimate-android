@@ -22,6 +22,7 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
 import app.ultimate.core.UltimateTheme
+import app.ultimate.launcher.GestureAction
 import app.ultimate.launcher.Accent
 import app.ultimate.launcher.HomeApp
 import app.ultimate.launcher.LauncherHome
@@ -96,7 +97,8 @@ class LauncherFixesShotsTest {
 
     @Test fun searchListsEveryApp() {
         assumeTrue(dir != null)
-        show((1..120).map { "App %03d".format(it) })
+        val repo = show((1..120).map { "App %03d".format(it) })
+        repo.update { it.copy(swipeUp = GestureAction.Search) }; frames(4)
         drag(compose.onRoot(), Offset(300f, 1_600f), Offset(300f, 500f), steps = 10)   // from above the dock: a swipe on it only grows the dock
         frames(40)
         save("launcher-search-all")
@@ -170,7 +172,7 @@ class LauncherFixesShotsTest {
         compose.onNodeWithText("Gestures").performClick(); frames(10)
         compose.onNodeWithText("Swipe down").assertIsDisplayed()
         if (dir != null) save("launcher-settings-gestures")
-        assertEquals(app.ultimate.launcher.GestureAction.Search, repo.settings.value.swipeUp)
+        assertEquals(app.ultimate.launcher.GestureAction.None, repo.settings.value.swipeUp)
     }
 
     @Test fun holdingEmptySpaceOpensTheEditPanel() {

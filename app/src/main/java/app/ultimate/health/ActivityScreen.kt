@@ -102,12 +102,15 @@ fun rememberActivityFeed(): ActivityFeed {
     return feed
 }
 
+private var ringsSwept = false
+
 /** Three rings, outermost first: steps, active time, active calories. Each fills to its goal (1.0); past that it laps in a lighter shade. */
 @Composable
 fun ActivityRings(steps: Float?, active: Float?, kcal: Float?, modifier: Modifier = Modifier, stroke: Dp = 14.dp, content: @Composable BoxScope.() -> Unit = {}) {
-    // The rings sweep up from empty the first time they appear, and glide when a number changes.
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
+    // The rings sweep up from empty the first time they appear since the app started, and glide when a number changes. Coming back to a page
+    // shows them as they are, instead of empty for a second.
+    var shown by remember { mutableStateOf(ringsSwept) }
+    LaunchedEffect(Unit) { shown = true; delay(1000); ringsSwept = true }
     val fills = listOf(steps, active, kcal).map { v -> animateFloatAsState(if (shown) (v ?: 0f) else 0f, tween(1000, easing = FastOutSlowInEasing), label = "ring").value }
     val track = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f)
     val colors = listOf(ActivityColors.Steps, ActivityColors.Active, ActivityColors.Kcal)

@@ -74,7 +74,7 @@ import kotlin.math.roundToInt
 /**
  * Draw a letter anywhere below the clock and the apps whose name (or a word in it) starts with it bloom out; draw another to narrow it
  * down ("S" then "P" for Spotify). The letter it read is shown big with the next likeliest beside it, so a misread is one tap to fix. A
- * straight swipe up still opens search. Your favourites wait at the bottom while nothing is drawn.
+ * straight swipe up opens search if you chose that in Gestures. Your favourites wait at the bottom while nothing is drawn.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -96,8 +96,8 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
     fun finish() {
         val pts = ink.map { SketchLetters.P(it.x, it.y) }
         val up = with(density) { 120.dp.toPx() }
-        // A long, straight stroke upwards is the usual swipe up for search, not a letter.
-        if (pts.size >= 2 && pts.first().y - pts.last().y > up && abs(pts.last().x - pts.first().x) < up * 0.35f) { onSearch(); return }
+        // With Search chosen for a swipe up, a long, straight stroke upwards is that, not a letter.
+        if (settings.swipeUp == GestureAction.Search && pts.size >= 2 && pts.first().y - pts.last().y > up && abs(pts.last().x - pts.first().x) < up * 0.35f) { onSearch(); return }
         if (pts.size < 2 || (pts.maxOf { it.y } - pts.minOf { it.y }).coerceAtLeast(pts.maxOf { it.x } - pts.minOf { it.x }) < with(density) { 24.dp.toPx() }) return
         // First try the drawn letter as the next one in the name; if that leads nowhere, start again from this letter.
         val next = SketchLetters.nextLetters(apps, prefix)
@@ -112,7 +112,7 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
-    Box(modifier.fillMaxSize().pointerInput(apps) {
+    Box(modifier.fillMaxSize().pointerInput(apps, settings.swipeUp) {
         detectDragGestures(
             onDragStart = { p -> ink.clear(); ink.add(p); scope.launch { inkAlpha.snapTo(1f) } },
             onDrag = { change, _ -> ink.add(change.position); change.consume() },

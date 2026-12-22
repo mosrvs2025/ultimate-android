@@ -48,6 +48,18 @@ class BlueprintAnalysisTest {
         assertEquals(-6.02f,track.max,.01f)
     }
 
+    /** A phone held still in a car was told it had gone up two floors: a passing wobble isn't a climb. */
+    @Test fun onlyALastingPressureChangeIsAClimb() {
+        fun said(at: (Int) -> Double): String {
+            val a=BlueprintAnalysis(0,0,30_000_000_000L)
+            for (i in 0 until 300) a.read(reading(i*100_000_000L,"pressure",at(i)))
+            return a.highlights().single { it.startsWith("Air pressure") }
+        }
+        assertTrue(said { if (it in 100..110) 1004.73 else 1004.0 }.contains("same height"))
+        assertTrue(said { 1004.0+0.35*kotlin.math.sin(it/6.0) }.contains("same height"))
+        assertTrue(said { 1004.0-0.72*(it/300.0) }.let { it.contains("fell") && it.contains(" up ") })
+    }
+
     @Test fun findingsSayWhatTheReadingsMean() {
         val a=BlueprintAnalysis(5_000_000_000L,0,10_000_000_000L)
         a.read(reading(1_000_000_000L,"light",560.0))

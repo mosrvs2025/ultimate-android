@@ -284,7 +284,7 @@ Code: `launcher/SketchLetters.kt` (letter reading), `launcher/NewStylesMath.kt` 
   round), centred, and compared with hand-made single-stroke shapes for A to Z by mean point distance (the "$1" method without its
   rotation step, so N and Z, or V and A, stay apart). Only letters that would still match one of your apps are considered
   (`nextLetters`). A second letter narrows the prefix if it leads somewhere, otherwise it starts again. The next two guesses are shown as
-  buttons to swap in. A long straight stroke upwards is the usual swipe up for search. Apps match when the name, or a later word in it,
+  buttons to swap in. A long straight stroke upwards searches if you chose Search for a swipe up. Apps match when the name, or a later word in it,
   starts with the letters ("I" finds Samsung Internet), names starting with them first.
 - **Bubbles.** Apps sit on a hexagonal spiral (centre, then rings of 6, 12, 18...), favourites first. Panning moves the whole comb, kept
   within the outer ring and with fling. A bubble's size depends on its distance from the middle: full inside 55% of the half-width,
@@ -356,3 +356,29 @@ with Add widgets, Wallpaper and Launcher settings.
 Checked: `DeskPagesTest` (storage, flow, add/remove pages, home page, widgets across pages) and `DesktopPagesShotsTest` renderings
 (a page with a search bar and a card above its apps; the overview after press-and-hold). Not yet tried on a phone: real widgets on
 app pages, the mic on a real phone, and how the overview feels under the finger.
+
+## Moving and resizing (3.14.0)
+
+Tap or hold the clock, or hold an empty spot and choose "Move & resize". The clock, the cards and the favourites get an outline: drag one to move it,
+drag it past another to swap them, pull the corner to resize it.
+
+- `HomeArrange` keeps it as the order of the parts and, for each, how far across it sits, extra room above it, and its size. It is stored under
+  `x.arrange`. Everything is relative, so it works folded and unfolded. A clock too wide for the screen is shrunk to fit.
+- `ArrangeMath` (pure, `HomeArrangeTest`) turns a drag into that. Apps are never pushed off the bottom.
+- `ArrangeView` draws it. While it is on, nothing on the home screen can be opened. Screen readers get Move up, Move down, Bigger and Smaller.
+- Only the original home can be reordered. The other styles fill the screen themselves, so there you can move and resize only the clock and cards.
+
+The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures; where
+the dock and its search bar aren't showing, a search button sits beside the settings gear.
+
+## Movement (3.14.0)
+
+`Playful.kt` holds how home moves under a finger. Each piece answers a touch or a change, so nothing runs while home is at rest, and all of it is off
+when animations are off in the phone's settings.
+
+- An app opens out of the spot you tapped (`TouchedAt`, Android's clip reveal). One started any other way opens as usual.
+- Rows and icons give under the finger (`squish`). It only watches the touch; taps and holds are handled as before.
+- The Digital and Pulse clocks roll their digits (`RollingTime`), read out as one time.
+- Pulling home stretches it, the clock most (`Stretch`).
+- What you carry while arranging leans, and everything glides to its new place (`Glide`). Only what is drawn leans: turning the layer that takes the
+  touch would turn the finger's movement too.

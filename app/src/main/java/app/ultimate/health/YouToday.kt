@@ -14,6 +14,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -182,15 +184,32 @@ object WindowSecureHelper {
     }
 }
 
-/** Keeps `FLAG_SECURE` active for the lifetime of this composable, restoring the prior state on dispose. */
+/**
+ * Whether You may appear in screenshots and screen recordings. Off until you turn it on. Even then its preview stays out of the recent apps list
+ * (Android 13 and later), since that is on show without you choosing it.
+ */
+object YouCapture {
+    private const val KEY = "allowCapture"
+    private fun prefs(c: Context) = c.getSharedPreferences("you_privacy", Context.MODE_PRIVATE)
+    private var cached by mutableStateOf<Boolean?>(null)
+    fun allowed(c: Context): Boolean = cached ?: prefs(c).getBoolean(KEY, false)
+    fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean(KEY, on).apply(); cached = on }
+}
+
+/** Keeps `FLAG_SECURE` active for the lifetime of this composable (unless [YouCapture] allows capture), restoring the prior state on dispose. */
 @Composable
 fun SecureWindowEffect() {
     val context = LocalContext.current
-    DisposableEffect(context) {
-        val window = WindowSecureHelper.findActivity(context)?.window
-        val acquired = WindowSecureHelper.acquire(window)
+    val open = YouCapture.allowed(context)
+    DisposableEffect(context, open) {
+        val activity = WindowSecureHelper.findActivity(context)
+        val window = activity?.window
+        val acquired = if (open) false else WindowSecureHelper.acquire(window)
+        val hidden = open && android.os.Build.VERSION.SDK_INT >= 33 && activity != null
+        if (hidden && android.os.Build.VERSION.SDK_INT >= 33) activity!!.setRecentsScreenshotEnabled(false)
         onDispose {
             WindowSecureHelper.release(window, acquired)
+            if (hidden && android.os.Build.VERSION.SDK_INT >= 33) activity!!.setRecentsScreenshotEnabled(true)
         }
     }
 }
@@ -1110,6 +1129,19 @@ private fun PrivacyFooterCard(
             lineHeight = 17.sp,
             fontFamily = look.face,
         )
+        val context = LocalContext.current
+        val shown = YouCapture.allowed(context)
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(shown, role = androidx.compose.ui.semantics.Role.Switch) { YouCapture.set(context, it) },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Show You in screenshots and recordings", color = look.fg, fontSize = 14.sp, fontFamily = look.face)
+                Text(if (shown) "On. Anyone you share a recording with can see what's on this page." else "Off. This page comes out black.", color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+            }
+            Spacer(Modifier.width(12.dp))
+            app.ultimate.core.GooeySwitch(shown, null)
+        }
         if (totalEntries > 0) {
             OutlinedButton(
                 onClick = onWipeAll,

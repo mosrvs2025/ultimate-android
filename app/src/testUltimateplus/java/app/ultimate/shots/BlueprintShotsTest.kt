@@ -21,6 +21,10 @@ import app.ultimate.UltimateApp
 import app.ultimate.drive.AroundYou
 import app.ultimate.drive.BlueprintSense
 import app.ultimate.drive.Glyph
+import app.ultimate.drive.Cell
+import app.ultimate.drive.RadioView
+import app.ultimate.drive.Signal
+import app.ultimate.drive.SignalMap
 import app.ultimate.drive.SourceChip
 import app.ultimate.drive.Tile
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -77,5 +81,20 @@ class BlueprintShotsTest {
             compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("blueprint-around-you.png").path,
                 roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
         }
+    }
+
+    /** The background session after a walk, with made-up devices, and how to connect a watch. */
+    @Test fun aSavedSessionSaysWhatWasAround() {
+        val here = Cell(39000, -76000); val there = Cell(39004, -76002); val far = Cell(39007, -76006)
+        val at = 1_790_000_000_000L
+        RadioView.rows.value = listOf(
+            Signal("BLE 1", "Bluetooth LE", at, at + 900_000, -48, 9, listOf(here, there, far)),
+            Signal("BLE 2", "Bluetooth LE", at, at, -74, 1, listOf(here)), Signal("BLE 3", "Bluetooth LE", at + 60_000, at + 60_000, -91, 1, listOf(there)),
+            Signal("Wi-Fi 4", "5 GHz", at, at + 120_000, -66, 3, listOf(far)))
+        RadioView.status.value = "BLE scanning"
+        compose.setContent { Column(Modifier.background(Color(0xFF08111C)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { SignalMap(false) } }
+        compose.onNodeWithText("3 Bluetooth devices and 1 Wi-Fi network around you").assertExists()
+        dir?.let { compose.onRoot().captureRoboImage(it.resolve("blueprint-session.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
+        RadioView.clear()
     }
 }

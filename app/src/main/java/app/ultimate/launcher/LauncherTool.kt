@@ -75,7 +75,7 @@ class LauncherTool(private val context: android.content.Context) : Tool {
         }) { pad ->
             Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(Liquid.gutter()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 GlassCard(title = if (home) "Ultimate is your home screen" else "A calmer home screen", live = home) {
-                    Text("The time, a few favourites, and a liquid letter rail down the right edge. Slide your thumb down it: the letters swell out around your thumb, the letter pops into a bubble, and its apps spring in beside it. Slide onto one and let go to open it. Swipe up anywhere to search. Long-press an app to make it a favourite.",
+                    Text("The time, a few favourites, and a liquid letter rail down the right edge. Slide your thumb down it: the letters swell out around your thumb, the letter pops into a bubble, and its apps spring in beside it. Slide onto one and let go to open it. Tap Search to find anything. Long-press an app to make it a favourite.",
                         color = Liquid.dim, fontSize = 14.sp, lineHeight = 21.sp)
                     LiquidButton("Try it", { ctx.startActivity(Intent(ctx, HomeActivity::class.java)) }, Modifier.fillMaxWidth())
                     if (!home) LiquidButton("Set as my home screen", {

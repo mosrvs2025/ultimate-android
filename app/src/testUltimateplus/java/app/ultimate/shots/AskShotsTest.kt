@@ -23,6 +23,7 @@ import app.ultimate.drive.RoadEventKind
 import app.ultimate.drive.RoadSignals
 import app.ultimate.drive.RoadStore
 import app.ultimate.drive.Trip
+import app.ultimate.launcher.GestureAction
 import app.ultimate.launcher.HomeApp
 import app.ultimate.launcher.LauncherHome
 import app.ultimate.launcher.LauncherRepo
@@ -57,15 +58,17 @@ class AskShotsTest {
         AskMemory.of(app).parser()
     }
 
-    private fun open(search: Boolean = true) {
+    private fun open(search: Boolean = true, swipeUp: GestureAction = GestureAction.None): LauncherRepo {
         val repo = LauncherRepo(ApplicationProvider.getApplicationContext<Context>())
         repo.seed(listOf("Camera", "Discord", "Gmail", "Maps", "Messages", "Phone", "Photos", "Spotify", "Weather", "YouTube").map { HomeApp(it.lowercase(), it) }, listOf("phone", "messages", "camera", "discord"))
+        if (swipeUp != GestureAction.None) repo.update { it.copy(swipeUp = swipeUp) }
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
         compose.mainClock.advanceTimeBy(1_500)
-        if (!search) return
+        if (!search) return repo
         compose.onNodeWithContentDescription("Search or ask").performClick()
         compose.mainClock.advanceTimeBy(1_500)
+        return repo
     }
     private fun type(t: String, until: String) {
         compose.onNode(hasSetTextAction()).performTextReplacement(t)
@@ -87,14 +90,17 @@ class AskShotsTest {
         save("ask_bumps")
     }
 
-    /** Growing the dock never opens search, and a swipe anywhere above it still does. */
+    /** A swipe up does nothing until you choose Search for it; then one above the dock opens search, and growing the dock still doesn't. */
     @Test fun onlyASwipeAboveTheDockOpensSearch() {
-        open(search = false)
+        val repo = open(search = false)
         fun top() = compose.onNodeWithContentDescription("Dock.", substring = true).getUnclippedBoundsInRoot().top.value
         fun up(fromDp: Float) { compose.onRoot().performTouchInput { val y = fromDp * density; swipe(androidx.compose.ui.geometry.Offset(width * 0.3f, y), androidx.compose.ui.geometry.Offset(width * 0.3f, y - 260 * density), 250) }; compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(1_500) }
         up(top() + 10); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         up(top() - 12); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        save("ask_home"); up(top() - 60); compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+        save("ask_home"); up(top() - 60); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        repo.update { it.copy(swipeUp = GestureAction.Search) }; compose.mainClock.advanceTimeBy(300)
+        up(top() - 12); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        up(top() - 60); compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
     }
 
     @Test fun anythingCurious() {

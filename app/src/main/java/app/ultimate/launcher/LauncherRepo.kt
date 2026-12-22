@@ -61,6 +61,12 @@ class LauncherRepo(context: Context) {
 
     private val _apps = MutableStateFlow<List<HomeApp>>(emptyList())
     val apps: StateFlow<List<HomeApp>> = _apps
+    init {
+        // 3.14.0: a swipe up no longer opens search on its own. Every setting is saved together, so the old default is stored for anyone who
+        // ever changed one; it is cleared once, and choosing Search in Gestures afterwards sticks.
+        if (!prefs.getBoolean("swipeUpAsked", false)) prefs.edit().putBoolean("swipeUpAsked", true)
+            .apply { if (prefs.getString("x.swipeUp", null) == GestureAction.Search.name) remove("x.swipeUp") }.apply()
+    }
     private fun readSettings() = SettingsCodec.withExtras(SettingsCodec.decode(prefs.getString("accent", null), prefs.getString("backdrop", null), prefs.getString("clock", null),
         prefs.getBoolean("showDate", true), prefs.getBoolean("railTicks", true), prefs.getInt("favsShown", 5), prefs.getBoolean("suggestions", true), prefs.getString("hidden", null))) { key -> prefs.getString("x.$key", null) }
     private val _settings = MutableStateFlow(readSettings())
@@ -177,12 +183,12 @@ class LauncherRepo(context: Context) {
             else LauncherMath.defaultFavourites(usage(), phoneDefaults(), list.map { it.pkg }.toSet(), app.packageName)
     }
 
-    /** What is worth offering right now (see [NowSuggest]); read off the main thread. */
-    suspend fun now(): List<Now> = withContext(Dispatchers.IO) {
+    /** What is worth offering right now (see [NowSuggest]); read off the main thread. [shown]: apps already on the home screen, which are not offered again. */
+    suspend fun now(shown: Set<String> = emptySet()): List<Now> = withContext(Dispatchers.IO) {
         val list = _apps.value
         val installed = list.map { it.pkg }.toSet()
         val labels = list.associate { it.pkg to it.label }
-        runCatching { NowSuggest.suggest(NowReader.read(app, installed, habits), labels::get) }.getOrDefault(emptyList())
+        runCatching { NowSuggest.suggest(NowReader.read(app, installed, habits), labels::get, shown) }.getOrDefault(emptyList())
     }
 
     fun act(id: String) = NowReader.act(app, id)
@@ -214,9 +220,12 @@ class LauncherRepo(context: Context) {
         runCatching { app.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
     }
 
+    /** Where the finger was, so the app opens out of what you tapped. */
+    internal val touched = TouchedAt()
+
     fun launch(pkg: String): Boolean {
         val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); true }.getOrDefault(false)
+        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
         if (ok) runCatching { logOpen(pkg) }
         if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }

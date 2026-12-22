@@ -81,9 +81,13 @@ internal class BlueprintAnalysis(val origin: Long, val start: Long, val end: Lon
             })
         }
         tracks["Pressure"]?.let {
-            val change = it.max - it.min
-            add(if (change < 0.15f) "Air pressure held steady, so the phone stayed at the same height."
-                else "Air pressure changed by %.2f hPa: about %.0f m up or down (a floor is about 3 m).".format(change, change / 0.12f))
+            // Lower pressure is higher up. A small or passing change is a door, a fan or the car's heater, not a climb.
+            val change = it.drift(); val m = kotlin.math.abs(change) / 0.12f
+            add(when {
+                kotlin.math.abs(change) >= 0.30f -> "Air pressure ${if (change < 0) "fell" else "rose"} by %.2f hPa: about %.0f m ${if (change < 0) "up" else "down"} (a floor is about 3 m).".format(kotlin.math.abs(change), m)
+                it.max - it.min < 0.15f -> "Air pressure held steady, so the phone stayed at the same height."
+                else -> "Air pressure wobbled a little but came back, so the phone stayed at about the same height. Doors, fans and car heaters do that."
+            })
         }
         tracks["Magnetic field"]?.let {
             if (it.max > 80f) add("The magnetic field rose to %.0f µT: metal or a magnet came close to the phone.".format(it.max))

@@ -132,7 +132,7 @@ internal fun HomeDock(
     val rangePx = with(density) { 90.dp.toPx() }
     var lastDy by remember { mutableFloatStateOf(0f) }
     fun settle() {
-        // Pulling up only ever makes the dock bigger. Search opens from its bar, or a swipe up above the dock.
+        // Pulling up only ever makes the dock bigger. Search opens from its bar.
         val open = when { lastDy < -1.5f -> true; lastDy > 1.5f -> false; else -> grow.value > 0.5f }
         repo.setDockOpen(open)
         scope.launch { grow.animateTo(if (open) 1f else 0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow)) }

@@ -76,11 +76,14 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
     val live = selected.filter { now-(readings[it.id]?.received ?: -10000L) < 2400 }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xff101e30))) {
         Row(Modifier.fillMaxWidth().clickable { expanded=!expanded }.padding(16.dp),verticalAlignment=Alignment.CenterVertically) {
-            Text("Blueprint Mesh",Modifier.weight(1f),color=Color.White)
+            Column(Modifier.weight(1f)) {
+                Text("Use another device's sensors",color=Color.White)
+                if (!expanded) Text("See your watch or other phone here, live",color=quiet,fontSize=13.sp)
+            }
             Text(when {
                 share!=null -> "Sharing"
-                selected.isEmpty() -> if(expanded) "Hide  −" else "Link devices  +"
-                else -> "${live.size}/${selected.size} live  " + if(expanded) "−" else "+"
+                selected.isEmpty() -> if(expanded) "Close  ↑" else "Open  ↓"
+                else -> (if (live.isEmpty()) "Waiting" else "${live.size} live") + if(expanded) "  ↑" else "  ↓"
             },color=aqua,fontSize=14.sp)
         }
         if (share!=null) TextButton(onClick={ SceneLink.offer=null; share=null }) {
@@ -92,12 +95,12 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
                 Orbit(nodes,live,recording,focus) { focus = if (focus==it) null else it }
                 val activeNode = nodes.firstOrNull { it.id==focus }
                 if (activeNode!=null) {
-                    Text(activeNode.name.take(24),color=if(activeNode.watch) lilac else aqua)
+                    Text(activeNode.name,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(activeNode.watch) lilac else aqua)
                     Text(if (activeNode in live) readings[activeNode.id]?.frame?.values.orEmpty().joinToString("   ") {
                         "${it.key} %.2f %s".format(it.value,SceneFrame.units[it.key])
-                    } else "No fresh readings",color=Color.White,modifier=Modifier.padding(bottom=10.dp))
+                    } else if (selected.any { it.id==activeNode.id }) "Nothing from it yet" else "Not connected",color=Color.White,modifier=Modifier.padding(bottom=10.dp))
                 }
-                Text("Choose a source. On the other phone, enable lending in Octopus Mesh and tap Share here. On your watch, open Blueprint and choose this phone.",fontSize=13.sp,color=quiet)
+                Text("Readings from it show up here and are saved with your recordings.",fontSize=13.sp,color=quiet)
                 if (nodes.isEmpty()) Text("Looking for paired phones and a nearby watch…",color=aqua,modifier=Modifier.padding(vertical=10.dp))
                 nodes.forEachIndexed { i,p ->
                     val linked = selected.any { it.id==p.id }
@@ -105,23 +108,23 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
                     val active = live.any { it.id==p.id }
                     val tint = if(p.watch) lilac else aqua
                     Column(Modifier.padding(top=10.dp).fillMaxWidth()) {
-                        Text("${i+1}   ${p.name.take(26)}",color=if(active)tint else Color.White)
+                        Text("${i+1}   ${p.name}",maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis,color=if(active)tint else Color.White)
                         Text(when {
-                            active && sample!=null -> sample.frame.values.joinToString(" · ") { "%.1f %s".format(it.value,SceneFrame.units[it.key]) }+"  /  ${sample.trip} ms RTT"
-                            linked && sample!=null -> "Signal gap · retrying"
-                            linked -> "Waiting for sharing"
-                            else -> "Available · no samples"
+                            active && sample!=null -> sample.frame.values.joinToString(" · ") { "%.1f %s".format(it.value,SceneFrame.units[it.key]) }
+                            linked && sample!=null -> "Lost it for a moment. Trying again."
+                            linked -> SceneSteps.of(p.watch,lending)
+                            else -> if (p.watch) "Shares its motion" else "Shares motion, light, air pressure and magnetic field"
                         },color=quiet,fontSize=13.sp)
                         Row {
                             TextButton(enabled=!busy && (linked || selected.size<5),onClick={
                                 if (linked) { selected.removeAll { it.id==p.id }; readings.remove(p.id) }
                                 else { selected.add(p); focus=p.id }
-                            }) { Text(if(linked) "Unlink" else "Receive",color=tint) }
-                            if (!p.watch && lending && share==null) TextButton(onClick={ share=p }) { Text("Share here",color=aqua) }
+                            }) { Text(if(linked) "Disconnect" else "Connect",color=tint) }
+                            if (!p.watch && lending && share==null) TextButton(onClick={ share=p }) { Text("Send mine to it",color=aqua) }
                         }
                     }
                 }
-                Text("Shares recent motion, field, light and pressure only. Watch shares motion. Linked readings enter saved captures. Leave to disconnect.",color=quiet,fontSize=12.sp)
+                Text("No sound, pictures or places are shared. It stops when you leave this screen.",color=quiet,fontSize=12.sp)
                 Spacer(Modifier.height(8.dp))
             }
         }
@@ -156,7 +159,7 @@ private fun Orbit(nodes: List<ScenePeer>,live: List<ScenePeer>,recording: Boolea
         }
         drawCircle(core.copy(alpha=.25f),(19+3*pulse).dp.toPx(),c)
     }
-    Text(if (recording) "REC" else "Host",color=if(recording) Color(0xffff987e) else aqua,fontSize=12.sp)
+    Text(if (recording) "REC" else "Me",color=if(recording) Color(0xffff987e) else aqua,fontSize=12.sp)
     nodes.forEachIndexed { i,p ->
         val angle = 2*PI*i/nodes.size-PI/2
         Box(Modifier.offset(x=radius*(cos(angle).toFloat()*1.65f),y=radius*sin(angle).toFloat())
@@ -166,4 +169,11 @@ private fun Orbit(nodes: List<ScenePeer>,live: List<ScenePeer>,recording: Boolea
         }
     }
     }
+}
+
+/** What to do on the other device. Its sensors only ever start from its own screen, so the last step is always there. */
+internal object SceneSteps {
+    fun of(watch: Boolean,lending: Boolean) =
+        if (watch) "Now on the watch: open Ultimate, tap Blueprint, then tap this phone's name. Keep that screen open."
+        else "Now on the other phone: open Blueprint, open this same panel and tap Send mine to it." + if (lending) "" else " If it isn't there, turn on lending in Octopus Mesh on that phone."
 }
