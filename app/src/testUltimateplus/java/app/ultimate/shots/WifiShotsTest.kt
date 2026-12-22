@@ -71,6 +71,8 @@ class WifiShotsTest {
     }
 
     @Test fun listAndMap() {
+        // The store lives as long as the process, so one opened by an earlier test still points at that test's folders.
+        DriveStore::class.java.getDeclaredField("one").apply { isAccessible = true }.set(null, null)
         val start = 1_766_400_000_000L; val t = drive(start); val store = DriveStore.get(app)
         store.clearTrips(); store.addTrip(drive(start - 86_400_000L)); store.addTrip(t)
         RoadStore.add(app, emptyList(), RoadSignals(start, 120, emptyList())); RoadStore.add(app, emptyList(), RoadSignals(start - 86_400_000L, 300, emptyList()))
