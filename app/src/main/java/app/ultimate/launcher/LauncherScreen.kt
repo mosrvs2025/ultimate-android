@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
@@ -84,6 +85,7 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -163,7 +165,6 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Choosing an app for the dock (replacing [pickFor], when set).
     var picking by remember { mutableStateOf(false) }
     var pickFor by remember { mutableStateOf<String?>(null) }
-    var sticky by remember { mutableStateOf<Char?>(null) }
     // Pinch the home screen: every home style side by side, live; and, after picking one, which it was with Undo.
     var styles by remember { mutableStateOf(false) }
     var undoStyle by remember { mutableStateOf<Pair<HomeStyle, HomeStyle>?>(null) }
@@ -174,7 +175,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
     val drawer = remember { DrawerControl(drawerScope) }
     // Pressing Home while already home closes whatever is open, like every launcher.
-    LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; sticky = null; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; drawer.hide() }
+    LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; drawer.hide() }
     // Leaving settings with choices still waiting asks what to do with them instead of losing them.
     fun leave(open: Boolean, page: SettingsPage?) {
         if (!open && LookStudio.pending(draft, ownSettings)) { confirmClose = true; return }
@@ -184,19 +185,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = settingsOpen && !peeking) { val next = SettingsBack.next(SettingsBack.State(settingsOpen, settingsPage)); leave(next.open, next.page) }
     BackHandler(enabled = peeking) { peeking = false }
     BackHandler(enabled = styles) { styles = false }
-    BackHandler(enabled = !settingsOpen && (searching || sticky != null)) { searching = false; sticky = null }
+    BackHandler(enabled = !settingsOpen && searching) { searching = false }
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
-        GestureAction.Search -> { sticky = null; searching = true }
+        GestureAction.Apps -> { searching = false; drawer.openAt(null) }
+        GestureAction.Search -> { drawer.hide(); searching = true }
         GestureAction.Notifications -> repo.pullShade(false)
         GestureAction.QuickSettings -> repo.pullShade(true)
         GestureAction.Ultimate -> onOpenUltimate()
         GestureAction.SystemSettings -> repo.openSystemSettings()
-        GestureAction.EditPanel -> { sticky = null; if (settings.homeStyle == HomeStyle.Desktop) { drawer.hide(); deskOverview.open = true } else editing = true }
-        GestureAction.Styles -> { sticky = null; searching = false; styles = true }
+        GestureAction.EditPanel -> { if (settings.homeStyle == HomeStyle.Desktop) { drawer.hide(); deskOverview.open = true } else editing = true }
+        GestureAction.Styles -> { searching = false; styles = true }
     } }
     val performNow by androidx.compose.runtime.rememberUpdatedState<(GestureAction) -> Unit>(::perform)
 
@@ -225,7 +227,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val index = if (dragging) LauncherMath.indexSticky(rawPos, held, letters.size) else LauncherMath.index(rawPos, letters.size)
     androidx.compose.runtime.SideEffect { held = if (dragging) index else null }
     val indexNow by androidx.compose.runtime.rememberUpdatedState(index)
-    val current: Char? = if (dragging) letters.getOrNull(index) else sticky
+    val current: Char? = if (dragging) letters.getOrNull(index) else null
     LaunchedEffect(index, dragging) { if (dragging && settings.railTicks) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val pop = remember { Animatable(1f) }
     LaunchedEffect(current) { if (current != null && motion) { pop.snapTo(0.6f); pop.animateTo(1f, spring(Spring.DampingRatioHighBouncy, Spring.StiffnessMedium)) } }
@@ -235,7 +237,6 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // (a restart in the middle of a drag would drop the finger).
     val lettersNow by androidx.compose.runtime.rememberUpdatedState(letters)
     val appsNow by androidx.compose.runtime.rememberUpdatedState(apps)
-    val stickyNow by androidx.compose.runtime.rememberUpdatedState(sticky)
     val rowPx = with(density) { 56.dp.toPx() }
 
     val flingDrag = remember { FlingDrag() }
@@ -293,19 +294,19 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 livePinch = 0f
             }
         }
-        // What a swipe does is chosen in Gestures (up does nothing until you choose): a real swipe (not the first few pixels of a scroll), and not while a letter's list is open, where
-        // swiping up is how that list is scrolled.
+        // What a swipe does is chosen in Gestures. Up pulls every app up under the finger, unless you chose something else; the others wait for a real swipe,
+        // not the first few pixels of a scroll.
         .pointerInput(Unit) {
             var total = 0f
-            // On Desktop a swipe up pulls the A–Z drawer, following the finger, instead of the swipe-up gesture.
+            // The sheet of apps is coming up under the finger.
             var pulling = false
             // A swipe that starts on or just above the dock was meant for the dock, so it never opens search.
             var forDock = false
             fun end() { if (pulling) drawer.release(); stretch.release(); total = 0f; pulling = false }
             detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; stretch.start(); forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
-                if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && !deskOverview.open && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
+                if (!pulling && (settingsNow.homeStyle == HomeStyle.Desktop || settingsNow.swipeUp == GestureAction.Apps) && !deskOverview.open && !place.on && !forDock && dy < 0 && total == 0f && !dragging) { pulling = true; drawer.dragStart(size.height.toFloat()) }
                 if (pulling) drawer.dragBy(dy)
-                else if (!dragging && stickyNow == null && !forDock) {
+                else if (!dragging && !forDock) {
                     total += dy
                     if (motion) stretch.by(dy, 64.dp.toPx())
                     if (total < -72.dp.toPx()) { performNow(settingsNow.swipeUp); total = 0f }
@@ -328,7 +329,6 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val centred = settings.favLayout == FavLayout.Centered
         // A home style other than the original holds every app itself, so it has no letter rail and uses the room the rail would have had.
         val styled = settings.homeStyle != HomeStyle.Lists
-        LaunchedEffect(styled) { if (styled) { sticky = null } }
         // What is worth offering right now: refreshed every half minute and whenever you come home.
         var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
         // An app that is already one tap away here doesn't need offering again.
@@ -350,13 +350,19 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val dockShown = settings.smartDock && settings.homeStyle == HomeStyle.Lists
         // Home steps right back while you search, so the clock doesn't show through the results.
         val homeSeen by animateFloatAsState(if (searching) 0f else 1f, androidx.compose.animation.core.tween(160), label = "homeSeen")
+        // Pulling search away brings home back as it goes.
+        val away = remember(searching) { PullAway(drawerScope) { searching = false } }
+        val seen = { h: Float -> maxOf(homeSeen, (away.y / (h * 0.4f)).coerceIn(0f, 1f)) }
         // Moving and resizing, right here. Only the original home is free to reorder; the other styles fill the screen themselves.
         val arrange = if (styled) settings.arrange.copy(order = HomePart.entries) else settings.arrange
         val keep: (HomeArrange) -> Unit = { a -> repo.update { it.copy(arrange = if (styled) a.copy(order = it.arrange.order) else a) } }
-        Column(Modifier.fillMaxSize().graphicsLayer {
+        // Covered by the list of apps, home isn't read out by a screen reader.
+        val covered by remember { androidx.compose.runtime.derivedStateOf { drawer.pull > 0.99f } }
+        val unseen = if (covered) Modifier.clearAndSetSemantics {} else Modifier
+        Column(Modifier.fillMaxSize().then(unseen).graphicsLayer {
                 // Shrinks with a pinch on the way to the styles, and sinks back while the drawer comes up over it.
                 val sc = PinchMath.homeScale(pinchShown) * (1f - 0.06f * drawer.pull)
-                scaleX = sc; scaleY = sc; alpha = (1f - 0.45f * pinchShown) * (1f - 0.8f * drawer.pull) * homeSeen
+                scaleX = sc; scaleY = sc; alpha = (1f - 0.45f * pinchShown) * (1f - 0.8f * drawer.pull) * seen(size.height)
             }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 20.dp, top = 48.dp,
                 bottom = if (dockShown) dockH + 24.dp else 0.dp)
             .onGloballyPositioned { place.room = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) },
@@ -376,14 +382,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now }.fillMaxWidth().padding(end = if (headed) 0.dp else railPad).alpha(if (headed || current == null) 1f else 0f)
                             .onGloballyPositioned { if (headed && current == null && !dragging) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
                             Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
-                                Column(Modifier.editClock { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sticky = null; place.picked = HomePart.Clock },
+                                Column(Modifier.editClock { haptic.performHapticFeedback(HapticFeedbackType.LongPress); place.picked = HomePart.Clock },
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown) }
                                 if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop) LiveLineView(repo, Modifier.padding(top = 14.dp))
                             }
                         }
-                        // While a letter's apps are open they need the room.
-                        MomentSlot(repo, moment.takeIf { current == null }, onOpenTool, Modifier.padding(top = 14.dp, end = if (headed) 0.dp else railPad)
-                            .onGloballyPositioned { if (headed && moment != null && current == null && !dragging) headerBottom = it.positionInRoot().y + it.size.height })
+                        // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
+                        MomentSlot(repo, moment.takeIf { current == null }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -404,7 +409,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         if (styled) Box(room) { androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData, LocalDeskOverview provides deskOverview,
                             LocalHomeActions provides HomeActions(
                                 wallpaper = { deskOverview.open = false; repo.changeWallpaper() },
-                                styles = { deskOverview.open = false; sticky = null; searching = false; styles = true },
+                                styles = { deskOverview.open = false; searching = false; styles = true },
                                 settings = { openSettings() },
                                 longPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(settingsNow.longPress) })) {
                             HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
@@ -428,7 +433,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 .verticalScroll(scroll)
                 .onGloballyPositioned { panelTop = it.positionInRoot().y; panelRows = (it.size.height / rowPx).toInt().coerceAtLeast(1) }) {
                 shown.forEachIndexed { i, a ->
-                    AppRow(repo, a, highlighted = hovered == a.pkg, delayIndex = i, onOpen = { repo.launch(a.pkg); sticky = null }, big = false, iconScale = settings.drawerIcons.scale, showIcon = settings.drawerShowIcons)
+                    AppRow(repo, a, highlighted = hovered == a.pkg, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = false, iconScale = settings.drawerIcons.scale, showIcon = settings.drawerShowIcons)
                 }
             }
         }
@@ -440,7 +445,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val gapPx = with(density) { 8.dp.toPx() }
         val railTopPx = if (headerBottom > 0f) maxOf(edge, headerBottom + gapPx) else edge
         val railBottomPx = if (dockShown && dockTop > 0f) maxOf(edge, rootH - dockTop + gapPx) else edge
-        if (settings.homeStyle == HomeStyle.Lists) Box(Modifier.fillMaxSize().padding(top = with(density) { railTopPx.toDp() }, bottom = with(density) { railBottomPx.toDp() })) {
+        if (settings.homeStyle == HomeStyle.Lists) Box(Modifier.fillMaxSize().then(unseen).graphicsLayer { alpha = seen(size.height) }.padding(top = with(density) { railTopPx.toDp() }, bottom = with(density) { railBottomPx.toDp() })) {
         Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(110.dp)
             .onGloballyPositioned { val p = it.positionInRoot(); railTop = p.y; railLeft = p.x; railHeight = it.size.height.toFloat() }) {
             RailVisual(letters, follow, wave, pop.value, current, dragging)
@@ -452,7 +457,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
-                    dragging = true; sticky = null; searching = false
+                    dragging = true; searching = false
                     fingerY = down.position.y; fingerX = down.position.x
                     var id = down.id
                     while (true) {
@@ -476,7 +481,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     val releasePos = LauncherMath.position(fingerY, inset, releaseUsable, releaseLetters.size)
                     val letter = releaseLetters.getOrNull(LauncherMath.indexSticky(releasePos, held, releaseLetters.size))
                     dragging = false; hovered = null
-                    if (open != null) repo.launch(open) else sticky = letter
+                    if (open != null) repo.launch(open) else drawer.openAt(letter)
                 }
             })
         }
@@ -487,18 +492,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // ---- the smart dock, on the empty bottom of the screen
         // It steps aside while a letter's apps are open (its room stays reserved, so nothing jumps).
         androidx.compose.animation.AnimatedVisibility(dockShown && current == null && !searching && !settingsOpen && !styles && !picking && !place.on,
-            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+            modifier = Modifier.align(Alignment.BottomCenter).then(unseen).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
                 .onGloballyPositioned { if (current == null && !dragging) dockTop = it.positionInRoot().y },
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
             val labels = remember(apps) { apps.associate { it.pkg to it.label } }
             HomeDock(repo, dockPinned, dockApps, labels, glow = nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
-                onSearch = { sticky = null; searching = true }, onOpenUltimate = onOpenUltimate,
+                onSearch = { drawer.hide(); searching = true }, onOpenUltimate = onOpenUltimate,
                 onPick = { pickFor = it; picking = true }, onHeight = { dockH = it })
         }
 
         // ---- Desktop's A–Z drawer
         if (settings.homeStyle == HomeStyle.Desktop && !settingsOpen) AppDrawer(repo, apps, settings, drawer)
+        // ---- everywhere else, every app in one list: swiped up, or opened at a letter
+        else if (!settingsOpen) AppsSheet(repo, apps, favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }, settings, drawer, onSearch = { drawer.hide(); searching = true })
 
         // ---- flinging an app to another device
         FlingLayer(repo, flingDrag)
@@ -510,12 +517,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
         // Without the dock there is no search bar on home, and a swipe up doesn't search unless you chose that: search always has a button.
         if (!dockShown && !searching && !settingsOpen && !place.on && !deskOverview.open && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 56.dp).size(48.dp).clip(CircleShape)
-            .clickable { sticky = null; searching = true }.semantics { contentDescription = "Search" }, contentAlignment = Alignment.Center) {
+            .clickable { drawer.hide(); searching = true }.semantics { contentDescription = "Search" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }
 
         // ---- search
-        if (searching) SearchSheet(repo, apps, settings, onClose = { searching = false }, hidden = settings.hidden.toSet())
+        if (searching) SearchSheet(repo, apps, settings, away, onClose = { searching = false }, hidden = settings.hidden.toSet())
         if (picking) DockPicker(repo, apps, pickFor, onClose = { picking = false; pickFor = null })
         if (editing && !settingsOpen) EditHomePanel(settings.accent, onWallpaper = { editing = false; repo.changeWallpaper() }, onColours = { openSettings(SettingsPage.Colours) },
             onSettings = { openSettings() }, onArrange = { editing = false; place.picked = if (settings.clockLayout == ClockLayout.Hidden) HomePart.Apps else HomePart.Clock }, onClose = { editing = false })
@@ -635,6 +642,8 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
                     cap = StrokeCap.Round,
                 )
             }
+            // The letter the list beside it has reached, when nothing is touching the rail.
+            fun here(ch: Char) = current == ch && !dragging
             for ((i, ch) in letters.withIndex()) {
                 val y = inset + if (n == 1) 0f else usable * i / (n - 1)
                 val selected = current == ch && dragging
@@ -652,8 +661,8 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
                         drawText(big, topLeft = Offset(bx - big.size.width / 2f, by - big.size.height / 2f))
                     } else {
                         val near = if (dragging) LauncherMath.bulge(i, pos) else 0f
-                        val c = if (near > 0.3f) look.pulse.copy(alpha = 0.55f + 0.45f * near) else look.dim.copy(alpha = 0.72f)
-                        val t = TextStyle(color = c, fontSize = (10f + 3f * near).sp, fontWeight = if (near > 0.5f) FontWeight.SemiBold else FontWeight.Normal, fontFamily = look.face)
+                        val c = if (here(ch)) look.pulse else if (near > 0.3f) look.pulse.copy(alpha = 0.55f + 0.45f * near) else look.dim.copy(alpha = 0.72f)
+                        val t = TextStyle(color = c, fontSize = (10f + 3f * near).sp, fontWeight = if (near > 0.5f || here(ch)) FontWeight.SemiBold else FontWeight.Normal, fontFamily = look.face)
                         val layout = measurer.measure(ch.toString(), t)
                         drawText(layout, topLeft = Offset(letterX - layout.size.width / 2f - near * 8.dp.toPx(), y - layout.size.height / 2f))
                     }
@@ -668,7 +677,7 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
                             drawText(big, topLeft = Offset(spineX - 40.dp.toPx() - big.size.width / 2f, follow - big.size.height / 2f))
                         }
                     } else {
-                        val t = TextStyle(color = if (selected) th.a else look.fg.copy(alpha = 0.5f), fontSize = if (selected) 22.sp else 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontFamily = look.face)
+                        val t = TextStyle(color = if (selected || here(ch)) th.a else look.fg.copy(alpha = 0.5f), fontSize = if (selected) 22.sp else if (here(ch)) 14.sp else 12.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, fontFamily = look.face)
                         val layout = measurer.measure(ch.toString(), t)
                         drawText(layout, topLeft = Offset(spineX - layout.size.width / 2f - if (selected) 6.dp.toPx() else 0f, y - layout.size.height / 2f))
                     }
@@ -676,7 +685,7 @@ internal fun RailVisual(letters: List<Char>, follow: Float, wave: Float, pop: Fl
                 }
                 val b = LauncherMath.bulge(i, pos) * wave
                 val x = spineX - b * 44.dp.toPx()
-                val style = TextStyle(color = if (selected) Color(0xFF0B0F14) else look.fg.copy(alpha = 0.45f + 0.55f * b), fontSize = (11f + 9f * b).sp, fontWeight = if (selected || b > 0.6f) FontWeight.Bold else FontWeight.Medium)
+                val style = TextStyle(color = if (selected) Color(0xFF0B0F14) else if (here(ch)) th.a else look.fg.copy(alpha = 0.45f + 0.55f * b), fontSize = (11f + 9f * b + if (here(ch)) 3f else 0f).sp, fontWeight = if (selected || here(ch) || b > 0.6f) FontWeight.Bold else FontWeight.Medium)
                 if (selected) {
                     // The bubble: the letter the finger is on, inside the drop that melted out of the rail.
                     val bx = spineX - 64.dp.toPx() * wave
@@ -728,7 +737,7 @@ internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: 
     val scale = settings.dockIcons.scale
     @Composable fun hint() { if (showHint) Text("Long-press any app to make it a favourite.", color = look.dim, fontSize = 14.sp, fontFamily = look.face) }
     when (settings.favLayout) {
-        FavLayout.List -> if (settings.dockLabels) Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        FavLayout.List -> if (settings.dockLabels) WholeRows(4.dp, modifier) {
             dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = scale) }
             hint()
         } else androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -736,7 +745,7 @@ internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: 
             dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = scale, compact = true) }
             hint()
         }
-        FavLayout.Numbered -> Column(modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        FavLayout.Numbered -> WholeRows(2.dp, modifier) {
             dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = scale, variant = RowVariant.Numbered, number = i + 1) }
             hint()
         }
@@ -756,7 +765,7 @@ internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: 
 }
 
 /** How wide the strip of letters is to touch, and how far left of the screen's edge the finger must slide to be on the apps. */
-private val RAIL_TOUCH = 48.dp
+internal val RAIL_TOUCH = 48.dp
 private val RAIL_SLIDE = 94.dp
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
@@ -771,6 +780,8 @@ internal fun AppRow(
     /** How the row is drawn: the usual row, or one of the look's favourite layouts. [number] is the place in a numbered list. */
     variant: RowVariant = RowVariant.Plain,
     number: Int = 0,
+    /** Spring in from the side when it first appears; not in a long list being scrolled. */
+    arrive: Boolean = true,
 ) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
@@ -778,8 +789,8 @@ internal fun AppRow(
     LaunchedEffect(a.pkg) { if (icon == null) icon = repo.loadIcon(a.pkg) }
     val motion = motionOn()
     // Each row springs in from the right a beat after the one above, overshoots a little, and settles.
-    val enter = remember(a.pkg) { Animatable(if (motion) 0f else 1f) }
-    LaunchedEffect(a.pkg) { if (motion) { delay(28L * delayIndex); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
+    val enter = remember(a.pkg) { Animatable(if (motion && arrive) 0f else 1f) }
+    LaunchedEffect(a.pkg) { if (motion && arrive) { delay(28L * delayIndex); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
     val lift by animateFloatAsState(if (highlighted) 1.12f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium), label = "lift")
     var menu by remember { mutableStateOf(false) }
     val favs by repo.favourites.collectAsState()
@@ -886,7 +897,7 @@ internal fun AppRow(
 }
 
 @Composable
-private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: LauncherSettings, onClose: () -> Unit, hidden: Set<String> = emptySet()) {
+private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: LauncherSettings, away: PullAway, onClose: () -> Unit, hidden: Set<String> = emptySet()) {
     var q by remember { mutableStateOf("") }
     val results = remember(q, apps, settings.drawerSort, settings.searchShowsAll) {
         if (q.isBlank()) (if (settings.searchShowsAll) LauncherMath.sorted(apps, settings.drawerSort) else emptyList()) else LauncherMath.search(apps, q)
@@ -897,8 +908,10 @@ private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: Launc
     val look = LocalLook.current
     val accent = if (look.light) Accent.Amber else LocalLauncherTheme.current
     androidx.compose.runtime.CompositionLocalProvider(LocalLook provides look.onSheet(), LocalLauncherTheme provides accent) {
-    Column(Modifier.fillMaxSize().background(look.sheet).statusBarsPadding().navigationBarsPadding().imePadding()
+    // Pulled down from its handle, its box or the end of its list, search follows the finger away.
+    Column(Modifier.fillMaxSize().graphicsLayer { translationY = away.y; shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp); clip = away.y > 0f }.drawBehind { drawRect(if (away.y > 0f) look.sheet.copy(alpha = 1f) else look.sheet) }.pullAway(away).statusBarsPadding().navigationBarsPadding().imePadding()
         .offset { IntOffset(0, ((1f - enter.value) * 400).roundToInt()) }.padding(horizontal = 20.dp)) {
+        Box(Modifier.fillMaxWidth().height(28.dp).semantics { contentDescription = "Pull down to close" }, contentAlignment = Alignment.Center) { Box(Modifier.size(40.dp, 4.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.3f))) }
         // Results above, the box at the bottom where the thumb already is; the closest match sits right above the box.
         val ask = rememberAsk(q, apps, hidden)
         val context = LocalContext.current
@@ -908,7 +921,7 @@ private fun SearchSheet(repo: LauncherRepo, apps: List<HomeApp>, settings: Launc
         val list = androidx.compose.foundation.lazy.rememberLazyListState()
         // An answer that arrives after the apps goes in nearest the box, so stay there to show it.
         LaunchedEffect(answer, quick != null, q) { list.scrollToItem(0) }
-        LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = list, reverseLayout = true) {
+        LazyColumn(Modifier.weight(1f).fillMaxWidth().nestedScroll(away.scroll), state = list, reverseLayout = true) {
             @Composable fun Web() = Text("Search ${settings.searchEngine.label} for \"${q.trim()}\"", color = LocalLauncherTheme.current.a, fontSize = 16.sp, maxLines = 1,
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable { if (repo.webSearch(q, settings.searchEngine)) onClose() }.padding(horizontal = 6.dp, vertical = 14.dp))
             val web = settings.searchWeb && q.isNotBlank()

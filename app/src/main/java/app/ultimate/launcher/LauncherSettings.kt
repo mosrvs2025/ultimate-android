@@ -70,7 +70,7 @@ enum class AppSort(val label: String) { AZ("A to Z"), ZA("Z to A"), Newest("Newe
 
 /** What a gesture on an empty part of the home screen can do. */
 enum class GestureAction(val label: String) {
-    None("Nothing"), Search("Search or ask"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
+    None("Nothing"), Apps("All your apps"), Search("Search or ask"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
     Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"), Styles("Change home style"),
 }
 
@@ -97,7 +97,7 @@ data class LauncherSettings(
     val drawerIcons: IconSize = IconSize.Medium,
     val drawerShowIcons: Boolean = true,
     val drawerSort: AppSort = AppSort.AZ,
-    val swipeUp: GestureAction = GestureAction.None,
+    val swipeUp: GestureAction = GestureAction.Apps,
     val swipeDown: GestureAction = GestureAction.None,
     val doubleTap: GestureAction = GestureAction.None,
     val longPress: GestureAction = GestureAction.EditPanel,

@@ -26,7 +26,7 @@ Open Blueprint from the tool list or Drive while parked. The live trace is accel
 
 ## Drive
 
-Enable Keep a Blueprint in Drive settings before the next drive. On manual or automatic Keep, a separate private timeline is saved, with up to sixty seconds before the event. A clip hint links the event to the current loop clip, which is saved separately by Drive. Drive does not start Bluetooth scans or Wi-Fi sampling for this feature. The phone can record a GPS reading even when the overlay is off if Drive has location access. Disable location access to exclude location in Drive. The camera preview contributes brightness and detail samples when available. Near-black and near-white percentages use thresholds of 15 and 245 on a 32 by 18 grid. Horizontal detail is mean absolute neighbour difference, not focus distance.
+Switch on Keep a Blueprint, under Blueprint on the Drive page or in Drive settings, before the next drive. On manual or automatic Keep, a separate private timeline is saved, with up to sixty seconds before the event. A clip hint links the event to the current loop clip, which is saved separately by Drive. Drive does not start Bluetooth scans or Wi-Fi sampling for this feature. The phone can record a GPS reading even when the overlay is off if Drive has location access. Disable location access to exclude location in Drive. The camera preview contributes brightness and detail samples when available. Near-black and near-white percentages use thresholds of 15 and 245 on a 32 by 18 grid. Horizontal detail is mean absolute neighbour difference, not focus distance.
 
 ## Export
 

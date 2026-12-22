@@ -192,13 +192,13 @@ distances and warnings on real roads, the home screen card while driving, and ne
 
 ## Pop-out dash cam
 
-While the dash cam records, leaving Ultimate (Home, or switching to maps) turns Drive into a small floating window (Android's picture-in-picture): the live picture, a REC timer, and a red edge when the car ahead is under a second away. Its buttons are **Keep this moment** and **Stop**, the same as the notification. Tap it to come back, drag it anywhere, or flick it to the edge to tuck it away. **Pop out** in the dash cam card does it at once. Nothing pops out unless the dash cam is recording, and the window only shows the picture already on the screen: nothing extra is saved or sent.
+While the dash cam records, leaving Ultimate (Home, or switching to maps) turns Drive into a small floating window (Android's picture-in-picture): the live picture, a REC timer, and a red edge when the car ahead is under a second away. Its buttons are **Keep this** and **Stop**, the same as the notification. Tap it to come back, drag it anywhere, or flick it to the edge to tuck it away. **Pop out** in the dash cam card does it at once. Nothing pops out unless the dash cam is recording, and the window only shows the picture already on the screen: nothing extra is saved or sent.
 
 ![The floating dash cam window](screenshots/dashcam-popout.png)
 
-## Keep this moment
+## Keep this
 
-The dash cam records one-minute clips into a loop that keeps only the newest few GB (Settings), recording over the oldest. **Keep this moment** (formerly "Save last 60 s") copies the clip you are in to your gallery when it ends, plus the one before it if you tap in its first 30 s, so you always have at least 30 s before the tap. Bumps and sudden stops do the same by themselves.
+The dash cam records one-minute clips into a loop that keeps only the newest few GB (Settings), recording over the oldest. **Keep this** (formerly "Save last 60 s") copies the clip you are in to your gallery when it ends, plus the one before it if you tap in its first 30 s, so you always have at least 30 s before the tap. Bumps and sudden stops do the same by themselves.
 
 ## Where the road was bad (3.13.0)
 

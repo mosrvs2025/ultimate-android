@@ -91,7 +91,7 @@ class LauncherFixesShotsTest {
         drag(row, from, Offset(from.x, from.y - 900f), steps = 10)
         frames(30)
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
-        compose.onAllNodesWithText("Search or ask").assertCountEquals(0)
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         save("launcher-long-letter-scrolled")
     }
 
@@ -172,7 +172,7 @@ class LauncherFixesShotsTest {
         compose.onNodeWithText("Gestures").performClick(); frames(10)
         compose.onNodeWithText("Swipe down").assertIsDisplayed()
         if (dir != null) save("launcher-settings-gestures")
-        assertEquals(app.ultimate.launcher.GestureAction.None, repo.settings.value.swipeUp)
+        assertEquals(app.ultimate.launcher.GestureAction.Apps, repo.settings.value.swipeUp)
     }
 
     @Test fun holdingEmptySpaceOpensTheEditPanel() {
