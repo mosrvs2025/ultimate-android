@@ -21,6 +21,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
@@ -49,7 +50,7 @@ import app.ultimate.core.AppIcon
 
 private fun Kind.icon(): ImageVector = when (this) {
     Kind.App -> Icons.Rounded.Apps; Kind.Tool -> Icons.Rounded.AutoAwesome; Kind.Action -> Icons.Rounded.TouchApp
-    Kind.Contact -> Icons.Rounded.Person; Kind.Message -> Icons.Rounded.Notifications; Kind.Copied -> Icons.Rounded.ContentPaste
+    Kind.Note -> Icons.Rounded.EditNote; Kind.Contact -> Icons.Rounded.Person; Kind.Message -> Icons.Rounded.Notifications; Kind.Copied -> Icons.Rounded.ContentPaste
     Kind.File -> Icons.Rounded.Description; Kind.Setting -> Icons.Rounded.Settings; Kind.Record -> Icons.Rounded.History
     Kind.Sensed -> Icons.Rounded.Waves; Kind.Rule -> Icons.Rounded.Rule
 }

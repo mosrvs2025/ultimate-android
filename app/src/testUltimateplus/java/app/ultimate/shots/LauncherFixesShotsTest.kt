@@ -87,8 +87,9 @@ class LauncherFixesShotsTest {
         // Swiping up on the list scrolls it, and does not open search.
         val row = compose.onNodeWithText("Mapper 05")
         var from = Offset.Zero
-        row.performTouchInput { from = center }
-        drag(row, from, Offset(from.x, from.y - 900f), steps = 10)
+        row.fetchSemanticsNode().boundsInRoot.let { from = it.center }
+        from = Offset(from.x, 1_600f)
+        repeat(4) { drag(compose.onRoot(), from, Offset(from.x, from.y - 900f), steps = 10); frames(30) }
         frames(30)
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
@@ -148,6 +149,7 @@ class LauncherFixesShotsTest {
         assertEquals(app.ultimate.launcher.Backdrop.Aurora, repo.settings.value.backdrop)
         save("launcher-settings-wallpaper")
         compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
+        drag(compose.onRoot(), Offset(400f, 1_900f), Offset(400f, 1_300f)); frames(40)     // the bar with Apply takes a row's room
         compose.onNodeWithText("Home screen").performClick(); frames(10)
         compose.onNodeWithText("12-hour").performClick(); frames(5)
         assertEquals(app.ultimate.launcher.ClockStyle.System, repo.settings.value.clock)

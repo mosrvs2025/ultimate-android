@@ -65,7 +65,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -118,15 +120,23 @@ internal fun LauncherSettingsSheet(
     var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
     androidx.compose.runtime.LaunchedEffect(allApps.size, launcher) { if (launcher) nowItems = runCatching { repo.now() }.getOrDefault(emptyList()) }
     val live = LivePreview(repo, allApps, favs, cardData, nowItems)
+    // Held here, so coming back from a page finds the list where you left it.
+    val hubList = androidx.compose.foundation.lazy.rememberLazyListState()
     Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding().testTag(SettingsTags.ROOT)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to settings" else "Close settings", tint = Color.White) }
             Text(page?.title ?: "Settings", color = Color.White, fontSize = 20.sp, modifier = Modifier.testTag(SettingsTags.TITLE))
+            // Which version this is, always in sight; a tap has the details.
+            if (page == null) {
+                Spacer(Modifier.weight(1f))
+                Text("v${app.ultimate.BuildConfig.VERSION_NAME}", color = shown.ink, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(shown.ink.copy(alpha = 0.14f))
+                    .clickable(onClickLabel = "About this version") { onPage(SettingsPage.About) }.padding(horizontal = 14.dp, vertical = 8.dp))
+            }
         }
         val current = page
         if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
-        if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher) { onPage(it) }
+        if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher, hubList) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
@@ -207,7 +217,7 @@ internal fun hubSubtitle(
  */
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(
-    repo: LauncherRepo, ultimate: app.ultimate.UltimateApp?, s: LauncherSettings, pending: Boolean, live: LivePreview, pages: List<SettingsPage>, launcher: Boolean, open: (SettingsPage) -> Unit,
+    repo: LauncherRepo, ultimate: app.ultimate.UltimateApp?, s: LauncherSettings, pending: Boolean, live: LivePreview, pages: List<SettingsPage>, launcher: Boolean, list: androidx.compose.foundation.lazy.LazyListState, open: (SettingsPage) -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
     var q by remember { mutableStateOf("") }
@@ -226,7 +236,24 @@ private fun androidx.compose.foundation.layout.ColumnScope.SettingsHub(
     val hasLocalAi = ultimate?.localAi != null
     val multiTool = (ultimate?.tools?.size ?: 0) > 1
     Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) { LiquidInput(q, { q = it }, "Search settings", { found.firstOrNull()?.let(open) }, Modifier.fillMaxWidth().testTag(SettingsTags.SEARCH), sendLabel = "Open") }
-    LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 28.dp)) {
+    // The home screen's settings and the app's are one list; these two go straight to either part of it.
+    val (homePages, ownPages) = pages.partition { it.launcherOnly }
+    if (q.isBlank() && homePages.isNotEmpty() && ownPages.isNotEmpty()) {
+        val scope = rememberCoroutineScope()
+        val appAt = 3 + homePages.size
+        val inApp by remember(appAt) { androidx.compose.runtime.derivedStateOf { list.firstVisibleItemIndex >= appAt - 1 || (!list.canScrollForward && list.canScrollBackward) } }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(50)).background(Color(0xFF141B24)).padding(4.dp)) {
+            listOf("Home screen" to false, edition to true).forEach { (name, isApp) ->
+                val on = inApp == isApp
+                val back by androidx.compose.animation.animateColorAsState(if (on) s.ink else Color.Transparent, label = "part")
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(50)).background(back).clickable { scope.launch { list.animateScrollToItem(if (isApp) appAt - 1 else 0) } }
+                    .semantics(mergeDescendants = true) { selected = on; contentDescription = "Go to $name settings" }.padding(vertical = 11.dp), contentAlignment = Alignment.Center) {
+                    Text(name, color = if (on) Color(0xFF0A0E14) else Color.White, fontSize = 14.sp, maxLines = 1, modifier = Modifier.clearAndSetSemantics { })
+                }
+            }
+        }
+    }
+    LazyColumn(Modifier.weight(1f), state = list, contentPadding = PaddingValues(bottom = 28.dp)) {
         if (q.isBlank() && launcher) item { LookHero(s, pending, live) { open(SettingsPage.Colours) } }
         if (q.isBlank()) item { HubRow(Icons.Rounded.Settings, "System settings", "Tap to open your device settings", s.ink) { repo.openSystemSettings() } }
         val (home, appPages) = found.partition { it.launcherOnly }
@@ -543,6 +570,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         }
     }
     item {
+        GlassCard(title = "Dial beside your favourites", accent = s.ink) {
+            Text("A wheel of small cards in the empty space. Turn it with your thumb, tap the one in front, hold it to come here. All off means no dial.", color = Liquid.dim, fontSize = 13.sp)
+            SideFace.entries.forEach { f -> Toggle(f.label, f.sub, f in s.dial) { on -> edit { it.copy(dial = if (on) it.dial + f else it.dial - f) } } }
+            if (s.homeStyle != HomeStyle.Lists || s.favLayout == FavLayout.Centered) Text("It shows with the Lists home style and favourites on the left.", color = Liquid.dim, fontSize = 12.sp)
+        }
+    }
+    item {
         var reset by remember { mutableStateOf(false) }
         val scope = rememberCoroutineScope()
         GlassCard(title = "Home screen", accent = s.ink) {
@@ -567,7 +601,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
                 if (hiddenDock.isNotEmpty()) LiquidButton("Bring back ${hiddenDock.size} hidden from the dock", { repo.resetDockHidden() }, Modifier.fillMaxWidth())
             }
             Toggle("Live line", "One line under the date: what's playing (tap to pause), charging and when it'll be full, tonight's alarm.", s.liveLine) { v -> edit { it.copy(liveLine = v) } }
-            Text("Press and hold any app to add it to your favourites or remove it.", color = Liquid.dim, fontSize = 12.sp)
+            Text("Tap the clock for the month and your calendar; hold it to move or resize it. Press and hold any app to add it to your favourites or remove it.", color = Liquid.dim, fontSize = 12.sp)
             LiquidButton(if (reset) "Start over? Tap again" else "Start favourites over", {
                 if (!reset) reset = true else { reset = false; scope.launch { repo.resetFavourites() } }
             }, Modifier.fillMaxWidth())

@@ -186,6 +186,21 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = peeking) { peeking = false }
     BackHandler(enabled = styles) { styles = false }
     BackHandler(enabled = !settingsOpen && searching) { searching = false }
+    // The clock opened into the month, and the notes you write from the dial.
+    var clockOpen by remember { mutableStateOf(false) }
+    var notesOpen by remember { mutableStateOf(false) }
+    var noteFirst by remember { mutableStateOf<Long?>(null) }
+    BackHandler(enabled = clockOpen && !settingsOpen && !searching) { clockOpen = false }
+    // Pressing Home puts them away; a note picked in search opens after that, because opening it brings home back too.
+    val noteAsked by HomeNotes.open.collectAsState()
+    var clockAsking by remember { mutableStateOf(false) }
+    val noteUntil = remember { LongArray(1) }
+    LaunchedEffect(homePresses) {
+        if (clockAsking) clockAsking = false else clockOpen = false
+        if (HomeNotes.open.value == null && android.os.SystemClock.elapsedRealtime() > noteUntil[0]) notesOpen = false
+    }
+    // Coming home counts as pressing Home, sometimes twice, so a note just asked for stays through that.
+    LaunchedEffect(noteAsked) { noteAsked?.let { noteUntil[0] = android.os.SystemClock.elapsedRealtime() + 1_500; noteFirst = it; searching = false; settingsOpen = false; notesOpen = true; HomeNotes.open.value = null } }
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
@@ -353,6 +368,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // Pulling search away brings home back as it goes.
         val away = remember(searching) { PullAway(drawerScope) { searching = false } }
         val seen = { h: Float -> maxOf(homeSeen, (away.y / (h * 0.4f)).coerceIn(0f, 1f)) }
+        // The month takes the room under the clock: everything else fades out of its way and comes back when it closes.
+        val rest by animateFloatAsState(if (clockOpen) 0f else 1f, androidx.compose.animation.core.tween(if (motion) 180 else 0), label = "rest")
+        val restShown by remember { androidx.compose.runtime.derivedStateOf { rest > 0.02f } }
+        val sideFacts = if (settings.dial.isNotEmpty() && !styled) rememberSideFacts(repo, settings.dial, homePresses) else null
+        val sideCards = remember(sideFacts, settings.dial) { sideFacts?.let { SideCards.build(settings.dial, it) }.orEmpty() }
         // Moving and resizing, right here. Only the original home is free to reorder; the other styles fill the screen themselves.
         val arrange = if (styled) settings.arrange.copy(order = HomePart.entries) else settings.arrange
         val keep: (HomeArrange) -> Unit = { a -> repo.update { it.copy(arrange = if (styled) a.copy(order = it.arrange.order) else a) } }
@@ -364,7 +384,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 val sc = PinchMath.homeScale(pinchShown) * (1f - 0.06f * drawer.pull)
                 scaleX = sc; scaleY = sc; alpha = (1f - 0.45f * pinchShown) * (1f - 0.8f * drawer.pull) * seen(size.height)
             }.statusBarsPadding().navigationBarsPadding().padding(start = if (styled) 20.dp else 28.dp, end = if (centred || styled) (if (styled) 20.dp else 28.dp) else 20.dp, top = 48.dp,
-                bottom = if (dockShown) dockH + 24.dp else 0.dp)
+                // While moving things, the bar at the bottom needs its room too, or it covers the last part.
+                bottom = maxOf(if (dockShown) dockH + 24.dp else 0.dp, if (place.on) 150.dp else 0.dp))
             .onGloballyPositioned { place.room = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) },
             horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
             // The clock (with its lines), the cards and the apps, in your order. A clock at the top uses the full width, and the rail starts below it;
@@ -380,21 +401,27 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     HomePart.Clock -> {
                         if (at > 0) Spacer(Modifier.height(20.dp))
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now }.fillMaxWidth().padding(end = if (headed) 0.dp else railPad).alpha(if (headed || current == null) 1f else 0f)
-                            .onGloballyPositioned { if (headed && current == null && !dragging) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
-                            Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
-                                Column(Modifier.editClock { haptic.performHapticFeedback(HapticFeedbackType.LongPress); place.picked = HomePart.Clock },
+                            .onGloballyPositioned { if (headed && current == null && !dragging && !clockOpen) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
+                            // What fills the width under the clock doesn't move it: the clock keeps the place it was dragged to.
+                            val side = androidx.compose.ui.BiasAlignment.Horizontal((arrange.spot(HomePart.Clock).x ?: if (centred) 0.5f else 0f) * 2 - 1)
+                            Column(horizontalAlignment = side) {
+                                Column(Modifier.fitWidth().touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); clockOpen = !clockOpen },
+                                    onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; place.picked = HomePart.Clock }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown) }
-                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                                androidx.compose.animation.AnimatedVisibility(clockOpen,
+                                    enter = if (motion) androidx.compose.animation.expandVertically(spring(0.75f, Spring.StiffnessMediumLow), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.9f, androidx.compose.ui.graphics.TransformOrigin(0f, 0f)) else androidx.compose.animation.EnterTransition.None,
+                                    exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut() else androidx.compose.animation.ExitTransition.None) { ClockPanel(Modifier.padding(top = 14.dp), onAsking = { clockAsking = true }) }
                             }
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
-                        MomentSlot(repo, moment.takeIf { current == null }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
+                        MomentSlot(repo, moment.takeIf { current == null && !clockOpen }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
                         // Desktop keeps its cards on its Today page, with your widgets.
-                        ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && (hasCards || hasNow)) {
-                            if (current == null && (hasCards || hasNow)) Column {
+                        ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f; alpha = rest }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && restShown && (hasCards || hasNow)) {
+                            if (current == null && restShown && (hasCards || hasNow)) Column {
                                 if (hasCards) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
                                 if (hasNow) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
                             }
@@ -405,8 +432,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         val favAlpha = if (current != null) 0f else 1f
                         val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)
                         // Last, the apps take all the room that is left; with something under them, only what they need.
-                        val room = Modifier.fillMaxWidth().padding(end = railPad).weight(1f, fill = at == arrange.order.lastIndex)
-                        if (styled) Box(room) { androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData, LocalDeskOverview provides deskOverview,
+                        val room = Modifier.fillMaxWidth().weight(1f, fill = at == arrange.order.lastIndex)
+                        if (!restShown) Box(room)
+                        else if (styled) Box(room.graphicsLayer { alpha = rest }) { androidx.compose.runtime.CompositionLocalProvider(LocalOpenTool provides onOpenTool, LocalCardData provides cardData, LocalDeskOverview provides deskOverview,
                             LocalHomeActions provides HomeActions(
                                 wallpaper = { deskOverview.open = false; repo.changeWallpaper() },
                                 styles = { deskOverview.open = false; searching = false; styles = true },
@@ -414,7 +442,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 longPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(settingsNow.longPress) })) {
                             HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
                         } }
-                        else ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.6f }.then(room), shown = dock.isNotEmpty()) { FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha)) }
+                        else androidx.compose.foundation.layout.BoxWithConstraints(room.graphicsLayer { translationY = stretch.now * 0.6f; alpha = rest }) {
+                            // The dial stands beside the favourites, a little closer to the letters than they do. With no room for both, there is no dial.
+                            val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value)?.dp
+                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty()) { FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha)) }
+                            if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },
+                                onOpen = { c -> if (!runSide(view.context, c)) when (c.face) {
+                                    SideFace.Note -> { noteFirst = null; notesOpen = true }
+                                    SideFace.Next -> clockOpen = true
+                                    SideFace.Battery -> onOpenTool("tune", null)
+                                    SideFace.Record -> onOpenTool("recorder", null)
+                                    SideFace.Drive -> onOpenTool("drive", null)
+                                    else -> Unit
+                                } }, modifier = Modifier.align(Alignment.TopEnd).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
+                        }
                     }
                 }
             } }
@@ -445,7 +486,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val gapPx = with(density) { 8.dp.toPx() }
         val railTopPx = if (headerBottom > 0f) maxOf(edge, headerBottom + gapPx) else edge
         val railBottomPx = if (dockShown && dockTop > 0f) maxOf(edge, rootH - dockTop + gapPx) else edge
-        if (settings.homeStyle == HomeStyle.Lists) Box(Modifier.fillMaxSize().then(unseen).graphicsLayer { alpha = seen(size.height) }.padding(top = with(density) { railTopPx.toDp() }, bottom = with(density) { railBottomPx.toDp() })) {
+        if (settings.homeStyle == HomeStyle.Lists && restShown) Box(Modifier.fillMaxSize().then(unseen).graphicsLayer { alpha = seen(size.height) * rest }.padding(top = with(density) { railTopPx.toDp() }, bottom = with(density) { railBottomPx.toDp() })) {
         Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(110.dp)
             .onGloballyPositioned { val p = it.positionInRoot(); railTop = p.y; railLeft = p.x; railHeight = it.size.height.toFloat() }) {
             RailVisual(letters, follow, wave, pop.value, current, dragging)
@@ -520,6 +561,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             .clickable { drawer.hide(); searching = true }.semantics { contentDescription = "Search" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }
+
+        PlugRipple(Modifier.fillMaxSize())
+        if (notesOpen) androidx.compose.runtime.key(noteFirst) { NotesPanel(HomeNotes.get(view.context), noteFirst) { notesOpen = false; noteFirst = null } }
 
         // ---- search
         if (searching) SearchSheet(repo, apps, settings, away, onClose = { searching = false }, hidden = settings.hidden.toSet())
@@ -766,6 +810,15 @@ internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: 
 
 /** How wide the strip of letters is to touch, and how far left of the screen's edge the finger must slide to be on the apps. */
 internal val RAIL_TOUCH = 48.dp
+/** How far the dial beside the favourites keeps from the letters' side. */
+private val DIAL_RAIL = 52.dp
+
+/** Whether the dial fits beside the favourites, and how wide it is, from the room both share. Pure. */
+internal object SideRoom {
+    private const val RAIL = 58f
+    private const val NAMES = 148f
+    fun width(room: Float): Float? = (room - RAIL - NAMES).takeIf { it >= 84f }?.coerceAtMost(if (room > 520f) 190f else 116f)
+}
 private val RAIL_SLIDE = 94.dp
 
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)

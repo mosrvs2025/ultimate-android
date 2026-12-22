@@ -117,7 +117,7 @@ internal fun ArrangePart(
             .graphicsLayer {
                 if (lifted) { translationX = state.dx; translationY = state.dy }
             }) {
-            Box(leaning.then(if (part == HomePart.Clock) Modifier.fitWidth() else Modifier)) {
+            Box(leaning) {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) { content() }
             }
             if (state.on && shown) {
@@ -184,8 +184,9 @@ internal fun ArrangePart(
     }
 }
 
-/** Shrinks something too wide for its place to fit it, so a clock made big on the inner screen isn't cut off on the cover. */
-private fun Modifier.fitWidth() = layout { m, c ->
+/** Shrinks something too wide for its place to fit it, so a clock made big on the inner screen isn't cut off on the cover. Only for the clock itself: anything in
+ * it that fills the width (what's playing) would be given none. */
+internal fun Modifier.fitWidth() = layout { m, c ->
     val p = m.measure(Constraints(maxWidth = Constraints.Infinity, maxHeight = c.maxHeight))
     val f = if (c.hasBoundedWidth && p.width > c.maxWidth) c.maxWidth / p.width.toFloat() else 1f
     layout((p.width * f).roundToInt(), (p.height * f).roundToInt()) {
@@ -216,6 +217,7 @@ private fun Pill(label: String, back: Color, ink: Color, onClick: () -> Unit) = 
     Text(label, color = ink, fontSize = 14.sp, maxLines = 1)
 }
 
-/** A tap or a hold on the clock starts arranging, with the clock picked. */
+/** A tap on the clock opens the month under it (and closes it again); a hold starts arranging, with the clock picked. */
 @OptIn(ExperimentalFoundationApi::class)
-internal fun Modifier.editClock(onEdit: () -> Unit) = combinedClickable(null, null, onClickLabel = "Move or resize the clock", onLongClick = onEdit, onClick = onEdit)
+internal fun Modifier.touchClock(open: Boolean, onTap: () -> Unit, onEdit: () -> Unit) =
+    combinedClickable(null, null, onClickLabel = if (open) "Close the calendar" else "Open the calendar", onLongClickLabel = "Move or resize the clock", onLongClick = onEdit, onClick = onTap)

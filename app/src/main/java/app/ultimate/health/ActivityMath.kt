@@ -143,13 +143,15 @@ object ActivityMath {
         return Pace(exp, steps - exp, (steps + left).roundToInt(), eta)
     }
 
+    /** Close enough to the usual to call it that. Every place that compares the two uses this, so they never disagree. */
+    fun onPace(p: Pace): Boolean = abs(p.ahead) < maxOf(300.0, p.expected * 0.08)
+
     /** One line on how you're doing against your usual day, or null when that isn't worth saying (early on, or too little history). */
     fun paceWords(p: Pace?, nowMin: Int): String? {
         p ?: return null
         if (nowMin < 8 * 60 || p.expected < 500) return null
-        val tol = maxOf(300.0, p.expected * 0.08)
         return when {
-            abs(p.ahead) < tol -> "Right on your usual pace for this time of day."
+            onPace(p) -> "Right on your usual pace for this time of day."
             p.ahead > 0 -> "${"%,d".format(p.ahead.roundToInt())} steps ahead of your usual for this time of day."
             else -> "${"%,d".format((-p.ahead).roundToInt())} steps behind your usual for this time of day."
         }

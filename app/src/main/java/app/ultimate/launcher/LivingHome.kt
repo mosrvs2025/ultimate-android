@@ -9,6 +9,7 @@ import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.os.BatteryManager
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -72,6 +73,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -162,6 +164,9 @@ internal fun HomeDock(
 
     val scroll = rememberScrollState()
     var viewport by remember { mutableIntStateOf(1) }
+    // The magnifier: where the finger is along the row, and how far it has swelled.
+    var fingerX by remember { mutableFloatStateOf(0f) }
+    val held = remember { Animatable(0f) }
     val shape = RoundedCornerShape((24f + 6f * g).dp)
 
     Column(modifier.fillMaxWidth()
@@ -185,7 +190,21 @@ internal fun HomeDock(
         Row(Modifier.fillMaxWidth().height((iconDp + 22f + 22f * g).dp), verticalAlignment = Alignment.CenterVertically) {
             // Slim: the way into Ultimate sits at the start of the row (it's in the search bar when the dock is grown).
             if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) { UltimateOrb(onOpenUltimate, 30.dp) }
-            Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { viewport = it.width }.fadeEdges(dragging == null), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { viewport = it.width }
+                // Only watches: taps, holds, scrolling and dragging go on as they are.
+                .pointerInput(motion) {
+                    if (motion) awaitEachGesture {
+                        val down = awaitFirstDown(requireUnconsumed = false, pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial)
+                        fingerX = down.position.x
+                        scope.launch { held.animateTo(1f, spring(0.7f, Spring.StiffnessMediumLow)) }
+                        while (true) {
+                            val c = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.firstOrNull { it.id == down.id } ?: break
+                            if (!c.pressed) break
+                            fingerX = c.position.x
+                        }
+                        scope.launch { held.animateTo(0f, spring(0.6f, Spring.StiffnessLow)) }
+                    }
+                }.fadeEdges(dragging == null), contentAlignment = Alignment.CenterStart) {
                 if (row.isEmpty()) Text("Tap + to add apps, or hold one anywhere and pick Move to dock", color = look.dim, fontSize = 12.sp, maxLines = 2,
                     fontFamily = look.face, modifier = Modifier.padding(start = 76.dp, end = 16.dp))
                 Row(Modifier.horizontalScroll(scroll, enabled = dragging == null)
@@ -213,12 +232,15 @@ internal fun HomeDock(
                             LaunchedEffect(Unit) { if (motion) { delay(40L * i.coerceAtMost(8)); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
                             Box(Modifier.zIndex(if (pkg == dragging) 2f else 0f).graphicsLayer {
                                 val lifted = pkg == dragging
-                                // The magnifier: biggest at the middle of the dock, back to normal a third of the way out. Off while dragging.
+                                // The magnifier, like the old Mac dock: the icon under the finger is biggest, its neighbours swell with it, and icons shrink and
+                                // fade as they leave at an end. Off while an icon is being moved.
                                 val centre = 10.dp.toPx() + i * slotPx + slotDp.dp.toPx() / 2 - scroll.value
-                                val d = kotlin.math.abs(centre - viewport / 2f) / (viewport / 2f).coerceAtLeast(1f)
-                                val mag = if (!motion || dragging != null) 1f else 1f + 0.10f * g * (1f - (d * 1.6f).coerceIn(0f, 1f))
-                                val s = (if (lifted) 1.18f else mag) * (0.5f + 0.5f * enter.value)
-                                scaleX = s; scaleY = s; alpha = enter.value.coerceIn(0f, 1f) * (if (lifted && removing) 0.55f else 1f)
+                                val lens = motion && dragging == null
+                                val edge = if (!lens) 1f else DockLens.edge((centre - slotPx * 0.3f) / slotPx, (viewport - centre - slotPx * 0.3f) / slotPx, scroll.value / slotPx, (scroll.maxValue.coerceAtMost(100_000) - scroll.value) / slotPx)
+                                val places = (centre - fingerX) / slotPx
+                                val swell = if (lens) held.value else 0f
+                                val s = (if (lifted) 1.18f else DockLens.scale(edge, places, swell)) * (0.5f + 0.5f * enter.value)
+                                scaleX = s; scaleY = s; alpha = enter.value.coerceIn(0f, 1f) * (if (lifted && removing) 0.55f else 1f) * (0.35f + 0.65f * ((edge - DockLens.SMALL) / (1f - DockLens.SMALL)).coerceIn(0f, 1f))
                                 when {
                                     lifted -> { translationX = dragX; translationY = dragY.coerceAtMost(12.dp.toPx()) }
                                     pkg == landing -> { translationX = landFrom.x * (1f - landT); translationY = landFrom.y * (1f - landT) }
@@ -324,7 +346,7 @@ private fun DockSlot(
     var menu by remember { mutableStateOf(false) }
     var down by remember { mutableStateOf(false) }
     val press = remember { Animatable(1f) }
-    LaunchedEffect(down) { press.animateTo(if (down) 0.88f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
+    LaunchedEffect(down) { press.animateTo(if (down) 0.94f else 1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMedium)) }
     val lift by rememberUpdatedState(onLift); val move by rememberUpdatedState(onMove); val drop by rememberUpdatedState(onDrop)
     Box {
         Column(Modifier.width(60.dp).graphicsLayer { scaleX = press.value; scaleY = press.value }
@@ -519,13 +541,13 @@ private fun read(c: MediaController): LiveLine.Playing? {
 private fun artOf(m: android.media.MediaMetadata?): androidx.compose.ui.graphics.ImageBitmap? = runCatching {
     val b = m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ART) ?: m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_ALBUM_ART)
         ?: m?.getBitmap(android.media.MediaMetadata.METADATA_KEY_DISPLAY_ICON) ?: return null
-    // Kept small: it's drawn at 52 dp, and a full-size cover would sit in memory for nothing.
-    val side = 192
+    // Kept small: it's drawn at about 80 dp, and a full-size cover would sit in memory for nothing.
+    val side = 360
     (if (b.width > side || b.height > side) android.graphics.Bitmap.createScaledBitmap(b, side, side * b.height / b.width.coerceAtLeast(1), true) else b).asImageBitmap()
 }.getOrNull()
 
 /**
- * What's playing, as a card: the cover, the song and artist, how far through it is, and the controls. Swipe it sideways for the next
+ * What's playing, as a card: the cover, the title, who it's by, how far through it is, and the controls. Swipe it sideways for the next
  * or previous song; tap it to open the player. Its colour comes from the cover. The progress bar moves once a second, and only while
  * the song plays and home is on screen.
  */
@@ -533,6 +555,8 @@ private fun artOf(m: android.media.MediaMetadata?): androidx.compose.ui.graphics
 internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Playing, art: androidx.compose.ui.graphics.ImageBitmap?, modifier: Modifier) {
     val look = LocalLook.current
     val th = LocalLauncherTheme.current
+    val context = LocalContext.current
+    val motion = motionOn()
     val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -557,7 +581,7 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
     val swipe = remember { Animatable(0f) }
     val skipPx = with(density) { 72.dp.toPx() }
     val shape = RoundedCornerShape(22.dp)
-    Box(modifier.fillMaxWidth().alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 16f }
+    Box(modifier.widthIn(max = 460.dp).fillMaxWidth().alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 16f }
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f), look.fg.copy(alpha = 0.04f))), shape)
         .border(1.dp, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.45f), tint.copy(alpha = 0.12f))), shape)
         .clip(shape)
@@ -578,27 +602,76 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
         val reveal = (kotlin.math.abs(swipe.value) / skipPx).coerceIn(0f, 1f)
         if (reveal > 0.05f) androidx.compose.material3.Icon(if (swipe.value < 0) Icons.Rounded.SkipNext else Icons.Rounded.SkipPrevious, null,
             tint = look.fg.copy(alpha = reveal), modifier = Modifier.align(if (swipe.value < 0) Alignment.CenterEnd else Alignment.CenterStart).padding(horizontal = 18.dp).size(26.dp))
-        Row(Modifier.graphicsLayer { translationX = swipe.value; alpha = 1f - 0.5f * reveal }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
-                if (art != null) androidx.compose.foundation.Image(art, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                else androidx.compose.material3.Icon(Icons.Rounded.MusicNote, null, tint = look.fg.copy(alpha = 0.8f))
+        val from = remember(p.pkg) { runCatching { context.packageManager.let { it.getApplicationLabel(it.getApplicationInfo(p.pkg, 0)).toString() } }.getOrNull() }
+        val slide = Modifier.graphicsLayer { translationX = swipe.value; alpha = 1f - 0.5f * reveal }
+        val toggle = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (p.playing) c?.transportControls?.pause() else c?.transportControls?.play(); Unit }
+        // A video's picture is wide, a record's cover is square: each is shown whole.
+        val wide = art != null && art.width > art.height * 1.25f
+        // Playing, it opens out: the whole title, who made it, how far along (drag it), and the keys. Paused, it folds to one line.
+        Column(slide.animateContentSize(if (motion) spring(0.8f, Spring.StiffnessMediumLow) else androidx.compose.animation.core.snap()).padding(if (p.playing) 12.dp else 10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                val tall = if (p.playing) 72.dp else 48.dp
+                Box(Modifier.size(if (wide) tall * 1.55f else tall, tall).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
+                    if (art != null) androidx.compose.foundation.Image(art, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                    else androidx.compose.material3.Icon(Icons.Rounded.MusicNote, null, tint = look.fg.copy(alpha = 0.8f))
+                }
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    if (p.playing && from != null) Text(from, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    Text(p.title, color = look.fg, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = if (p.playing) 2 else 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    val by = listOfNotNull(if (!p.playing) "Paused" else null, p.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
+                    if (by.isNotEmpty()) Text(by, color = look.fg.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                }
+                if (!p.playing) PlayKey(false, 42.dp, toggle)
             }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(p.title, color = look.fg, fontSize = 15.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                Text(listOfNotNull(p.artist?.takeIf { it.isNotBlank() }, if (duration > 0) "${TrackTime.label(pos)} / ${TrackTime.label(duration)}" else null).joinToString("  ·  "),
-                    color = look.fg.copy(alpha = 0.6f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                if (duration > 0) Box(Modifier.padding(top = 8.dp).fillMaxWidth().height(3.dp).clip(RoundedCornerShape(2.dp)).background(look.fg.copy(alpha = 0.12f))) {
-                    Box(Modifier.fillMaxWidth(frac).fillMaxHeight().background(Brush.horizontalGradient(listOf(tint, th.b))))
+            if (p.playing) {
+                if (duration > 0) SeekBar(frac, duration, tint, canSeek = ((st?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO) != 0L, Modifier.padding(top = 6.dp)) { c?.transportControls?.seekTo(it); tick = android.os.SystemClock.elapsedRealtime() }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (duration > 0) TrackTime.label(pos) else "", color = look.fg.copy(alpha = 0.6f), fontSize = 12.sp, fontFamily = look.face, modifier = Modifier.weight(1f))
+                    MediaKey(Icons.Rounded.SkipPrevious, "Previous", 44.dp) { c?.transportControls?.skipToPrevious() }
+                    PlayKey(true, 48.dp, toggle)
+                    MediaKey(Icons.Rounded.SkipNext, "Next", 44.dp) { c?.transportControls?.skipToNext() }
+                    Text(if (duration > 0) TrackTime.label(duration) else "", color = look.fg.copy(alpha = 0.6f), fontSize = 12.sp, textAlign = TextAlign.End, fontFamily = look.face, modifier = Modifier.weight(1f))
                 }
             }
-            MediaKey(Icons.Rounded.SkipPrevious, "Previous", 36.dp) { c?.transportControls?.skipToPrevious() }
-            Box(Modifier.padding(horizontal = 4.dp).size(42.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.92f))
-                .clickable { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (p.playing) c?.transportControls?.pause() else c?.transportControls?.play() }
-                .semantics { contentDescription = if (p.playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
-                androidx.compose.material3.Icon(if (p.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = Color(0xFF0A0E14), modifier = Modifier.size(24.dp))
-            }
-            MediaKey(Icons.Rounded.SkipNext, "Next", 36.dp) { c?.transportControls?.skipToNext() }
         }
+    }
+}
+
+@Composable
+private fun PlayKey(playing: Boolean, size: Dp, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Box(Modifier.padding(horizontal = 6.dp).size(size).clip(CircleShape).background(look.fg.copy(alpha = 0.92f)).clickable(onClick = onClick)
+        .semantics { contentDescription = if (playing) "Pause" else "Play" }, contentAlignment = Alignment.Center) {
+        androidx.compose.material3.Icon(if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = if (look.light) Color.White else Color(0xFF0A0E14), modifier = Modifier.size(size * 0.56f))
+    }
+}
+
+/** How far through it is. Drag or tap to go somewhere else in it, when the player allows that; the time you would land on shows while you drag. */
+@Composable
+private fun SeekBar(at: Float, duration: Long, tint: Color, canSeek: Boolean, modifier: Modifier, onSeek: (Long) -> Unit) {
+    val look = LocalLook.current
+    var going by remember { mutableStateOf<Float?>(null) }
+    val seek by rememberUpdatedState(onSeek)
+    val f = going ?: at
+    Box(modifier.fillMaxWidth().height(24.dp).then(if (!canSeek) Modifier else Modifier.pointerInput(duration) {
+        awaitEachGesture {
+            val down = awaitFirstDown(); down.consume()
+            going = (down.position.x / size.width).coerceIn(0f, 1f)
+            while (true) {
+                val c = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                c.consume()
+                if (!c.pressed) { going?.let { seek((it * duration).toLong()) }; break }
+                going = (c.position.x / size.width).coerceIn(0f, 1f)
+            }
+            going = null
+        }
+    }).semantics { contentDescription = "${TrackTime.label((f * duration).toLong())} of ${TrackTime.label(duration)}" }.drawBehind {
+        val h = (if (going != null) 7.dp else 4.dp).toPx(); val y = size.height / 2 - h / 2; val r = androidx.compose.ui.geometry.CornerRadius(h / 2)
+        drawRoundRect(look.fg.copy(alpha = 0.16f), Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, h), r)
+        drawRoundRect(tint, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width * f, h), r)
+        if (canSeek) drawCircle(look.fg, (if (going != null) 8.dp else 5.dp).toPx(), Offset((size.width * f).coerceIn(5.dp.toPx(), size.width - 5.dp.toPx()), size.height / 2))
+    }) {
+        going?.let { g -> Text(TrackTime.label((g * duration).toLong()), color = look.fg, fontSize = 12.sp, fontFamily = look.face, modifier = Modifier.align(androidx.compose.ui.BiasAlignment(g * 2 - 1, -4f))) }
     }
 }
 

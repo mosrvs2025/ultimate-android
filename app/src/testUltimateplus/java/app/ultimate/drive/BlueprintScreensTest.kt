@@ -6,7 +6,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
-import app.ultimate.home.TodayDashboard
+import app.ultimate.home.BlueprintCard
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -33,7 +33,7 @@ class BlueprintScreensTest {
     @Test fun today() {
         val path = output("blueprint-today.png")
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
-        compose.setContent { MaterialTheme { TodayDashboard(app) } }
+        compose.setContent { MaterialTheme { BlueprintCard {} } }
         compose.onNodeWithText("Record sound and sensors together").assertExists()
         compose.onRoot().captureRoboImage(path)
     }
@@ -41,7 +41,7 @@ class BlueprintScreensTest {
     @Test fun capture() {
         val path = output("blueprint-capture.png")
         compose.setContent { MaterialTheme { BlueprintScreen {} } }
-        compose.onNodeWithText("Record audio + sensors").assertExists()
+        compose.onNodeWithText("Around you").assertExists()
         compose.onRoot().captureRoboImage(path)
     }
 }
