@@ -61,7 +61,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -330,7 +329,8 @@ private fun Line(r: AskRow) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).
 @Composable
 private fun Thumb(t: AskThumb) {
     val context = LocalContext.current
-    val b by produceState<Bitmap?>(null, t.uri) { value = withContext(Dispatchers.IO) { if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { context.contentResolver.loadThumbnail(t.uri, Size(320, 320), null) }.getOrNull() else null } }
+    var b by remember(t.uri) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(t.uri) { b = withContext(Dispatchers.IO) { if (android.os.Build.VERSION.SDK_INT >= 29) runCatching { context.contentResolver.loadThumbnail(t.uri, Size(320, 320), null) }.getOrNull() else null } }
     Box(Modifier.size(104.dp).clip(RoundedCornerShape(16.dp)).background(LocalLook.current.fg.copy(alpha = 0.10f)).clickable(role = Role.Button, onClick = t.run).semantics { contentDescription = t.label }, contentAlignment = Alignment.Center) {
         b?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
         if (t.video) Icon(Icons.Rounded.PlayArrow, null, tint = Color.White, modifier = Modifier.size(34.dp).clip(CircleShape).background(Color(0x88000000)).padding(4.dp))
