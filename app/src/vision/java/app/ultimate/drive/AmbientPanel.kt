@@ -24,7 +24,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun AmbientPanel(recording: Boolean = false) {
     val context = LocalContext.current
-    val state by AmbientLog.state
+    val live by AmbientLog.state
     val scope = rememberCoroutineScope()
     var expanded by remember { mutableStateOf(false) }
     var radio by remember { mutableStateOf(false) }
@@ -33,7 +33,27 @@ internal fun AmbientPanel(recording: Boolean = false) {
     var deleting by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var count by remember { mutableIntStateOf(4) }
-    val saved = !state.active && AmbientLog.file(context).exists()
+    val current = AmbientLog.file(context)
+    var selected by androidx.compose.runtime.saveable.rememberSaveable(live.active) { mutableStateOf<java.io.File?>(null) }
+    var revision by remember { mutableIntStateOf(0) }
+    val archives = remember(revision,expanded) {
+        if (expanded) SessionFiles.list(context.noBackupFilesDir) else emptyList()
+    }
+    val source = selected ?: current
+    val saved = !live.active && source.exists()
+    var review by remember(source,saved,revision) { mutableStateOf<SessionReview?>(null) }
+    var failed by remember(source,saved,revision) { mutableStateOf(false) }
+    val state = review?.state ?: if (selected == null) live else AmbientState()
+    val stamp = remember { java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT) }
+    LaunchedEffect(expanded,saved,source,revision) {
+        if (expanded && saved && review == null) {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { AmbientLog.review(source) { ensureActive() } }
+            }
+            ensureActive()
+            result.onSuccess { review=it }.onFailure { failed=true }
+        }
+    }
     val accent = Color(0xFF71F6D3)
     val soft = Color(0xFFC2D6E9)
     // The service reports every five seconds; the clock on screen counts every one.
@@ -57,7 +77,7 @@ internal fun AmbientPanel(recording: Boolean = false) {
             scope.launch {
                 message = withContext(Dispatchers.IO) {
                     runCatching {
-                        checkNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { AmbientLog.export(context,it) }
+                        checkNotNull(context.contentResolver.openOutputStream(uri,"wt")).use { AmbientLog.export(source,it) }
                         "Exported · keep this copy private."
                     }.getOrDefault("Export failed. Check the destination and retry.")
                 }
@@ -73,7 +93,7 @@ internal fun AmbientPanel(recording: Boolean = false) {
                     else "LONG SESSION",color=accent,fontSize=12.sp,fontWeight=FontWeight.Bold)
                 Text(when {
                     state.active -> state.status
-                    saved -> "Your last session"
+                    saved -> if (selected==null) "Your last session" else "Saved session"
                     else -> "Record in the background"
                 },fontSize=19.sp,color=Color.White,fontWeight=FontWeight.Bold)
             }
@@ -92,6 +112,30 @@ internal fun AmbientPanel(recording: Boolean = false) {
             }
         }
         if (expanded) {
+            if (!live.active && archives.isNotEmpty()) {
+                Text("History · ${archives.size} kept on this phone",color=accent,fontSize=13.sp)
+                Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    OutlinedButton(enabled=!busy,onClick={selected=null; message=""; count=4}) {
+                        Text(if (current.exists()) "Latest" else "New session",color=if (selected==null) accent else soft)
+                    }
+                    archives.forEach { item ->
+                        OutlinedButton(enabled=!busy,onClick={selected=item; message=""; count=4}) {
+                            Text(stamp.format(java.util.Date(item.lastModified())),color=if (selected==item) accent else soft)
+                        }
+                    }
+                }
+            }
+            if (saved && selected==null) {
+                Button(enabled=!busy && !recording,onClick={
+                    if (SessionFiles.keep(current)!=null) {
+                        RadioView.clear()
+                        AmbientLog.state.value=AmbientState()
+                        revision++
+                        count=4
+                        message="Kept in History. Ready for another session."
+                    } else message="Couldn’t move this session. The original is still here."
+                }) { Text("Keep & prepare next session") }
+            }
             if (!saved && !state.active) {
                 Text("Leave it running with the screen off. Afterwards you see when you walked, ran or stayed still, and what was around you. The times are estimates.",color=soft)
                 Row(verticalAlignment=Alignment.CenterVertically) {
@@ -128,15 +172,24 @@ internal fun AmbientPanel(recording: Boolean = false) {
                     }
                 }
             }
-            if (state.active || saved) {
-                SignalMap(saved)
+            if (saved && review==null) Text(if (failed) "Couldn’t open this recording." else "Reading encrypted session…",color=soft)
+            review?.let { r ->
+                if (r.incomplete) Text("Some readings couldn’t be opened. Totals may be incomplete.",color=Color(0xFFFFB4A8))
+                if (r.firstMs>0) Text("Started ${stamp.format(java.util.Date(r.firstMs))} · %d:%02d recorded".format(r.state.seconds/60,r.state.seconds%60),color=accent)
+                if (r.activities.isNotBlank()) Text("Estimated time · ${r.activities}",color=soft,fontSize=13.sp)
+            }
+            if (state.active || review!=null) {
+                key(source,state.active) {
+                    if (state.active) SignalMap(RadioView.rows.value,RadioView.status.value)
+                    else SignalMap(review?.signals.orEmpty(),"")
+                }
                 if (state.history.isEmpty()) Text(if (state.active) "What changes will be listed here." else "Nothing changed during this session.",color=soft)
                 state.history.take(count).forEach { Text(it,color=Color.White,fontSize=14.sp) }
                 if (state.history.size > count) TextButton(onClick={count+=6}) { Text("Show more",color=accent) }
             }
-            if (!state.active && state.status !in listOf("Ready","Session ended")) Text(state.status,color=soft)
+            if (selected==null && !live.active && live.status !in listOf("Ready","Session ended")) Text(live.status,color=soft)
             if (saved) {
-                Text("Sharing makes a copy anyone you give it to can read, places included. One session is kept at a time: delete this one to start another.",color=soft,fontSize=13.sp)
+                Text("Sharing makes a copy anyone you give it to can read, places included. Kept sessions stay encrypted until you delete them.",color=soft,fontSize=13.sp)
                 Button(onClick={export.launch("Blueprint-${System.currentTimeMillis()}.jsonl")},enabled=!busy && !recording) { Text("Save a copy") }
                 TextButton(onClick={deleting=true},enabled=!busy) { Text("Delete session",color=Color(0xFFFFB4A8)) }
             }
@@ -144,12 +197,16 @@ internal fun AmbientPanel(recording: Boolean = false) {
         }
     }
     if (deleting) AlertDialog(onDismissRequest={deleting=false},title={Text("Delete this session?")},
-        text={Text("This removes the local recording. Exported copies remain.")},
+        text={Text("Remove the recording ending ${stamp.format(java.util.Date(source.lastModified()))}? Exported copies remain.")},
         confirmButton={ TextButton(onClick={
             deleting=false
-            if (AmbientLog.file(context).delete()) {
-                RadioView.clear()
-                AmbientLog.state.value=AmbientState()
+            if (!live.active && source.delete()) {
+                if (selected==null) {
+                    RadioView.clear()
+                    AmbientLog.state.value=AmbientState()
+                }
+                selected=null
+                revision++
                 message=""
                 count=4
             } else message="Couldn’t delete the session."

@@ -55,29 +55,32 @@ internal object AmbientLog {
         }
     }
     fun drain(done: () -> Unit) { io.execute { main.post { done() } } }
-    fun restore(c: Context): List<Signal> {
-        val atlas = Atlas()
-        val k = key()
-        file(c).forEachLine { line ->
-            val bytes = Base64.decode(line,Base64.NO_WRAP)
-            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,bytes,0,12))
-            JSONObject(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
-                .optJSONArray("signals")?.let { atlas.read(it) }
-        }
-        return atlas.entries.values.toList()
+    private fun decode(line: String, k: SecretKey): String {
+        val bytes = Base64.decode(line,Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,bytes,0,12))
+        return String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8)
     }
-    fun export(c: Context, out: OutputStream) {
+
+    fun review(source: File, checkActive: () -> Unit): SessionReview {
+        val reader = SessionReader()
+        val k = key()
+        var incomplete = false
+        source.forEachLine { line ->
+            checkActive()
+            val row = runCatching { JSONObject(decode(line,k)) }.getOrNull()
+            if (row == null) incomplete = true else reader.accept(row)
+        }
+        return reader.finish(incomplete)
+    }
+
+    fun export(source: File, out: OutputStream) {
         val k = key()
         out.bufferedWriter().use { writer ->
-            file(c).forEachLine { line ->
-                val bytes = Base64.decode(line,Base64.NO_WRAP)
-                val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(Cipher.DECRYPT_MODE,k,GCMParameterSpec(128,bytes,0,12))
-                writer.appendLine(String(cipher.doFinal(bytes,12,bytes.size-12),Charsets.UTF_8))
-            }
+            source.forEachLine { line -> writer.appendLine(decode(line,k)) }
         }
     }
+
 }
 
 class AmbientService : Service(), SensorEventListener, LocationListener {
