@@ -106,6 +106,8 @@ import app.ultimate.edge.EdgeControls
 import app.ultimate.edge.GooSlider
 import app.ultimate.edge.Torch
 import app.ultimate.insights.track
+import app.ultimate.left.LeftStore
+import app.ultimate.left.LeftThings
 import app.ultimate.search.Hit
 import app.ultimate.search.Kind
 import app.ultimate.search.PaletteMath
@@ -147,6 +149,10 @@ internal fun rememberAsk(q: String, apps: List<HomeApp>, hidden: Set<String>): A
             val parser = AskMemory.of(app).parser()
             val people = s.people ?: parser.names(contacts(app)).also { s.people = it }
             parser.parse(text, names, people, System.currentTimeMillis())
+        }.let { r ->
+            // One of your own things by its own name ("where are my Bose"), which the phrases can't know.
+            if (r.kind != AskKind.Things && r.kind != AskKind.Drives && LeftStore.here && LeftStore.get(app).let { it.on && LeftThings.asked(text, it.things.value) })
+                r.copy(kind = AskKind.Things, sure = 1f, next = (listOf(r.kind) + r.next).filter { it != AskKind.Other && it != AskKind.Things }) else r
         }.let { r -> s.meant?.takeIf { it.first == text }?.let { r.copy(kind = it.second, sure = 1f, next = (listOf(r.kind) + r.next).filter { k -> k != it.second && k != AskKind.Other }) } ?: r }
         val ask = s.quick == null && read.answers
         val answer = if (ask) s.reader.answer(read) else null
@@ -369,6 +375,7 @@ internal fun BeforeYouType(s: AskState, onAsk: (String) -> Unit) {
         val ids = s.app.tools.map { it.id }.toSet()
         if ("drive" in ids && runCatching { RoadStore.trips(s.app).isNotEmpty() }.getOrDefault(false)) add("Anything curious on my last drive?")
         if ("screentime" in ids) add("How long was I on my phone today?")
+        if (LeftStore.here) add("Where are my earbuds?")
         add("Photos from yesterday"); if ("inbox" in ids) add("Did I miss anything?"); add("How much space is left?")
     } }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {

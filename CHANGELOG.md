@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.16.0
+- Where did I leave it? When your earbuds, watch or car disconnect, your phone can note the time and where it was. Then ask in search: "where are my earbuds?" You get how far away it was and a map.
+- It's off until you turn it on: ask the question once and tap Set it up. It keeps only the latest place for each thing, only on this phone. You can leave a thing out, or forget every place.
+- "Where's my car" also knows where your car's Bluetooth let go, when that's newer than the parking spot you saved.
+
 ## 3.15.0
 - Swipe up on your home screen and all your apps come up under your finger, favourites first. Pull down and they go. To make the swipe do something else, choose it in Settings, Gestures.
 - A letter is only the start now: tap N and the list opens there, but scrolls on into M and O. The letters beside it show where you are, and you can jump again from there.

@@ -69,7 +69,7 @@ You can **Confirm**, **Rename**, **Correct** ("This is actually Gym"), **Forget*
 - Both **Ultimate** and **Ultimate+** reuse permissions already declared for Sensors, Spatial, Footprint, Health and Recorder (`ACTIVITY_RECOGNITION`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION`, `BLUETOOTH_SCAN`, `RECORD_AUDIO`, Health Connect read permissions).
 - **Ultimate+** already declares `ACCESS_WIFI_STATE` and `BLUETOOTH_CONNECT`, so Wi-Fi fingerprints and bonded car Bluetooth work when opted in.
 - Offline **Ultimate** keeps **no `INTERNET`**, **no `ACCESS_NETWORK_STATE`**, and **no `ACCESS_WIFI_STATE`** permissions; Wi-Fi/bonded-BT rows degrade honestly to `UNAVAIL` while the rest of the engine (IMU, light, proximity, barometer, steps, charging, time, Health Connect, optional mic bands, optional coarse GPS, learning, storage, Rules) runs in full.
-- **No `ACCESS_BACKGROUND_LOCATION`** was added.
+- **No `ACCESS_BACKGROUND_LOCATION`** was added for this. (3.16.0 declares it in the two full editions for [Where did I leave it](LEFT.md) only, which is off until you turn it on.)
 
 ## Verification & what is not yet tried on a phone
 

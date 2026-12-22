@@ -33,6 +33,13 @@ import app.ultimate.drive.TripText
 import app.ultimate.footprint.FootprintReaders
 import app.ultimate.footprint.MediaLog
 import app.ultimate.health.HealthReader
+import app.ultimate.left.LeftAndroid
+import app.ultimate.left.LeftStore
+import app.ultimate.left.LeftThings
+import app.ultimate.left.LeftThingsActivity
+import app.ultimate.left.Spot
+import app.ultimate.left.Thing
+import app.ultimate.left.ThingKind
 import app.ultimate.home.YouTarget
 import app.ultimate.recorder.RecorderMath
 import app.ultimate.schedule.ScheduleReader
@@ -81,7 +88,7 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
                     AskKind.Messages -> messages(q); AskKind.ScreenTime -> screenTime(q); AskKind.Copied -> copied(q); AskKind.Media -> media(q)
                     AskKind.Files -> files(q); AskKind.Storage -> storage(); AskKind.Battery -> battery(q); AskKind.Apps -> apps(q); AskKind.Played -> played(q)
                     AskKind.Health -> health(q); AskKind.Calendar -> calendar(q); AskKind.Recordings -> recordings(q); AskKind.Contact -> contact(q)
-                    AskKind.Drives -> drives(q); AskKind.Other -> null
+                    AskKind.Drives -> drives(q); AskKind.Things -> things(q); AskKind.Other -> null
                 }
             }
         } catch (e: CancellationException) { throw e } catch (_: Exception) { null }
@@ -351,11 +358,28 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         return AskAnswer(first.second, "${first.first} · ${first.third}", list.take(3).flatMap { (name, num, _) -> val a = AskRow("Call $name", num) { dial(num) }; val b = AskRow("Text $name", num) { sms(num) }; if (text) listOf(b, a) else listOf(a, b) })
     }
 
+    private fun things(q: AskQuery): AskAnswer? {
+        if (!LeftStore.here) return null
+        val store = LeftStore.get(app); val page = Intent(app, LeftThingsActivity::class.java)
+        if (!store.on) return AskAnswer("I'm not keeping track of that yet", "Turn it on, and when your earbuds, watch or car disconnect, your phone notes where it was. Only the latest place, only on this phone", need = AskNeed("Set it up", open = page))
+        val need = if (!LeftAndroid.location(app) || !LeftAndroid.always(app)) AskNeed("Make it work in your pocket", open = page) else null
+        val more = AskRow("See all your things") { start(page) }
+        val all = store.now()
+        val found = LeftThings.find(q.text, all, q.topic) ?: return AskAnswer("I haven't seen that connect", "It only knows things that connect to this phone by Bluetooth, since you turned this on", need = need, more = more)
+        if (found.isEmpty()) return AskAnswer("Nothing has disconnected yet", "It starts from when you turned it on", need = need, more = more)
+        return LeftAnswers(RoadStore.mph(app), ::day, ::clock, ::ago).answer(found, LeftAndroid.known(app), now(), { s, l -> map(s.lat, s.lon, l) }, more, need)
+    }
+
     private fun drives(q: AskQuery): AskAnswer? {
         if (!has("drive")) return null
         val t = q.text.lowercase(Locale.ROOT); val open = AskRow("Open Drive mode") { tool("drive") }
         if (Regex("\\bpark(ed)?\\b|my car|the car\\b").containsMatchIn(t) && !Regex("bump|pothole|curious|bluetooth").containsMatchIn(t)) {
-            val pin = runCatching { ParkingPin.read(app.noBackupFilesDir) }.getOrNull() ?: return AskAnswer("No parking spot saved", "Save one in Drive mode when you park", more = open)
+            val saved = runCatching { ParkingPin.read(app.noBackupFilesDir) }.getOrNull()
+            // Your car letting go of Bluetooth is a parking spot too, when it's the newer one.
+            val store = LeftStore.get(app)
+            val car = if (store.on) store.now().filter { it.kind == ThingKind.Car && it.spot != null && !it.on }.maxByOrNull { it.leftAt } else null
+            if (car != null && car.leftAt > (saved?.savedAt ?: 0L)) return LeftAnswers(RoadStore.mph(app), ::day, ::clock, ::ago).answer(listOf(car), LeftAndroid.known(app), now(), { s, l -> map(s.lat, s.lon, l) }, null)
+            val pin = saved ?: return AskAnswer("No parking spot saved", "Save one in Drive mode when you park", more = open)
             return AskAnswer("Parked ${ago(pin.savedAt)}", "${day(pin.savedAt)} at ${clock(pin.savedAt)} · good to about ${pin.accuracy} m", listOf(AskRow("Show it on the map") { map(pin.latitude, pin.longitude, "Car") }))
         }
         val trips = RoadStore.trips(app); val all = RoadStore.events(app)
@@ -366,6 +390,21 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         if (mine.isEmpty()) return AskAnswer("No drives kept ${asked!!.label}", "Only drives with the dash cam on are kept. The last was ${ago(trips[0].startMs)}", more = open)
         return RoadAnswers(RoadStore.mph(app), ::day, ::clock).answer(t, mine, trips, all, RoadStore.signals(app), RoadStore.clips(app), if (asked == null) "on your last drive" else asked.label, usual,
             onMap = { la, lo, l -> map(la, lo, l) }, onClip = { view(Uri.parse(it), "video/mp4") }, onShare = { start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), null)) }, more = open)
+    }
+}
+
+/** Says where things were when they disconnected. Never more than the phone knows: it was near them then, and they may have moved since. */
+class LeftAnswers(private val mph: Boolean, private val day: (Long) -> String, private val clock: (Long) -> String, private val ago: (Long) -> String) {
+    fun answer(found: List<Thing>, me: Spot?, now: Long, onMap: (Spot, String) -> Unit, more: AskRow?, need: AskNeed? = null): AskAnswer {
+        val t = found.first(); val spot = t.spot; val here = me?.takeIf { now - it.at < 10 * 60_000L }
+        fun far(s: Spot) = when { here == null -> null; LeftThings.here(here, s) -> "about where you are now"; else -> "${LeftThings.distance(LeftThings.metres(here, s), mph)} ${LeftThings.way(here, s)} of you" }
+        val rows = found.drop(1).take(4).map { o -> AskRow(o.name, if (o.on) "Connected now" else if (o.leftAt == 0L) "Hasn't disconnected yet" else "Disconnected ${ago(o.leftAt)}" + (o.spot?.let { s -> far(s)?.let { ", $it" } }.orEmpty())) { o.spot?.takeIf { !o.on }?.let { onMap(it, o.name) } ?: more?.run?.invoke() } }
+        if (t.on) return AskAnswer("Connected right now", "${t.name} has been since ${day(t.since).lowercase()} at ${clock(t.since)}, so it's within Bluetooth range", rows, more = more, need = need)
+        if (t.leftAt == 0L) return AskAnswer("I haven't seen it disconnect yet", t.name, rows, more = more, need = need)
+        val at = "${t.name} disconnected ${day(t.leftAt).lowercase()} at ${clock(t.leftAt)}"
+        if (spot == null) return AskAnswer("Disconnected ${ago(t.leftAt)}", "$at. Your phone couldn't get the place", rows, more = more, need = need)
+        return AskAnswer(far(spot)?.replaceFirstChar { it.uppercase() } ?: "Last connected ${ago(t.leftAt)}", "$at. That's where your phone was, to within about ${LeftThings.distance(maxOf(spot.accuracy, if (mph) 16 else 10).toDouble(), mph)}",
+            listOf(AskRow("Show it on the map") { onMap(spot, t.name) }) + rows, more = more, need = need)
     }
 }
 
