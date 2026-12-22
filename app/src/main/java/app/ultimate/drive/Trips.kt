@@ -128,6 +128,7 @@ data class Trip(
     val stopSigns: Int,
     /** A simplified route, for drawing (latitude, longitude pairs). */
     val route: List<Pair<Double, Double>>,
+    val speedTrace: List<Pair<Long,Float>> = emptyList(),
 ) {
     val durationMs get() = endMs - startMs
     val avgMovingMps: Float get() = if (movingMs <= 0) 0f else (distanceM / (movingMs / 1000.0)).toFloat()
@@ -139,6 +140,7 @@ data class Trip(
         startMs, endMs, "%.1f".format(java.util.Locale.US, distanceM), movingMs, stoppedMs, "%.2f".format(java.util.Locale.US, maxMps), stops,
         hardBrakes, hardStarts, tooClose, brakeWarnings, redWaits, stopSigns,
         route.joinToString(";") { "%.5f,%.5f".format(java.util.Locale.US, it.first, it.second) },
+        speedTrace.joinToString(";") { "${it.first},${it.second}" },
     ).joinToString("\t")
 
     companion object {
@@ -148,6 +150,11 @@ data class Trip(
                 f[0].toLong(), f[1].toLong(), f[2].toDouble(), f[3].toLong(), f[4].toLong(), f[5].toFloat(), f[6].toInt(),
                 f[7].toInt(), f[8].toInt(), f[9].toInt(), f[10].toInt(), f[11].toInt(), f[12].toInt(),
                 f.getOrNull(13).orEmpty().split(';').filter { it.isNotBlank() }.map { p -> p.split(',').let { it[0].toDouble() to it[1].toDouble() } },
+                f.getOrNull(14).orEmpty().split(';').mapNotNull { pair ->
+                    val time=pair.substringBefore(',').toLongOrNull() ?: return@mapNotNull null
+                    val v=pair.substringAfter(',').toFloatOrNull() ?: return@mapNotNull null
+                    if (time>=0 && v.isFinite() && v>=0f) time to v else null
+                },
             )
         }.getOrNull()
     }
@@ -159,7 +166,7 @@ data class Trip(
  * distance.
  */
 class TripLog(val startMs: Long, private val onEvent: (RoadEvent) -> Unit = {}) {
-    private val points = ArrayList<TripPoint>()
+    private val trace = ArrayList<Pair<Long,Float>>()
     private var distance = 0.0
     private var last: TripPoint? = null
     private var movingMs = 0L; private var stoppedMs = 0L
@@ -177,7 +184,7 @@ class TripLog(val startMs: Long, private val onEvent: (RoadEvent) -> Unit = {}) 
             val dt = p.atMs - prev.atMs
             if (dt in 1..10_000) {
                 val v = p.mps ?: 0f
-                if (v >= RoadWatch.MOVING_MPS) movingMs += dt else stoppedMs += dt
+                if (p.mps != null) { if (v >= RoadWatch.MOVING_MPS) movingMs += dt else stoppedMs += dt }
                 if (p.accuracyM <= 30f && prev.accuracyM <= 30f) {
                     val d = metres(prev.lat, prev.lon, p.lat, p.lon)
                     // A jump no car makes (GPS settling) is not counted.
@@ -185,6 +192,7 @@ class TripLog(val startMs: Long, private val onEvent: (RoadEvent) -> Unit = {}) 
                 }
             }
         }
+        if (p.mps==null || (prev!=null && p.atMs-prev.atMs>10000L)) stoppedRun = -1L
         p.mps?.let { v ->
             if (v > maxMps && p.accuracyM <= 30f) maxMps = v
             speeds.addLast(p.atMs to v)
@@ -206,13 +214,17 @@ class TripLog(val startMs: Long, private val onEvent: (RoadEvent) -> Unit = {}) 
             val rl = routeLast
             if (rl == null || metres(rl.lat, rl.lon, p.lat, p.lon) >= 25.0) { route += p.lat to p.lon; routeLast = p }
         }
-        points += p
+        val speed = p.mps
+        if (speed!=null && speed.isFinite() && speed>=0f && p.accuracyM<=30f &&
+            (trace.isEmpty() || p.atMs-startMs-trace.last().first>=5000L)) {
+            trace.add((p.atMs-startMs) to speed)
+        }
         last = p
     }
 
     fun finish(endMs: Long, tooClose: Int, brakeWarnings: Int, redWaits: Int, stopSigns: Int): Trip {
         last?.let { l -> if (route.lastOrNull() != (l.lat to l.lon) && l.accuracyM <= 30f) route += l.lat to l.lon }
-        return Trip(startMs, endMs, distance, movingMs, stoppedMs, maxMps, stops, hardBrakes, hardStarts, tooClose, brakeWarnings, redWaits, stopSigns, simplify(route, MAX_ROUTE))
+        return Trip(startMs, endMs, distance, movingMs, stoppedMs, maxMps, stops, hardBrakes, hardStarts, tooClose, brakeWarnings, redWaits, stopSigns, simplify(route, MAX_ROUTE),trace.toList())
     }
 
     companion object {

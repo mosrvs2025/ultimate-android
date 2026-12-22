@@ -123,7 +123,7 @@ class DashCamService : LifecycleService() {
     private var roadWatch = RoadWatch()
     private var signals = SignalWatch()
     /** This drive's summary in the making (only while GPS is allowed and trips are on). */
-    @Volatile private var tripLog: TripLog? = null
+    @Volatile private var tripLog: SharedTrip? = null
     private var lastFrameMs = 0L
     /** The live picture refreshes about ten times a second; road watch looks on its own thread, so a slow look never holds it up. */
     private var lastLiveMs = 0L
@@ -220,7 +220,7 @@ class DashCamService : LifecycleService() {
             }
         }
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultimate:dashcam").apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }
-        tripLog = if (located && settings.trips) TripLog(System.currentTimeMillis(), ::note) else null
+        tripLog = if (located && settings.trips) TripOwners.join(true) else null
         if (tripLog != null) { radio = RoadRadio(); main.removeCallbacks(listenRadio); main.postDelayed(listenRadio, 15_000) }
         if (located) startLocation()
         startSensors()
@@ -770,7 +770,7 @@ class DashCamService : LifecycleService() {
         lastLoc = l
         timeline?.fix(l)
         val now = System.currentTimeMillis()
-        tripLog?.add(TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
+        tripLog?.fix(l.elapsedRealtimeNanos,TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) radio.moved(now, l.latitude, l.longitude)
         if (l.hasSpeed()) {
             val before = roadMps ?: l.speed
@@ -835,12 +835,11 @@ class DashCamService : LifecycleService() {
         val log = tripLog ?: return
         tripLog = null
         val r = DashCam.road.value
-        val t = log.finish(System.currentTimeMillis(), r.tooClose, r.brakes, signals.redWaits, signals.stopSigns)
         val felt = synchronized(road) { road.toList().also { road.clear() } }
-        if (t.distanceM < TripLog.MIN_KEEP_M) return
-        runCatching { DriveStore.get(this).addTrip(t) }
-        runCatching { RoadStore.add(this, felt, radio.count.takeIf { it > 0 }?.let { RoadSignals(t.startMs, it, radio.travelling()) }) }
-        if (DriveStore.get(this).settings.value.wifiList) radio.spots { WifiLog.scramble(this, it) }.let { l -> val app = applicationContext; Thread { runCatching { WifiLog.save(app, t.startMs, l) } }.start() }
+        // Kept with the trip, and saved only if the trip is.
+        if (DriveStore.get(this).settings.value.wifiList) log.spots = radio.spots { WifiLog.scramble(this, it) }
+        TripOwners.leave(this,true,r.tooClose,r.brakes,signals.redWaits,signals.stopSigns,felt,
+            radio.count.takeIf { it>0 }?.let { RoadSignals(log.startMs,it,radio.travelling()) })
     }
 
     // ---- the drive log: what was felt and picked up, with the place, saved with the trip

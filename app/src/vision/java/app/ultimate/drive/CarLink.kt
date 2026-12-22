@@ -45,7 +45,7 @@ class CarLink : BroadcastReceiver() {
             return
         }
         when (intent.action) {
-            BluetoothDevice.ACTION_ACL_CONNECTED -> { connected = true; carName = s.cars[address]; DriveSignal.car.value = DriveSignal.CarSeen(address, carName, marked = true); tell("car_on"); started(context, s) }
+            BluetoothDevice.ACTION_ACL_CONNECTED -> { if (connected && DriveSignal.car.value?.address == address) return; connected = true; carName = s.cars[address]; DriveSignal.car.value = DriveSignal.CarSeen(address, carName, marked = true); tell("car_on"); started(context, s) }
             BluetoothDevice.ACTION_ACL_DISCONNECTED -> { connected = false; if (DriveSignal.car.value?.address == address) DriveSignal.car.value = null; tell("car_off"); ended(context) }
         }
     }
@@ -64,10 +64,12 @@ class CarLink : BroadcastReceiver() {
             val withCam = s.dashStart == DashStart.Auto
             if (s.whenDriving == WhenDriving.Nothing && s.dashStart != DashStart.Auto) return
             // Opening Drive mode over other apps is only possible with Android's "Display over other apps" for Ultimate.
+            if (s.whenDriving == WhenDriving.Open || withCam) showReturn(context)
             if ((s.whenDriving == WhenDriving.Open || withCam) && Settings.canDrawOverlays(context)) {
                 val ok = runCatching { context.startActivity(launch(context, if (withCam) SOURCE_CAM else SOURCE_CAR).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
                 if (ok) return
             }
+            hideReturn(context)
             ask(context, s)
         }
 
@@ -86,7 +88,24 @@ class CarLink : BroadcastReceiver() {
             runCatching { nm.notify(ID, b.build()) }
         }
 
+        const val SOURCE_RETURN = "drive-return"
+        fun returnIntent(c: Context) = pending(c,SOURCE_RETURN,4)
+        fun hideReturn(c: Context) { c.getSystemService(NotificationManager::class.java)?.cancel(978) }
+
+        fun showReturn(c: Context) {
+            if (TripGpsService.running.value) return
+            if (Build.VERSION.SDK_INT>=33 && ContextCompat.checkSelfPermission(c,Manifest.permission.POST_NOTIFICATIONS)!=PackageManager.PERMISSION_GRANTED) return
+            val nm=c.getSystemService(NotificationManager::class.java) ?: return
+            nm.createNotificationChannel(NotificationChannel("drive-return","Return to Drive",NotificationManager.IMPORTANCE_LOW))
+            val note=NotificationCompat.Builder(c,"drive-return").setSmallIcon(R.drawable.ic_stat)
+                .setContentTitle("Return to Drive").setContentText("Tap for speed, maps and music")
+                .setContentIntent(returnIntent(c)).setOnlyAlertOnce(true).setTimeoutAfter(12*3600_000L).build()
+            runCatching { nm.notify(978,note) }
+        }
+
         fun ended(context: Context) {
+            hideReturn(context)
+            TripGpsService.end(context)
             context.getSystemService(NotificationManager::class.java)?.cancel(ID)
             if (DashCam.startedByDrive) DashCamService.stop(context)
             DriveQuiet.restore(context)
