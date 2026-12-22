@@ -184,5 +184,6 @@ object DesktopMath {
     fun widgetHeight(askedDp: Float, screenDp: Float): Float = askedDp.coerceIn(72f, (screenDp * 0.4f).coerceAtLeast(72f))
 
     /** Whether the drawer, pulled up [pulled] of [height] (0..1 share) and let go at [velocity] px/s (up is negative), opens. */
-    fun drawerOpens(pulled: Float, velocity: Float): Boolean = velocity < -800f || (pulled > 0.3f && velocity < 600f)
+    /** Whether a let-go drawer goes on to open. [from] is where the pull began: one that was open closes after a fifth of the way down. */
+    fun drawerOpens(pulled: Float, velocity: Float, from: Float = 0f): Boolean = velocity < -800f || (pulled > (if (from > 0.5f) 0.8f else 0.3f) && velocity < 600f)
 }

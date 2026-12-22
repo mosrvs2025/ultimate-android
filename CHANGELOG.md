@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.15.0
+- Swipe up on your home screen and all your apps come up under your finger, favourites first. Pull down and they go. To make the swipe do something else, choose it in Settings, Gestures.
+- A letter is only the start now: tap N and the list opens there, but scrolls on into M and O. The letters beside it show where you are, and you can jump again from there.
+- Pull search down to close it. It follows your finger.
+- Home never shows half a favourite above the dock: what doesn't fit is a swipe up away.
+- Drive: Keep a Blueprint is a switch right under Blueprint. Record is higher up, the wording is shorter, and the clock follows your 12 or 24-hour choice.
+- What's new waits until you're out of a tool, so it no longer covers Drive.
+
 ## 3.14.0
 - Tap or hold the clock on your home screen to move and resize it, right there. The cards and favourites too: drag one past another to swap them. Undo everything with Reset.
 - Home feels livelier: apps open out of the spot you tapped, icons give under your finger, the clock's digits roll over, home stretches and springs back when you pull it, and what you drag leans and glides into place. All of it stops if you turn animations off on your phone.

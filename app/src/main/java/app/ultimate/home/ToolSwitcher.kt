@@ -67,7 +67,7 @@ fun ToolSwitcher(app: UltimateApp, current: Tool) {
     // Not in the floating window (the dash cam popped out).
     if (PopOut.active.collectAsState().value) return
     var open by remember { mutableStateOf(false) }
-    // After a moment of rest the bubble tucks half off the edge so it does not cover content; touching it brings it back.
+    // After a moment of rest the bubble tucks mostly off the edge, into the margin, so it does not cover content; touching it brings it back.
     var tucked by remember { mutableStateOf(false) }
     var touched by remember { mutableStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(touched, open) { tucked = false; if (!open) { kotlinx.coroutines.delay(2500); tucked = true } }
@@ -92,7 +92,7 @@ fun ToolSwitcher(app: UltimateApp, current: Tool) {
 
         if (!open) {
             val pressed by animateFloatAsState(if (tucked) 0.55f else 1f, label = "bubble")
-            val tuck by animateFloatAsState(if (tucked) (if (BubblePlace.right) sizePx * 0.55f else -sizePx * 0.55f) else 0f, label = "tuck")
+            val tuck by animateFloatAsState(if (tucked) (if (BubblePlace.right) sizePx * 0.66f else -sizePx * 0.66f) else 0f, label = "tuck")
             InstrumentOrb(current, running.isNotEmpty(),
                 Modifier.offset { IntOffset((x.value + tuck).roundToInt(), y.value.roundToInt()) }.size(size).semantics { contentDescription = "Switch tool" }.graphicsLayer { alpha = 0.92f * pressed }
                     .pointerInput(w, h) {

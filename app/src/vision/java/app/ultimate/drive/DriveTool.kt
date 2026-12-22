@@ -172,7 +172,7 @@ private fun popActions(context: Context): List<android.app.RemoteAction> {
         android.graphics.drawable.Icon.createWithResource(context, icon), title, what,
         android.app.PendingIntent.getService(context, code, android.content.Intent(context, DashCamService::class.java).setAction(action), android.app.PendingIntent.FLAG_IMMUTABLE))
     return listOf(
-        act(app.ultimate.R.drawable.ic_pip_save, "Keep this moment", "Keep the clip around now in your gallery", DashCamService.ACTION_KEEP, 94),
+        act(app.ultimate.R.drawable.ic_pip_save, "Keep this", "Keep the clip around now in your gallery", DashCamService.ACTION_KEEP, 94),
         act(app.ultimate.R.drawable.ic_pip_stop, "Stop", "Stop the dash cam", DashCamService.ACTION_STOP, 95),
     )
 }
@@ -499,7 +499,10 @@ private fun ParkingCard(fix: android.location.Location?, stationary: Boolean) {
 @Composable
 private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, status: String) {
     val shape = RoundedCornerShape(24.dp)
-    val clock = remember { SimpleDateFormat("HH:mm", Locale.getDefault()) }
+    val context = LocalContext.current
+    // 12 or 24 hours, as on your home screen.
+    val clockStyle = remember { runCatching { app.ultimate.launcher.ClockStyle.valueOf(context.getSharedPreferences("launcher", android.content.Context.MODE_PRIVATE).getString("clock", null)!!) }.getOrDefault(app.ultimate.launcher.ClockStyle.System) }
+    val day24 = android.text.format.DateFormat.is24HourFormat(context)
     Row(Modifier.fillMaxWidth().clip(shape)
         .background(Brush.linearGradient(listOf(Color(0xFF103239), Color(0xFF101C29), Color(0xFF111723))))
         .border(1.dp, Color(0xFF29454E), shape).padding(horizontal = 18.dp, vertical = 12.dp),
@@ -519,7 +522,7 @@ private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, st
             }
             Text(status, color = Color(0xFFC2D5DE), fontSize = 14.sp)
         }
-        Text(clock.format(Date(now)), color = Color.White, fontSize = 26.sp,
+        Text(app.ultimate.launcher.ClockText.time(now, clockStyle, day24), color = Color.White, fontSize = 26.sp,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
     }
 }
@@ -637,6 +640,8 @@ private fun DrivePage(
         DriveGauge(mps, s.mph, bearing, now, status)
         if (checkLights && street != null) Note("Check headlights")
         if (!located) Pill("Allow location", onAllowGps)
+    }
+    val parked: @Composable () -> Unit = {
         if ((dash.startedMs == 0L && (mps == null || mps < 1.8f)) || parking || (mps != null && mps < 0.65f && !driving)) {
             ParkingCard(placeFix, mps != null && mps < 0.65f)
         }
@@ -644,7 +649,7 @@ private fun DrivePage(
     if (flex && tall) {
         BackHandler { flex = false }
         FlexDrive(mps != null && mps < 0.5f, s, dash, road, driving, now, onRecord, { flex = false }, onSettings,
-            gauge = gauge, turn = { NextTurnCard(onOpenNav = openMaps) })
+            gauge = { gauge(); parked() }, turn = { NextTurnCard(onOpenNav = openMaps) })
         return
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -663,6 +668,7 @@ private fun DrivePage(
         CarGuessCard(store, s)
 
         DashPanel(mps != null && mps < 0.5f, s, dash, road, driving, offered, onRecord, onDismissOffer)
+        parked()
         if (dash.startedMs == 0L && !driving) {
             Toggle("Record sound", "Applies to future recordings. Get passenger consent first.", s.sound) { enabled ->
                 store.update { it.copy(sound = enabled) }
@@ -672,8 +678,8 @@ private fun DrivePage(
         if (dash.startedMs == 0L) {
             val host = context.applicationContext as UltimateApp
             host.tools.firstOrNull { it.id == "blueprint" }?.let { tool ->
-                Note("Blueprint opens a separate recorder for sound and sensors. To keep sensor data with saved dash clips, use Keep a Blueprint in Drive settings.")
                 BlueprintEntry { host.shell.open(tool) }
+                KeepBlueprint("From your next drive, each Keep this also saves up to a minute of motion and sensor readings.")
             }
         }
         // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
@@ -716,8 +722,8 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
                 Text(when {
                     dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
-                    dash.recording -> "${if (dash.sound) "With sound" else "No sound"} · loop ${DriveText.size(dash.loopBytes)} of ${s.limitGb} GB"
-                    else -> "Records in one-minute clips and keeps only the newest few GB. Bumps, sudden stops and Keep this moment save a clip for good."
+                    dash.recording -> "Holds the newest ${s.limitGb} GB, then records over the oldest"
+                    else -> "Records over its oldest clips. Bumps, sudden stops and Keep this save one for good."
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
         }
@@ -729,15 +735,15 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
                 Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
-                Text(if (dash.listening) "Mic · chime" else if (dash.sound) "Mic on" else "Mic off",color=if (dash.listening) Accent else Dim,fontSize=14.sp)
+                Text(if (dash.listening) "No sound · listening for chime" else if (dash.sound) "Sound on" else "Sound off",color=if (dash.listening) Accent else Dim,fontSize=14.sp)
             }
             ClipTrack(dash.recordedMs, stalled)
         }
         if (on) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            BigButton("Keep this moment", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
+            BigButton("Keep this", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         }
-        if (on) Text("Only the newest ${s.limitGb} GB is kept; older minutes are recorded over. Keep this moment saves the clip around now (at least 30 s before your tap) to your gallery.", color = Dim, fontSize = 13.sp)
+        if (on) Text("Keep this saves what just happened to your gallery, from at least 30 seconds before your tap.", color = Dim, fontSize = 13.sp)
         // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
         if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .clickable { PopOut.enterNow?.invoke() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -755,6 +761,14 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             }
         }
     }
+}
+
+/** The switch that saves sensor readings with each kept clip: on the Drive page beside Blueprint, and in Drive settings. */
+@Composable
+private fun KeepBlueprint(about: String) {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(BlueprintFeed.enabled(context)) }
+    Toggle("Keep a Blueprint", about, on) { v -> BlueprintFeed.enable(context, v); on = v }
 }
 
 /** Road watch, live: the car ahead and your gap, what else is in view, and a big warning while one is fresh. */
@@ -777,7 +791,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
         Text(if (v == null) "Road watch" else "Road watch · ${if (road.dark) "low light" else "standard"} · ${road.frames} scans", color = Dim, fontSize = 14.sp)
         when {
             alert != null -> Text(alert.text, color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
-            !live -> Text("Road Watch estimates the gap to the car ahead and looks for people and bikes while recording. Aim the camera forward with the road centered.", color = Color.White, fontSize = 16.sp)
+            !live -> Text("While recording, it estimates your gap to the car ahead and looks for people and bikes. Center the road in the camera.", color = Color.White, fontSize = 16.sp)
             road.available == false -> Text(road.why ?: "Road watch isn't available on this phone.", color = Color.White, fontSize = 16.sp)
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
             v == null -> Text("Analysis delayed · detections hidden", color = Dim, fontSize = 18.sp)
@@ -876,12 +890,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
             Toggle("Front camera belt check (experiment)", "While the reminder shows, the front camera looks for a belt strap across your chest and says if it sees one. It can't tell if the belt is clicked in. Needs a phone that runs both cameras at once; the front camera stays on with the dash cam and nothing from it is saved. Starts with the next dash cam start.$status", s.beltCam) { v -> store.update { it.copy(beltCam = v) } }
         }
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
-        val bpContext = LocalContext.current
-        var blueprint by remember { mutableStateOf(BlueprintFeed.enabled(bpContext)) }
-        Toggle("Keep a Blueprint", "Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.", blueprint) { v ->
-            BlueprintFeed.enable(bpContext, v)
-            blueprint = v
-        }
+        KeepBlueprint("Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.")
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
         Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
@@ -950,7 +959,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
             Text("Kept clips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp))
         }
         Note(if (dash.loopClips > 0) "Loop: ${dash.loopClips} clips, ${DriveText.size(dash.loopBytes)}. Kept clips are in your gallery under Movies/Ultimate Dash Cam." else "Kept clips are in your gallery under Movies/Ultimate Dash Cam.")
-        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Keep this moment saves the clip here.")
+        if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Keep this saves the clip here.")
         kept.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
                 runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }

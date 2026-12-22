@@ -90,7 +90,7 @@ class AskShotsTest {
         save("ask_bumps")
     }
 
-    /** A swipe up does nothing until you choose Search for it; then one above the dock opens search, and growing the dock still doesn't. */
+    /** A swipe up never opens search until you choose it (it brings up your apps); then one above the dock opens search, and growing the dock still doesn't. */
     @Test fun onlyASwipeAboveTheDockOpensSearch() {
         val repo = open(search = false)
         fun top() = compose.onNodeWithContentDescription("Dock.", substring = true).getUnclippedBoundsInRoot().top.value
@@ -98,6 +98,8 @@ class AskShotsTest {
         up(top() + 10); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         up(top() - 12); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         save("ask_home"); up(top() - 60); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        compose.onNodeWithContentDescription("All apps").assertIsDisplayed()
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(width * 0.3f, 100 * density), androidx.compose.ui.geometry.Offset(width * 0.3f, 600 * density), 300) }; compose.mainClock.advanceTimeBy(1_500)
         repo.update { it.copy(swipeUp = GestureAction.Search) }; compose.mainClock.advanceTimeBy(300)
         up(top() - 12); compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         up(top() - 60); compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)

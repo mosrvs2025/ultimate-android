@@ -66,6 +66,9 @@ class LauncherRepo(context: Context) {
         // ever changed one; it is cleared once, and choosing Search in Gestures afterwards sticks.
         if (!prefs.getBoolean("swipeUpAsked", false)) prefs.edit().putBoolean("swipeUpAsked", true)
             .apply { if (prefs.getString("x.swipeUp", null) == GestureAction.Search.name) remove("x.swipeUp") }.apply()
+        // 3.15.0: a swipe up pulls up every app, following the finger. "Nothing" was only ever the default before this, so it is cleared once too.
+        if (!prefs.getBoolean("swipeUpApps", false)) prefs.edit().putBoolean("swipeUpApps", true)
+            .apply { if (prefs.getString("x.swipeUp", null) == GestureAction.None.name) remove("x.swipeUp") }.apply()
     }
     private fun readSettings() = SettingsCodec.withExtras(SettingsCodec.decode(prefs.getString("accent", null), prefs.getString("backdrop", null), prefs.getString("clock", null),
         prefs.getBoolean("showDate", true), prefs.getBoolean("railTicks", true), prefs.getInt("favsShown", 5), prefs.getBoolean("suggestions", true), prefs.getString("hidden", null))) { key -> prefs.getString("x.$key", null) }

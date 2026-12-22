@@ -108,9 +108,10 @@ class LauncherSettingsBehaviourTest {
         row.performTouchInput { from = center }
         // A long swipe: the list sits between the clock and the dock, so it is shorter and has further to scroll.
         drag(row, from, Offset(from.x, from.y - 1_200f), steps = 10)
+        drag(compose.onRoot(), Offset(300f, 1_500f), Offset(300f, 300f), steps = 10)
         waitUntilDisplayed("Mapper 24")
         compose.onNodeWithText("Mapper 24").assertIsDisplayed()
-        compose.onAllNodesWithText("Search or ask").assertCountEquals(0)
+        compose.onAllNodes(androidx.compose.ui.test.hasSetTextAction()).assertCountEquals(0)
     }
 
     @Test fun searchListsEveryApp() {

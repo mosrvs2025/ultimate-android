@@ -66,5 +66,5 @@ class HomeArrangeTest {
         assertEquals(listOf("Maps"), NowSuggest.suggest(c, { if (it == "yt") "YouTube" else "Maps" }, setOf("yt")).map { it.label })
     }
 
-    @Test fun aSwipeUpDoesNothingUntilYouChooseSomething() = assertEquals(GestureAction.None, LauncherSettings().swipeUp)
+    @Test fun aSwipeUpBringsUpEveryApp() = assertEquals(GestureAction.Apps, LauncherSettings().swipeUp)
 }

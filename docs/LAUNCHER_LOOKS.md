@@ -368,7 +368,7 @@ drag it past another to swap them, pull the corner to resize it.
 - `ArrangeView` draws it. While it is on, nothing on the home screen can be opened. Screen readers get Move up, Move down, Bigger and Smaller.
 - Only the original home can be reordered. The other styles fill the screen themselves, so there you can move and resize only the clock and cards.
 
-The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures; where
+The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up pulls up every app (below) unless you choose something else for it in Gestures; where
 the dock and its search bar aren't showing, a search button sits beside the settings gear.
 
 ## Movement (3.14.0)
@@ -382,3 +382,15 @@ when animations are off in the phone's settings.
 - Pulling home stretches it, the clock most (`Stretch`).
 - What you carry while arranging leans, and everything glides to its new place (`Glide`). Only what is drawn leans: turning the layer that takes the
   touch would turn the finger's movement too.
+
+## Every app, in one list (3.15.0)
+
+`launcher/AppsSheet.kt`. On every home style but Desktop (which has its own drawer), a swipe up pulls a sheet up under the finger: your favourites, then every app
+from A to Z in one list. Letting go of a letter on the rail opens the same sheet at that letter, so scrolling runs on into the letters around it. The letter you
+picked stays bright until you scroll, because near the end of the list it can't always reach the top. While the finger is still on the rail it works as before: the
+letter's apps appear beside it, and sliding left onto one opens it.
+
+At the top of the list a pull down moves the sheet itself (`DrawerControl`); a fifth of the way, or a flick, closes it. Search goes the same way
+(`PullAway`), from its handle, its box or the end of its list. `WholeRows` leaves out a favourite that would be cut in half by the dock.
+
+Checked: `AppLinesTest`, `AppsSheetShotsTest` (renderings). Not checked on a phone: how the pull feels, and the keyboard going away as search is pulled.

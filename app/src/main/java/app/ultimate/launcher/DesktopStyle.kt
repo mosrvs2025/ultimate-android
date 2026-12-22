@@ -92,9 +92,19 @@ class DrawerControl(private val scope: CoroutineScope?) {
     private val tracker = VelocityTracker()
     private var heightPx = 1f
     private var at = 0L
+    private var from = 0f
+    /** The letter the list of apps opens at, and how many times one has been asked for. */
+    var letter by mutableStateOf<Char?>(null)
+        private set
+    var asked by mutableStateOf(0)
+        private set
+
+    /** Opens the list of every app at [c], or at its top. */
+    fun openAt(c: Char?) { letter = c; asked++; show() }
+
     private var y = 0f
 
-    fun dragStart(height: Float) { heightPx = height.coerceAtLeast(1f); tracker.resetTracking(); y = 0f }
+    fun dragStart(height: Float) { from = anim.value; if (from <= 0.001f) letter = null; heightPx = height.coerceAtLeast(1f); tracker.resetTracking(); y = 0f }
     fun dragBy(dy: Float) {
         y += dy; at += 16
         tracker.addPosition(at, androidx.compose.ui.geometry.Offset(0f, y))
@@ -103,7 +113,7 @@ class DrawerControl(private val scope: CoroutineScope?) {
     }
     fun release() {
         val v = runCatching { tracker.calculateVelocity().y }.getOrDefault(0f)
-        if (DesktopMath.drawerOpens(anim.value, v)) show() else hide()
+        if (DesktopMath.drawerOpens(anim.value, v, from)) show() else hide()
     }
     /** What the drawer's search box holds; cleared each time the drawer shuts. */
     var query by mutableStateOf("")

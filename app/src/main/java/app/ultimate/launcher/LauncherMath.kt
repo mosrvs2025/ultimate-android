@@ -61,6 +61,13 @@ object LauncherMath {
         return time + " · " + java.text.SimpleDateFormat("d MMMM", locale).apply { timeZone = tz }.format(java.util.Date(nowMs))
     }
 
+    /** How many rows of these [heights], [gap] apart, fit whole in [room]: always at least one, if there is one. */
+    fun whole(heights: List<Int>, gap: Int, room: Int): Int {
+        var used = 0
+        heights.forEachIndexed { i, h -> used += h + if (i > 0) gap else 0; if (used > room) return i.coerceAtLeast(1) }
+        return heights.size
+    }
+
     fun index(position: Float, count: Int): Int = position.roundToInt().coerceIn(0, (count - 1).coerceAtLeast(0))
 
     /**

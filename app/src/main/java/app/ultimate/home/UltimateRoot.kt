@@ -81,7 +81,8 @@ fun UltimateRoot(app: UltimateApp) {
     val showAbout by shell.about.collectAsStateWithLifecycle()
     val settingsStart by shell.settingsStart.collectAsStateWithLifecycle()
     if (showAbout) AppSettings(app, settingsStart, onClose = shell::hideAbout)
-    WhatsNewOnUpdate(app)
+    // It waits until you're out of a tool: nobody wants to read about an update over the dash cam.
+    if (standalone || route !is Route.InTool) WhatsNewOnUpdate(app)
 
 }
 
