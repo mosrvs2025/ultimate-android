@@ -167,7 +167,7 @@ object HomeCards {
         p ?: return null
         val gap = Math.round(p.ahead / 100.0) * 100
         return when {
-            gap == 0L -> "on your usual pace"
+            gap == 0L || ActivityMath.onPace(p) -> "on your usual pace"
             gap > 0 -> "+%,d vs usual".format(gap)
             else -> "\u2212%,d vs usual".format(-gap)
         }

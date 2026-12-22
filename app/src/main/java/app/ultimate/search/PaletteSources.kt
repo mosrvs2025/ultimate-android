@@ -7,6 +7,8 @@ import android.net.Uri
 import android.provider.ContactsContract
 import android.provider.MediaStore
 import android.widget.Toast
+import app.ultimate.launcher.HomeActivity
+import app.ultimate.launcher.HomeNotes
 import app.ultimate.BuildConfig
 import app.ultimate.R
 import app.ultimate.files.UpdateInstallActivity
@@ -48,7 +50,7 @@ class PaletteSources(
         val q = query.trim()
         if (q.isEmpty()) return@withContext emptyList()
         coroutineScope {
-            listOf(::apps, ::tools, ::contacts, ::notifications, ::copied, ::files, ::settings, ::records, ::sensed, ::rules, ::version)
+            listOf(::apps, ::tools, ::notes, ::contacts, ::notifications, ::copied, ::files, ::settings, ::records, ::sensed, ::rules, ::version)
                 .map { source -> async { withTimeoutOrNull(700) { runCatching { source(q) }.getOrDefault(emptyList()) }.orEmpty() } }
                 .awaitAll().flatten()
         }
@@ -113,10 +115,22 @@ class PaletteSources(
 
     private fun notifications(q: String): List<Hit> {
         if (!BuildConfig.HAS_INBOX) return emptyList()
-        return app.notificationLog.search(q, null, false, limit = 6).map { n ->
+        val found = app.notificationLog.search(q, null, false, limit = 40)
+        return PaletteMath.collapse(found) { Triple(it.pkg, it.title.trim(), it.text.trim()) }.take(6).map { (n, times) ->
             val text = listOf(n.title, n.text).filter { it.isNotBlank() }.joinToString(" · ")
-            Hit(Kind.Message, "${n.app}: ${n.title.ifBlank { n.text }}".take(80), "${text.take(90)} · ${ago(n.at)}", PaletteMath.best(q, n.title, n.text, n.app).coerceAtLeast(30), "note:${n.id}", iconPackage = n.pkg) {
+            Hit(Kind.Message, "${n.app}: ${n.title.ifBlank { n.text }}".take(80), "${text.take(90)} · ${ago(n.at)}" + if (times > 1) " · $times times" else "", PaletteMath.best(q, n.title, n.text, n.app).coerceAtLeast(30), "note:${n.id}", iconPackage = n.pkg) {
                 tool("inbox", q)
+            }
+        }
+    }
+
+    /** What you wrote on the home screen; a tap opens the note there. */
+    private fun notes(q: String): List<Hit> {
+        if (!HomeActivity.inThisEdition(app)) return emptyList()
+        return HomeNotes.get(app).search(q).take(4).map { n ->
+            Hit(Kind.Note, n.title.take(80), "Note · ${ago(n.at)}", PaletteMath.score(n.text, q).coerceAtLeast(40) + 4, "homenote:${n.id}") {
+                HomeNotes.open.value = n.id
+                start(Intent(app, HomeActivity::class.java))
             }
         }
     }

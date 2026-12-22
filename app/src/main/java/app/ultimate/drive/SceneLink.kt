@@ -7,7 +7,7 @@ internal data class SceneFrame(val atMs: Long, val values: List<SceneValue>) {
         it.key to "${it.value},${it.ageMs + now - atMs}"
     }
     companion object {
-        val units = mapOf("Motion" to "m/s²", "Light" to "lx", "Pressure" to "hPa", "Field" to "µT")
+        val units = mapOf("Motion" to "m/s²", "Light" to "lx", "Pressure" to "hPa", "Field" to "µT", "WiFi" to "dBm", "Rotation" to "rad/s")
         fun read(data: Map<String,String>, sent: Long, received: Long): SceneFrame? {
             val trip = received - sent
             if (trip !in 0L..1500L) return null
@@ -16,7 +16,7 @@ internal data class SceneFrame(val atMs: Long, val values: List<SceneValue>) {
                 if (pair.size != 2) return@mapNotNull null
                 val value = pair[0].toFloatOrNull() ?: return@mapNotNull null
                 val age = pair[1].toLongOrNull() ?: return@mapNotNull null
-                if (!value.isFinite() || value !in 0f..1000000f || age !in 0L..2000L) return@mapNotNull null
+                if (!value.isFinite() || value !in (if (key=="WiFi") -126f..-1f else 0f..1000000f) || age !in 0L..2000L) return@mapNotNull null
                 SceneValue(key,value,age)
             }
             return if (readings.isEmpty()) null else SceneFrame(sent+trip/2,readings)

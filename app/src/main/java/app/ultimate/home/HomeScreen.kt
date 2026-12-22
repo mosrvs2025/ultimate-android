@@ -152,30 +152,40 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val cols = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp.let { if (it >= 1000) 10 else if (it >= 840) 8 else if (it >= 600) 6 else 4 }
     // Today's rings, kept fresh while Home is up. The card appears only once there is real data to show.
     val activity = rememberActivityFeed().data
+    val (facts, tick) = rememberFacts(app)
+    // While you search, the results have the screen to themselves.
+    var typing by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    val link by app.sendServer.state.collectAsStateWithLifecycle()
+    val hasSend = app.tools.any { it.id == "send" }
+    var shut by remember { mutableStateOf(prefs.getStringSet("shut", emptySet()).orEmpty()) }
+    fun fold(name: String) { shut = if (name in shut) shut - name else shut + name; prefs.edit().putStringSet("shut", shut).apply(); app.insights.count("home.fold.$name") }
+    val senseTools = remember { app.tools.filter { it.id == "blueprint" } }
     LazyVerticalGrid(
         GridCells.Fixed(cols), Modifier.padding(pad), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.padding(start = 4.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(androidx.compose.ui.res.stringResource(R.string.app_name), Modifier.weight(1f), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f)) {
+                    Text(androidx.compose.ui.res.stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
+                    Text(Nudges.greeting(System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 Hero(saved, all.size) { app.insights.count("home.savings"); app.tools.firstOrNull { it.id == "storage" }?.let { app.shell.open(it) } ?: run { showSavings = true } }
                 androidx.compose.material3.IconButton({ app.insights.count("home.about"); shell.showAbout() }) { Icon(Icons.Rounded.Settings, "About and settings") }
             }
         }
-        item(span = { GridItemSpan(maxLineSpan) }) { AskBar(app) }
-        item(key = "body-pulse", span = { GridItemSpan(maxLineSpan) }) { BodyPulse(app) }
-        if (activity?.status == ActivityLoaded.Status.Ready && activity.day != null) item(key = "activity-card", span = { GridItemSpan(maxLineSpan) }) {
-            ActivityHomeCard(activity) { app.insights.count("home.activity"); app.tools.firstOrNull { it.id == "timeline" }?.let { app.shell.open(it, ToolLaunch(source = "activity")) } }
-        }
-        if (fresh.isNotEmpty()) item(key = "new-for-you", span = { GridItemSpan(maxLineSpan) }) {
-            NewForYou(fresh, onTry = { shell.open(it) }, onHide = { NewFeatures.hide(app, fresh.map { it.id }); fresh = emptyList() })
-        }
-        item(span = { GridItemSpan(maxLineSpan) }) { TodayDashboard(app) }
+        item(key = "ask", span = { GridItemSpan(maxLineSpan) }) { AskBar(app) { typing = it } }
+        if (typing) return@LazyVerticalGrid
+        // First, whatever is going on right now: a drive to go back to, a computer connected, anything sensing or working.
+        item(key = "drive-now", span = { GridItemSpan(maxLineSpan) }) { DriveNowCard(app, tick) }
+        if (hasSend && link.running) item(key = "computer-on", span = { GridItemSpan(maxLineSpan) }) { ComputerCard(app) }
         item(key = "live-senses", span = { GridItemSpan(maxLineSpan) }) { LiveSenses(app) }
+        if (running.isNotEmpty()) items(running, key = { "run-${it.first.workId}" }, span = { GridItemSpan(maxLineSpan) }) { (source, snap) ->
+            RunningBanner(source, snap, app.tools.firstOrNull { it.id == source.workId }, onView = { app.tools.firstOrNull { it.id == source.workId }?.let(shell::open) })
+        }
         // Your tools: pins first, then what you open around this time and what is running. Compact tiles, two to a row.
         item(key = "favorites-header", span = { GridItemSpan(maxLineSpan) }) {
-            Text("Your tools", Modifier.padding(start = 4.dp, top = 2.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
+            Text("Your tools", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         if (suggestion != null || morph.note != null) item(key = "why-now", span = { GridItemSpan(maxLineSpan) }) {
             val t = suggestion?.let { s -> app.tools.firstOrNull { it.id == s.tool } }
@@ -202,7 +212,6 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                 onLibrary = { shell.showLibraryOf(tool.id) }, onClick = { shell.open(tool) },
             )
         }
-        app.tools.firstOrNull { it.id == "echo" }?.let { echo -> item(key = "senses", span = { GridItemSpan(maxLineSpan) }) { SensesCard(app, echo as app.ultimate.echo.EchoTool) } }
         if (pending.isNotEmpty()) item(key = "unfinished", span = { GridItemSpan(maxLineSpan) }) {
             Column {
                 Text("Needs another look", style = MaterialTheme.typography.titleSmall)
@@ -214,8 +223,31 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                 }
             }
         }
-        if (running.isNotEmpty()) items(running, key = { "run-${it.first.workId}" }, span = { GridItemSpan(maxLineSpan) }) { (source, snap) ->
-            RunningBanner(source, snap, app.tools.firstOrNull { it.id == source.workId }, onView = { app.tools.firstOrNull { it.id == source.workId }?.let(shell::open) })
+        // Your day, then what is worth a look. Each folds to one line and stays the way you leave it.
+        item(key = "today-header", span = { GridItemSpan(maxLineSpan) }) {
+            val steps = activity?.day?.steps?.takeIf { it > 0 }?.let { "%,d steps".format(it) }
+            FoldHeader("Today", listOfNotNull(steps, facts?.battery?.let { "$it% battery" }).joinToString(" · "), "Today" in shut) { fold("Today") }
+        }
+        if ("Today" !in shut) {
+            item(key = "body-pulse", span = { GridItemSpan(maxLineSpan) }) { BodyPulse(app) }
+            if (activity?.status == ActivityLoaded.Status.Ready && activity.day != null) item(key = "activity-card", span = { GridItemSpan(maxLineSpan) }) {
+                ActivityHomeCard(activity) { app.insights.count("home.activity"); app.tools.firstOrNull { it.id == "timeline" }?.let { app.shell.open(it, ToolLaunch(source = "activity")) } }
+            }
+            item(key = "glances", span = { GridItemSpan(maxLineSpan) }) { TodayGlances(app, facts) }
+        }
+        val offerLink = hasSend && !link.running
+        if (fresh.isNotEmpty() || offerLink || hasForYou(app, facts)) {
+            item(key = "for-you-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("Worth a look", facts?.finding.orEmpty(), "Worth a look" in shut) { fold("Worth a look") } }
+            if ("Worth a look" !in shut) {
+                if (fresh.isNotEmpty()) item(key = "new-for-you", span = { GridItemSpan(maxLineSpan) }) {
+                    NewForYou(fresh, onTry = { shell.open(it) }, onHide = { NewFeatures.hide(app, fresh.map { it.id }); fresh = emptyList() })
+                }
+                item(key = "for-you", span = { GridItemSpan(maxLineSpan) }) { ForYou(app, facts) }
+                if (offerLink) item(key = "computer", span = { GridItemSpan(maxLineSpan) }) { ComputerCard(app) }
+            }
+        }
+        item(key = "all-tools", span = { GridItemSpan(maxLineSpan) }) {
+            Text("Every tool", Modifier.padding(start = 4.dp, top = 10.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         }
         // Every tool, small and in fixed places, in families you can fold away; the fold is remembered.
         var order = 0
@@ -228,6 +260,10 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                     prefs.edit().putStringSet("expanded", folded).apply()
                     app.insights.count("home.fold.$section")
                 }
+            }
+            if (!isFolded && section == "Senses") {
+                app.tools.firstOrNull { it.id == "echo" }?.let { echo -> item(key = "senses", span = { GridItemSpan(maxLineSpan) }) { SensesCard(app, echo as app.ultimate.echo.EchoTool) } }
+                senseTools.forEach { t -> item(key = "blueprint-card", span = { GridItemSpan(maxLineSpan) }) { BlueprintCard { app.insights.count("home.card.blueprint"); shell.open(t) } } }
             }
             val base = ++order
             order += tools.size
@@ -275,6 +311,17 @@ private fun RunningBanner(source: WorkSource, snap: WorkSnapshot, tool: Tool?, o
             snap.percent?.let { pc -> GooeyProgress({ pc / 100f }, bar, color = ink, trackColor = ink.copy(alpha = 0.15f)) } ?: GooeyProgress(bar, color = ink, trackColor = ink.copy(alpha = 0.15f))
         }
         TextButton(source::cancelWork) { Text(source.cancelLabel) }
+    }
+}
+
+/** A part of Home that folds away. Folded, it still says the gist in one line. */
+@Composable
+private fun FoldHeader(name: String, gist: String, folded: Boolean, onToggle: () -> Unit) {
+    val turn by androidx.compose.animation.core.animateFloatAsState(if (folded) -90f else 0f, label = "fold")
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = if (folded) "Show $name" else "Fold $name", onClick = onToggle).padding(start = 4.dp, top = 10.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(if (folded) gist else "", Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Icon(Icons.Rounded.ExpandMore, if (folded) "Folded" else "Open", Modifier.size(22.dp).graphicsLayer { rotationZ = turn }, tint = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -430,9 +477,10 @@ internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String
  * same sheet that sharing into the app uses.
  */
 @Composable
-private fun AskBar(app: UltimateApp) {
+private fun AskBar(app: UltimateApp, onTyping: (Boolean) -> Unit) {
     var query by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf("") }
     val ids = remember { app.tools.map { it.id }.toSet() }
+    LaunchedEffect(query.isBlank()) { onTyping(query.isNotBlank()) }
     val results = remember(query) { Commands.available(Commands.search(query), ids, false) }
     val picker = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         if (uris.isNotEmpty()) { app.insights.count("home.openfile"); app.shell.offerShared(uris, app.contentResolver.getType(uris[0])) }

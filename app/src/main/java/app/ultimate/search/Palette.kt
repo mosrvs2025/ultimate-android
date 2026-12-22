@@ -4,7 +4,7 @@ import java.util.Locale
 
 /** What kind of thing a result is: its section on screen and its badge. Order is the order of sections. */
 enum class Kind(val section: String, val badge: String) {
-    App("Apps", "App"), Tool("Ultimate", "Tool"), Action("Do it", "Action"), Contact("Contacts", "Contact"),
+    App("Apps", "App"), Tool("Ultimate", "Tool"), Action("Do it", "Action"), Note("Your notes", "Note"), Contact("Contacts", "Contact"),
     Message("Notifications", "Notification"), Copied("Copied", "Copied"), File("Files", "File"),
     Setting("Settings", "Setting"), Record("Your records", "Record"), Sensed("Sensed", "Echo"), Rule("Rules", "Rule"),
 }
@@ -61,6 +61,12 @@ object PaletteMath {
 
     fun best(query: String, title: String, vararg others: String): Int =
         maxOf(score(title, query), others.maxOfOrNull { (score(it, query) * 0.8).toInt() } ?: 0)
+
+    /**
+     * The same thing said again and again ("Screenshot saved", five times) is one result, the newest, with how many there were. [same] is what makes two
+     * alike and [again] adds the count to its line. The order is kept.
+     */
+    fun <T> collapse(all: List<T>, same: (T) -> Any): List<Pair<T, Int>> = all.groupBy(same).values.map { it.first() to it.size }
 
     /**
      * The top hit (the single best result overall, when it clearly leads) and then each kind in section order, best

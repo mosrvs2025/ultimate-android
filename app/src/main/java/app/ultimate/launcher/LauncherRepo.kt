@@ -146,6 +146,12 @@ class LauncherRepo(context: Context) {
     /** For previews and tests: cards with fixed contents. */
     internal fun seedCards(data: CardData) { cardsFixed = true; _cards.value = data }
     private var cardsFixed = false
+    /** For previews and tests: what the dial shows. */
+    internal var sideFixed: SideFacts? = null
+    /** The card the dial was left on. */
+    internal var dialAt: SideFace?
+        get() = prefs.getString("dialAt", null)?.let { n -> SideFace.entries.firstOrNull { it.name == n } }
+        set(v) { prefs.edit().putString("dialAt", v?.name).apply() }
 
     private var inkWatcher: Any? = null
     /** Keeps [WallpaperInk] in step with the phone's wallpaper colours, for the "match my wallpaper" accent. */

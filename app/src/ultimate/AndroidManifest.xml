@@ -121,6 +121,7 @@
         <service android:name="app.ultimate.spatial.SpatialService" android:exported="false" android:foregroundServiceType="connectedDevice|location" />
         <!-- Air mode: the camera watches your hand while you use other apps (started only from Air control, with Stop in its notification). -->
         <!-- Drive mode: the dash cam (only while its notification shows) and noticing your car's Bluetooth. -->
+        <service android:name="app.ultimate.drive.TripGpsService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name="app.ultimate.drive.DashCamService" android:exported="false" android:foregroundServiceType="camera|location|microphone" />
         <!-- Where did I leave it: off (not even woken) until you turn it on. Exported because Android's Bluetooth sends these; other apps can't. -->
         <activity android:name="app.ultimate.left.LeftThingsActivity" android:exported="false" android:label="Where did I leave it?" android:theme="@style/Theme.Ultimate" />

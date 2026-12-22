@@ -171,39 +171,45 @@ private fun gather(app: UltimateApp, now: Long): Facts {
     )
 }
 
-/** Home's top: greeting, the computer link, glanceable cards and what is worth doing now. */
+/** What Home knows about the phone now, starting from what was on screen last time so nothing pops in, then read afresh. [tick] counts the reads. */
 @Composable
-fun TodayDashboard(app: UltimateApp) {
-    val context = LocalContext.current
-    // Start from what was on screen last time, so nothing pops in a moment later; the fresh read then replaces it.
+internal fun rememberFacts(app: UltimateApp): Pair<Facts?, Int> {
     var facts by remember { mutableStateOf(FactsCache.load(app)) }
     var tick by remember { mutableStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     LaunchedEffect(tick) { facts = withContext(Dispatchers.IO) { gather(app, System.currentTimeMillis()).also { FactsCache.save(app, it) } } }
     LaunchedEffect(Unit) { while (true) { delay(60_000); tick++ } }
+    return facts to tick
+}
+
+private fun UltimateApp.openCard(id: String, launch: ToolLaunch? = null) { tools.firstOrNull { it.id == id }?.let { insights.count("home.card.$id"); if (launch != null) shell.open(it, launch) else shell.open(it) } }
+
+/** Back to a drive, when there is one to go back to. */
+@Composable
+internal fun DriveNowCard(app: UltimateApp, tick: Int) {
+    if (app.tools.any { it.id == "drive" }) DriveResumeCard(tick) { withCam -> app.openCard("drive", ToolLaunch(source = if (withCam) "car+cam" else "car")) }
+}
+
+@Composable
+internal fun BlueprintCard(onOpen: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Blueprint", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+            Text("Record sound and sensors together", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("Open  ›", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+    }
+}
+
+/** The row of small cards about today: battery, storage, screen time and the rest. */
+@Composable
+internal fun TodayGlances(app: UltimateApp, facts: Facts?) {
+    val context = LocalContext.current
     val ids = remember { app.tools.map { it.id }.toSet() }
     val seen = remember { mutableSetOf<Any>() }
     val lightTick = rememberLightTick()
-    fun open(id: String, launch: ToolLaunch? = null) = app.tools.firstOrNull { it.id == id }?.let { app.insights.count("home.card.$id"); if (launch != null) app.shell.open(it, launch) else app.shell.open(it) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text(Nudges.greeting(System.currentTimeMillis()), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
-        if ("drive" in ids) DriveResumeCard(tick) { withCam -> open("drive", ToolLaunch(source = if (withCam) "car+cam" else "car")) }
-        if ("blueprint" in ids) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                .background(MaterialTheme.colorScheme.primaryContainer)
-                .clickable { open("blueprint") }.padding(18.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Blueprint", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer)
-                    Text("Record sound and sensors together", style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer)
-                }
-                Text("Open  ›", color = MaterialTheme.colorScheme.onPrimaryContainer)
-            }
-        }
-        if ("send" in ids) ComputerCard(app)
+    fun open(id: String, launch: ToolLaunch? = null) = app.openCard(id, launch)
+    Column {
         val f = facts
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(horizontal = 2.dp)) {
             if (YouTarget.TOOL_ID in ids) item("chakra") {
@@ -261,6 +267,20 @@ fun TodayDashboard(app: UltimateApp) {
                 }
             }
         }
+    }
+}
+
+/** Whether [ForYou] would have anything in it. */
+internal fun hasForYou(app: UltimateApp, f: Facts?): Boolean = f != null && (f.finding != null || Nudges.build(f, app.tools.map { it.id }.toSet()).isNotEmpty())
+
+/** Things worth a look: a finding from your records, and what is worth doing now. */
+@Composable
+internal fun ForYou(app: UltimateApp, f: Facts?) {
+    val context = LocalContext.current
+    val ids = remember { app.tools.map { it.id }.toSet() }
+    val seen = remember { mutableSetOf<Any>() }
+    fun open(id: String) = app.openCard(id)
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         // Something you would not have noticed: one finding from reading your records together.
         f?.finding?.let { found ->
             Row(
@@ -360,7 +380,7 @@ private fun DriveResumeCard(tick: Int, onOpen: (withCam: Boolean) -> Unit) {
 
 /** The computer link, one tap from Home: off, on and waiting, or connected (with which browser). */
 @Composable
-private fun ComputerCard(app: UltimateApp) {
+internal fun ComputerCard(app: UltimateApp) {
     val server = app.sendServer
     val state by server.state.collectAsStateWithLifecycle()
     val visitors by server.visitors.collectAsStateWithLifecycle()

@@ -21,7 +21,7 @@ A scrollable glass row at the bottom of Home (Lists style). Code: `launcher/Smar
 ## Playing card (3.7.0)
 ![Playing card](screenshots/music-card.png)
 
-When music is playing, the live line becomes a card. It shows the cover (scaled to 192 px) and a tint taken from it (the cover scaled to 1×1, then brightened). It also shows the title, the artist, position / length, and a progress bar, plus previous, play/pause and next buttons. Swipe it more than 72 dp to skip. The position comes from `TrackTime.position`, and the bar only ticks once a second while the song is playing and Home is started.
+When music is playing, the live line becomes a card (bigger, with a bar you can drag, since 3.18.0: see [HOME_SPACE.md](HOME_SPACE.md)). It shows the cover (scaled to 360 px) and a tint taken from it (the cover scaled to 1×1, then brightened). It also shows the title, the artist, position / length, and a progress bar, plus previous, play/pause and next buttons. Swipe it more than 72 dp to skip. The position comes from `TrackTime.position`, and the bar only ticks once a second while the song is playing and Home is started.
 
 ## Live line
 A pill under the clock: what's playing (tap to pause or play, long-press opens the player), then charging with a full-by time, then an alarm in the evening/night within 14 hours. It listens only while Home is started (`repeatOnLifecycle(STARTED)`): media sessions need the existing notification access, battery uses the sticky broadcast, and the alarm is read once a minute. No polling while the screen is off.

@@ -18,23 +18,12 @@ import java.util.*
 import kotlin.math.*
 
 @Composable
-internal fun SignalMap(saved: Boolean) {
-    val context = LocalContext.current
-    val signals by RadioView.rows
-    val status by RadioView.status
+internal fun SignalMap(signals: List<Signal>, status: String) {
     var filter by remember { mutableStateOf("All") }
     var cell by remember { mutableStateOf<Cell?>(null) }
     var focus by remember { mutableStateOf<String?>(null) }
     var limit by remember { mutableIntStateOf(6) }
     val clock = LocalContext.current.let { c -> remember { android.text.format.DateFormat.getTimeFormat(c) } }
-    LaunchedEffect(saved) {
-        if (saved && signals.isEmpty() && status.isEmpty()) {
-            val result = withContext(Dispatchers.IO) { runCatching { AmbientLog.restore(context) } }
-            ensureActive()
-            result.onSuccess { RadioView.rows.value = it }
-                .onFailure { RadioView.status.value = "Unable to read saved signals" }
-        }
-    }
     if (signals.isEmpty() && status.isEmpty()) return
     val mint = Color(0xFF71F6D3)
     val violet = Color(0xFFC4A6FF)

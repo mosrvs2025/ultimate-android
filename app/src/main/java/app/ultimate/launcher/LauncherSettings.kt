@@ -128,6 +128,8 @@ data class LauncherSettings(
     val moments: Boolean = true,
     /** Where the clock, the cards and the favourites sit and how big they are (see [HomeArrange]): dragged into place on the home screen itself. */
     val arrange: HomeArrange = HomeArrange(),
+    /** The cards on the dial beside the favourites (see [SideDial]); none means no dial. */
+    val dial: Set<SideFace> = SideFace.entries.toSet(),
 ) {
     fun clamped() = copy(favouritesShown = favouritesShown.coerceIn(MIN_FAVS, MAX_FAVS))
 
@@ -150,7 +152,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -171,6 +173,7 @@ object SettingsCodec {
             searchEngine = enumOr(get("searchEngine"), base.searchEngine),
             smartDock = bool("smartDock", base.smartDock), liveLine = bool("liveLine", base.liveLine), moments = bool("moments", base.moments),
             arrange = get("arrange")?.let { HomeArrange.decode(it) } ?: base.arrange,
+            dial = get("dial")?.let { SideFace.decode(it) } ?: base.dial,
         )
     }
 
@@ -187,6 +190,7 @@ object SettingsCodec {
         "homeStyle" to s.homeStyle.name,
         "searchEngine" to s.searchEngine.name,
         "smartDock" to s.smartDock.toString(), "liveLine" to s.liveLine.toString(), "moments" to s.moments.toString(), "arrange" to s.arrange.encode(),
+        "dial" to SideFace.encode(s.dial),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
@@ -198,7 +202,7 @@ object SettingsCodec {
 enum class SettingsPage(val title: String, val subtitle: String, val words: String, val launcherOnly: Boolean = true) {
     Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt sketch draw letter bubbles shelves categories pinch grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
-    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset cards activity rings heart rate camera cameras"),
+    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset dial note notes timer torch calendar cards activity rings heart rate camera cameras"),
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),

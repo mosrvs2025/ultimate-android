@@ -70,9 +70,9 @@ class ArrangeShotsTest {
         val out = System.getProperty("screenshots.dir")?.let(::File)?.apply { mkdirs() }?.resolve("$name.png") ?: return
         compose.onRoot().captureRoboImage(out.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     }
-    private fun edit() { compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(80 * density, 100 * density)); up() }; settle() }
+    private fun edit() { compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(80 * density, 100 * density)) }; compose.mainClock.advanceTimeBy(900); compose.onRoot().performTouchInput { up() }; settle() }
 
-    @Test fun tapTheClockThenMoveAndResizeIt() {
+    @Test fun holdTheClockThenMoveAndResizeIt() {
         val repo = home(); edit()
         compose.onNodeWithText("Done").assertIsDisplayed(); save("home_arrange")
         carry("Clock: drag to move", 300f, 30f)

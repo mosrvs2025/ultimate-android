@@ -98,7 +98,7 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
         val up = with(density) { 120.dp.toPx() }
         // With Search chosen for a swipe up, a long, straight stroke upwards is that, not a letter.
         if (settings.swipeUp == GestureAction.Search && pts.size >= 2 && pts.first().y - pts.last().y > up && abs(pts.last().x - pts.first().x) < up * 0.35f) { onSearch(); return }
-        if (pts.size < 2 || (pts.maxOf { it.y } - pts.minOf { it.y }).coerceAtLeast(pts.maxOf { it.x } - pts.minOf { it.x }) < with(density) { 24.dp.toPx() }) return
+        if (pts.size < 2 || (pts.maxOf { it.y } - pts.minOf { it.y }).coerceAtLeast(pts.maxOf { it.x } - pts.minOf { it.x }) < with(density) { 24.dp.toPx() }) { missed = true; return }
         // First try the drawn letter as the next one in the name; if that leads nowhere, start again from this letter.
         val next = SketchLetters.nextLetters(apps, prefix)
         var guesses = if (prefix.isNotEmpty()) SketchLetters.guess(pts, 3, next) else emptyList()
@@ -151,6 +151,7 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
                     Text("✕", color = look.dim, fontSize = 20.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.size(44.dp).clip(CircleShape).clickable { clear() }.padding(top = 10.dp).semantics { contentDescription = "Clear" })
                 }
+                if (missed) Text("Didn't catch that one. Try a bigger letter.", color = th.a, fontSize = 15.sp, fontFamily = look.face, modifier = Modifier.padding(top = 12.dp))
                 if (found.isEmpty()) Text("No app starts with \"${prefix.uppercase()}\"", color = look.dim, fontSize = 15.sp, fontFamily = look.face, modifier = Modifier.padding(top = 12.dp))
                 FlowRow(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     found.take(20).forEachIndexed { i, a ->

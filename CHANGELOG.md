@@ -3,6 +3,18 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.18.0
+- A dial beside your favourites, in the space that was empty. Turn it with your thumb for a note, what's next, battery, torch, a timer, the recorder and your last drive. Tap the one in front. Hold it to choose what's on it.
+- Write notes right from home. They stay on this phone, and search finds them.
+- Tap the clock and it opens into the month and your calendar. Tap it again to close it. Hold it to move or resize it.
+- What's playing has room now: the whole title, who made it, and a bar you can drag. Paused, it folds to one line.
+- The dock swells under your finger, and icons shrink as they slide off the ends.
+- Settings: the version is always at the top, and one tap goes to Ultimate's own settings.
+- A tidier Ultimate home: your tools first, then Today and Worth a look, which fold away. Searching clears everything else out of the way.
+- Trips can record by GPS on their own, with no dash cam video. Turn on Automatic GPS trips in Drive: from then on, opening Drive starts one, and it ends when the car disconnects.
+- Blueprint sessions stay on this phone, encrypted, with a timeline to go back through. Paired phones and your watch can compare what they sense.
+- Fixed: the two step cards no longer disagree about your pace, and the same notification many times is one search result.
+
 ## 3.17.0
 - See every Wi-Fi network a drive passed, on a map of your route and in a list you can search. Turn on Keep the Wi-Fi list under a drive in Trips. It works from your next drive: older ones only kept the number.
 - You, For your AI digs deeper: what goes together (late nights and sleep, sleep and steps), what's changing, your nights, your longest runs, your drives. Leave out health or drives with a tap.
