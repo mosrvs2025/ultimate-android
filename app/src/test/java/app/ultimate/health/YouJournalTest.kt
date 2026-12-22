@@ -593,11 +593,13 @@ class YouJournalAndroidTest {
     }
 
     @Test fun youStaysOutOfScreenshotsUntilAllowed() {
+        // With no screen running, a plain write to what screens watch is never taken in, and every screen test after this one would wait for it.
+        fun set(c: android.content.Context, on: Boolean) = androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { YouCapture.set(c, on) }
         val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
         assertFalse(YouCapture.allowed(c))
-        YouCapture.set(c, true); assertTrue(YouCapture.allowed(c))
+        set(c, true); assertTrue(YouCapture.allowed(c))
         assertTrue("kept for next time", c.getSharedPreferences("you_privacy", 0).getBoolean("allowCapture", false))
-        YouCapture.set(c, false); assertFalse(YouCapture.allowed(c))
+        set(c, false); assertFalse(YouCapture.allowed(c))
     }
 
     @Test fun flagSecureAcquiresAndRestoresPreviousWindowState() {

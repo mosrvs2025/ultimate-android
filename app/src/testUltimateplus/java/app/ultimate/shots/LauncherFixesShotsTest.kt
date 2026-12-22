@@ -172,7 +172,7 @@ class LauncherFixesShotsTest {
         compose.onNodeWithText("Gestures").performClick(); frames(10)
         compose.onNodeWithText("Swipe down").assertIsDisplayed()
         if (dir != null) save("launcher-settings-gestures")
-        assertEquals(app.ultimate.launcher.GestureAction.Search, repo.settings.value.swipeUp)
+        assertEquals(app.ultimate.launcher.GestureAction.None, repo.settings.value.swipeUp)
     }
 
     @Test fun holdingEmptySpaceOpensTheEditPanel() {

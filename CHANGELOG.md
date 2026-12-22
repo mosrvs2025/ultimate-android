@@ -7,7 +7,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Tap or hold the clock on your home screen to move and resize it, right there. The cards and favourites too: drag one past another to swap them. Undo everything with Reset.
 - Home feels livelier: apps open out of the spot you tapped, icons give under your finger, the clock's digits roll over, home stretches and springs back when you pull it, and what you drag leans and glides into place. All of it stops if you turn animations off on your phone.
 - New switch: You, Journal privacy, Show You in screenshots and recordings. It's off until you turn it on.
-- Swiping up on your home screen no longer opens search. To get it back, choose Search in Settings, Gestures.
+- Swiping up on your home screen no longer opens search. Use the search bar, or the new search button at the top if you don't use the dock. To get the swipe back, choose Search in Settings, Gestures.
 - Fixed: a tap a little left of the letters could open a random app. Only the letters themselves react now.
 - Home no longer suggests an app that's already on it, and the clock no longer shows through search.
 - Blueprint in plain words. Record jumps to its button, the timer counts every second, it runs one recording at a time, and nearby devices are described by how close they are. Connecting a watch or phone says what to do on it.

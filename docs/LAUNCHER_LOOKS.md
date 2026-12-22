@@ -284,7 +284,7 @@ Code: `launcher/SketchLetters.kt` (letter reading), `launcher/NewStylesMath.kt` 
   round), centred, and compared with hand-made single-stroke shapes for A to Z by mean point distance (the "$1" method without its
   rotation step, so N and Z, or V and A, stay apart). Only letters that would still match one of your apps are considered
   (`nextLetters`). A second letter narrows the prefix if it leads somewhere, otherwise it starts again. The next two guesses are shown as
-  buttons to swap in. A long straight stroke upwards is the usual swipe up for search. Apps match when the name, or a later word in it,
+  buttons to swap in. A long straight stroke upwards searches if you chose Search for a swipe up. Apps match when the name, or a later word in it,
   starts with the letters ("I" finds Samsung Internet), names starting with them first.
 - **Bubbles.** Apps sit on a hexagonal spiral (centre, then rings of 6, 12, 18...), favourites first. Panning moves the whole comb, kept
   within the outer ring and with fling. A bubble's size depends on its distance from the middle: full inside 55% of the half-width,
@@ -368,7 +368,8 @@ drag it past another to swap them, pull the corner to resize it.
 - `ArrangeView` draws it. While it is on, nothing on the home screen can be opened. Screen readers get Move up, Move down, Bigger and Smaller.
 - Only the original home can be reordered. The other styles fill the screen themselves, so there you can move and resize only the clock and cards.
 
-The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures.
+The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures; where
+the dock and its search bar aren't showing, a search button sits beside the settings gear.
 
 ## Movement (3.14.0)
 

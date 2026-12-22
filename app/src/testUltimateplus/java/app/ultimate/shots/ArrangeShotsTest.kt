@@ -28,6 +28,7 @@ import app.ultimate.launcher.ClockLayout
 import app.ultimate.launcher.HomeApp
 import app.ultimate.launcher.HomeArrange
 import app.ultimate.launcher.HomePart
+import app.ultimate.launcher.HomeStyle
 import app.ultimate.launcher.LauncherSettings
 import app.ultimate.launcher.LauncherHome
 import app.ultimate.launcher.LauncherRepo
@@ -96,6 +97,14 @@ class ArrangeShotsTest {
         val pulled = top(); org.junit.Assert.assertTrue("$rest $pulled", pulled - rest in 5f..45f)
         compose.onRoot().performTouchInput { up() }; settle(); compose.mainClock.advanceTimeBy(1_500)
         assertEquals(rest, top(), 0.5f); assertEquals(emptyList<String>(), repo.recent.value)
+    }
+
+    /** With no dock there is no search bar, so there is a button. */
+    @Test fun everyHomeCanStillSearch() {
+        home { it.copy(homeStyle = HomeStyle.Sketch) }
+        compose.onNodeWithContentDescription("Search").assertIsDisplayed(); save("home_search_button")
+        compose.onNodeWithContentDescription("Search").performClick(); settle()
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(1)
     }
 
     @Test fun theClockCanGoUnderTheApps() {

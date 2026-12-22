@@ -81,6 +81,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -110,7 +111,7 @@ import kotlin.math.sin
  * Ultimate's home screen: the time, a short list of favourites, and a liquid letter rail down the right edge. Put a thumb on the
  * rail and slide: the letters bulge out around it in a wave that wobbles and settles like jelly, the letter under the thumb pops
  * into a bubble that melts out of the rail, and that letter's apps spring in beside it. Slide onto one and let go to open it, or
- * let go on the rail and tap. Swipe up anywhere for search. Nothing else on the screen: no grid, no pages.
+ * let go on the rail and tap. Search is in the dock. Nothing else on the screen: no grid, no pages.
  */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
@@ -506,6 +507,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (!searching && !settingsOpen && !place.on && !deskOverview.open && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
             .clickable { openSettings() }.semantics { contentDescription = "Launcher settings" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Settings, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
+        }
+        // Without the dock there is no search bar on home, and a swipe up doesn't search unless you chose that: search always has a button.
+        if (!dockShown && !searching && !settingsOpen && !place.on && !deskOverview.open && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 56.dp).size(48.dp).clip(CircleShape)
+            .clickable { sticky = null; searching = true }.semantics { contentDescription = "Search" }, contentAlignment = Alignment.Center) {
+            androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }
 
         // ---- search
