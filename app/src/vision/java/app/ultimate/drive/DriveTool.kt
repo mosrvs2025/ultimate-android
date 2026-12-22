@@ -192,7 +192,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     }
     val road by DashCam.road.collectAsState()
     var page by remember { mutableStateOf(Page.Drive) }
-    BackHandler { if (page != Page.Drive) page = Page.Drive else onExit() }
+    BackHandler(enabled=page!=Page.Drive) { page=Page.Drive }
 
     // The screen stays on while Drive mode shows, and Do Not Disturb (if you chose it) is on only while it is open.
     DisposableEffect(s.quiet) {
@@ -257,10 +257,25 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     var wantCam by remember { mutableStateOf<Boolean?>(null) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
         located = context.granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        val cameraRequested = wantCam != null
         val byDrive = wantCam == true
         wantCam = null
-        if (context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive)
+        if (cameraRequested && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive)
     }
+    val askTrip = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        located = context.granted(Manifest.permission.ACCESS_FINE_LOCATION)
+        if (located) store.update { it.copy(autoTrip=true,trips=true) }
+        else TripGpsService.message.value="Precise location is needed for GPS trips."
+    }
+    LaunchedEffect(s.autoTrip,s.trips,located) {
+        if (s.autoTrip && s.trips && located) TripGpsService.start(context)
+        else if (!s.autoTrip || !s.trips) TripGpsService.end(context)
+    }
+    fun leaveDrive() {
+        if (CarLink.connected || car?.marked==true) CarLink.showReturn(context)
+        onExit()
+    }
+    BackHandler(enabled=page==Page.Drive) { leaveDrive() }
     fun record(byDrive: Boolean) {
         val need = buildList {
             add(Manifest.permission.CAMERA); add(Manifest.permission.ACCESS_COARSE_LOCATION); add(Manifest.permission.ACCESS_FINE_LOCATION)
@@ -278,7 +293,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
     // "Start automatically": as soon as Drive mode can tell you are driving.
     var offered by remember { mutableStateOf(false) }
     LaunchedEffect(driving, s.dashStart) {
-        if (driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
+        if (launch.source != CarLink.SOURCE_RETURN && driving && s.dashStart == DashStart.Auto && !DashCamService.on && context.granted(Manifest.permission.CAMERA)) DashCamService.start(context, byDrive = true)
     }
 
     // While the dash cam records, leaving Ultimate (Home, or switching apps) pops the live picture out into a small floating window.
@@ -296,12 +311,16 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
                 Box(Modifier.weight(1f)) {
                     DrivePage(store, s, dash, road, mps.takeIf { fresh }, bearing.takeIf { fresh }, driving, located, offered, parking && fresh, checkLights, placeFix.takeIf { fresh && located },
                         onRecord = { record(byDrive = false) }, onAllowGps = { ask.launch(arrayOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)) },
-                        onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = onExit,
+                        onDismissOffer = { offered = true }, onSettings = { page = Page.Settings }, onClips = { page = Page.Clips }, onTrips = { page = Page.Trips }, onExit = { leaveDrive() },
                         onGo = { dest -> store.update { it.copy(recent = DriveNav.remember(it.recent, dest)) }; navigate(context, dest, s.nav) })
                 }
                 DrivePlayer()
             }
-            Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
+            Page.Settings -> SettingsPage(store, s, enableTrip = {
+                val permissions = mutableListOf(Manifest.permission.ACCESS_COARSE_LOCATION,Manifest.permission.ACCESS_FINE_LOCATION)
+                if (Build.VERSION.SDK_INT>=33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+                askTrip.launch(permissions.toTypedArray())
+            }) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
             Page.Trips -> TripsPage(store, s) { page = Page.Drive }
         }
@@ -661,6 +680,17 @@ private fun DrivePage(
             RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
             RoundButton(Icons.Rounded.Settings, "Drive settings", onSettings)
         }
+        val logging by TripGpsService.running.collectAsState()
+        val gpsMessage by TripGpsService.message.collectAsState()
+        if (logging) {
+            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                Text("●  GPS trip",color=Accent,modifier=Modifier.weight(1f))
+                Pill("End GPS trip") { TripGpsService.end(context) }
+            }
+        } else if (s.autoTrip && s.trips && located) {
+            Pill("Start GPS trip") { TripGpsService.start(context) }
+        }
+        if (!logging && gpsMessage.isNotBlank()) Note(gpsMessage)
         // The next turn from Google Maps or Waze, biggest of all.
         NextTurnCard(onOpenNav = openMaps)
         gauge()
@@ -824,7 +854,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
 }
 
 @Composable
-private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
+private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     var btAllowed by remember { mutableStateOf(Build.VERSION.SDK_INT < 31 || context.granted(Manifest.permission.BLUETOOTH_CONNECT)) }
     val askBt = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { btAllowed = it }
@@ -860,6 +890,10 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         }
 
         Section("When you start driving")
+        Toggle("Automatic GPS trips", "Start when Drive opens, even with video off. Saves speed and route on this phone. Leaving Drive keeps logging until car disconnect, End GPS trip, 15 min without movement or 12 h.", s.autoTrip && s.trips) { enabled ->
+            if (enabled) enableTrip() else store.update { it.copy(autoTrip=false) }
+        }
+        Note("For hands-free entry, select your car above and choose Open Drive mode. Tap the notification to return after leaving.")
         WhenDriving.entries.forEach { w -> Choice(w.label, w.sub, s.whenDriving == w) { store.update { it.copy(whenDriving = w) } } }
         if (!Settings.canDrawOverlays(context)) {
             Note("To open Drive mode (and start the dash cam) by itself when the car connects, Android needs \"Display over other apps\" for Ultimate. Without it, you get a notification to tap.")
@@ -892,7 +926,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
         KeepBlueprint("Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.")
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
-        Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
+        Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v,autoTrip = v && it.autoTrip) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -995,7 +1029,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
             if (trips.isNotEmpty()) Text(if (clearing) "Tap again to delete all" else "Clear", color = if (clearing) Rec else Dim, fontSize = 15.sp,
                 modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (clearing) { store.clearTrips(); clearing = false } else clearing = true }.padding(10.dp))
         }
-        if (trips.isEmpty()) Note(if (s.trips) "Each drive the dash cam records (with location allowed) gets a report here: distance, time, speed, hard brakes and starts, red lights and the route. Kept only on this phone." else "Trip reports are off. Turn on Keep trip reports in Drive settings.")
+        if (trips.isEmpty()) Note(if (s.trips) "Enable Automatic GPS trips in Drive settings to log without video. Reports appear after the trip ends and covers at least 300 m. If recording video too, stop both to finish." else "Trip reports are off. Turn on Keep trip reports in Drive settings.")
         else {
             val xp = trips.sumOf { DriveCues.xp(it.durationMs, it.distanceM.toDouble(), it.smoothness.toInt()) }
             val progress = xp % 100
@@ -1035,6 +1069,19 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
                     Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
                     RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp), bumps.map { it.lat to it.lon })
                     Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
+                    if (t.speedTrace.size>=2) {
+                        Note("Speed over time · gaps indicate missing GPS samples")
+                        androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().height(72.dp).background(Card)) {
+                            fun point(p: Pair<Long,Float>) = androidx.compose.ui.geometry.Offset(
+                                size.width*p.first/t.durationMs.coerceAtLeast(1),
+                                size.height*(1f-p.second/t.maxMps.coerceAtLeast(1f)))
+                            t.speedTrace.forEachIndexed { i,p ->
+                                if (i>0 && p.first-t.speedTrace[i-1].first<=10000L)
+                                    drawLine(Accent,point(t.speedTrace[i-1]),point(p),2.dp.toPx())
+                                else drawCircle(Accent,2.dp.toPx(),point(p))
+                            }
+                        }
+                    }
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
                     if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
