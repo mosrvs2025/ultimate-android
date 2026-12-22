@@ -191,7 +191,9 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
         if (missed != null) withContext(Dispatchers.IO) { DriveSignal.inspectExit(context,missed) }
     }
     val road by DashCam.road.collectAsState()
-    var page by remember { mutableStateOf(Page.Drive) }
+    // Search opens a drive's Wi-Fi list straight away.
+    val wifiOf = remember { launch.source?.takeIf { !launch.consumed && it.startsWith(RoadStore.WIFI_LINK) }?.removePrefix(RoadStore.WIFI_LINK)?.toLongOrNull() }
+    var page by remember { mutableStateOf(if (wifiOf != null) Page.Trips else Page.Drive) }
     BackHandler { if (page != Page.Drive) page = Page.Drive else onExit() }
 
     // The screen stays on while Drive mode shows, and Do Not Disturb (if you chose it) is on only while it is open.
@@ -303,7 +305,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
             }
             Page.Settings -> SettingsPage(store, s) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
-            Page.Trips -> TripsPage(store, s) { page = Page.Drive }
+            Page.Trips -> TripsPage(store, s, wifiOf) { page = Page.Drive }
         }
     }
 }
@@ -893,6 +895,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit
         KeepBlueprint("Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.")
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
         Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v) } }
+        if (s.trips) Toggle("Keep the Wi-Fi list", "Which networks you passed and where, to see on a map in Trips. Names people gave their Wi-Fi, so it stays on this phone and out of backups", s.wifiList) { v -> store.update { it.copy(wifiList = v) } }
         Toggle("1080p", "Sharper: about ${DriveText.mbPerMinute(DriveText.dashBitrate(true))} MB a minute, against ${DriveText.mbPerMinute(DriveText.dashBitrate(false))} MB at 720p", s.fullHd) { v -> store.update { it.copy(fullHd = v) } }
         Note("Loop size: the oldest clips are overwritten past this. Kept clips go to your gallery and don't count.")
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -980,13 +983,21 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
+private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null, onBack: () -> Unit) {
     val trips by store.trips.collectAsState()
+    var wifi by remember { mutableStateOf(wifiOf) }
+    trips.firstOrNull { it.startMs == wifi }?.let { t -> BackHandler { wifi = null }; WifiPage(t) { wifi = null }; return }
     var open by remember { mutableStateOf<Long?>(null) }
     var clearing by remember { mutableStateOf(false) }
     val context = LocalContext.current
     var felt by remember { mutableStateOf<List<RoadEvent>>(emptyList()) }
-    LaunchedEffect(trips) { felt = withContext(Dispatchers.IO) { RoadStore.events(context) } }
+    var passed by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
+    var listed by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    LaunchedEffect(trips) {
+        felt = withContext(Dispatchers.IO) { RoadStore.events(context) }
+        passed = withContext(Dispatchers.IO) { RoadStore.signals(context).associate { it.tripStart to it.networks } }
+        listed = withContext(Dispatchers.IO) { WifiLog.kept(context) }
+    }
     val spots = remember(felt, trips) { RoadMath.spots(felt, trips) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1038,6 +1049,14 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, onBack: () -> Unit) {
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
                     if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
+                    passed[t.startMs]?.let { n ->
+                        if (t.startMs in listed) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22303B)).clickable { wifi = t.startMs }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("$n Wi-Fi network${if (n == 1) "" else "s"}", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f)); Text("List and map ›", color = Accent, fontSize = 15.sp)
+                        } else {
+                            Note("Passed $n Wi-Fi network${if (n == 1) "" else "s"}. Only the number was kept for this drive." + if (s.wifiList) " Your next drives keep the list." else "")
+                            if (!s.wifiList) Text("Keep the list from now on", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.update { it.copy(wifiList = true) } }.padding(horizontal = 4.dp, vertical = 12.dp))
+                        }
+                    }
                     Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.removeTrip(t.startMs) }.padding(vertical = 8.dp))
                 }
             }

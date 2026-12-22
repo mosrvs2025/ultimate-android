@@ -771,6 +771,7 @@ class DashCamService : LifecycleService() {
         timeline?.fix(l)
         val now = System.currentTimeMillis()
         tripLog?.add(TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
+        if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) radio.moved(now, l.latitude, l.longitude)
         if (l.hasSpeed()) {
             val before = roadMps ?: l.speed
             roadMps = l.speed
@@ -839,6 +840,7 @@ class DashCamService : LifecycleService() {
         if (t.distanceM < TripLog.MIN_KEEP_M) return
         runCatching { DriveStore.get(this).addTrip(t) }
         runCatching { RoadStore.add(this, felt, radio.count.takeIf { it > 0 }?.let { RoadSignals(t.startMs, it, radio.travelling()) }) }
+        if (DriveStore.get(this).settings.value.wifiList) radio.spots { WifiLog.scramble(this, it) }.let { l -> val app = applicationContext; Thread { runCatching { WifiLog.save(app, t.startMs, l) } }.start() }
     }
 
     // ---- the drive log: what was felt and picked up, with the place, saved with the trip
@@ -846,6 +848,8 @@ class DashCamService : LifecycleService() {
     @Volatile private var roadMps: Float? = null
     private val road = ArrayList<RoadEvent>()
     private var radio = RoadRadio()
+    /** Any of these in what a network says about itself means it asks for a password (or, for OWE, encrypts without one). */
+    private val LOCKED = listOf("WPA", "WEP", "RSN", "SAE", "EAP", "OWE", "PSK")
     private fun note(e: RoadEvent) { synchronized(road) { if (road.size < 2_000) road += e } }
     private fun noteHere(kind: RoadEventKind, atMs: Long, strength: Float = 0f, mps: Float? = null) {
         if (tripLog == null) return
@@ -858,14 +862,14 @@ class DashCamService : LifecycleService() {
         @SuppressLint("MissingPermission")
         override fun run() {
             if (!running || tripLog == null) return
-            val l = lastLoc
-            if (l != null) runCatching {
+            if (lastLoc != null) runCatching {
                 val wifi = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
                 val now = SystemClock.elapsedRealtime()
                 @Suppress("DEPRECATION")
                 wifi.scanResults.forEach { r ->
                     // Only names heard just now belong to this place.
-                    if (now - r.timestamp / 1000 < 12_000) radio.seen(System.currentTimeMillis(), l.latitude, l.longitude, r.BSSID.orEmpty(), r.SSID.orEmpty())
+                    val age = now - r.timestamp / 1000
+                    if (age < 12_000) { val at = System.currentTimeMillis() - age; radio.where(at)?.let { (la, lo) -> radio.seen(at, la, lo, r.BSSID.orEmpty(), r.SSID.orEmpty(), r.level, r.frequency, LOCKED.none { it in r.capabilities.orEmpty() }) } }
                 }
                 @Suppress("DEPRECATION") runCatching { wifi.startScan() }
             }

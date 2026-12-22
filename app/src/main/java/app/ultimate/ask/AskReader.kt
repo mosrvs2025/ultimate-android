@@ -30,6 +30,7 @@ import app.ultimate.drive.RoadMath
 import app.ultimate.drive.RoadStore
 import app.ultimate.drive.Trip
 import app.ultimate.drive.TripText
+import app.ultimate.drive.WifiLog
 import app.ultimate.footprint.FootprintReaders
 import app.ultimate.footprint.MediaLog
 import app.ultimate.health.HealthReader
@@ -389,7 +390,8 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         if (trips.isEmpty()) return AskAnswer("No drives kept yet", "Start the dash cam in Drive mode, with location allowed. It keeps the drive, bumps and hard stops from then on, only on this phone", more = open)
         if (mine.isEmpty()) return AskAnswer("No drives kept ${asked!!.label}", "Only drives with the dash cam on are kept. The last was ${ago(trips[0].startMs)}", more = open)
         return RoadAnswers(RoadStore.mph(app), ::day, ::clock).answer(t, mine, trips, all, RoadStore.signals(app), RoadStore.clips(app), if (asked == null) "on your last drive" else asked.label, usual,
-            onMap = { la, lo, l -> map(la, lo, l) }, onClip = { view(Uri.parse(it), "video/mp4") }, onShare = { start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), null)) }, more = open)
+            onMap = { la, lo, l -> map(la, lo, l) }, onClip = { view(Uri.parse(it), "video/mp4") }, onShare = { start(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, it), null)) }, more = open,
+            wifi = WifiLog.kept(app).let { k -> { at -> if (at in k) ({ tool("drive", source = RoadStore.WIFI_LINK + at) }) else null } })
     }
 }
 
@@ -411,7 +413,7 @@ class LeftAnswers(private val mph: Boolean, private val day: (Long) -> String, p
 /** Puts what drives left behind into words. Apart from the reading, so it is tested with made-up drives. */
 class RoadAnswers(private val mph: Boolean, private val day: (Long) -> String, private val clock: (Long) -> String) {
     fun answer(t: String, mine: List<Trip>, trips: List<Trip>, all: List<RoadEvent>, signals: List<app.ultimate.drive.RoadSignals>, clips: List<Pair<Long, String>>, label: String, everywhere: Boolean,
-        onMap: (Double, Double, String) -> Unit, onClip: (String) -> Unit, onShare: (String) -> Unit, more: AskRow): AskAnswer {
+        onMap: (Double, Double, String) -> Unit, onClip: (String) -> Unit, onShare: (String) -> Unit, more: AskRow, wifi: (Long) -> (() -> Unit)? = { null }): AskAnswer {
         val last = mine.maxBy { it.startMs }
         val felt = mine.flatMap { RoadMath.during(all, it) }.distinct()
         val whenText = "${day(last.startMs)}, ${clock(last.startMs)}–${clock(last.endMs)}"
@@ -438,7 +440,7 @@ class RoadAnswers(private val mph: Boolean, private val day: (Long) -> String, p
         if (Regex("curious|interest|notice|weird|strange|odd|unusual|pick(ed)? up|sens|happen|see\\b|find out|learn").containsMatchIn(t)) {
             val c = RoadMath.curious(last, all, trips, signals.firstOrNull { it.tripStart == last.startMs }, mph)
             return if (c.isEmpty()) AskAnswer("Nothing out of the ordinary", "$sum · $drives", more = more)
-            else AskAnswer("${c.size} thing${if (c.size == 1) "" else "s"} stood out", "$sum · $whenText", c.take(7).map { (w, e) -> AskRow(w, hint(e), run = go(e, w.substringBefore(" at"))) }, more = more)
+            else AskAnswer("${c.size} thing${if (c.size == 1) "" else "s"} stood out", "$sum · $whenText", c.take(7).map { (w, e) -> val list = if (e == null && "Wi-Fi networks" in w) wifi(last.startMs) else null; if (list != null) AskRow(w, "Tap for the list and map", run = list) else AskRow(w, hint(e), run = go(e, w.substringBefore(" at"))) }, more = more)
         }
         if (Regex("fast|speed").containsMatchIn(t)) return AskAnswer("Top speed ${TripText.speed(mine.maxOf { it.maxMps }, mph)} $label", "${TripText.speed(last.avgMovingMps, mph)} on average while moving · $drives", more = more)
         if (Regex("how long|time|when").containsMatchIn(t)) return AskAnswer(TripText.duration(time) + " $label", "${TripText.distance(miles, mph)} · $drives", more = more)

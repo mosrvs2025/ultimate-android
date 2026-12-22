@@ -212,4 +212,9 @@ bumps, hard braking and starts, sudden stops and warnings. Ask for it from the h
 - **A report** shares only the spots, as text with map links. It never says where a drive began or ended.
 - **Wi-Fi**: every 20 s it reads the names the phone already hears. Only the number of networks, and the names of any that came along for
   1.5 km or more, are saved. Those are in your car, or in one going your way.
-- **Deleting a trip** deletes what was felt on it. Drives from before 3.13.0 have no bumps.
+- **The Wi-Fi list (3.17.0)**: off until you turn on "Keep the Wi-Fi list". Then `drive/WifiLog.kt` keeps each network's name, channel, whether it
+  asks for a password, and where the phone was when it heard it best, one file per drive in the private no-backup folder. The router's address is
+  kept only scrambled with a secret made on the phone, to tell "passed before". Trips shows a list and a map drawn from the route itself.
+  A dot is where the phone was, not the router. A network heard with no GPS fix within five seconds is left out. Android limits how often a
+  phone may scan, so some networks are missed at speed.
+- **Deleting a trip** deletes what was felt on it and its Wi-Fi list. Drives from before 3.13.0 have no bumps.

@@ -64,11 +64,25 @@ class RoadBump(private val minG: Float = 0.45f, private val overShake: Float = 3
 
 /** Networks a phone passes while driving, reduced to what's worth knowing: how many, and any that kept coming along. */
 class RoadRadio(private val own: Set<String> = emptySet()) {
-    private class Net(val name: String, val lat: Double, val lon: Double, val at: Long) { var far = 0.0; var last = at; var seen = 1 }
+    private class Net(val name: String, val lat: Double, val lon: Double, val at: Long) { var far = 0.0; var last = at; var seen = 1
+        // Where it was heard best.
+        var dbm = -200; var bestLat = lat; var bestLon = lon; var bestAt = at; var mhz = 0; var open = false }
     private val nets = HashMap<String, Net>()
 
-    fun seen(atMs: Long, lat: Double, lon: Double, id: String, name: String) {
+    private val path = ArrayDeque<Triple<Long, Double, Double>>()
+    /** Where the phone is, as it drives. The last half minute is enough: a scan is at most a few seconds old. */
+    fun moved(atMs: Long, lat: Double, lon: Double) { path.addLast(Triple(atMs, lat, lon)); while (path.size > 1 && atMs - path.first().first > 30_000) path.removeFirst() }
+    /** Where it was at [atMs], or null if nothing was measured within five seconds of then. At speed, that is the difference between two streets. */
+    fun where(atMs: Long): Pair<Double, Double>? = path.minByOrNull { abs(it.first - atMs) }?.takeIf { abs(it.first - atMs) <= 5_000 }?.let { it.second to it.third }
+
+    /** Everything heard, for "Keep the list". [scramble] hides the router's address. */
+    fun spots(scramble: (String) -> String): List<WifiSpot> = nets.map { (id, n) -> WifiSpot(scramble(id), n.name, n.bestLat, n.bestLon, n.dbm, n.bestAt, n.mhz, n.open, n.seen, n.far.toInt()) }.sortedBy { it.atMs }
+
+    fun seen(atMs: Long, lat: Double, lon: Double, id: String, name: String, dbm: Int = -100, mhz: Int = 0, open: Boolean = false) {
         if (id in own) return
+        try { note(atMs, lat, lon, id, name) } finally { nets[id]?.let { n -> if (dbm > n.dbm) { n.dbm = dbm; n.bestLat = lat; n.bestLon = lon; n.bestAt = atMs; n.mhz = mhz; n.open = open } } }
+    }
+    private fun note(atMs: Long, lat: Double, lon: Double, id: String, name: String) {
         val n = nets[id]
         if (n == null) { if (nets.size < 5_000) nets[id] = Net(name, lat, lon, atMs) }
         else { n.far = max(n.far, TripLog.metres(n.lat, n.lon, lat, lon)); n.last = atMs; n.seen++ }
@@ -80,7 +94,7 @@ class RoadRadio(private val own: Set<String> = emptySet()) {
     companion object { const val FOLLOW_M = 1_500.0 }
 }
 
-/** What a drive's radios picked up: only the count and the ones that travelled along are kept, never a list of every network passed. */
+/** What a drive's radios picked up: only the count and the ones that travelled along are kept here. The whole list is [WifiLog]'s, only when you ask for it. */
 data class RoadSignals(val tripStart: Long, val networks: Int, val travelling: List<String>) {
     fun encode() = (listOf("Signals", tripStart, networks) + travelling.map { it.replace(Regex("[\\t\\n\\r]"), " ") }).joinToString("\t")
     companion object { fun decode(l: String): RoadSignals? = l.split('\t').takeIf { it[0] == "Signals" && it.size >= 3 }?.let { f -> RoadSignals(f[1].toLongOrNull() ?: return null, f[2].toIntOrNull() ?: return null, f.drop(3)) } }
@@ -163,6 +177,8 @@ object RoadMath {
 /** Reads and writes the drive log. A private file beside the trips; the newest [KEEP] events stay. */
 object RoadStore {
     private const val KEEP = 5_000
+    /** Opens Drive on the Wi-Fi list of the drive that began at the time after it. */
+    const val WIFI_LINK = "trip-wifi:"
     private fun file(c: Context) = File(c.filesDir, "road.txt")
     private fun lines(c: Context) = runCatching { file(c).readLines() }.getOrDefault(emptyList())
     private fun write(c: Context, l: List<String>) { val f = file(c); val t = File(f.path + ".new"); t.writeText(l.joinToString("\n")); if (!t.renameTo(f)) { f.writeText(t.readText()); t.delete() } }
@@ -171,8 +187,8 @@ object RoadStore {
     @Synchronized fun events(c: Context): List<RoadEvent> = lines(c).mapNotNull(RoadEvent::decode)
     @Synchronized fun signals(c: Context): List<RoadSignals> = lines(c).mapNotNull(RoadSignals::decode)
     /** Forgets everything from one drive, when its trip is deleted. */
-    @Synchronized fun forget(c: Context, fromMs: Long, toMs: Long) = write(c, lines(c).filterNot { l -> (RoadEvent.decode(l)?.atMs ?: RoadSignals.decode(l)?.tripStart)?.let { it in fromMs..toMs } ?: true })
-    @Synchronized fun clear(c: Context) { file(c).delete() }
+    @Synchronized fun forget(c: Context, fromMs: Long, toMs: Long) = write(c, lines(c).filterNot { l -> (RoadEvent.decode(l)?.atMs ?: RoadSignals.decode(l)?.tripStart)?.let { it in fromMs..toMs } ?: true }).also { WifiLog.forget(c, fromMs, toMs) }
+    @Synchronized fun clear(c: Context) { file(c).delete(); WifiLog.clear(c) }
 
     /** The trips and kept clips Drive mode saved, for the parts of the app that don't have Drive mode's own store. Newest first. */
     fun trips(c: Context): List<Trip> = runCatching { File(c.filesDir, "trips.txt").readLines().mapNotNull(Trip::decode) }.getOrDefault(emptyList())

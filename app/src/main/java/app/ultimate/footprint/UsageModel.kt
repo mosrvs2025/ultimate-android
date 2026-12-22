@@ -142,7 +142,7 @@ object Habits {
         if (s.unlocks > 0) add("You unlocked your phone about ${(s.unlocks / s.days.toDouble()).let { Math.round(it).toInt() }} times a day.")
         busiestHour(s)?.let { add("Your busiest hour is ${hourName(it)} to ${hourName((it + 1) % 24)}.") }
         s.opens.maxByOrNull { it.value }?.let { add("You opened ${label(it.key)} ${it.value} times this week.") }
-        lateNightMinutes(s).takeIf { it >= 10 }?.let { add("You were on your phone for $it minutes between midnight and 5am.") }
+        lateNightMinutes(s).takeIf { it >= 10 }?.let { add("You were on your phone for about ${(it / s.days.coerceAtLeast(1)).coerceAtLeast(1)} minutes a night between midnight and 5am.") }
         typicalSleep(s, zone)?.let { (bed, wake) -> add("It guesses you go to bed around ${clock(bed)} and wake around ${clock(wake)}, just from when the screen is off.") }
     }
 }

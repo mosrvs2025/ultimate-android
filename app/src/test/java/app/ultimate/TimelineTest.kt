@@ -148,8 +148,8 @@ class AboutMeTest {
     @Test fun summarisesEachRecordAndSkipsWhatIsMissing() {
         val text = app.ultimate.timeline.AboutMe.build(Month.build(), listOf("You unlocked your phone about 80 times a day."), listOf("WhatsApp", "YouTube", "Chrome"), Month.now, zone = Month.utc)
         assertTrue(text.startsWith("# About me, from my phone (last 30 days)"))
-        assertTrue(text, "## Daily rhythm\n- You unlocked your phone about 80 times a day." in text)
-        assertTrue(text, "## Apps I use most\n- WhatsApp, YouTube, Chrome" in text)
+        assertTrue(text, "## Daily rhythm (last 7 days)\n- You unlocked your phone about 80 times a day." in text)
+        assertTrue(text, "## Apps I open most (last 7 days)\n- WhatsApp, YouTube, Chrome" in text)
         assertTrue(text, "## Notifications" in text && "Most from: WhatsApp (237), Slack (230)" in text)
         assertTrue(text, "## What I watch and listen to" in text && "mostly on YouTube" in text)
         assertTrue(text, "## Focus" in text && "\"Essay\"" in text)
