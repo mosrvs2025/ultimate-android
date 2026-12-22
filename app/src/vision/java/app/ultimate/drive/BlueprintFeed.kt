@@ -114,6 +114,16 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         if (ns>=streamStart) stream?.invoke(line)
     }
     private val shared = mutableMapOf<String,Pair<Long,Float>>()
+    fun spectrumWifi(value: Int?) {
+        if (!open || value==null || value !in -126..-1) {
+            shared.remove("WiFi")
+            return
+        }
+        val ns = SystemClock.elapsedRealtimeNanos()
+        shared["WiFi"] = ns/1000000 to value.toFloat()
+        add("mesh.phone.0.WiFi",ns,JSONObject().put("values",JSONArray().put(value))
+            .put("unit","dBm").put("timing","phone_query"))
+    }
     fun scene(now: Long) = SceneFrame(now, shared.mapNotNull { (key,pair) ->
         val age = now-pair.first
         if (age in 0..2000L) SceneValue(key,pair.second,age) else null
@@ -133,6 +143,7 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
         if (!open || e.values.any { !it.isFinite() }) return
         val key = when(e.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> "Motion"
+            Sensor.TYPE_GYROSCOPE -> "Rotation"
             Sensor.TYPE_MAGNETIC_FIELD -> "Field"
             Sensor.TYPE_LIGHT -> "Light"
             Sensor.TYPE_PRESSURE -> "Pressure"
