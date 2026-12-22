@@ -87,6 +87,8 @@ class FlavorIsolationTest {
             // 2.66.0 Drive: both full editions list paired devices to pick the car, and hear it connect (no network involved).
             "BLUETOOTH_CONNECT",
             "BLUETOOTH_SCAN",
+            // 3.16.0 Where did I leave it: the place something disconnected with the phone in a pocket. Off until turned on; asked for only on a tap.
+            "ACCESS_BACKGROUND_LOCATION",
             "CALL_PHONE",
             // 3.11.0 Blueprint signal map: reads the Wi-Fi networks Android already heard (read only; still no INTERNET in plain Ultimate).
             "ACCESS_WIFI_STATE",

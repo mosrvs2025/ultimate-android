@@ -1,5 +1,6 @@
 package app.ultimate.ask
 
+import app.ultimate.left.LeftThings
 import java.text.Normalizer
 import java.time.DayOfWeek
 import java.time.Instant
@@ -14,7 +15,7 @@ import kotlin.math.sqrt
 enum class AskKind(val label: String) {
     Messages("Messages"), ScreenTime("Screen time"), Copied("Copied"), Media("Photos and videos"), Files("Files"), Storage("Storage"),
     Battery("Battery"), Apps("Apps"), Played("Music and videos played"), Health("Health"), Calendar("Calendar"), Recordings("Recordings"),
-    Contact("People"), Drives("Drives"), Other("Something else"),
+    Contact("People"), Drives("Drives"), Things("Where I left it"), Other("Something else"),
 }
 
 /** A stretch of time named in a question, from [from] up to [to]. */
@@ -195,7 +196,12 @@ class AskParser(private val model: AskModel) {
             if (w in marks) w else AskText.stem(w).let { s -> if (model.knows(s)) s else { topic += w; AskText.TOPIC } }
         }.let { s -> s.filterIndexed { i, w -> w != AskText.TOPIC || i == 0 || s[i - 1] != AskText.TOPIC } }
         // A name on its own is a search, not a question.
-        val ranked = if (shape.isEmpty() || shape.size == 1 && (shape[0] in marks || shape[0] == AskText.TOPIC)) listOf(AskKind.Other to 1f) else model.score(shape)
+        val ranked = if (shape.isEmpty() || shape.size == 1 && (shape[0] in marks || shape[0] == AskText.TOPIC)) listOf(AskKind.Other to 1f) else model.score(shape).let { r ->
+            // "Where is my resume" is built like "where is my watch", but it's a file.
+            val files = r.indexOfFirst { it.first == AskKind.Files }
+            if (LeftThings.plainly(text)) listOf(AskKind.Things to 1f) + r.filter { it.first != AskKind.Things }
+            else if (r[0].first == AskKind.Things && topic.isNotEmpty() && files > 0 && !LeftThings.speaksOf(text)) listOf(AskKind.Files to r[0].second, AskKind.Things to r[files].second) + r.filter { it.first != AskKind.Files && it.first != AskKind.Things } else r
+        }
         val (kind, sure) = ranked.first()
         val said = about?.groupValues?.get(1)?.let { a -> AskText.words(a).filter { it !in marks && !AskText.small(it) && it !in FILL } }.orEmpty()
         val whenAsked = if (kind == AskKind.Calendar) AskTime.find(AskText.plain(text), now, zone, ahead = true)?.second else time

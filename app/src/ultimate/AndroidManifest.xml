@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- 3.16.0 Where did I leave it: the place something disconnected while the phone was in a pocket. Off until you turn it on; asked for only on a tap. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" tools:targetApi="s" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -120,6 +122,14 @@
         <!-- Air mode: the camera watches your hand while you use other apps (started only from Air control, with Stop in its notification). -->
         <!-- Drive mode: the dash cam (only while its notification shows) and noticing your car's Bluetooth. -->
         <service android:name="app.ultimate.drive.DashCamService" android:exported="false" android:foregroundServiceType="camera|location|microphone" />
+        <!-- Where did I leave it: off (not even woken) until you turn it on. Exported because Android's Bluetooth sends these; other apps can't. -->
+        <activity android:name="app.ultimate.left.LeftThingsActivity" android:exported="false" android:label="Where did I leave it?" android:theme="@style/Theme.Ultimate" />
+        <receiver android:name="app.ultimate.left.LeftReceiver" android:exported="true" android:enabled="false">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
         <receiver android:name="app.ultimate.drive.CarLink" android:exported="true">
             <intent-filter>
                 <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />

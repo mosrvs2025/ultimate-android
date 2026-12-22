@@ -19,7 +19,7 @@ words ─┬─ QuickAsk ──► a control (slider, switch), a sum, a timer or
 - **Correcting it.** "Not what you meant?" offers the other likely kinds. Tapping one answers that instead and is learned. Only the shape of the
   question is kept (`what zperson text ztopic`), never the names, topics or times. It lives in the private prefs file `ask`.
 - **`ask/AskReader.kt`** looks the answer up: notifications kept, app use, copied text, photos, files, storage, battery, apps, what you played,
-  health, calendar, recordings (with transcripts), contacts, drives and the parking spot.
+  health, calendar, recordings (with transcripts), contacts, drives, the parking spot, and [where things last disconnected](LEFT.md).
 - **`launcher/AskView.kt`** draws it.
 
 ## Rules it keeps
