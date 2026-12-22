@@ -369,3 +369,15 @@ drag it past another to swap them, pull the corner to resize it.
 - Only the original home can be reordered. The other styles fill the screen themselves, so there you can move and resize only the clock and cards.
 
 The letter rail reacts only to a finger that comes down on the letters (48 dp). A swipe up does nothing until you choose something for it in Gestures.
+
+## Movement (3.14.0)
+
+`Playful.kt` holds how home moves under a finger. Each piece answers a touch or a change, so nothing runs while home is at rest, and all of it is off
+when animations are off in the phone's settings.
+
+- An app opens out of the spot you tapped (`TouchedAt`, Android's clip reveal). One started any other way opens as usual.
+- Rows and icons give under the finger (`squish`). It only watches the touch; taps and holds are handled as before.
+- The Digital and Pulse clocks roll their digits (`RollingTime`), read out as one time.
+- Pulling home stretches it, the clock most (`Stretch`).
+- What you carry while arranging leans, and everything glides to its new place (`Glide`). Only what is drawn leans: turning the layer that takes the
+  touch would turn the finger's movement too.

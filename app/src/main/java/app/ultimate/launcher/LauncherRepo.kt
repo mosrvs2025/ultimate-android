@@ -220,9 +220,12 @@ class LauncherRepo(context: Context) {
         runCatching { app.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
     }
 
+    /** Where the finger was, so the app opens out of what you tapped. */
+    internal val touched = TouchedAt()
+
     fun launch(pkg: String): Boolean {
         val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)); true }.getOrDefault(false)
+        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
         if (ok) runCatching { logOpen(pkg) }
         if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }

@@ -592,6 +592,14 @@ class YouJournalAndroidTest {
         assertEquals(mapOf(100L to 2), MoodLog.all(context))
     }
 
+    @Test fun youStaysOutOfScreenshotsUntilAllowed() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        assertFalse(YouCapture.allowed(c))
+        YouCapture.set(c, true); assertTrue(YouCapture.allowed(c))
+        assertTrue("kept for next time", c.getSharedPreferences("you_privacy", 0).getBoolean("allowCapture", false))
+        YouCapture.set(c, false); assertFalse(YouCapture.allowed(c))
+    }
+
     @Test fun flagSecureAcquiresAndRestoresPreviousWindowState() {
         val activity = Robolectric.buildActivity(Activity::class.java).setup().get()
         val window = activity.window

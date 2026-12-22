@@ -86,6 +86,18 @@ class ArrangeShotsTest {
         assertEquals(repo.settings.value.arrange, LauncherRepo(ApplicationProvider.getApplicationContext<Context>()).settings.value.arrange)
     }
 
+    /** Pulling on home stretches it and it comes back, with nothing opened. */
+    @Test fun homeStretchesAndSpringsBack() {
+        val repo = home()
+        fun top() = compose.onNodeWithText("Discord").getUnclippedBoundsInRoot().top.value
+        val rest = top()
+        compose.onRoot().performTouchInput { down(androidx.compose.ui.geometry.Offset(150 * density, 600 * density)); repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(0f, 8 * density)) } }
+        compose.mainClock.advanceTimeBy(50)
+        val pulled = top(); org.junit.Assert.assertTrue("$rest $pulled", pulled - rest in 5f..45f)
+        compose.onRoot().performTouchInput { up() }; settle(); compose.mainClock.advanceTimeBy(1_500)
+        assertEquals(rest, top(), 0.5f); assertEquals(emptyList<String>(), repo.recent.value)
+    }
+
     @Test fun theClockCanGoUnderTheApps() {
         val repo = home(); edit(); carry("Clock: drag to move", 0f, 520f)
         assertEquals(HomePart.Clock, repo.settings.value.arrange.order.last())

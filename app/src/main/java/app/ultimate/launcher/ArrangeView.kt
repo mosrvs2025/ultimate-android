@@ -98,11 +98,26 @@ internal fun ArrangePart(
     val scale = state.pulling?.takeIf { it.first == part }?.second ?: spot.scale
     val arrangeNow by rememberUpdatedState(arrange); val changeNow by rememberUpdatedState(onChange); val xNow by rememberUpdatedState(x)
     val lifted = state.carried == part
+    val motion = app.ultimate.core.motionOn()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val glide = remember { Glide(scope) }
+    // It leans the way it is carried, and straightens when the finger rests.
+    var lean by remember { mutableFloatStateOf(0f) }
+    androidx.compose.runtime.LaunchedEffect(lifted) {
+        if (lifted) while (true) { androidx.compose.runtime.withFrameNanos { }; lean *= 0.92f }
+        else androidx.compose.animation.core.animate(lean, 0f, animationSpec = androidx.compose.animation.core.spring(0.35f, androidx.compose.animation.core.Spring.StiffnessMediumLow)) { v, _ -> lean = v }
+    }
+    val raise by androidx.compose.animation.core.animateFloatAsState(if (lifted) 1.05f else 1f, androidx.compose.animation.core.spring(0.5f, androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "raise")
+    // Only what you see leans. Turning what the finger touches would turn its movement too.
+    val leaning = if (motion) Modifier.graphicsLayer { scaleX = raise; scaleY = raise; rotationZ = lean } else Modifier
     if (!shown) state.boxes.remove(part)
     Box(modifier.zIndex(if (lifted || state.picked == part) 1f else 0f).padding(top = spot.gap.dp), contentAlignment = BiasAlignment(x * 2 - 1, -1f)) {
         Box(Modifier.onGloballyPositioned { if (shown) state.boxes[part] = Rect(it.positionInRoot(), it.size.toSize()) }
-            .graphicsLayer { if (lifted) { translationX = state.dx; translationY = state.dy; scaleX = 1.02f; scaleY = 1.02f } }) {
-            Box(if (part == HomePart.Clock) Modifier.fitWidth() else Modifier) {
+            .then(if (motion) Modifier.glide(glide) { state.on && state.pulling == null } else Modifier)
+            .graphicsLayer {
+                if (lifted) { translationX = state.dx; translationY = state.dy }
+            }) {
+            Box(leaning.then(if (part == HomePart.Clock) Modifier.fitWidth() else Modifier)) {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) { content() }
             }
             if (state.on && shown) {
@@ -117,11 +132,12 @@ internal fun ArrangePart(
                     return true
                 }
                 // The outline stands a little outside, so it and the handle don't cover what they are around.
-                Box(Modifier.matchParentSize().drawBehind {
+                Box(Modifier.matchParentSize().then(leaning).drawBehind {
                         val out = 8.dp.toPx(); val at = Offset(-out, -out); val box = Size(size.width + out * 2, size.height + out * 2); val r = CornerRadius(18.dp.toPx())
                         drawRoundRect(th.a.copy(alpha = if (mine) 0.10f else 0.03f), at, box, r)
                         drawRoundRect(th.a.copy(alpha = if (mine) 0.9f else 0.35f), at, box, r, style = Stroke((if (mine) 2.dp else 1.dp).toPx()))
-                    }
+                    })
+                Box(Modifier.matchParentSize()
                     .semantics {
                         contentDescription = "${part.label}: drag to move"
                         customActions = listOf(CustomAccessibilityAction("Move up") { nudge(-40f) }, CustomAccessibilityAction("Move down") { nudge(40f) },
@@ -137,13 +153,15 @@ internal fun ArrangePart(
                                 changeNow(ArrangeMath.drop(a, boxes(), part, toDp(state.dy), toDp(state.free), swaps))
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
+                            if (motion) glide.letGo(Offset(state.dx, state.dy))
                             state.carried = null; state.dx = 0f; state.dy = 0f
                         }
                         detectDragGestures(onDragStart = { state.picked = part; state.carried = part; state.dx = 0f; state.dy = 0f }, onDragEnd = { end(true) }, onDragCancel = { end(false) }) { c, by ->
                             c.consume(); state.dx += by.x; state.dy += by.y
+                            if (motion) lean = PlayMath.lean(lean, toDp(by.x))
                         }
                     })
-                if (mine) Box(Modifier.align(Alignment.BottomEnd).offset(22.dp, 22.dp).size(44.dp)
+                if (mine && !lifted) Box(Modifier.align(Alignment.BottomEnd).offset(22.dp, 22.dp).size(44.dp)
                     .semantics { contentDescription = "Resize ${part.label.lowercase()}" }
                     .pointerInput(part) {
                         var pulled = Offset.Zero; var from = Size.Zero; var s0 = 1f; var room = 0f

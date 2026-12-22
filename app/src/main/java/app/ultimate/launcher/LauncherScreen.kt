@@ -238,6 +238,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val rowPx = with(density) { 56.dp.toPx() }
 
     val flingDrag = remember { FlingDrag() }
+    val rootView = androidx.compose.ui.platform.LocalView.current
+    androidx.compose.runtime.DisposableEffect(rootView) { onDispose { repo.touched.forget() } }
+    val stretchScope = androidx.compose.runtime.rememberCoroutineScope()
+    val stretch = remember { Stretch(stretchScope) }
     // Where the header (clock and live line) ends and the dock begins, so the letter rail sits between them instead of under either.
     var rootH by remember { mutableFloatStateOf(0f) }
     var headerBottom by remember { mutableFloatStateOf(0f) }
@@ -251,6 +255,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     androidx.compose.runtime.CompositionLocalProvider(LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(settings.backdrop.colors))
         .onSizeChanged { rootH = it.height.toFloat() }
+        .then(if (motion) Modifier.rememberTouch(repo.touched, rootView) else Modifier)
         .drawBehind {
             if (!pulseBackdrop) return@drawBehind
             // Very slow ambient HUD glow (~24 s cycle, static calm glow under reduced motion), kept subtle so near-black contrast never drops.
@@ -295,12 +300,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             var pulling = false
             // A swipe that starts on or just above the dock was meant for the dock, so it never opens search.
             var forDock = false
-            fun end() { if (pulling) drawer.release(); total = 0f; pulling = false }
-            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
+            fun end() { if (pulling) drawer.release(); stretch.release(); total = 0f; pulling = false }
+            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; stretch.start(); forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
                 if (!pulling && settingsNow.homeStyle == HomeStyle.Desktop && !deskOverview.open && dy < 0 && total == 0f && !dragging && stickyNow == null) { pulling = true; drawer.dragStart(size.height.toFloat()) }
                 if (pulling) drawer.dragBy(dy)
                 else if (!dragging && stickyNow == null && !forDock) {
                     total += dy
+                    if (motion) stretch.by(dy, 64.dp.toPx())
                     if (total < -72.dp.toPx()) { performNow(settingsNow.swipeUp); total = 0f }
                     else if (total > 72.dp.toPx()) { performNow(settingsNow.swipeDown); total = 0f }
                 }
@@ -366,7 +372,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 when (part) {
                     HomePart.Clock -> {
                         if (at > 0) Spacer(Modifier.height(20.dp))
-                        ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (headed) 0.dp else railPad).alpha(if (headed || current == null) 1f else 0f)
+                        ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now }.fillMaxWidth().padding(end = if (headed) 0.dp else railPad).alpha(if (headed || current == null) 1f else 0f)
                             .onGloballyPositioned { if (headed && current == null && !dragging) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
                             Column(horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) {
                                 Column(Modifier.editClock { haptic.performHapticFeedback(HapticFeedbackType.LongPress); sticky = null; place.picked = HomePart.Clock },
@@ -381,7 +387,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     HomePart.Cards -> {
                         if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
                         // Desktop keeps its cards on its Today page, with your widgets.
-                        ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && (hasCards || hasNow)) {
+                        ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && (hasCards || hasNow)) {
                             if (current == null && (hasCards || hasNow)) Column {
                                 if (hasCards) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
                                 if (hasNow) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
@@ -402,7 +408,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 longPress = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(settingsNow.longPress) })) {
                             HomeStyleBlock(settings.homeStyle, repo, apps, dock, settings, onSearch = { searching = true }, Modifier.fillMaxSize())
                         } }
-                        else ArrangePart(part, place, arrange, centred, keep, room, shown = dock.isNotEmpty()) { FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha)) }
+                        else ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.6f }.then(room), shown = dock.isNotEmpty()) { FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha)) }
                     }
                 }
             } }
@@ -805,7 +811,7 @@ internal fun AppRow(
                     fling.toast = if (err == null) "Sent ${hit.first.label} to ${hit.second.name}" else "Couldn't send to ${hit.second.name}: $err" }
             }
         }
-    val common = Modifier.offset { IntOffset(((1f - enter.value) * 120).roundToInt(), 0) }.alpha(enter.value.coerceIn(0f, 1f)).scale(lift)
+    val common = Modifier.offset { IntOffset(((1f - enter.value) * 120).roundToInt(), 0) }.alpha(enter.value.coerceIn(0f, 1f)).scale(lift).squish()
     val highlight = if (highlighted) Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.35f), th.b.copy(alpha = 0.18f))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
     Box {
         when (variant) {

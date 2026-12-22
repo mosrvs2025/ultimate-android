@@ -79,7 +79,7 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, 
             Text(LauncherMath.clockLine(now, settings.clock, settings.showDate, system24), color = look.fg.copy(alpha = 0.75f), fontSize = 16.sp, letterSpacing = 1.sp, fontFamily = family)
         }
         ClockLayout.Digital -> {
-            Text(time, color = look.fg, fontSize = 76.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, fontFamily = family)
+            RollingTime(time, TextStyle(color = look.fg, fontSize = 76.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, fontFamily = family, fontFeatureSettings = "tnum"))
             if (settings.showDate) Text(ClockText.format("EEEE, d MMMM", now), color = look.dim, fontSize = 16.sp, letterSpacing = 0.5.sp, fontFamily = family)
         }
         ClockLayout.Terminal -> {
@@ -110,7 +110,7 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, 
                     contentDescription = if (settings.showDate) "$time, $secText seconds, $dateText" else "$time, $secText seconds"
                 },
             ) {
-                Text(
+                RollingTime(
                     time,
                     style = TextStyle(
                         color = look.fg,
