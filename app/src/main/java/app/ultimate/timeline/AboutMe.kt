@@ -13,19 +13,23 @@ object AboutMe {
     /**
      * [rhythm] are plain sentences about the day (from Footprint's usage reading), [topApps] the apps opened most, and
      * [all] every moment from the last [days] days.
+     * [deep] are the findings that took reading the records across each other; they come first.
      */
-    fun build(all: List<Moment>, rhythm: List<String>, topApps: List<String>, now: Long, days: Int = 30, zone: TimeZone = TimeZone.getDefault()): String = buildString {
+    fun build(all: List<Moment>, rhythm: List<String>, topApps: List<String>, now: Long, days: Int = 30, zone: TimeZone = TimeZone.getDefault(), deep: List<Deep> = emptyList()): String = buildString {
         appendLine("# About me, from my phone (last $days days)")
         appendLine()
         appendLine("_Written on my phone by the Ultimate app from its own records. I'm sharing it so you know my habits and context. Nothing here was guessed by an AI._")
         fun section(title: String, lines: List<String>) { if (lines.isEmpty()) return; appendLine(); appendLine("## $title"); lines.forEach { appendLine("- $it") } }
 
-        section("Daily rhythm", rhythm)
-        section("Apps I use most", if (topApps.isEmpty()) emptyList() else listOf(topApps.take(6).joinToString(", ")))
+        Theme.entries.forEach { t -> section(t.title, deep.filter { it.theme == t }.map { it.finding.text }.let { l -> if (t == Theme.Links && l.isNotEmpty()) l + "These went together more than chance explains. That doesn't show that one causes the other." else l }) }
+        section("Daily rhythm (last 7 days)", rhythm)
+        section("Apps I open most (last 7 days)", if (topApps.isEmpty()) emptyList() else listOf(topApps.take(6).joinToString(", ")))
 
         val notes = all.filter { it.source == Source.Notification }
         if (notes.isNotEmpty()) {
-            val perDay = notes.size / days.coerceAtLeast(1)
+            // Counted over the days the records cover, so a phone that started last week isn't averaged over a month.
+            val covered = (TimelineMath.dayOf(now, zone) - TimelineMath.dayOf(notes.minOf { it.at }, zone) + 1).toInt().coerceIn(1, days)
+            val perDay = notes.size / covered
             val top = notes.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.take(4).joinToString(", ") { "${it.key} (${it.value})" }
             section("Notifications", listOf("About $perDay a day.", "Most from: $top."))
         }
@@ -47,11 +51,13 @@ object AboutMe {
             section("Focus", listOf("${focus.size} focus sessions, ${hm(focus.sumOf { it.end - it.at })} in total.", "Recent things I worked on: $tasks."))
         }
 
-        val photos = all.count { it.source == Source.Photo }; val shots = all.count { it.source == Source.Screenshot }
-        if (photos + shots > 0) section("Photos", listOf("$photos photos and $shots screenshots."))
+        val patterns = TimelineMath.findings(all, now, zone)
+        val photos = all.count(DeepFindings::camera); val shots = all.count { it.source == Source.Screenshot }
+        // Said once: with enough of them, the patterns below give the number and when.
+        if (photos + shots > 0 && patterns.none { it.source == Source.Photo || it.source == Source.Screenshot }) section("Photos", listOf("$photos photos and $shots screenshots."))
         val installs = all.filter { it.source == Source.Install }
         if (installs.isNotEmpty()) section("New apps", listOf(installs.sortedByDescending { it.at }.take(6).joinToString(", ") { it.title }))
 
-        section("Patterns across all of it", TimelineMath.insights(all, now, zone))
+        section("Patterns across all of it", patterns.filter { it.source != Source.Install || installs.isEmpty() }.map { it.text })
     }
 }

@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.17.0
+- See every Wi-Fi network a drive passed, on a map of your route and in a list you can search. Turn on Keep the Wi-Fi list under a drive in Trips. It works from your next drive: older ones only kept the number.
+- You, For your AI digs deeper: what goes together (late nights and sleep, sleep and steps), what's changing, your nights, your longest runs, your drives. Leave out health or drives with a tap.
+- It only says two things go together when chance would almost never do it, and it never claims one caused the other.
+- The same findings are at the top of You, Days. Tap one to see what's behind it.
+- Fixed: time on the phone after midnight is now per night, not a week's total. Pictures saved by apps no longer count as photos you took.
+
 ## 3.16.0
 - Where did I leave it? When your earbuds, watch or car disconnect, your phone can note the time and where it was. Then ask in search: "where are my earbuds?" You get how far away it was and a map.
 - It's off until you turn it on: ask the question once and tap Set it up. It keeps only the latest place for each thing, only on this phone. You can leave a thing out, or forget every place.

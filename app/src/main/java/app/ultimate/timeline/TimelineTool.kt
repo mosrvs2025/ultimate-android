@@ -108,6 +108,16 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
     var all by remember { mutableStateOf(preset) }
     val now = remember { System.currentTimeMillis() }
     LaunchedEffect(Unit) { if (preset == null) all = withContext(Dispatchers.IO) { TimelineReader.read(app, now - 60 * 86_400_000L) } }
+    // The deeper ones first, but never two of a theme in a row at the top: the first few should each say something different.
+    var findings by remember { mutableStateOf<List<Finding>>(emptyList()) }
+    var allFindings by remember { mutableStateOf(false) }
+    LaunchedEffect(all) {
+        val l = all ?: return@LaunchedEffect
+        findings = withContext(Dispatchers.Default) { TimelineMath.findings(l, now) }
+        val deep = withContext(Dispatchers.IO) { if (preset != null) DeepFindings.find(l, emptyList(), emptyList(), now) else DeepReader.find(app, l, now) }
+        val rounds = deep.groupBy { it.theme }.values; val mixed = (0 until (rounds.maxOfOrNull { it.size } ?: 0)).flatMap { i -> rounds.mapNotNull { it.getOrNull(i)?.finding } }
+        findings = mixed + withContext(Dispatchers.Default) { TimelineMath.findings(l, now) }
+    }
     var query by remember { mutableStateOf(initialQuery) }
     var only by remember { mutableStateOf(initialSource) }
     var day by remember { mutableLongStateOf(TimelineMath.dayOf(now)) }
@@ -162,23 +172,24 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
                 return@LazyColumn
             }
 
-            val findings = TimelineMath.findings(list, now)
             item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("What your records say together", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     if (findings.isEmpty()) Text("These appear once there are a few days of notifications, copies, viewing and focus sessions to read across.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     else Text("Tap one to see the records behind it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
                     // Each finding wraps fully and, tapped, filters the records below to exactly what it is about.
-                    findings.forEach { f ->
+                    findings.take(if (allFindings) findings.size else 6).forEach { f ->
                         Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(12.dp)).clickable {
                             haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
                             only = f.source; query = f.query.orEmpty(); late = f.lateNight
+                            f.day?.let { day = it; hours = null; flash++ }
                         }.padding(vertical = 6.dp, horizontal = 2.dp)) {
                             Text("•", Modifier.width(16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
                             Text(f.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, softWrap = true)
-                            Text("›", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f))
+                            if (f.source != null || f.lateNight || f.day != null) Text("›", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f))
                         }
                     }
+                    if (findings.size > 6) TextButton({ allFindings = !allFindings }) { Text(if (allFindings) "Show fewer" else "Show all ${findings.size}", color = MaterialTheme.colorScheme.onPrimaryContainer) }
                 }
             }
             item { DayStrip(TimelineMath.days(pool, 30, now), day) { day = it; hours = null } }

@@ -60,6 +60,8 @@ object TimelineReader {
                     val rowId = c.getLong(0)
                     val at = c.getLong(1).takeIf { it > 0 } ?: (c.getLong(2) * 1000)
                     val bucket = c.getString(3).orEmpty(); val name = c.getString(4).orEmpty()
+                    // A picture saved now can carry a much older date of its own; it still arrived now.
+                    if (at < from) continue
                     val shot = bucket.contains("screenshot", true) || name.contains("screenshot", true)
                     add(Moment(if (shot) Source.Screenshot else Source.Photo, at, if (shot) "Screenshot" else bucket.ifBlank { "Photo" }, name, bucket, id = rowId.toString(),
                         uri = android.content.ContentUris.withAppendedId(uri, rowId).toString()))

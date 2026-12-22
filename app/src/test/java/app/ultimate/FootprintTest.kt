@@ -97,7 +97,7 @@ class FootprintTest {
         val text = Habits.sentences(s, { if (it == "chat") "Chat" else it }, utc)
         assertTrue(text.toString(), text.any { it.startsWith("You opened Chat 2 times") })
         assertTrue(text.any { it.contains("busiest hour is 9pm to 10pm") })
-        assertTrue(text.any { it.contains("30 minutes between midnight and 5am") })
+        assertTrue(text.any { it.contains("minutes a night between midnight and 5am") })
         assertNotNull(text.firstOrNull { it.startsWith("You unlocked") })
     }
 }

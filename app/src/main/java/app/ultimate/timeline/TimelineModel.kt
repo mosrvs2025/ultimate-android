@@ -19,8 +19,8 @@ data class Moment(
     val uid: String get() = "${source.name}:" + id.ifBlank { "$at:${title.hashCode()}:${detail.hashCode()}" }
 }
 
-/** A finding, and what to show when it is tapped: one kind of record, a search, or only the small hours. */
-data class Finding(val text: String, val source: Source? = null, val query: String? = null, val lateNight: Boolean = false)
+/** A finding, and what to show when it is tapped: one kind of record, a search, only the small hours, or one [day]. */
+data class Finding(val text: String, val source: Source? = null, val query: String? = null, val lateNight: Boolean = false, val day: Long? = null)
 
 /** One day's totals for the strip of days. */
 data class DayCount(val day: Long, val notifications: Int, val clips: Int, val watchedMs: Long, val focusMs: Long) {
@@ -136,10 +136,14 @@ object TimelineMath {
             add(source = Source.Screenshot, text = "You took ${shots.size} screenshots, most around ${if (h % 12 == 0) 12 else h % 12}${if (h < 12) "am" else "pm"}.")
         }
         // Photos: the day of the week the camera comes out.
-        val photos = all.filter { it.source == Source.Photo }
+        // Only the camera's own: apps save pictures too, and those aren't the camera coming out.
+        val photos = all.filter(DeepFindings::camera)
         if (photos.size >= 10) {
             val byDay = photos.groupingBy { java.util.Calendar.getInstance(zone).apply { timeInMillis = it.at }.get(java.util.Calendar.DAY_OF_WEEK) }.eachCount().maxByOrNull { it.value }!!
-            add(source = Source.Photo, text = "You took ${photos.size} photos; your camera comes out most on ${java.text.DateFormatSymbols.getInstance().weekdays[byDay.key]}s (${byDay.value}).")
+            // One big day out isn't a weekly habit.
+            val name = java.text.DateFormatSymbols.getInstance().weekdays[byDay.key]; val top = photos.groupingBy { dayOf(it.at, zone) }.eachCount().maxByOrNull { it.value }!!
+            if (top.value * 2 > byDay.value && Math.floorMod(top.key + 4, 7L).toInt() + 1 == byDay.key) add(source = Source.Photo, text = "You took ${photos.size} photos, ${top.value} of them on one $name.")
+            else add(source = Source.Photo, text = "You took ${photos.size} photos; your camera comes out most on ${name}s (${byDay.value}).")
         }
         // New apps.
         val installs = all.filter { it.source == Source.Install }

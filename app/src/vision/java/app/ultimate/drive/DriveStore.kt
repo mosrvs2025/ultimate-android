@@ -40,6 +40,8 @@ data class DriveSettings(
     val warnGreen: Boolean = true,
     /** Keep a summary of each drive (distance, time, hard brakes, route) on the phone. */
     val trips: Boolean = true,
+    /** Keep which Wi-Fi networks a drive passed and where, not only how many. Off until you ask for it. */
+    val wifiList: Boolean = false,
     val cabinReminder: Boolean = false,
     /** A small "Seat belt on?" at the start of each drive, gone with a tap or a swipe. */
     val beltNudge: Boolean = true,
@@ -69,7 +71,7 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
             .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine)
-            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
+            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).putBoolean("wifiList", s.wifiList).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
     }
 
     private fun read(): DriveSettings {
@@ -85,7 +87,7 @@ class DriveStore private constructor(context: Context) {
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
             warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
-            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
+            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true), wifiList = prefs.getBoolean("wifiList", false), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
         )
     }
 

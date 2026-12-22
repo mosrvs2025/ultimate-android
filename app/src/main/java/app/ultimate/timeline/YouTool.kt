@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SaveAlt
@@ -30,6 +31,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -178,16 +180,22 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
 @Composable
 private fun AboutMeSheet(app: UltimateApp, onDismiss: () -> Unit) {
     val context = LocalContext.current
-    var text by remember { mutableStateOf<String?>(null) }
+    /** Everything read once; the two switches only choose what goes in. */
+    var write by remember { mutableStateOf<((Boolean, Boolean) -> String)?>(null) }
+    var health by remember { mutableStateOf(true) }; var drives by remember { mutableStateOf(true) }
+    var has by remember { mutableStateOf(false to false) }
+    val text = remember(write, health, drives) { write?.invoke(health, drives) }
     LaunchedEffect(Unit) {
-        text = withContext(Dispatchers.IO) {
+        write = withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val all = TimelineReader.read(app, now - 30 * 86_400_000L)
             val usage = if (BuildConfig.HAS_FOOTPRINT) runCatching { FootprintReaders.usage(app) }.getOrNull() else null
             val label = { pkg: String -> FootprintReaders.label(app, pkg) }
             val rhythm = usage?.let { Habits.sentences(it, label) }.orEmpty()
             val top = usage?.opens?.entries?.sortedByDescending { it.value }?.take(6)?.map { label(it.key) }.orEmpty()
-            AboutMe.build(all, rhythm, top, now)
+            val deep = DeepReader.find(app, all, now)
+            has = deep.any { it.health } to deep.any { it.drives };
+            { h: Boolean, d: Boolean -> AboutMe.build(all, rhythm, top, now, deep = deep.filter { (h || !it.health) && (d || !it.drives) }) }
         }
     }
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -195,6 +203,10 @@ private fun AboutMeSheet(app: UltimateApp, onDismiss: () -> Unit) {
             Text("About me, for your AI", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text("Give this to ChatGPT, Claude, Gemini or Ultimate's own Ask AI so it knows how you live. It's made on your phone from your own records, and goes nowhere unless you share it. Read it first.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (has.first || has.second) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (has.first) FilterChip(health, { health = !health }, { Text("Health") }, leadingIcon = { if (health) Icon(Icons.Rounded.Check, null) })
+                if (has.second) FilterChip(drives, { drives = !drives }, { Text("Drives") }, leadingIcon = { if (drives) Icon(Icons.Rounded.Check, null) })
+            }
             Text(text ?: "Writing it from your records…", Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(14.dp),
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             val t = text
