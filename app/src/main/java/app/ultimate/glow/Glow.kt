@@ -26,6 +26,8 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -88,13 +90,56 @@ internal class Edge(size: Size, corner: Float, inset: Float) {
     }
     private val measure = PathMeasure().apply { setPath(path, false) }
     val length = measure.length
+    private val meshes = HashMap<Int, Mesh>()
+    fun mesh(n: Int) = meshes.getOrPut(n) { Mesh() }.apply { size(n) }
     fun part(from: Float, to: Float, into: Path): Path { into.reset(); measure.getSegment(from.coerceIn(0f, 1f) * length, to.coerceIn(0f, 1f) * length, into, true); return into }
+    /** How far light may reach in from the rim before it would meet itself inside a corner. */
+    val deep = corner.coerceAtLeast(24f)
+    private val place = FloatArray((STEPS + 1) * 4).also { a -> for (i in 0..STEPS) { val d = length * i / STEPS; val p = measure.getPosition(d); val g = measure.getTangent(d); a[i * 4] = p.x; a[i * 4 + 1] = p.y; a[i * 4 + 2] = g.y; a[i * 4 + 3] = -g.x } }
+    /** One number of the place at [t]: 0 and 1 are x and y, 2 and 3 the way inwards. */
+    fun place(t: Float, k: Int): Float { val x = (t - kotlin.math.floor(t)) * STEPS; val i = x.toInt().coerceAtMost(STEPS - 1); val f = x - i; return place[i * 4 + k] * (1 - f) + place[i * 4 + 4 + k] * f }
     fun at(t: Float): Offset = measure.getPosition((t - kotlin.math.floor(t)) * length)
     /** Towards the middle of the screen from there. */
     fun inward(t: Float): Offset { val g = measure.getTangent((t - kotlin.math.floor(t)) * length); return Offset(g.y, -g.x) }
 }
 
+private const val STEPS = 900
+
 private fun pick(colors: List<Color>, t: Float): Color { val n = colors.size; val x = (t - kotlin.math.floor(t)) * n; val i = x.toInt() % n; return lerp(colors[i], colors[(i + 1) % n], x - x.toInt()) }
+
+private val DEEP = floatArrayOf(-1f, 0f, 0.35f, 0.9f, 1.7f, 3f, 5f, 8f)
+private val FALL = floatArrayOf(0.55f, 0.95f, 0.9f, 0.55f, 0.3f, 0.15f, 0.05f, 0f)
+
+/** What a ribbon is made of, kept so that nothing is allocated while it plays. */
+internal class Mesh {
+    var at = FloatArray(0); var tint = IntArray(0); var order = ShortArray(0)
+    val paint = android.graphics.Paint().apply { if (android.os.Build.VERSION.SDK_INT >= 29) blendMode = android.graphics.BlendMode.PLUS }
+    fun size(n: Int) {
+        val d = DEEP.size; if (tint.size == (n + 1) * d) return
+        at = FloatArray((n + 1) * d * 2); tint = IntArray((n + 1) * d); order = ShortArray(n * (d - 1) * 6); var k = 0
+        for (i in 0 until n) for (j in 0 until d - 1) { val p = i * d + j; for (v in intArrayOf(p, p + 1, p + d, p + 1, p + d + 1, p + d)) order[k++] = v.toShort() }
+    }
+}
+
+/**
+ * Light along the edge from [from] to [to] as one piece: bright at the rim, fading inwards, its colour flowing without a seam. [color] gives the
+ * colour and strength from 0 to 1 along it. One draw however long it is.
+ */
+private fun DrawScope.ribbon(edge: Edge, from: Float, to: Float, w: Float, least: Int, white: Float = 0.7f, color: (Float) -> Color) {
+    if (abs(to - from) < 0.0005f) return
+    // Pieces short enough that a rounded corner looks round, whatever the length.
+    val n = maxOf(least, (abs(to - from) * 340).toInt()); val m = edge.mesh((n + 19) / 20 * 20); val count = (n + 19) / 20 * 20; val d = DEEP.size
+    val reach = minOf(1f, edge.deep / (DEEP.last() * w))
+    for (i in 0..count) {
+        val q = i / count.toFloat(); val t = from + (to - from) * q; val x = edge.place(t, 0); val y = edge.place(t, 1); val ix = edge.place(t, 2); val iy = edge.place(t, 3)
+        val c = color(q); val hot = lerp(c, Color.White.copy(alpha = c.alpha), white); val half = lerp(hot, c, 0.5f)
+        for (j in 0 until d) {
+            val p = i * d + j; val o = DEEP[j] * w * (if (j < 4) 1f else reach); m.at[p * 2] = x + ix * o; m.at[p * 2 + 1] = y + iy * o
+            m.tint[p] = (if (j <= 1) hot else if (j == 2) half else c).copy(alpha = (c.alpha * FALL[j]).coerceIn(0f, 1f)).toArgb()
+        }
+    }
+    drawContext.canvas.nativeCanvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, m.at.size, m.at, 0, null, 0, m.tint, 0, m.order, 0, m.order.size, m.paint)
+}
 
 /** A line that glows: wide and faint, then narrower and brighter, then almost white. Looks like blur and costs far less. */
 private fun DrawScope.glow(p: Path, c: Color, w: Float, a: Float, core: Boolean = true) {
@@ -109,19 +154,20 @@ private val WIDE = listOf(9f to 0.05f, 6f to 0.08f, 3.6f to 0.14f, 2f to 0.28f, 
 internal fun DrawScope.glowFrame(style: GlowStyle, colors: List<Color>, s: Float, a: Float, level: Int, edge: Edge, tmp: Path, calm: Boolean = false) {
     if (a <= 0f) return
     val u = minOf(size.width, size.height) / 400f; val w = 5f * u
-    if (calm) { val b = 0.25f + 0.35f * GlowMath.breath(s * 0.6f); val n = 24; for (i in 0 until n) glow(edge.part(i / n.toFloat(), (i + 1.02f) / n, tmp), pick(colors, i / n.toFloat() + s * 0.03f), w * 0.6f, a * b, core = false); return }
+    if (calm) { val b = 0.25f + 0.35f * GlowMath.breath(s * 0.6f); ribbon(edge, 0f, 1f, w * 0.7f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * b) }; return }
     when (style) {
         GlowStyle.Pulse -> {
             val up = GlowMath.climb(s) / 2; val b = if (s < 1.5f) 1f else 0.45f + 0.55f * GlowMath.breath(s - 1.5f + 1.5f)
-            val n = 20
-            for (side in 0..1) for (i in 0 until n) { val f = i / n.toFloat() * up; val t = (i + 1.03f) / n * up; if (t - f > 0.0005f) glow(if (side == 0) edge.part(f, t, tmp) else edge.part(1 - t, 1 - f, tmp), pick(colors, f * 1.6f + s * 0.05f), w * (0.8f + 0.7f * b), a * b) }
+            // Fades towards the tip while it climbs, so the light has a soft front.
+            val soft = 0.16f * (1f - GlowMath.smooth((s - 1.1f) / 0.4f))
+            for (side in 0..1) ribbon(edge, if (side == 0) 0f else 1f, if (side == 0) up else 1f - up, w * (0.8f + 0.5f * b), 40) { q -> pick(colors, q * up * 1.6f + s * 0.06f).copy(alpha = a * b * (if (soft <= 0f) 1f else ((1f - q) / soft).coerceIn(0f, 1f))) }
             // Where the two meet, a flash at the top.
             val m = 1f - abs(s - 1.35f) / 0.45f
             if (m > 0) spark(edge.at(0.5f), 90f * u * m, colors.last(), a * m)
         }
         GlowStyle.Comet -> for (k in 0..1) {
-            val head = (s * 0.42f + k * 0.5f); val n = 26; val long = 0.3f * GlowMath.smooth(s / 0.9f)
-            for (i in 0 until n) { val q = i / n.toFloat(); val x = head - long * (1 - q); val f = x - kotlin.math.floor(x); glow(edge.part(f, f + long / n * 1.15f, tmp), pick(colors, q * 0.8f + k * 0.4f), w * (0.25f + 1.1f * q), a * q * q, core = q > 0.6f) }
+            val head = (s * 0.42f + k * 0.5f); val long = 0.3f * GlowMath.smooth(s / 0.9f)
+            ribbon(edge, head - long, head, w * 1.25f, 48) { q -> pick(colors, q * 0.8f + k * 0.4f).copy(alpha = a * q * q) }
             spark(edge.at(head), 34f * u, colors[k % colors.size], a)
         }
         GlowStyle.Liquid -> {
@@ -146,8 +192,7 @@ internal fun DrawScope.glowFrame(style: GlowStyle, colors: List<Color>, s: Float
             }
         }
         GlowStyle.Aurora -> {
-            val n = 30
-            for (i in 0 until n) { val q = i / n.toFloat(); val wave = 0.5f + 0.5f * sin(q * 4 * PI.toFloat() + s * 1.3f) * sin(q * 6 * PI.toFloat() - s * 0.9f); glow(edge.part(q, (i + 1.05f) / n, tmp), pick(colors, q * 1.5f + s * 0.08f), w * (0.7f + 2.6f * wave), a * (0.35f + 0.5f * wave), core = false) }
+            ribbon(edge, 0f, 1f, w * 2.1f, 110, white = 0.35f) { q -> val wave = 0.5f + 0.5f * sin(q * 4 * PI.toFloat() + s * 1.3f) * sin(q * 6 * PI.toFloat() - s * 0.9f); pick(colors, q * 2f + s * 0.07f).copy(alpha = a * (0.12f + 0.88f * wave)) }
         }
         GlowStyle.Embers -> {
             glow(edge.part(0f, 0.12f, tmp), colors.first(), w * 0.8f, a * 0.8f); glow(edge.part(0.88f, 1f, tmp), colors.first(), w * 0.8f, a * 0.8f)

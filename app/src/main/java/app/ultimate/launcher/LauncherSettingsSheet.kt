@@ -689,7 +689,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
         }
     }
     if (app.ultimate.BuildConfig.HAS_ORB) item {
-        val c = LocalContext.current
+        val c = androidx.compose.ui.platform.LocalContext.current
         GlassCard(title = "When you plug in", accent = s.ink) {
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { c.startActivity(android.content.Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 val g = remember { app.ultimate.glow.GlowChoice.load(c) }

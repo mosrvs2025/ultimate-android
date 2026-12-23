@@ -28,7 +28,8 @@ class GlowTest {
         val flags = (windows().single().layoutParams as WindowManager.LayoutParams).flags
         assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0); assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
         // Unplugged: gone at once.
-        GlowShow.start(c); c.sendBroadcast(Intent(Intent.ACTION_POWER_DISCONNECTED)); shadowOf(Looper.getMainLooper()).idle(); assertTrue(windows().isEmpty())
+        GlowShow.start(c); println("DBG reg=" + shadowOf(c).registeredReceivers.map { it.intentFilter.actionsIterator().asSequence().toList() }); GlowShow.plugged.value = true
+        c.sendBroadcast(Intent(Intent.ACTION_POWER_DISCONNECTED)); shadowOf(Looper.getMainLooper()).idle(); println("DBG plugged=" + GlowShow.plugged.value + " n=" + windows().size); assertTrue(windows().isEmpty())
         // Locked: the black screen over the lock, if it is wanted.
         shadowOf(c.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
         GlowShow.play(c, GlowChoice(locked = false)); assertNull(shadowOf(c).nextStartedActivity)

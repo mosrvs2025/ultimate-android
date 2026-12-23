@@ -78,14 +78,15 @@ object GlowShow {
     /** Counts up each time it should play inside our own screens, because it can't be shown over everything. */
     val inside = MutableStateFlow(0L)
     val plugged = MutableStateFlow(false)
-    private var started = false
+    private var started: Context? = null
     private var last = 0L
     private var shown: Pair<View, OverlayOwner>? = null
     private val main = Handler(Looper.getMainLooper())
 
     fun start(c: Context) {
-        if (started) return
-        started = true; val app = c.applicationContext
+        val app = c.applicationContext
+        if (started === app) return
+        started = app
         plugged.value = PlugFacts.read(app).charging
         val r = object : BroadcastReceiver() { override fun onReceive(x: Context, i: Intent) { val on = i.action == Intent.ACTION_POWER_CONNECTED; plugged.value = on; if (on) pluggedIn(app) else hide(app) } }
         runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
