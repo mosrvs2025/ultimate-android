@@ -23,6 +23,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -194,8 +195,10 @@ internal fun VoiceCard(
     onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
 ) {
     var options by remember { mutableStateOf(false) }
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Ink).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
+    BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+        // A phone held sideways has no height to spare: the microphone goes beside the words.
+        val flat = maxHeight < 480.dp && maxWidth > maxHeight
+        Column(Modifier.widthIn(max = if (flat) 720.dp else 520.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Ink).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
             .clickable(remember { MutableInteractionSource() }, null) {}.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
@@ -203,7 +206,7 @@ internal fun VoiceCard(
                 Round(Icons.Rounded.Close, "Close", onClose)
             }
             if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant); return@Column }
-            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
                 s.reply?.let { r ->
                     Big(r.title, 26, Fg)
@@ -217,8 +220,10 @@ internal fun VoiceCard(
                 if (s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
-            }
-            Orb(s.mode, level, onMic)
+            } }
+            if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, onMic); words(Modifier.weight(1f)) }
+            // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
+            else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, onMic) }
         }
     }
 }

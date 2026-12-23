@@ -72,6 +72,13 @@ class VoiceShotsTest {
     @Test fun options() { show(VoiceScreen(VoiceMode.Idle)); compose.onNodeWithContentDescription("Voice settings").performClick(); compose.mainClock.advanceTimeBy(300); save("voice-settings"); compose.onNodeWithText("Answer out loud").assertIsDisplayed() }
     @Config(qualifiers = "w832dp-h384dp-land-notnight-xhdpi") @Test fun sideways() { show(VoiceScreen(VoiceMode.Listening)); save("voice-car-sideways"); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
 
+    @Config(qualifiers = "w832dp-h384dp-land-notnight-xhdpi") @Test fun aLongAnswerSidewaysKeepsTheMicrophone() {
+        show(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", listOf("Ask Claude", "Ask ChatGPT", "Ask Gemini", "Search the web").map { AskRow(it) {} })))
+        save("voice-car-sideways-answer"); val b = compose.onNodeWithContentDescription("Talk").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue("$b", b.height > 200 && b.bottom <= 768)
+        compose.onNodeWithText("Ask ChatGPT").assertIsDisplayed()
+    }
+
     private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(app)) }
     private fun run(s: Say) = runBlocking { helper.run(s) }
     private fun next(): Intent? = shadowOf(app).nextStartedActivity
