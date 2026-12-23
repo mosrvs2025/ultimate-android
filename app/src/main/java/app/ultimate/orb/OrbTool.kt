@@ -32,6 +32,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -119,6 +120,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Tap to talk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tapTalks) "Hold for tools" else "Tap for tools, hold to talk", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tapTalks, { tapTalks = it; Buddy.setTapTalks(context, it) })
             }
+            CheckIns()
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -147,5 +149,43 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Row { Text(k, Modifier.weight(0.35f), fontWeight = FontWeight.SemiBold); Text(v, Modifier.weight(0.65f), color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
+    }
+}
+
+/** How much it speaks up by itself, your reminders, and how you said your days went. */
+@Composable
+private fun CheckIns() {
+    val context = LocalContext.current
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
+    var chatty by remember { mutableStateOf(ThoughtStore.chatty(context)) }
+    Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Check in on me", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chatty.entries.forEach { c -> androidx.compose.material3.FilterChip(c == chatty, { chatty = c; ThoughtStore.setChatty(context, c) }, { Text(c.label, maxLines = 1) }) } }
+        Text(chatty.blurb + ". Never while you drive, in a call or in Do Not Disturb. Close the same kind three times and it stops for a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    val store = remember { Reminders.get(context) }; val all by store.all.collectAsState()
+    var gone by remember { mutableStateOf<Reminder?>(null) }
+    Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Reminders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        if (all.isEmpty()) Text("Tap the helper and say \u201cremind me to call Mom at 5\u201d or \u201cevery morning to stretch\u201d.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val now = java.time.LocalDateTime.now(); val h24 = android.text.format.DateFormat.is24HourFormat(context)
+        all.forEach { r -> Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(r.text, fontWeight = FontWeight.Medium)
+                Text(if (r.rang > 0 && r.again == Again.Once) "Waiting for you" else RemindWhen.say(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(r.at), java.time.ZoneId.systemDefault()), r.again, now, h24), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.TextButton({ gone = store.remove(r.id) }) { Text("Remove") }
+        } }
+        gone?.let { g -> androidx.compose.material3.TextButton({ store.restore(g); gone = null }) { Text("Undo: ${g.text}", maxLines = 1) } }
+        if (all.isNotEmpty() && !Reminders.canNotify(context)) Button({ context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Allow notifications") }
+    }
+    var days by remember { mutableStateOf(ThoughtStore.feelings(context)) }
+    if (days.isNotEmpty()) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("How your days went", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        days.entries.sortedByDescending { it.key }.take(7).forEach { (d, f) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BuddyFace(BuddyLook.Dots, when (f) { Feeling.Good -> Mood.Happy; Feeling.Okay -> Mood.Calm; Feeling.Rough -> Mood.Tired }, Modifier.size(32.dp))
+            Text(java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d")), Modifier.weight(1f)); Text(f.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } }
+        Text("Kept only on this phone.", style = MaterialTheme.typography.bodySmall); androidx.compose.material3.TextButton({ ThoughtStore.forget(context); days = emptyMap() }) { Text("Forget these") }
     }
 }

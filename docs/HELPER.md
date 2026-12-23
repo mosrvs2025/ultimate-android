@@ -1,0 +1,40 @@
+# The floating helper
+
+A small face over your apps and on home. Switch it on in **Floating helper**, or on the voice card's settings (*Keep me on your screen*). Android asks for *Display over other apps*.
+
+![Its three looks and all its moods](screenshots/buddy-faces.png)
+
+- **Tap** to talk ([what it understands](VOICE.md)), **hold** for your tools; or the other way round.
+- **Hide it**: push it into the side and it peeks, drag it to the ✕, or say "hide". Say "come back" to the microphone on home.
+- Its moods follow what is really going on: listening, thinking, talking, a job at work, new notifications, music, a low battery, or a late hour with nobody using it.
+- It draws nothing while it holds still; it blinks every few seconds, and not at all when Android's animations are off.
+
+## Thoughts
+
+![Thought bubbles](screenshots/buddy-thoughts.png)
+
+While the screen is on it looks at your day once a minute, and speaks up when there is a reason to:
+
+| When | What it says |
+|---|---|
+| Something on your calendar starts within 30 minutes | What, and Directions if it has a place |
+| In the morning | The first thing today, and how many reminders |
+| In the evening | Tomorrow's first thing, if no alarm goes off before it |
+| 20% battery or less, not charging | To plug in |
+| An hour on the screen without a break | To stretch |
+| In the afternoon | How's your day going? Your answers are kept on the phone for two weeks, and you can clear them |
+
+*Now and then* is up to 4 a day, at least 90 minutes apart. *Often* is up to 10, at least 35 minutes apart. Calendar events don't wait for that. *Never* leaves only your reminders.
+Close the same kind three times in a row and it stops for a week. It says nothing while a car is connected or directions are running, in a call, sideways, locked or in Do Not Disturb.
+It uses what Ultimate may already read, and never asks for a permission by itself.
+
+## Reminders
+
+"Remind me to call Mom at 5", "in 20 minutes to check the oven", "every Monday at 6 pm to do laundry". Without a time it keeps a note and asks when.
+With no "am" or "pm", it takes the next one that comes; for another day, 7 to 11 is morning and the rest is after noon.
+
+Android's alarm clock sets them off, so nothing runs in between. They come back after a restart. One you don't answer is asked about again, twice at most.
+
+## What it doesn't do
+
+It doesn't listen by itself: the microphone is on only while the voice card is open.

@@ -33,7 +33,10 @@ import app.ultimate.launcher.LauncherRepo
 import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
+import app.ultimate.orb.Again
 import app.ultimate.orb.OrbService
+import app.ultimate.orb.RemindWhen
+import app.ultimate.orb.Reminders
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
@@ -73,6 +76,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Open -> VoiceReply("Opening ${s.app.label}", done = true) { if (!repo.launch(s.app.id)) app.packageManager.getLaunchIntentForPackage(s.app.id)?.let(::open) }
         is Say.Control -> control(s.quick)
         is Say.Note -> if (HomeNotes.get(app).add(s.text) != null) VoiceReply("Noted", s.text, done = true) else VoiceReply("I couldn't keep that note")
+        is Say.Remind -> remind(s)
+        Say.Reminders -> reminders()
         is Say.Call -> call(s.who)
         is Say.Dash -> dash(s.what)
         is Say.Tell -> tell(s.what)
@@ -80,6 +85,26 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Question -> question(s.text)
+    }
+
+    private fun h24() = android.text.format.DateFormat.is24HourFormat(app)
+    private fun remind(s: Say.Remind): VoiceReply {
+        val now = java.time.LocalDateTime.now()
+        if (s.at == null) {
+            // It is kept at once, so nothing is lost if you never pick a time.
+            HomeNotes.get(app).add(s.text) ?: return VoiceReply("I couldn't keep that")
+            fun at(label: String, t: java.time.LocalDateTime) = AskRow(label, RemindWhen.say(t, Again.Once, now, h24())) { val ok = Reminders.get(app).add(s.text, t, Again.Once) != null; android.widget.Toast.makeText(app, if (ok) "I'll remind you" else "I couldn't set that", android.widget.Toast.LENGTH_SHORT).show() }
+            return VoiceReply("When?", s.text + "\nIt's in your notes. Pick a time and I'll remind you.", listOfNotNull(at("In an hour", now.plusHours(1)), if (now.hour < 19) at("Tonight", now.toLocalDate().atTime(20, 0)) else null, at("Tomorrow morning", now.toLocalDate().plusDays(1).atTime(9, 0))), spoken = "Noted. When should I remind you?")
+        }
+        Reminders.get(app).add(s.text, s.at, s.again) ?: return VoiceReply("I couldn't set that")
+        val when_ = RemindWhen.say(s.at, s.again, now, h24())
+        val need = if (Reminders.canNotify(app)) null else AskNeed("Allow notifications", open = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, app.packageName))
+        return VoiceReply(when_, s.text + if (need != null) "\nNotifications are off, so you'd only see it if I'm on your screen." else "", need = need, spoken = "Okay. ${when_}, ${s.text}.", done = need == null)
+    }
+    private fun reminders(): VoiceReply {
+        val now = java.time.LocalDateTime.now(); val all = Reminders.get(app).all.value
+        if (all.isEmpty()) return VoiceReply("No reminders", "Say \u201cremind me to call Mom at 5\u201d")
+        return VoiceReply(if (all.size == 1) "One reminder" else "${all.size} reminders", rows = all.map { r -> AskRow(r.text, RemindWhen.say(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(r.at), java.time.ZoneId.systemDefault()), r.again, now, h24())) { tool("orb") } })
     }
 
     private fun buddy(show: Boolean): VoiceReply {

@@ -72,6 +72,33 @@ class OrbServiceTest {
         assertTrue(windows().isEmpty())
     }
 
+    /** From setting it to the alarm, the notification, the bubble and Done. */
+    @Test fun aReminderGoesOffAndTheHelperSaysIt() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val all = app.ultimate.orb.Reminders.get(context); all.all.value.forEach { all.remove(it.id) }
+        val am = shadowOf(context.getSystemService(android.app.AlarmManager::class.java))
+        val r = all.add("Call Mom", java.time.LocalDateTime.now().plusSeconds(1), app.ultimate.orb.Again.Daily)!!
+        assertEquals(1, am.scheduledAlarms.size); assertEquals(r.at, am.scheduledAlarms[0].triggerAtTime)
+        val c = Robolectric.buildService(OrbService::class.java).create(); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100)); val before = windows().size
+        val got = app.ultimate.orb.ReminderReceiver()
+        got.onReceive(context, android.content.Intent(app.ultimate.orb.ReminderReceiver.RING + r.id).putExtra("id", r.id)); shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(100))
+        val nm = shadowOf(context.getSystemService(android.app.NotificationManager::class.java)); assertEquals("Call Mom", nm.allNotifications.single().extras.getString("android.title"))
+        assertEquals(before + 1, windows().size)
+        // Tomorrow's is already set, and this one waits for an answer.
+        assertTrue(all.find(r.id)!!.at > r.at); assertEquals(1, all.open().size)
+        got.onReceive(context, android.content.Intent(app.ultimate.orb.ReminderReceiver.DONE + r.id).putExtra("id", r.id))
+        assertTrue(all.open().isEmpty()); assertTrue(nm.allNotifications.isEmpty()); assertEquals(1, all.all.value.size)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(32)); assertEquals(before, windows().size)
+        all.remove(r.id); assertTrue(am.scheduledAlarms.isEmpty()); c.destroy()
+    }
+
+    @Test fun laterMovesItAndUndoSetsItAgain() {
+        val all = app.ultimate.orb.Reminders.get(context); all.all.value.forEach { all.remove(it.id) }
+        val r = all.add("Trash", java.time.LocalDateTime.now().minusSeconds(1), app.ultimate.orb.Again.Once)!!; all.rang(r.id); assertEquals(1, all.open().size)
+        all.later(r.id, 60); assertTrue(all.open().isEmpty()); assertTrue(all.find(r.id)!!.at > System.currentTimeMillis() + 3_500_000)
+        val gone = all.remove(r.id)!!; all.restore(gone); assertEquals(1, shadowOf(context.getSystemService(android.app.AlarmManager::class.java)).scheduledAlarms.size); all.remove(r.id)
+    }
+
     /** Home asks for it again right after leaving the app. That was once taken for a crash. */
     @Test fun askingTwiceIsNotACrash() {
         ShadowSettings.setCanDrawOverlays(true)

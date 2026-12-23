@@ -189,7 +189,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -210,7 +210,7 @@ class OrbService : Service() {
     override fun onDestroy() {
         running = false
         scope.cancel()
-        listOfNotNull(orbView, bloomView, peekView, targetView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         orbView = null; bloomView = null; peekView = null; targetView = null
         runCatching { owner.stop() }
         super.onDestroy()
@@ -374,7 +374,82 @@ class OrbService : Service() {
                 delay(12_000)
             }
         }
-        scope.launch { combine(seen, Buddy.voice, busy, unread, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+        scope.launch { combine(seen, combine(Buddy.voice, feels) { v, x -> v ?: x }, busy, unread, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+    }
+
+    // ---- What it has on its mind ----
+
+    private var thoughtView: View? = null
+    private val thought = MutableStateFlow<Thought?>(null)
+    private val thoughtShown = MutableStateFlow(false)
+    private var thoughtJob: kotlinx.coroutines.Job? = null
+    /** The face that goes with what it is saying. */
+    private val feels = MutableStateFlow<Mood?>(null)
+    private fun wide() = screen().let { (w, h) -> w > h * 1.25f }
+
+    /** Looks at your day once a minute while the screen is on, and speaks up when there is a reason to. */
+    private fun watchDay() {
+        scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
+        scope.launch {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            var since = SystemClock.elapsedRealtime(); var last = since
+            while (true) {
+                delay(60_000)
+                val t = SystemClock.elapsedRealtime()
+                // Slept or dark in between: the stretch of looking at the screen starts over.
+                if (!power.isInteractive || t - last > 150_000) since = t
+                last = t
+                if (!power.isInteractive || app?.inApp?.value == true || thoughtView != null || bloomView != null || peekView != null || Buddy.voice.value != null || DayReader.busy(this@OrbService, wide())) continue
+                val said = withContext(Dispatchers.IO) { runCatching {
+                    val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
+                    val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt())
+                    val m = ThoughtStore.memory(this@OrbService)
+                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
+                }.getOrNull() } ?: continue
+                think(said, 15_000)
+            }
+        }
+    }
+
+    private fun think(t: Thought, forMs: Long) {
+        thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
+        if (thoughtView == null) {
+            val (sw, sh) = screen()
+            val orbAt = orbParams.x.coerceIn(0, sw - orbPx); val onLeft = orbAt + orbPx / 2 < sw / 2
+            // The part of it that shows, when it is tucked into the side.
+            val edge = if (onLeft) orbParams.x + orbPx else sw - orbParams.x
+            val w = (300 * density).toInt().coerceAtMost(sw - edge - (8 * density).toInt())
+            val p = overlayParams(w, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                x = if (onLeft) edge else sw - edge - w
+                y = orbParams.y.coerceAtMost(sh - (190 * density).toInt()).coerceAtLeast(0)
+            }
+            thoughtView = compose {
+                val now by thought.collectAsState(); val on by thoughtShown.collectAsState()
+                now?.let { ThoughtBubble(it, on, onLeft, onChoice = { c -> choose(it, c) }) { closed(it) } }
+            }.also { wm.addView(it, p) }
+        }
+        // The window first, then the growing: it starts from nothing.
+        scope.launch { delay(16); thoughtShown.value = true }
+        thoughtJob = scope.launch { delay(forMs); letGo() }
+    }
+
+    private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null }
+    private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
+    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Reminder) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
+
+    private fun choose(t: Thought, c: Choice) {
+        ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
+        when (c.what) {
+            ThoughtDo.Close -> goAway()
+            ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
+            ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
+            ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }
+            ThoughtDo.Alarm -> { goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
+                // The clock app opens with the time filled in, for you to change or save.
+                runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            ThoughtDo.Directions -> { goAway(); runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(c.arg))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        }
     }
 
     private fun putAway() {

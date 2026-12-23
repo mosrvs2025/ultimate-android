@@ -27,9 +27,7 @@ import app.ultimate.drive.DashCamService
 import app.ultimate.drive.DriveSignal
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
-import app.ultimate.orb.BuddyFace
-import app.ultimate.orb.BuddyLook
-import app.ultimate.orb.Mood
+import app.ultimate.orb.*
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
 import app.ultimate.voice.Say
@@ -83,6 +81,19 @@ class VoiceShotsTest {
         save("voice-car-sideways-answer"); val b = compose.onNodeWithContentDescription("Talk").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("$b", b.height > 200 && b.bottom <= 768)
         compose.onNodeWithText("Ask ChatGPT").assertIsDisplayed()
+    }
+
+    @Test fun thoughts() {
+        val tapped = mutableListOf<String>(); compose.mainClock.autoAdvance = false
+        val list = listOf(Thought(ThoughtKind.Event, "a", "Dentist in 20 minutes", listOf(Choice("Directions", ThoughtDo.Directions), Choice("Got it", ThoughtDo.Close))) to true,
+            Thought(ThoughtKind.HowAreYou, "b", "How's your day going?", Feeling.entries.map { Choice(it.label, ThoughtDo.Feel, it.name) }, Mood.Happy) to false,
+            Thought(ThoughtKind.Reminder, "c", "Did you get to this? Take the trash out", listOf(Choice("Done", ThoughtDo.Done), Choice("In an hour", ThoughtDo.Later))) to true)
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) { list.forEach { (t, left) ->
+            val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }; androidx.compose.runtime.LaunchedEffect(Unit) { on.value = true }
+            androidx.compose.foundation.layout.Row { if (left) BuddyFace(BuddyLook.Dots, t.mood, Modifier.size(60.dp)); androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { ThoughtBubble(t, on.value, left, { tapped += it.label }) { tapped += "close" } }; if (!left) BuddyFace(BuddyLook.Bot, t.mood, Modifier.size(60.dp)) } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(600); save("buddy-thinking")
+        compose.mainClock.advanceTimeBy(2_500); save("buddy-thoughts")
+        compose.onNodeWithText("Rough").performClick(); assertEquals(listOf("Rough"), tapped)
     }
 
     @Test fun everyFace() {
