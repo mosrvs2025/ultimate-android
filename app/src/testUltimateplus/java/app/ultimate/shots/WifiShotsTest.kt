@@ -51,6 +51,9 @@ class WifiShotsTest {
     private fun save(n: String) = System.getProperty("screenshots.dir")?.let { compose.onRoot().captureRoboImage(File(File(it).apply { mkdirs() }, "$n.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
     private fun settle(ms: Long = 800) { repeat(4) { Thread.sleep(150); compose.mainClock.advanceTimeBy(ms / 4) } }
 
+    /** Findings and trips are worked out in the background, which takes longer on a busy machine: waits for the words, up to 30 s. */
+    private fun await(text: String) { repeat(50) { settle(); if (compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) { settle(); return } } }
+
     private fun drive(start: Long): Trip {
         val route = (0..60).map { i -> 40.0 + i * 0.0006 + (if (i > 30) (i - 30) * 0.0004 else 0.0) to -75.0 + (if (i > 20) (i - 20) * 0.0011 else 0.0) }
         return Trip(start, start + 1_500_000, 9_000.0, 1_200_000, 300_000, 22f, 4, 1, 0, 0, 0, 2, 1, route)
@@ -67,7 +70,7 @@ class WifiShotsTest {
             m += Moment(Source.Watched, at - 3_600_000L, "Video", "Deep Space", "YouTube", end = at + 1_800_000L * (d % 3), id = "$d") }
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { TimelineScreen(app, "", {}, preset = m.filter { it.at <= now }.sortedBy { it.at }) } }
-        settle(); settle(); compose.onNodeWithText("Screenshots are up", substring = true).assertIsDisplayed(); save("records_together")
+        await("Screenshots are up"); compose.onNodeWithText("Screenshots are up", substring = true).assertIsDisplayed(); save("records_together")
     }
 
     @Test fun listAndMap() {
@@ -79,7 +82,7 @@ class WifiShotsTest {
         WifiLog.save(app, start, networks(t)); assertEquals(120, WifiLog.read(app, start).size)
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color.Black)) { DriveTool(app).Screen({}, ToolLaunch(source = RoadStore.WIFI_LINK + start)) } } }
-        settle(); compose.onNodeWithText("120 Wi-Fi networks").assertIsDisplayed(); save("wifi_all")
+        await("120 Wi-Fi networks"); compose.onNodeWithText("120 Wi-Fi networks").assertIsDisplayed(); save("wifi_all")
         compose.onNodeWithText("Open", substring = true).performClick(); settle(); save("wifi_open")
         compose.onNodeWithText("All 120").performClick(); settle(400)
         compose.onNodeWithContentDescription("Find a network by name").performTextInput("cafe"); settle()
