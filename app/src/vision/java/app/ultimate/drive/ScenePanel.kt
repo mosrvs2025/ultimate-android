@@ -57,14 +57,23 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
             }
         } finally { SceneLink.offer=null }
     }
+    val wristPeer=selected.firstOrNull { it.watch }
+    val wrist=remember(wristPeer?.id,feed) { WristSession() }
+    LaunchedEffect(expanded) { if (!expanded) wrist.stop() }
     selected.forEachIndexed { index,peer ->
         key(peer.id) {
-            LaunchedEffect(enabled,feed,index,peer) {
+            LaunchedEffect(enabled,feed,index,peer,wrist) {
                 while (enabled && isActive) {
                     val start = SystemClock.elapsedRealtime()
                     val packet = runCatching { transport.pull(peer) }.getOrDefault(emptyMap())
                     ensureActive()
                     val end = SystemClock.elapsedRealtime()
+                    if (peer.id==wristPeer?.id) {
+                        wrist.packet(packet["Wrist"],end,end-start,feed.scene(end)) { slot ->
+                            feed.mark("wrist_gesture_${slot+1}")
+                            runCatching { transport.buzz(peer) }
+                        }
+                    }
                     SceneFrame.read(packet,start,end)?.let { frame ->
                         readings[peer.id] = Reading(frame,end,end-start)
                         feed.linked(slots.getOrPut(peer.id) { slots.size+1 },peer.watch,frame,end-start)
@@ -124,6 +133,7 @@ internal fun ScenePanel(transport: SceneTransport, feed: BlueprintFeed, resumed:
                     Switch(checked=spectrum,onCheckedChange={ spectrum=it })
                 }
                 Text("Enable on each phone for connected Wi-Fi strength. Shared only with your chosen receiver and included in Blueprint captures. No network names.",color=quiet,fontSize=12.sp)
+                if (wristPeer!=null) WristControls(wrist,now)
                 if (spectrum) SpectrumCard(selected,results)
                 val nodes = (selected+peers).distinctBy { it.id }.take(5)
                 Orbit(nodes,live,recording,focus) { focus = if (focus==it) null else it }
