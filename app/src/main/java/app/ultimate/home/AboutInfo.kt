@@ -79,6 +79,8 @@ object Changelog {
             "Let go and it waits a few seconds so you can tap something, then comes back to now by itself. A tap on the clock or Back does that at once.",
             "Small tips show what home can do, at most one a day. Do it once, or close it, and it never comes back.",
             "A glance at the phone in the middle of the night no longer uses up your morning card.",
+            "Blueprint: teach it up to five wrist gestures from your watch, three tries each. It buzzes your watch and marks the timeline when it knows one. Training lasts while you stay connected. Needs watch app 1.14.0.",
+            "Blueprint: Research mode, a blind test of whether the sensors can tell which movement you made.",
         ), tries = listOf("launcher")),
         Entry("3.19.0", listOf(
             "Your home screen now sets itself up for the moment. It always says why, and one tap on Undo puts it back. Undo the same one twice in a row and it stops.",
