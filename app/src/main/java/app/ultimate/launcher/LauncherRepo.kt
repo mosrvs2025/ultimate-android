@@ -148,6 +148,19 @@ class LauncherRepo(context: Context) {
     private var cardsFixed = false
     /** For previews and tests: what the dial shows. */
     internal var sideFixed: SideFacts? = null
+    /** For previews and tests: what the home that adapts sees. */
+    internal var sceneFixed: SceneFacts? = null
+    private val _sceneMemory = MutableStateFlow(SceneMemory.decode(prefs.getString("scene.memory", null)))
+    /** What you undid of the home that adapts. */
+    internal val sceneMemory: StateFlow<SceneMemory> = _sceneMemory
+    private fun keepScenes(m: SceneMemory) { if (m != _sceneMemory.value) { _sceneMemory.value = m; prefs.edit().putString("scene.memory", m.encode()).apply() } }
+    internal fun sceneShown(s: Scene) = keepScenes(_sceneMemory.value.shown(s))
+    /** Puts home back for this occasion. True when it was the second in a row, which switches that kind off. */
+    internal fun undoScene(s: Scene): Boolean {
+        val (m, stop) = _sceneMemory.value.undo(s)
+        keepScenes(m); if (stop) update { it.copy(scenes = it.scenes - s.kind) }
+        return stop
+    }
     /** The card the dial was left on. */
     internal var dialAt: SideFace?
         get() = prefs.getString("dialAt", null)?.let { n -> SideFace.entries.firstOrNull { it.name == n } }

@@ -37,10 +37,15 @@ object MomentReader {
             discord = DISCORD in labels)
     }
 
+    /** The app that is navigating now, else the one picked in Drive settings, else whichever is installed. */
+    internal fun mapsApp(app: Context, labels: Map<String, String>): AppRef? {
+        fun ref(pkg: String?) = pkg?.let { p -> labels[p]?.let { AppRef(p, it) } }
+        return ref(DriveSignal.turn.value?.pkg) ?: ref(when (DriveSignal.nav(app)) { NavApp.Maps -> MAPS; NavApp.Waze -> WAZE; NavApp.Any -> null }) ?: ref(MAPS) ?: ref(WAZE)
+    }
+
     private fun fill(app: Context, labels: Map<String, String>, d: DriveFacts): DriveFacts {
         fun ref(pkg: String?) = pkg?.let { p -> labels[p]?.let { AppRef(p, it) } }
-        // The app that is navigating now, else the one picked in Drive settings, else whichever is installed.
-        val nav = ref(DriveSignal.turn.value?.pkg) ?: ref(when (DriveSignal.nav(app)) { NavApp.Maps -> MAPS; NavApp.Waze -> WAZE; NavApp.Any -> null }) ?: ref(MAPS) ?: ref(WAZE)
+        val nav = mapsApp(app, labels)
         // What's playing already has its own card.
         val playing = app.getSystemService(AudioManager::class.java)?.isMusicActive == true
         val music = if (playing) null else ref(MusicApp.current(app, labels.keys))

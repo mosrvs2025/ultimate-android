@@ -75,6 +75,7 @@ internal class ArrangeState {
     /** The size while a corner is being pulled, before it is kept. */
     var pulling by mutableStateOf<Pair<HomePart, Float>?>(null)
     val boxes = mutableStateMapOf<HomePart, Rect>()
+    val unfold = Unfold()
     /** The room the parts share. */
     var room by mutableStateOf(Rect.Zero)
     /** px left under the lowest part. */
@@ -113,7 +114,7 @@ internal fun ArrangePart(
     if (!shown) state.boxes.remove(part)
     Box(modifier.zIndex(if (lifted || state.picked == part) 1f else 0f).padding(top = spot.gap.dp), contentAlignment = BiasAlignment(x * 2 - 1, -1f)) {
         Box(Modifier.onGloballyPositioned { if (shown) state.boxes[part] = Rect(it.positionInRoot(), it.size.toSize()) }
-            .then(if (motion) Modifier.glide(glide) { state.on && state.pulling == null } else Modifier)
+            .then(if (motion) Modifier.glide(glide) { (state.on && state.pulling == null) || state.unfold.moving(android.os.SystemClock.uptimeMillis()) } else Modifier)
             .graphicsLayer {
                 if (lifted) { translationX = state.dx; translationY = state.dy }
             }) {

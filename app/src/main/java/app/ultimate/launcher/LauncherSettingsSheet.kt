@@ -570,6 +570,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         }
     }
     item {
+        GlassCard(title = "A home that adapts", accent = s.ink) {
+            Text("Home sets itself up for the moment, says why, and one tap undoes it. Undo the same one twice in a row and it switches off here.", color = Liquid.dim, fontSize = 13.sp)
+            SceneKind.entries.forEach { k -> Toggle(k.label, k.sub, k in s.scenes) { on -> edit { it.copy(scenes = if (on) it.scenes + k else it.scenes - k) } } }
+            Toggle("Tilt", "Light slides over the glass and things float a little as you tilt the phone. Rests while the phone lies still or saves battery.", s.tilt) { on -> edit { it.copy(tilt = on) } }
+        }
+    }
+    item {
         GlassCard(title = "Dial beside your favourites", accent = s.ink) {
             Text("A wheel of small cards in the empty space. Turn it with your thumb, tap the one in front, hold it to come here. All off means no dial.", color = Liquid.dim, fontSize = 13.sp)
             SideFace.entries.forEach { f -> Toggle(f.label, f.sub, f in s.dial) { on -> edit { it.copy(dial = if (on) it.dial + f else it.dial - f) } } }

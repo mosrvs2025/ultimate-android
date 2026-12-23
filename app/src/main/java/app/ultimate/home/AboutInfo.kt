@@ -73,6 +73,16 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.19.0", listOf(
+            "Your home screen now sets itself up for the moment. It always says why, and one tap on Undo puts it back. Undo the same one twice in a row and it stops.",
+            "In the car: the dial turns to Drive, maps and your music app come first in the dock, and your favourites get bigger.",
+            "Morning: how you slept, your first event, and when you usually drive off, learned from the trips you keep.",
+            "Earphones in: what you last played, ready to carry on.",
+            "Winding down: home goes dim and calm, with tomorrow's first event and your alarm. It starts earlier when your alarm is early.",
+            "Tilt the phone and light slides across the cards and the dock, and the dial floats a little.",
+            "Open a folding phone and the clock, favourites, dial and dock glide to their new places.",
+            "Each of these has a switch in Settings, Home screen. Everything is worked out on this phone.",
+        ), tries = listOf("launcher")),
         Entry("3.18.0", listOf(
             "A dial beside your favourites, in the space that was empty. Turn it with your thumb for a note, what's next, battery, torch, a timer, the recorder and your last drive. Tap the one in front. Hold it to choose what's on it.",
             "Write notes right from home. They stay on this phone, and search finds them.",

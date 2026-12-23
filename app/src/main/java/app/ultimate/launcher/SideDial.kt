@@ -130,7 +130,8 @@ internal data class SideFacts(
 internal data class SideCard(val face: SideFace, val icon: ImageVector, val title: String, val line: String, val lit: Boolean = false)
 
 internal object SideCards {
-    fun build(want: Set<SideFace>, f: SideFacts): List<SideCard> = SideFace.entries.filter { it in want }.mapNotNull { face ->
+    /** [driving]: in the car the Drive card is there even without a drive to show. */
+    fun build(want: Set<SideFace>, f: SideFacts, driving: Boolean = false): List<SideCard> = SideFace.entries.filter { it in want }.mapNotNull { face ->
         when (face) {
             SideFace.Note -> SideCard(face, Icons.Rounded.EditNote, f.note?.takeIf { it.isNotBlank() } ?: "Write a note", if (f.note.isNullOrBlank()) "" else "Note")
             SideFace.Next -> SideCard(face, Icons.Rounded.CalendarToday, f.next?.first ?: if (f.calendar) "Nothing next" else "Your day", f.next?.second ?: if (f.calendar) "Today" else "Tap to see it")
@@ -138,7 +139,7 @@ internal object SideCards {
             SideFace.Torch -> f.torch?.let { SideCard(face, Icons.Rounded.FlashlightOn, "Torch", if (it) "On" else "Off", it) }
             SideFace.Timer -> SideCard(face, Icons.Rounded.Timer, "Timer", "Set one")
             SideFace.Record -> SideCard(face, Icons.Rounded.Mic, "Record", "Voice or a talk")
-            SideFace.Drive -> f.drive?.let { SideCard(face, Icons.Rounded.DirectionsCar, it.first, it.second) }
+            SideFace.Drive -> if (driving) SideCard(face, Icons.Rounded.DirectionsCar, "Drive mode", "", lit = true) else f.drive?.let { SideCard(face, Icons.Rounded.DirectionsCar, it.first, it.second) }
         }
     }
 }
@@ -204,7 +205,7 @@ internal fun runSide(context: Context, card: SideCard): Boolean = when (card.fac
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace) -> Unit, onOpen: (SideCard) -> Unit, onChoose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace) -> Unit, onOpen: (SideCard) -> Unit, onChoose: () -> Unit, modifier: Modifier = Modifier, lead: SideFace? = null) {
     if (cards.isEmpty()) return
     val look = LocalLook.current
     val th = LocalLauncherTheme.current
@@ -222,11 +223,23 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
     val density = LocalDensity.current
     val radius = with(density) { 104.dp.toPx() }
     val perCard = with(density) { 74.dp.toPx() }
-    fun turnTo(i: Int) { front = cardsNow[Math.floorMod(i, cardsNow.size)].face; restNow(front); scope.launch { if (motion) pos.animateTo(i.toFloat(), spring(0.62f, Spring.StiffnessMediumLow)) else pos.snapTo(i.toFloat()) } }
+    val tilt = LocalTilt.current
+    // The home that adapts turns it to a card, and back to the one you had when it is over. Turning it yourself always wins, and only that is remembered.
+    var mine by remember { mutableStateOf<SideFace?>(null) }
+    fun turnTo(i: Int, keep: Boolean = true) { front = cardsNow[Math.floorMod(i, cardsNow.size)].face; if (keep) { restNow(front); mine = null }; scope.launch { if (motion) pos.animateTo(i.toFloat(), spring(0.62f, Spring.StiffnessMediumLow)) else pos.snapTo(i.toFloat()) } }
+    LaunchedEffect(lead, cards.any { it.face == lead }) {
+        val to = lead ?: mine
+        mine = if (lead != null) mine ?: front else null
+        val here = pos.value.roundToInt(); val i = cardsNow.indexOfFirst { it.face == to }
+        if (i < 0 || cardsNow[Math.floorMod(here, cardsNow.size)].face == to) return@LaunchedEffect
+        // The short way round.
+        val by = Math.floorMod(i - here, cardsNow.size).let { if (loops && it > cardsNow.size / 2) it - cardsNow.size else it }
+        turnTo(if (loops) here + by else i, keep = false)
+    }
     val at = pos.value.roundToInt()
     LaunchedEffect(at) { if (pos.isRunning || abs(pos.value - at) > 0.01f) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val shown = cards[Math.floorMod(at, n)]
-    Box(modifier.fillMaxSize()
+    Box(modifier.fillMaxSize().floats(tilt, 5.dp)
         .semantics {
             contentDescription = "Dial, on ${shown.face.label}: ${shown.title}. Swipe up or down to turn it."
             if (n > 1) customActions = listOf(CustomAccessibilityAction("Next card") { turnTo(at + 1); true }, CustomAccessibilityAction("Card before") { turnTo(at - 1); true })
@@ -251,7 +264,7 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
                     translationY = DialMath.y(d) * radius; val s = DialMath.scale(d); scaleX = s; scaleY = s; alpha = DialMath.alpha(d)
                     rotationX = -DialMath.angle(d) * 0.75f; cameraDistance = 14f
                 }.clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(th.a.copy(alpha = if (c.lit) 0.55f else 0.20f), th.b.copy(alpha = if (c.lit) 0.35f else 0.08f))))
-                    .border(1.dp, th.a.copy(alpha = if (isFront) 0.45f else 0.2f), RoundedCornerShape(24.dp))
+                    .border(1.dp, th.a.copy(alpha = if (isFront) 0.45f else 0.2f), RoundedCornerShape(24.dp)).sheen(tilt.takeIf { isFront }, 24.dp)
                     .combinedClickable(onClickLabel = if (isFront) c.face.label else "Turn to ${c.face.label}", onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onChoose() }) {
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         if (isFront) onOpen(c) else turnTo(i)

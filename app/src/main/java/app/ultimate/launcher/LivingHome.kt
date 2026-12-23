@@ -178,7 +178,7 @@ internal fun HomeDock(
         }
         // No clip: a lifted icon can be carried up out of the dock to take it out.
         .background(Brush.verticalGradient(listOf(look.fg.copy(alpha = 0.085f), look.fg.copy(alpha = 0.045f))), shape)
-        .border(1.dp, Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.32f), th.b.copy(alpha = 0.20f))), shape)
+        .border(1.dp, Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.32f), th.b.copy(alpha = 0.20f))), shape).sheen(LocalTilt.current, (24f + 6f * g).dp)
         .pointerInput(Unit) {
             detectVerticalDragGestures(onDragStart = { lastDy = 0f }, onDragEnd = { settle() }, onDragCancel = { settle() }) { c, dy ->
                 c.consume(); lastDy = dy
@@ -584,7 +584,7 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
     Box(modifier.widthIn(max = 460.dp).fillMaxWidth().alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 16f }
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f), look.fg.copy(alpha = 0.04f))), shape)
         .border(1.dp, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.45f), tint.copy(alpha = 0.12f))), shape)
-        .clip(shape)
+        .clip(shape).sheen(LocalTilt.current, 22.dp)
         .pointerInput(c) {
             detectHorizontalDragGestures(
                 onDragEnd = {
