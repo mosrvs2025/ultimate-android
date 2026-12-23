@@ -104,9 +104,11 @@ internal class BlueprintFeed(private val ctx: Context) : SensorEventListener {
     var streamStart = Long.MIN_VALUE
     var stream: ((String) -> Unit)? = null
     fun amplitude(value: Int) = add("audio_peak", SystemClock.elapsedRealtimeNanos(), JSONObject().put("peak",value))
+    var experiment: BlindRun? = null
     private fun add(type: String, ns: Long, data: JSONObject) {
         if (!open) return
         val now = SystemClock.elapsedRealtimeNanos()
+        experiment?.accept(type,ns,data)
         last[type] = ns
         samples++
         val line = data.put("source",type).put("eventNs",ns).put("arrivalNs",now).toString()

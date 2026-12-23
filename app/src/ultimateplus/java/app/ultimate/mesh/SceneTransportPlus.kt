@@ -14,6 +14,9 @@ import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 internal class SceneTransportPlus(private val ctx: Context, private val manager: MeshManager) : SceneTransport {
+    override fun buzz(peer: ScenePeer) {
+        if (peer.watch) Wearable.getMessageClient(ctx).sendMessage(peer.id,"/ultimate/scene/buzz",byteArrayOf())
+    }
     override fun lending() = manager.state.value.lends
     override suspend fun peers() = withContext(Dispatchers.IO) {
         val s = manager.state.value
@@ -31,7 +34,7 @@ internal class SceneTransportPlus(private val ctx: Context, private val manager:
         val token = UUID.randomUUID().toString()
         val result = kotlinx.coroutines.CompletableDeferred<Map<String,String>>()
         val listener = MessageClient.OnMessageReceivedListener { e ->
-            if (e.sourceNodeId == peer.id && e.path == "/ultimate/scene/reply/$token" && e.data.size < 1024) {
+            if (e.sourceNodeId == peer.id && e.path == "/ultimate/scene/reply/$token" && e.data.size < 9216) {
                 runCatching {
                     val obj = JSONObject(String(e.data,Charsets.UTF_8))
                     result.complete(obj.keys().asSequence().associateWith { obj.getString(it) })
@@ -41,7 +44,7 @@ internal class SceneTransportPlus(private val ctx: Context, private val manager:
         return try {
             withTimeout(1400L) {
                 client.addListener(listener).addOnSuccessListener {
-                    if (result.isActive) client.sendMessage(peer.id,"/ultimate/scene/read/$token",byteArrayOf())
+                    if (result.isActive) client.sendMessage(peer.id,"/ultimate/scene/read/$token",byteArrayOf(1))
                 }
                 result.await()
             }
