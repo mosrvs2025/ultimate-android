@@ -1144,8 +1144,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
                     }
                 }
                 if (expanded) {
-                    if (canReview) Pill("Review & share drive") { review = t }
-                    else Note("Park, finish GPS and video and wait for a stationary GPS fix to review warnings.")
+
                     Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
                     RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp), bumps.map { it.lat to it.lon })
                     var comparison by remember(t, trips) { mutableStateOf<RouteHistory.Comparison?>(null) }
@@ -1179,6 +1178,8 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
                             if (!s.wifiList) Text("Keep the list from now on", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.update { it.copy(wifiList = true) } }.padding(horizontal = 4.dp, vertical = 12.dp))
                         }
                     }
+                    if (canReview) Pill("Review & share drive") { review = t }
+                    else Note("Park, finish GPS and video and wait for a stationary GPS fix to review warnings.")
                     Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { deleting = t }.padding(vertical = 8.dp))
                 }
             }
