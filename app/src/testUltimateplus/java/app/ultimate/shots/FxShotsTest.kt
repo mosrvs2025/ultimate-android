@@ -8,11 +8,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -135,4 +138,21 @@ class FxShotsTest {
         settle(); save("fx-play"); look(); compose.onNodeWithText("Close me").performClick(); run(380); save("fx-play-burn"); compose.onNodeWithText("Close me").assertDoesNotExist()
         repeat(3) { settle() }; compose.onNodeWithText("Close me").assertIsDisplayed()
     }
+
+    /** The page as you see it in Settings: everything on it can be seen and used. */
+    private fun effectsPage(name: String) {
+        assumeTrue(dir != null); ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().commit()
+        val repo = LauncherRepo(ctx); repo.seed(apps, apps.take(4).map { it.pkg }); fun now() = repo.settings.value.effects
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { app.ultimate.launcher.LauncherSettingsSheet(repo, apps, repo.settings.collectAsState().value, app.ultimate.launcher.SettingsPage.Effects, {}, {}, draft = null, onDraft = {}) } }
+        settle(); save(name); look()
+        compose.onNodeWithText("Close me").assertIsDisplayed(); compose.onNodeWithText("When you close something").assertIsDisplayed()
+        compose.onNodeWithText("Shatter").assertIsDisplayed().performClick(); run(480); assertEquals(Goodbye.Shatter, now().goodbye); save("$name-picked"); settle(2_500); compose.onNodeWithText("Close me").assertIsDisplayed()
+        fun to(i: Int) { compose.onNode(androidx.compose.ui.test.hasTestTag(app.ultimate.launcher.SettingsTags.PAGE)).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.ScrollToIndex].action!!.invoke(i); settle(400) }
+        to(3); compose.onNodeWithText("Cards").performClick(); settle(); assertEquals(PageTurn.Cards, now().pages); save("$name-more")
+        to(0); compose.onAllNodes(androidx.compose.ui.test.isToggleable())[0].performClick(); settle(); assertEquals(false, now().on); assertEquals("kept for later", Goodbye.Shatter, now().goodbye)
+        compose.onAllNodesWithText("When you close something").assertCountEquals(0); save("$name-off")
+    }
+    @Test fun theSettingsPage() = effectsPage("settings-effects")
+    @Test @Config(qualifiers = "w704dp-h800dp-notnight-xhdpi") fun theSettingsPageUnfolded() = effectsPage("settings-effects-unfolded")
 }

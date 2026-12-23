@@ -23,7 +23,7 @@ data class AppRef(val pkg: String, val label: String)
 data class DriveFacts(
     val since: Long, val driving: Boolean, val carName: String? = null,
     val dashOn: Boolean = false, val interruptedSince: Long? = null, val offerCam: Boolean = true,
-    val maps: AppRef? = null, val music: AppRef? = null,
+    val maps: AppRef? = null, val music: AppRef? = null, val alsoMusic: AppRef? = null,
     /** Another of your phones on the mesh, for a rear view: its id and name, and whether its camera is already on. */
     val otherPhone: Triple<String, String, Boolean>? = null,
 )
@@ -95,11 +95,13 @@ object Moments {
             }
             d.maps?.let { add(MomentAction(MomentDo.OpenMaps, it.label, it.pkg)) }
             d.music?.let { add(MomentAction(MomentDo.OpenMusic, it.label, it.pkg)) }
+            // Only where it fills the row, so the card never gets taller for it.
+            d.alsoMusic?.takeIf { size % 2 == 1 }?.let { add(MomentAction(MomentDo.OpenMusic, it.label, it.pkg)) }
             d.otherPhone?.let { (id, name, _) -> add(MomentAction(MomentDo.OtherCamera, "$name camera", id)) }
         }
         return when {
             stopped != null -> Moment(MomentKind.Driving, "stopped:$stopped", "Dash cam stopped", "It ended without Stop. Check saved clips for gaps.", actions, urgent = true)
-            d.dashOn -> Moment(MomentKind.Driving, "drive:${d.since}", "Dash cam is recording", d.carName?.let { "Connected to $it" } ?: "It keeps going while you're here", actions)
+            d.dashOn -> Moment(MomentKind.Driving, "drive:${d.since}", "Dash cam is on", d.carName?.let { "Connected to $it" } ?: "It keeps going while you're here", actions)
             else -> Moment(MomentKind.Driving, "drive:${d.since}", "You're driving", d.carName?.let { "Connected to $it" } ?: "You're moving at driving speed", actions)
         }
     }

@@ -43,6 +43,7 @@ class FxTest {
 
     @Test fun choicesAreKept() {
         for (e in listOf(Effects.Calm, Effects.Fun, Effects.Wild, Effects(water = false, pages = PageTurn.Cards, goodbye = Goodbye.Shatter))) assertEquals(e, Effects.decode(e.encode()))
+        assertEquals("saved before there was a main switch", Effects(water = false), Effects.decode("false,true,Cube,Lamp")); assertEquals(Effects.Calm, Effects.Wild.copy(on = false).now); assertEquals(Effects.Wild.copy(on = false), Effects.decode(Effects.Wild.copy(on = false).encode()))
         assertNull(Effects.decode("")); assertNull(Effects.decode("true,true,Cube,Explode"))
         val s = LauncherSettings(effects = Effects.Wild); val x = SettingsCodec.extras(s); assertEquals(s, SettingsCodec.withExtras(LauncherSettings()) { x[it] })
         assertEquals(Goodbye.Lamp, Goodbye.Burn.possible(32)); assertEquals(Goodbye.Burn, Goodbye.Burn.possible(33)); assertEquals(Goodbye.Shatter, Goodbye.Shatter.possible(29))

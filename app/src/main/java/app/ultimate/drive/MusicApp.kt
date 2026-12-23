@@ -55,6 +55,22 @@ object MusicApp {
         return pick(history(context), backgroundTime(context, installed), default, installed, System.currentTimeMillis())
     }
 
+    const val SUNO = "com.suno.android"
+
+    /**
+     * What to offer in the car, at most two: Suno when it is installed (unless you turned that off in Drive's settings), then the one you play
+     * the most. Never [playing], which has its own card.
+     */
+    fun forCar(suno: Boolean, installed: Set<String>, playing: String?, usual: (Set<String>) -> String?): List<String> {
+        val left = installed - setOfNotNull(playing)
+        val first = if (suno && SUNO in left) SUNO else usual(left)
+        return listOfNotNull(first, first?.let { usual(left - it) }).distinct()
+    }
+
+    /** The same, from what is on this phone. */
+    fun forCar(context: Context, installed: Set<String>, playing: String?): List<String> =
+        forCar(context.getSharedPreferences("drive_places", Context.MODE_PRIVATE).getBoolean("preferSuno", true), installed, playing) { current(context, it) }
+
     /** How long each audio app has run in the background over two weeks, from usage access (empty without it). */
     private fun backgroundTime(context: Context, installed: Set<String>): Map<String, Long> {
         if (Build.VERSION.SDK_INT < 29) return emptyMap()

@@ -34,7 +34,9 @@ internal enum class SceneIcon { Sleep, Event, Leave, Alarm, Battery, Music }
 internal data class SceneLine(val icon: SceneIcon, val title: String, val sub: String = "", val does: SceneDo? = null, val button: String = "", val arg: String = "")
 
 /** [key] is this one occasion (this drive, this evening), so undoing it never hides the next one. */
-internal data class Scene(val kind: SceneKind, val key: String, val title: String, val because: String, val lines: List<SceneLine> = emptyList(), val dockFirst: List<String> = emptyList()) {
+internal data class Scene(val kind: SceneKind, val key: String, val title: String, val because: String, val lines: List<SceneLine> = emptyList(), val dockFirst: List<String> = emptyList(),
+    /** Apps to start from the card with one tap, as buttons: music, then maps. */
+    val quick: List<SceneLine> = emptyList()) {
     /** The dial's card this turns to. */
     val dial get() = when (kind) { SceneKind.Car -> SideFace.Drive; SceneKind.Morning -> SideFace.Next; else -> null }
     val grow get() = if (kind == SceneKind.Car) 1.18f else 1f
@@ -48,6 +50,8 @@ internal data class SceneFacts(
     val now: Long, val zone: ZoneId, val h24: Boolean = false,
     /** Since when you've been in the car, and the car's name (null when it is the speed that told). */
     val driveSince: Long? = null, val carName: String? = null, val maps: String? = null, val music: String? = null,
+    /** What the car card offers: music apps, then maps (package and name). */
+    val carMusic: List<Pair<String, String>> = emptyList(), val carMaps: Pair<String, String>? = null,
     /** Since when earphones have been in, and their name; [played] once something has played on them. */
     val budsSince: Long? = null, val budsName: String? = null, val played: Boolean = false, val last: LastPlayed? = null,
     /** The first look of the day after a long rest: when it was, and the last look before it. */
@@ -131,7 +135,8 @@ internal object HomeScenes {
         listOf(::car, ::buds, ::morning, ::evening).firstNotNullOfOrNull { make -> make(f)?.takeIf { it.kind in on && it.key !in memory.undone } }
 
     private fun car(f: SceneFacts): Scene? = f.driveSince?.let { since ->
-        Scene(SceneKind.Car, "car:$since", "Set up for the car", f.carName?.let { "Because $it connected" } ?: "Because you're moving at driving speed", dockFirst = listOfNotNull(f.maps, f.music).distinct())
+        Scene(SceneKind.Car, "car:$since", "Set up for the car", f.carName?.let { "Because $it connected" } ?: "Because you're moving at driving speed", dockFirst = (listOfNotNull(f.maps, f.music) + f.carMusic.map { it.first }).distinct(),
+            quick = f.carMusic.map { (pkg, name) -> SceneLine(SceneIcon.Music, name, does = SceneDo.Play, arg = pkg) } + listOfNotNull(f.carMaps).map { (pkg, name) -> SceneLine(SceneIcon.Leave, name, does = SceneDo.OpenApp, arg = pkg) })
     }
 
     private fun buds(f: SceneFacts): Scene? {

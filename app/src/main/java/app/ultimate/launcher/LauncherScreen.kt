@@ -177,7 +177,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Pressing Home while already home closes whatever is open, like every launcher.
     LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; drawer.hide() }
     // The showy effects, as chosen in settings; none with animations off.
-    val fxNow = if (motionOn()) settings.effects else Effects.Calm
+    val fxNow = if (motionOn()) settings.effects.now else Effects.Calm
     val fxScope = androidx.compose.runtime.rememberCoroutineScope()
     val leaving = remember { Leaving(fxScope) }
     // More on home than fits: things fold, one after another, until the favourites fit above the dock.
@@ -434,7 +434,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             // everything else keeps clear of the rail.
             val headed = arrange.order.first() == HomePart.Clock && arrange.spot(HomePart.Clock).gap < 60
             val railPad = if (centred || styled) 0.dp else 76.dp
-            val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty()
+            // In the car the favourites come first: with no room for both, your cards step aside until you're out of it.
+            val inCar = scene?.kind == SceneKind.Car
+            val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty() && !(inCar && !styled && homeRoom.level >= RoomMath.CARDS)
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
             LaunchedEffect(scene?.key) { homeRoom.sceneOpen = null }
@@ -475,7 +477,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
                         MomentSlot(repo, moment.takeIf { current == null && !clockOpen && !travel.on }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
-                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
+                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, brief = moment?.kind == app.ultimate.moments.MomentKind.Driving, modifier = Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -505,20 +507,26 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         else androidx.compose.foundation.layout.BoxWithConstraints(room.graphicsLayer { translationY = stretch.now * 0.6f; alpha = rest }) {
                             // The dial stands beside the favourites, a little closer to the letters than they do. With no room for both, there is no dial.
                             val rowed = settings.favLayout == FavLayout.List && settings.dockLabels || settings.favLayout == FavLayout.Numbered
-                            val bigger by animateFloatAsState(if (rowed) HomeScenes.grow(scene?.grow ?: 1f, dock.size, 62f * settings.dockIcons.scale.coerceAtLeast(1f) * arrange.spot(part).scale, maxHeight.value) else 1f,
-                                if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
-                            val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
                             val spotScale = arrange.spot(part).scale
                             val row = 62f * settings.dockIcons.scale.coerceAtLeast(1f) * spotScale; val icon = 60f * settings.dockIcons.scale * spotScale
                             val icons = homeRoom.level >= RoomMath.ICONS
-                            val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level)
+                            // The gap you left above them is the first thing to give way. While moving things it is what you set.
+                            val gapSet = arrange.spot(part).gap.toFloat()
+                            val gap = if (place.on) gapSet else RoomMath.gap(gapSet, maxHeight.value, if (rowed && !icons) row * dock.size * (scene?.grow ?: 1f) else if (inCar) maxHeight.value else icon)
+                            val free = maxHeight.value - gap
+                            val fit = if ((icons || inCar && settings.favLayout == FavLayout.List && !settings.dockLabels) && dock.isNotEmpty() && !place.on)
+                                RoomMath.icons(dock.size, maxWidth.value - railPad.value, free, if (inCar) 64f else maxOf(44f, 30f * settings.dockIcons.scale * spotScale)) else null
+                            val bigger by animateFloatAsState(if (rowed && !icons) HomeScenes.grow(scene?.grow ?: 1f, dock.size, row, free) else 1f,
+                                if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
+                            val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
+                            val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level, inCar)
                             LaunchedEffect(maxHeight, need, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need) } }
                             // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
                             val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
-                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {
+                            ArrangePart(part, place, if (gap == gapSet) arrange else arrange.with(part, arrange.spot(part).copy(gap = gap.roundToInt())), centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {
                                 val d = LocalDensity.current
                                 androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density * bigger, d.fontScale)) {
-                                    if (seenAtAll) FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), if (icons) settings.copy(favLayout = FavLayout.List, dockLabels = false) else settings, Modifier.alpha(favAlpha))
+                                    if (seenAtAll) FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), if (icons) settings.copy(favLayout = FavLayout.List, dockLabels = false) else settings, Modifier.alpha(favAlpha), fit?.let { it.first / spotScale to it.second })
                                 }
                             }
                             if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, lead = scene?.dial, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },
@@ -858,7 +866,9 @@ private tailrec fun android.content.Context.findActivity(): android.app.Activity
 /** The favourites, laid out the way the look asks for: a list, a numbered list, tiles, pills, or centred. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: Boolean, settings: LauncherSettings, modifier: Modifier) {
+internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: Boolean, settings: LauncherSettings, modifier: Modifier,
+    /** For icons without names: how big in dp, and how many in a row. Null draws them at the size you set. */
+    icons: Pair<Float, Int>? = null) {
     val look = LocalLook.current
     val scale = settings.dockIcons.scale
     @Composable fun hint() { if (showHint) Text("Long-press any app to make it a favourite.", color = look.dim, fontSize = 14.sp, fontFamily = look.face) }
@@ -866,9 +876,9 @@ internal fun FavouritesBlock(repo: LauncherRepo, dock: List<HomeApp>, showHint: 
         FavLayout.List -> if (settings.dockLabels) WholeRows(4.dp, modifier) {
             dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = scale) }
             hint()
-        } else androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        } else androidx.compose.foundation.layout.FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), maxItemsInEachRow = icons?.second ?: Int.MAX_VALUE) {
             // Icons only: a wrapping row, each icon still opens on tap and gives the menu on hold.
-            dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = scale, compact = true) }
+            dock.forEachIndexed { i, a -> AppRow(repo, a, highlighted = false, delayIndex = i, onOpen = { repo.launch(a.pkg) }, big = true, iconScale = icons?.let { it.first / 30f } ?: scale, compact = true, snug = icons != null) }
             hint()
         }
         FavLayout.Numbered -> WholeRows(2.dp, modifier) {
@@ -916,6 +926,8 @@ internal fun AppRow(
     showIcon: Boolean = true,
     /** Just the icon, no name, as wide as the icon: for a row of favourites. */
     compact: Boolean = false,
+    /** Only as tall as the icon needs, for icons sized to the room there is. */
+    snug: Boolean = false,
     /** How the row is drawn: the usual row, or one of the look's favourite layouts. [number] is the place in a numbered list. */
     variant: RowVariant = RowVariant.Plain,
     number: Int = 0,
@@ -971,7 +983,7 @@ internal fun AppRow(
     val highlight = if (highlighted) Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.35f), th.b.copy(alpha = 0.18f))) else Brush.horizontalGradient(listOf(Color.Transparent, Color.Transparent))
     Box {
         when (variant) {
-            RowVariant.Plain -> Row((if (compact) Modifier else Modifier.fillMaxWidth()).height(((if (big) 52.dp else 56.dp) * iconScale.coerceAtLeast(1f)))
+            RowVariant.Plain -> Row((if (compact) Modifier else Modifier.fillMaxWidth()).height(if (snug) maxOf(30.dp * iconScale + 12.dp, 48.dp) else (if (big) 52.dp else 56.dp) * iconScale.coerceAtLeast(1f))
                 .then(common).clip(RoundedCornerShape(16.dp)).background(highlight)
                 .then(gesture).padding(horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {

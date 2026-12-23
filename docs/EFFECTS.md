@@ -1,6 +1,6 @@
 # Effects and room on home
 
-Settings, Effects has presets (Calm, Fun, Wild), each choice by itself, and a small stage to try them on.
+Settings, Effects has a main switch (off keeps your choices), a choice for each effect, and a small stage that plays what you pick. Changes count right away.
 
 | Effect | What it does | Where |
 |---|---|---|

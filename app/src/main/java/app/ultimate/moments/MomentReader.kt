@@ -4,13 +4,13 @@ import android.Manifest
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
-import android.media.AudioManager
 import android.os.Build
 import android.provider.MediaStore
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.drive.DriveSignal
 import app.ultimate.drive.MusicApp
+import app.ultimate.launcher.playingNow
 import app.ultimate.drive.NavApp
 import app.ultimate.mesh.MeshDevices
 import app.ultimate.recipes.RecipeRules
@@ -43,14 +43,16 @@ object MomentReader {
         return ref(DriveSignal.turn.value?.pkg) ?: ref(when (DriveSignal.nav(app)) { NavApp.Maps -> MAPS; NavApp.Waze -> WAZE; NavApp.Any -> null }) ?: ref(MAPS) ?: ref(WAZE)
     }
 
+    /** The music apps to offer in the car. What's playing already has its own card, so that one is left out. */
+    internal fun carMusic(app: Context, labels: Map<String, String>): List<AppRef> =
+        MusicApp.forCar(app, labels.keys, playingNow(app)).mapNotNull { p -> labels[p]?.let { AppRef(p, it) } }
+
     private fun fill(app: Context, labels: Map<String, String>, d: DriveFacts): DriveFacts {
         fun ref(pkg: String?) = pkg?.let { p -> labels[p]?.let { AppRef(p, it) } }
         val nav = mapsApp(app, labels)
-        // What's playing already has its own card.
-        val playing = app.getSystemService(AudioManager::class.java)?.isMusicActive == true
-        val music = if (playing) null else ref(MusicApp.current(app, labels.keys))
+        val music = carMusic(app, labels)
         val other = if (MeshDevices.available && MeshDevices.running.value) MeshDevices.forCard(MeshDevices.devices.value).firstOrNull { it.online } else null
-        return d.copy(maps = nav, music = music, otherPhone = other?.let { Triple(it.id, it.name, it.camOn) })
+        return d.copy(maps = nav, music = music.getOrNull(0), alsoMusic = music.getOrNull(1), otherPhone = other?.let { Triple(it.id, it.name, it.camOn) })
     }
 
     private fun recording(app: UltimateApp): RecordingFacts? {

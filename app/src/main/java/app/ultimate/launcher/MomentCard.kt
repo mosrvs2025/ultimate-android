@@ -190,7 +190,8 @@ internal fun MomentCard(m: Moment, modifier: Modifier = Modifier, onDismiss: () 
 private fun run(context: Context, repo: LauncherRepo, a: MomentAction, onOpenTool: (String, String?) -> Unit): Boolean = when (a.what) {
     MomentDo.OpenDrive -> { onOpenTool("drive", "car"); true }
     MomentDo.StartDashCam -> { onOpenTool("drive", "car+cam"); true }
-    MomentDo.OpenMaps, MomentDo.OpenMusic -> repo.launch(a.arg)
+    MomentDo.OpenMaps -> repo.launch(a.arg)
+    MomentDo.OpenMusic -> startMusic(context, repo, a.arg)
     // Starts watching it (or asks that phone to start its camera, if you allowed this one to), then shows it in Drive mode.
     MomentDo.OtherCamera -> {
         val on = MeshDevices.devices.value.firstOrNull { it.id == a.arg }?.camOn == true

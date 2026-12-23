@@ -351,6 +351,10 @@ private fun DrivePlayer() {
             }.getOrNull()
         }
     }
+    // Something else is playing: the app you want in the car is still one tap away.
+    preferred?.takeIf { p -> track != null && track.controller?.packageName != p.first }?.let { (pkg, name) ->
+        Box(Modifier.padding(horizontal = 8.dp)) { Pill(name) { openPlayer(context, null, pkg) } }
+    }
     PlayerStrip(track, preferred?.second ?: "Open music", Color.White, Accent, Card,
         Modifier.padding(horizontal = 8.dp, vertical = 4.dp), drive = true,
         onOpen = { openPlayer(context, track, preferred?.first) },
@@ -840,7 +844,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
             v == null -> Text("Analysis delayed · detections hidden", color = Dim, fontSize = 18.sp)
             v.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            else -> Text(if (road.dark) "Low light · no confirmed lead" else "No confirmed lead", color = Dim, fontSize = 18.sp)
+            else -> Text(if (road.dark) "Low light · no car confirmed ahead" else "No car confirmed ahead", color = Dim, fontSize = 18.sp)
         }
         if (live && v != null) TracePanel(now)
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
@@ -1093,7 +1097,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
             val latest = trips.first()
             Section("Recent drive · " + when0(latest.startMs))
             Note(TripText.distance(latest.distanceM, s.mph) + " · " + TripText.duration(latest.durationMs) + " · " +
-                (passed[latest.startMs]?.let { "$it Wi-Fi networks" } ?: "No Wi-Fi observations saved"))
+                (passed[latest.startMs]?.let { "$it Wi-Fi networks" } ?: "No Wi-Fi networks saved"))
             if (latest.startMs in listed) Pill("Open Wi-Fi map") { wifi = latest.startMs }
             else if (s.trips) Toggle("Keep Wi-Fi maps", "Save network names and locations locally on future GPS or camera trips. Android may limit scans.", s.wifiList) { v -> store.update { it.copy(wifiList = v) } }
             val xp = trips.sumOf { DriveCues.xp(it.durationMs, it.distanceM.toDouble(), it.smoothness.toInt()) }
@@ -1136,7 +1140,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                     var comparison by remember(t, trips) { mutableStateOf<RouteHistory.Comparison?>(null) }
                     LaunchedEffect(t, trips) { comparison = withContext(Dispatchers.Default) { RouteHistory.compare(t, trips) } }
                     comparison?.let { c ->
-                        Note("Other routes between these places · ${c.count} past drives · median ${TripText.duration(c.medianMs)} vs ${TripText.duration(t.durationMs)} this time. Historical times include stops.")
+                        Note("This drive took ${TripText.duration(t.durationMs)}. Other routes you've taken between these places usually took ${TripText.duration(c.medianMs)} (${c.count} drive${if (c.count == 1) "" else "s"}, stops included).")
                     }
                     Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
                     if (t.speedTrace.size>=2) {
@@ -1207,8 +1211,8 @@ private fun ArrivalCard(fix: android.location.Location?, now: Long) {
     val prefs = remember { placePrefs(context) }
     var pin by remember { mutableStateOf(prefs.getString("arrivalPin", null)) }
     var edit by remember { mutableStateOf(false) }
-    var tasks by remember { mutableStateOf(prefs.getString("arrivalTasks", null) ?: "Check work schedule, Review payday and payment, Put bins out") }
-    var day by remember { mutableIntStateOf(prefs.getInt("arrivalDay", 2)) }
+    var tasks by remember { mutableStateOf(prefs.getString("arrivalTasks", null) ?: "") }
+    var day by remember { mutableIntStateOf(prefs.getInt("arrivalDay", java.time.LocalDate.now().dayOfWeek.value)) }
     val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
     val date = today.toLocalDate().toString()
     val coords = pin?.split(",")
@@ -1237,7 +1241,7 @@ private fun ArrivalCard(fix: android.location.Location?, now: Long) {
                 androidx.compose.material3.TextButton(onClick = { selected = selected % 7 + 1 }) {
                     Text("Every " + java.time.DayOfWeek.of(selected).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) + " ›")
                 }
-                OutlinedTextField(draft, { draft = it.take(300) }, label = { Text("Checklist") })
+                OutlinedTextField(draft, { draft = it.take(300) }, label = { Text("Checklist") }, placeholder = { Text("Charge the car, Water the plants") })
                 if (pin == null && fix == null) Text("Waiting for an accurate position.")
                 if (pin != null) androidx.compose.material3.TextButton(onClick = {
                     prefs.edit().remove("arrivalPin").remove("arrivalTasks").remove("arrivalDay").apply()
