@@ -61,7 +61,9 @@ class FxDeviceTest {
         val wet = differ(still, shot("water")); run(1_800); val dry = differ(still, shot("dry"))
         val drawn = HashMap<Goodbye, Int>()
         for ((how, at) in listOf(Goodbye.Lamp to 220L, Goodbye.Burn to 400L, Goodbye.Shatter to 330L)) {
-            fx = Effects.Fun.copy(goodbye = how, water = false); run(300); compose.onNodeWithText("Close me").performClick(); run(at)
+            // Picking another one plays it by itself, a moment later. The one it starts with is played by closing the card.
+            val picked = how != fx.goodbye; fx = Effects.Fun.copy(goodbye = how, water = false)
+            if (picked) run(150 + at) else { run(300); compose.onNodeWithText("Close me").performClick(); run(at) }
             val mid = shot(how.name.lowercase()); run(1_000 - at); val gone = shot("gone"); drawn[how] = differ(mid, gone)
             run(1_600); compose.onNodeWithText("Close me").assertExists()
         }
