@@ -28,6 +28,7 @@ internal data class SceneFrame(val atMs: Long, val values: List<SceneValue>) {
 internal interface SceneTransport {
     suspend fun peers(): List<ScenePeer>
     suspend fun pull(peer: ScenePeer): Map<String,String>
+    fun buzz(peer: ScenePeer) {}
     fun lending(): Boolean
 }
 internal object SceneLink {
