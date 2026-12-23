@@ -218,9 +218,11 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                 Column(Modifier.fillMaxSize()) {
                     HorizontalPager(pager, Modifier.fillMaxWidth().weight(1f), beyondViewportPageCount = 1) { at ->
                         val pageOffset = (pager.currentPage - at) + pager.currentPageOffsetFraction
+                        val turn = LocalEffects.current.pages.takeIf { it != PageTurn.Slide && shown < 0.01f }
                         Box(Modifier.fillMaxSize()) {
                             // In the overview every page is shown small, as a card, with its neighbours peeking in from the sides.
-                            Box(Modifier.fillMaxSize().graphicsLayer {
+                            Box(Modifier.fillMaxSize().then(if (turn != null) Modifier.pageTurn(turn) { at - pager.currentPage - pager.currentPageOffsetFraction } else Modifier).graphicsLayer {
+                                if (turn != null) return@graphicsLayer
                                 val f = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
                                 val s = (1f - 0.08f * f * (1f - shown)) * (1f - 0.2f * shown)
                                 scaleX = s; scaleY = s; alpha = 1f - 0.5f * f * (1f - shown)

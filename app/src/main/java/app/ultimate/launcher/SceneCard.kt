@@ -235,14 +235,18 @@ private fun icon(i: SceneIcon) = when (i) {
 internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMonth: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motion = motionOn()
+    val leaving = LocalLeaving.current; val goodbye = LocalEffects.current.goodbye
     AnimatedContent(scene, contentKey = { it?.key }, transitionSpec = {
-        if (motion) (fadeIn() + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.94f)).togetherWith(fadeOut()).using(SizeTransform(clip = false))
+        if (motion) (fadeIn() + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.94f)).togetherWith(fadeOut(androidx.compose.animation.core.tween(if (goodbye == Goodbye.Fade) 200 else 40))).using(SizeTransform(clip = false))
         else EnterTransition.None togetherWith ExitTransition.None
     }, label = "scene") { s ->
         if (s != null) SceneCard(s, tight, onUndo = {
+          fun undo() {
             val stopped = repo.undoScene(s)
             Toast.makeText(context, if (stopped) "Okay, home won't do \"${s.kind.label}\" again. Turn it back on in Settings, Home screen." else "Back to normal", if (stopped) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
-        }, modifier) { line ->
+          }
+          if (leaving != null) leaving.leave("scene", goodbye, null, ::undo) else undo()
+        }, modifier.canLeave("scene")) { line ->
             if (line.does == SceneDo.Month) onMonth()
             else if (!runScene(context, repo, line)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
         }

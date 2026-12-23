@@ -1,5 +1,7 @@
 package app.ultimate.launcher
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.animateFloat
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -124,7 +126,9 @@ internal fun ClockPanel(modifier: Modifier = Modifier, /** Android is about to a
     val busy = remember(events, month) { (1..month.lengthOfMonth()).map { month.atDay(it) }.filter { ScheduleMath.onDay(events, it, zone).isNotEmpty() }.toSet() }
     val h24 = android.text.format.DateFormat.is24HourFormat(context)
     val motion = motionOn()
-    fun turn(by: Long) { month = month.plusMonths(by); day = if (YearMonth.from(today) == month) today else month.atDay(1) }
+    var way by remember { mutableIntStateOf(1) }
+    val pages = LocalEffects.current.pages
+    fun turn(by: Long) { way = if (by > 0) 1 else -1; month = month.plusMonths(by); day = if (YearMonth.from(today) == month) today else month.atDay(1) }
     val room = (LocalConfiguration.current.screenHeightDp - 326).coerceAtLeast(240).dp
     val onAccent = if (th.a.luminance() > 0.4f) Color(0xFF0A0E14) else Color.White
 
@@ -145,10 +149,14 @@ internal fun ClockPanel(modifier: Modifier = Modifier, /** Android is about to a
             detectHorizontalDragGestures(onDragStart = { pulled = 0f }, onDragEnd = { if (pulled < -48.dp.toPx()) turn(1) else if (pulled > 48.dp.toPx()) turn(-1) }) { c, dx -> c.consume(); pulled += dx }
         }, transitionSpec = {
             val way = if (targetState > initialState) 1 else -1
-            if (motion) (slideInHorizontally { it * way / 2 } + fadeIn()) togetherWith (slideOutHorizontally { -it * way / 2 } + fadeOut())
+            // Turned as a page, the pages do the moving themselves; this only keeps both there meanwhile.
+            if (motion && pages != PageTurn.Slide) fadeIn(androidx.compose.animation.core.tween(TURN_MS), 0.99f) togetherWith fadeOut(androidx.compose.animation.core.tween(TURN_MS), 0.99f)
+            else if (motion) (slideInHorizontally { it * way / 2 } + fadeIn()) togetherWith (slideOutHorizontally { -it * way / 2 } + fadeOut())
             else androidx.compose.animation.EnterTransition.None togetherWith androidx.compose.animation.ExitTransition.None
         }, label = "month") { m ->
-            Column(Modifier.fillMaxWidth()) {
+            val part by transition.animateFloat({ androidx.compose.animation.core.tween(TURN_MS) }, label = "turn") { when (it) { androidx.compose.animation.EnterExitState.PreEnter -> 1f; androidx.compose.animation.EnterExitState.Visible -> 0f; androidx.compose.animation.EnterExitState.PostExit -> -1f } }
+            val turned = if (motion && pages != PageTurn.Slide) Modifier.graphicsLayer { translationX = part * way * size.width }.pageTurn(pages) { part * way } else Modifier
+            Column(Modifier.fillMaxWidth().then(turned)) {
                 MonthMath.cells(m, first).chunked(7).forEach { row ->
                     Row(Modifier.fillMaxWidth()) {
                         row.forEach { d ->
@@ -195,6 +203,8 @@ internal fun ClockPanel(modifier: Modifier = Modifier, /** Android is about to a
         }
     }
 }
+
+private const val TURN_MS = 420
 
 /** The phone's clock app, at its alarms. */
 internal fun openClock(context: Context) = go(context, Intent(AlarmClock.ACTION_SHOW_ALARMS))

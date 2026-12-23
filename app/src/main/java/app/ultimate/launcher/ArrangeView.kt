@@ -102,6 +102,8 @@ internal fun ArrangePart(
     val motion = app.ultimate.core.motionOn()
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     val glide = remember { Glide(scope) }
+    // With wobbling on it bends instead of leaning.
+    val wobble = if (motion && LocalEffects.current.wobble) remember { Wobble(scope) } else null
     // It leans the way it is carried, and straightens when the finger rests.
     var lean by remember { mutableFloatStateOf(0f) }
     androidx.compose.runtime.LaunchedEffect(lifted) {
@@ -110,7 +112,7 @@ internal fun ArrangePart(
     }
     val raise by androidx.compose.animation.core.animateFloatAsState(if (lifted) 1.05f else 1f, androidx.compose.animation.core.spring(0.5f, androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "raise")
     // Only what you see leans. Turning what the finger touches would turn its movement too.
-    val leaning = if (motion) Modifier.graphicsLayer { scaleX = raise; scaleY = raise; rotationZ = lean } else Modifier
+    val leaning = if (motion) Modifier.graphicsLayer { scaleX = raise; scaleY = raise; rotationZ = if (wobble == null) lean else 0f } else Modifier
     if (!shown) state.boxes.remove(part)
     Box(modifier.zIndex(if (lifted || state.picked == part) 1f else 0f).padding(top = spot.gap.dp), contentAlignment = BiasAlignment(x * 2 - 1, -1f)) {
         Box(Modifier.onGloballyPositioned { if (shown) state.boxes[part] = Rect(it.positionInRoot(), it.size.toSize()) }
@@ -118,7 +120,7 @@ internal fun ArrangePart(
             .graphicsLayer {
                 if (lifted) { translationX = state.dx; translationY = state.dy }
             }) {
-            Box(leaning) {
+            Box(if (state.on) leaning.wobbly(wobble) else leaning) {
                 CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale)) { content() }
             }
             if (state.on && shown) {
@@ -154,11 +156,12 @@ internal fun ArrangePart(
                                 changeNow(ArrangeMath.drop(a, boxes(), part, toDp(state.dy), toDp(state.free), swaps))
                                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             }
+                            wobble?.letGo()
                             if (motion) glide.letGo(Offset(state.dx, state.dy))
                             state.carried = null; state.dx = 0f; state.dy = 0f
                         }
-                        detectDragGestures(onDragStart = { state.picked = part; state.carried = part; state.dx = 0f; state.dy = 0f }, onDragEnd = { end(true) }, onDragCancel = { end(false) }) { c, by ->
-                            c.consume(); state.dx += by.x; state.dy += by.y
+                        detectDragGestures(onDragStart = { wobble?.hold(it.x / size.width, it.y / size.height); state.picked = part; state.carried = part; state.dx = 0f; state.dy = 0f }, onDragEnd = { end(true) }, onDragCancel = { end(false) }) { c, by ->
+                            c.consume(); state.dx += by.x; state.dy += by.y; wobble?.carry(by.x, by.y)
                             if (motion) lean = PlayMath.lean(lean, toDp(by.x))
                         }
                     })
