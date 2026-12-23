@@ -20,7 +20,6 @@ import app.ultimate.ask.AskQuery
 import app.ultimate.ask.AskRow
 import app.ultimate.ask.PhoneControl
 import app.ultimate.ask.Quick
-import app.ultimate.drive.CarLink
 import app.ultimate.drive.DriveNav
 import app.ultimate.drive.DriveSignal
 import app.ultimate.drive.MusicApp
@@ -135,7 +134,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         fun tell(action: String) = runCatching { app.startService(Intent(action).setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return when (d) {
             DashDo.DriveMode -> VoiceReply("Opening Drive", done = true) { tool("drive") }
-            DashDo.Start -> if (DriveSignal.dashLive) VoiceReply("The dash cam is already on", done = true) else VoiceReply("Starting the dash cam", done = true) { tool("drive", CarLink.SOURCE_CAM) }
+            DashDo.Start -> if (DriveSignal.dashLive) VoiceReply("The dash cam is already on", done = true) else VoiceReply("Starting the dash cam", done = true) { tool("drive", START_CAM) }
             DashDo.Stop -> if (!DriveSignal.dashLive) VoiceReply("The dash cam isn't on") else if (tell("app.ultimate.drive.DASH_STOP")) VoiceReply("Stopping the dash cam", done = true) else VoiceReply("I couldn't stop it", "Open Drive and tap Stop")
             DashDo.Keep -> if (!DriveSignal.dashLive) VoiceReply("The dash cam isn't on, so there's nothing to keep") else if (tell("app.ultimate.drive.DASH_KEEP")) VoiceReply("Keeping it", "The clip around now goes to your gallery", spoken = "Keeping it.", done = true) else VoiceReply("I couldn't keep it", "Tap Keep this in Drive")
         }
@@ -185,6 +184,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     }
 
     companion object {
+        /** The same words as CarLink.SOURCE_CAM, which the small editions don't have. Checked in a test. */
+        const val START_CAM = "car+cam"
         val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
         fun span(s: Int): String = listOf(s / 3600 to "hour", s % 3600 / 60 to "minute", s % 60 to "second").filter { it.first > 0 }.joinToString(" ") { (n, w) -> "$n $w${if (n == 1) "" else "s"}" }
     }

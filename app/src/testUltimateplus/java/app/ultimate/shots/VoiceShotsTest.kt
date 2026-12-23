@@ -15,9 +15,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
+import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
 import app.ultimate.ask.AskRow
 import app.ultimate.core.UltimateTheme
+import app.ultimate.drive.CarLink
 import app.ultimate.drive.DashCamService
 import app.ultimate.drive.DriveSignal
 import app.ultimate.launcher.HomeNotes
@@ -81,6 +83,8 @@ class VoiceShotsTest {
         val r = run(Say.Go("home", SavedPlace.Home)); assertEquals("Taking you home", r.title); assertEquals(null, next()); r.act!!.invoke()
         assertTrue(next()!!.dataString!!.contains("1+Test+Street"))
     }
+
+    @Test fun startOpensDriveRecording() { DriveSignal.dashLive = false; run(Say.Dash(DashDo.Start)).act!!.invoke(); assertEquals(CarLink.SOURCE_CAM, next()!!.getStringExtra(MainActivity.EXTRA_SOURCE)) }
 
     @Test fun keepIsHonestWhenTheDashCamIsOff() { DriveSignal.dashLive = false; val r = run(Say.Dash(DashDo.Keep)); assertTrue(r.title, r.title.contains("isn't on") && !r.done) }
 
