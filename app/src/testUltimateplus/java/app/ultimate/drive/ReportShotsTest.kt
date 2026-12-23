@@ -41,7 +41,8 @@ class ReportShotsTest {
         compose.waitUntil(5_000) { f.readText().contains("| rated right") }
         compose.waitForIdle()
         System.getProperty("screenshots.dir")?.let(::File)?.let { compose.onRoot().captureRoboImage(it.resolve("drive-report.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
-        assertTrue(compose.onAllNodesWithText("lat", substring = true).fetchSemanticsNodes().isEmpty())
+        // What was chosen is remembered, and the other warning is untouched.
+        assertTrue(f.readLines().count { it.contains("| rated") } == 1)
         f.delete()
     }
 }

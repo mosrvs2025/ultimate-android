@@ -82,7 +82,8 @@
 <PartText x="0" y="252" width="450" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="23" color="#AAFFFFFF" weight="NORMAL"><Template>%s %s<Parameter expression="[DAY_OF_WEEK_S]"></Parameter><Parameter expression="[DAY]"></Parameter></Template></Font></Text></PartText>
 <Condition><Expressions><Expression name="beating">[HEART_RATE] &gt; 0</Expression></Expressions>
 <Compare expression="beating">
-<PartText x="0" y="131" width="450" height="32"><Transform target="scaleX" value="1 + 0.09 * clamp(sin([SECOND_MILLISECOND] * 6.283185), 0, 1)"></Transform><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="23" color="[CONFIGURATION.color.2]" weight="NORMAL"><Template>♥ %s<Parameter expression="round([HEART_RATE])"></Parameter></Template></Font></Text></PartText></Compare><Default></Default></Condition>
+<PartText x="0" y="131" width="450" height="32"><Transform target="scaleX" value="1 + 0.09 * clamp(sin([SECOND_MILLISECOND] * 6.283185), 0, 1)"></Transform><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="23" color="[CONFIGURATION.color.2]" weight="NORMAL"><Template>♥ %s<Parameter expression="round([HEART_RATE])"></Parameter></Template></Font></Text></PartText></Compare><Default>
+<PartText x="0" y="131" width="450" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="23" color="#88FFFFFF" weight="NORMAL">♥ –</Font></Text></PartText></Default></Condition>
 <PartText x="0" y="286" width="450" height="32"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="22" color="[CONFIGURATION.color.0]" weight="NORMAL"><Template>%s steps<Parameter expression="[STEP_COUNT]"></Parameter></Template></Font></Text></PartText></Group></ListOption>
 <ListOption id="3">
 <Group name="style_liquid" x="0" y="0" width="450" height="450"><Variant mode="AMBIENT" target="alpha" value="0"></Variant>

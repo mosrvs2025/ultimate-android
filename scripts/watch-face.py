@@ -62,7 +62,7 @@ def rings():
     beat = "1 + 0.09 * clamp(sin(%s * %f), 0, 1)" % (S, PI2)
     return [draw(arc(219, 0, 360, "#FFFFFFFF", 3, tr("endAngle", "6 * " + S)), alpha=150), *ring(200, A, "[STEP_PERCENT]"), *ring(178, B, "[BATTERY_PERCENT]"),
             clock(162, 94, 84, weight="MEDIUM"), text(252, 32, 23, DATE, "#AAFFFFFF"),
-            cond([("beating", "[HEART_RATE] > 0", [text(131, 32, 23, tmpl("♥ %s", "round([HEART_RATE])"), C, extra=tr("scaleX", beat))])], []),
+            cond([("beating", "[HEART_RATE] > 0", [text(131, 32, 23, tmpl("♥ %s", "round([HEART_RATE])"), C, extra=tr("scaleX", beat))])], [text(131, 32, 23, "♥ –", "#88FFFFFF")]),
             text(286, 32, 22, tmpl("%s steps", "[STEP_COUNT]"), A)]
 
 def liquid():
