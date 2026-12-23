@@ -180,6 +180,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val fxNow = if (motionOn()) settings.effects else Effects.Calm
     val fxScope = androidx.compose.runtime.rememberCoroutineScope()
     val leaving = remember { Leaving(fxScope) }
+    // More on home than fits: things fold, one after another, until the favourites fit above the dock.
+    val homeRoom = remember { HomeRoom() }
     val water = remember { Water() }
     var gearBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     var dialBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
@@ -292,7 +294,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val dockGlideScope = androidx.compose.runtime.rememberCoroutineScope()
     val dockGlide = remember { Glide(dockGlideScope) }; val dialGlide = remember { Glide(dockGlideScope) }
     val unfolding = { place.unfold.moving(android.os.SystemClock.uptimeMillis()) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     val still by androidx.compose.runtime.rememberUpdatedState(fxNow.water && !settingsOpen && !searching && !styles && !notesOpen && !place.on)
     // Coming home lands softly in it.
     val firstPress = remember { homePresses }
@@ -430,6 +432,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty()
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
+            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = null }
+            LaunchedEffect(homeRoom.music) { homeRoom.musicOpen = null }
+            // While the month, the day or a letter is open, or things are being moved, home stays folded as it is.
+            val resting = !styled && current == null && !clockOpen && !travel.on && !place.on && restShown
+            if (resting) {
+                val things = listOf(scene != null, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
+                val key = listOf(scene?.key, moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
+                LaunchedEffect(key) { homeRoom.shows(key, things) }
+            }
             arrange.order.forEachIndexed { at, part -> androidx.compose.runtime.key(part) {
                 // The first part starts at the top; the ones after it keep the distance the look has.
                 when (part) {
@@ -467,7 +478,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f; alpha = rest }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && restShown && (hasCards || hasNow)) {
                             if (current == null && restShown && (hasCards || hasNow)) Column {
                                 if (hasCards) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
-                                if (hasNow) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
+                                if (hasNow && (styled || homeRoom.level < RoomMath.CARDS)) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
                             }
                         }
                     }
@@ -492,10 +503,17 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                             val bigger by animateFloatAsState(if (rowed) HomeScenes.grow(scene?.grow ?: 1f, dock.size, 62f * settings.dockIcons.scale.coerceAtLeast(1f) * arrange.spot(part).scale, maxHeight.value) else 1f,
                                 if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
                             val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
-                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty()) {
+                            val spotScale = arrange.spot(part).scale
+                            val row = 62f * settings.dockIcons.scale.coerceAtLeast(1f) * spotScale; val icon = 60f * settings.dockIcons.scale * spotScale
+                            val icons = homeRoom.level >= RoomMath.ICONS
+                            val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level)
+                            LaunchedEffect(maxHeight, need, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need) } }
+                            // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
+                            val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
+                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {
                                 val d = LocalDensity.current
                                 androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density * bigger, d.fontScale)) {
-                                    FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha))
+                                    if (seenAtAll) FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), if (icons) settings.copy(favLayout = FavLayout.List, dockLabels = false) else settings, Modifier.alpha(favAlpha))
                                 }
                             }
                             if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, lead = scene?.dial, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },

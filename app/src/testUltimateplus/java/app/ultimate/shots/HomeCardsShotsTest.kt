@@ -46,7 +46,7 @@ class HomeCardsShotsTest {
             .forEach { (from, to, rate) -> for (m in from until to) a[m] = (rate * scale).toInt() }
     }
 
-    private fun activity(): ActivityLoaded {
+    internal fun activity(): ActivityLoaded {
         val goals = ActivityMath.Goals(); val m = minutes(); val steps = m.sum().toLong()
         val at = LocalDate.ofEpochDay(day).atTime(LocalTime.of(20, 14)).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
         val raw = ActivityMath.Raw(day, steps, steps * 0.77, 612.0, 2_229.0, 1.0, m, null, listOf(ActivityMath.Session(17 * 60, 18 * 60 + 10, "Walking")), at - 3 * 60_000, listOf("com.sec.android.app.shealth"))

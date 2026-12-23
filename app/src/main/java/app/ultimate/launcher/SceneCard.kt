@@ -259,7 +259,10 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     val tilt = LocalTilt.current
     val shape = RoundedCornerShape(24.dp)
     // A tap on the words folds the tiles away for as long as this scene lasts.
-    var folded by remember(s.key) { mutableStateOf(false) }
+    // With no room for them they are folded to begin with, and a tap opens them all the same.
+    val room = LocalHomeRoom.current
+    var mine by remember(s.key) { mutableStateOf(false) }
+    val folded = room?.sceneFolded ?: mine
     val open = s.lines.isNotEmpty() && !folded && !tight
     val foldable = s.lines.isNotEmpty() && !tight
     Column(modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape)
@@ -267,7 +270,7 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.38f), th.b.copy(alpha = 0.18f))), shape).sheen(tilt, 24.dp)
         .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = if (open) 12.dp else 2.dp)) {
         Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { folded = !folded } else Modifier).padding(vertical = 6.dp),
+            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { if (room != null) room.sceneOpen = folded else mine = !folded } else Modifier).padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon(s.kind), null, tint = th.a, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp)) {

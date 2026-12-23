@@ -80,6 +80,7 @@ object Changelog {
             "Cube: months and pages turn as the sides of a cube.",
             "Wobble: hold the clock, then drag something, and it bends like jelly.",
             "Too much? Pick Calm in Settings, Effects.",
+            "Home makes room for itself: with music, a card and your steps all showing, they fold one by one so your favourites never slide under the dock. Tap one to open it again.",
         ), tries = listOf("launcher")),
         Entry("3.20.0", listOf(
             "Slide the clock sideways and home travels through your day. Right for what's coming: events, your alarm, when you usually leave. Left for what was: drives, what you played, notifications.",

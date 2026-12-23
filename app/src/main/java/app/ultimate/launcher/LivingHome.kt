@@ -36,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Search
@@ -447,7 +448,10 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
     val look = LocalLook.current
     val th = LocalLauncherTheme.current
     val owner = LocalLifecycleOwner.current
-    var playing by remember { mutableStateOf<LiveLine.Playing?>(null) }
+    var playing by remember { mutableStateOf(repo.playingFixed) }
+    val homeRoom = LocalHomeRoom.current
+    androidx.compose.runtime.LaunchedEffect(playing?.playing) { homeRoom?.music = playing?.playing == true }
+    androidx.compose.runtime.DisposableEffect(homeRoom) { onDispose { homeRoom?.music = false } }
     var controller by remember { mutableStateOf<MediaController?>(null) }
     var art by remember { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
     var charging by remember { mutableStateOf<LiveLine.Charging?>(null) }
@@ -471,7 +475,7 @@ internal fun LiveLineView(repo: LauncherRepo, modifier: Modifier = Modifier) {
                 val c = list.orEmpty().firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.orEmpty().firstOrNull { it.metadata != null }
                 watched = c; controller = c
                 c?.registerCallback(callback, android.os.Handler(android.os.Looper.getMainLooper()))
-                playing = c?.let { read(it) }
+                playing = c?.let { read(it) } ?: repo.playingFixed
                 art = artOf(c?.metadata)
             }
             val sessions = MediaSessionManager.OnActiveSessionsChangedListener { pick(it) }
@@ -606,24 +610,29 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
         val slide = Modifier.graphicsLayer { translationX = swipe.value; alpha = 1f - 0.5f * reveal }
         val toggle = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (p.playing) c?.transportControls?.pause() else c?.transportControls?.play(); Unit }
         // A video's picture is wide, a record's cover is square: each is shown whole.
+        // Short of room it is one line too, with an arrow to open it out again.
+        val room = LocalHomeRoom.current
+        val small = p.playing && room?.musicSmall == true
+        val full = p.playing && !small
         val wide = art != null && art.width > art.height * 1.25f
         // Playing, it opens out: the whole title, who made it, how far along (drag it), and the keys. Paused, it folds to one line.
-        Column(slide.animateContentSize(if (motion) spring(0.8f, Spring.StiffnessMediumLow) else androidx.compose.animation.core.snap()).padding(if (p.playing) 12.dp else 10.dp)) {
+        Column(slide.animateContentSize(if (motion) spring(0.8f, Spring.StiffnessMediumLow) else androidx.compose.animation.core.snap()).padding(if (full) 12.dp else if (small) 8.dp else 10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                val tall = if (p.playing) 72.dp else 48.dp
+                val tall = if (full) 72.dp else if (small) 40.dp else 48.dp
                 Box(Modifier.size(if (wide) tall * 1.55f else tall, tall).clip(RoundedCornerShape(14.dp)).background(tint.copy(alpha = 0.25f)), contentAlignment = Alignment.Center) {
                     if (art != null) androidx.compose.foundation.Image(art, null, contentScale = androidx.compose.ui.layout.ContentScale.Crop, modifier = Modifier.fillMaxSize())
                     else androidx.compose.material3.Icon(Icons.Rounded.MusicNote, null, tint = look.fg.copy(alpha = 0.8f))
                 }
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    if (p.playing && from != null) Text(from, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                    Text(p.title, color = look.fg, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = if (p.playing) 2 else 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    if (full && from != null) Text(from, color = tint, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    Text(p.title, color = look.fg, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium, maxLines = if (full) 2 else 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                     val by = listOfNotNull(if (!p.playing) "Paused" else null, p.artist?.takeIf { it.isNotBlank() }).joinToString(" · ")
                     if (by.isNotEmpty()) Text(by, color = look.fg.copy(alpha = 0.65f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                 }
-                if (!p.playing) PlayKey(false, 42.dp, toggle)
+                if (!full) PlayKey(p.playing, 42.dp, toggle)
+                if (small) MediaKey(Icons.Rounded.KeyboardArrowDown, "Show all of the player", 48.dp) { room?.musicOpen = true }
             }
-            if (p.playing) {
+            if (full) {
                 if (duration > 0) SeekBar(frac, duration, tint, canSeek = ((st?.actions ?: 0L) and PlaybackState.ACTION_SEEK_TO) != 0L, Modifier.padding(top = 6.dp)) { c?.transportControls?.seekTo(it); tick = android.os.SystemClock.elapsedRealtime() }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (duration > 0) TrackTime.label(pos) else "", color = look.fg.copy(alpha = 0.6f), fontSize = 12.sp, fontFamily = look.face, modifier = Modifier.weight(1f))
