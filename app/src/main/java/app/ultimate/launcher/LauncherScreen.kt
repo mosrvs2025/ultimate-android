@@ -385,7 +385,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         LaunchedEffect(homePresses, apps.size, onHome) { while (true) { nowItems = repo.now(onHome); delay(30_000) } }
         // The one thing you're in the middle of, if any.
         val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
-        val moment = if (settings.moments) rememberMoment(repo, drive) else null
+        val floating by app.ultimate.core.PopOut.active.collectAsState()
+        val offer by app.ultimate.core.PopOut.offer.collectAsState()
+        val candidate = if (settings.moments) rememberMoment(repo, drive) else null
+        val moment = candidate?.takeUnless {
+            floating && offer?.owner == "drive" && it.kind == app.ultimate.moments.MomentKind.Driving
+        }
         // The home that adapts: what it is set up for right now, if anything. Never while you're arranging it.
         val sceneNow = rememberScene(repo, settings.scenes, drive, homePresses, live = autoLoad)
         val scene = sceneNow.takeIf { !place.on }
@@ -470,10 +475,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
                         MomentSlot(repo, moment.takeIf { current == null && !clockOpen && !travel.on }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
-                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null, onMonth = { clockOpen = true }, Modifier.padding(top = 14.dp, end = railPad))
+                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
-                        if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
+                        if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
                         // Desktop keeps its cards on its Today page, with your widgets.
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f; alpha = rest }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && restShown && (hasCards || hasNow)) {
                             if (current == null && restShown && (hasCards || hasNow)) Column {
@@ -483,7 +488,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                     }
                     HomePart.Apps -> {
-                        if (at == 1) Spacer(Modifier.height(24.dp))
+                        if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(24.dp))
                         val favAlpha = if (current != null) 0f else 1f
                         val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)
                         // Last, the apps take all the room that is left; with something under them, only what they need.
