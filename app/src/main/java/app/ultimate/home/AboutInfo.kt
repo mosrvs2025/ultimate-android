@@ -75,6 +75,8 @@ object Changelog {
     val entries = listOf(
         Entry("3.22.0", listOf(
             "Effects has its settings back: the page came up blank. Now there's a main switch, and a choice for each effect. Pick one and it plays right there, and home follows at once.",
+            "In the car, your favourites are big. The empty space above them gives way first, your cards step aside when there's no room, and the icons fill what's left.",
+            "In the car, Suno is one tap away, with the other app you play the most beside it, also while something else is playing. If its player is still there it carries on without leaving home; otherwise the app opens. Prefer Suno is in Drive's settings.",
             "New: Surprise me closes things a different way each time.",
             "Drive: your last drive is one tap away, and opens with its route already showing.",
             "Drive: replay a bump. If a clip was kept, it starts just before you felt it.",

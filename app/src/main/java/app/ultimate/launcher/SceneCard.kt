@@ -311,7 +311,7 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
             s.quick.forEachIndexed { i, l ->
                 Box(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(if (i == 0) th.a else look.fg.copy(alpha = 0.10f))
                     .clickable(role = Role.Button) { onDo(l) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(l.title, color = if (i == 0) androidx.compose.ui.graphics.Color(0xFF0B0F14) else look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    Text(l.title, color = if (i == 0) androidx.compose.ui.graphics.Color(0xFF0B0F14) else look.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                 }
             }
         }

@@ -490,7 +490,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                     }
                     HomePart.Apps -> {
-                        if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(24.dp))
+                        if (inCar && !styled) Spacer(Modifier.height(8.dp)) else if (at == 1) Spacer(Modifier.height(24.dp))
                         val favAlpha = if (current != null) 0f else 1f
                         val dock = favs.mapNotNull { pkg -> apps.firstOrNull { it.pkg == pkg } }.take(settings.favouritesShown)
                         // Last, the apps take all the room that is left; with something under them, only what they need.

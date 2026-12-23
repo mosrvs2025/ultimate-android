@@ -24,3 +24,12 @@ Home sets itself up for the moment, says why, and one tap undoes it. At most one
 
 ## Not checked on a phone
 Real car and earphone connections, sleep arriving from a watch in the morning, how the tilt feels, battery use of the sensor, and the glide on a real Fold and Flip.
+
+## In the car
+
+- Two cards at most: the driving card (Drive mode, dash cam, maps, music) and one line with Undo. While Drive floats on top, or once you put the
+  driving card away, the line gets the music and maps buttons instead.
+- Music: Suno when it is installed (Prefer Suno in Drive's settings), then the app you play the most. What is playing is left out: it has its own card.
+  A tap carries on in that app's player if it is still there, and opens the app if it isn't or doesn't answer within 2.5 seconds.
+- Room: `HomeRoom` folds one thing at a time. The gap you left above the favourites goes first, your cards step aside, and if the names don't all
+  fit, every favourite is a big icon (up to 64 dp, in up to three rows).

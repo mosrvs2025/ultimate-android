@@ -181,7 +181,7 @@ class HomeScenesShotsTest {
     /** With the camera floating on top there is no driving card, so the slim one has the music. */
     @Test fun drivingWithoutTheCard() {
         drivingHome(card = false); repeat(12) { settle(300) }; save("home-driving-slim")
-        compose.onNodeWithText("Suno").assertIsDisplayed(); compose.onNodeWithText("Maps", substring = true).assertExists(); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
+        compose.onNodeWithText("Suno").assertIsDisplayed(); assertTrue(compose.onAllNodesWithText("Maps").fetchSemanticsNodes().size >= 2); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
     }
 
     @Test fun earphones() {
