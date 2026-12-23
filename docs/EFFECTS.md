@@ -1,0 +1,20 @@
+# Effects and room on home
+
+Settings, Effects has presets (Calm, Fun, Wild), each choice by itself, and a small stage to try them on.
+
+| Effect | What it does | Where |
+|---|---|---|
+| Water | Ripples from a tap, and softly when you come home | Home |
+| Wobble | What you carry bends like jelly | Arranging home |
+| Cube, Cards | How pages turn | Months; Grid and Desktop pages |
+| Magic lamp, Burn, Shatter | How things close | Month, notes, settings, an undone card |
+
+- A launcher can only animate its own screen. Android doesn't let it touch other apps' windows.
+- The real thing is gone at once; only a picture of it plays (`Leaving`), so nothing waits for an effect.
+- With animations off on the phone, all of it is off. At rest nothing runs.
+- Bending water and Burn need Android 13. Before that, or if the phone's graphics refuse the shader, water is drawn as rings and Burn becomes the lamp.
+- Checked on a computer: lamp, shatter, cube, wobble, rings (`FxShotsTest`). The shaders only run on Android: `FxDeviceTest`, on the emulator.
+
+## Making room (`HomeRoom`)
+
+When the favourites don't fit above the dock, things give way in this order until they do: the scene card folds to its title, the player becomes one line, cards become one line (suggestions go), the favourites become icons. A tap opens a folded one again and the next gives way instead. How far it folded is remembered for each set of things on home. If there is still no room, no favourite is drawn rather than one under the dock.

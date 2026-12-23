@@ -62,6 +62,12 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = UltimateApp::class, qualifiers = "w384dp-h832dp-notnight-xxhdpi")
 class FxShotsTest {
+    /** What the screen showed a moment ago, cut to what is leaving: there is no graphics chip here to take it from. */
+    private var seen: android.graphics.Bitmap? = null
+    @org.junit.Before fun pictures() { app.ultimate.launcher.FxPicture.take = { _, box -> val b = seen!!; val x = box.left.toInt().coerceIn(0, b.width - 2); val y = box.top.toInt().coerceIn(0, b.height - 2)
+        android.graphics.Bitmap.createBitmap(b, x, y, box.width.toInt().coerceAtMost(b.width - x), box.height.toInt().coerceAtMost(b.height - y)) } }
+    @org.junit.After fun real() { app.ultimate.launcher.FxPicture.take = app.ultimate.launcher.FxPicture.real }
+    private fun look() { val f = File.createTempFile("fxlook", ".png"); compose.onRoot().captureRoboImage(f.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)); seen = android.graphics.BitmapFactory.decodeFile(f.path); f.delete() }
     @get:Rule val compose = createComposeRule()
     private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
     private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
@@ -100,8 +106,8 @@ class FxShotsTest {
     }
 
     private fun goodbye(how: Goodbye, at: Long) {
-        home(Effects.Fun.copy(goodbye = how)); openMonth(); tap(220f, 260f); run(at); save("fx-" + how.name.lowercase())
-        compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); run(1_500); save("fx-gone")
+        home(Effects.Fun.copy(goodbye = how)); openMonth(); look(); tap(220f, 260f); run(at); save("fx-" + how.name.lowercase())
+        run(1_500); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); save("fx-gone"); assertTrue(differ("fx-" + how.name.lowercase(), "fx-gone") > 100)
         openMonth(); tap(220f, 260f); run(1_600); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); dir!!.resolve("fx-gone.png").delete()
     }
     @Test fun lamp() = goodbye(Goodbye.Lamp, 210)
@@ -112,21 +118,21 @@ class FxShotsTest {
     @Test fun monthTurnsAsACube() { home(); openMonth(); compose.onNodeWithContentDescription("Next month").performTouchInput { click() }; run(190); save("fx-cube"); run(800); save("fx-cube-done"); assertTrue(differ("fx-cube", "fx-cube-done") > 100); dir!!.resolve("fx-cube-done.png").delete() }
 
     @Test fun carriedThingsWobble() {
-        home(); root.performTouchInput { longClick(Offset(220f, 260f)) }; settle()
+        home(); root.performTouchInput { longClick(Offset(220f, 260f)) }; settle(); look()
         root.performTouchInput { down(Offset(150f, 240f)) }; repeat(3) { root.performTouchInput { moveBy(Offset(14f, 12f)) }; run(32) }
         repeat(6) { root.performTouchInput { moveBy(Offset(36f, 22f)) }; run(16) }; save("fx-wobble")
         root.performTouchInput { up() }; settle(3_000); compose.onNodeWithText("Drag to move. Pull the corner to resize.").assertExists()
     }
 
     @Test fun settingsPourIntoTheGear() {
-        home(); compose.onNodeWithContentDescription("Launcher settings").performClick(); settle(); compose.onNodeWithContentDescription("Close settings").performClick(); run(200); save("fx-settings"); run(700)
+        home(); compose.onNodeWithContentDescription("Launcher settings").performClick(); settle(); look(); compose.onNodeWithContentDescription("Close settings").performClick(); run(200); save("fx-settings"); run(700)
         compose.onNodeWithContentDescription("Close settings").assertDoesNotExist(); compose.onNodeWithContentDescription("Launcher settings").assertIsDisplayed()
     }
 
     @Test fun thePlayground() {
         assumeTrue(dir != null); compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Column(Modifier.background(Color(0xFF111821)).padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) { app.ultimate.launcher.FxPlay(Effects.Wild, Color(0xFF4DE0D0), Color(0xFF9B8CFF)) } } }
-        settle(); save("fx-play"); compose.onNodeWithText("Close me").performClick(); run(380); save("fx-play-burn"); compose.onNodeWithText("Close me").assertDoesNotExist()
+        settle(); save("fx-play"); look(); compose.onNodeWithText("Close me").performClick(); run(380); save("fx-play-burn"); compose.onNodeWithText("Close me").assertDoesNotExist()
         repeat(3) { settle() }; compose.onNodeWithText("Close me").assertIsDisplayed()
     }
 }

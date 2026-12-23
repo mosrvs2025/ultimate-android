@@ -64,7 +64,7 @@ internal fun FxPlay(e: Effects, a: Color, b: Color) {
     if (!motion) Text("Animations are off on this phone, so the effects are too. Turn them on in Android's settings, under Accessibility.", color = Color.White, fontSize = 13.sp)
     val shape = RoundedCornerShape(20.dp)
     CompositionLocalProvider(LocalEffects provides if (motion) e else Effects.Calm, LocalLeaving provides leaving) {
-        Box(Modifier.fillMaxWidth().height(230.dp).clip(shape).border(1.dp, a.copy(alpha = 0.35f), shape).water(water.takeIf { motion })
+        Box(Modifier.fillMaxWidth().height(250.dp).clip(shape).border(1.dp, a.copy(alpha = 0.35f), shape).water(water.takeIf { motion })
             .background(Brush.linearGradient(listOf(Color(0xFF0C1524), a.copy(alpha = 0.35f), b.copy(alpha = 0.4f), Color(0xFF0C1524))))) {
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures(onPress = { if (fx.water) water.drop(it) }) })
             Text(if (e.water) "Touch the water" else "", Modifier.align(Alignment.TopCenter).padding(top = 10.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
@@ -72,7 +72,7 @@ internal fun FxPlay(e: Effects, a: Color, b: Color) {
             if (there) Column(Modifier.align(Alignment.Center).offset { IntOffset(at.x.roundToInt(), at.y.roundToInt() - 6.dp.roundToPx()) }
                 .pointerInput(Unit) {
                     detectDragGestures(onDragStart = { if (fx.wobble && motion) wobble.hold(it.x / size.width, it.y / size.height) }, onDragEnd = { wobble.letGo() }, onDragCancel = { wobble.letGo() }) { c, d -> c.consume(); at += d; wobble.carry(d.x, d.y) }
-                }.canLeave("play").wobbly(wobble).size(190.dp, 104.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(a, b))).padding(14.dp)) {
+                }.canLeave("play").wobbly(wobble).size(190.dp, 122.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(a, b))).padding(14.dp)) {
                 Text("A card", color = Color(0xFF07101A), fontSize = 17.sp, fontWeight = FontWeight.Bold)
                 Text(if (e.wobble) "Carry me around" else "Drag me", color = Color(0xCC07101A), fontSize = 13.sp)
                 Box(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(Color(0x3307101A)).clickable(role = Role.Button) { leaving.leave("play", if (motion) e.goodbye else Goodbye.Fade, home) { there = false } }.padding(horizontal = 14.dp, vertical = 7.dp)) { Text("Close me", color = Color(0xFF07101A), fontSize = 13.sp, fontWeight = FontWeight.Medium) }

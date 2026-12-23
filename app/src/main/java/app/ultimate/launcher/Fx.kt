@@ -148,6 +148,12 @@ internal class Jelly(val n: Int = 6) {
 
 // ---- going away
 
+/** Takes a picture of something on home. Tests on a computer, which has no graphics chip to ask, put their own here. */
+internal object FxPicture {
+    val real: suspend (GraphicsLayer, Rect) -> android.graphics.Bitmap = { l, _ -> l.toImageBitmap().asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.ARGB_8888) it else it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) } }
+    var take = real
+}
+
 /** Something on its way out: a picture of it, where it was, and where it goes. */
 internal class Ghost(val picture: android.graphics.Bitmap, val box: Rect, val into: Rect, val how: Goodbye) { var t by mutableFloatStateOf(0f) }
 
@@ -167,8 +173,8 @@ internal class Leaving(private val scope: CoroutineScope) {
         if (s == null || kind == Goodbye.Fade || s.box.width < 2 || s.box.height < 2 || s.layer.size.width < 2) { gone(); return }
         if (!going.add(name)) return
         scope.launch {
-            val g = try { Ghost(s.layer.toImageBitmap().asAndroidBitmap().let { if (it.config == android.graphics.Bitmap.Config.ARGB_8888) it else it.copy(android.graphics.Bitmap.Config.ARGB_8888, false) }, s.box, into ?: Rect(s.box.center.x - 40, s.box.bottom, s.box.center.x + 40, s.box.bottom + 8), kind) }
-                catch (e: CancellationException) { going -= name; gone(); throw e } catch (e: Throwable) { null }
+            val g = try { Ghost(FxPicture.take(s.layer, s.box), s.box, into ?: Rect(s.box.center.x - 40, s.box.bottom, s.box.center.x + 40, s.box.bottom + 8), kind) }
+                catch (e: CancellationException) { going -= name; gone(); throw e } catch (e: Throwable) { android.util.Log.w("Fx", "No picture of $name", e); null }
             if (g != null) ghosts += g
             going -= name; gone()
             if (g != null) try { animate(0f, 1f, animationSpec = tween(if (kind == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g }
@@ -227,20 +233,27 @@ private fun DrawScope.ghost(g: Ghost, box: Rect, into: Rect, paint: Paint) = dra
         }
         Goodbye.Burn -> if (Build.VERSION.SDK_INT >= 33) {
             val up = 34.dp.toPx()
-            c.save(); c.translate(box.left, box.top); paint.shader = burn(b, box, g.t); c.drawRect(-up, -up, box.width + up, box.height + up, paint); c.restore()
+            c.save(); c.translate(box.left, box.top); burn(b, box, g.t)?.let { paint.shader = it; c.drawRect(-up, -up, box.width + up, box.height + up, paint) }; c.restore()
         }
     }
     paint.shader = null
 }
 
+/**
+ * A shader from its text, or null when this phone's graphics won't take it: an effect is never worth a home screen that won't start.
+ * Early versions of the language read a picture with sample(img, p) and not img.eval(p), so that spelling is tried too.
+ */
 @RequiresApi(33)
-private fun burn(b: android.graphics.Bitmap, box: Rect, t: Float) = RuntimeShader(BURN).apply {
+internal fun fxShader(text: String): RuntimeShader? = runCatching { RuntimeShader(text) }.recoverCatching { RuntimeShader(text.replace("img.eval(", "sample(img, ")) }.getOrNull()
+
+@RequiresApi(33)
+private fun burn(b: android.graphics.Bitmap, box: Rect, t: Float) = fxShader(BURN)?.apply {
     setInputShader("img", BitmapShader(b, Shader.TileMode.DECAL, Shader.TileMode.DECAL))
     setFloatUniform("size", box.width, box.height); setFloatUniform("t", t)
 }
 
 /** Fire eats upwards along a ragged line: past it nothing is left, at it embers, and just ahead of it the paper browns. */
-private const val BURN = """
+internal const val BURN = """
 uniform shader img; uniform float2 size; uniform float t;
 float h(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 float n(float2 p) { float2 i = floor(p); float2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -275,15 +288,18 @@ internal fun Modifier.water(w: Water?): Modifier = if (w == null) this else comp
         var last = 0L
         while (w.drops.isNotEmpty()) withFrameNanos { ns -> val dt = if (last == 0L) 0f else (ns - last) / 1e9f; last = ns; w.drops.forEach { it.age += dt.coerceAtMost(0.05f) }; w.drops.removeAll { it.age >= Water.LIFE } }
     }
-    if (Build.VERSION.SDK_INT >= 33) remember(w) { refract(w) } else Modifier.drawWithContent {
+    val bent = remember(w) { if (Build.VERSION.SDK_INT >= 33) refract(w) else null }
+    bent ?: Modifier.drawWithContent {
         drawContent()
         w.drops.forEach { d -> val p = d.age / Water.LIFE; for (i in 0..1) { val r = (p - i * 0.12f) * size.width * 0.8f; if (r > 0) drawCircle(Color.White, r, d.at, alpha = 0.16f * (1 - p) * d.strength, style = Stroke(5.dp.toPx() * (1 - p) + 1f)) } }
     }
 }
 
 @RequiresApi(33)
-private fun refract(w: Water): Modifier {
-    val shader = RuntimeShader(WATER)
+private fun refract(w: Water): Modifier? {
+    val shader = fxShader(WATER) ?: return null
+    // Tried once before it is relied on; without it, the rings are drawn instead.
+    if (runCatching { android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "img") }.isFailure) return null
     // The layer is always there, so a touch that is under way isn't disturbed when the water starts; without drops it costs nothing.
     return Modifier.graphicsLayer {
         if (w.drops.isEmpty()) { renderEffect = null; clip = false; return@graphicsLayer }
@@ -295,7 +311,7 @@ private fun refract(w: Water): Modifier {
     }
 }
 
-private const val WATER = """
+internal const val WATER = """
 uniform shader img; uniform float4 drops[4]; uniform float dp;
 half4 main(float2 p) {
   float2 push = float2(0.0); float shine = 0.0;
@@ -334,11 +350,12 @@ internal class Wobble(private val scope: CoroutineScope) {
     private var held = false; private var running = false
     private var u = 0.5f; private var v = 0.5f
     internal var layer: GraphicsLayer? = null
+    internal var box = Rect.Zero
     val moving get() = picture != null
 
     fun hold(u: Float, v: Float) {
         held = true; this.u = u; this.v = v
-        if (picture == null) scope.launch { val l = layer ?: return@launch; val b = runCatching { l.toImageBitmap().asAndroidBitmap().copy(android.graphics.Bitmap.Config.ARGB_8888, false) }.getOrNull(); if (b != null && held) { picture = b; run() } }
+        if (picture == null) scope.launch { val l = layer ?: return@launch; val b = runCatching { FxPicture.take(l, box) }.onFailure { android.util.Log.w("Fx", "No picture to bend", it) }.getOrNull(); if (b != null && held) { picture = b; run() } }
     }
     fun carry(dx: Float, dy: Float) { if (picture != null) jelly.carry(dx, dy, u, v) }
     fun letGo() { held = false }
@@ -359,7 +376,7 @@ internal fun Modifier.wobbly(w: Wobble?): Modifier = if (w == null) this else co
     val layer = rememberGraphicsLayer(); w.layer = layer
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
     // A real watch on the picture, so it goes back to the real thing the moment it is still.
-    drawWithContent { if (w.moving) with(w) { jellied(paint) } else { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) } }
+    onGloballyPositioned { w.box = Rect(it.positionInRoot(), it.size.toSize()) }.drawWithContent { if (w.moving) with(w) { jellied(paint) } else { layer.record { this@drawWithContent.drawContent() }; drawLayer(layer) } }
 }
 
 /** A page of a pager, [at] pages from the front (0 is the front one). */
