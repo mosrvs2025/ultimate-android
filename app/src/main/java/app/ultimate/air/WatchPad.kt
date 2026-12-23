@@ -11,6 +11,7 @@ import kotlin.math.min
  * Messages, watch → phone (all start "pad:"):
  *   pad:on / pad:off            the watch opened or closed its trackpad
  *   pad:m:<dx>:<dy>:<ms>        the finger moved dx, dy (shares of the watch face's width) over ms milliseconds
+ *   pad:p:<x>:<y>:<ms>         the arm points here (shares of the phone's screen). A lost message costs nothing: the next one is right
  *   pad:tap  pad:long           tap or long press where the cursor is
  *   pad:scroll:<amount>         the bezel or crown turned (positive scrolls down the page)
  *   pad:back  pad:home  pad:recents
@@ -20,6 +21,7 @@ object WatchPad {
     sealed interface Msg {
         data object On : Msg; data object Off : Msg
         data class Move(val dx: Float, val dy: Float, val ms: Int) : Msg
+        data class Point(val x: Float, val y: Float, val ms: Int) : Msg
         data object Tap : Msg; data object Long : Msg
         data class Scroll(val amount: Float) : Msg
         data object Back : Msg; data object Home : Msg; data object Recents : Msg
@@ -34,6 +36,10 @@ object WatchPad {
             "m" -> {
                 val dx = p.getOrNull(2)?.toFloatOrNull(); val dy = p.getOrNull(3)?.toFloatOrNull(); val ms = p.getOrNull(4)?.toIntOrNull() ?: 16
                 if (dx == null || dy == null || !dx.isFinite() || !dy.isFinite()) null else Msg.Move(dx.coerceIn(-2f, 2f), dy.coerceIn(-2f, 2f), ms.coerceIn(1, 1_000))
+            }
+            "p" -> {
+                val x = p.getOrNull(2)?.toFloatOrNull(); val y = p.getOrNull(3)?.toFloatOrNull(); val ms = p.getOrNull(4)?.toIntOrNull() ?: 33
+                if (x == null || y == null || !x.isFinite() || !y.isFinite()) null else Msg.Point(x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), ms.coerceIn(1, 1_000))
             }
             "scroll" -> p.getOrNull(2)?.toFloatOrNull()?.takeIf { it.isFinite() }?.let { Msg.Scroll(it.coerceIn(-20f, 20f)) }
             else -> null
@@ -64,6 +70,12 @@ object WatchPad {
             val mx = dx * base * gain; val my = dy * base * gain
             x = (x + mx).coerceIn(0f, width - 1); y = (y + my).coerceIn(0f, height - 1)
             vx = mx / max(1, ms) * 1000f; vy = my / max(1, ms) * 1000f
+        }
+
+        /** Goes straight to a place, given as shares of the screen: pointing with the arm. */
+        fun point(sx: Float, sy: Float, ms: Int) {
+            val nx = (sx * width).coerceIn(0f, width - 1); val ny = (sy * height).coerceIn(0f, height - 1)
+            vx = (nx - x) / max(1, ms) * 1000f; vy = (ny - y) / max(1, ms) * 1000f; x = nx; y = ny
         }
 
         /** The cursor coasting to rest between messages (call with the time since the last move). */

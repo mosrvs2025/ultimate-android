@@ -15,6 +15,16 @@ internal class BlindRun(val start: Long, val choices: List<String>) {
     var samples = 0
         private set
     val complete get() = coverage.all { it>=10 }
+    private val seen = mutableMapOf<String,IntArray>()
+    private var turning = 0.0
+    private var turns = 0
+    /** The phone lay still the whole time, on a table or a stand. */
+    val lay get() = turns>=60 && turning/turns<0.15
+    /** Says so when a linked device went quiet part of the way through. */
+    fun dropped(): String? {
+        val gone=seen.filterKeys { it.startsWith("mesh.watch.") }.mapNotNull { (_,n) -> (n.indexOfLast { it>0 }+1).takeIf { it in 1..5 } }.maxOrNull() ?: return null
+        return "Your watch stopped answering in trial $gone of 6. Keep its Blueprint screen open and lit."
+    }
     fun trial(ms: Long): Int {
         if (ms !in 0L until 48000L || ms%8000<2000) return 0
         return (ms/8000).toInt()+1
@@ -42,6 +52,11 @@ internal class BlindRun(val start: Long, val choices: List<String>) {
         rows.append('\n')
         counts[source]=(counts[source] ?: 0)+1
         coverage[n-1]++
+        seen.getOrPut(source) { IntArray(6) }[n-1]++
+        if (source=="android.sensor.gyroscope" && values.length()>=3) {
+            val rate=kotlin.math.sqrt((0..2).sumOf { values.optDouble(it)*values.optDouble(it) })
+            if (rate.isFinite()) { turning+=rate; turns++ }
+        }
         samples++
     }
     fun score(guess: String): Int? {

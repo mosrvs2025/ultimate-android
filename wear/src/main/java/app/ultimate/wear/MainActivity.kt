@@ -215,6 +215,11 @@ private fun WatchScreen(link: PhoneLink) {
                     colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
             }
             item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, WaveActivity::class.java)) },
+                    label = { Text("Wave") }, secondaryLabel = { Text("Point your arm, move the cursor") },
+                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+            }
+            item {
                 // The water trackpad: the phone's liquid cursor follows your finger here.
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, PadActivity::class.java)) },
                     label = { Text("Trackpad") }, secondaryLabel = { Text("Move a cursor on your phone") },

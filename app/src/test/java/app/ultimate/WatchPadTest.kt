@@ -54,4 +54,13 @@ class WatchPadTest {
         val far = WatchPad.scroll(c, 20f)
         assertTrue(far.y1 >= 2340f * 0.05f - 0.01f)
     }
+
+    @Test fun pointingPutsTheCursorInThatPlaceOnAnyScreen() {
+        val m = WatchPad.parse("pad:p:0.25:0.8000:33") as WatchPad.Msg.Point
+        val c = WatchPad.Cursor(1000f, 2000f); c.point(m.x, m.y, m.ms)
+        assertEquals(250f, c.x, 0.1f); assertEquals(1600f, c.y, 0.1f)
+        c.point(1f, 1f, 33); assertEquals(999f, c.x, 0.1f); assertEquals(1999f, c.y, 0.1f)
+        assertEquals(1f, (WatchPad.parse("pad:p:7:0.5:33") as WatchPad.Msg.Point).x, 0f)
+        for (bad in listOf("pad:p", "pad:p:NaN:0.5:33", "pad:p:0.5", "pad:p:a:b:c")) org.junit.Assert.assertNull(bad, WatchPad.parse(bad))
+    }
 }
