@@ -153,6 +153,8 @@ class LauncherRepo(context: Context) {
     internal val hints = HomeHints(app)
     /** For previews and tests: what the home that adapts sees. */
     internal var sceneFixed: SceneFacts? = null
+    /** Something playing, for tests. */
+    internal var playingFixed: LiveLine.Playing? = null
     private val _sceneMemory = MutableStateFlow(SceneMemory.decode(prefs.getString("scene.memory", null)))
     /** What you undid of the home that adapts. */
     internal val sceneMemory: StateFlow<SceneMemory> = _sceneMemory

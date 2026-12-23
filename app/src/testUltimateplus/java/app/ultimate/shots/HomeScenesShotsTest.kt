@@ -77,13 +77,13 @@ class HomeScenesShotsTest {
         roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     private fun settle(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
 
-    private fun home(scene: SceneFacts, set: (app.ultimate.launcher.LauncherSettings) -> app.ultimate.launcher.LauncherSettings = { it }, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min")): LauncherRepo {
+    private fun home(scene: SceneFacts, set: (app.ultimate.launcher.LauncherSettings) -> app.ultimate.launcher.LauncherSettings = { it }, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min"), more: (LauncherRepo) -> Unit = {}): LauncherRepo {
         assumeTrue(dir != null)
         val now = System.currentTimeMillis()
         ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().putString("dockLog", DockRank.encodeLog(apps.drop(5).flatMap { a -> List(4) { a.pkg to now - it * 5_400_000L } }.sortedBy { it.second }))
             .putString("dockPinned", "demo.maps,demo.camera").putBoolean("dockOpen", true).commit()
         val repo = LauncherRepo(ctx)
-        repo.sideFixed = facts; repo.sceneFixed = scene
+        repo.sideFixed = facts; repo.sceneFixed = scene; more(repo)
         repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
         repo.update { set(it.copy(clockLayout = ClockLayout.Digital)) }
         compose.mainClock.autoAdvance = false
@@ -135,6 +135,30 @@ class HomeScenesShotsTest {
         // Kept: a restart doesn't bring it back.
         assertTrue(SceneKind.Evening !in LauncherRepo(ctx).settings.value.scenes)
     }
+
+    /** Something playing, the evening card and your steps, all at once: more than fits. */
+    private fun crowded(favourites: Int = 4) = home(evening.copy(battery = 18), {
+        it.copy(cards = setOf(app.ultimate.launcher.HomeCard.Activity), favouritesShown = favourites)
+    }, more = { repo -> repo.playingFixed = app.ultimate.launcher.LiveLine.Playing("The Long Song About Quiet Rivers", "The Lanterns", true, "demo.youtube")
+        repo.seedCards(app.ultimate.launcher.CardData(activity = HomeCardsShotsTest().activity(), at = 1)) })
+    private fun box(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+    private fun box(n: androidx.compose.ui.test.SemanticsNodeInteraction) = n.fetchSemanticsNode().boundsInRoot
+    private fun dockTop() = box(compose.onNodeWithContentDescription("Search", substring = true)).top
+
+    @Test fun crowdedHomeFoldsUntilTheFavouritesFit() {
+        crowded(); repeat(8) { settle(300) }; save("home-crowded")
+        compose.onNodeWithText("Winding down").assertIsDisplayed(); gone("Stand-up")
+        compose.onNodeWithText("YouTube").assertIsDisplayed(); compose.onNodeWithText("Chrome").assertIsDisplayed()
+        assertTrue("${box("Chrome")} ${dockTop()}", box("Chrome").bottom <= dockTop()); assertTrue(box("YouTube").height > 20f)
+        // Opening it again is one tap, and the player gives way instead.
+        compose.onNodeWithText("Winding down").performClick(); repeat(8) { settle(300) }; save("home-crowded-open")
+        compose.onNodeWithText("Stand-up").assertIsDisplayed(); compose.onNodeWithContentDescription("Show all of the player").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Show all of the player").performClick(); repeat(8) { settle(300) }; save("home-crowded-all")
+        compose.onNodeWithContentDescription("Next").assertIsDisplayed()
+        compose.onNodeWithText("Undo").performClick(); repeat(8) { settle(300) }; compose.onNodeWithText("YouTube").assertIsDisplayed()
+    }
+
+    @Test @Config(qualifiers = "w384dp-h700dp-notnight-xxhdpi") fun crowdedOnAShortScreen() { crowded(); repeat(10) { settle(300) }; save("home-crowded-short"); assertTrue(box(compose.onAllNodes(hasContentDescription("YouTube", substring = true) or androidx.compose.ui.test.hasText("YouTube"))[0]).bottom <= dockTop() + 1f) }
 
     @Test fun earphones() {
         home(SceneFacts(at(14), zone, budsSince = at(13, 58), budsName = "Buds3 Pro", last = LastPlayed("Quiet fans", "Workshop Weekly", "demo.youtube", "YouTube", live = true)))

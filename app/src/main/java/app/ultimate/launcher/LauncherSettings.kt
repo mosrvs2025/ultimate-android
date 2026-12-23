@@ -134,6 +134,8 @@ data class LauncherSettings(
     val scenes: Set<SceneKind> = SceneKind.entries.toSet(),
     /** Light and depth that answer to how the phone is tilted (see [Tilt]). */
     val tilt: Boolean = true,
+    /** Water, wobbling, turning pages and how things close (see [Effects]). */
+    val effects: Effects = Effects(),
 ) {
     fun clamped() = copy(favouritesShown = favouritesShown.coerceIn(MIN_FAVS, MAX_FAVS))
 
@@ -156,7 +158,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt", "effects")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -180,6 +182,7 @@ object SettingsCodec {
             dial = get("dial")?.let { SideFace.decode(it) } ?: base.dial,
             scenes = get("scenes")?.let { SceneKind.decode(it) } ?: base.scenes,
             tilt = bool("tilt", base.tilt),
+            effects = get("effects")?.let { Effects.decode(it) } ?: base.effects,
         )
     }
 
@@ -199,6 +202,7 @@ object SettingsCodec {
         "dial" to SideFace.encode(s.dial),
         "scenes" to SceneKind.encode(s.scenes),
         "tilt" to s.tilt.toString(),
+        "effects" to s.effects.encode(),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
@@ -214,6 +218,7 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
+    Effects("Effects", "Water, wobble, the cube, and how things close", "effects effect animation animations water ripple ripples wobbly wobble jelly cube page pages magic lamp genie burn fire shatter linux compiz fun fancy calm"),
     EdgeGestures("Edge gestures", "Swipe from the screen edges: goo, holds and quick tools", "edge swipe goo hold quick tools battery accessibility"),
     Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
     About("About", "Version, build, edition and this phone", "about version build edition device model android api internet offline privacy details copy installed tools info information", launcherOnly = false),

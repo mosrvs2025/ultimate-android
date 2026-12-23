@@ -235,14 +235,18 @@ private fun icon(i: SceneIcon) = when (i) {
 internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMonth: () -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val motion = motionOn()
+    val leaving = LocalLeaving.current; val goodbye = LocalEffects.current.goodbye
     AnimatedContent(scene, contentKey = { it?.key }, transitionSpec = {
-        if (motion) (fadeIn() + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.94f)).togetherWith(fadeOut()).using(SizeTransform(clip = false))
+        if (motion) (fadeIn() + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.94f)).togetherWith(fadeOut(androidx.compose.animation.core.tween(if (goodbye == Goodbye.Fade) 200 else 40))).using(SizeTransform(clip = false))
         else EnterTransition.None togetherWith ExitTransition.None
     }, label = "scene") { s ->
         if (s != null) SceneCard(s, tight, onUndo = {
+          fun undo() {
             val stopped = repo.undoScene(s)
             Toast.makeText(context, if (stopped) "Okay, home won't do \"${s.kind.label}\" again. Turn it back on in Settings, Home screen." else "Back to normal", if (stopped) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
-        }, modifier) { line ->
+          }
+          if (leaving != null) leaving.leave("scene", goodbye, null, ::undo) else undo()
+        }, modifier.canLeave("scene")) { line ->
             if (line.does == SceneDo.Month) onMonth()
             else if (!runScene(context, repo, line)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
         }
@@ -255,7 +259,10 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     val tilt = LocalTilt.current
     val shape = RoundedCornerShape(24.dp)
     // A tap on the words folds the tiles away for as long as this scene lasts.
-    var folded by remember(s.key) { mutableStateOf(false) }
+    // With no room for them they are folded to begin with, and a tap opens them all the same.
+    val room = LocalHomeRoom.current
+    var mine by remember(s.key) { mutableStateOf(false) }
+    val folded = room?.sceneFolded ?: mine
     val open = s.lines.isNotEmpty() && !folded && !tight
     val foldable = s.lines.isNotEmpty() && !tight
     Column(modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape)
@@ -263,7 +270,7 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.38f), th.b.copy(alpha = 0.18f))), shape).sheen(tilt, 24.dp)
         .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = if (open) 12.dp else 2.dp)) {
         Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { folded = !folded } else Modifier).padding(vertical = 6.dp),
+            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { if (room != null) room.sceneOpen = folded else mine = !folded } else Modifier).padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon(s.kind), null, tint = th.a, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp)) {

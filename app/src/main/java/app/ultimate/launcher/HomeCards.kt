@@ -185,10 +185,13 @@ private fun CardShell(onClick: () -> Unit, content: @Composable androidx.compose
     val th = LocalLauncherTheme.current
     val shape = RoundedCornerShape(18.dp)
     Row(
-        Modifier.fillMaxWidth().clip(shape).background(look.fg.copy(alpha = 0.06f)).border(BorderStroke(1.dp, look.pulse.copy(alpha = 0.34f)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().clip(shape).background(look.fg.copy(alpha = 0.06f)).border(BorderStroke(1.dp, look.pulse.copy(alpha = 0.34f)), shape).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = if (slim()) 6.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) { content() }
 }
+
+/** Home is short of room, so a card is only its first line. */
+@Composable private fun slim() = (LocalHomeRoom.current?.level ?: 0) >= RoomMath.CARDS
 
 /** The cards you switched on, one under the other. A card with nothing to say (no cameras sharing) isn't drawn at all. */
 @Composable
@@ -310,12 +313,13 @@ private fun ActivityCard(d: ActivityLoaded?, onOpen: (String, String?) -> Unit) 
     }
     val (s, a, k) = day.rings(d.goals)
     CardShell({ onOpen(tool, source) }) {
-        ActivityRings(s, a, k, Modifier.size(56.dp), stroke = 6.dp)
+        val slim = slim()
+        ActivityRings(s, a, k, Modifier.size(if (slim) 30.dp else 56.dp), stroke = if (slim) 3.dp else 6.dp)
         Column(Modifier.weight(1f)) {
             Text("%,d steps".format(day.steps), color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
             val line = day.activeMin?.let { "${ActivityMath.minutesWords(it)} active" } ?: day.activeKcal?.let { "${"%,d".format(it.roundToInt())} Cal" } ?: day.metres?.let { ActivityMath.distance(it, d.miles) }.orEmpty()
-            if (line.isNotBlank()) Text(line, color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            HomeCards.paceShort(day.pace)?.let { Text(it, color = th.a, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+            if (line.isNotBlank() && !slim) Text(line, color = look.dim, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!slim) HomeCards.paceShort(day.pace)?.let { Text(it, color = th.a, fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis) }
         }
     }
 }

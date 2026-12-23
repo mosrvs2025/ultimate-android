@@ -176,10 +176,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val drawer = remember { DrawerControl(drawerScope) }
     // Pressing Home while already home closes whatever is open, like every launcher.
     LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; drawer.hide() }
+    // The showy effects, as chosen in settings; none with animations off.
+    val fxNow = if (motionOn()) settings.effects else Effects.Calm
+    val fxScope = androidx.compose.runtime.rememberCoroutineScope()
+    val leaving = remember { Leaving(fxScope) }
+    // More on home than fits: things fold, one after another, until the favourites fit above the dock.
+    val homeRoom = remember { HomeRoom() }
+    val water = remember { Water() }
+    var gearBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    var dialBox by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
     // Leaving settings with choices still waiting asks what to do with them instead of losing them.
     fun leave(open: Boolean, page: SettingsPage?) {
         if (!open && LookStudio.pending(draft, ownSettings)) { confirmClose = true; return }
-        settingsOpen = open; settingsPage = page; if (!open) draft = null
+        if (open) { settingsOpen = true; settingsPage = page }
+        else leaving.leave("settings", fxNow.goodbye, gearBox) { settingsOpen = false; settingsPage = page; draft = null }
     }
     // One Back handler for all of settings: a page goes back to the list, and the list closes settings.
     BackHandler(enabled = settingsOpen && !peeking) { val next = SettingsBack.next(SettingsBack.State(settingsOpen, settingsPage)); leave(next.open, next.page) }
@@ -190,7 +200,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     var clockOpen by remember { mutableStateOf(false) }
     var notesOpen by remember { mutableStateOf(false) }
     var noteFirst by remember { mutableStateOf<Long?>(null) }
-    BackHandler(enabled = clockOpen && !settingsOpen && !searching) { clockOpen = false }
+    fun closeMonth() {
+        val box = place.boxes[HomePart.Clock]
+        leaving.leave("month", fxNow.goodbye, box?.let { androidx.compose.ui.geometry.Rect(it.left, it.top, it.left + it.width * 0.5f, it.top + minOf(it.height, 200f)) }) { clockOpen = false }
+    }
+    BackHandler(enabled = clockOpen && !settingsOpen && !searching) { closeMonth() }
     // Slid sideways, the clock takes home through the day and back.
     val dayScope = androidx.compose.runtime.rememberCoroutineScope()
     val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }) { now -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now) } }
@@ -280,8 +294,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val dockGlideScope = androidx.compose.runtime.rememberCoroutineScope()
     val dockGlide = remember { Glide(dockGlideScope) }; val dialGlide = remember { Glide(dockGlideScope) }
     val unfolding = { place.unfold.moving(android.os.SystemClock.uptimeMillis()) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(settings.backdrop.colors))
+    androidx.compose.runtime.CompositionLocalProvider(LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
+    val still by androidx.compose.runtime.rememberUpdatedState(fxNow.water && !settingsOpen && !searching && !styles && !notesOpen && !place.on)
+    // Coming home lands softly in it.
+    val firstPress = remember { homePresses }
+    LaunchedEffect(homePresses) { if (homePresses != firstPress && still && rootH > 0f) water.drop(Offset(view.width / 2f, rootH), 0.55f) }
+    Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
+        .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
         .then(if (motion) Modifier.rememberTouch(repo.touched, rootView) else Modifier)
         .drawBehind {
@@ -413,6 +432,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty()
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
+            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = null }
+            LaunchedEffect(homeRoom.music) { homeRoom.musicOpen = null }
+            // While the month, the day or a letter is open, or things are being moved, home stays folded as it is.
+            val resting = !styled && current == null && !clockOpen && !travel.on && !place.on && restShown
+            if (resting) {
+                val things = listOf(scene != null, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
+                val key = listOf(scene?.key, moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
+                LaunchedEffect(key) { homeRoom.shows(key, things) }
+            }
             arrange.order.forEachIndexed { at, part -> androidx.compose.runtime.key(part) {
                 // The first part starts at the top; the ones after it keep the distance the look has.
                 when (part) {
@@ -424,7 +452,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                             val side = androidx.compose.ui.BiasAlignment.Horizontal((arrange.spot(HomePart.Clock).x ?: if (centred) 0.5f else 0f) * 2 - 1)
                             Column(horizontalAlignment = side) {
                                 Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
-                                    .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { clockOpen = !clockOpen; repo.hints.finish(HomeHint.Month) } },
+                                    .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { if (clockOpen) closeMonth() else clockOpen = true; repo.hints.finish(HomeHint.Month) } },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
                                 if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && !travel.on && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
@@ -437,7 +465,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 if (hint != null) HintLine(hint, Modifier.padding(top = 12.dp)) { repo.hints.finish(hint) }
                                 androidx.compose.animation.AnimatedVisibility(clockOpen,
                                     enter = if (motion) androidx.compose.animation.expandVertically(spring(0.75f, Spring.StiffnessMediumLow), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.9f, androidx.compose.ui.graphics.TransformOrigin(0f, 0f)) else androidx.compose.animation.EnterTransition.None,
-                                    exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut() else androidx.compose.animation.ExitTransition.None) { ClockPanel(Modifier.padding(top = 14.dp), onAsking = { clockAsking = true }) }
+                                    exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(if (fxNow.goodbye == Goodbye.Fade) 200 else 30)) else androidx.compose.animation.ExitTransition.None) { ClockPanel(Modifier.padding(top = 14.dp).canLeave("month"), onAsking = { clockAsking = true }) }
                             }
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
@@ -450,7 +478,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now * 0.8f; alpha = rest }.fillMaxWidth().padding(end = railPad), swaps = !styled, shown = current == null && restShown && (hasCards || hasNow)) {
                             if (current == null && restShown && (hasCards || hasNow)) Column {
                                 if (hasCards) HomeCardsBlock(settings.cards, cardData, cardData.at, onOpenTool)
-                                if (hasNow) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
+                                if (hasNow && (styled || homeRoom.level < RoomMath.CARDS)) { NowRow(repo, nowItems); Spacer(Modifier.height(20.dp)) }
                             }
                         }
                     }
@@ -475,10 +503,17 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                             val bigger by animateFloatAsState(if (rowed) HomeScenes.grow(scene?.grow ?: 1f, dock.size, 62f * settings.dockIcons.scale.coerceAtLeast(1f) * arrange.spot(part).scale, maxHeight.value) else 1f,
                                 if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
                             val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
-                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty()) {
+                            val spotScale = arrange.spot(part).scale
+                            val row = 62f * settings.dockIcons.scale.coerceAtLeast(1f) * spotScale; val icon = 60f * settings.dockIcons.scale * spotScale
+                            val icons = homeRoom.level >= RoomMath.ICONS
+                            val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level)
+                            LaunchedEffect(maxHeight, need, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need) } }
+                            // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
+                            val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
+                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {
                                 val d = LocalDensity.current
                                 androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density * bigger, d.fontScale)) {
-                                    FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha))
+                                    if (seenAtAll) FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), if (icons) settings.copy(favLayout = FavLayout.List, dockLabels = false) else settings, Modifier.alpha(favAlpha))
                                 }
                             }
                             if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, lead = scene?.dial, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },
@@ -489,7 +524,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     SideFace.Record -> onOpenTool("recorder", null)
                                     SideFace.Drive -> onOpenTool("drive", null)
                                     else -> Unit
-                                } }, modifier = Modifier.align(Alignment.TopEnd).then(if (motion) Modifier.glide(dialGlide, unfolding) else Modifier).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
+                                } }, modifier = Modifier.align(Alignment.TopEnd).onGloballyPositioned { dialBox = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }.then(if (motion) Modifier.glide(dialGlide, unfolding) else Modifier).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
                         }
                     }
                 }
@@ -593,6 +628,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
 
         // ---- settings: a small gear in the top right
         if (!searching && !settingsOpen && !place.on && !deskOverview.open && drawer.pull < 0.05f) Box(Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 6.dp, end = 8.dp).size(48.dp).clip(CircleShape)
+            .onGloballyPositioned { gearBox = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }
             .clickable { openSettings() }.semantics { contentDescription = "Launcher settings" }, contentAlignment = Alignment.Center) {
             androidx.compose.material3.Icon(Icons.Rounded.Settings, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(24.dp))
         }
@@ -603,15 +639,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
 
         PlugRipple(Modifier.fillMaxSize())
-        if (notesOpen) androidx.compose.runtime.key(noteFirst) { NotesPanel(HomeNotes.get(view.context), noteFirst) { notesOpen = false; noteFirst = null } }
+        if (notesOpen) androidx.compose.runtime.key(noteFirst) { Box(Modifier.canLeave("notes")) { NotesPanel(HomeNotes.get(view.context), noteFirst) { leaving.leave("notes", fxNow.goodbye, dialBox) { notesOpen = false; noteFirst = null } } } }
 
         // ---- search
         if (searching) SearchSheet(repo, apps, settings, away, onClose = { searching = false }, hidden = settings.hidden.toSet())
         if (picking) DockPicker(repo, apps, pickFor, onClose = { picking = false; pickFor = null })
         if (editing && !settingsOpen) EditHomePanel(settings.accent, onWallpaper = { editing = false; repo.changeWallpaper() }, onColours = { openSettings(SettingsPage.Colours) },
             onSettings = { openSettings() }, onArrange = { editing = false; place.picked = if (settings.clockLayout == ClockLayout.Hidden) HomePart.Apps else HomePart.Clock }, onClose = { editing = false })
-        if (settingsOpen && !peeking) LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
-            draft = draft, onDraft = { draft = it }, onPeek = { peeking = true })
+        if (settingsOpen && !peeking) Box(Modifier.canLeave("settings")) { LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
+            draft = draft, onDraft = { draft = it }, onPeek = { peeking = true }) }
         if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
         // The styles zoom in as home shrinks away (the pinch carried on), and zoom past you into the one picked.
         androidx.compose.animation.AnimatedVisibility(styles && !settingsOpen,
@@ -634,6 +670,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                 modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp).clip(RoundedCornerShape(50)).background(Color(0xF20A0E14))
                     .clickable { pinchHint = false; styles = true }.padding(horizontal = 18.dp, vertical = 10.dp))
         }
+        LeavingLayer(leaving, Modifier.fillMaxSize())
         if (confirmClose) PendingCloseDialog(
             onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
             onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },

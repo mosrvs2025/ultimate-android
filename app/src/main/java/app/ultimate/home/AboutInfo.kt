@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.21.0", listOf(
+            "Effects, after the ones Linux desktops were famous for. All on the home screen, with their own page in Settings where you can try each one first.",
+            "Water: home ripples where you tap, and softly when you come home.",
+            "Magic lamp: the month, your notes and settings pour back where they came from when you close them. Or let them burn or shatter.",
+            "Cube: months and pages turn as the sides of a cube.",
+            "Wobble: hold the clock, then drag something, and it bends like jelly.",
+            "Too much? Pick Calm in Settings, Effects.",
+            "Home makes room for itself: with music, a card and your steps all showing, they fold one by one so your favourites never slide under the dock. Tap one to open it again.",
+        ), tries = listOf("launcher")),
         Entry("3.20.0", listOf(
             "Slide the clock sideways and home travels through your day. Right for what's coming: events, your alarm, when you usually leave. Left for what was: drives, what you played, notifications.",
             "The sky behind home changes with the hour, the clock settles on things as you pass them, and you feel a small tick at each one.",

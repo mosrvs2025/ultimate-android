@@ -1,0 +1,138 @@
+package app.ultimate.shots
+
+import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import androidx.test.core.app.ApplicationProvider
+import app.ultimate.UltimateApp
+import app.ultimate.core.UltimateTheme
+import app.ultimate.launcher.ClockLayout
+import app.ultimate.launcher.DockRank
+import app.ultimate.launcher.HomeApp
+import app.ultimate.launcher.HomeNotes
+import app.ultimate.launcher.LauncherHome
+import app.ultimate.launcher.LauncherRepo
+import app.ultimate.launcher.LiveLine
+import app.ultimate.launcher.MusicCard
+import app.ultimate.launcher.SettingsTags
+import app.ultimate.launcher.Effects
+import app.ultimate.launcher.Goodbye
+import app.ultimate.launcher.PageTurn
+import app.ultimate.launcher.SideFacts
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The showy effects, caught half way, and home as it was once they are over. */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w384dp-h832dp-notnight-xxhdpi")
+class FxShotsTest {
+    /** What the screen showed a moment ago, cut to what is leaving: there is no graphics chip here to take it from. */
+    private var seen: android.graphics.Bitmap? = null
+    @org.junit.Before fun pictures() { app.ultimate.launcher.FxPicture.take = { _, box -> val b = seen!!; val x = box.left.toInt().coerceIn(0, b.width - 2); val y = box.top.toInt().coerceIn(0, b.height - 2)
+        android.graphics.Bitmap.createBitmap(b, x, y, box.width.toInt().coerceAtMost(b.width - x), box.height.toInt().coerceAtMost(b.height - y)) } }
+    @org.junit.After fun real() { app.ultimate.launcher.FxPicture.take = app.ultimate.launcher.FxPicture.real }
+    private fun look() { val f = File.createTempFile("fxlook", ".png"); compose.onRoot().captureRoboImage(f.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)); seen = android.graphics.BitmapFactory.decodeFile(f.path); f.delete() }
+    @get:Rule val compose = createComposeRule()
+    private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
+    private val ctx get() = ApplicationProvider.getApplicationContext<Context>()
+    private val apps = listOf("YouTube", "Chrome", "Messages", "Spotify", "Maps", "Discord", "Camera", "Gmail", "Notes", "Gallery", "Phone", "Clock").map { HomeApp("demo." + it.lowercase(), it) }
+
+    private fun save(name: String) = compose.onRoot().captureRoboImage(dir!!.apply { mkdirs() }.resolve("$name.png").path,
+        roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
+    private fun settle(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
+
+    private fun home(fx: Effects = Effects.Fun, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min")): LauncherRepo {
+        assumeTrue(dir != null)
+        val now = System.currentTimeMillis()
+        ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().putString("dockLog", DockRank.encodeLog(apps.drop(5).flatMap { a -> List(4) { a.pkg to now - it * 5_400_000L } }.sortedBy { it.second }))
+            .putString("dockPinned", "demo.maps,demo.camera").putBoolean("dockOpen", true).commit()
+        val repo = LauncherRepo(ctx)
+        repo.sideFixed = facts
+        repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
+        repo.update { it.copy(clockLayout = ClockLayout.Digital, effects = fx) }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
+        repeat(4) { settle(500); Thread.sleep(120) }
+        return repo
+    }
+    private val root get() = compose.onRoot()
+    private fun tap(x: Float, y: Float) = root.performTouchInput { click(Offset(x, y)) }
+    /** Lets what the last touch started begin, then [ms] of it pass. */
+    private fun run(ms: Long) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); repeat((ms / 16).toInt()) { compose.mainClock.advanceTimeByFrame() } }
+    private fun openMonth() { tap(220f, 260f); settle(); compose.onNodeWithContentDescription("Next month").assertIsDisplayed() }
+    /** How many points of the two pictures differ clearly. */
+    private fun differ(a: String, b: String): Int { val p = android.graphics.BitmapFactory.decodeFile(dir!!.resolve("$a.png").path); val q = android.graphics.BitmapFactory.decodeFile(dir!!.resolve("$b.png").path)
+        var n = 0; for (y in 0 until minOf(p.height, q.height) step 3) for (x in 0 until minOf(p.width, q.width) step 3) { val c = p.getPixel(x, y); val d = q.getPixel(x, y); if (Math.abs(Color(c).green - Color(d).green) + Math.abs(Color(c).red - Color(d).red) > 0.06f) n++ }; return n }
+
+    @Test fun waterRipplesThenLiesStill() {
+        home(); save("fx-still"); tap(600f, 1500f); run(420); save("fx-water"); run(1_700); save("fx-after")
+        val wet = differ("fx-still", "fx-water"); val dry = differ("fx-still", "fx-after"); assertTrue("$wet $dry", wet > 150 && dry < 40); dir!!.resolve("fx-after.png").delete(); dir!!.resolve("fx-still.png").delete()
+    }
+
+    private fun goodbye(how: Goodbye, at: Long) {
+        home(Effects.Fun.copy(goodbye = how)); openMonth(); look(); tap(220f, 260f); run(at); save("fx-" + how.name.lowercase())
+        run(1_500); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); save("fx-gone"); assertTrue(differ("fx-" + how.name.lowercase(), "fx-gone") > 100)
+        openMonth(); tap(220f, 260f); run(1_600); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); dir!!.resolve("fx-gone.png").delete()
+    }
+    @Test fun lamp() = goodbye(Goodbye.Lamp, 210)
+    @Test fun burn() = goodbye(Goodbye.Burn, 400)
+    @Test fun shatter() = goodbye(Goodbye.Shatter, 330)
+    @Test fun fadeStillWorks() { home(Effects.Calm); openMonth(); tap(220f, 260f); settle(); compose.onNodeWithContentDescription("Next month").assertDoesNotExist() }
+
+    @Test fun monthTurnsAsACube() { home(); openMonth(); compose.onNodeWithContentDescription("Next month").performTouchInput { click() }; run(190); save("fx-cube"); run(800); save("fx-cube-done"); assertTrue(differ("fx-cube", "fx-cube-done") > 100); dir!!.resolve("fx-cube-done.png").delete() }
+
+    @Test fun carriedThingsWobble() {
+        home(); root.performTouchInput { longClick(Offset(220f, 260f)) }; settle(); look()
+        root.performTouchInput { down(Offset(150f, 240f)) }; repeat(3) { root.performTouchInput { moveBy(Offset(14f, 12f)) }; run(32) }
+        repeat(6) { root.performTouchInput { moveBy(Offset(36f, 22f)) }; run(16) }; save("fx-wobble")
+        root.performTouchInput { up() }; settle(3_000); compose.onNodeWithText("Drag to move. Pull the corner to resize.").assertExists()
+    }
+
+    @Test fun settingsPourIntoTheGear() {
+        home(); compose.onNodeWithContentDescription("Launcher settings").performClick(); settle(); look(); compose.onNodeWithContentDescription("Close settings").performClick(); run(200); save("fx-settings"); run(700)
+        compose.onNodeWithContentDescription("Close settings").assertDoesNotExist(); compose.onNodeWithContentDescription("Launcher settings").assertIsDisplayed()
+    }
+
+    @Test fun thePlayground() {
+        assumeTrue(dir != null); compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Column(Modifier.background(Color(0xFF111821)).padding(20.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) { app.ultimate.launcher.FxPlay(Effects.Wild, Color(0xFF4DE0D0), Color(0xFF9B8CFF)) } } }
+        settle(); save("fx-play"); look(); compose.onNodeWithText("Close me").performClick(); run(380); save("fx-play-burn"); compose.onNodeWithText("Close me").assertDoesNotExist()
+        repeat(3) { settle() }; compose.onNodeWithText("Close me").assertIsDisplayed()
+    }
+}

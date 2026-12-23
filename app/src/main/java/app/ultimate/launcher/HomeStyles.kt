@@ -148,7 +148,7 @@ private fun PagesStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<HomeA
         val pager = rememberPagerState(pageCount = { count })
         Column(Modifier.fillMaxSize()) {
             HorizontalPager(pager, Modifier.weight(1f)) { page ->
-                Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Top) {
+                Column(Modifier.fillMaxSize().pageTurn(LocalEffects.current.pages) { page - pager.currentPage - pager.currentPageOffsetFraction }, verticalArrangement = Arrangement.Top) {
                     StyleMath.pageSlice(apps, page, perPage).chunked(cols).forEach { row ->
                         Row(Modifier.fillMaxWidth().height(cellH), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.Top) {
                             row.forEach { a -> AppCell(repo, a, 52.dp * settings.drawerIcons.scale, look.iconShape, Modifier.width(cellW).padding(top = 6.dp)) }
