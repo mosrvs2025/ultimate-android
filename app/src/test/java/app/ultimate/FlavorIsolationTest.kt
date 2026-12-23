@@ -137,6 +137,8 @@ class FlavorIsolationTest {
             "health.READ_TOTAL_CALORIES_BURNED",
             "health.READ_WEIGHT",
         )
+        // 3.24.0: a reminder has to go off at its minute, not whenever Android next wakes up.
+        allowed += setOf("SCHEDULE_EXACT_ALARM", "USE_EXACT_ALARM")
         if (BuildConfig.FLAVOR == "ultimateplus") allowed += setOf(
             "ACCESS_NETWORK_STATE",
             "ACCESS_WIFI_STATE",
