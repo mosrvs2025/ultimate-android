@@ -8,7 +8,7 @@ bad=0
 for i in 0 1 2 3 4; do
   adb uninstall $P > /dev/null 2>&1; adb install -r shots/face-$i.apk || bad=1; sleep 3
   adb logcat -c; $B --es operation set-watchface --es watchFaceId $P; sleep 8
-  adb shell input keyevent KEYCODE_WAKEUP; adb shell input keyevent KEYCODE_HOME; sleep 5
+  adb shell input keyevent KEYCODE_WAKEUP; sleep 5
   adb exec-out screencap -p > shots/style-$i-a.png; sleep 2; adb exec-out screencap -p > shots/style-$i-b.png
   $B --es operation current-watchfaceid | tee shots/current-$i.txt; grep -q $P shots/current-$i.txt || bad=1
   adb logcat -d | grep -v WearServices | grep -iE "watchface|wff|dwf|$P" | tail -200 > shots/log-$i.txt
