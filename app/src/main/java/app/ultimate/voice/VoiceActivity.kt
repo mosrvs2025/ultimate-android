@@ -1,0 +1,271 @@
+package app.ultimate.voice
+
+import android.Manifest
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.AudioFocusRequest
+import android.media.AudioManager
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.lifecycleScope
+import app.ultimate.UltimateApp
+import app.ultimate.launcher.LauncherRepo
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+enum class VoiceMode { Listening, Thinking, Answer, Idle }
+
+/** What the pop-up shows. */
+data class VoiceScreen(val mode: VoiceMode = VoiceMode.Idle, val heard: String = "", val reply: VoiceReply? = null, val note: String? = null, val offerTyping: Boolean = false, val offerMic: Boolean = false)
+
+/**
+ * The helper: a small card over whatever is on screen. It listens only while it is open and says so, and closes by itself when the thing you
+ * asked for is done. Opened from home, Drive, the dash cam's pop-up, the orb, or the phone's assistant button if you choose it for that.
+ */
+class VoiceActivity : ComponentActivity() {
+    private var screen by mutableStateOf(VoiceScreen())
+    private var level by mutableFloatStateOf(0f)
+    private var ear: VoiceEar? = null
+    private var work: Job? = null
+    private var again = 0
+    private val app get() = application as UltimateApp
+    private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(this)) }
+    private val mouth by lazy { VoiceMouth.get(this) }
+    private val audio by lazy { getSystemService(AudioManager::class.java) }
+    private val prefs by lazy { getSharedPreferences("voice", Context.MODE_PRIVATE) }
+    /** Music waits while you talk, and carries on after. */
+    private val hold = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+        .setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()).build()
+    private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listen() else screen = VoiceScreen(note = "I need the microphone to hear you. Nothing you say is kept or sent.", offerMic = true) }
+    private val more = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { screen = screen.copy(reply = null, mode = VoiceMode.Idle); if (it.values.any { v -> v }) lastSay?.let(::carry) }
+    private var lastSay: Say? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            VoiceCard(screen, { level }, prefs.getBoolean("talk", true), prefs.getBoolean("typing", false), carButton(this),
+                onMic = { when (screen.mode) { VoiceMode.Listening -> ear?.done(); else -> { again = 0; start() } } }, onClose = ::finish,
+                onSay = { hear(listOf(it)) }, onRow = { finish(); it.run() },
+                onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) } } },
+                onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
+                onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
+                onCarButton = { setCarButton(this, it) },
+                onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
+        }
+        if (savedInstanceState == null) start()
+    }
+
+    // Asked for again while it's open: listen again.
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); again = 0; start() }
+
+    private fun start() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen() else mic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    private fun listen() {
+        work?.cancel(); ear?.cancel(); mouth.hush()
+        if (prefs.getBoolean("talk", true)) mouth.warm()
+        helper.look()
+        audio.requestAudioFocus(hold)
+        screen = VoiceScreen(VoiceMode.Listening); level = 0f
+        ear = VoiceEar(this, { level = it }, { screen = screen.copy(heard = it) }) { r ->
+            audio.abandonAudioFocusRequest(hold); level = 0f
+            when (r) {
+                is VoiceEar.Result.Heard -> hear(r.all)
+                VoiceEar.Result.Nothing -> screen = VoiceScreen(note = "I didn't hear anything. Tap to try again.")
+                VoiceEar.Result.Again -> if (again++ == 0) { listen(); screen = screen.copy(note = "Say that once more") } else screen = VoiceScreen(note = "I heard you, but this phone couldn't make out the words. Tap to try again.")
+                is VoiceEar.Result.Failed -> screen = VoiceScreen(note = r.why, offerTyping = r.why == VoiceEar.NEEDS)
+            }
+        }.also { it.start(prefs.getBoolean("typing", false)) }
+    }
+
+    private fun hear(all: List<String>) {
+        screen = VoiceScreen(VoiceMode.Thinking, heard = all.first())
+        work?.cancel()
+        carry(helper.understand(all))
+    }
+
+    private fun carry(say: Say) {
+        lastSay = say
+        work = lifecycleScope.launch {
+            val r = helper.run(say)
+            if (r.done && r.title.isEmpty()) { finish(); return@launch }
+            screen = screen.copy(mode = VoiceMode.Answer, reply = r, note = null)
+            val words = r.spoken ?: VoiceWords.of(r.title, r.detail)
+            if (prefs.getBoolean("talk", true) && words.isNotBlank()) mouth.say(words)
+            if (r.done) { delay(if (r.act != null) 500 else 1_300); r.act?.invoke(); if (r.act != null) delay(400); finish() }
+        }
+    }
+
+    // Leaving stops the listening at once. A sentence being said may finish when the thing was done; otherwise it stops too.
+    override fun onStop() {
+        super.onStop()
+        if (isChangingConfigurations) return
+        if (ear != null) { ear?.cancel(); ear = null; audio.abandonAudioFocusRequest(hold) }
+        if (screen.reply?.done != true) mouth.hush()
+        if (!isFinishing && screen.mode == VoiceMode.Listening) finish()
+    }
+    override fun onDestroy() { ear?.cancel(); audio.abandonAudioFocusRequest(hold); super.onDestroy() }
+
+    companion object {
+        fun intent(c: Context) = Intent(c, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        /** The helper is only in the editions that have the launcher. */
+        fun here(c: Context) = runCatching { c.packageManager.getActivityInfo(ComponentName(c, VoiceActivity::class.java), 0) }.isSuccess
+        fun open(c: Context) { runCatching { c.startActivity(intent(c)) } }
+
+        private fun alias(c: Context) = ComponentName(c, "app.ultimate.voice.CarButton")
+        fun carButton(c: Context) = runCatching { c.packageManager.getComponentEnabledSetting(alias(c)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }.getOrDefault(false)
+        fun setCarButton(c: Context, on: Boolean) { runCatching { c.packageManager.setComponentEnabledSetting(alias(c), if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED, PackageManager.DONT_KILL_APP) } }
+    }
+}
+
+private val Ink = Color(0xF2101620); private val Fg = Color(0xFFF3F6FB); private val Dim = Color(0xFFA9B4C4); private val Teal = Color(0xFF4DE0D0); private val Violet = Color(0xFF9B8CFF)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun VoiceCard(
+    s: VoiceScreen, level: () -> Float, talk: Boolean, typing: Boolean, carButton: Boolean, onMic: () -> Unit, onClose: () -> Unit, onSay: (String) -> Unit, onRow: (app.ultimate.ask.AskRow) -> Unit,
+    onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
+) {
+    var options by remember { mutableStateOf(false) }
+    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
+        Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Ink).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
+            .clickable(remember { MutableInteractionSource() }, null) {}.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
+                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "One moment"; else -> "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Round(Icons.Rounded.Close, "Close", onClose)
+            }
+            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant); return@Column }
+            Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
+                s.reply?.let { r ->
+                    Big(r.title, 26, Fg)
+                    if (r.detail.isNotBlank()) Big(r.detail, 16, Dim)
+                    r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
+                    r.rows.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
+                }
+                s.note?.let { Big(it, 18, Fg) }
+                if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
+                if (s.offerMic) Wide("Allow the microphone", "", true, onMic)
+                if (s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
+                }
+            }
+            Orb(s.mode, level, onMic)
+        }
+    }
+}
+
+@Composable private fun Big(t: String, size: Int, c: Color) = Text(t, color = c, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = if (size > 20) FontWeight.Medium else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+
+@Composable private fun Round(i: androidx.compose.ui.graphics.vector.ImageVector, what: String, onClick: () -> Unit) =
+    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(i, what, tint = Dim, modifier = Modifier.size(24.dp)) }
+
+/** A row big enough to hit in a moving car. */
+@Composable private fun Wide(t: String, sub: String, strong: Boolean, onClick: () -> Unit) =
+    Column(Modifier.fillMaxWidth().heightIn(min = 60.dp).clip(RoundedCornerShape(20.dp)).background(if (strong) Teal else Color.White.copy(alpha = 0.08f)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 10.dp), verticalArrangement = Arrangement.Center) {
+        val c = if (strong) Color(0xFF06201D) else Fg
+        Text(t, color = c, fontSize = 18.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        if (sub.isNotBlank()) Text(sub, color = c.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+
+@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit) {
+    var a by remember { mutableStateOf(talk) }; var b by remember { mutableStateOf(typing) }; var c by remember { mutableStateOf(carButton) }
+    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Toggle("Answer out loud", "With the phone's own voice", a) { a = it; onTalk(it) }
+        Toggle("Phone's voice typing as a backup", "Only when this phone can't recognise speech by itself. It may use the internet", b) { b = it; onTyping(it) }
+        Toggle("Car or headset talk button", "Offers this when you hold the talk button. Not every car sends it", c) { c = it; onCarButton(it) }
+        Wide("Open it with the side button", "Choose Ultimate as the phone's assistant app", false, onAssistant)
+        Text("It listens only while this card is open. What you say isn't kept.", color = Dim, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+    }
+}
+@Composable private fun Toggle(t: String, sub: String, on: Boolean, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = 0.06f)).clickable { set(!on) }.padding(horizontal = 18.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Column(Modifier.weight(1f).padding(end = 12.dp)) { Text(t, color = Fg, fontSize = 17.sp); Text(sub, color = Dim, fontSize = 14.sp) }
+    Switch(on, set)
+}
+
+/** The microphone: a living ring that moves with your voice, so you can tell from the corner of your eye that it hears you. */
+@Composable private fun Orb(mode: VoiceMode, level: () -> Float, onClick: () -> Unit) {
+    var time by remember { mutableFloatStateOf(0f) }
+    val live = mode == VoiceMode.Listening || mode == VoiceMode.Thinking
+    LaunchedEffect(live) { if (live) { val t0 = withFrameNanos { it }; val from = time; while (true) withFrameNanos { time = from + (it - t0) / 1e9f } } }
+    val loud by animateFloatAsState(if (mode == VoiceMode.Listening) level() else 0f, spring(stiffness = 300f), label = "loud")
+    Box(Modifier.size(116.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = when (mode) { VoiceMode.Listening -> "Done talking"; else -> "Talk" } }, contentAlignment = Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val c = Offset(size.width / 2, size.height / 2); val r = size.minDimension * 0.34f
+            for (layer in 2 downTo 0) {
+                val p = Path(); val n = 72; val amp = size.minDimension * (0.012f + 0.10f * loud) * (1 + layer * 0.35f); val turn = time * (0.9f + layer * 0.45f) * if (layer % 2 == 0) 1 else -1
+                for (k in 0..n) { val a = 2 * PI * k / n; val w = r + amp * (sin(3 * a + turn * 2) + 0.6 * sin(5 * a - turn * 3)).toFloat() + layer * size.minDimension * 0.03f; val x = c.x + w * cos(a).toFloat(); val y = c.y + w * sin(a).toFloat(); if (k == 0) p.moveTo(x, y) else p.lineTo(x, y) }
+                drawPath(p, Brush.linearGradient(listOf(Teal, Violet), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)), alpha = if (layer == 0) (if (mode == VoiceMode.Idle || mode == VoiceMode.Answer) 0.85f else 1f) else 0.22f)
+            }
+        }
+        Icon(Icons.Rounded.Mic, null, tint = Color(0xFF07131C), modifier = Modifier.size(38.dp))
+    }
+}

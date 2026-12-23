@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.23.0", listOf(
+            "New: talk to Ultimate. Tap the microphone in home's search bar, in Drive or in the dash cam's pop-up, and say it: play Suno, take me home, keep that, turn it up, set a timer for ten minutes.",
+            "It answers questions about your phone out loud: where did I park, how was my last drive, did Sam text me.",
+            "Speech is recognised on the phone, only while the card is open, and what you say isn't kept. It doesn't use Google Assistant or Gemini.",
+            "It doesn't guess about the world. It says so, and passes your question to an AI app you have with one tap.",
+            "The side button can open it: tap the gear on the card, then Open it with the side button.",
+            "Calls open the dialler with the number in it. You press call.",
+        ), tries = listOf("launcher", "drive")),
         Entry("3.22.0", listOf(
             "Effects has its settings back: the page came up blank. Now there's a main switch, and a choice for each effect. Pick one and it plays right there, and home follows at once.",
             "In the car, your favourites are big. The empty space above them gives way first, your cards step aside when there's no room, and the icons fill what's left.",

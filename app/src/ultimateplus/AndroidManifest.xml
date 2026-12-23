@@ -104,6 +104,23 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- The voice helper: a card over whatever is open. It uses the microphone only while it is on screen. It becomes the phone's
+             assistant only if the user picks it in Android's settings. -->
+        <activity android:name="app.ultimate.voice.VoiceActivity" android:exported="true" android:label="Ultimate voice" android:launchMode="singleTask"
+            android:excludeFromRecents="true" android:taskAffinity="app.ultimate.voice" android:theme="@style/Theme.Ultimate.Overlay"
+            android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation">
+            <intent-filter>
+                <action android:name="android.intent.action.ASSIST" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+        <!-- Off until switched on in the helper: the talk button of a car or headset. -->
+        <activity-alias android:name="app.ultimate.voice.CarButton" android:targetActivity="app.ultimate.voice.VoiceActivity" android:enabled="false" android:exported="true" android:label="Ultimate voice">
+            <intent-filter>
+                <action android:name="android.intent.action.VOICE_COMMAND" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity-alias>
         <!-- The letter rail over other apps: only while switched on in Home screen, with the overlay permission. -->
         <service android:name="app.ultimate.launcher.EdgeRailService" android:exported="false" />
         <activity android:name="app.ultimate.launcher.HomeActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"

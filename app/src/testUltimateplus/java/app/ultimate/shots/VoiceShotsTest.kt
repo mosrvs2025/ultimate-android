@@ -1,0 +1,99 @@
+package app.ultimate.shots
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ApplicationProvider
+import app.ultimate.UltimateApp
+import app.ultimate.ask.AskRow
+import app.ultimate.core.UltimateTheme
+import app.ultimate.drive.DashCamService
+import app.ultimate.drive.DriveSignal
+import app.ultimate.launcher.HomeNotes
+import app.ultimate.launcher.LauncherRepo
+import app.ultimate.voice.DashDo
+import app.ultimate.voice.SavedPlace
+import app.ultimate.voice.Say
+import app.ultimate.voice.VoiceCard
+import app.ultimate.voice.VoiceHelper
+import app.ultimate.voice.VoiceMode
+import app.ultimate.voice.VoiceReply
+import app.ultimate.voice.VoiceScreen
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** The voice helper: how it looks, and that saying something does it. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w384dp-h832dp-notnight-xxhdpi")
+class VoiceShotsTest {
+    @get:Rule val compose = createComposeRule()
+    private val app get() = ApplicationProvider.getApplicationContext<UltimateApp>()
+    private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
+    private val said = ArrayList<String>(); private val ran = ArrayList<String>()
+
+    private fun show(s: VoiceScreen, level: Float = 0.6f) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
+            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}) } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(700)
+    }
+    private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
+
+    @Test fun listening() { show(VoiceScreen(VoiceMode.Listening)); save("voice-listening"); compose.onNodeWithText("Take me home").performClick(); assertEquals(listOf("Take me home"), said); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
+    @Test fun hearing() { show(VoiceScreen(VoiceMode.Listening, heard = "where did I park")); save("voice-hearing") }
+    @Test fun answered() { show(VoiceScreen(VoiceMode.Answer, heard = "where did I park", reply = VoiceReply("Parked 2 hours ago", "Today at 3:10 PM · good to about 8 m", listOf(AskRow("Show it on the map") {})))); save("voice-answer"); compose.onNodeWithText("Show it on the map").performClick(); assertEquals(listOf("Show it on the map"), ran) }
+    @Test fun handsOver() { show(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", listOf("Ask Claude", "Ask ChatGPT", "Search the web").map { AskRow(it) {} }))); save("voice-elsewhere") }
+    @Test fun options() { show(VoiceScreen(VoiceMode.Idle)); compose.onNodeWithContentDescription("Voice settings").performClick(); compose.mainClock.advanceTimeBy(300); save("voice-settings"); compose.onNodeWithText("Answer out loud").assertIsDisplayed() }
+    @Config(qualifiers = "w832dp-h384dp-land-notnight-xhdpi") @Test fun sideways() { show(VoiceScreen(VoiceMode.Listening)); save("voice-car-sideways"); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
+
+    private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(app)) }
+    private fun run(s: Say) = runBlocking { helper.run(s) }
+    private fun next(): Intent? = shadowOf(app).nextStartedActivity
+
+    @Test fun aNoteIsKept() { assertTrue(run(Say.Note("Buy milk")).done); assertTrue(HomeNotes.get(app).search("milk").isNotEmpty()) }
+
+    @Test fun homeGoesWhereDriveSaysHomeIs() {
+        app.getSharedPreferences("drive", Context.MODE_PRIVATE).edit().putString("home", "1 Test Street").commit()
+        val r = run(Say.Go("home", SavedPlace.Home)); assertEquals("Taking you home", r.title); assertEquals(null, next()); r.act!!.invoke()
+        assertTrue(next()!!.dataString!!.contains("1+Test+Street"))
+    }
+
+    @Test fun keepIsHonestWhenTheDashCamIsOff() { DriveSignal.dashLive = false; val r = run(Say.Dash(DashDo.Keep)); assertTrue(r.title, r.title.contains("isn't on") && !r.done) }
+
+    @Test fun keepReachesTheDashCam() {
+        DriveSignal.dashLive = true
+        try { assertTrue(run(Say.Dash(DashDo.Keep)).done); val i = shadowOf(app).nextStartedService; assertEquals("app.ultimate.drive.DASH_KEEP", i.action); assertEquals(DashCamService::class.java.name, i.component!!.className); assertEquals(DashCamService.ACTION_KEEP, i.action) } finally { DriveSignal.dashLive = false }
+    }
+
+    @Test fun aQuestionAboutTheWorldIsNotGuessed() { val r = run(Say.Question("who won the game last night")); assertEquals("That's not something on this phone", r.title); assertEquals("Search the web", r.rows.last().title); assertEquals(null, next()) }
+
+    @Test fun aQuestionAboutThePhoneIsAnswered() { val r = run(Say.Question("where did I park")); assertTrue(r.title, r.title.contains("arking spot") || r.title.startsWith("Parked")) }
+
+    @Test fun theSecondGuessCounts() {
+        val h = helper; assertTrue(h.understand(listOf("who is that", "next song")) is Say.Media)
+    }
+}

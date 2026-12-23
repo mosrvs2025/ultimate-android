@@ -1,5 +1,8 @@
 package app.ultimate.orb
 
+import app.ultimate.voice.VoiceActivity
+
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.ui.draw.drawBehind
 import app.ultimate.home.HomeLayout
@@ -395,6 +398,7 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
+            OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
             chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),
             OrbAction("storage", "Storage", tools.firstOrNull { it.id == "storage" }?.icon ?: Icons.Rounded.AutoAwesome, "storage"),
@@ -449,7 +453,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record starts recording at once: one tap from anywhere.
-                close { launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
+                close { if (a.key == "voice") VoiceActivity.open(this) else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE

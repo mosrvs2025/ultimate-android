@@ -172,6 +172,8 @@ private fun popActions(context: Context): List<android.app.RemoteAction> {
         android.graphics.drawable.Icon.createWithResource(context, icon), title, what,
         android.app.PendingIntent.getService(context, code, android.content.Intent(context, DashCamService::class.java).setAction(action), android.app.PendingIntent.FLAG_IMMUTABLE))
     return listOf(
+        android.app.RemoteAction(android.graphics.drawable.Icon.createWithResource(context, app.ultimate.R.drawable.ic_pip_mic), "Talk", "Ask or say what to do",
+            android.app.PendingIntent.getActivity(context, 96, app.ultimate.voice.VoiceActivity.intent(context), android.app.PendingIntent.FLAG_IMMUTABLE)),
         act(app.ultimate.R.drawable.ic_pip_save, "Keep this", "Keep the clip around now in your gallery", DashCamService.ACTION_KEEP, 94),
         act(app.ultimate.R.drawable.ic_pip_stop, "Stop", "Stop the dash cam", DashCamService.ACTION_STOP, 95),
     )
@@ -681,6 +683,7 @@ private fun DrivePage(
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.Close, "Leave Drive mode", onExit)
             if (tall) Spacer(Modifier.weight(1f)) else Text("Drive", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f).padding(start = 8.dp))
+            RoundButton(Icons.Rounded.Mic, "Talk to Ultimate") { app.ultimate.voice.VoiceActivity.open(context) }
             if (tall) Pill("Flex view") { flex = true }
             RoundButton(Icons.Rounded.Route, "Trips", onTrips)
             RoundButton(Icons.Rounded.Movie, "Kept clips", onClips)
