@@ -220,9 +220,9 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
     // A card that comes or goes (the torch, a drive) keeps the one you were on in front.
     var front by remember { mutableStateOf(cards[pos.value.roundToInt().coerceIn(0, n - 1)].face) }
     LaunchedEffect(cards.map { it.face }) { val i = cards.indexOfFirst { it.face == front }; if (i >= 0 && !pos.isRunning && cards[Math.floorMod(pos.value.roundToInt(), n)].face != front) pos.snapTo(i.toFloat()) }
-    val density = LocalDensity.current
-    val radius = with(density) { 104.dp.toPx() }
-    val perCard = with(density) { 74.dp.toPx() }
+    val dialDensity = LocalDensity.current
+    val radius = with(dialDensity) { 104.dp.toPx() }
+    val perCard = with(dialDensity) { 74.dp.toPx() }
     val tilt = LocalTilt.current
     // The home that adapts turns it to a card, and back to the one you had when it is over. Turning it yourself always wins, and only that is remembered.
     var mine by remember { mutableStateOf<SideFace?>(null) }
@@ -262,7 +262,17 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
             key(i) {
                 Column(Modifier.zIndex(DialMath.front(d)).fillMaxWidth().height(94.dp).graphicsLayer {
                     translationY = DialMath.y(d) * radius; val s = DialMath.scale(d); scaleX = s; scaleY = s; alpha = DialMath.alpha(d)
-                    rotationX = -DialMath.angle(d) * 0.75f; cameraDistance = 14f
+                    if (motion && abs(d) < 1f && n > 1) {
+                        // Rotate adjacent faces around the shared edge during a swipe.
+                        val turn = abs(d)
+                        val blend = 4f * turn * (1f - turn)
+                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, if (d < 0f) 1f else 0f)
+                        rotationX = -90f * d
+                        translationY += (d * size.height - translationY) * blend
+                        scaleX += (1f - s) * blend
+                        scaleY = scaleX
+                    } else rotationX = if (motion) -DialMath.angle(d) * 0.75f else 0f
+                    cameraDistance = 14f * dialDensity.density
                 }.clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(th.a.copy(alpha = if (c.lit) 0.55f else 0.20f), th.b.copy(alpha = if (c.lit) 0.35f else 0.08f))))
                     .border(1.dp, th.a.copy(alpha = if (isFront) 0.45f else 0.2f), RoundedCornerShape(24.dp)).sheen(tilt.takeIf { isFront }, 24.dp)
                     .combinedClickable(onClickLabel = if (isFront) c.face.label else "Turn to ${c.face.label}", onLongClick = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); onChoose() }) {

@@ -82,6 +82,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
@@ -134,7 +135,13 @@ internal fun LauncherSettingsSheet(
             }
         }
         val current = page
-        if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
+        // The effects are tried on a stage of their own and count right away: there is no picture of home to compare them on.
+        val setEffects: (Effects) -> Unit = { n -> lightTick(); repo.update { it.copy(effects = n) }; draft?.let { onDraft(it.copy(effects = n)) } }
+        if (current == SettingsPage.Effects) {
+            if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
+            val stage = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.27f).coerceIn(180f, 250f)
+            Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp)) { FxStage(shown.effects, shown.accent.a, shown.accent.b, stage.dp) }
+        } else if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
         if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher, hubList) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -145,7 +152,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(shown, edit)
-                SettingsPage.Effects -> effectItems(shown, edit)
+                SettingsPage.Effects -> effectItems(shown, setEffects)
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
                 SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
@@ -673,24 +680,40 @@ private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: Launc
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+@OptIn(ExperimentalLayoutApi::class)
+private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: LauncherSettings, set: (Effects) -> Unit) {
     val e = s.effects
-    fun set(n: Effects) = edit { it.copy(effects = n) }
     item {
-        GlassCard(title = "How much", accent = s.ink) {
-            PartRow("Start from", listOf("Calm" to Effects.Calm, "Fun" to Effects.Fun, "Wild" to Effects.Wild), listOf("Calm" to Effects.Calm, "Fun" to Effects.Fun, "Wild" to Effects.Wild).firstOrNull { it.second == e } ?: ("" to e), { it.first }, s.ink) { set(it.second) }
-            Text("Each one runs for a moment and stops, so a still home uses no battery for them. They're off when animations are off on your phone.", color = Liquid.dim, fontSize = 12.sp)
+        GlassCard(accent = s.ink) {
+            Toggle("Effects", if (e.on) "On. Try them on the card above; home follows right away." else "Off. Your choices are kept for when you turn them on.", e.on) { on -> set(e.copy(on = on)) }
+        }
+    }
+    if (!e.on) return
+    item {
+        GlassCard(title = "When you close something", accent = s.ink) {
+            val how = e.goodbye.possible()
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Goodbye.entries.filter { it.possible() == it }.forEach { g -> Chip(g.label, g == how, s.ink) { set(e.copy(goodbye = g)) } }
+            }
+            Text(how.sub + ". For the month, your notes, settings, and cards you undo.", color = Liquid.dim, fontSize = 12.sp)
         }
     }
     item {
-        GlassCard(title = "Pick your own", accent = s.ink) {
-            Toggle("Water", "Home ripples like a pond where you tap, and when you come home", e.water) { on -> set(e.copy(water = on)) }
-            Toggle("Wobble", "Things you carry around home bend like jelly", e.wobble) { on -> set(e.copy(wobble = on)) }
-            PartRow("Pages and months turn like", PageTurn.entries, e.pages, { it.label }, s.ink) { set(e.copy(pages = it)) }
-            PartRow("Things you close go", Goodbye.entries.filter { it.possible() == it }, e.goodbye.possible(), { it.label }, s.ink) { set(e.copy(goodbye = it)) }
-            Text(e.goodbye.possible().sub + ". For the month, your notes, settings, and cards you undo.", color = Liquid.dim, fontSize = 12.sp)
+        GlassCard(title = "When you touch home", accent = s.ink) {
+            Toggle("Water", "Ripples where you tap, and softly when you come home", e.water) { on -> set(e.copy(water = on)) }
+            Toggle("Wobble", "Things bend like jelly when you move them around", e.wobble) { on -> set(e.copy(wobble = on)) }
         }
     }
+    item {
+        GlassCard(title = "When a page turns", accent = s.ink) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PageTurn.entries.forEach { p -> Chip(p.label, p == e.pages, s.ink) { set(e.copy(pages = p)) } }
+            }
+            FxPages(e, s.accent.a, s.accent.b)
+            Text("For months, and for pages of apps in the Grid and Desktop styles.", color = Liquid.dim, fontSize = 12.sp)
+        }
+    }
+    item { Text("Effects run for a moment and stop, so a still home uses no battery for them. They're off when animations are off on your phone.", color = Liquid.dim, fontSize = 12.sp) }
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.searchItems(s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
@@ -971,7 +994,6 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
             SettingsPage.Drawer -> AppListThumb(shown, 1.3f, live.apps)
             SettingsPage.Search -> SearchThumb(shown, 1.3f)
             SettingsPage.Gestures -> GesturePad(shown, 1.3f)
-            SettingsPage.Effects -> Box(Modifier.fillMaxWidth()) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { FxPlay(shown.effects, shown.accent.a, shown.accent.b) } }
             SettingsPage.EdgeGestures -> app.ultimate.edge.EdgeHeaderThumb(1.3f)
             // Your real home screen, with your apps, drawn small and changing as you tap; tapping it is a Peek at the full size.
             else -> Box(Modifier.border(if (pending) BorderStroke(3.dp, accent) else BorderStroke(1.dp, Color(0x33FFFFFF)), RoundedCornerShape(18.dp)).padding(if (pending) 0.dp else 0.dp)) {
@@ -982,7 +1004,6 @@ internal fun StudioHeader(page: SettingsPage, shown: LauncherSettings, base: Lau
             Text(if (looks) LookStudio.name(shown) else page.title, color = Color.White, fontSize = 20.sp, maxLines = 1)
             Text(when {
                 pending -> "A preview. Your home screen hasn't changed yet."
-                page == SettingsPage.Effects -> "Touch, carry, close and swipe. This is how home will behave."
                 page == SettingsPage.Gestures -> "Try the swipes, double tap and hold on the picture. It says what each would do."
                 page == SettingsPage.EdgeGestures -> "Swipe in from a screen edge, or swipe and hold. Light on battery: it only draws while your finger is down."
                 page == SettingsPage.Drawer || page == SettingsPage.Search -> "This is how it works now. Tap anything below to try it here first."

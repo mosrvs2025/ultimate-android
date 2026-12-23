@@ -217,18 +217,46 @@ internal fun phoneTile(d: app.ultimate.mesh.MeshDevices.Device): PhoneTile = whe
  * watch it or start its camera (it starts right away if you allowed this phone on it, otherwise that phone is asked). Hidden without the mesh.
  */
 @Composable
-internal fun PhonesStrip() {
+internal fun LinkedInset(id: String, modifier: Modifier, onClose: () -> Unit) {
+    val devices by app.ultimate.mesh.MeshDevices.devices.collectAsState()
+    val running by app.ultimate.mesh.MeshDevices.running.collectAsState()
+    val device = devices.firstOrNull { it.id == id }
+    val view = app.ultimate.mesh.MeshDevices.liveView
+    if (!running || device == null || phoneTile(device) != PhoneTile.Live || view == null) {
+        LaunchedEffect(id) { onClose() }
+        return
+    }
+    Box(modifier.fillMaxWidth(0.4f).aspectRatio(16f / 9f).clip(RoundedCornerShape(12.dp))
+        .background(Color.Black).border(1.dp, PartAccent, RoundedCornerShape(12.dp))) {
+        view(id, Modifier.fillMaxSize())
+        Box(Modifier.fillMaxSize().clickable(onClickLabel = "Unpin second camera", onClick = onClose)) {
+            Text("Live · ×", fontSize = 11.sp, color = Color.White,
+                modifier = Modifier.align(Alignment.BottomEnd).background(Color(0x99000000)).padding(3.dp))
+        }
+    }
+}
+
+@Composable
+internal fun PhonesStrip(inset: String? = null, onPin: ((String) -> Unit)? = null) {
     if (!app.ultimate.mesh.MeshDevices.available) return
     val devices by app.ultimate.mesh.MeshDevices.devices.collectAsState()
     val running by app.ultimate.mesh.MeshDevices.running.collectAsState()
     val shown = app.ultimate.mesh.MeshDevices.forCard(devices, max = 3).filter { it.online }
-    if (!running || shown.isEmpty()) return
+    if (!running || shown.isEmpty()) {
+        Text("Second camera · connect another phone in Octopus Mesh to see its live view.", color = PartDim, fontSize = 14.sp)
+        return
+    }
     val act = app.ultimate.mesh.MeshDevices.act
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(PartCard).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Your phones", color = PartAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
+        Text("Second camera · preview only", color = PartAccent, fontSize = 15.sp, fontWeight = FontWeight.Medium)
         shown.forEach { d ->
             val tile = phoneTile(d)
-            if (tile == PhoneTile.Live || tile == PhoneTile.Connecting) {
+            if (d.id == inset && tile == PhoneTile.Live && onPin != null) {
+                Text("${d.name} · pinned to preview", color = PartAccent, fontSize = 15.sp)
+                Text("Tap the inset to unpin. Only this phone’s camera is recorded here.", color = PartDim, fontSize = 13.sp)
+            } else if (tile == PhoneTile.Live || tile == PhoneTile.Connecting) {
+                if (tile == PhoneTile.Live && onPin != null) Text("Pin ${d.name} to dash preview",
+                    color = PartAccent, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable { onPin(d.id) }.padding(vertical = 12.dp))
                 Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(18.dp)).background(Color.Black)) {
                     val view = app.ultimate.mesh.MeshDevices.liveView
                     if (tile == PhoneTile.Live && view != null) view(d.id, Modifier.fillMaxSize())

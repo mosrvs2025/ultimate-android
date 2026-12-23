@@ -61,19 +61,25 @@ import kotlin.math.sin
 /** How something you close goes away. */
 enum class Goodbye(val label: String, val sub: String) {
     Fade("Quietly", "It fades, as before"), Lamp("Magic lamp", "Poured back where it came from"), Burn("Burn", "Goes up in flames"), Shatter("Shatter", "Breaks and falls"),
+    Surprise("Surprise me", "A different one each time"),
 }
 
 /** How pages turn. */
 enum class PageTurn(val label: String) { Slide("Slide"), Cube("Cube"), Cards("Cards") }
 
-data class Effects(val water: Boolean = true, val wobble: Boolean = true, val pages: PageTurn = PageTurn.Cube, val goodbye: Goodbye = Goodbye.Lamp) {
-    fun encode() = "$water,$wobble,${pages.name},${goodbye.name}"
+data class Effects(val water: Boolean = true, val wobble: Boolean = true, val pages: PageTurn = PageTurn.Cube, val goodbye: Goodbye = Goodbye.Lamp,
+    /** The main switch. Off keeps the choices for when they are switched on again. */
+    val on: Boolean = true) {
+    /** What home does: nothing showy while they are off. */
+    val now get() = if (on) this else Calm
+    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on"
     companion object {
         val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade)
         val Fun = Effects()
         val Wild = Effects(goodbye = Goodbye.Burn)
-        fun decode(s: String): Effects? = s.split(',').takeIf { it.size == 4 }?.let { p ->
-            Effects(p[0].toBooleanStrictOrNull() ?: return null, p[1].toBooleanStrictOrNull() ?: return null, PageTurn.entries.firstOrNull { it.name == p[2] } ?: return null, Goodbye.entries.firstOrNull { it.name == p[3] } ?: return null)
+        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..5 }?.let { p ->
+            Effects(p[0].toBooleanStrictOrNull() ?: return null, p[1].toBooleanStrictOrNull() ?: return null, PageTurn.entries.firstOrNull { it.name == p[2] } ?: return null, Goodbye.entries.firstOrNull { it.name == p[3] } ?: return null,
+                if (p.size == 5) p[4].toBooleanStrictOrNull() ?: return null else true)
         }
     }
 }
@@ -169,7 +175,7 @@ internal class Leaving(private val scope: CoroutineScope) {
 
     /** Runs [gone] (which removes the real thing) and sends its picture into [into], or just runs [gone] when there is nothing to show. */
     fun leave(name: String, how: Goodbye, into: Rect?, gone: () -> Unit) {
-        val s = seen[name]; val kind = how.possible()
+        val s = seen[name]; val kind = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
         if (s == null || kind == Goodbye.Fade || s.box.width < 2 || s.box.height < 2 || s.layer.size.width < 2) { gone(); return }
         if (!going.add(name)) return
         scope.launch {
@@ -210,7 +216,7 @@ private const val LAMP_ROWS = 24
 private fun DrawScope.ghost(g: Ghost, box: Rect, into: Rect, paint: Paint) = drawIntoCanvas { cv ->
     val c = cv.nativeCanvas; val b = g.picture; paint.shader = null; paint.alpha = 255
     when (g.how) {
-        Goodbye.Fade -> Unit
+        Goodbye.Fade, Goodbye.Surprise -> Unit
         Goodbye.Lamp -> {
             val mesh = FloatArray((LAMP_COLS + 1) * (LAMP_ROWS + 1) * 2)
             FxMath.lamp(box, into, g.t, LAMP_COLS, LAMP_ROWS, mesh); paint.alpha = (255 * ((1 - g.t) / 0.2f).coerceIn(0f, 1f)).toInt()

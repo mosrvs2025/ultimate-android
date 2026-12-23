@@ -112,6 +112,9 @@ class HomeScenesShotsTest {
         val order = listOf("Gallery", "Discord").map { compose.onNodeWithContentDescription(it, substring = true).fetchSemanticsNode().boundsInRoot.left }; assertTrue("$order", order[0] < order[1])
         save("scene-car")
         assertEquals("turning by itself isn't remembered as yours", null, repo.dialAt)
+        // A tap on the words says why, and changes nothing.
+        compose.onNodeWithText("Because Civic connected").performClick(); settle(); compose.onNodeWithText("Keep it").assertIsDisplayed().performClick(); settle()
+        compose.onNodeWithText("Because Civic connected").assertIsDisplayed()
         compose.onNodeWithText("Undo").performClick(); settle()
         gone("Because Civic connected"); gone("Drive mode")
         compose.onNode(hasContentDescription("Dial, on Note", substring = true)).assertExists()
@@ -159,6 +162,27 @@ class HomeScenesShotsTest {
     }
 
     @Test @Config(qualifiers = "w384dp-h700dp-notnight-xxhdpi") fun crowdedOnAShortScreen() { crowded(); repeat(10) { settle(300) }; save("home-crowded-short"); assertTrue(box(compose.onAllNodes(hasContentDescription("YouTube", substring = true) or androidx.compose.ui.test.hasText("YouTube"))[0]).bottom <= dockTop() + 1f) }
+
+    /** The home that was sent in: music, the driving card, steps, five favourites, and room left above them long ago. */
+    private fun drivingHome(card: Boolean, look: (app.ultimate.launcher.LauncherSettings) -> app.ultimate.launcher.LauncherSettings = { it }) = home(SceneFacts(at(8), zone, driveSince = at(7, 55), carName = "Mitsubishi Motors Bluetooth", maps = "demo.maps", carMaps = "demo.maps" to "Maps", carMusic = listOf("demo.suno" to "Suno", "demo.youtube" to "YouTube app")), {
+        look(it.copy(cards = setOf(app.ultimate.launcher.HomeCard.Activity), favouritesShown = 5, moments = card,
+            arrange = it.arrange.with(app.ultimate.launcher.HomePart.Apps, app.ultimate.launcher.HomeSpot(gap = 90))))
+    }, more = { repo -> repo.playingFixed = app.ultimate.launcher.LiveLine.Playing("How Much Paint", "Workshop Weekly", true, "demo.youtube")
+        repo.seedCards(app.ultimate.launcher.CardData(activity = HomeCardsShotsTest().activity(), at = 1))
+        if (card) repo.seedMoments(app.ultimate.moments.MomentFacts(System.currentTimeMillis(), app.ultimate.moments.DriveFacts(1, true, "Mitsubishi Motors Bluetooth", maps = app.ultimate.moments.AppRef("demo.maps", "Maps"), music = app.ultimate.moments.AppRef("demo.suno", "Suno"), alsoMusic = app.ultimate.moments.AppRef("demo.youtube", "YouTube app")))) }).also { it.setFavourites(apps.take(5).map { a -> a.pkg }) }
+    private fun iconsAreBig() = apps.take(5).forEach { a ->
+        val b = compose.onAllNodes(hasContentDescription(a.label) or androidx.compose.ui.test.hasText(a.label)).fetchSemanticsNodes().maxOf { minOf(it.boundsInRoot.height, 999f) } / ctx.resources.displayMetrics.density
+        assertTrue("${a.label} is $b dp", b >= 18f)
+    }
+    @Test fun drivingWithEverythingOn() {
+        drivingHome(card = true); repeat(12) { settle(300) }; save("home-driving")
+        compose.onNodeWithText("Suno").assertIsDisplayed(); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
+    }
+    /** With the camera floating on top there is no driving card, so the slim one has the music. */
+    @Test fun drivingWithoutTheCard() {
+        drivingHome(card = false); repeat(12) { settle(300) }; save("home-driving-slim")
+        compose.onNodeWithText("Suno").assertIsDisplayed(); assertTrue(compose.onAllNodesWithText("Maps").fetchSemanticsNodes().size >= 2); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
+    }
 
     @Test fun earphones() {
         home(SceneFacts(at(14), zone, budsSince = at(13, 58), budsName = "Buds3 Pro", last = LastPlayed("Quiet fans", "Workshop Weekly", "demo.youtube", "YouTube", live = true)))

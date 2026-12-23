@@ -3,6 +3,21 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.22.0
+- Effects has its settings back: the page came up blank. Now there's a main switch, and a choice for each effect. Pick one and it plays right there, and home follows at once.
+- In the car, your favourites are big. The empty space above them gives way first, your cards step aside when there's no room, and the icons fill what's left.
+- In the car, Suno is one tap away, with the other app you play the most beside it, also while something else is playing. If its player is still there it carries on without leaving home; otherwise the app opens. Prefer Suno is in Drive's settings.
+- New: Surprise me closes things a different way each time.
+- Drive: your last drive is one tap away, and opens with its route already showing.
+- Drive: replay a bump. If a clip was kept, it starts just before you felt it.
+- Drive: one button finishes the drive and stops both GPS and video.
+- Drive: pin another phone's camera onto the dash cam preview. Only this phone's camera is recorded.
+- Drive: see how a drive compares with other routes you've taken between the same places.
+- Drive: a checklist for one evening a week, shown in Drive when you stop near home. The place stays on this phone.
+- Drive: Wi-Fi maps now work on drives without the dash cam too, and deleting a trip or video asks first.
+- In the car, home's card is slimmer, and the driving card steps aside while Drive floats on top. Tap the card to see why home changed.
+- The dial beside your favourites turns like a cube.
+
 ## 3.21.0
 - Effects, after the ones Linux desktops were famous for. All on the home screen, with their own page in Settings where you can try each one first.
 - Water: home ripples where you tap, and softly when you come home.

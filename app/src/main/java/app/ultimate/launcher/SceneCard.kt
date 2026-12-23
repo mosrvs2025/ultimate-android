@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.os.BatteryManager
 import android.widget.Toast
 import androidx.compose.animation.AnimatedContent
@@ -112,9 +113,11 @@ internal class SceneReader(context: Context) {
         val hour = java.time.Instant.ofEpochMilli(now).atZone(zone).hour
         val evening = SceneKind.Evening in on && (hour >= 20 || hour < 4)
         val battery = if (evening) runCatching { app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) }.getOrNull() else null
+        val nav = if (driving != null) runCatching { MomentReader.mapsApp(app, labels) }.getOrNull() else null
         SceneFacts(now, zone, android.text.format.DateFormat.is24HourFormat(app),
             driveSince = driving?.since, carName = driving?.carName,
-            maps = if (driving != null) runCatching { MomentReader.mapsApp(app, labels)?.pkg }.getOrNull() else null,
+            maps = nav?.pkg, carMaps = nav?.let { it.pkg to it.label },
+            carMusic = if (driving != null) runCatching { MomentReader.carMusic(app, labels).map { it.pkg to it.label } }.getOrDefault(emptyList()) else emptyList(),
             music = if (driving != null) runCatching { MusicApp.current(app, labels.keys) }.getOrNull() else null,
             budsSince = budsSince, budsName = budsName, played = played,
             last = if (SceneKind.Buds in on && !played && budsSince?.let { now - it <= HomeScenes.BUDS_MS } == true) runCatching { last(labels, now) }.getOrNull() else null,
@@ -216,9 +219,22 @@ internal fun rememberScene(repo: LauncherRepo, on: Set<SceneKind>, drive: DriveF
     return scene
 }
 
+/** The app whose player is playing now, or null (also without notification access). */
+internal fun playingNow(context: Context): String? = SceneReader.sessions(context).firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING }?.packageName
+
+/** Carries on in [pkg] without leaving home when its player is still there; opens the app when it isn't, or doesn't answer. */
+internal fun startMusic(context: Context, repo: LauncherRepo, pkg: String): Boolean {
+    val c = SceneReader.sessions(context).firstOrNull { it.packageName == pkg } ?: return repo.launch(pkg)
+    c.transportControls.play()
+    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+        if (c.playbackState?.state !in setOf(PlaybackState.STATE_PLAYING, PlaybackState.STATE_BUFFERING, PlaybackState.STATE_CONNECTING)) repo.launch(pkg)
+    }, 2_500)
+    return true
+}
+
 /** Does what a tile says. False when nothing on the phone could. */
 internal fun runScene(context: Context, repo: LauncherRepo, line: SceneLine): Boolean = when (line.does) {
-    SceneDo.Play -> SceneReader.sessions(context).firstOrNull { it.packageName == line.arg }?.let { it.transportControls.play(); true } ?: repo.launch(line.arg)
+    SceneDo.Play -> startMusic(context, repo, line.arg)
     SceneDo.OpenApp -> repo.launch(line.arg)
     SceneDo.Alarm -> { openClock(context); true }
     SceneDo.Month, null -> false
@@ -232,7 +248,7 @@ private fun icon(i: SceneIcon) = when (i) {
 
 /** Where the scene says what it did, why, and how to undo it. [tight]: something else needs the room, so only the first line shows. */
 @Composable
-internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMonth: () -> Unit, modifier: Modifier = Modifier) {
+internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMonth: () -> Unit, modifier: Modifier = Modifier, brief: Boolean = false) {
     val context = LocalContext.current
     val motion = motionOn()
     val leaving = LocalLeaving.current; val goodbye = LocalEffects.current.goodbye
@@ -240,21 +256,22 @@ internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMont
         if (motion) (fadeIn() + scaleIn(spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow), 0.94f)).togetherWith(fadeOut(androidx.compose.animation.core.tween(if (goodbye == Goodbye.Fade) 200 else 40))).using(SizeTransform(clip = false))
         else EnterTransition.None togetherWith ExitTransition.None
     }, label = "scene") { s ->
-        if (s != null) SceneCard(s, tight, onUndo = {
+        if (s != null) SceneCard(s, tight, brief = brief, onUndo = {
           fun undo() {
             val stopped = repo.undoScene(s)
             Toast.makeText(context, if (stopped) "Okay, home won't do \"${s.kind.label}\" again. Turn it back on in Settings, Home screen." else "Back to normal", if (stopped) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
           }
           if (leaving != null) leaving.leave("scene", goodbye, null, ::undo) else undo()
-        }, modifier.canLeave("scene")) { line ->
+        }, modifier = modifier.canLeave("scene")) { line ->
             if (line.does == SceneDo.Month) onMonth()
             else if (!runScene(context, repo, line)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
         }
     }
 }
 
+/** [brief]: the card above already says why, so this is one line. */
 @Composable
-internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier, onDo: (SceneLine) -> Unit) {
+internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier, brief: Boolean = false, onDo: (SceneLine) -> Unit) {
     val look = LocalLook.current; val th = LocalLauncherTheme.current
     val tilt = LocalTilt.current
     val shape = RoundedCornerShape(24.dp)
@@ -265,21 +282,37 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     val folded = room?.sceneFolded ?: mine
     val open = s.lines.isNotEmpty() && !folded && !tight
     val foldable = s.lines.isNotEmpty() && !tight
+    // With nothing to fold, a tap on the words says what changed and why. Undo stays one tap away.
+    var why by remember(s.key) { mutableStateOf(false) }
+    if (why) androidx.compose.material3.AlertDialog(onDismissRequest = { why = false }, title = { Text(s.title) },
+        text = { Text(s.because + ".\n\n" + (if (s.kind == SceneKind.Car) "Your favourites are bigger when there's room, and maps and music come first in the dock. Your recording and trip settings stay as they are.\n\n" else "") +
+            "Undo puts home back to normal. Undo it twice in a row and home stops doing this. You can turn it back on in Settings, Home screen.") },
+        confirmButton = { androidx.compose.material3.TextButton({ why = false }) { Text("Keep it") } },
+        dismissButton = { androidx.compose.material3.TextButton({ why = false; onUndo() }) { Text("Undo") } })
     Column(modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape)
         .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.16f), th.b.copy(alpha = 0.09f))))
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.38f), th.b.copy(alpha = 0.18f))), shape).sheen(tilt, 24.dp)
         .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = if (open) 12.dp else 2.dp)) {
-        Row(Modifier.heightIn(min = 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { if (room != null) room.sceneOpen = folded else mine = !folded } else Modifier).padding(vertical = 6.dp),
+        Row(Modifier.heightIn(min = if (s.kind == SceneKind.Car) 48.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { if (room != null) room.sceneOpen = folded else mine = !folded } else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Why home changed") { why = true }).padding(vertical = if (s.kind == SceneKind.Car) 2.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon(s.kind), null, tint = th.a, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp)) {
                     Text(s.title, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                    Text(s.because, color = look.dim, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                    if (!brief) Text(s.because, color = look.dim, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                 }
             }
             Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = "Put home back to normal", onClick = onUndo).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
                 Text("Undo", color = th.a, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+            }
+        }
+        // The other card that would have these isn't here: music and maps, one tap each and big enough for the car.
+        if (s.quick.isNotEmpty() && !brief) Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            s.quick.forEachIndexed { i, l ->
+                Box(Modifier.weight(1f).heightIn(min = 52.dp).clip(RoundedCornerShape(18.dp)).background(if (i == 0) th.a else look.fg.copy(alpha = 0.10f))
+                    .clickable(role = Role.Button) { onDo(l) }.padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(l.title, color = if (i == 0) androidx.compose.ui.graphics.Color(0xFF0B0F14) else look.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                }
             }
         }
         AnimatedVisibility(open, enter = if (motionOn()) expandVertically() + fadeIn() else EnterTransition.None, exit = if (motionOn()) shrinkVertically() + fadeOut() else ExitTransition.None) {

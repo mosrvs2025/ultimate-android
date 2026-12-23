@@ -14,11 +14,24 @@ import androidx.compose.runtime.staticCompositionLocalOf
 internal object RoomMath {
     const val SCENE = 1; const val MUSIC = 2; const val CARDS = 3; const val ICONS = 4
     /** The height the favourites ask for: two whole rows (or the one there is), or a row of icons. In dp. */
-    fun need(count: Int, rowed: Boolean, row: Float, icon: Float, level: Int): Float = when {
+    fun need(count: Int, rowed: Boolean, row: Float, icon: Float, level: Int, car: Boolean = false): Float = when {
         count == 0 -> 1f
+        // In the car, names only when all of them fit. Otherwise every one as a big icon is easier to hit than two names.
+        car && rowed && level < ICONS -> row * count
         rowed && level < ICONS -> row * minOf(count, 2)
         else -> icon
     }
+    /** The empty room you left above the favourites when you moved them. It gives way before they do: [content] dp of them in [room] dp. */
+    fun gap(set: Float, room: Float, content: Float): Float = set.coerceAtMost((room - content).coerceAtLeast(0f))
+
+    /** The biggest icon, up to [most], at which all [count] fit in [width] by [room] dp, and how many go in a row. */
+    fun icons(count: Int, width: Float, room: Float, most: Float): Pair<Float, Int> = (1..3).map { rows ->
+        val per = (count + rows - 1) / rows.coerceAtLeast(1)
+        minOf((width - SPACE * (per - 1)) / per.coerceAtLeast(1) - AROUND, (room - SPACE * (rows - 1)) / rows - AROUND, most) to per.coerceAtLeast(1)
+    }.maxByOrNull { it.first }!!.let { (size, per) -> size.coerceAtLeast(24f) to per }
+    /** Between two icons, and around one: what makes a finger's room of it. */
+    const val SPACE = 8f; const val AROUND = 12f
+
     fun next(level: Int, room: Float, need: Float): Int = if (room + 0.5f < need && level < ICONS) level + 1 else level
 }
 

@@ -351,6 +351,10 @@ private fun DrivePlayer() {
             }.getOrNull()
         }
     }
+    // Something else is playing: the app you want in the car is still one tap away.
+    preferred?.takeIf { p -> track != null && track.controller?.packageName != p.first }?.let { (pkg, name) ->
+        Box(Modifier.padding(horizontal = 8.dp)) { Pill(name) { openPlayer(context, null, pkg) } }
+    }
     PlayerStrip(track, preferred?.second ?: "Open music", Color.White, Accent, Card,
         Modifier.padding(horizontal = 8.dp, vertical = 4.dp), drive = true,
         onOpen = { openPlayer(context, track, preferred?.first) },
@@ -684,11 +688,15 @@ private fun DrivePage(
         }
         val logging by TripGpsService.running.collectAsState()
         val gpsMessage by TripGpsService.message.collectAsState()
-        if (logging) {
-            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                Text("●  GPS trip",color=Accent,modifier=Modifier.weight(1f))
-                Pill("End GPS trip") { TripGpsService.end(context) }
+        val saved by store.trips.collectAsState()
+        if (logging && dash.startedMs > 0L) {
+            Pill("Finish drive · stop GPS + video") {
+                DashCamService.stop(context)
+                TripGpsService.end(context)
             }
+            Note("Stop on the camera panel ends video only. GPS continues.")
+        } else if (logging) {
+            Pill("Finish drive · stop GPS") { TripGpsService.end(context) }
         } else if (s.autoTrip && s.trips && located) {
             Pill("Start GPS trip") { TripGpsService.start(context) }
         }
@@ -700,6 +708,11 @@ private fun DrivePage(
         CarGuessCard(store, s)
 
         DashPanel(mps != null && mps < 0.5f, s, dash, road, driving, offered, onRecord, onDismissOffer)
+        if (mps != null && mps < 0.65f) {
+            if (saved.isNotEmpty()) Pill("View recent drive", onTrips)
+            if (s.trips) Note("Trips save after 300 m when GPS and video have stopped.")
+            ArrivalCard(placeFix, now)
+        } else if (saved.isNotEmpty() && dash.startedMs == 0L && !logging) Pill("View recent drive", onTrips)
         parked()
         if (dash.startedMs == 0L && !driving) {
             Toggle("Record sound", "Applies to future recordings. Get passenger consent first.", s.sound) { enabled ->
@@ -714,8 +727,6 @@ private fun DrivePage(
                 KeepBlueprint("From your next drive, each Keep this also saves up to a minute of motion and sensor readings.")
             }
         }
-        // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
-        PhonesStrip()
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Home, if (s.home.isBlank()) "Set home" else "Home", Modifier.weight(1f)) { if (s.home.isBlank()) onSettings() else onGo(s.home) }
@@ -744,6 +755,7 @@ private fun DrivePage(
 private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
     val context = LocalContext.current
     val on = dash.startedMs > 0
+    var inset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(on) { while (on) { now = System.currentTimeMillis(); delay(500) } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -763,7 +775,10 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             val stalled = DashHealth.progressLost(android.os.SystemClock.elapsedRealtime(),dash.progressMs)
             if (stalled) Text("No new recording data · check camera",color=Color(0xFFFFCA76),fontWeight=FontWeight.Bold)
             dash.cabinMessage?.let { Text(it,color=Color(0xFFFFCA76),fontSize=18.sp,fontWeight=FontWeight.Bold) }
-            MountPreview(road, s, canAlign)
+            Box(Modifier.fillMaxWidth()) {
+                MountPreview(road, s, canAlign)
+                inset?.let { id -> LinkedInset(id, Modifier.align(Alignment.BottomEnd)) { inset = null } }
+            }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
                 Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
@@ -775,6 +790,7 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             BigButton("Keep this", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         }
+        PhonesStrip(if (on) inset else null, if (on) { id: String -> inset = id } else null)
         if (on) Text("Keep this saves what just happened to your gallery, from at least 30 seconds before your tap.", color = Dim, fontSize = 13.sp)
         // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
         if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -828,8 +844,7 @@ private fun RoadPanel(s: DriveSettings, dash: DashState, road: RoadState, onSett
             road.available == null || road.frames == 0 -> Text("Getting ready…", color = Color.White, fontSize = 20.sp)
             v == null -> Text("Analysis delayed · detections hidden", color = Dim, fontSize = 18.sp)
             v.lead != null -> Text(RoadText.lead(v.lead, s.mph), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
-            road.dark && v.vehicles == 0 -> Text("Low light · no vehicle confirmed", color = Dim, fontSize = 18.sp)
-            else -> Text(DashHealth.summary(road.available,road.frames,true,v.vehicles), color = Color.White, fontSize = 22.sp)
+            else -> Text(if (road.dark) "Low light · no car confirmed ahead" else "No car confirmed ahead", color = Dim, fontSize = 18.sp)
         }
         if (live && v != null) TracePanel(now)
         if (live && road.available == true && v != null) Text(RoadText.counts(v) + " in view", color = Dim, fontSize = 14.sp)
@@ -990,6 +1005,25 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
     val squeeze = remember { app.tools.firstOrNull { it.id == "squeeze" } }
     val kept by store.kept.collectAsState()
     val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<KeptClip?>(null) }
+    pending?.let { clip ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Delete kept video?") },
+            text = { Text("Remove the clip from ${when0(clip.atMs)} from your gallery? Bump replay will no longer be available for this clip.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                pending = null
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.delete(Uri.parse(clip.uri), null, null) > 0 }.getOrDefault(false)
+                    }
+                    if (ok) store.removeKept(clip.uri)
+                    else android.widget.Toast.makeText(context, "Could not delete this clip", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Delete video", color = Rec) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text("Cancel") } }
+        )
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
@@ -1009,7 +1043,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                 squeeze?.let { sq -> Text("Make smaller", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp))
                     .clickable { app.shell.open(sq, ToolLaunch(uris = listOf(Uri.parse(c.uri)))) }.padding(horizontal = 10.dp, vertical = 8.dp)) }
                 RoundButton(Icons.Rounded.Close, "Delete this clip") {
-                    scope.launch0 { runCatching { context.contentResolver.delete(Uri.parse(c.uri), null, null) }; store.removeKept(c.uri) }
+                    pending = c
                 }
             }
         }
@@ -1021,8 +1055,23 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
     val trips by store.trips.collectAsState()
     var wifi by remember { mutableStateOf(wifiOf) }
     trips.firstOrNull { it.startMs == wifi }?.let { t -> BackHandler { wifi = null }; WifiPage(t) { wifi = null }; return }
-    var open by remember { mutableStateOf<Long?>(null) }
+    val kept by store.kept.collectAsState()
+    var open by remember(trips.firstOrNull()?.startMs) { mutableStateOf(trips.firstOrNull()?.startMs) }
+    var deleting by remember { mutableStateOf<Trip?>(null) }
     var clearing by remember { mutableStateOf(false) }
+    if (clearing || deleting != null) {
+        fun cancel() { clearing = false; deleting = null }
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { cancel() },
+            title = { Text(if (clearing) "Delete all ${trips.size} trips?" else "Delete this trip?") },
+            text = { Text("Routes, road events, saved Wi-Fi observations and trip XP will be removed. Kept videos stay in your gallery. This cannot be undone.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                if (clearing) store.clearTrips() else deleting?.let { store.removeTrip(it.startMs) }
+                cancel()
+            }) { Text(if (clearing) "Delete all trips" else "Delete trip", color = Rec) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { cancel() }) { Text("Cancel") } }
+        )
+    }
     val context = LocalContext.current
     var felt by remember { mutableStateOf<List<RoadEvent>>(emptyList()) }
     var passed by remember { mutableStateOf<Map<Long, Int>>(emptyMap()) }
@@ -1030,18 +1079,27 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
     LaunchedEffect(trips) {
         felt = withContext(Dispatchers.IO) { RoadStore.events(context) }
         passed = withContext(Dispatchers.IO) { RoadStore.signals(context).associate { it.tripStart to it.networks } }
-        listed = withContext(Dispatchers.IO) { WifiLog.kept(context) }
+        for (attempt in 0..4) {
+            listed = withContext(Dispatchers.IO) { WifiLog.kept(context) }
+            if (!s.wifiList || trips.firstOrNull()?.startMs in listed) break
+            delay(750)
+        }
     }
     val spots = remember(felt, trips) { RoadMath.spots(felt, trips) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
             Text("Trips", color = Color.White, fontSize = 22.sp, modifier = Modifier.padding(start = 8.dp).weight(1f))
-            if (trips.isNotEmpty()) Text(if (clearing) "Tap again to delete all" else "Clear", color = if (clearing) Rec else Dim, fontSize = 15.sp,
-                modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { if (clearing) { store.clearTrips(); clearing = false } else clearing = true }.padding(10.dp))
+            if (trips.isNotEmpty()) Pill("Clear…") { clearing = true }
         }
         if (trips.isEmpty()) Note(if (s.trips) "Enable Automatic GPS trips in Drive settings to log without video. Reports appear after the trip ends and covers at least 300 m. If recording video too, stop both to finish." else "Trip reports are off. Turn on Keep trip reports in Drive settings.")
         else {
+            val latest = trips.first()
+            Section("Recent drive · " + when0(latest.startMs))
+            Note(TripText.distance(latest.distanceM, s.mph) + " · " + TripText.duration(latest.durationMs) + " · " +
+                (passed[latest.startMs]?.let { "$it Wi-Fi networks" } ?: "No Wi-Fi networks saved"))
+            if (latest.startMs in listed) Pill("Open Wi-Fi map") { wifi = latest.startMs }
+            else if (s.trips) Toggle("Keep Wi-Fi maps", "Save network names and locations locally on future GPS or camera trips. Android may limit scans.", s.wifiList) { v -> store.update { it.copy(wifiList = v) } }
             val xp = trips.sumOf { DriveCues.xp(it.durationMs, it.distanceM.toDouble(), it.smoothness.toInt()) }
             val progress = xp % 100
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
@@ -1060,7 +1118,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
             val week = trips.filter { System.currentTimeMillis() - it.startMs < 7 * 86_400_000L }
             if (week.isNotEmpty()) Note("Last 7 days: ${week.size} drive${if (week.size == 1) "" else "s"} · ${TripText.distance(week.sumOf { it.distanceM }, s.mph)} · ${TripText.duration(week.sumOf { it.durationMs })} · average smoothness ${week.map { it.smoothness }.average().toInt()}")
         }
-        if (spots.isNotEmpty()) BadSpots(spots)
+        if (spots.isNotEmpty()) BadSpots(spots, kept)
         trips.forEach { t ->
             val bumps = remember(felt, t) { RoadMath.during(felt, t).filter { it.kind == RoadEventKind.Bump } }
             val expanded = open == t.startMs
@@ -1079,6 +1137,11 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                 if (expanded) {
                     Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
                     RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp), bumps.map { it.lat to it.lon })
+                    var comparison by remember(t, trips) { mutableStateOf<RouteHistory.Comparison?>(null) }
+                    LaunchedEffect(t, trips) { comparison = withContext(Dispatchers.Default) { RouteHistory.compare(t, trips) } }
+                    comparison?.let { c ->
+                        Note("This drive took ${TripText.duration(t.durationMs)}. Other routes you've taken between these places usually took ${TripText.duration(c.medianMs)} (${c.count} drive${if (c.count == 1) "" else "s"}, stops included).")
+                    }
                     Note("Average ${TripText.speed(t.avgMovingMps, s.mph)} while moving · top ${TripText.speed(t.maxMps, s.mph)} · stopped ${TripText.duration(t.stoppedMs)}")
                     if (t.speedTrace.size>=2) {
                         Note("Speed over time · gaps indicate missing GPS samples")
@@ -1096,6 +1159,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
                     if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
+                    bumps.forEach { BumpPlayback(it.atMs, kept) }
                     passed[t.startMs]?.let { n ->
                         if (t.startMs in listed) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22303B)).clickable { wifi = t.startMs }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("$n Wi-Fi network${if (n == 1) "" else "s"}", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f)); Text("List and map ›", color = Accent, fontSize = 15.sp)
@@ -1104,7 +1168,7 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                             if (!s.wifiList) Text("Keep the list from now on", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.update { it.copy(wifiList = true) } }.padding(horizontal = 4.dp, vertical = 12.dp))
                         }
                     }
-                    Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.removeTrip(t.startMs) }.padding(vertical = 8.dp))
+                    Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { deleting = t }.padding(vertical = 8.dp))
                 }
             }
         }
@@ -1113,7 +1177,92 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
 
 /** Where the road is bad: each spot opens in your maps app, and all of them can be shared as text for a repair form. */
 @Composable
-private fun BadSpots(spots: List<BadSpot>) {
+private fun BumpPlayback(at: Long, kept: List<KeptClip>) {
+    val clip = kept.filter { at - it.atMs in 0L..DashLoop.CLIP_MS.toLong() }.maxByOrNull { it.atMs }
+    if (clip == null) { Note("No kept clip for this bump"); return }
+    val offset = (at - clip.atMs).toInt()
+    var show by remember(at) { mutableStateOf(false) }
+    Pill("Replay bump · " + DriveText.elapsed(offset.toLong())) { show = true }
+    if (show) androidx.compose.ui.window.Dialog(onDismissRequest = { show = false }) {
+        var missing by remember { mutableStateOf(false) }
+        Column(Modifier.fillMaxWidth().background(Card).padding(12.dp)) {
+            if (missing) Note("The clip is unavailable or ends before this bump.")
+            else androidx.compose.ui.viewinterop.AndroidView(
+                modifier = Modifier.fillMaxWidth().height(210.dp),
+                factory = { ctx ->
+                    android.widget.VideoView(ctx).apply {
+                        setMediaController(android.widget.MediaController(ctx))
+                        setOnErrorListener { _, _, _ -> missing = true; true }
+                        setOnPreparedListener { player ->
+                            if (offset >= player.duration) missing = true
+                            else { seekTo((offset - 3000).coerceAtLeast(0)); start() }
+                        }
+                        runCatching { setVideoURI(Uri.parse(clip.uri)) }.onFailure { missing = true }
+                    }
+                })
+            Pill("Close") { show = false }
+        }
+    }
+}
+
+@Composable
+private fun ArrivalCard(fix: android.location.Location?, now: Long) {
+    val context = LocalContext.current
+    val prefs = remember { placePrefs(context) }
+    var pin by remember { mutableStateOf(prefs.getString("arrivalPin", null)) }
+    var edit by remember { mutableStateOf(false) }
+    var tasks by remember { mutableStateOf(prefs.getString("arrivalTasks", null) ?: "") }
+    var day by remember { mutableIntStateOf(prefs.getInt("arrivalDay", java.time.LocalDate.now().dayOfWeek.value)) }
+    val today = java.time.Instant.ofEpochMilli(now).atZone(java.time.ZoneId.systemDefault())
+    val date = today.toLocalDate().toString()
+    val coords = pin?.split(",")
+    val near = fix != null && coords != null && TripLog.metres(fix.latitude, fix.longitude, coords[0].toDouble(), coords[1].toDouble()) <= 100
+    if (near && today.dayOfWeek.value == day && today.hour >= 17) {
+        Section("Near home · tonight")
+        tasks.split(",").map { it.trim() }.filter { it.isNotEmpty() }.forEachIndexed { index, task ->
+            val key = "arrivalDone$index"
+            var done by remember(date, tasks, index) { mutableStateOf(prefs.getString(key, null) == date) }
+            Row(Modifier.fillMaxWidth().clickable {
+                done = !done
+                prefs.edit().putString(key, if (done) date else null).apply()
+            }.padding(vertical = 10.dp)) {
+                Text(if (done) "✓  $task" else "○  $task", color = if (done) Accent else Color.White)
+            }
+        }
+    }
+    Pill(if (pin == null) "Set home reminders" else "Edit home reminders") { edit = true }
+    if (edit) {
+        var selected by remember { mutableIntStateOf(day) }
+        var draft by remember { mutableStateOf(tasks) }
+        androidx.compose.material3.AlertDialog(onDismissRequest = { edit = false },
+            title = { Text("Home reminders") },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("While Drive is open and stopped within 100 m of your saved location after 5 PM. Separate reminders with commas.")
+                androidx.compose.material3.TextButton(onClick = { selected = selected % 7 + 1 }) {
+                    Text("Every " + java.time.DayOfWeek.of(selected).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) + " ›")
+                }
+                OutlinedTextField(draft, { draft = it.take(300) }, label = { Text("Checklist") }, placeholder = { Text("Charge the car, Water the plants") })
+                if (pin == null && fix == null) Text("Waiting for an accurate position.")
+                if (pin != null) androidx.compose.material3.TextButton(onClick = {
+                    prefs.edit().remove("arrivalPin").remove("arrivalTasks").remove("arrivalDay").apply()
+                    pin = null; tasks = ""; edit = false
+                }) { Text("Forget home and reminders") }
+            } },
+            confirmButton = { androidx.compose.material3.TextButton(enabled = (pin != null || fix != null) && draft.isNotBlank(), onClick = {
+                val location = pin ?: fix?.let { "${it.latitude},${it.longitude}" }
+                if (location != null) {
+                    val changes = prefs.edit().putString("arrivalPin", location).putString("arrivalTasks", draft).putInt("arrivalDay", selected)
+                    if (draft != tasks) (0..300).forEach { changes.remove("arrivalDone$it") }
+                    changes.apply()
+                    pin = location; tasks = draft; day = selected; edit = false
+                }
+            }) { Text(if (pin == null) "Save here as home" else "Save") } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { edit = false }) { Text("Cancel") } })
+    }
+}
+
+@Composable
+private fun BadSpots(spots: List<BadSpot>, kept: List<KeptClip>) {
     val context = LocalContext.current
     var all by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Card).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1132,6 +1281,7 @@ private fun BadSpots(spots: List<BadSpot>) {
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Text(RoadMath.size(p.strongest) + if (p.drives > 1) " on ${p.drives} drives" else "", color = Color.White, fontSize = 15.sp)
                     Text("Last felt ${when0(p.lastAt)}", color = Dim, fontSize = 13.sp)
+                    BumpPlayback(p.lastAt, kept)
                 }
                 Text("Map", color = Accent, fontSize = 15.sp)
             }
@@ -1162,7 +1312,7 @@ private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier, d
     }
 }
 
-private fun CoroutineScope.launch0(block: suspend () -> Unit) { launch { withContext(Dispatchers.IO) { block() } } }
+
 
 @Composable private fun Section(t: String) = Text(t, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
 @Composable private fun Note(t: String) = Text(t, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
