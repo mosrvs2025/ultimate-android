@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.20.0
+- Slide the clock sideways and home travels through your day. Right for what's coming: events, your alarm, when you usually leave. Left for what was: drives, what you played, notifications.
+- The sky behind home changes with the hour, the clock settles on things as you pass them, and you feel a small tick at each one.
+- Let go and it waits a few seconds so you can tap something, then comes back to now by itself. A tap on the clock or Back does that at once.
+- Small tips show what home can do, at most one a day. Do it once, or close it, and it never comes back.
+- A glance at the phone in the middle of the night no longer uses up your morning card.
+- Blueprint: teach it up to five wrist gestures from your watch, three tries each. It buzzes your watch and marks the timeline when it knows one. Training lasts while you stay connected. Needs watch app 1.14.0.
+- Blueprint: Research mode, a blind test of whether the sensors can tell which movement you made.
+
 ## 3.19.0
 - Your home screen now sets itself up for the moment. It always says why, and one tap on Undo puts it back. Undo the same one twice in a row and it stops.
 - In the car: the dial turns to Drive, maps and your music app come first in the dock, and your favourites get bigger.

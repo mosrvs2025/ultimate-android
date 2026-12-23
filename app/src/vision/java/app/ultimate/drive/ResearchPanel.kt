@@ -51,16 +51,14 @@ internal fun ResearchPanel(feed: BlueprintFeed, resumed: Boolean, available: Boo
         }
     }
     DisposableEffect(active,feed) {
+        // By the time this is put away, active is already false, so whether to undo is decided here and not then.
+        if (!active || session==null) return@DisposableEffect onDispose {}
         val before=view.keepScreenOn
-        if (active && session!=null) {
-            view.keepScreenOn=true
-            feed.experiment=session
-        }
+        view.keepScreenOn=true
+        feed.experiment=session
         onDispose {
-            if (active) {
-                feed.experiment=null
-                view.keepScreenOn=before
-            }
+            feed.experiment=null
+            view.keepScreenOn=before
         }
     }
     val original=remember(run) { feed }

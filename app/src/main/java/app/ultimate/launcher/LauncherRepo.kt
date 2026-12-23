@@ -148,6 +148,9 @@ class LauncherRepo(context: Context) {
     private var cardsFixed = false
     /** For previews and tests: what the dial shows. */
     internal var sideFixed: SideFacts? = null
+    /** For previews and tests: the day the clock slides through. */
+    internal var dayFixed: DayFacts? = null
+    internal val hints = HomeHints(app)
     /** For previews and tests: what the home that adapts sees. */
     internal var sceneFixed: SceneFacts? = null
     private val _sceneMemory = MutableStateFlow(SceneMemory.decode(prefs.getString("scene.memory", null)))
