@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // The watch is its own install on its own device, so it keeps its own version.
-        versionCode = 15
-        versionName = "1.14.0"
+        versionCode = 16
+        versionName = "1.15.0"
     }
 
     signingConfigs {
@@ -46,6 +46,15 @@ android {
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
 }
+
+// The watch face is its own small app (a face can't hold code), so it rides along as a file and is installed from there.
+val faceFile = tasks.register<Copy>("faceFile") {
+    dependsOn(":face:assembleRelease")
+    from(rootProject.file("face/build/outputs/apk/release")) { include("*.apk"); rename { "face.apk" } }
+    into(layout.buildDirectory.dir("face"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("face"))
+tasks.named("preBuild") { dependsOn(faceFile) }
 
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))

@@ -191,6 +191,12 @@ private fun WatchScreen(link: PhoneLink) {
             }
             if (streaming) item { Text("Showing live sensors on your phone", style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.secondary, textAlign = TextAlign.Center) }
             if (sent == false) item { Text("The phone didn't answer. Is Ultimate+ installed there?", style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center) }
+            if (FaceActivity.here) item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, FaceActivity::class.java)) },
+                    label = { Text("Alfie watch face") }, secondaryLabel = { Text(FaceActivity.state(context).short) },
+                    icon = { AlfieEyes(Modifier.size(30.dp)) },
+                    colors = androidx.wear.compose.material.ChipDefaults.secondaryChipColors(), modifier = Modifier.fillMaxWidth())
+            }
             item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, SceneActivity::class.java)) },
                     label = { Text("Blueprint") }, secondaryLabel = { Text("Share wrist motion") },
