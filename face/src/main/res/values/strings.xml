@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">Alfie</string>
+    <string name="colors">Colours</string>
+    <string name="styles">Style</string>
+    <string name="slot_1">Top</string>
+    <string name="slot_2">Bottom</string>
+    <string name="style_alfie">Alfie</string>
+    <string name="style_orbit">Orbit</string>
+    <string name="style_rings">Rings</string>
+    <string name="style_liquid">Liquid</string>
+    <string name="style_neon">Neon</string>
+    <string name="color_ocean">Ocean</string>
+    <string name="color_sunset">Sunset</string>
+    <string name="color_neon">Neon</string>
+    <string name="color_gold">Gold</string>
+    <string name="color_mint">Mint</string>
+    <string name="color_ember">Ember</string>
+    <string name="color_ice">Ice</string>
+    <string name="color_mono">Mono</string>
+</resources>

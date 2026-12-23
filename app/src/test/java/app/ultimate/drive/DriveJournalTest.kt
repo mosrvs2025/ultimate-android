@@ -13,7 +13,13 @@ class DriveJournalTest {
         val s = j.render()
         assertTrue(s.contains("transitions 2"))
         assertTrue(s.contains("gap 7 ms"))
-        assertTrue(s.contains("check 88ms"))
+        assertTrue(s.contains("88 ms on average"))
+    }
+    @Test fun aLongDriveStaysShort() {
+        val j = DriveJournal()
+        repeat(50_000) { j.check(it * 200L, 40, it % 3 == 0) }
+        assertTrue(j.render().lines().size < 420)
+        assertTrue(j.render().contains("road frames 50000"))
     }
     @Test fun separateConsent() {
         assertEquals("event\n",reportText("event"))

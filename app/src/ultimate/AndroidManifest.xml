@@ -176,6 +176,9 @@
             </intent-filter>
         </activity-alias>
         <service android:name=".orb.OrbService" android:exported="false" />
+        <!-- The charging glow over the lock screen: a light and how full it is, nothing private. -->
+        <activity android:name="app.ultimate.glow.GlowActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="app.ultimate.glow" android:excludeFromRecents="true"
+            android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.Ultimate.Overlay" android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" />
         <!-- Timeline: ChargeReceiver is registered at runtime in UltimateApp (Android 8+ never delivers POWER_CONNECTED to manifest receivers). -->
         <service
             android:name=".focus.FocusService"

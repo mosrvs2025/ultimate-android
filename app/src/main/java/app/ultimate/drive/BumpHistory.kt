@@ -18,6 +18,8 @@ internal object BumpHistory {
         return Match(n,(readings[(n-1)/2]+readings[n/2])/2,current.strength)
     }
 
+    fun say(m: Match): String { val r = m.currentG / m.medianG; val n = "your last ${m.passes} drives here"; return when { r > 1.25f -> "harder than on $n"; r < 0.8f -> "softer than on $n"; else -> "about the same as on $n" } + " (%.2f g, usually %.2f g)".format(java.util.Locale.US, m.currentG, m.medianG) }
+
     private fun usable(e: RoadEvent) = e.kind == RoadEventKind.Bump &&
         e.strength.isFinite() && e.strength > 0 && e.mps in 3f..60f
     private fun distance(a: RoadEvent,b: RoadEvent) = TripLog.metres(a.lat,a.lon,b.lat,b.lon)

@@ -145,6 +145,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_FILES) add(app.ultimate.storage.StorageTool(this@UltimateApp))
             if (BuildConfig.HAS_TERMINAL) add(app.ultimate.terminal.TerminalTool(this@UltimateApp, terminal))
             if (BuildConfig.HAS_ORB) add(app.ultimate.orb.OrbTool())
+            if (BuildConfig.HAS_ORB) add(app.ultimate.glow.GlowTool())
             if (BuildConfig.HAS_RULES) add(app.ultimate.rules.RulesTool(this@UltimateApp))
             if (BuildConfig.HAS_FOCUS) add(app.ultimate.focus.FocusTool(this@UltimateApp))
             // You: your days, your patterns and what your phone knows (Timeline and Footprint together).
@@ -205,6 +206,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
         if (BuildConfig.HAS_FOOTPRINT) app.ultimate.footprint.StepSampler.schedule(this)
         // Plug/unplug are heard only while this process lives (Android 8+ never delivers them to manifest receivers).
         if (BuildConfig.HAS_FOOTPRINT || BuildConfig.HAS_CHECKUP) app.ultimate.timeline.ChargeReceiver.register(this)
+        if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowShow.start(this)
         // A focus session that was running when the phone restarted (or Ultimate was closed) picks up where it was.
         if (BuildConfig.HAS_FOCUS && focus.current.value != null) app.ultimate.focus.FocusService.start(this)
         if (BuildConfig.HAS_RULES) {

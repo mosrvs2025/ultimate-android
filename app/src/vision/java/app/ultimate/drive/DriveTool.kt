@@ -326,7 +326,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
                 askTrip.launch(permissions.toTypedArray())
             }) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
-            Page.Trips -> TripsPage(store, s, wifiOf, fresh && mps?.let { it < 0.5f } == true && dash.startedMs == 0L) { page = Page.Drive }
+            Page.Trips -> TripsPage(store, s, wifiOf, !(fresh && (mps ?: 0f) > 2f) && dash.startedMs == 0L) { page = Page.Drive }
         }
     }
 }
@@ -1147,7 +1147,6 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
                     }
                 }
                 if (expanded) {
-
                     Text("+${DriveCues.xp(t.durationMs, t.distanceM.toDouble(), t.smoothness.toInt())} XP · Smoothness ${t.smoothness}/100", color = Accent, fontSize = 16.sp)
                     RouteSketch(t.route, Modifier.fillMaxWidth().height(200.dp), bumps.map { it.lat to it.lon })
                     var comparison by remember(t, trips) { mutableStateOf<RouteHistory.Comparison?>(null) }
@@ -1183,15 +1182,13 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
                                 bumps.mapNotNull { b -> BumpHistory.compare(b,history)?.let { b to it } }.toMap()
                             }
                         }
-                        Section("Same road · similar speed")
-                        Note("Phone impact within 20 m and 12% of speed. Only recorded bumps count. Lane, mount and vehicle can change the reading.")
+                        // The numbers only where there are some; what they rest on is said once.
+                        val known = comparisons.orEmpty()
                         bumps.forEach { b ->
-                            Note(when0(b.atMs))
-                            val match = comparisons?.get(b)
-                            if (match == null) Note(if (comparisons == null) "Comparing…" else "Need matching bumps on three earlier drives.")
-                            else Note("%.2f g now · %.2f g median on %d earlier drives".format(match.currentG,match.medianG,match.passes))
+                            known[b]?.let { m -> Note(when0(b.atMs) + " · " + BumpHistory.say(m)) }
                             BumpPlayback(b.atMs, kept)
                         }
+                        if (known.isNotEmpty()) Note("Compared with bumps felt within 20 m at about the same speed. Another lane, mount or car changes the reading.")
                     }
                     passed[t.startMs]?.let { n ->
                         if (t.startMs in listed) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22303B)).clickable { wifi = t.startMs }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1201,8 +1198,8 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
                             if (!s.wifiList) Text("Keep the list from now on", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.update { it.copy(wifiList = true) } }.padding(horizontal = 4.dp, vertical = 12.dp))
                         }
                     }
-                    if (canReview) Pill("Review & share drive") { review = t }
-                    else Note("Park, finish GPS and video and wait for a stationary GPS fix to review warnings.")
+                    if (canReview) Pill("Review & share this drive") { review = t }
+                    else Note("Finish the drive to review it and share a report.")
                     Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { deleting = t }.padding(vertical = 8.dp))
                 }
             }

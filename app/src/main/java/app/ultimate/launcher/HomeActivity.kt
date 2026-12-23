@@ -45,6 +45,7 @@ class HomeActivity : FragmentActivity() {
                 androidx.compose.foundation.layout.Box {
                     LauncherHome(repo, presses.intValue, onOpenUltimate = { startActivity(Intent(this@HomeActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
                         onOpenTool = { tool, source -> openTool(tool, source) }, hasDrive = hasDrive)
+                    if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowInside(calm = true)
                 }
             }
         }
