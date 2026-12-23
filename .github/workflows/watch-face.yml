@@ -3,7 +3,7 @@ name: Watch face on a watch
 on:
   push:
     branches: ['claude/**']
-    paths: ['face/**', 'scripts/watch-face*', '.github/workflows/watch-face.yml']
+    paths: ['face/**', 'wear/**', 'scripts/watch-face*', '.github/workflows/watch-face.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -32,6 +32,9 @@ jobs:
             gradle --no-daemon -q :face:assembleDebug
             cp face/build/outputs/apk/debug/face-debug.apk shots/face-$i.apk
           done
+          git checkout -- face
+          gradle --no-daemon -q :wear:assembleDebug
+          cp wear/build/outputs/apk/debug/wear-debug.apk shots/watch.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

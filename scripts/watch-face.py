@@ -62,7 +62,7 @@ def rings():
     beat = "1 + 0.09 * clamp(sin(%s * %f), 0, 1)" % (S, PI2)
     return [draw(arc(219, 0, 360, "#FFFFFFFF", 3, tr("endAngle", "6 * " + S)), alpha=150), *ring(200, A, "[STEP_PERCENT]"), *ring(178, B, "[BATTERY_PERCENT]"),
             clock(162, 94, 84, weight="MEDIUM"), text(252, 32, 23, DATE, "#AAFFFFFF"),
-            text(131, 32, 23, tmpl("♥ %s", "round([HEART_RATE])"), C, extra=tr("scaleX", beat)),
+            cond([("beating", "[HEART_RATE] > 0", [text(131, 32, 23, tmpl("♥ %s", "round([HEART_RATE])"), C, extra=tr("scaleX", beat))])], []),
             text(286, 32, 22, tmpl("%s steps", "[STEP_COUNT]"), A)]
 
 def liquid():
@@ -112,7 +112,7 @@ def face():
     styles = el("ListConfiguration", [el("ListOption", group("style_" + n, ambient("alpha", 0), *f()), id=i) for i, (n, f) in enumerate(STYLES)], id="style")
     # Always-on: a thin clock on black, the date, and Alfie asleep. Few lit dots, so it's easy on the battery and the screen.
     still = group("ambient", ambient("alpha", 255), draw(arc(20, 118, 242, "#FF8A93A6", 5, cx=185, cy=118)), draw(arc(20, 118, 242, "#FF8A93A6", 5, cx=265, cy=118)), clock(165, 120, 104, color="#FFC9D1E0", weight="THIN"), text(286, 40, 26, DATE, "#FF8A93A6"), alpha=0)
-    scene = el("Scene", [styles, slot(1, 108, "STEP_COUNT"), slot(2, 342, "NEXT_EVENT"), still], backgroundColor="#FF000000")
+    scene = el("Scene", [styles, slot(1, 108, "SUNRISE_SUNSET"), slot(2, 342, "NEXT_EVENT"), still], backgroundColor="#FF000000")
     return el("WatchFace", [el("Metadata", key="CLOCK_TYPE", value="DIGITAL"), el("Metadata", key="PREVIEW_TIME", value="10:08:32"), cfg, scene], width=450, height=450)
 
 if __name__ == "__main__":

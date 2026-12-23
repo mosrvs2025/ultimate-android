@@ -3,6 +3,8 @@
 It comes with the watch app: **Ultimate+ on the watch → Alfie watch face → Get the watch face**. Android asks before installing. Then hold your finger on the watch face, swipe to the end, tap Add and pick Alfie.
 It needs Wear OS 5 or newer.
 
+![Alfie, Orbit and Neon on a Wear OS emulator](screenshots/watch-face.png)
+
 | Style | What moves |
 |---|---|
 | Alfie | Blinks, looks around, and his eyes follow the tilt of your wrist. Asleep from 11 at night, droopy at 15% battery, happy when you reach your step goal. The ring is the battery |

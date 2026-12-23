@@ -14,6 +14,13 @@ for i in 0 1 2 3 4; do
   adb logcat -d | grep -v WearServices | grep -iE "watchface|wff|dwf|$P" | tail -200 > shots/log-$i.txt
 done
 adb shell input keyevent KEYCODE_SLEEP; sleep 6; adb exec-out screencap -p > shots/ambient.png
+# The watch app's own screens: Wave while it learns, and where you get the face.
+adb root > /dev/null; sleep 4; adb wait-for-device; adb install -r -g shots/watch.apk || bad=1
+for a in Wave Face; do
+  adb shell input keyevent KEYCODE_WAKEUP; adb shell am start -W -n app.ultimate.plus/app.ultimate.wear.${a}Activity | grep -E "Status|Error"; sleep 5
+  adb exec-out screencap -p > shots/screen-$a.png
+done
+adb logcat -d | grep -A12 "FATAL EXCEPTION" > shots/crashes.txt; [ -s shots/crashes.txt ] && { cat shots/crashes.txt; bad=1; }
 # Two pictures of a living face can't be the same.
 for i in 0 1 2 3 4; do cmp -s shots/style-$i-a.png shots/style-$i-b.png && { echo "style $i did not move"; bad=1; }; done
 exit $bad

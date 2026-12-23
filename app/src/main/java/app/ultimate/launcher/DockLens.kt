@@ -53,7 +53,7 @@ object DockLens {
     fun scale(edge: Float, places: Float, held: Float): Float = edge * (1f + LIFT * bump(places) * held)
 }
 
-/** Plugging in sends rings of the look's colours up from the charging port. Once, only while home is showing, and never with animations off. */
+/** With the charging glow off, plugging in sends rings of the look's colours up from the charging port. Once, only while home is showing, and never with animations off. */
 @Composable
 internal fun PlugRipple(modifier: Modifier = Modifier) {
     if (!motionOn()) return
@@ -64,7 +64,7 @@ internal fun PlugRipple(modifier: Modifier = Modifier) {
     val t = remember { Animatable(1f) }
     LaunchedEffect(owner) {
         owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { plugged++ } }
+            val r = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (!app.ultimate.glow.GlowChoice.load(context).on) plugged++ } }
             runCatching { androidx.core.content.ContextCompat.registerReceiver(context.applicationContext, r, IntentFilter(Intent.ACTION_POWER_CONNECTED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
             try { kotlinx.coroutines.awaitCancellation() } finally { runCatching { context.applicationContext.unregisterReceiver(r) } }
         }

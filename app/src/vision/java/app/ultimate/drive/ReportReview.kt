@@ -3,15 +3,25 @@ package app.ultimate.drive
 import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.*
 import java.io.File
@@ -66,18 +76,25 @@ internal fun ReportReview(t: Trip, close: () -> Unit) {
             (audio?.let { "Selected original audio · ${it.size} bytes including metadata\n" } ?: "")
     }
     val chunks = remember(preview) { preview.lines().chunked(40).map { it.joinToString("\n") } }
-    LazyColumn(Modifier.fillMaxSize().padding(16.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    var open by remember { mutableStateOf(false) }
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp),contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
-            Button(onClick = close) { Text("Back to trips") }
-            Text("Drive report · private until shared",color=Color.White)
-            if (data.isEmpty()) Text(if (log == null) "Loading…" else "Diagnostics unavailable for this trip.",color=Color.White)
-            else if (warnings.isEmpty()) Text("No reminders or speech requests logged.",color=Color.White)
+            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically) {
+                IconButton(close) { Icon(Icons.AutoMirrored.Rounded.ArrowBack,"Back to trips",tint = Color.White) }
+                Text("Drive report",color = Color.White,fontSize = 22.sp,fontWeight = FontWeight.SemiBold)
+            }
+            Quiet("Only on this phone, until you share it.")
+            if (data.isEmpty()) Quiet(if (log == null) "Loading…" else "Nothing was written down on this trip.")
+            else if (warnings.isEmpty()) Quiet("Drive gave no warnings on this trip.")
+            else Head("Was Drive right?")
         }
         if (data.isNotEmpty()) {
             items(warnings) { (index,line) ->
-                Text(line,color=Color.White)
-                listOf("wrong","right").forEach { vote ->
-                    Button(enabled=!busy,onClick = {
+                val rated = line.substringAfter(" | rated ","").trim()
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(14.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(line.substringBefore(" | rated ").replace(" | Warning · "," · "),color=Color.White,fontSize = 15.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("right" to "Right","wrong" to "Wrong").forEach { (vote,word) ->
+                    Tab(word,rated == vote,!busy) {
                         val updated = data.lines().toMutableList()
                         updated[index] = line.substringBefore(" | rated ") + " | rated $vote"
                         val body = updated.joinToString("\n")
@@ -93,26 +110,27 @@ internal fun ReportReview(t: Trip, close: () -> Unit) {
                             if (ok) log = body else error = "Could not save rating"
                             busy = false
                         }
-                    }) { Text("That was $vote") }
+                    }
+                } }
                 }
             }
             item {
-                Text("Optional details · off by default",color=Color.White)
-                if (t.route.isEmpty()) Text("Route unavailable",color=Color.White)
-                else Button({ gps = !gps }) { Text(if (gps) "Remove exact route" else "Include exact route") }
-                if (names.isEmpty()) Text("Wi-Fi names unavailable",color=Color.White)
-                else Button({ wifi = !wifi }) { Text(if (wifi) "Remove Wi-Fi names" else "Include Wi-Fi names") }
-                Button({ plate = !plate }) { Text(if (plate) "Remove plate" else "Add plate manually") }
-                if (plate) OutlinedTextField(label,{ label = it.filter { ch -> ch.isLetterOrDigit() }.take(16) },
-                    singleLine=true, colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White))
-                Text("No camera images or automatic plate extraction. Only attach consented audio. Original files may contain private metadata.",color=Color.White)
+                Head("Add to it")
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(horizontal = 14.dp,vertical = 4.dp)) {
+                    Pick("The exact route",if (t.route.isEmpty()) "Not kept for this trip" else "Everywhere you drove, including home",gps,t.route.isNotEmpty()) { gps = it }
+                    Pick("Wi-Fi names",if (names.isEmpty()) "Not kept for this trip" else "${names.size} networks heard on the way",wifi,names.isNotEmpty()) { wifi = it }
+                    Pick("A number plate","You type it. Nothing is read from the camera",plate,true) { plate = it }
+                    if (plate) OutlinedTextField(label,{ label = it.filter { ch -> ch.isLetterOrDigit() }.take(16) },Modifier.fillMaxWidth().padding(bottom = 10.dp),label = { Text("Plate",color = Quiet) },
+                        singleLine=true, colors=OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,focusedBorderColor=Teal,unfocusedBorderColor=Quiet))
+                }
+                Spacer(Modifier.height(10.dp))
                 val track = audio
-                if (track == null) Button({ pick.launch(arrayOf("audio/*")) },enabled=!busy) { Text("Attach audio file") }
-                else {
-                    Button({ audio = null },enabled=!busy) { Text("Remove audio · ${track.size} bytes") }
+                if (track == null) Tab("Attach a sound file",false,!busy) { pick.launch(arrayOf("audio/*")) }
+                else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Tab("Remove the sound · ${android.text.format.Formatter.formatShortFileSize(c,track.size.toLong())}",true,!busy) { audio = null }
                     val player = remember(track) { android.media.MediaPlayer() }
                     DisposableEffect(player) { onDispose { player.release() } }
-                    Button({
+                    Tab("Listen",false,true) {
                         runCatching {
                             player.reset()
                             player.setDataSource(object : android.media.MediaDataSource() {
@@ -130,11 +148,12 @@ internal fun ReportReview(t: Trip, close: () -> Unit) {
                             player.setOnErrorListener { _,_,_ -> error = "Audio preview unavailable"; true }
                             player.prepareAsync()
                         }.onFailure { error = "Audio preview unavailable" }
-                    }) { Text("Listen to attachment") }
+                    }
                 }
-                Text("File preview",color=Color.Cyan)
-                if (error.isNotEmpty()) Text(error,color=Color.Yellow)
-                Button(enabled=!busy,onClick={
+                if (audio != null) Quiet("A sound file can carry its own details, like where it was made.")
+                if (error.isNotEmpty()) Text(error,color=Color(0xFFFFB300),fontSize = 14.sp,modifier = Modifier.padding(4.dp))
+                Spacer(Modifier.height(14.dp))
+                Button(enabled=!busy,modifier = Modifier.fillMaxWidth().height(52.dp),colors = ButtonDefaults.buttonColors(containerColor = Teal,contentColor = Color(0xFF06201E)),onClick={
                     val body = preview
                     scope.launch {
                         busy = true
@@ -162,9 +181,28 @@ internal fun ReportReview(t: Trip, close: () -> Unit) {
                         } catch (e: Exception) { error = "Could not share. Check storage and receiving apps." }
                         finally { busy = false }
                     }
-                }) { Text(if (track == null) "Share text file…" else "Share ZIP with audio…") }
+                }) { Text("Share the report",fontSize = 16.sp,fontWeight = FontWeight.SemiBold) }
+                TextButton({ open = !open },Modifier.fillMaxWidth()) { Text(if (open) "Hide what's in it" else "See exactly what's in it",color = Teal) }
             }
-            items(chunks) { Text(it,color=Color.White) }
+            if (open) items(chunks) { Text(it,color=Quiet,fontSize = 12.sp,fontFamily = FontFamily.Monospace) }
         }
     }
 }
+
+private val Card = Color(0xFF141A22)
+private val Teal = Color(0xFF39D0C3)
+private val Quiet = Color(0xFFA9B3C1)
+
+@Composable private fun Head(t: String) = Text(t,color = Teal,fontSize = 15.sp,fontWeight = FontWeight.Medium,modifier = Modifier.padding(start = 4.dp,top = 14.dp,bottom = 6.dp))
+@Composable private fun Quiet(t: String) = Text(t,color = Quiet,fontSize = 14.sp,modifier = Modifier.padding(horizontal = 4.dp))
+
+@Composable private fun Tab(t: String, on: Boolean, enabled: Boolean, tap: () -> Unit) =
+    Box(Modifier.height(48.dp).clip(RoundedCornerShape(24.dp)).background(if (on) Teal else Teal.copy(alpha = 0.18f)).clickable(enabled = enabled,onClick = tap).padding(horizontal = 20.dp),contentAlignment = Alignment.Center) {
+        Text(t,color = if (on) Color(0xFF06201E) else Color.White,fontSize = 15.sp)
+    }
+
+@Composable private fun Pick(t: String, sub: String, on: Boolean, enabled: Boolean, set: (Boolean) -> Unit) =
+    Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { set(!on) }.padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { Text(t,color = if (enabled) Color.White else Quiet,fontSize = 16.sp); Text(sub,color = Quiet,fontSize = 13.sp) }
+        Switch(on,{ set(it) },enabled = enabled)
+    }
