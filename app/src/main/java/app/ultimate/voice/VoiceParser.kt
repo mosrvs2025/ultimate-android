@@ -22,6 +22,8 @@ sealed interface Say {
     data class Call(val who: String) : Say
     data class Dash(val what: DashDo) : Say
     data class Tell(val what: TellMe) : Say
+    /** The helper itself: put it away, or have it stay on screen. */
+    data class Buddy(val show: Boolean) : Say
     data object Help : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
@@ -44,6 +46,8 @@ class VoiceParser(apps: List<AskName>) {
         val t = clean(said)
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
+        if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)
+        if (Regex("(?:come back|come here|stay(?: here| with me| on (?:my|the) screen)?|show yourself|come out|wake up|don t (?:go|hide))").matches(t)) return Say.Buddy(true)
         val a = first(said, t)
         if (a !is Say.Question) return a
         // "I need to call the bank", "let's head home": what comes after is the request.

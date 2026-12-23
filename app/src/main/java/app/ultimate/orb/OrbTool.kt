@@ -59,7 +59,7 @@ import app.ultimate.core.GooeySwitch
 
 class OrbTool : Tool {
     override val id = "orb"
-    override val title = "Floating orb"
+    override val title = "Floating helper"
     override val tagline = "Ultimate on top of every app"
     override val icon = Icons.Rounded.BubbleChart
     override val acceptedMimePrefixes = emptyList<String>()
@@ -82,19 +82,19 @@ private fun OrbScreen(onExit: () -> Unit) {
         // Coming back from the permission screen with it granted finishes what the switch started.
         if (allowed && on) OrbService.resume(context)
     }
-    Scaffold(topBar = { BackBar(onExit, "Floating orb") }) { pad ->
+    Scaffold(topBar = { BackBar(onExit, "Floating helper") }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            Box(Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
-                val t = rememberInfiniteTransition(label = "demo")
-                val y by t.animateFloat(-10f, 10f, infiniteRepeatable(tween(1600, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "y")
-                Box(Modifier.graphicsLayer { translationY = y * density }.size(72.dp).shadow(14.dp, CircleShape).clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(30.dp), tint = Color.White)
-                }
+            var look by remember { mutableStateOf(Buddy.look(context)) }
+            // Tap it to see its moods: each one is what it looks like when that is really going on.
+            var mood by remember { mutableStateOf(Mood.Calm) }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
+                else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Show the orb", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Keep it on screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(if (allowed) "Floats over every app" else "Needs “Display over other apps”", style = MaterialTheme.typography.bodySmall)
                 }
                 GooeySwitch(on && allowed, { want ->
@@ -109,10 +109,15 @@ private fun OrbScreen(onExit: () -> Unit) {
             var auto by remember { mutableStateOf(OrbSettings.auto(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Show it when I leave the app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                    Text("Press home or switch apps and the orb appears by itself. It hides while you are in Ultimate.", style = MaterialTheme.typography.bodySmall)
+                    Text("Bring it back when I leave the app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                    Text("Even after you put it away. It hides while you are in Ultimate.", style = MaterialTheme.typography.bodySmall)
                 }
                 GooeySwitch(auto && allowed, { want -> auto = want; OrbSettings.setAuto(context, want); if (want && !Settings.canDrawOverlays(context)) context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) })
+            }
+            var tapTalks by remember { mutableStateOf(Buddy.tapTalks(context)) }
+            if (look != BuddyLook.Plain) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Tap to talk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tapTalks) "Hold for tools" else "Tap for tools, hold to talk", style = MaterialTheme.typography.bodySmall) }
+                GooeySwitch(tapTalks, { tapTalks = it; Buddy.setTapTalks(context, it) })
             }
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }
@@ -129,9 +134,12 @@ private fun OrbScreen(onExit: () -> Unit) {
             if (!allowed) Button({ context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) }) { Text("Allow display over other apps") }
             Text("How it works", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             listOf(
-                "Tap" to "Your tools bloom out around it. The ones you use most come first.",
+                (if (tapTalks) "Tap" else "Hold") to "Talk to it. It listens only while its card is open.",
+                (if (tapTalks) "Hold" else "Tap") to "Your tools bloom out around it. The ones you use most come first.",
                 "Drag" to "Put it anywhere. Where it rests is your choice above.",
-                "Drag to ✕" to "Puts it away. Turn it back on here.",
+                "Into the side" to "Push it half off the screen and it stays there, peeking. Tap to bring it out.",
+                "Say \u201chide\u201d" to "It goes away. Open the microphone on home and say \u201ccome back\u201d.",
+                "Drag to ✕" to "Puts it away too.",
                 "Media and quick" to "A petal with play, skip, volume and a few shortcuts (torch, Internet, sound, display).",
                 "Drop text on it" to "Keeps it in your clipboard history and copies it.",
                 "While working" to "It breathes, with a ring showing progress. A card peeks out when the job is done; tap the card to open it.",

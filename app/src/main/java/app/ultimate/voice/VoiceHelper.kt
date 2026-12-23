@@ -11,6 +11,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateFormat
+import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
 import app.ultimate.ask.AskKind
@@ -32,6 +33,7 @@ import app.ultimate.launcher.LauncherRepo
 import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
+import app.ultimate.orb.OrbService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
@@ -74,9 +76,18 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Call -> call(s.who)
         is Say.Dash -> dash(s.what)
         is Say.Tell -> tell(s.what)
+        is Say.Buddy -> buddy(s.show)
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Question -> question(s.text)
+    }
+
+    private fun buddy(show: Boolean): VoiceReply {
+        if (!BuildConfig.HAS_ORB) return VoiceReply("I can't stay on screen in this app")
+        if (!show) return if (OrbService.on(app)) VoiceReply("See you later", spoken = "See you later. Ask me to come back any time.", done = true) { OrbService.set(app, false) } else VoiceReply("I'm not on your screen now")
+        if (!Settings.canDrawOverlays(app)) return VoiceReply("I need your OK to stay on screen", "Android calls it Display over other apps", need = AskNeed("Allow it", open = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.packageName))))
+        OrbService.set(app, true)
+        return VoiceReply("I'm here", done = true)
     }
 
     // ---- music

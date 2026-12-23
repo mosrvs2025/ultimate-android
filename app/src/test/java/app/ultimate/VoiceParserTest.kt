@@ -19,7 +19,7 @@ class VoiceParserTest {
 
     private fun kind(s: Say): String = when (s) {
         is Say.Play -> "play ${s.app?.label ?: "-"} ${s.what ?: "-"}"; is Say.Media -> s.key.name; is Say.Volume -> if (s.steps > 0) "up" else "down"; is Say.Go -> "go ${s.saved?.name ?: s.to}"
-        is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
+        is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
         is Say.Control -> when (val q = s.quick) { is Quick.Timer -> "timer ${q.seconds}"; is Quick.Alarm -> "alarm ${q.hour}:${q.minute}"; is Quick.Sum -> "sum ${q.answer}"; is Quick.Controls -> "set ${q.list[0].name} ${q.value ?: q.on}" }
     }
 
@@ -115,6 +115,11 @@ what's the date today|tell Date
 stop|bye
 never mind|bye
 what can you do|help
+hide|hide
+please go hide|hide
+go to sleep|hide
+come back|stay
+stay on my screen|stay
 """.trim().lines().map { it.substringBefore('|') to it.substringAfter('|') }
 
     @Test fun whatPeopleSay() {

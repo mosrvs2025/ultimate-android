@@ -11,7 +11,9 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
+import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
+import app.ultimate.orb.OrbService
 import app.ultimate.core.UltimateTheme
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -67,7 +69,10 @@ class HomeActivity : FragmentActivity() {
 
     /** Apps may have been installed or removed while away. */
     override fun onResume() {
-        super.onResume(); presses.intValue++; lifecycleScope.launch { repo.load() }
+        super.onResume()
+        // The helper you keep on screen is there on home too.
+        if (BuildConfig.HAS_ORB) OrbService.resume(this)
+; presses.intValue++; lifecycleScope.launch { repo.load() }
         // The opportunistic battery reading: coming home is something you already do, so it costs no wakeup (throttled to 1 per 5 min).
         app.ultimate.battery.BatterySampler.sampleAsync(this, "home")
     }

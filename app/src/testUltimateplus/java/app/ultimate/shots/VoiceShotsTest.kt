@@ -5,10 +5,13 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +27,9 @@ import app.ultimate.drive.DashCamService
 import app.ultimate.drive.DriveSignal
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.BuddyFace
+import app.ultimate.orb.BuddyLook
+import app.ultimate.orb.Mood
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
 import app.ultimate.voice.Say
@@ -60,7 +66,7 @@ class VoiceShotsTest {
     private fun show(s: VoiceScreen, level: Float = 0.6f) {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
-            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}) } } }
+            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, stays = true, onStay = {}) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700)
     }
     private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
@@ -77,6 +83,13 @@ class VoiceShotsTest {
         save("voice-car-sideways-answer"); val b = compose.onNodeWithContentDescription("Talk").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("$b", b.height > 200 && b.bottom <= 768)
         compose.onNodeWithText("Ask ChatGPT").assertIsDisplayed()
+    }
+
+    @Test fun everyFace() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
+            Mood.entries.chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { m -> BuddyFace(l, m, Modifier.size(88.dp).padding(4.dp), level = { 0.6f }) } } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("buddy-faces")
     }
 
     private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(app)) }

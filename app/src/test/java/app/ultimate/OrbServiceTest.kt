@@ -47,10 +47,15 @@ class OrbServiceTest {
         orb.measure(View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.AT_MOST), View.MeasureSpec.makeMeasureSpec(200, View.MeasureSpec.AT_MOST))
         assertTrue(orb.isAttachedToWindow)
 
-        // A tap opens the bloom window over the screen.
+        // A tap talks to it.
         val t = SystemClock.uptimeMillis()
         orb.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, 10f, 10f, 0))
         orb.dispatchTouchEvent(MotionEvent.obtain(t, t + 50, MotionEvent.ACTION_UP, 10f, 10f, 0))
+        assertEquals(app.ultimate.voice.VoiceActivity::class.java.name, shadowOf(context).nextStartedActivity.component!!.className); assertEquals(1, windows().size)
+        // Holding opens the bloom window over the screen.
+        orb.dispatchTouchEvent(MotionEvent.obtain(t + 100, t + 100, MotionEvent.ACTION_DOWN, 10f, 10f, 0))
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(450))
+        orb.dispatchTouchEvent(MotionEvent.obtain(t + 100, t + 600, MotionEvent.ACTION_UP, 10f, 10f, 0))
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32))
         assertEquals(2, windows().size)
 
@@ -65,6 +70,27 @@ class OrbServiceTest {
         ShadowSettings.setCanDrawOverlays(false)
         Robolectric.buildService(OrbService::class.java).create().destroy()
         assertTrue(windows().isEmpty())
+    }
+
+    /** Home asks for it again right after leaving the app. That was once taken for a crash. */
+    @Test fun askingTwiceIsNotACrash() {
+        ShadowSettings.setCanDrawOverlays(true)
+        context.getSharedPreferences("orb", 0).edit().putBoolean("on", true).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create()
+        OrbService.resume(context); assertTrue(OrbService.on(context)); c.destroy()
+        context.getSharedPreferences("orb", 0).edit().clear().commit()
+    }
+
+    @Test fun pushedIntoTheSideItPeeksAndATapBringsItOut() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        fun touch(a: Int, x: Float, at: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + at, a, x, 10f, 0))
+        touch(MotionEvent.ACTION_DOWN, 1000f, 0); touch(MotionEvent.ACTION_MOVE, 500f, 40); touch(MotionEvent.ACTION_MOVE, -2000f, 80); touch(MotionEvent.ACTION_UP, -2000f, 120)
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
+        val prefs = context.getSharedPreferences("orb", 0); assertTrue(prefs.getBoolean("tucked", false)); assertTrue(prefs.getInt("tuckX", 0) < 0)
+        touch(MotionEvent.ACTION_DOWN, 10f, 500); touch(MotionEvent.ACTION_UP, 10f, 540)
+        assertFalse(prefs.getBoolean("tucked", true)); assertEquals(null, shadowOf(context).nextStartedActivity)
+        c.destroy(); prefs.edit().clear().commit()
     }
 
     @Test fun aStartThatNeverFinishedLeavesTheOrbOff() {
