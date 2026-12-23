@@ -3,7 +3,7 @@ name: Watch face on a watch
 on:
   push:
     branches: ['claude/**']
-    paths: ['face/**', 'scripts/watch-face.py', '.github/workflows/watch-face.yml']
+    paths: ['face/**', 'scripts/watch-face*', '.github/workflows/watch-face.yml']
   workflow_dispatch:
 permissions:
   contents: read
