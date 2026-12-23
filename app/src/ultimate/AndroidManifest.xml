@@ -89,7 +89,7 @@
         <service android:name="app.ultimate.launcher.EdgeRailService" android:exported="false" />
         <activity android:name="app.ultimate.launcher.HomeActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"
             android:excludeFromRecents="true" android:clearTaskOnLaunch="true" android:resumeWhilePausing="true" android:taskAffinity="app.ultimate.home"
-            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" android:windowSoftInputMode="adjustResize"
+            android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" android:windowSoftInputMode="adjustResize"
             android:theme="@style/Theme.Ultimate.Home" android:label="Ultimate Home">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

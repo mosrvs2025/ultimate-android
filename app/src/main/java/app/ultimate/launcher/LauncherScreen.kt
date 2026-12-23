@@ -269,9 +269,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val pulseBackdrop = settings.backdrop == Backdrop.Pulse
     val ambientMs by rememberHudFrameClock(active = pulseBackdrop, motion = motion)
     val lightTick = rememberLightTick()
-    androidx.compose.runtime.CompositionLocalProvider(LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
+    val tilt = rememberTilt(settings.tilt && motion && autoLoad)
+    val dockGlideScope = androidx.compose.runtime.rememberCoroutineScope()
+    val dockGlide = remember { Glide(dockGlideScope) }; val dialGlide = remember { Glide(dockGlideScope) }
+    val unfolding = { place.unfold.moving(android.os.SystemClock.uptimeMillis()) }
+    androidx.compose.runtime.CompositionLocalProvider(LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(settings.backdrop.colors))
-        .onSizeChanged { rootH = it.height.toFloat() }
+        .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
         .then(if (motion) Modifier.rememberTouch(repo.touched, rootView) else Modifier)
         .drawBehind {
             if (!pulseBackdrop) return@drawBehind
@@ -352,6 +356,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // The one thing you're in the middle of, if any.
         val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
         val moment = if (settings.moments) rememberMoment(repo, drive) else null
+        // The home that adapts: what it is set up for right now, if anything. Never while you're arranging it.
+        val sceneNow = rememberScene(repo, settings.scenes, drive, homePresses, live = autoLoad)
+        val scene = sceneNow.takeIf { !place.on }
         // The smart dock along the bottom: the apps you open that aren't already favourites on screen. Refreshed each minute and on coming home.
         val dockHidden by repo.dockHidden.collectAsState()
         val dockPinned by repo.dockPinned.collectAsState()
@@ -372,7 +379,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val rest by animateFloatAsState(if (clockOpen) 0f else 1f, androidx.compose.animation.core.tween(if (motion) 180 else 0), label = "rest")
         val restShown by remember { androidx.compose.runtime.derivedStateOf { rest > 0.02f } }
         val sideFacts = if (settings.dial.isNotEmpty() && !styled) rememberSideFacts(repo, settings.dial, homePresses) else null
-        val sideCards = remember(sideFacts, settings.dial) { sideFacts?.let { SideCards.build(settings.dial, it) }.orEmpty() }
+        val sideCards = remember(sideFacts, settings.dial, scene?.kind) { sideFacts?.let { SideCards.build(settings.dial, it, driving = scene?.kind == SceneKind.Car) }.orEmpty() }
         // Moving and resizing, right here. Only the original home is free to reorder; the other styles fill the screen themselves.
         val arrange = if (styled) settings.arrange.copy(order = HomePart.entries) else settings.arrange
         val keep: (HomeArrange) -> Unit = { a -> repo.update { it.copy(arrange = if (styled) a.copy(order = it.arrange.order) else a) } }
@@ -408,7 +415,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 Column(Modifier.fitWidth().touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); clockOpen = !clockOpen },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; place.picked = HomePart.Clock }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown) }
-                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
                                 androidx.compose.animation.AnimatedVisibility(clockOpen,
                                     enter = if (motion) androidx.compose.animation.expandVertically(spring(0.75f, Spring.StiffnessMediumLow), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.9f, androidx.compose.ui.graphics.TransformOrigin(0f, 0f)) else androidx.compose.animation.EnterTransition.None,
                                     exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut() else androidx.compose.animation.ExitTransition.None) { ClockPanel(Modifier.padding(top = 14.dp), onAsking = { clockAsking = true }) }
@@ -416,6 +423,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
                         MomentSlot(repo, moment.takeIf { current == null && !clockOpen }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
+                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen }, tight = moment != null, onMonth = { clockOpen = true }, Modifier.padding(top = 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -444,9 +452,17 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         } }
                         else androidx.compose.foundation.layout.BoxWithConstraints(room.graphicsLayer { translationY = stretch.now * 0.6f; alpha = rest }) {
                             // The dial stands beside the favourites, a little closer to the letters than they do. With no room for both, there is no dial.
-                            val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value)?.dp
-                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty()) { FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha)) }
-                            if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },
+                            val rowed = settings.favLayout == FavLayout.List && settings.dockLabels || settings.favLayout == FavLayout.Numbered
+                            val bigger by animateFloatAsState(if (rowed) HomeScenes.grow(scene?.grow ?: 1f, dock.size, 62f * settings.dockIcons.scale.coerceAtLeast(1f) * arrange.spot(part).scale, maxHeight.value) else 1f,
+                                if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
+                            val dialWide = if (sideCards.isEmpty() || centred || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
+                            ArrangePart(part, place, arrange, centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty()) {
+                                val d = LocalDensity.current
+                                androidx.compose.runtime.CompositionLocalProvider(LocalDensity provides androidx.compose.ui.unit.Density(d.density * bigger, d.fontScale)) {
+                                    FavouritesBlock(repo, dock, favs.isEmpty() && apps.isNotEmpty(), settings, Modifier.alpha(favAlpha))
+                                }
+                            }
+                            if (dialWide != null && current == null && !place.on) SideDial(sideCards, repo.dialAt, lead = scene?.dial, onRest = { repo.dialAt = it }, onChoose = { openSettings(SettingsPage.Home) },
                                 onOpen = { c -> if (!runSide(view.context, c)) when (c.face) {
                                     SideFace.Note -> { noteFirst = null; notesOpen = true }
                                     SideFace.Next -> clockOpen = true
@@ -454,7 +470,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     SideFace.Record -> onOpenTool("recorder", null)
                                     SideFace.Drive -> onOpenTool("drive", null)
                                     else -> Unit
-                                } }, modifier = Modifier.align(Alignment.TopEnd).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
+                                } }, modifier = Modifier.align(Alignment.TopEnd).then(if (motion) Modifier.glide(dialGlide, unfolding) else Modifier).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
                         }
                     }
                 }
@@ -534,14 +550,19 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         // It steps aside while a letter's apps are open (its room stays reserved, so nothing jumps).
         androidx.compose.animation.AnimatedVisibility(dockShown && current == null && !searching && !settingsOpen && !styles && !picking && !place.on,
             modifier = Modifier.align(Alignment.BottomCenter).then(unseen).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
-                .onGloballyPositioned { if (current == null && !dragging) dockTop = it.positionInRoot().y },
+                .onGloballyPositioned { if (current == null && !dragging) dockTop = it.positionInRoot().y }.then(if (motion) Modifier.glide(dockGlide, unfolding) else Modifier),
             enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { it / 2 },
             exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { it / 2 }) {
             val labels = remember(apps) { apps.associate { it.pkg to it.label } }
-            HomeDock(repo, dockPinned, dockApps, labels, glow = nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
+            val lead = scene?.dockFirst.orEmpty()
+            HomeDock(repo, dockPinned, HomeScenes.dock(lead, dockApps, dockPinned, dockHidden), labels, glow = lead.firstOrNull { it in labels } ?: nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
                 onSearch = { drawer.hide(); searching = true }, onOpenUltimate = onOpenUltimate,
                 onPick = { pickFor = it; picking = true }, onHeight = { dockH = it })
         }
+
+        // ---- winding down: a warm dark veil over home. Touches go through it.
+        val calm by animateFloatAsState(scene?.dim ?: 0f, if (motion) androidx.compose.animation.core.tween(1_400) else androidx.compose.animation.core.snap(), label = "calm")
+        if (calm > 0.01f) Box(Modifier.fillMaxSize().drawBehind { drawRect(Color(0xFF120700), alpha = 0.28f * calm) })
 
         // ---- Desktop's A–Z drawer
         if (settings.homeStyle == HomeStyle.Desktop && !settingsOpen) AppDrawer(repo, apps, settings, drawer)
@@ -817,7 +838,11 @@ private val DIAL_RAIL = 52.dp
 internal object SideRoom {
     private const val RAIL = 58f
     private const val NAMES = 148f
-    fun width(room: Float): Float? = (room - RAIL - NAMES).takeIf { it >= 84f }?.coerceAtMost(if (room > 520f) 190f else 116f)
+    /** The room the names really have on a cover screen, beside the widest dial there. */
+    private const val SHOWN = 162f
+    /** [bigger]: how much the names have grown. They keep their room and the dial gives way, down to its narrowest. */
+    fun width(room: Float, bigger: Float = 1f): Float? = (room - RAIL - NAMES).takeIf { it >= 84f }?.coerceAtMost(if (room > 520f) 190f else 116f)
+        ?.let { if (bigger <= 1f) it else minOf(it, (room - RAIL - SHOWN * bigger).coerceAtLeast(84f)) }
 }
 private val RAIL_SLIDE = 94.dp
 
