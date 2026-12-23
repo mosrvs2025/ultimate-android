@@ -9,6 +9,8 @@ internal class BlindRun(val start: Long, val choices: List<String>) {
     val prompts = (choices + choices).shuffled()
     private val rows = StringBuilder("trial,ms,source,x,y,z,arrival_ms,rtt_ms,age_ms\n")
     val counts = linkedMapOf<String,Int>()
+    val motion = MotionTrials()
+    fun labels() = prompts.map { choices.indexOf(it)+1 }
     private val coverage = IntArray(6)
     var samples = 0
         private set
@@ -25,6 +27,7 @@ internal class BlindRun(val start: Long, val choices: List<String>) {
         val values=data.optJSONArray("values") ?: return
         val value=values.optDouble(0)
         if (!value.isFinite()) return
+        for (axis in 0 until minOf(3,values.length())) motion.add(source,n,ms,axis,values.optDouble(axis))
         val arrival=(data.optLong("arrivalNs",ns)-start)/1000000
         rows.append(n).append(',').append(ms).append(',').append(source).append(',').append(value)
         for (i in 1..2) {
