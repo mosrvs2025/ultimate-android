@@ -214,11 +214,11 @@ object SettingsCodec {
 enum class SettingsPage(val title: String, val subtitle: String, val words: String, val launcherOnly: Boolean = true) {
     Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt sketch draw letter bubbles shelves categories pinch grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
-    Effects("Effects", "Water, wobble, the cube, and how things close", "effects effect animation animations water ripple ripples wobbly wobble jelly cube page pages magic lamp genie burn fire shatter linux compiz fun fancy calm"),
     Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset adapt adapts automatic morning evening bedtime earbuds earphones tilt light motion dial note notes timer torch calendar cards activity rings heart rate camera cameras"),
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),
+    Effects("Effects", "Water, wobble, the cube, and how things close", "effects effect animation animations water ripple ripples wobbly wobble jelly cube page pages magic lamp genie burn fire shatter linux compiz fun fancy calm"),
     EdgeGestures("Edge gestures", "Swipe from the screen edges: goo, holds and quick tools", "edge swipe goo hold quick tools battery accessibility"),
     Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
     About("About", "Version, build, edition and this phone", "about version build edition device model android api internet offline privacy details copy installed tools info information", launcherOnly = false),
