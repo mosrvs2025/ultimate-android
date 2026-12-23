@@ -1159,7 +1159,27 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
                     if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
-                    bumps.forEach { BumpPlayback(it.atMs, kept) }
+                    if (bumps.isNotEmpty()) {
+                        var comparisons by remember(t, felt, trips) { mutableStateOf<Map<RoadEvent,BumpHistory.Match>?>(null) }
+                        LaunchedEffect(t, felt, trips) {
+                            comparisons = withContext(Dispatchers.Default) {
+                                val previous = trips.filter { it.endMs < t.startMs }
+                                val history = felt.filter { it.kind == RoadEventKind.Bump }.mapNotNull { e ->
+                                    previous.firstOrNull { e.atMs in it.startMs..it.endMs }?.let { it.startMs to e }
+                                }
+                                bumps.mapNotNull { b -> BumpHistory.compare(b,history)?.let { b to it } }.toMap()
+                            }
+                        }
+                        Section("Same road · similar speed")
+                        Note("Phone impact within 20 m and 12% of speed. Only recorded bumps count. Lane, mount and vehicle can change the reading.")
+                        bumps.forEach { b ->
+                            Note(when0(b.atMs))
+                            val match = comparisons?.get(b)
+                            if (match == null) Note(if (comparisons == null) "Comparing…" else "Need matching bumps on three earlier drives.")
+                            else Note("%.2f g now · %.2f g median on %d earlier drives".format(match.currentG,match.medianG,match.passes))
+                            BumpPlayback(b.atMs, kept)
+                        }
+                    }
                     passed[t.startMs]?.let { n ->
                         if (t.startMs in listed) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22303B)).clickable { wifi = t.startMs }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("$n Wi-Fi network${if (n == 1) "" else "s"}", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f)); Text("List and map ›", color = Accent, fontSize = 15.sp)
