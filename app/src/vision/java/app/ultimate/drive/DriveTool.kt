@@ -705,7 +705,7 @@ private fun DrivePage(
 
         DashPanel(mps != null && mps < 0.5f, s, dash, road, driving, offered, onRecord, onDismissOffer)
         if (mps != null && mps < 0.65f) {
-            if (saved.isNotEmpty()) Pill("View recent drive · " + when0(saved.first().startMs), onTrips)
+            if (saved.isNotEmpty()) Pill("View recent drive", onTrips)
             if (s.trips) Note("Trips save after 300 m when GPS and video have stopped.")
             ArrivalCard(placeFix, now)
         } else if (saved.isNotEmpty() && dash.startedMs == 0L && !logging) Pill("View recent drive", onTrips)
@@ -723,9 +723,6 @@ private fun DrivePage(
                 KeepBlueprint("From your next drive, each Keep this also saves up to a minute of motion and sensor readings.")
             }
         }
-        // Your other phones' cameras (a rear view, say), with Watch or Start its camera.
-        Section("Second camera · linked phones")
-        PhonesStrip()
 
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Home, if (s.home.isBlank()) "Set home" else "Home", Modifier.weight(1f)) { if (s.home.isBlank()) onSettings() else onGo(s.home) }
@@ -754,6 +751,7 @@ private fun DrivePage(
 private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road: RoadState, driving: Boolean, offered: Boolean, onRecord: () -> Unit, onDismissOffer: () -> Unit) {
     val context = LocalContext.current
     val on = dash.startedMs > 0
+    var inset by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(on) { while (on) { now = System.currentTimeMillis(); delay(500) } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Card).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -773,7 +771,10 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             val stalled = DashHealth.progressLost(android.os.SystemClock.elapsedRealtime(),dash.progressMs)
             if (stalled) Text("No new recording data · check camera",color=Color(0xFFFFCA76),fontWeight=FontWeight.Bold)
             dash.cabinMessage?.let { Text(it,color=Color(0xFFFFCA76),fontSize=18.sp,fontWeight=FontWeight.Bold) }
-            MountPreview(road, s, canAlign)
+            Box(Modifier.fillMaxWidth()) {
+                MountPreview(road, s, canAlign)
+                inset?.let { id -> LinkedInset(id, Modifier.align(Alignment.BottomEnd)) { inset = null } }
+            }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                 Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
                 Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
@@ -785,6 +786,7 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
             BigButton("Keep this", Accent, Modifier.weight(1.4f), icon = Icons.Rounded.Bookmark) { DashCamService.keep(context) }
             BigButton("Stop", Color(0xFF2A323D), Modifier.weight(1f), icon = Icons.Rounded.Stop) { DashCamService.stop(context) }
         }
+        PhonesStrip(if (on) inset else null, if (on) { id: String -> inset = id } else null)
         if (on) Text("Keep this saves what just happened to your gallery, from at least 30 seconds before your tap.", color = Dim, fontSize = 13.sp)
         // Leaving Ultimate pops the camera out by itself; this does it now, so you can switch apps with it on top.
         if (dash.recording && PopOut.enterNow != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
@@ -999,6 +1001,25 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
     val squeeze = remember { app.tools.firstOrNull { it.id == "squeeze" } }
     val kept by store.kept.collectAsState()
     val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf<KeptClip?>(null) }
+    pending?.let { clip ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { pending = null },
+            title = { Text("Delete kept video?") },
+            text = { Text("Remove the clip from ${when0(clip.atMs)} from your gallery? Bump replay will no longer be available for this clip.") },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+                pending = null
+                scope.launch {
+                    val ok = withContext(Dispatchers.IO) {
+                        runCatching { context.contentResolver.delete(Uri.parse(clip.uri), null, null) > 0 }.getOrDefault(false)
+                    }
+                    if (ok) store.removeKept(clip.uri)
+                    else android.widget.Toast.makeText(context, "Could not delete this clip", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }) { Text("Delete video", color = Rec) } },
+            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text("Cancel") } }
+        )
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             RoundButton(Icons.Rounded.ArrowBack, "Back", onBack)
@@ -1018,7 +1039,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                 squeeze?.let { sq -> Text("Make smaller", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp))
                     .clickable { app.shell.open(sq, ToolLaunch(uris = listOf(Uri.parse(c.uri)))) }.padding(horizontal = 10.dp, vertical = 8.dp)) }
                 RoundButton(Icons.Rounded.Close, "Delete this clip") {
-                    scope.launch0 { runCatching { context.contentResolver.delete(Uri.parse(c.uri), null, null) }; store.removeKept(c.uri) }
+                    pending = c
                 }
             }
         }
@@ -1287,7 +1308,7 @@ private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier, d
     }
 }
 
-private fun CoroutineScope.launch0(block: suspend () -> Unit) { launch { withContext(Dispatchers.IO) { block() } } }
+
 
 @Composable private fun Section(t: String) = Text(t, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
 @Composable private fun Note(t: String) = Text(t, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
