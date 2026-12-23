@@ -39,6 +39,9 @@ class OrbServiceTest {
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
     private fun windows(): List<View> = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views
 
+    /** Small editions like Squeeze share this code but have no floating helper. */
+    @Before fun onlyWhereThereIsOne() = org.junit.Assume.assumeTrue(BuildConfig.HAS_ORB)
+
     @Test fun orbAppearsAndBloomsWithoutCrashing() {
         ShadowSettings.setCanDrawOverlays(true)
         val controller = Robolectric.buildService(OrbService::class.java).create()

@@ -179,7 +179,7 @@ class Reminders internal constructor(private val c: Context, private val file: F
 
     companion object {
         @Volatile private var one: Reminders? = null
-        fun get(c: Context): Reminders = one ?: synchronized(this) { one ?: Reminders(c.applicationContext, File(c.applicationContext.filesDir, "reminders.json")).also { one = it } }
+        fun get(c: Context): Reminders = one?.takeIf { it.c === c.applicationContext } ?: synchronized(this) { one?.takeIf { it.c === c.applicationContext } ?: Reminders(c.applicationContext, File(c.applicationContext.filesDir, "reminders.json")).also { one = it } }
         /** One that just went off, for the helper's bubble. */
         val ringing = MutableStateFlow<Reminder?>(null)
         fun canNotify(c: Context) = c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
