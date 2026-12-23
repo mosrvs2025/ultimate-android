@@ -25,7 +25,7 @@ internal object TripOwners {
     private val locked = listOf("WPA", "WEP", "RSN", "SAE", "EAP", "OWE", "PSK")
 
     fun join(context: Context, camera: Boolean): SharedTrip {
-        val session = shared ?: SharedTrip(System.currentTimeMillis()).also { shared=it }
+        val session = shared ?: SharedTrip(System.currentTimeMillis()).also { shared=it; ReviewLog.start(context) }
         if (reader == null) {
             val app = context.applicationContext
             radio = RoadRadio()
@@ -64,6 +64,7 @@ internal object TripOwners {
         shared=null
         val heard = radio
         radio = RoadRadio()
+        ReviewLog.finish(context,session.startMs,trip.distanceM >= TripLog.MIN_KEEP_M)
         if (trip.distanceM < TripLog.MIN_KEEP_M) return
         val store = DriveStore.get(context)
         val signals = heard.count.takeIf { it > 0 }?.let { RoadSignals(session.startMs, it, heard.travelling()) }
