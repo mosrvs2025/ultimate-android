@@ -110,9 +110,13 @@ internal data class UsualDrive(val leaveMin: Int, val takesMin: Int) {
 /** The first look of the day: home was last seen at least [REST] ago, and it is morning. Kept from then on, once a day. */
 internal object FirstLook {
     const val REST = 3 * 3_600_000L
+    /** A glance before this hour may have been the middle of the night: sleeping on afterwards starts the morning again. */
+    private const val EARLY = 6
+    private const val AGAIN = 90 * 60_000L
     fun woke(lastLook: Long?, now: Long, before: Long?, zone: ZoneId): Long? {
         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-        if (before != null && day(before) == day(now)) return before
+        fun hour(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).hour
+        if (before != null && day(before) == day(now)) return if (hour(before) < EARLY && lastLook != null && now - lastLook >= AGAIN && hour(now) in EARLY - 1..11) now else before
         return now.takeIf { lastLook != null && now - lastLook >= REST && Instant.ofEpochMilli(now).atZone(zone).hour in 4..11 }
     }
 }
@@ -152,7 +156,7 @@ internal object HomeScenes {
         }
         // With nothing to say it stays out of the way.
         if (lines.isEmpty()) return null
-        return Scene(SceneKind.Morning, "morning:${z.toLocalDate()}", "Good morning", f.lastLook?.let { "Because it's your first look since ${clock(it, f)}" } ?: "Because it's your first look today", lines)
+        return Scene(SceneKind.Morning, "morning:$woke", "Good morning", f.lastLook?.let { "Because it's your first look since ${clock(it, f)}" } ?: "Because it's your first look today", lines)
     }
 
     private fun evening(f: SceneFacts): Scene? {

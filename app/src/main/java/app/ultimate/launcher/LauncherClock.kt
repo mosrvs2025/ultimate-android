@@ -62,12 +62,13 @@ internal object PulseTime {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, entry: Boolean = true) {
+internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, entry: Boolean = true, /** Another moment to show, while the clock is slid through the day. */ ride: (() -> Long)? = null) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
     val system24 = android.text.format.DateFormat.is24HourFormat(androidx.compose.ui.platform.LocalContext.current)
     // The real time, re-read at each minute, on date/time/zone changes and whenever home comes back (never counted from when home opened).
-    val now by rememberWallClock()
+    val wall by rememberWallClock()
+    val now = ride?.invoke() ?: wall
     val time = ClockText.time(now, settings.clock, system24)
     val family = look.face
     when (settings.clockLayout) {
@@ -79,7 +80,9 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, 
             Text(LauncherMath.clockLine(now, settings.clock, settings.showDate, system24), color = look.fg.copy(alpha = 0.75f), fontSize = 16.sp, letterSpacing = 1.sp, fontFamily = family)
         }
         ClockLayout.Digital -> {
-            RollingTime(time, TextStyle(color = look.fg, fontSize = 76.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, fontFamily = family, fontFeatureSettings = "tnum"))
+            val big = TextStyle(color = look.fg, fontSize = 76.sp, fontWeight = FontWeight.ExtraLight, letterSpacing = 2.sp, fontFamily = family, fontFeatureSettings = "tnum")
+            // Rolling every digit would lag behind a finger.
+            if (ride != null) Text(time, style = big) else RollingTime(time, big)
             if (settings.showDate) Text(ClockText.format("EEEE, d MMMM", now), color = look.dim, fontSize = 16.sp, letterSpacing = 0.5.sp, fontFamily = family)
         }
         ClockLayout.Terminal -> {
@@ -99,7 +102,7 @@ internal fun ClockBlock(onOpenUltimate: () -> Unit, settings: LauncherSettings, 
             // The frame clock only says when to redraw: it stops while the screen is off or home is behind another app, so the time
             // itself always comes from the system clock (counting from when home opened left the date and seconds days behind).
             val frameMs by rememberHudFrameClock(active = true, motion = motion)
-            val liveMs = if (motion) frameMs.let { PulseTime.live(now) } else now
+            val liveMs = if (ride != null) now else if (motion) frameMs.let { PulseTime.live(now) } else now
             val seconds = ((liveMs % 60_000L) / 1000f).coerceIn(0f, 59.999f)
             val sweep = ((seconds / 60f) * 360f).coerceAtLeast(18f)
             val secText = "%02d".format(Locale.US, seconds.toInt())

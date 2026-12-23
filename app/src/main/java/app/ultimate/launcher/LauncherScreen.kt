@@ -191,6 +191,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     var notesOpen by remember { mutableStateOf(false) }
     var noteFirst by remember { mutableStateOf<Long?>(null) }
     BackHandler(enabled = clockOpen && !settingsOpen && !searching) { clockOpen = false }
+    // Slid sideways, the clock takes home through the day and back.
+    val dayScope = androidx.compose.runtime.rememberCoroutineScope()
+    val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }) { now -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now) } }
+    travel.motion = motion
+    val hintMemory by repo.hints.memory.collectAsState()
+    BackHandler(enabled = travel.on && !settingsOpen && !searching) { travel.goHome() }
+    LaunchedEffect(homePresses) { travel.stop() }
     // Pressing Home puts them away; a note picked in search opens after that, because opening it brings home back too.
     val noteAsked by HomeNotes.open.collectAsState()
     var clockAsking by remember { mutableStateOf(false) }
@@ -343,6 +350,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             )
         })
 
+        val sky by animateFloatAsState(if (travel.on) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 350 else 0), label = "sky")
+        val zone = remember { java.time.ZoneId.systemDefault() }
+        Box(Modifier.fillMaxSize().daySky(travel, zone) { sky })
+
         // ---- left: clock, favourites, or the letter's apps
         // A look with centred favourites centres everything, with the same room either side (the rail is out of the way, or hidden).
         val centred = settings.favLayout == FavLayout.Centered
@@ -376,7 +387,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val away = remember(searching) { PullAway(drawerScope) { searching = false } }
         val seen = { h: Float -> maxOf(homeSeen, (away.y / (h * 0.4f)).coerceIn(0f, 1f)) }
         // The month takes the room under the clock: everything else fades out of its way and comes back when it closes.
-        val rest by animateFloatAsState(if (clockOpen) 0f else 1f, androidx.compose.animation.core.tween(if (motion) 180 else 0), label = "rest")
+        val rest by animateFloatAsState(if (clockOpen || travel.on) 0f else 1f, androidx.compose.animation.core.tween(if (motion) 180 else 0), label = "rest")
         val restShown by remember { androidx.compose.runtime.derivedStateOf { rest > 0.02f } }
         val sideFacts = if (settings.dial.isNotEmpty() && !styled) rememberSideFacts(repo, settings.dial, homePresses) else null
         val sideCards = remember(sideFacts, settings.dial, scene?.kind) { sideFacts?.let { SideCards.build(settings.dial, it, driving = scene?.kind == SceneKind.Car) }.orEmpty() }
@@ -408,22 +419,30 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     HomePart.Clock -> {
                         if (at > 0) Spacer(Modifier.height(20.dp))
                         ArrangePart(part, place, arrange, centred, keep, Modifier.graphicsLayer { translationY = stretch.now }.fillMaxWidth().padding(end = if (headed) 0.dp else railPad).alpha(if (headed || current == null) 1f else 0f)
-                            .onGloballyPositioned { if (headed && current == null && !dragging && !clockOpen) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
+                            .onGloballyPositioned { if (headed && current == null && !dragging && !clockOpen && !travel.on) headerBottom = it.positionInRoot().y + it.size.height }, swaps = !styled, shown = settings.clockLayout != ClockLayout.Hidden) {
                             // What fills the width under the clock doesn't move it: the clock keeps the place it was dragged to.
                             val side = androidx.compose.ui.BiasAlignment.Horizontal((arrange.spot(HomePart.Clock).x ?: if (centred) 0.5f else 0f) * 2 - 1)
                             Column(horizontalAlignment = side) {
-                                Column(Modifier.fitWidth().touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); clockOpen = !clockOpen },
-                                    onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; place.picked = HomePart.Clock }),
-                                    horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown) }
-                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                                Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
+                                    .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { clockOpen = !clockOpen; repo.hints.finish(HomeHint.Month) } },
+                                    onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
+                                    horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
+                                if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && !travel.on && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
+                                androidx.compose.animation.AnimatedVisibility(travel.on,
+                                    enter = if (motion) androidx.compose.animation.expandVertically(spring(0.8f, Spring.StiffnessMedium), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() else androidx.compose.animation.EnterTransition.None,
+                                    exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut() else androidx.compose.animation.ExitTransition.None) {
+                                    DayPanel(travel, Modifier.padding(top = 14.dp)) { m -> travel.stop(); openMark(view.context, repo, m, onOpenTool) }
+                                }
+                                val hint = hintMemory.next(HomeHints.today()).takeIf { (autoLoad || repo.dayFixed != null) && !styled && !clockOpen && !travel.on && !place.on && current == null && moment == null && scene == null && !searching }
+                                if (hint != null) HintLine(hint, Modifier.padding(top = 12.dp)) { repo.hints.finish(hint) }
                                 androidx.compose.animation.AnimatedVisibility(clockOpen,
                                     enter = if (motion) androidx.compose.animation.expandVertically(spring(0.75f, Spring.StiffnessMediumLow), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(spring(0.7f, Spring.StiffnessMediumLow), 0.9f, androidx.compose.ui.graphics.TransformOrigin(0f, 0f)) else androidx.compose.animation.EnterTransition.None,
                                     exit = if (motion) androidx.compose.animation.shrinkVertically(shrinkTowards = Alignment.Top) + androidx.compose.animation.fadeOut() else androidx.compose.animation.ExitTransition.None) { ClockPanel(Modifier.padding(top = 14.dp), onAsking = { clockAsking = true }) }
                             }
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
-                        MomentSlot(repo, moment.takeIf { current == null && !clockOpen }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
-                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen }, tight = moment != null, onMonth = { clockOpen = true }, Modifier.padding(top = 14.dp, end = railPad))
+                        MomentSlot(repo, moment.takeIf { current == null && !clockOpen && !travel.on }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
+                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null, onMonth = { clockOpen = true }, Modifier.padding(top = 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -1062,3 +1081,6 @@ internal fun PeekBar(name: String, accent: Color, onApply: () -> Unit, onKeepEdi
     }
 }
 
+
+/** Whether a screen reader is exploring by touch, which needs more time than an eye does. */
+private fun talkBack(c: android.content.Context) = c.getSystemService(android.view.accessibility.AccessibilityManager::class.java)?.isTouchExplorationEnabled == true
