@@ -92,7 +92,7 @@ internal fun ReportReview(t: Trip, close: () -> Unit) {
             items(warnings) { (index,line) ->
                 val rated = line.substringAfter(" | rated ","").trim()
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Card).padding(14.dp),verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(line.substringBefore(" | rated ").replace(" | Warning · "," · "),color=Color.White,fontSize = 15.sp)
+                Text(sayWarning(line),color=Color.White,fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("right" to "Right","wrong" to "Wrong").forEach { (vote,word) ->
                     Tab(word,rated == vote,!busy) {
                         val updated = data.lines().toMutableList()
@@ -206,3 +206,9 @@ private val Quiet = Color(0xFFA9B3C1)
         Column(Modifier.weight(1f)) { Text(t,color = if (enabled) Color.White else Quiet,fontSize = 16.sp); Text(sub,color = Quiet,fontSize = 13.sp) }
         Switch(on,{ set(it) },enabled = enabled)
     }
+
+/** "+65000 ms | Warning · Seat belt reminder" as you'd say it. */
+internal fun sayWarning(line: String): String {
+    val min = Regex("(\\d+) ms").find(line)?.groupValues?.get(1)?.toLongOrNull()?.div(60_000)
+    return (when { min == null -> ""; min < 1 -> "At the start · "; min < 60 -> "$min min in · "; else -> "${min / 60} h ${min % 60} min in · " }) + line.substringAfter("| Warning · ").substringBefore(" | rated ")
+}

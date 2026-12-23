@@ -32,6 +32,12 @@ import java.io.File
 class ReportShotsTest {
     @get:Rule val compose = createComposeRule()
 
+    @Test fun saysWhenInWords() {
+        org.junit.Assert.assertEquals("1 min in · Seat belt reminder", sayWarning("+65000 ms | Warning · Seat belt reminder | rated wrong"))
+        org.junit.Assert.assertEquals("At the start · Seat belt reminder", sayWarning("+900 ms | Warning · Seat belt reminder"))
+        org.junit.Assert.assertEquals("1 h 5 min in · Too close", sayWarning("+3900000 ms | Warning · Too close"))
+    }
+
     @Test fun rateAWarning() {
         val c = ApplicationProvider.getApplicationContext<UltimateApp>(); val f = ReviewLog.file(c, 1_000L).apply { parentFile!!.mkdirs() }
         val j = DriveJournal(); j.record(0, "Ultimate · test phone"); j.record(65_000, "Warning · Seat belt reminder · drive started"); j.record(610_000, "Warning · Too close to the car ahead"); f.writeText(j.render())
