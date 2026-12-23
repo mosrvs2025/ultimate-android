@@ -17,6 +17,7 @@ import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.DragEvent
 import android.view.Gravity
@@ -186,8 +187,9 @@ class OrbService : Service() {
         super.onCreate()
         if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
         prefs.edit().putBoolean("starting", true).commit()
+        running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -196,7 +198,8 @@ class OrbService : Service() {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
         when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke() }
-        return START_NOT_STICKY
+        // One you keep around comes back when Android has closed the app to make room.
+        return if (on(this)) START_STICKY else START_NOT_STICKY
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -205,8 +208,9 @@ class OrbService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         scope.cancel()
-        listOfNotNull(orbView, bloomView, peekView, targetView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         orbView = null; bloomView = null; peekView = null; targetView = null
         runCatching { owner.stop() }
         super.onDestroy()
@@ -241,7 +245,7 @@ class OrbService : Service() {
         orbParams = overlayParams(orbPx, orbPx).apply {
             x = prefs.getInt("x", sw - orbPx - (6 * density).toInt()); y = prefs.getInt("y", (sh * 0.35f).toInt())
         }
-        val content = compose { OrbFace(progress, busy, nearTarget, dropHover, unread, workIcon) }
+        val content = compose { OrbFace(progress, busy, nearTarget, dropHover, unread, workIcon, look, mood) }
         // A frame takes every touch itself (Compose would measure drags against a window that moves with the finger).
         val frame = object : FrameLayout(this) { override fun onInterceptTouchEvent(ev: MotionEvent?) = true }
         // Compose looks for its lifecycle from the window's root view, so the frame carries it too, not just the ComposeView.
@@ -249,11 +253,16 @@ class OrbService : Service() {
         frame.addView(content)
         frame.setOnTouchListener(OrbTouch())
         frame.setOnDragListener { _, e -> onDrag(e) }
-        frame.contentDescription = "Ultimate orb. Tap for tools, drag to move."
+        frame.contentDescription = "Ultimate helper. Tap to talk, hold for tools, drag to move."
+        // For screen readers and switches, which can't tell a tap from a hold here.
+        androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Talk") { _, _ -> VoiceActivity.open(this); true }
+        androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Open tools") { _, _ -> bloom(); true }
         wm.addView(frame, orbParams)
         orbView = frame
         val (sx, sy) = OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())
-        orbParams.x = sx; orbParams.y = sy; wm.updateViewLayout(frame, orbParams)
+        orbParams.x = sx; orbParams.y = sy
+        if (tucked.value) orbParams.x = if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100
+        wm.updateViewLayout(frame, orbParams)
     }
 
     private fun statusBar() = resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: (24 * density).toInt()
@@ -262,14 +271,16 @@ class OrbService : Service() {
     private inner class OrbTouch : View.OnTouchListener {
         private var downX = 0f; private var downY = 0f; private var startX = 0; private var startY = 0
         private var dragging = false
+        private var held = false
+        private val hold = Runnable { held = true; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); if (talks()) bloom() else VoiceActivity.open(this@OrbService) }
         private val slop = ViewConfiguration.get(this@OrbService).scaledTouchSlop
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start() }
+                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime(); v.postDelayed(hold, 420); v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start() }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { dragging = true; showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; v.removeCallbacks(hold); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         val (tx, ty) = targetCenter()
                         val near = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 90 * density)
@@ -282,19 +293,34 @@ class OrbService : Service() {
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
-                    hideTarget()
+                    hideTarget(); v.removeCallbacks(hold)
                     if (dragging) {
                         if (nearTarget.value) { nearTarget.value = false; putAway(); return true }
-                        snapToEdge(v)
-                    } else if (e.actionMasked == MotionEvent.ACTION_UP) bloom()
+                        val side = BuddyMind.tuck(orbParams.x, orbPx, screen().first)
+                        if (side != null) tuck(v, side) else { tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); snapToEdge(v) }
+                    } else if (e.actionMasked == MotionEvent.ACTION_UP && !held) when {
+                        // Peeking: a tap brings it out first.
+                        tucked.value -> { tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); snapToEdge(v) }
+                        talks() -> VoiceActivity.open(this@OrbService)
+                        else -> bloom()
+                    }
                 }
             }
             return true
         }
     }
 
+    /** Half over the side, with its eyes showing. */
+    private fun tuck(v: View, x: Int) {
+        tucked.value = true
+        prefs.edit().putBoolean("tucked", true).putInt("tuckX", x).putInt("x", x).putInt("y", orbParams.y).apply()
+        val from = orbParams.x
+        ValueAnimator.ofFloat(0f, 1f).apply { duration = 260; addUpdateListener { a -> orbParams.x = (from + (x - from) * a.animatedValue as Float).toInt(); if (v.isAttachedToWindow) wm.updateViewLayout(v, orbParams) } }.start()
+    }
+
     private fun snapToEdge(v: View) {
         val (sw, sh) = screen()
+        if (tucked.value) { tuck(v, if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100); return }
         val (sx, sy) = OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())
         val fromX = orbParams.x; val fromY = orbParams.y
         ValueAnimator.ofFloat(0f, 1f).apply {
@@ -322,6 +348,107 @@ class OrbService : Service() {
             "internet" -> panel(android.provider.Settings.Panel.ACTION_INTERNET_CONNECTIVITY)
             "sound" -> panel(android.provider.Settings.Panel.ACTION_VOLUME)
             "brightness" -> panel(android.provider.Settings.ACTION_DISPLAY_SETTINGS)
+        }
+    }
+
+    private val look by lazy { MutableStateFlow(Buddy.look(this)) }
+    private val mood = MutableStateFlow(Mood.Calm)
+    private val tucked by lazy { MutableStateFlow(prefs.getBoolean("tucked", false)) }
+    private var touched = SystemClock.elapsedRealtime()
+    /** Whether a tap talks. Without a face it stays the orb it was: a tap opens the tools. */
+    private fun talks() = look.value != BuddyLook.Plain && Buddy.tapTalks(this) && VoiceActivity.here(this)
+
+    /** What it notices: the voice card, work, new notifications, music, the battery and the hour. Looked at only while the screen is on. */
+    private fun watchMood() {
+        scope.launch { Buddy.looks.collect { it?.let { l -> look.value = l } } }
+        val seen = MutableStateFlow(BuddyMind.Facts())
+        scope.launch {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            while (true) {
+                if (power.isInteractive && look.value != BuddyLook.Plain) {
+                    val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
+                    val music = withContext(Dispatchers.IO) { OrbMedia.nowPlaying(this@OrbService) != null }
+                    seen.value = BuddyMind.Facts(music = music, battery = level, charging = (b?.getIntExtra("plugged", 0) ?: 0) != 0, hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), idleMs = SystemClock.elapsedRealtime() - touched)
+                }
+                delay(12_000)
+            }
+        }
+        scope.launch { combine(seen, combine(Buddy.voice, feels) { v, x -> v ?: x }, busy, unread, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+    }
+
+    // ---- What it has on its mind ----
+
+    private var thoughtView: View? = null
+    private val thought = MutableStateFlow<Thought?>(null)
+    private val thoughtShown = MutableStateFlow(false)
+    private var thoughtJob: kotlinx.coroutines.Job? = null
+    /** The face that goes with what it is saying. */
+    private val feels = MutableStateFlow<Mood?>(null)
+    private fun wide() = screen().let { (w, h) -> w > h * 1.25f }
+
+    /** Looks at your day once a minute while the screen is on, and speaks up when there is a reason to. */
+    private fun watchDay() {
+        scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
+        scope.launch {
+            val power = getSystemService(android.os.PowerManager::class.java)
+            var since = SystemClock.elapsedRealtime(); var last = since
+            while (true) {
+                delay(60_000)
+                val t = SystemClock.elapsedRealtime()
+                // Slept or dark in between: the stretch of looking at the screen starts over.
+                if (!power.isInteractive || t - last > 150_000) since = t
+                last = t
+                if (!power.isInteractive || app?.inApp?.value == true || thoughtView != null || bloomView != null || peekView != null || Buddy.voice.value != null || DayReader.busy(this@OrbService, wide())) continue
+                val said = withContext(Dispatchers.IO) { runCatching {
+                    val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
+                    val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt())
+                    val m = ThoughtStore.memory(this@OrbService)
+                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
+                }.getOrNull() } ?: continue
+                think(said, 15_000)
+            }
+        }
+    }
+
+    private fun think(t: Thought, forMs: Long) {
+        thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
+        if (thoughtView == null) {
+            val (sw, sh) = screen()
+            val orbAt = orbParams.x.coerceIn(0, sw - orbPx); val onLeft = orbAt + orbPx / 2 < sw / 2
+            // The part of it that shows, when it is tucked into the side.
+            val edge = if (onLeft) orbParams.x + orbPx else sw - orbParams.x
+            val w = (300 * density).toInt().coerceAtMost(sw - edge - (8 * density).toInt())
+            val p = overlayParams(w, WindowManager.LayoutParams.WRAP_CONTENT).apply {
+                x = if (onLeft) edge else sw - edge - w
+                y = orbParams.y.coerceAtMost(sh - (190 * density).toInt()).coerceAtLeast(0)
+            }
+            thoughtView = compose {
+                val now by thought.collectAsState(); val on by thoughtShown.collectAsState()
+                now?.let { ThoughtBubble(it, on, onLeft, onChoice = { c -> choose(it, c) }) { closed(it) } }
+            }.also { wm.addView(it, p) }
+        }
+        // The window first, then the growing: it starts from nothing.
+        scope.launch { delay(16); thoughtShown.value = true }
+        thoughtJob = scope.launch { delay(forMs); letGo() }
+    }
+
+    private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null }
+    private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
+    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Reminder) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
+
+    private fun choose(t: Thought, c: Choice) {
+        ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
+        when (c.what) {
+            ThoughtDo.Close -> goAway()
+            ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
+            ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
+            ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }
+            ThoughtDo.Alarm -> { goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
+                // The clock app opens with the time filled in, for you to change or save.
+                runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            ThoughtDo.Directions -> { goAway(); runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(c.arg))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
     }
 
@@ -530,6 +657,8 @@ class OrbService : Service() {
 
     companion object {
         const val EXTRA_PEEK = "peek"
+        /** The orb is up in this process: a second start is not a crash. */
+        @Volatile private var running = false
         const val BLOOM = "app.ultimate.orb.BLOOM"
         const val CLOSE = "app.ultimate.orb.CLOSE"
         fun on(context: Context) = context.getSharedPreferences("orb", Context.MODE_PRIVATE).getBoolean("on", false)
@@ -542,7 +671,7 @@ class OrbService : Service() {
         fun resume(context: Context) {
             val prefs = context.getSharedPreferences("orb", Context.MODE_PRIVATE)
             // The last start never got past its first seconds: it crashed, so leave the orb off rather than crash again.
-            if (prefs.getBoolean("starting", false)) { prefs.edit().putBoolean("starting", false).putBoolean("on", false).putBoolean("crashed", true).apply(); return }
+            if (prefs.getBoolean("starting", false) && !running) { prefs.edit().putBoolean("starting", false).putBoolean("on", false).putBoolean("crashed", true).apply(); return }
             if (on(context) && Settings.canDrawOverlays(context)) runCatching { context.startService(Intent(context, OrbService::class.java)) }
         }
         /** True once after the orb was switched off because it crashed. */
@@ -574,7 +703,7 @@ private const val PILL_W = 168f
 private val ORB_BRUSH = Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))
 
 @Composable
-private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<Boolean>, near: MutableStateFlow<Boolean>, hover: MutableStateFlow<Boolean>, unread: MutableStateFlow<Int>, job: MutableStateFlow<androidx.compose.ui.graphics.vector.ImageVector?>) {
+private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<Boolean>, near: MutableStateFlow<Boolean>, hover: MutableStateFlow<Boolean>, unread: MutableStateFlow<Int>, job: MutableStateFlow<androidx.compose.ui.graphics.vector.ImageVector?>, looks: MutableStateFlow<BuddyLook>, moods: MutableStateFlow<Mood>) {
     val jobIcon by job.collectAsState()
     val p by progress.collectAsState()
     val news by unread.collectAsState()
@@ -588,7 +717,10 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) { appear.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) }
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
+        val look by looks.collectAsState(); val mood by moods.collectAsState()
+        // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize())
+        else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
             androidx.compose.animation.Crossfade(if (overTarget) "x" else if (working && jobIcon != null) "job" else "idle", label = "face") { face ->

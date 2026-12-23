@@ -19,9 +19,14 @@ sealed interface Say {
     data class Open(val app: AskName) : Say
     data class Control(val quick: Quick) : Say
     data class Note(val text: String) : Say
+    /** Bring it up again at [at]; with no time it asks when. */
+    data class Remind(val text: String, val at: java.time.LocalDateTime?, val again: app.ultimate.orb.Again) : Say
+    data object Reminders : Say
     data class Call(val who: String) : Say
     data class Dash(val what: DashDo) : Say
     data class Tell(val what: TellMe) : Say
+    /** The helper itself: put it away, or have it stay on screen. */
+    data class Buddy(val show: Boolean) : Say
     data object Help : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
@@ -44,6 +49,9 @@ class VoiceParser(apps: List<AskName>) {
         val t = clean(said)
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
+        if (Regex("(?:what are|show|show me|list|read|read me|do i have any) ?(?:all )?(?:my )?reminders|my reminders").matches(t)) return Say.Reminders
+        if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)
+        if (Regex("(?:come back|come here|stay(?: here| with me| on (?:my|the) screen)?|show yourself|come out|wake up|don t (?:go|hide))").matches(t)) return Say.Buddy(true)
         val a = first(said, t)
         if (a !is Say.Question) return a
         // "I need to call the bank", "let's head home": what comes after is the request.
@@ -93,12 +101,24 @@ class VoiceParser(apps: List<AskName>) {
         }
     }
 
+    private fun remind(said: String, rest: String): Say? {
+        val f = app.ultimate.orb.RemindWhen.read(digits(rest), java.time.LocalDateTime.now())
+        if (f.text.isBlank()) return null
+        // The words as you said them, with their capitals.
+        val text = if (f.at == null) tail(said, rest) else tail(said, f.text).let { x -> if (x != f.text) x else { val was = said.split(Regex("[\\s,.]+")).associateBy { it.lowercase(Locale.ROOT) }; f.text.split(' ').joinToString(" ") { was[it] ?: it } } }
+        return Say.Remind(text, f.at, f.again)
+    }
+
     private fun note(said: String, t: String): Say? {
+        Regex("^(?:set|make|add|create|give me) (?:me )?a reminder (?:to|for|about|that)? ?(.+)$").find(t)?.let { return remind(said, it.groupValues[1]) }
         val m = Regex("^(?:make |take |write |add |leave )?(?:me )?(?:a )?(?:note|notes)(?: (?:to self|that says|saying|that|to|about|of))? (.+)$|^(?:write|jot)(?: this| that)? down(?: that)? (.+)$|^(?:remember|remind me|don t (?:let me )?forget)(?: that| to| about)? (.+)$").find(t) ?: return null
         val rest = m.groupValues.drop(1).first { it.isNotEmpty() }
         // "Remember where I parked?" asks; it doesn't tell.
         if (Regex("^(?:where|when|what|who|how)\\b").containsMatchIn(rest)) return null
         Regex("^in (.+?(?:minutes?|hours?|seconds?))$").find(digits(rest))?.let { x -> (QuickAsk.of("timer " + x.groupValues[1]) as? Quick.Timer)?.let { return Say.Control(it) } }
+        if (Regex("^(?:remind me|don t let me forget|don t forget to)\\b").containsMatchIn(t)) return remind(said, rest)
+        // "Remember to" is a note, unless you said when.
+        if (t.startsWith("remember to ")) (remind(said, rest) as? Say.Remind)?.takeIf { it.at != null }?.let { return it }
         return Say.Note(tail(said, rest))
     }
 

@@ -19,7 +19,7 @@ class VoiceParserTest {
 
     private fun kind(s: Say): String = when (s) {
         is Say.Play -> "play ${s.app?.label ?: "-"} ${s.what ?: "-"}"; is Say.Media -> s.key.name; is Say.Volume -> if (s.steps > 0) "up" else "down"; is Say.Go -> "go ${s.saved?.name ?: s.to}"
-        is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
+        is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
         is Say.Control -> when (val q = s.quick) { is Quick.Timer -> "timer ${q.seconds}"; is Quick.Alarm -> "alarm ${q.hour}:${q.minute}"; is Quick.Sum -> "sum ${q.answer}"; is Quick.Controls -> "set ${q.list[0].name} ${q.value ?: q.on}" }
     }
 
@@ -92,7 +92,12 @@ turn off the flashlight|set Flashlight false
 turn on bluetooth|set Bluetooth true
 dim the screen|set Brightness 20
 make a note to buy milk|note buy milk
-remind me to call the dentist|note call the dentist
+remind me to call the dentist|remind call the dentist when
+remind me to call the dentist at five|remind call the dentist once
+remind me in twenty minutes to check the oven|remind check the oven once
+remind me every morning to stretch|remind stretch daily
+set a reminder for tomorrow to pay rent|remind pay rent once
+what are my reminders|reminders
 remember that I parked on level 3|note I parked on level 3
 note pick up Sam at 5|note pick up Sam at 5
 what's 15 percent of 80|sum 12
@@ -115,6 +120,11 @@ what's the date today|tell Date
 stop|bye
 never mind|bye
 what can you do|help
+hide|hide
+please go hide|hide
+go to sleep|hide
+come back|stay
+stay on my screen|stay
 """.trim().lines().map { it.substringBefore('|') to it.substringAfter('|') }
 
     @Test fun whatPeopleSay() {
@@ -155,7 +165,7 @@ set a twenty five minute timer|timer 1500
 wake me at 5 45 am|alarm 5:45
 set an alarm for eight thirty|alarm 8:30
 turn off wifi|set Wifi false
-don't let me forget to get gas|note get gas
+don't let me forget to get gas|remind get gas when
 take a note the red car cut me off|note the red car cut me off
 what's my next appointment|?
 when did i last charge my phone|?
@@ -317,6 +327,7 @@ set my alarm for six thirty am|alarm 6:30
 kill the flashlight|set Flashlight false
 make a note call the insurance company tomorrow|note call the insurance company tomorrow
 don't forget i lent sam twenty bucks|note i lent sam twenty bucks
+remember to call mom at five|remind call mom once
 what's twenty percent of sixty|sum 12
 where's my car|?
 how fast was i going|?
@@ -380,7 +391,7 @@ alarm for five am tomorrow|alarm 5:0
 turn on my flashlight|set Flashlight true
 brightness all the way up|set Brightness 100
 note to self check tire pressure|note check tire pressure
-remind me to get an oil change|note get an oil change
+remind me to get an oil change|remind get an oil change when
 what's 45 plus 30|sum 75
 how much did i drive this month|?
 what's the last text i got|?

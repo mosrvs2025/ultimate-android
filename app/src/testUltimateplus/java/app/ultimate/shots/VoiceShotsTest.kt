@@ -5,10 +5,13 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +27,7 @@ import app.ultimate.drive.DashCamService
 import app.ultimate.drive.DriveSignal
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.*
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
 import app.ultimate.voice.Say
@@ -60,7 +64,7 @@ class VoiceShotsTest {
     private fun show(s: VoiceScreen, level: Float = 0.6f) {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
-            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}) } } }
+            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, stays = true, onStay = {}) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700)
     }
     private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
@@ -77,6 +81,26 @@ class VoiceShotsTest {
         save("voice-car-sideways-answer"); val b = compose.onNodeWithContentDescription("Talk").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("$b", b.height > 200 && b.bottom <= 768)
         compose.onNodeWithText("Ask ChatGPT").assertIsDisplayed()
+    }
+
+    @Test fun thoughts() {
+        val tapped = mutableListOf<String>(); compose.mainClock.autoAdvance = false
+        val list = listOf(Thought(ThoughtKind.Event, "a", "Dentist in 20 minutes", listOf(Choice("Directions", ThoughtDo.Directions), Choice("Got it", ThoughtDo.Close))) to true,
+            Thought(ThoughtKind.HowAreYou, "b", "How's your day going?", Feeling.entries.map { Choice(it.label, ThoughtDo.Feel, it.name) }, Mood.Happy) to false,
+            Thought(ThoughtKind.Reminder, "c", "Did you get to this? Take the trash out", listOf(Choice("Done", ThoughtDo.Done), Choice("In an hour", ThoughtDo.Later))) to true)
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) { list.forEach { (t, left) ->
+            val on = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }; androidx.compose.runtime.LaunchedEffect(Unit) { on.value = true }
+            androidx.compose.foundation.layout.Row { if (left) BuddyFace(BuddyLook.Dots, t.mood, Modifier.size(60.dp)); androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { ThoughtBubble(t, on.value, left, { tapped += it.label }) { tapped += "close" } }; if (!left) BuddyFace(BuddyLook.Bot, t.mood, Modifier.size(60.dp)) } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(600); save("buddy-thinking")
+        compose.mainClock.advanceTimeBy(2_500); save("buddy-thoughts")
+        compose.onNodeWithText("Rough").performClick(); assertEquals(listOf("Rough"), tapped)
+    }
+
+    @Test fun everyFace() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
+            Mood.entries.chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { m -> BuddyFace(l, m, Modifier.size(88.dp).padding(4.dp), level = { 0.6f }) } } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("buddy-faces")
     }
 
     private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(app)) }

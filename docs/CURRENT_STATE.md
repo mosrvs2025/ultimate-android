@@ -95,7 +95,7 @@ Descriptions are each tool's own tagline.
 | 28 | `cleanup` | Clean up | both | Swipe, de-duplicate and free space |
 | 29 | `storage` | Storage | both | See exactly what fills your phone |
 | 30 | `terminal` | Terminal | both | Run commands on your phone |
-| 31 | `orb` | Floating orb | both | Ultimate on top of every app |
+| 31 | `orb` | Floating helper | both | Ultimate on top of every app |
 | 32 | `rules` | Rules | both | When this happens, do that |
 | 33 | `focus` | Focus | both | A little companion that keeps you on task |
 | 34 | `timeline` | You | both | How you're doing: body, mind, days and what your phone knows |

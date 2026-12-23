@@ -2,7 +2,7 @@
 
 A small card over whatever is on screen. Say what you want; it does it and goes away.
 
-**Open it** with the microphone in home's search bar, the microphone in Drive, **Talk** in the dash cam's pop-up, **Talk** in the floating orb,
+**Open it** with the microphone in home's search bar, the microphone in Drive, **Talk** in the dash cam's pop-up, a tap on the [floating helper](HELPER.md),
 or the phone's side button (its settings → *Open it with the side button* → choose Ultimate as the assistant app). *Car or headset talk button*
 is a switch, off to begin with; not every car sends that button to the phone.
 
@@ -15,6 +15,8 @@ is a switch, off to begin with; not every car sends that button to the phone.
 | "Set a timer for ten minutes", "volume 40", "flashlight on" | The phone. Wi-Fi and Bluetooth open Android's own switch: apps may not flip them |
 | "Call mom" | The dialler, with the number in it. You press call |
 | "Make a note to buy milk" | A note on home |
+| "Remind me to call Mom at 5", "every weekday at 8 to clock in" | A [reminder](HELPER.md) |
+| "Hide", "come back" | The floating helper |
 | "Where did I park?", "how was my last drive?", "did Sam text me?" | Answered from the phone's own records, the same as [Ask](ASK.md) |
 | Anything about the world | It says it doesn't know, and passes your words to an AI app or the web when you tap |
 

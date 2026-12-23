@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.24.0", listOf(
+            "New: the floating orb is now a helper with a face. Pick Dots, Bot or Drop. It listens with big eyes, wears headphones when music plays, and gets sleepy late at night.",
+            "Tap it to talk, hold it for your tools. It listens only after you tap it.",
+            "It stays on your screen if you want it to, on home too. Push it into the side and it peeks, or say \u201chide\u201d and \u201ccome back\u201d.",
+            "Reminders by voice: \u201cremind me to call Mom at 5\u201d, \u201cevery morning to stretch\u201d. They come as a notification and as a thought bubble, and it asks again if you didn't get to it.",
+            "It checks in on you: something about to start, no alarm before an early morning, a low battery, a long stretch without a break, or how your day is going. Choose Never, Now and then, or Often.",
+            "It keeps quiet while you drive, in a call, sideways and in Do Not Disturb. Everything it knows stays on this phone.",
+        ), tries = listOf("orb", "launcher")),
         Entry("3.23.0", listOf(
             "New: talk to Ultimate. Tap the microphone in home's search bar, in Drive or in the dash cam's pop-up, and say it: play Suno, take me home, keep that, turn it up, set a timer for ten minutes.",
             "It answers questions about your phone out loud: where did I park, how was my last drive, did Sam text me.",

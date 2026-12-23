@@ -48,6 +48,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,8 +71,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
+import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.Buddy
+import app.ultimate.orb.BuddyFace
+import app.ultimate.orb.BuddyLook
+import app.ultimate.orb.Mood
+import app.ultimate.orb.OrbService
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -105,18 +112,32 @@ class VoiceActivity : ComponentActivity() {
     private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listen() else screen = VoiceScreen(note = "I need the microphone to hear you. Nothing you say is kept or sent.", offerMic = true) }
     private val more = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { screen = screen.copy(reply = null, mode = VoiceMode.Idle); if (it.values.any { v -> v }) lastSay?.let(::carry) }
     private var lastSay: Say? = null
+    private var buddyLook by mutableStateOf(BuddyLook.Dots)
+    /** Whether the helper floats on screen when this card is closed. */
+    private var stays by mutableStateOf(false)
+    private fun stay(on: Boolean) {
+        if (on && !Settings.canDrawOverlays(this)) { getSharedPreferences("orb", MODE_PRIVATE).edit().putBoolean("on", true).apply(); runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }; return }
+        OrbService.set(this, on); stays = on
+    }
+    override fun onResume() {
+        super.onResume(); buddyLook = Buddy.look(this)
+        // Back from Android's page with the OK given: it does what you had asked for.
+        if (BuildConfig.HAS_ORB) { stays = OrbService.on(this) && Settings.canDrawOverlays(this); if (stays) OrbService.resume(this) }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
+            val speaking by mouth.speaking.collectAsState()
+            val mood = moodOf(screen, speaking); LaunchedEffect(mood) { Buddy.voice.value = mood }
             VoiceCard(screen, { level }, prefs.getBoolean("talk", true), prefs.getBoolean("typing", false), carButton(this),
                 onMic = { when (screen.mode) { VoiceMode.Listening -> ear?.done(); else -> { again = 0; start() } } }, onClose = ::finish,
                 onSay = { hear(listOf(it)) }, onRow = { finish(); it.run() },
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) } } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null,
                 onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
         }
         if (savedInstanceState == null) start()
@@ -172,7 +193,7 @@ class VoiceActivity : ComponentActivity() {
         if (screen.reply?.done != true) mouth.hush()
         if (!isFinishing && screen.mode == VoiceMode.Listening) finish()
     }
-    override fun onDestroy() { ear?.cancel(); audio.abandonAudioFocusRequest(hold); super.onDestroy() }
+    override fun onDestroy() { Buddy.voice.value = null; ear?.cancel(); audio.abandonAudioFocusRequest(hold); super.onDestroy() }
 
     companion object {
         fun intent(c: Context) = Intent(c, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -193,6 +214,7 @@ private val Ink = Color(0xF2101620); private val Fg = Color(0xFFF3F6FB); private
 internal fun VoiceCard(
     s: VoiceScreen, level: () -> Float, talk: Boolean, typing: Boolean, carButton: Boolean, onMic: () -> Unit, onClose: () -> Unit, onSay: (String) -> Unit, onRow: (app.ultimate.ask.AskRow) -> Unit,
     onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
+    mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null,
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -205,7 +227,7 @@ internal fun VoiceCard(
                 Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "One moment"; else -> "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Round(Icons.Rounded.Close, "Close", onClose)
             }
-            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant); return@Column }
+            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay); return@Column }
             val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
                 s.reply?.let { r ->
@@ -221,9 +243,9 @@ internal fun VoiceCard(
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
             } }
-            if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, onMic); words(Modifier.weight(1f)) }
+            if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, look, mood, onMic); words(Modifier.weight(1f)) }
             // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
-            else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, onMic) }
+            else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, look, mood, onMic) }
         }
     }
 }
@@ -241,9 +263,11 @@ internal fun VoiceCard(
         if (sub.isNotBlank()) Text(sub, color = c.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
-@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit) {
+@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?) {
     var a by remember { mutableStateOf(talk) }; var b by remember { mutableStateOf(typing) }; var c by remember { mutableStateOf(carButton) }
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> LookTile(l, l == look, Modifier.weight(1f)) { onLook(l) } } }
         Toggle("Answer out loud", "With the phone's own voice", a) { a = it; onTalk(it) }
         Toggle("Phone's voice typing as a backup", "Only when this phone can't recognise speech by itself. It may use the internet", b) { b = it; onTyping(it) }
         Toggle("Car or headset talk button", "Offers this when you hold the talk button. Not every car sends it", c) { c = it; onCarButton(it) }
@@ -256,8 +280,23 @@ internal fun VoiceCard(
     Switch(on, set)
 }
 
+/** What the helper's face shows for what the card is doing. */
+internal fun moodOf(s: VoiceScreen, speaking: Boolean): Mood = when {
+    s.mode == VoiceMode.Listening -> Mood.Listening
+    s.mode == VoiceMode.Thinking -> Mood.Thinking
+    speaking -> Mood.Talking
+    s.reply?.done == true -> Mood.Happy
+    s.note != null -> Mood.Puzzled
+    else -> Mood.Calm
+}
+
+@Composable private fun LookTile(l: BuddyLook, on: Boolean, m: Modifier, onClick: () -> Unit) = Column(m.clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = if (on) 0.16f else 0.06f)).border(2.dp, if (on) Teal else Color.Transparent, RoundedCornerShape(20.dp)).clickable(onClick = onClick).padding(vertical = 10.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    if (l == BuddyLook.Plain) Box(Modifier.size(48.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Teal, Violet))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Mic, null, tint = Color(0xFF07131C)) } else BuddyFace(l, if (on) Mood.Happy else Mood.Calm, Modifier.size(48.dp))
+    Text(l.label, color = Fg, fontSize = 13.sp, maxLines = 1)
+}
+
 /** The microphone: a living ring that moves with your voice, so you can tell from the corner of your eye that it hears you. */
-@Composable private fun Orb(mode: VoiceMode, level: () -> Float, onClick: () -> Unit) {
+@Composable private fun Orb(mode: VoiceMode, level: () -> Float, look: BuddyLook, mood: Mood, onClick: () -> Unit) {
     var time by remember { mutableFloatStateOf(0f) }
     val live = mode == VoiceMode.Listening || mode == VoiceMode.Thinking
     LaunchedEffect(live) { if (live) { val t0 = withFrameNanos { it }; val from = time; while (true) withFrameNanos { time = from + (it - t0) / 1e9f } } }
@@ -271,6 +310,6 @@ internal fun VoiceCard(
                 drawPath(p, Brush.linearGradient(listOf(Teal, Violet), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)), alpha = if (layer == 0) (if (mode == VoiceMode.Idle || mode == VoiceMode.Answer) 0.85f else 1f) else 0.22f)
             }
         }
-        Icon(Icons.Rounded.Mic, null, tint = Color(0xFF07131C), modifier = Modifier.size(38.dp))
+        if (look == BuddyLook.Plain) Icon(Icons.Rounded.Mic, null, tint = Color(0xFF07131C), modifier = Modifier.size(38.dp)) else BuddyFace(look, mood, Modifier.size(84.dp), level = level)
     }
 }

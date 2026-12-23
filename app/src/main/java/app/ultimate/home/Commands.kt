@@ -55,7 +55,7 @@ object Commands {
         }
         (words + extra) to action
     } + listOf(
-        listOf("orb", "floating button", "bubble") to Action("orb", "Turn on the floating orb", "Floating orb", "orb"),
+        listOf("orb", "floating button", "bubble", "helper", "buddy", "assistant") to Action("orb", "Turn on the floating helper", "Floating helper", "orb"),
         listOf("smaller", "compress", "shrink", "squeeze", "size", "mb", "space", "storage") to Action("squeeze", "Make a video smaller", "Squeeze", "squeeze"),
         listOf("edit", "trim video", "cut video", "caption", "subtitle", "tiktok", "reel", "short", "montage", "film") to Action("studio", "Edit a video", "Studio", "studio"),
         listOf("mp3", "audio", "sound out", "music from", "ringtone", "podcast", "pitch", "bass", "wav", "m4a", "convert") to Action("audio", "Convert or edit audio", "Video to audio", "audio"),

@@ -45,15 +45,18 @@ class VoiceMouth private constructor(private val app: Context) {
         }
     }
 
+    /** Whether it is talking right now. */
+    val speaking = kotlinx.coroutines.flow.MutableStateFlow(false)
+
     fun say(text: String, then: () -> Unit = {}) {
         warm()
         if (!ready) { next = text to then; return }
         audio.requestAudioFocus(duck); after = then
-        if (tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "helper") != TextToSpeech.SUCCESS) finished()
+        if (tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "helper") != TextToSpeech.SUCCESS) finished() else speaking.value = true
     }
 
     fun hush() { next = null; after = null; runCatching { tts?.stop() }; finished() }
-    private fun finished() { audio.abandonAudioFocusRequest(duck); val a = after; after = null; main.removeCallbacks(rest); main.postDelayed(rest, 60_000); a?.invoke() }
+    private fun finished() { speaking.value = false; audio.abandonAudioFocusRequest(duck); val a = after; after = null; main.removeCallbacks(rest); main.postDelayed(rest, 60_000); a?.invoke() }
 
     companion object { @Volatile private var one: VoiceMouth? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: VoiceMouth(c.applicationContext).also { one = it } } }
 }
