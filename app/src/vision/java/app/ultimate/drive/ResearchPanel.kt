@@ -1,0 +1,136 @@
+package app.ultimate.drive
+
+import android.os.SystemClock
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.*
+
+@Composable
+internal fun ResearchPanel(feed: BlueprintFeed, resumed: Boolean, available: Boolean) {
+    val ctx=LocalContext.current
+    val view=LocalView.current
+    val scope=rememberCoroutineScope()
+    val green=Color(0xff71f6d3)
+    val soft=Color(0xffc2d6e9)
+    var open by remember { mutableStateOf(false) }
+    var gestures by remember { mutableStateOf(true) }
+    var run by remember { mutableStateOf<BlindRun?>(null) }
+    var active by remember { mutableStateOf(false) }
+    var elapsed by remember { mutableLongStateOf(0L) }
+    var note by remember { mutableStateOf("") }
+    var guess by remember { mutableStateOf("") }
+    var reveal by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    val session=run
+    val save=rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri ->
+        if (uri!=null && session!=null && !active) {
+            exporting=true
+            scope.launch {
+                note=withContext(Dispatchers.IO) {
+                    runCatching {
+                        checkNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { session.write(it) }
+                        "Saved. Share only the ZIP first."
+                    }.getOrDefault("Couldn’t save. Try another destination.")
+                }
+                exporting=false
+            }
+        }
+    }
+    DisposableEffect(active,feed) {
+        val before=view.keepScreenOn
+        if (active && session!=null) {
+            view.keepScreenOn=true
+            feed.experiment=session
+        }
+        onDispose {
+            if (active) {
+                feed.experiment=null
+                view.keepScreenOn=before
+            }
+        }
+    }
+    val original=remember(run) { feed }
+    LaunchedEffect(active,resumed,available,feed) {
+        if (!active || session==null) return@LaunchedEffect
+        if (!resumed || !available || original!==feed) {
+            active=false
+            run=null
+            note="Experiment interrupted. Keep Blueprint open and sources unchanged."
+            return@LaunchedEffect
+        }
+        while (isActive) {
+            elapsed=(SystemClock.elapsedRealtimeNanos()-session.start)/1000000
+            if (elapsed>=48000) {
+                active=false
+                feed.experiment=null
+                break
+            }
+            delay(100)
+        }
+    }
+    Column(Modifier.fillMaxWidth().background(Color(0xff14243a),RoundedCornerShape(18.dp)).padding(14.dp),
+        verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Text("Research mode   ·   " + if (active) "LIVE" else if (open) "Close ↑" else "Blind test ↓",
+            color=green,modifier=Modifier.fillMaxWidth().clickable(enabled=!active) { open=!open }.padding(vertical=6.dp))
+        if (open) {
+            if (session==null) {
+                Text("Can the sensors tell what you did?",color=Color.White,fontSize=19.sp)
+                Text("Optional: connect a watch on your moving wrist and leave a linked phone on the table. Stay seated. Keep this screen open.",color=soft)
+                Row(Modifier.horizontalScroll(rememberScrollState())) {
+                    listOf("Air drawing","Motion").forEachIndexed { i,label ->
+                        TextButton(onClick={gestures=i==0}) { Text(if (gestures==(i==0)) "✓ $label" else label,color=green) }
+                    }
+                }
+                Text(if (gestures) "Hold this phone upright. Trace small circles, lines or zigzags in the air." else "Follow the prompt with this phone. Keep your movements gentle.",color=soft)
+                Button(enabled=resumed && available,onClick={
+                    val options=if (gestures) listOf("Circle","Vertical line","Zigzag") else listOf("Hold still","Tilt side to side","Lift and lower")
+                    run=BlindRun(SystemClock.elapsedRealtimeNanos(),options)
+                    active=true
+                    elapsed=0
+                    guess=""
+                    reveal=false
+                    note=""
+                }) { Text("Start 48-second test") }
+                if (!available) Text("Finish other recordings first.",color=soft)
+            } else if (active) {
+                val index=(elapsed/8000).toInt().coerceIn(0,5)
+                val within=elapsed%8000
+                Text("Trial ${index+1} / 6   ·   " + if (within<2000) "Get ready" else "Repeat for ${8-within/1000} s",color=green)
+                Text(session.prompts[index],fontSize=26.sp,color=Color.White)
+                Box(Modifier.fillMaxWidth().height(5.dp).background(Color.DarkGray)) {
+                    Box(Modifier.fillMaxWidth(within/8000f).fillMaxHeight().background(green))
+                }
+                Text("${session.samples} readings · ${session.counts.size} channels",color=soft)
+                TextButton(onClick={feed.experiment=null;active=false;run=null}) { Text("Cancel test",color=green) }
+            } else {
+                Text("${session.samples} readings · ${session.counts.size} channels",color=Color.White)
+                if (!session.complete) Text("Some trials have fewer than 10 readings. Repeat before relying on the result.",color=Color.Yellow)
+                Text("ZIP includes motion, environment and available linked signals. No GPS, media or answer key. Unencrypted. This screen holds the key until you leave.",color=soft)
+                Button(enabled=!exporting && session.samples>0,onClick={save.launch("Blueprint-blind.zip")}) { Text("Export blind ZIP") }
+                Text(session.choices.mapIndexed { i,s -> "${i+1} $s" }.joinToString(" · "),color=green)
+                Text("Enter six predicted digits before revealing the key. Random guessing averages 2 of 6.",color=soft)
+                BasicTextField(value=guess,onValueChange={guess=it.filter { c -> c in '1'..'3' }.take(6)},
+                    enabled=!reveal,singleLine=true,textStyle=androidx.compose.ui.text.TextStyle(color=Color.White,fontSize=20.sp),
+                    cursorBrush=SolidColor(green),modifier=Modifier.fillMaxWidth().background(Color(0xff08111c)).padding(12.dp))
+                if (!reveal) TextButton(onClick={reveal=true}) { Text(if (guess.length==6) "Score & reveal" else "Reveal key",color=green) }
+                else Text("Key  "+session.prompts.joinToString("") { (session.choices.indexOf(it)+1).toString() }+
+                    (session.score(guess)?.let { "   ·   $it / 6 correct" } ?: ""),color=green)
+                TextButton(enabled=!exporting,onClick={run=null;note=""}) { Text("Clear & try again",color=soft) }
+            }
+            if (note.isNotEmpty()) Text(note,color=soft)
+        }
+    }
+}

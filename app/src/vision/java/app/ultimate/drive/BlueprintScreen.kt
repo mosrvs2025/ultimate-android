@@ -334,6 +334,8 @@ private fun Capture(exit: () -> Unit, library: () -> Unit, inspect: (File) -> Un
             ScenePanel(transport,feed,resumed,cam.busy,cam.listening || cam.filming)
         }
 
+        ResearchPanel(feed,resumed,!cam.busy && !ambient.active && dash.startedMs==0L)
+
         // ---- the fine print, folded away
         Row(Modifier.fillMaxWidth().clip(curve).clickable { about=!about }.padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically) {
             Text("How Blueprint works & privacy",color=mint,fontSize=15.sp,modifier=Modifier.weight(1f))
