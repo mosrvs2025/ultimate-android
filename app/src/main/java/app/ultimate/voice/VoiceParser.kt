@@ -1,0 +1,243 @@
+package app.ultimate.voice
+
+import app.ultimate.ask.AskName
+import app.ultimate.ask.AskText
+import app.ultimate.ask.PhoneControl
+import app.ultimate.ask.Quick
+import app.ultimate.ask.QuickAsk
+import java.util.Locale
+
+/** Something said, as what to do about it. */
+sealed interface Say {
+    /** Play music: in [app] when one was named, and [what] when a song, artist or station was. */
+    data class Play(val app: AskName? = null, val what: String? = null) : Say
+    data class Media(val key: MediaKey) : Say
+    /** Louder or quieter by a step, or two for "way up". */
+    data class Volume(val steps: Int) : Say
+    /** Drive there. [saved] is a place kept in Drive's settings. */
+    data class Go(val to: String, val saved: SavedPlace? = null) : Say
+    data class Open(val app: AskName) : Say
+    data class Control(val quick: Quick) : Say
+    data class Note(val text: String) : Say
+    data class Call(val who: String) : Say
+    data class Dash(val what: DashDo) : Say
+    data class Tell(val what: TellMe) : Say
+    data object Help : Say
+    data object Stop : Say
+    /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
+    data class Question(val text: String) : Say
+}
+
+enum class MediaKey { Pause, Resume, Next, Previous }
+enum class TellMe { Time, Date, Playing }
+enum class SavedPlace { Home, Work }
+enum class DashDo { Start, Stop, Keep, DriveMode }
+
+/**
+ * Reads a spoken request. Pure and quick, on the phone. Speech arrives without punctuation, with the filler people say, and with app names
+ * misheard, so it looks for what the sentence does first and only then for the name in it.
+ */
+class VoiceParser(apps: List<AskName>) {
+    private val named = apps.filter { it.label.length >= 2 }.map { it to norm(it.label) }.filter { it.second.isNotBlank() }.sortedByDescending { it.second.length }
+
+    fun parse(said: String): Say {
+        val t = clean(said)
+        if (t.isBlank() || t in BYE) return Say.Stop
+        if (HELP.matches(t)) return Say.Help
+        val a = first(said, t)
+        if (a !is Say.Question) return a
+        // "I need to call the bank", "let's head home": what comes after is the request.
+        val rest = t.replace(EASY, ""); if (rest == t || rest.isBlank()) return a
+        return first(tail(said, rest), rest).takeIf { it !is Say.Question && it !is Say.Open } ?: a
+    }
+
+    private fun first(said: String, t: String): Say {
+        if (asks(t)) return tell(t) ?: volume(t) ?: go(t) ?: control(t) ?: dash(t) ?: loose(t) ?: Say.Question(strip(said))
+        return dash(t) ?: tell(t) ?: media(t) ?: volume(t) ?: note(said, t) ?: call(t) ?: go(t) ?: play(t) ?: control(t) ?: open(t) ?: loose(t) ?: Say.Question(strip(said))
+    }
+
+    private fun dash(t: String): Say? {
+        val cam = "(?:the |my )?(?:dash ?cam(?:era)?|dash camera|car camera)"
+        return when {
+            Regex("(?:keep|save|clip|bookmark) (?:(?:that|this)(?: (?:clip|video|moment|one))?|it|the (?:last )?(?:clip|video|minute|moment|part))|(?:keep|save|clip) (?:the |that )?(?:last|past) (?:\\d+ |\\w+ |few |couple of )?(?:seconds?|minutes?|clip)|did you (?:get|see|catch) that").matches(t) -> Say.Dash(DashDo.Keep)
+            Regex("(?:start|open|turn on|switch on|begin|launch|run) $cam(?: recording)?|(?:start |begin )?record(?:ing)? (?:the |my )?(?:drive|road|trip)|turn $cam on|start recording(?: the road)?|$cam on").matches(t) -> Say.Dash(DashDo.Start)
+            Regex("(?:stop|end|close|turn off|switch off|finish) $cam(?: recording)?|turn $cam off|stop recording(?: the (?:road|drive))?|$cam off").matches(t) -> Say.Dash(DashDo.Stop)
+            Regex("(?:start |open |go to |go into |enter |switch to |turn on |back to )?(?:the )?(?:drive|driving|car) mode|start (?:a |the |my )?(?:drive|driving|trip)|i m driving").matches(t) -> Say.Dash(DashDo.DriveMode)
+            else -> null
+        }
+    }
+
+    private fun tell(t: String): Say? = when {
+        Regex("(?:what s |what is |tell me |do you have )?the time(?: is it)?|what time is it(?: now)?").matches(t) -> Say.Tell(TellMe.Time)
+        Regex("(?:what s |what is |tell me )?(?:the |today s )date(?: today)?|what day is (?:it|today)(?: today)?").matches(t) -> Say.Tell(TellMe.Date)
+        Regex("what(?: s| is) (?:this|that|playing|the name of this)(?: (?:song|track|music))?|what(?: s| is) this song called|what song (?:is|was) (?:this|that|playing)|who (?:sings|is singing) (?:this|that)|what am i listening to|name (?:that|this) (?:song|tune)").matches(t) && t !in setOf("what s that", "what s this", "what is that", "what is this") -> Say.Tell(TellMe.Playing)
+        else -> null
+    }
+
+    private fun media(t: String): Say? = when {
+        Regex("(?:pause|stop|hold|kill|cut)(?: (?:it|that|this|playing|playback|everything))?(?: (?:the |this |my )?(?:music|song|track|video|podcast|audio|playback|player))?|(?:shut|turn) (?:it|the music|that|the radio) off|shut up|be quiet|turn off (?:the )?(?:music|song|radio)").matches(t) -> Say.Media(MediaKey.Pause)
+        Regex("(?:resume|unpause|continue|keep playing|carry on|play again)(?: (?:it|that|playing|the |my )*(?:music|song|track|video|podcast|it|playing)?)?|play(?: it)?|(?:press|hit) play|keep going").matches(t) -> Say.Media(MediaKey.Resume)
+        Regex("(?:play |go to |skip to )?(?:the )?next(?: (?:song|track|one|video))?|skip(?: (?:it|this|that|ahead|forward))?(?: (?:song|track|one))?|(?:i )?(?:don t|do not) like this (?:song|one)|change (?:the )?(?:song|track)|another (?:song|one)").matches(t) -> Say.Media(MediaKey.Next)
+        Regex("(?:play |go to |go back to )?(?:the )?(?:previous|last) (?:song|track|one)|go back(?: (?:a|one) (?:song|track))?|previous|play (?:that|it|this)(?: (?:song|one))? again|(?:re)?start (?:the |this )?(?:song|it) (?:over|again|from the (?:beginning|start|top))|replay(?: (?:it|that|this))?(?: song)?").matches(t) -> Say.Media(MediaKey.Previous)
+        else -> null
+    }
+
+    private fun volume(t: String): Say? {
+        val it = "(?:it|this|that|the (?:music|sound|volume|song|audio|radio)|my music|music|volume|sound)"
+        val lot = Regex("\\b(?:way|a lot|much|more|really)\\b").containsMatchIn(t); val n = if (lot) 4 else 2
+        val s = t.replace(Regex("\\b(?:way|a lot|much|a (?:little|bit|tad)(?: bit)?|some more|more|really|little)\\b"), " ").replace(Regex("\\s+"), " ").trim()
+        return when {
+            Regex("turn $it up|turn up $it|(?:make $it )?louder|(?:raise|increase|crank(?: up)?|pump up|bump up) $it(?: up)?|(?:volume|sound|music) up|i can t hear(?: (?:it|this|that|anything|the music))?|it s too quiet|too quiet").matches(s) -> Say.Volume(n)
+            Regex("turn $it down|turn down $it|(?:make $it )?(?:quieter|softer|lower)|(?:lower|decrease|reduce) $it|(?:volume|sound|music) down|(?:it s |that s )?too loud").matches(s) -> Say.Volume(-n)
+            else -> null
+        }
+    }
+
+    private fun note(said: String, t: String): Say? {
+        val m = Regex("^(?:make |take |write |add |leave )?(?:me )?(?:a )?(?:note|notes)(?: (?:to self|that says|saying|that|to|about|of))? (.+)$|^(?:write|jot)(?: this| that)? down(?: that)? (.+)$|^(?:remember|remind me|don t (?:let me )?forget)(?: that| to| about)? (.+)$").find(t) ?: return null
+        val rest = m.groupValues.drop(1).first { it.isNotEmpty() }
+        // "Remember where I parked?" asks; it doesn't tell.
+        if (Regex("^(?:where|when|what|who|how)\\b").containsMatchIn(rest)) return null
+        Regex("^in (.+?(?:minutes?|hours?|seconds?))$").find(digits(rest))?.let { x -> (QuickAsk.of("timer " + x.groupValues[1]) as? Quick.Timer)?.let { return Say.Control(it) } }
+        return Say.Note(tail(said, rest))
+    }
+
+    private fun call(t: String): Say? {
+        val m = Regex("^(?:call|phone|ring|dial|give)(?: up)? (?:my )?(.+?)(?: a (?:call|ring))?(?: (?:on speaker|on the phone|for me))?$").find(t) ?: return null
+        val who = m.groupValues[1]
+        return if (who.split(' ').size > 4 || t.startsWith("give") && " a call" !in t && " a ring" !in t || who in setOf("it", "that", "a", "me")) null else Say.Call(who)
+    }
+
+    private fun go(t: String): Say? {
+        Regex("^.*\\b(?:directions|route|way|navigate|drive|head(?:ing)?) (?:to|towards) (?:the (?:nearest|closest) )?(.+)$").find(t)?.takeIf { !asks(t) || Regex("^(?:what s|what is|how do i|where s|which is) (?:get|the (?:best|fastest|quickest|way))").containsMatchIn(t) && Regex("^(?:the |a |my |\\d|get to )").containsMatchIn(it.groupValues[1]) }?.let { x ->
+            val to = x.groupValues[1].removePrefix("get to ").removePrefix("the nearest ").removePrefix("the closest "); if (!Regex("^(?:my |the )?(?:home|house|work|office|bed|sleep)$").matches(to) && !Regex("^i\\b.*\\b(?:have|had|did)\\b").containsMatchIn(t)) return exact(to)?.let { Say.Open(it) } ?: Say.Go(to)
+        }
+        Regex("^(?:find|look for|search for|show me|i need|where s|where is|is there)(?: me| us)? (?:the |a |an |some )?(.+ (?:nearby|near me|close by|around here|near here))$").find(t)?.let { return Say.Go(it.groupValues[1]) }
+        val m = Regex("^(?:navigate me|navigate us|navigate|directions?|route|get to|get directions|get me directions|give me directions|show me (?:directions|the way)|take me|take us|bring me|bring us|drive me|drive us|drive|get me|get us|let s go|go|head|how do i get|i (?:want|need) to go|start navigation|navigation|find (?:me )?(?:a |an |the )?(?:way|route))(?: back)?(?: (?:to|for|towards))? (.+)$").find(t)
+            ?: Regex("^(?:find|where s|where is|show me|i need|is there)(?: me)? (?:the |a |an |some )?((?:nearest|closest) .+|(?:gas(?: station)?|coffee|food|parking|charger|charging station|ev charger|pharmacy|atm|restroom|bathroom)(?: (?:nearby|near me|close by|around here|near here))?)$").find(t) ?: return null
+        val to = m.groupValues[1].replace(Regex("^(?:the )?(?:to|for) "), "").replace(Regex(" (?:on|in|with|using) (?:google )?maps$| (?:on|with) waze$| please$| now$"), "").trim()
+        if (to.isBlank() || Regex("^(?:up|out|down|off|a|an|some|something|another|more|help)\\b").containsMatchIn(to) || to in setOf("back", "it", "that", "there", "mode", "mode on", "away")) return null
+        if (Regex("^(?:my )?(?:home|house|place|my home|my house|my place)$").matches(to)) return Say.Go("home", SavedPlace.Home)
+        if (Regex("^(?:my |the )?(?:work|office|job)$").matches(to)) return Say.Go("work", SavedPlace.Work)
+        // "Go to Spotify", "take me to settings": an app, not a place.
+        if (Regex("^(?:go|take me|get me|head)\\b").containsMatchIn(t)) exact(to)?.let { return Say.Open(it) }
+        return Say.Go(to.replace(Regex("^(?:the )?(?:nearest|closest) "), ""))
+    }
+
+    private fun play(t: String): Say? {
+        Regex("^(?:put|throw|turn) (?:the |some |my )?(.+) on$").find(t)?.let { x -> music(x.groupValues[1])?.let { return Say.Play(it) } }
+        val m = Regex("^(?:play|put on|throw on|listen to|i (?:want|wanna|would like) (?:to )?(?:listen to|hear|play)|start(?: playing)?|let me hear|let s (?:listen to|hear|play)|queue(?: up)?|turn on)(?: me)?(?: (?:some|a|my|the))? (.+)$").find(t) ?: return null
+        if (Regex("^(?:that|this|the|a|another|the same)? ?(?:different|other|same|new|next|last)? ?(?:one|song|track)(?: again)?$").matches(m.groupValues[1])) return loose(t)
+        val verb = t.substringBefore(m.groupValues[1]); val loose = Regex("^(?:start|turn on) ").containsMatchIn(verb) && "playing" !in verb
+        val body = m.groupValues[1].replace(Regex(" (?:for me|please|now)$"), "").trim()
+        Regex("^(?:(.+?) )?(?:on|in|from|with|using|through|via) (?:the |my )?(.+?)(?: app)?$").find(body)?.let { x ->
+            music(x.groupValues[2])?.let { a -> return Say.Play(a, x.groupValues[1].takeIf { w -> w.isNotBlank() && !generic(w) }?.removePrefix("some ")) }
+        }
+        Regex("^(.+?) (?:songs?|music|playlist)$").find(body)?.let { x -> music(x.groupValues[1])?.let { return Say.Play(it) } }
+        val whole = body.removeSuffix(" app").removeSuffix(" music")
+        music(whole)?.let { return Say.Play(it) }
+        if (generic(body)) return Say.Play()
+        if (loose) return null
+        return Say.Play(null, body)
+    }
+
+    private fun control(t: String): Say? {
+        if (Regex("(?:dim|darken) (?:the |my )?(?:screen|display|phone)").matches(t)) return Say.Control(Quick.Controls(listOf(PhoneControl.Brightness), 20, exact = true))
+        if (Regex("(?:brighten) (?:the |my )?(?:screen|display|phone)").matches(t)) return Say.Control(Quick.Controls(listOf(PhoneControl.Brightness), 80, exact = true))
+        val said = digits(t).replace(Regex("^(?:kill|cut|shut off|shut) (?:the |my )?(?=flashlight|torch|light)"), "turn off ").replace(" my alarm", " an alarm").replace(Regex("^((?:set )?(?:an )?alarm.*\\d ?[ap]m) (?:tomorrow|today|tonight)(?: morning| evening)?$"), "$1").replace(Regex("^(?:what s|what is|how much is|calculate|work out) "), "").let { d -> if (Regex("\\b(?:alarm|wake|get me up)\\b").containsMatchIn(d)) d.replace("get me up", "wake me up").replace(Regex("\\b(\\d{1,2}) ([0-5]\\d)\\b"), "$1:$2") else d }
+        val q = QuickAsk.of(said) ?: return null
+        // A sum needs a sum; a name on its own ("light") is not something to switch by voice.
+        return when (q) {
+            is Quick.Controls -> if (q.exact && (q.value != null || q.on != null || Regex("^(?:open|show|toggle|dim|mute)\\b").containsMatchIn(t) || t in setOf("silent", "vibrate", "do not disturb", "brighter", "flashlight", "torch"))) Say.Control(q.copy(value = q.value ?: when { t.startsWith("dim") -> 20; t == "brighter" -> 80; else -> null })) else null
+            else -> Say.Control(q)
+        }
+    }
+
+    private fun open(t: String): Say? {
+        val m = Regex("^(?:open|launch|show me|show|go to|switch to|bring up|pull up|start|run|use)(?: up)?(?: (?:the|my))? (.+?)(?: app)?$").find(t)
+        val name = m?.groupValues?.get(1) ?: return exact(t)?.let { Say.Open(it) }
+        return exact(name)?.let { Say.Open(it) } ?: if (Regex("^(?:open|launch|switch to|pull up|bring up)\\b").containsMatchIn(t)) near(name, named)?.let { Say.Open(it) } else null
+    }
+
+    /** Starts like a question, so it's never taken for an order by a word or two in it. */
+    private fun asks(t: String) = Regex("^(?:who|what|whats|when|where|why|how|which|whose|is|are|am|was|were|does|do|did|has|have|had|should|tell me)\\b").containsMatchIn(t) && !Regex("^(?:do not|do a|have a)\\b").containsMatchIn(t)
+
+    /** Said some other way: what it most looks like, and only when that is clear. */
+    private fun loose(t: String): Say? {
+        val n = Regex("\\b(\\d{1,3})\\b").find(digits(t))?.groupValues?.get(1)?.toInt()?.takeIf { it in 0..100 }
+        if (n != null && !asks(t)) for ((word, c) in listOf("volume" to PhoneControl.Volume, "sound" to PhoneControl.Volume, "brightness" to PhoneControl.Brightness)) if (" $word" in " $t") return Say.Control(Quick.Controls(listOf(c), n, exact = true))
+        val app = named.firstOrNull { (a, l) -> a.id in app.ultimate.drive.MusicApp.KNOWN && " $l " in " $t " }?.first
+        if (app != null && !asks(t) && Regex("\\b(?:play|put|start|hear|listen|music|want|songs?|gimme|give|get|playing)\\b").containsMatchIn(t)) return Say.Play(app)
+        if (Regex("(?:save|keep|clip) (?:that|this|it)$").containsMatchIn(t) && !asks(t)) return Say.Dash(DashDo.Keep)
+        // About something else altogether, whatever the rest sounds like.
+        if (t.split(' ').size > 10 || Regex("\\b(?:flashlight|lights?|torch|timer|alarm|wifi|bluetooth|tv|game|movie|photos?|messages?|text|email|phone|heat|ac|window|windows|door)\\b").containsMatchIn(t)) return null
+        val (what, sure) = VoiceModel.one.read(t)
+        val needs = when (what) { VoiceModel.Do.Home -> "home|house"; VoiceModel.Do.Work -> "work|office|job"; VoiceModel.Do.Start, VoiceModel.Do.Stop -> "dash|dashcam|camera|cam|record|recording|film|filming|roll"
+            VoiceModel.Do.Play -> "music|song|songs|tunes?|playlist|something|anything|whatever|beats"; VoiceModel.Do.Drive -> "drive|driving|car|road|leaving"; else -> null }
+        if (sure < (if (asks(t)) 0.8f else 0.6f) || needs != null && !Regex("\\b(?:$needs)\\b").containsMatchIn(t)) return null
+        return when (what) {
+            VoiceModel.Do.Pause -> Say.Media(MediaKey.Pause); VoiceModel.Do.Resume -> Say.Media(MediaKey.Resume); VoiceModel.Do.Next -> Say.Media(MediaKey.Next); VoiceModel.Do.Previous -> Say.Media(MediaKey.Previous)
+            VoiceModel.Do.Up -> Say.Volume(2); VoiceModel.Do.Down -> Say.Volume(-2); VoiceModel.Do.Play -> Say.Play()
+            VoiceModel.Do.Home -> Say.Go("home", SavedPlace.Home); VoiceModel.Do.Work -> Say.Go("work", SavedPlace.Work)
+            VoiceModel.Do.Start -> Say.Dash(DashDo.Start); VoiceModel.Do.Stop -> Say.Dash(DashDo.Stop); VoiceModel.Do.Keep -> Say.Dash(DashDo.Keep); VoiceModel.Do.Drive -> Say.Dash(DashDo.DriveMode)
+            VoiceModel.Do.Ask -> null
+        }
+    }
+
+    private fun exact(name: String): AskName? { val n = norm(name); return named.firstOrNull { it.second == n }?.first ?: heard(n) }
+    /** An app after "play" or "on": close is good enough there, so a misheard name still works. */
+    private fun music(name: String): AskName? = exact(name) ?: near(name, named.filter { it.first.id in app.ultimate.drive.MusicApp.KNOWN })
+    /** Names speech turns into other words. */
+    private fun heard(n: String): AskName? = HEARD.entries.firstOrNull { n in it.value }?.let { h -> named.firstOrNull { it.first.id == h.key }?.first }
+    private fun near(name: String, from: List<Pair<AskName, String>>): AskName? {
+        val n = norm(name).replace(" ", ""); if (n.length < 4) return null
+        return from.map { it.first to edits(n, it.second.replace(" ", "")) }.filter { (a, d) -> d <= if (minOf(n.length, a.label.length) >= 7) 2 else 1 }.minByOrNull { it.second }?.first
+    }
+
+    companion object {
+        private val BYE = setOf("stop", "cancel", "never mind", "nevermind", "nothing", "forget it", "close", "go away", "that s all", "that s it", "i m good", "all good", "all set", "we re good", "thanks", "thank you", "no thanks", "bye", "goodbye", "no")
+        private val EASY = Regex("^(?:(?:i|we) (?:really )?(?:need|want|have|got|wanna|gotta|would like|d like)(?: to)?|i m gonna|let s|lets|let me|show me how to|you can|you should|it s time to|time to|(?:can|could) (?:we|you)|how about(?: we)?|why don t (?:we|you)|oh|oh my god|omg|whoa|wow|yeah|yes|sure|gimme|give me)(?: |$)")
+        private val HELP = Regex("help(?: me)?|what can (?:you|i) (?:do|say|ask)(?: (?:you|for me))?|what do you do|how do you work")
+        private val HEARD = mapOf("com.suno.android" to setOf("suno", "sue no", "soon oh", "su no", "sunoh", "sono", "suna", "soono", "sue know", "soon o", "sooner", "suno ai", "uno", "sudo", "sumo", "tsuno", "juno", "sue now"),
+            "com.google.android.youtube" to setOf("you tube", "u tube", "youtube", "yt"), "com.google.android.apps.youtube.music" to setOf("you tube music", "youtube music", "yt music"),
+            "com.spotify.music" to setOf("spot if i", "spotty fi", "spotify"), "com.google.android.apps.maps" to setOf("google maps", "maps"))
+        private fun generic(w: String) = Regex("(?:some |my |the |a )?(?:music|song|songs|tunes|something|anything|a song|audio|playlist|something (?:good|nice|chill))(?: (?:please|now|for me))?").matches(w)
+
+        fun norm(t: String) = AskText.plain(t).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        /** The words, without the politeness and hesitation around them. */
+        fun clean(said: String): String {
+            var t = said.lowercase(Locale.ROOT).replace(Regex("['’]"), " ").replace(Regex("[^\\p{L}\\p{N}%.:+*/-]+"), " ").replace(Regex("[.:](?!\\d)"), " ").replace(Regex("\\s+"), " ").trim()
+            var before: String
+            do { before = t; t = t.replace(LEAD, "").replace(TAIL, "").trim() } while (t != before)
+            return t
+        }
+        private val LEAD = Regex("^(?:hey|hi|hello|ok|okay|yo|um|uh|uhm|so|and|well|alright|all right|now|just|please|ultimate|can you|could you|would you|will you|can we|can i|could i|i want you to|i need you to|i d like you to|i would like you to|go ahead and|try to|help me|quickly|actually|nah|nope|yeah|like|bro|dude|man)(?: |$)")
+        private val TAIL = Regex("(?:^| )(?:please|for me|thanks|thank you|right now|real quick|dude|bro|man|okay|ok|you know)$")
+        /** What was said without the lead-in, in its own spelling, for passing on. */
+        fun strip(said: String): String { val c = clean(said); return if (c.isBlank()) said.trim() else tail(said, c) }
+        /** The last words of [said] that [rest] is made of, with their capitals and commas kept. */
+        internal fun tail(said: String, rest: String): String {
+            val n = rest.split(' ').size; val w = said.trim().split(Regex("\\s+"))
+            for (k in n downTo 1) for (end in w.size downTo (w.size - 3).coerceAtLeast(k)) { val part = w.subList(end - k, end).joinToString(" "); if (clean(part) == rest || bare(part) == rest) return part.trim(',', '.', ' ') }
+            return rest
+        }
+        private fun bare(t: String) = t.lowercase(Locale.ROOT).replace(Regex("['’]"), " ").replace(Regex("[^\\p{L}\\p{N}%.:+*/-]+"), " ").replace(Regex("[.:](?!\\d)"), " ").replace(Regex("\\s+"), " ").trim()
+
+        private val ONES = listOf("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen")
+        private val TENS = mapOf("twenty" to 20, "thirty" to 30, "forty" to 40, "fifty" to 50, "sixty" to 60, "seventy" to 70, "eighty" to 80, "ninety" to 90)
+        /** "twenty five minutes" as "25 minutes", "half an hour" as "30 minutes". */
+        fun digits(t: String): String {
+            var s = t.replace(Regex("\\bhalf an hour\\b|\\ba half hour\\b"), "30 minutes").replace(Regex("\\ban hour and a half\\b"), "90 minutes").replace(Regex("\\b(?:an|one) hour\\b"), "1 hour").replace(Regex("\\ba minute\\b"), "1 minute").replace(Regex("\\ba hundred\\b|\\bone hundred\\b"), "100")
+                .replace(Regex("\\bmax(?:imum)?$"), "100").replace(Regex("\\bhalf(?: ?way)?$"), "50").replace(Regex("\\b([ap])\\.? m\\.?(?= |$)"), "$1m").replace(Regex("\\b([ap])\\.m\\.?"), "$1m")
+            s = s.replace(Regex("\\b(${TENS.keys.joinToString("|")})(?: (${ONES.subList(1, 10).joinToString("|")}))?\\b")) { m -> (TENS.getValue(m.groupValues[1]) + (m.groupValues[2].takeIf { it.isNotEmpty() }?.let(ONES::indexOf) ?: 0)).toString() }
+            s = s.replace(Regex("\\b(${ONES.drop(1).joinToString("|")})\\b")) { ONES.indexOf(it.value).toString() }
+            return s.replace(Regex("(\\d+) times (\\d+)"), "$1*$2").replace(Regex("(\\d+) plus (\\d+)"), "$1+$2").replace(Regex("(\\d+) minus (\\d+)"), "$1-$2").replace(Regex("(\\d+) divided by (\\d+)"), "$1/$2").replace(Regex("(\\d+) percent"), "$1%")
+        }
+
+        fun edits(a: String, b: String): Int {
+            var p = IntArray(b.length + 1) { it }
+            for (i in 1..a.length) { val c = IntArray(b.length + 1); c[0] = i; for (j in 1..b.length) c[j] = minOf(c[j - 1] + 1, p[j] + 1, p[j - 1] + if (a[i - 1] == b[j - 1]) 0 else 1); p = c }
+            return p[b.length]
+        }
+    }
+}

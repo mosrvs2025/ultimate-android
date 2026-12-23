@@ -3,6 +3,7 @@ package app.ultimate.shots
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
@@ -51,8 +52,12 @@ class WifiShotsTest {
     private fun save(n: String) = System.getProperty("screenshots.dir")?.let { compose.onRoot().captureRoboImage(File(File(it).apply { mkdirs() }, "$n.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
     private fun settle(ms: Long = 800) { repeat(4) { Thread.sleep(150); compose.mainClock.advanceTimeBy(ms / 4) } }
 
-    /** Findings and trips are worked out in the background, which takes longer on a busy machine: waits for the words, up to 30 s. */
-    private fun await(text: String) { repeat(50) { settle(); if (compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()) { settle(); return } } }
+    /** Findings and trips are worked out in the background, which takes longer on a busy machine: waits until the words are laid out on screen, up to 30 s. */
+    private fun await(text: String) { repeat(50) {
+        settle(); compose.waitForIdle(); Snapshot.sendApplyNotifications()
+        val there = compose.onAllNodesWithText(text, substring = true)
+        if (there.fetchSemanticsNodes().isNotEmpty() && runCatching { there[0].assertIsDisplayed() }.isSuccess) { settle(); compose.waitForIdle(); return }
+    } }
 
     private fun drive(start: Long): Trip {
         val route = (0..60).map { i -> 40.0 + i * 0.0006 + (if (i > 30) (i - 30) * 0.0004 else 0.0) to -75.0 + (if (i > 20) (i - 20) * 0.0011 else 0.0) }

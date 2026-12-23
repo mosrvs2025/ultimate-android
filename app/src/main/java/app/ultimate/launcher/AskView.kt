@@ -132,6 +132,17 @@ internal class AskState(val app: UltimateApp, val hidden: Set<String>) {
         app.startActivity(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, id).putExtra(MainActivity.EXTRA_QUERY, l.query).putExtra(MainActivity.EXTRA_SOURCE, l.source))
     }
     var people: List<String>? = null
+
+    /** What kind of question [text] is. Typed or spoken, it is read the same way. */
+    suspend fun read(text: String, names: List<AskName>): AskQuery = withContext(Dispatchers.Default) {
+        val parser = AskMemory.of(app).parser()
+        val known = people ?: parser.names(contacts(app)).also { people = it }
+        parser.parse(text, names, known, System.currentTimeMillis())
+    }.let { r ->
+        // One of your own things by its own name ("where are my Bose"), which the phrases can't know.
+        if (r.kind != AskKind.Things && r.kind != AskKind.Drives && LeftStore.here && LeftStore.get(app).let { it.on && LeftThings.asked(text, it.things.value) })
+            r.copy(kind = AskKind.Things, sure = 1f, next = (listOf(r.kind) + r.next).filter { it != AskKind.Other && it != AskKind.Things }) else r
+    }
 }
 
 /** Reads what's typed: simple things at once, questions and the rest of the phone a moment after the typing stops. Null in editions without the launcher's app. */
@@ -145,15 +156,7 @@ internal fun rememberAsk(q: String, apps: List<HomeApp>, hidden: Set<String>): A
         if (text.length < 2) { s.query = null; s.answer = null; s.hits = emptyList(); return@LaunchedEffect }
         delay(160)
         val names = apps.map { AskName(it.pkg, it.label) }
-        val read = withContext(Dispatchers.Default) {
-            val parser = AskMemory.of(app).parser()
-            val people = s.people ?: parser.names(contacts(app)).also { s.people = it }
-            parser.parse(text, names, people, System.currentTimeMillis())
-        }.let { r ->
-            // One of your own things by its own name ("where are my Bose"), which the phrases can't know.
-            if (r.kind != AskKind.Things && r.kind != AskKind.Drives && LeftStore.here && LeftStore.get(app).let { it.on && LeftThings.asked(text, it.things.value) })
-                r.copy(kind = AskKind.Things, sure = 1f, next = (listOf(r.kind) + r.next).filter { it != AskKind.Other && it != AskKind.Things }) else r
-        }.let { r -> s.meant?.takeIf { it.first == text }?.let { r.copy(kind = it.second, sure = 1f, next = (listOf(r.kind) + r.next).filter { k -> k != it.second && k != AskKind.Other }) } ?: r }
+        val read = s.read(text, names).let { r -> s.meant?.takeIf { it.first == text }?.let { r.copy(kind = it.second, sure = 1f, next = (listOf(r.kind) + r.next).filter { k -> k != it.second && k != AskKind.Other }) } ?: r }
         val ask = s.quick == null && read.answers
         val answer = if (ask) s.reader.answer(read) else null
         s.query = read; s.answer = answer
@@ -352,7 +355,7 @@ internal fun LazyListScope.phoneHits(s: AskState, onDone: () -> Unit) {
     }
 }
 
-private val AI = listOf("com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.x.grok" to "Grok")
+internal val AI_APPS = listOf("com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.x.grok" to "Grok")
 
 /** A question about the world, not the phone: hands it to an AI app you already have. Nothing is sent until you send it there. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -360,7 +363,7 @@ private val AI = listOf("com.anthropic.claude" to "Claude", "com.openai.chatgpt"
 internal fun AskElsewhere(q: String) {
     val context = LocalContext.current
     fun send(pkg: String) = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(pkg).putExtra(Intent.EXTRA_TEXT, q)
-    val have = remember { AI.filter { (p, _) -> context.packageManager.resolveActivity(send(p), 0) != null } }
+    val have = remember { AI_APPS.filter { (p, _) -> context.packageManager.resolveActivity(send(p), 0) != null } }
     if (have.isEmpty()) return
     Panel {
         T("Not something on this phone. Ask one of your AI apps", 14, dim = true)

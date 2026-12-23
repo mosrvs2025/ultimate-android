@@ -35,6 +35,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Pause
@@ -309,6 +310,10 @@ internal fun HomeDock(
             androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Search or ask", color = look.fg.copy(alpha = 0.55f), fontSize = 15.sp, fontFamily = look.face, maxLines = 1, modifier = Modifier.weight(1f))
+            val here = androidx.compose.ui.platform.LocalContext.current
+            if (remember { app.ultimate.voice.VoiceActivity.here(here) }) Box(Modifier.size(46.dp).clip(CircleShape).clickable { app.ultimate.voice.VoiceActivity.open(here) }.semantics { contentDescription = "Talk to Ultimate" }, contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(Icons.Rounded.Mic, null, tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
+            }
         }
     }
 }

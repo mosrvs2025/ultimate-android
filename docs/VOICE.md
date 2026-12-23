@@ -1,0 +1,44 @@
+# The voice helper
+
+A small card over whatever is on screen. Say what you want; it does it and goes away.
+
+**Open it** with the microphone in home's search bar, the microphone in Drive, **Talk** in the dash cam's pop-up, **Talk** in the floating orb,
+or the phone's side button (its settings → *Open it with the side button* → choose Ultimate as the assistant app). *Car or headset talk button*
+is a switch, off to begin with; not every car sends that button to the phone.
+
+| Say | What happens |
+|---|---|
+| "Play Suno", "put on Spotify", "next song", "turn it up" | Your player, without leaving the screen when it's already running |
+| "Play Drake on Spotify" | Asked for by name where the app allows it. Suno can't be asked for a certain song from outside, so it carries on where you were and says so |
+| "Take me home", "find a gas station" | Your maps app starts. Home and work come from Drive's settings, else your maps app's own |
+| "Start the dash cam", "keep that", "stop recording" | The dash cam |
+| "Set a timer for ten minutes", "volume 40", "flashlight on" | The phone. Wi-Fi and Bluetooth open Android's own switch: apps may not flip them |
+| "Call mom" | The dialler, with the number in it. You press call |
+| "Make a note to buy milk" | A note on home |
+| "Where did I park?", "how was my last drive?", "did Sam text me?" | Answered from the phone's own records, the same as [Ask](ASK.md) |
+| Anything about the world | It says it doesn't know, and passes your words to an AI app or the web when you tap |
+
+## What stays on the phone
+
+- It listens only while the card is open, and stops when the card closes. What you say isn't kept.
+- Speech is recognised by Android's on-device recogniser. Where a phone has none, it asks before using the phone's usual voice typing, which may use the internet.
+- Music waits while you talk. On Android 13 and newer the helper records by itself and hands that to the recogniser, meant to let the dash cam keep its sound.
+  If a phone's recogniser doesn't take it, the helper notices, asks you to repeat, and from then on lets the recogniser listen directly.
+
+## How well it understands
+
+Rules read the sentence first. When they don't know it, a small model learned from about 350 example phrases gives a second opinion, only among things that need no name,
+and only when it's sure. A sentence that starts like a question is never treated as an order on a word or two.
+
+Each list below was written after the version it measured, and scored before anything was changed:
+
+| List | Right the first time |
+|---|---|
+| 1, rules only | 35 of 39 |
+| 2, rules only | 41 of 50 |
+| 3, rules and key words | 39 of 50 |
+| 4, rules and the learned part | 45 of 55 |
+| 5, with stricter guards | 52 of 57 |
+
+All of them are part of the tests now and must stay right. They are written by the developer, as text: they say nothing about how well speech is heard in a moving car.
+Nothing here was measured against another assistant.
