@@ -162,7 +162,7 @@ internal fun MomentCard(m: Moment, modifier: Modifier = Modifier, onDismiss: () 
             }
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(m.title, color = look.fg, fontSize = if (driving) 19.sp else 16.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                if (!driving) Text(m.because, color = look.dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                Text(m.because, color = look.dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
             }
             Box(Modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClickLabel = "Put this away", onClick = onDismiss), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.Close, "Put this away", tint = look.dim, modifier = Modifier.size(20.dp))
@@ -175,7 +175,7 @@ internal fun MomentCard(m: Moment, modifier: Modifier = Modifier, onDismiss: () 
                     val main = r == 0 && i == 0
                     val cam = a.what == MomentDo.StartDashCam
                     val bg = if (cam) RED else if (main) th.a else look.fg.copy(alpha = 0.10f)
-                    Box(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(18.dp)).background(bg)
+                    Box(Modifier.weight(1f).heightIn(min = if (driving) 56.dp else 48.dp).clip(RoundedCornerShape(18.dp)).background(bg)
                         .clickable(role = Role.Button) { onDo(a) }.padding(horizontal = 8.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                         Text(a.label, color = if (cam) Color.White else if (main) INK else look.fg, fontSize = if (driving) 16.sp else 14.sp, fontWeight = FontWeight.Medium,
                             maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontFamily = look.face)
