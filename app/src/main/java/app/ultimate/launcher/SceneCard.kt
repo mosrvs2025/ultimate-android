@@ -53,6 +53,10 @@ import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -254,6 +258,39 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     val look = LocalLook.current; val th = LocalLauncherTheme.current
     val tilt = LocalTilt.current
     val shape = RoundedCornerShape(24.dp)
+    var details by remember(s.key) { mutableStateOf(false) }
+    if (details) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { details = false },
+        title = { Text(s.title) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(s.because)
+                if (s.kind == SceneKind.Car) Text("Home prioritizes driving shortcuts and enlarges favorites when space allows. Undo restores your usual layout. GPS and video keep their current settings.")
+                else Text("Undo dismisses this suggestion for now.")
+                Text("Undo twice in a row to turn this scene off. You can enable it again in Home settings.")
+                s.lines.forEach { line ->
+                    androidx.compose.material3.TextButton(onClick = { details = false; onDo(line) }) { Text(line.title) }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { details = false }) { Text("Keep layout") } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = { details = false; onUndo() }) { Text("Undo scene") } }
+    )
+    if (tight || s.kind == SceneKind.Car) {
+        Row(modifier.fillMaxWidth().clip(shape).background(th.a.copy(alpha = 0.13f))
+            .clickable { details = true }.pointerInput(s.key) {
+                var travel = 0f
+                detectVerticalDragGestures(onDragStart = { travel = 0f }, onDragEnd = {
+                    if (kotlin.math.abs(travel) >= 24.dp.toPx()) details = true
+                }) { change, dy -> change.consume(); travel += dy }
+            }.heightIn(min = 48.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon(s.kind), null, tint = th.a, modifier = Modifier.size(20.dp))
+            Text(if (s.kind == SceneKind.Car) "Car layout" else s.title, Modifier.weight(1f).padding(start = 8.dp),
+                color = look.fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text("Why? ›", color = th.a)
+        }
+        return
+    }
     // A tap on the words folds the tiles away for as long as this scene lasts.
     var folded by remember(s.key) { mutableStateOf(false) }
     val open = s.lines.isNotEmpty() && !folded && !tight
@@ -271,8 +308,8 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
                     Text(s.because, color = look.dim, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                 }
             }
-            Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = "Put home back to normal", onClick = onUndo).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text("Undo", color = th.a, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+            Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = "Review scene", onClick = { details = true }).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
+                Text("Details", color = th.a, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
             }
         }
         AnimatedVisibility(open, enter = if (motionOn()) expandVertically() + fadeIn() else EnterTransition.None, exit = if (motionOn()) shrinkVertically() + fadeOut() else ExitTransition.None) {

@@ -220,8 +220,8 @@ class DashCamService : LifecycleService() {
             }
         }
         wake = (getSystemService(POWER_SERVICE) as PowerManager).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ultimate:dashcam").apply { setReferenceCounted(false); acquire(6 * 60 * 60_000L) }
-        tripLog = if (located && settings.trips) TripOwners.join(true) else null
-        if (tripLog != null) { radio = RoadRadio(); main.removeCallbacks(listenRadio); main.postDelayed(listenRadio, 15_000) }
+        tripLog = if (located && settings.trips) TripOwners.join(this,true) else null
+
         if (located) startLocation()
         startSensors()
         if (BlueprintFeed.enabled(this)) timeline = BlueprintFeed(this).also { it.start() }
@@ -771,7 +771,7 @@ class DashCamService : LifecycleService() {
         timeline?.fix(l)
         val now = System.currentTimeMillis()
         tripLog?.fix(l.elapsedRealtimeNanos,TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
-        if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) radio.moved(now, l.latitude, l.longitude)
+        if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) TripOwners.radio.moved(now, l.latitude, l.longitude)
         if (l.hasSpeed()) {
             val before = roadMps ?: l.speed
             roadMps = l.speed
@@ -836,19 +836,14 @@ class DashCamService : LifecycleService() {
         tripLog = null
         val r = DashCam.road.value
         val felt = synchronized(road) { road.toList().also { road.clear() } }
-        // Kept with the trip, and saved only if the trip is.
-        if (DriveStore.get(this).settings.value.wifiList) log.spots = radio.spots { WifiLog.scramble(this, it) }
-        TripOwners.leave(this,true,r.tooClose,r.brakes,signals.redWaits,signals.stopSigns,felt,
-            radio.count.takeIf { it>0 }?.let { RoadSignals(log.startMs,it,radio.travelling()) })
+        TripOwners.leave(this,true,r.tooClose,r.brakes,signals.redWaits,signals.stopSigns,felt)
     }
 
     // ---- the drive log: what was felt and picked up, with the place, saved with the trip
     private val roadBump = RoadBump()
     @Volatile private var roadMps: Float? = null
     private val road = ArrayList<RoadEvent>()
-    private var radio = RoadRadio()
-    /** Any of these in what a network says about itself means it asks for a password (or, for OWE, encrypts without one). */
-    private val LOCKED = listOf("WPA", "WEP", "RSN", "SAE", "EAP", "OWE", "PSK")
+
     private fun note(e: RoadEvent) { synchronized(road) { if (road.size < 2_000) road += e } }
     private fun noteHere(kind: RoadEventKind, atMs: Long, strength: Float = 0f, mps: Float? = null) {
         if (tripLog == null) return
@@ -856,25 +851,7 @@ class DashCamService : LifecycleService() {
         note(RoadEvent(kind, atMs, l.latitude, l.longitude, strength, mps ?: l.speed))
     }
 
-    /** Reads the Wi-Fi names the phone already heard while scanning, every 20 s on the road. Joins nothing and sends nothing. */
-    private val listenRadio = object : Runnable {
-        @SuppressLint("MissingPermission")
-        override fun run() {
-            if (!running || tripLog == null) return
-            if (lastLoc != null) runCatching {
-                val wifi = applicationContext.getSystemService(WIFI_SERVICE) as android.net.wifi.WifiManager
-                val now = SystemClock.elapsedRealtime()
-                @Suppress("DEPRECATION")
-                wifi.scanResults.forEach { r ->
-                    // Only names heard just now belong to this place.
-                    val age = now - r.timestamp / 1000
-                    if (age < 12_000) { val at = System.currentTimeMillis() - age; radio.where(at)?.let { (la, lo) -> radio.seen(at, la, lo, r.BSSID.orEmpty(), r.SSID.orEmpty(), r.level, r.frequency, LOCKED.none { it in r.capabilities.orEmpty() }) } }
-                }
-                @Suppress("DEPRECATION") runCatching { wifi.startScan() }
-            }
-            main.postDelayed(this, 20_000)
-        }
-    }
+
 
     private fun cleanup() {
         traceReader = null
