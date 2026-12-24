@@ -69,17 +69,19 @@ enum class PageTurn(val label: String) { Slide("Slide"), Cube("Cube"), Cards("Ca
 
 data class Effects(val water: Boolean = true, val wobble: Boolean = true, val pages: PageTurn = PageTurn.Cube, val goodbye: Goodbye = Goodbye.Lamp,
     /** The main switch. Off keeps the choices for when they are switched on again. */
-    val on: Boolean = true) {
+    val on: Boolean = true,
+    /** Whether an app you leave goes away the same way. */
+    val apps: Boolean = true) {
     /** What home does: nothing showy while they are off. */
     val now get() = if (on) this else Calm
-    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on"
+    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on,$apps"
     companion object {
-        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade)
+        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade, apps = false)
         val Fun = Effects()
         val Wild = Effects(goodbye = Goodbye.Burn)
-        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..5 }?.let { p ->
+        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..6 }?.let { p ->
             Effects(p[0].toBooleanStrictOrNull() ?: return null, p[1].toBooleanStrictOrNull() ?: return null, PageTurn.entries.firstOrNull { it.name == p[2] } ?: return null, Goodbye.entries.firstOrNull { it.name == p[3] } ?: return null,
-                if (p.size == 5) p[4].toBooleanStrictOrNull() ?: return null else true)
+                if (p.size >= 5) p[4].toBooleanStrictOrNull() ?: return null else true, if (p.size == 6) p[5].toBooleanStrictOrNull() ?: return null else true)
         }
     }
 }
@@ -169,13 +171,21 @@ internal class Leaving(private val scope: CoroutineScope) {
     private val seen = HashMap<String, Seen>()
     private val going = HashSet<String>()
     val ghosts = mutableStateListOf<Ghost>()
+    /** Where the icons in the dock are, so that an app can go back into its own. */
+    val icons = HashMap<String, Rect>()
+
+    private fun pick(how: Goodbye) = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
+    private suspend fun play(g: Ghost) { ghosts += g; try { animate(0f, 1f, animationSpec = tween(if (g.how == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g } }
+
+    /** Plays [picture] leaving from [box], for something that was never on home itself. One at a time: coming home again starts over. */
+    suspend fun away(picture: android.graphics.Bitmap, box: Rect, into: Rect, how: Goodbye) { val kind = pick(how); if (kind != Goodbye.Fade) play(Ghost(picture, box, into, kind)) }
     fun watch(name: String, layer: GraphicsLayer) { seen[name] = Seen(layer) }
     fun forget(name: String, layer: GraphicsLayer) { if (seen[name]?.layer === layer) seen.remove(name) }
     fun placed(name: String, box: Rect) { seen[name]?.box = box }
 
     /** Runs [gone] (which removes the real thing) and sends its picture into [into], or just runs [gone] when there is nothing to show. */
     fun leave(name: String, how: Goodbye, into: Rect?, gone: () -> Unit) {
-        val s = seen[name]; val kind = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
+        val s = seen[name]; val kind = pick(how)
         if (s == null || kind == Goodbye.Fade || s.box.width < 2 || s.box.height < 2 || s.layer.size.width < 2) { gone(); return }
         if (!going.add(name)) return
         scope.launch {
@@ -183,7 +193,7 @@ internal class Leaving(private val scope: CoroutineScope) {
                 catch (e: CancellationException) { going -= name; gone(); throw e } catch (e: Throwable) { android.util.Log.w("Fx", "No picture of $name", e); null }
             if (g != null) ghosts += g
             going -= name; gone()
-            if (g != null) try { animate(0f, 1f, animationSpec = tween(if (kind == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g }
+            if (g != null) { ghosts -= g; play(g) }
         }
     }
 }

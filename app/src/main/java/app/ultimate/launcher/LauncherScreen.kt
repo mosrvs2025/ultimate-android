@@ -299,6 +299,18 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Coming home lands softly in it.
     val firstPress = remember { homePresses }
     LaunchedEffect(homePresses) { if (homePresses != firstPress && still && rootH > 0f) water.drop(Offset(view.width / 2f, rootH), 0.55f) }
+    // An app you leave goes away like everything else: Android moves its window, this plays its card into its icon.
+    val showLeaving by androidx.compose.runtime.rememberUpdatedState(fxNow.apps && fxNow.goodbye != Goodbye.Fade && autoLoad)
+    LaunchedEffect(homePresses) {
+        if (homePresses == firstPress || !showLeaving) return@LaunchedEffect
+        val pkg = AppLeaving.last(view.context) ?: return@LaunchedEffect
+        val w = view.width.toFloat(); val h = view.height.toFloat(); if (w < 2 || h < 2) return@LaunchedEffect
+        // Never wider than a phone, so on an open Fold it is still a card and not a wall.
+        val cw = minOf(w * 0.8f, h * 0.5f); val ch = minOf(h * 0.8f, cw * 2f); val box = androidx.compose.ui.geometry.Rect(Offset((w - cw) / 2, (h - ch) / 2), androidx.compose.ui.geometry.Size(cw, ch))
+        val pic = AppLeaving.card(view.context, pkg, (cw / 3).toInt().coerceAtLeast(120), (ch / 3).toInt().coerceAtLeast(160)) ?: return@LaunchedEffect
+        val into = leaving.icons[pkg] ?: androidx.compose.ui.geometry.Rect(w / 2 - 40, h - 8, w / 2 + 40, h)
+        leaving.away(pic, box, into, fxNow.goodbye)
+    }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
         .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }

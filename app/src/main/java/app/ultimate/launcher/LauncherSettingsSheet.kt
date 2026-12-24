@@ -699,6 +699,11 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
                 Goodbye.entries.filter { it.possible() == it }.forEach { g -> Chip(g.label, g == how, s.ink) { set(e.copy(goodbye = g)) } }
             }
             Text(how.sub + ". For the month, your notes, settings, and cards you undo.", color = Liquid.dim, fontSize = 12.sp)
+            val c = androidx.compose.ui.platform.LocalContext.current; var may by remember { mutableStateOf(app.ultimate.checkup.engine.Collector(c).hasUsageAccess()) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { may = app.ultimate.checkup.engine.Collector(c).hasUsageAccess() }
+            if (how != Goodbye.Fade) Toggle("Apps you leave, too", if (may) "A card with the app's icon and colours goes back into the dock" else "Needs Usage access, to know which app you left. Tap here to allow it.", e.apps && may) { on ->
+                if (may) set(e.copy(apps = on)) else runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
         }
     }
     item {

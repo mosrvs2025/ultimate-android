@@ -7,9 +7,9 @@ Settings, Effects has a main switch (off keeps your choices), a choice for each 
 | Water | Ripples from a tap, and softly when you come home | Home |
 | Wobble | What you carry bends like jelly | Arranging home |
 | Cube, Cards | How pages turn | Months; Grid and Desktop pages |
-| Magic lamp, Burn, Shatter | How things close | Month, notes, settings, an undone card |
+| Magic lamp, Burn, Shatter | How things close | Month, notes, settings, an undone card, and apps you leave |
 
-- A launcher can only animate its own screen. Android doesn't let it touch other apps' windows.
+- A launcher can only animate its own screen. Android doesn't let it touch other apps' windows, or see them. For an app you leave, home plays a card with that app's icon and colours into its place in the dock, or off the bottom. It needs Usage access to know which app it was, and doesn't play after unlocking.
 - The real thing is gone at once; only a picture of it plays (`Leaving`), so nothing waits for an effect.
 - With animations off on the phone, all of it is off. At rest nothing runs.
 - Bending water and Burn need Android 13. Before that, or if the phone's graphics refuse the shader, water is drawn as rings and Burn becomes the lamp.
