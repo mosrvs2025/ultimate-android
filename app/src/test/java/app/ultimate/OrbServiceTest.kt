@@ -164,6 +164,24 @@ class OrbServiceTest {
         c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
+    /** Harder still: it comes at you, a tap gets it off the glass, and left alone it lets go. Never two of it, and nothing stays over the screen. */
+    @Test fun thrownHardestItComesAtYou() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun touch(v: View, a: Int, x: Float, ms: Long) = v.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
+        fun toss(ms: Long) { touch(orb, MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + 65f * k, ms + 10L * k); touch(orb, MotionEvent.ACTION_UP, 400f, ms + 60) }
+        fun glass() = windows().singleOrNull { it.contentDescription?.contains("on the glass") == true }
+        idle(50); toss(0); idle(120); val g = glass(); assertNotNull(g); assertEquals("one of it", 0f, orb.alpha, 0f)
+        touch(g!!, MotionEvent.ACTION_DOWN, 50f, 200); idle(100); assertNotNull("not off before it is there", glass()); idle(1_200); assertEquals("it says so", 3, windows().size)
+        touch(g, MotionEvent.ACTION_DOWN, 50f, 2_000); idle(500); assertNull("off", glass()); assertEquals(1f, orb.alpha, 0f); assertEquals("only that", null, shadowOf(context).nextStartedActivity)
+        idle(9_000); assertEquals(listOf(orb), windows()); assertEquals(View.GONE, tail().visibility); assertEquals(200, (orb.layoutParams as WindowManager.LayoutParams).y)
+        prefs.edit().putBoolean("banter", false).commit(); toss(20_000); idle(3_000); assertNotNull("still there", glass()); idle(12_000); assertNull(glass()); assertEquals(listOf(orb), windows()); assertEquals(1f, orb.alpha, 0f)
+        // Put away or stopped with it on the glass: nothing is left behind.
+        toss(60_000); idle(700); assertNotNull(glass()); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
+    }
+
     @Test fun itHangsWhenTheScreenTurnsAndFliesWhenThePhoneIsJerked() {
         ShadowSettings.setCanDrawOverlays(true)
         val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).commit()

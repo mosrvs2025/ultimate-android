@@ -27,6 +27,19 @@ class TossTest {
         val b = Body(400f, 900f, 3f); b.throwIt(-14_000f, 0f); while (b.knock == 0f) b.fly(room, 1 / 120f); assertEquals(app.ultimate.orb.Wall.Left, b.wall)
     }
 
+    @Test fun theHardestThrowsComeAtYou() {
+        val g = app.ultimate.orb.GlassMath; assertTrue(g.atYou(6_000f, 1)); assertFalse("any other throw", (0..9).any { g.atYou(2_000f, it) }); assertEquals("every third hard one", listOf(3, 6, 9), (1..9).filter { g.atYou(3_500f, it) })
+        val size = List(11) { g.near(it / 10f, 0.2f) }; assertEquals(0.2f, size.first(), 0.001f); assertEquals(1f, size.last(), 0.001f)
+        val grew = size.zipWithNext { a, b -> b - a }; assertTrue("faster and faster: $grew", grew.zipWithNext().all { (a, b) -> b > a && a > 0 })
+        for (s in 0..200) { for (a in g.arms(s)) assertTrue("an arm stays in its window", (0.8f + a.long * 1.35f + a.end * 1.4f) * g.BODY < 0.5f + 0.02f); assertEquals(9, g.arms(s).size) }
+    }
+
+    @Test fun whatFliesOffIsGoneSoon() {
+        val g = app.ultimate.orb.Goo(180f, 3f); val at = androidx.compose.ui.geometry.Offset(0f, 400f)
+        g.stick(app.ultimate.orb.Wall.Left, at, 3); g.spray(at, app.ultimate.orb.Wall.Left, 3); assertEquals(26, g.bits.size); assertTrue("away from the wall", g.bits.count { it.vx > 0 } > 22)
+        repeat(90) { g.step(1 / 60f, 2_000f) {} }; assertTrue(g.bits.isEmpty())
+    }
+
     @Test fun theTailGrowsWithSpeed() {
         fun long(v: Float): Float { val t = app.ultimate.orb.Tail(3f); var x = 0f; repeat(60) { x += v * 3 / 120; t.add(x, 100f, v, 1 / 120f) }; return t.beads().let { if (it.isEmpty()) 0f else (it.first().x - it.last().x) / 3f } }
         val l = listOf(60f, 700f, 1_500f, 2_600f, 4_500f).map(::long); assertEquals("none when it is slow", 0f, l[0], 0f); assertTrue("$l", l.zipWithNext().all { (a, b) -> b > a - 0.1f }); assertTrue("$l", l[1] in 20f..120f && l[4] in 220f..270f)

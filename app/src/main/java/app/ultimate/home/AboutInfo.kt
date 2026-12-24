@@ -74,6 +74,8 @@ object Changelog {
 
     val entries = listOf(
         Entry("3.36.0", listOf(
+            "Throw your helper as hard as you can and it comes right at you: bigger and bigger, until it is flat on the inside of your screen. Tap to pop it off.",
+            "Better splats: goo with some body to it, arms that shoot out, and bits that fly across the screen.",
             "When an app has sent you hundreds of notifications, you now see who and what they were: the people, the group chats and who writes most in them, and the notices that keep coming back.",
             "Notification history, Insights: every app says what its number is made of. Tap it for the list, tap a name for what it last said, and Read them all for the rest.",
             "Tap the number on your helper, open an app there, and Everything it has been sending is one tap away.",

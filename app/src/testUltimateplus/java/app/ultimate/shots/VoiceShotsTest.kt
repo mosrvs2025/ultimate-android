@@ -7,6 +7,8 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
@@ -131,6 +133,16 @@ class VoiceShotsTest {
                 tail(t.beads(), 60 * u); drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(330 * u, (40 + i * 85) * u)) } }
         } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-splat")
+    }
+
+    /** Thrown at you: on its way, landing, dripping, and letting go. */
+    @Test fun atTheGlass() {
+        compose.mainClock.autoAdvance = false
+        val at = listOf(0.2f to -1f, 0.36f to -1f, 0.47f to -1f, 0.75f to -1f, 3.2f to -1f, 3.2f to 0.12f)
+        compose.setContent { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) { at.chunked(2).forEachIndexed { row, two -> androidx.compose.foundation.layout.Row { two.forEachIndexed { i, (t0, off0) ->
+            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GlassFace(if (row == 2) BuddyLook.Drop.takeIf { i == 0 } ?: BuddyLook.Dots else BuddyLook.Dots, GlassMove().apply { t = t0; off = off0; seed = 5 + row * 3 + i; slid = if (t0 > 3f) 40f else 0f; small = 0.27f }, modifier = Modifier.fillMaxWidth().aspectRatio(1 / GlassMath.TALL))
+                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) { val u = 1.dp.toPx(); if (t0 in 0.46f..0.8f) Goo(60 * u, u).run { spray(androidx.compose.ui.geometry.Offset(size.width / 2, size.width * GlassMath.MID), null, 5, 40, 1.9f); repeat(((t0 - 0.42f) * 60).toInt()) { step(1 / 60f, 9_999f) {} }; draw(this@Canvas, center) } } } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); save("helper-glass")
     }
 
     /** Pulled off: strings, what stays on the wall, and drops on their way down. */
