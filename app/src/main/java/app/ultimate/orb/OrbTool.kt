@@ -120,6 +120,11 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Tap to talk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tapTalks) "Hold for tools" else "Tap for tools, hold to talk", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tapTalks, { tapTalks = it; Buddy.setTapTalks(context, it) })
             }
+            var tosses by remember { mutableStateOf(Buddy.tosses(context)) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
+                GooeySwitch(tosses, { tosses = it; Buddy.setTosses(context, it) })
+            }
             CheckIns()
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }
@@ -139,6 +144,8 @@ private fun OrbScreen(onExit: () -> Unit) {
                 (if (tapTalks) "Tap" else "Hold") to "Talk to it. It listens only while its card is open.",
                 (if (tapTalks) "Hold" else "Tap") to "Your tools bloom out around it. The ones you use most come first.",
                 "Drag" to "Put it anywhere. Where it rests is your choice above.",
+                "Throw it" to "It falls, bounces and settles on the side it landed on. Touch it in the air to catch it.",
+                "The number" to "Notifications waiting that you haven't looked at. Tap the number to see them.",
                 "Into the side" to "Push it half off the screen and it stays there, peeking. Tap to bring it out.",
                 "Say \u201chide\u201d" to "It goes away. Open the microphone on home and say \u201ccome back\u201d.",
                 "Drag to ✕" to "Puts it away too.",

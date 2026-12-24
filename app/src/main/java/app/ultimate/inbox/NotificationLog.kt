@@ -7,6 +7,7 @@ import android.database.sqlite.SQLiteOpenHelper
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /** One notification as it was shown. [removedByApp] marks ones the app took back itself, often an unsent message. */
 data class Logged(
@@ -20,8 +21,11 @@ data class Logged(
  */
 object LiveNotifications {
     private val intents = java.util.concurrent.ConcurrentHashMap<String, android.app.PendingIntent>()
+    /** What is in the shade now, by key: the helper's number, and the card behind it. Empty while Android isn't telling us. */
+    val waiting = MutableStateFlow<Map<String, Waiting>>(emptyMap())
+    fun wait(key: String, w: Waiting?) = waiting.update { if (w != null) it + (key to w) else it - key }
     fun put(key: String, intent: android.app.PendingIntent?) { if (intent != null) intents[key] = intent else intents.remove(key) }
-    fun remove(key: String) { intents.remove(key) }
+    fun remove(key: String) { intents.remove(key); waiting.update { m -> m - key } }
     fun intent(key: String): android.app.PendingIntent? = intents[key]
 }
 

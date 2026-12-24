@@ -137,7 +137,7 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) } } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null,
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) },
                 onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
         }
         if (savedInstanceState == null) start()
@@ -214,7 +214,7 @@ private val Ink = Color(0xF2101620); private val Fg = Color(0xFFF3F6FB); private
 internal fun VoiceCard(
     s: VoiceScreen, level: () -> Float, talk: Boolean, typing: Boolean, carButton: Boolean, onMic: () -> Unit, onClose: () -> Unit, onSay: (String) -> Unit, onRow: (app.ultimate.ask.AskRow) -> Unit,
     onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
-    mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null,
+    mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {},
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -239,6 +239,7 @@ internal fun VoiceCard(
                 s.note?.let { Big(it, 18, Fg) }
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
                 if (s.offerMic) Wide("Allow the microphone", "", true, onMic)
+                if (news > 0 && s.reply == null && s.heard.isBlank()) Wide(if (news == 1) "1 new notification" else "$news new notifications", "Tap to see what they are", false, onNews)
                 if (s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }

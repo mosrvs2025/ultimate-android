@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.26.0", listOf(
+            "The helper has weight now. It trails your finger, looks where it goes, and thrown, it falls and bounces around. Touch it in the air to catch it. A switch in Floating helper turns throwing off.",
+            "The number on the helper now counts only what is waiting in your notifications and new to you, without the silent ones. Tap the number to see them by app, and tap one to open it.",
+            "The helper gets out of the way: it no longer covers its own answers, or the tools under More. Today's notifications in its menu scroll.",
+            "It answers when you just talk to it, like \u201ccan you hear me\u201d or \u201cwhat can you do\u201d. Its name is Alfie.",
+            "Chakras: the check-in is at the top and asks about one center after another, so there is no scrolling. Tap a center to rate that one.",
+            "Watch face: a new style, Info. Heart rate top left, battery top right, date and weather bottom left, steps bottom right, and two places you can fill yourself. Send the update to your watch, then open Alfie watch face there.",
+        ), tries = listOf("orb", "watch")),
         Entry("3.25.0", listOf(
             "New: wave at your phone. Open Wave on your watch, point your arm, and the cursor on the phone follows. Twist your wrist quickly to tap, turn the bezel to scroll, let your arm hang to rest. Three short moves teach it your arm.",
             "New: plug in and light runs around the edge of the screen. Pick Pulse, Comets, Liquid, Lightning, Aurora or Embers, and six sets of colours. A quiet glow stays on home while it charges, if you like.",

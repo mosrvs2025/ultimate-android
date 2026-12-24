@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.ultimate.core.motionOn
@@ -36,7 +37,7 @@ enum class BuddyLook(val label: String) { Dots("Dots"), Bot("Bot"), Drop("Drop")
 /** What it is doing or noticing. Every one of these comes from something real; it never pretends. */
 enum class Mood(val words: String) {
     Calm("calm"), Listening("listening"), Thinking("thinking"), Talking("talking"), Happy("happy"), Puzzled("puzzled"),
-    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out")
+    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy")
 }
 
 /** The face as numbers, so one mood melts into the next. Sizes are shares of the whole. Pure. */
@@ -76,6 +77,7 @@ object BuddyMind {
         Mood.Tired -> Face(open = 0.35f, gazeY = 0.4f, smile = -0.3f, mouth = 0.5f)
         Mood.Sleepy -> Face(open = 1f, bend = -1f, smile = 0.2f, mouth = 0.3f)
         Mood.Peeking -> Face(open = 1f, size = 1.1f)
+        Mood.Dizzy -> Face(open = 0.8f, size = 1.1f, quirk = 0.4f, smile = -0.2f, mouth = 0.7f, tilt = 8f)
     }
 
     /** Let go with a good part of it over the side: it stays there and peeks. Null when it isn't. */
@@ -92,6 +94,14 @@ object Buddy {
 
     /** What the voice card is doing right now, for the one floating outside it. */
     val voice = MutableStateFlow<Mood?>(null)
+    /** Whether letting go fast throws it. */
+    fun tosses(c: Context) = prefs(c).getBoolean("toss", true)
+    fun setTosses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("toss", on).apply() }
+    /** Up to when you have seen what is waiting; the number counts from here. */
+    fun seen(c: Context) = prefs(c).getLong("seen", 0L).let { if (it > 0) it else System.currentTimeMillis().also { t -> prefs(c).edit().putLong("seen", t).apply() } }
+    fun see(c: Context) { prefs(c).edit().putLong("seen", System.currentTimeMillis()).apply(); news.value = 0 }
+    /** How many notifications are waiting that you haven't looked at. */
+    val news = MutableStateFlow(0)
     /** Set when the look is changed, so a floating one changes with it. */
     val looks = MutableStateFlow<BuddyLook?>(null)
 }
@@ -103,12 +113,12 @@ private val INK = Color(0xFF11151F); private val GLOW = Color(0xFF7DF3E6)
  * [level] is how loud you or it are (0..1), for the mouth and the eyes. [body] false draws only the face, for a body that is already there.
  */
 @Composable
-fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, level: () -> Float = { 0f }) {
+fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, level: () -> Float = { 0f }) {
     val to = BuddyMind.face(mood); val soft = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
     val open by animateFloatAsState(to.open, soft, label = "open"); val bend by animateFloatAsState(to.bend, soft, label = "bend"); val size by animateFloatAsState(to.size, soft, label = "size")
     val gx by animateFloatAsState(to.gazeX, soft, label = "gx"); val gy by animateFloatAsState(to.gazeY, soft, label = "gy"); val quirk by animateFloatAsState(to.quirk, soft, label = "quirk")
     val smile by animateFloatAsState(to.smile, soft, label = "smile"); val mouth by animateFloatAsState(to.mouth, soft, label = "mouth"); val tilt by animateFloatAsState(to.tilt, soft, label = "tilt")
-    val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }
+    val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }; val roll = remember { Animatable(0f) }
     if (motionOn()) {
         LaunchedEffect(mood) {
             if (mood == Mood.Sleepy) { lid.snapTo(1f); return@LaunchedEffect }
@@ -120,12 +130,22 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         }
         // A few beats when the music starts, not for the whole song.
         LaunchedEffect(mood) { if (mood == Mood.Music) repeat(8) { sway.animateTo(if (it % 2 == 0) 7f else -7f, tween(300)) }; sway.animateTo(0f, tween(250)) }
+        // Its eyes go round after a rough landing.
+        LaunchedEffect(mood) { roll.snapTo(0f); if (mood == Mood.Dizzy) roll.animateTo(12.6f, tween(1_500)) }
         LaunchedEffect(mood) { if (mood == Mood.Talking) while (true) talk.animateTo(Random.nextFloat() * 0.8f + 0.2f, tween(110)) else talk.animateTo(0f, tween(120)) }
     }
     Canvas(modifier.semantics { contentDescription = "Helper, ${mood.words}" }) {
         val d = this.size.minDimension; val c = center
-        if (body) body(look, d, c)
-        rotate(tilt + sway.value, c) { face(look, d, c, Face(open * lid.value, bend, gx + lookX.value, gy, size * (1f + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile, mouth), maxOf(talk.value, if (mood == Mood.Talking) level() else 0f)) }
+        // On the move it stretches the way it goes, looks there, and its eyes and mouth open wide. Against a wall it goes flat.
+        val vx = move?.vx ?: 0f; val vy = move?.vy ?: 0f; val fast = kotlin.math.hypot(vx, vy).coerceAtMost(1f); val hit = move?.hit ?: 0f; val flatX = hit * (move?.side ?: 0f); val flatY = hit - flatX
+        val way = if (fast > 0.02f) Math.toDegrees(kotlin.math.atan2(vy, vx).toDouble()).toFloat() else 0f
+        val reel = if (mood == Mood.Dizzy && roll.value > 0f) (1f - roll.value / 12.6f) * 1.5f else 0f
+        withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c) }) {
+            if (body) body(look, d, c)
+            val f = Face(maxOf(open * lid.value, fast), bend * (1f - fast), gx + lookX.value + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
+                size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile, maxOf(mouth, fast))
+            rotate(tilt + sway.value, c) { face(look, d, c, f, maxOf(talk.value, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
+        }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
     }

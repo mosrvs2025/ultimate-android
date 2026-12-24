@@ -6,6 +6,10 @@ A small face over your apps and on home. Switch it on in **Floating helper**, or
 
 - **Tap** to talk ([what it understands](VOICE.md)), **hold** for your tools; or the other way round.
 - **Hide it**: push it into the side and it peeks, drag it to the ✕, or say "hide". Say "come back" to the microphone on home.
+- **Throw it** and it falls, bounces and settles on the side it landed on, at the height it came from. Touch it in the air to catch it. A switch turns this off, and it doesn't fly when Android's animations are off.
+- **The number** counts notifications waiting in the shade that you haven't looked at here: not silent ones, players, progress bars or apps you left out. It goes down when you clear or open them. Tap it to see them by app. They are held in memory only.
+![Moving fast, and flat against a wall](screenshots/helper-moving.png) ![What the number stands for](screenshots/helper-news.png)
+
 - Its moods follow what is really going on: listening, thinking, talking, a job at work, new notifications, music, a low battery, or a late hour with nobody using it.
 - It draws nothing while it holds still; it blinks every few seconds, and not at all when Android's animations are off.
 

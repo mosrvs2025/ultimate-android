@@ -80,6 +80,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalDensity
@@ -134,6 +137,7 @@ import app.ultimate.home.JumpActions
 import app.ultimate.core.Tool
 import app.ultimate.core.AppIcon
 import app.ultimate.inbox.LiveNotifications
+import app.ultimate.inbox.News
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.height
 
@@ -197,7 +201,7 @@ class OrbService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
-        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke() }
+        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news() }
         // One you keep around comes back when Android has closed the app to make room.
         return if (on(this)) START_STICKY else START_NOT_STICKY
     }
@@ -209,6 +213,7 @@ class OrbService : Service() {
 
     override fun onDestroy() {
         running = false
+        halt()
         scope.cancel()
         listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         orbView = null; bloomView = null; peekView = null; targetView = null
@@ -245,7 +250,7 @@ class OrbService : Service() {
         orbParams = overlayParams(orbPx, orbPx).apply {
             x = prefs.getInt("x", sw - orbPx - (6 * density).toInt()); y = prefs.getInt("y", (sh * 0.35f).toInt())
         }
-        val content = compose { OrbFace(progress, busy, nearTarget, dropHover, unread, workIcon, look, mood) }
+        val content = compose { OrbFace(progress, busy, nearTarget, dropHover, Buddy.news, workIcon, look, mood, move) }
         // A frame takes every touch itself (Compose would measure drags against a window that moves with the finger).
         val frame = object : FrameLayout(this) { override fun onInterceptTouchEvent(ev: MotionEvent?) = true }
         // Compose looks for its lifecycle from the window's root view, so the frame carries it too, not just the ComposeView.
@@ -268,27 +273,82 @@ class OrbService : Service() {
     private fun statusBar() = resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: (24 * density).toInt()
     private fun navBar() = resources.getIdentifier("navigation_bar_height", "dimen", "android").takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: 0
 
+    // ---- How it moves: it trails your finger, flies when thrown, and walks back to where it rests ----
+
+    private enum class Going { Nowhere, Finger, Flying, Lying, Resting }
+    private val body by lazy { Body(0f, 0f, density) }
+    private val move = BuddyMove()
+    private var going = Going.Nowhere
+    private var goalX = 0f; private var goalY = 0f; private var throwY = 0; private var lastFrame = 0L; private var lieUntil = 0L
+    private val frame = object : android.view.Choreographer.FrameCallback {
+        override fun doFrame(now: Long) {
+            val v = orbView; if (v == null || !v.isAttachedToWindow || going == Going.Nowhere) { halt(); return }
+            val dt = if (lastFrame == 0L) 1 / 120f else (now - lastFrame) / 1e9f; lastFrame = now
+            when (going) {
+                Going.Finger -> body.follow(goalX, goalY, dt, 1_100f, 44f)
+                Going.Flying -> {
+                    val still = body.fly(room(), dt)
+                    if (body.knock > 0f) {
+                        move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
+                        if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                    }
+                    if (still) { body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
+                }
+                Going.Lying -> if (now >= lieUntil) { if (feels.value == Mood.Dizzy) feels.value = null; orbParams.x = body.x.roundToInt(); orbParams.y = throwY; val (x, y) = resting(); goTo(x, y) }
+                Going.Resting -> if (body.follow(goalX, goalY, dt, 190f, 20f)) going = Going.Nowhere
+                Going.Nowhere -> Unit
+            }
+            orbParams.x = body.x.roundToInt(); orbParams.y = body.y.roundToInt()
+            move.vx = body.vx / density / 2_600f; move.vy = body.vy / density / 2_600f; move.hit = (move.hit * kotlin.math.exp(-11f * dt)).let { if (it < 0.01f) 0f else it }
+            wm.updateViewLayout(v, orbParams)
+            if (going == Going.Nowhere) halt() else android.view.Choreographer.getInstance().postFrameCallback(this)
+        }
+    }
+
+    /** Off it goes, from where it is. */
+    private fun run(g: Going) {
+        if (going == Going.Nowhere) { body.x = orbParams.x.toFloat(); body.y = orbParams.y.toFloat(); body.halt(); lastFrame = 0L; android.view.Choreographer.getInstance().postFrameCallback(frame) }
+        going = g
+    }
+    private fun halt() { going = Going.Nowhere; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); if (feels.value == Mood.Dizzy) feels.value = null }
+    private fun room(): Room { val (sw, sh) = screen(); val m = 6 * density; return Room(m, statusBar() + m, sw - orbPx - m, sh - navBar() - orbPx - m) }
+    /** Where it comes to rest from here, by your setting. */
+    private fun resting(): Pair<Int, Int> { val (sw, sh) = screen(); return OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt()) }
+    private fun goTo(x: Int, y: Int) {
+        prefs.edit().putInt("x", x).putInt("y", y).apply()
+        if (ValueAnimator.areAnimatorsEnabled()) { goalX = x.toFloat(); goalY = y.toFloat(); run(Going.Resting) }
+        else { halt(); orbParams.x = x; orbParams.y = y; orbView?.let { if (it.isAttachedToWindow) wm.updateViewLayout(it, orbParams) } }
+    }
+
     private inner class OrbTouch : View.OnTouchListener {
         private var downX = 0f; private var downY = 0f; private var startX = 0; private var startY = 0
         private var dragging = false
         private var held = false
+        /** Touched in mid-air: that catches it, and is neither a tap nor a hold. */
+        private var caught = false
+        private val path = ArrayList<Triple<Long, Float, Float>>()
         private val hold = Runnable { held = true; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); if (talks()) bloom() else VoiceActivity.open(this@OrbService) }
         private val slop = ViewConfiguration.get(this@OrbService).scaledTouchSlop
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime(); v.postDelayed(hold, 420); v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start() }
+                MotionEvent.ACTION_DOWN -> {
+                    caught = going == Going.Flying || going == Going.Lying; halt(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
+                    downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
+                    if (!caught) v.postDelayed(hold, 420)
+                    v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
+                }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; v.removeCallbacks(hold); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         val (tx, ty) = targetCenter()
                         val near = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 90 * density)
                         nearTarget.value = near
                         // Near the ✕ the orb is pulled onto it, so letting go there is easy.
-                        if (near) { orbParams.x = (tx - orbPx / 2).toInt(); orbParams.y = (ty - orbPx / 2).toInt() }
-                        else { orbParams.x = startX + dx.toInt(); orbParams.y = startY + dy.toInt() }
-                        wm.updateViewLayout(v, orbParams)
+                        goalX = if (near) tx - orbPx / 2 else startX + dx; goalY = if (near) ty - orbPx / 2 else startY + dy
+                        if (ValueAnimator.areAnimatorsEnabled()) run(Going.Finger) else { orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); wm.updateViewLayout(v, orbParams) }
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -296,11 +356,21 @@ class OrbService : Service() {
                     hideTarget(); v.removeCallbacks(hold)
                     if (dragging) {
                         if (nearTarget.value) { nearTarget.value = false; putAway(); return true }
-                        val side = BuddyMind.tuck(orbParams.x, orbPx, screen().first)
-                        if (side != null) tuck(v, side) else { tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); snapToEdge(v) }
-                    } else if (e.actionMasked == MotionEvent.ACTION_UP && !held) when {
+                        path += Triple(e.eventTime, e.rawX, e.rawY)
+                        val (px, py) = Body.flick(path)
+                        val side = BuddyMind.tuck(goalX.toInt(), orbPx, screen().first)
+                        when {
+                            side != null -> { halt(); tuck(v, side) }
+                            kotlin.math.hypot(px, py) / density > Body.THROW && e.actionMasked == MotionEvent.ACTION_UP && Buddy.tosses(this@OrbService) && ValueAnimator.areAnimatorsEnabled() -> { out(); throwY = startY; run(Going.Flying); body.throwIt(px, py) }
+                            // Where you let go, not where it has got to on its way there.
+                            else -> { out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y) }
+                        }
+                    } else if (caught) resting().let { (x, y) -> goTo(x, y) }
+                    else if (e.actionMasked == MotionEvent.ACTION_UP && !held) when {
                         // Peeking: a tap brings it out first.
-                        tucked.value -> { tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); snapToEdge(v) }
+                        tucked.value -> { out(); snapToEdge(v) }
+                        // On the number: what it counts.
+                        Buddy.news.value > 0 && e.x > orbPx * 0.52f && e.y < orbPx * 0.48f -> news()
                         talks() -> VoiceActivity.open(this@OrbService)
                         else -> bloom()
                     }
@@ -308,6 +378,7 @@ class OrbService : Service() {
             }
             return true
         }
+        private fun out() { tucked.value = false; prefs.edit().putBoolean("tucked", false).apply() }
     }
 
     /** Half over the side, with its eyes showing. */
@@ -321,17 +392,7 @@ class OrbService : Service() {
     private fun snapToEdge(v: View) {
         val (sw, sh) = screen()
         if (tucked.value) { tuck(v, if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100); return }
-        val (sx, sy) = OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())
-        val fromX = orbParams.x; val fromY = orbParams.y
-        ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 420; interpolator = OvershootInterpolator(1.6f)
-            addUpdateListener { a ->
-                val f = a.animatedValue as Float
-                orbParams.x = (fromX + (sx - fromX) * f).toInt(); orbParams.y = (fromY + (sy - fromY) * f).toInt()
-                if (v.isAttachedToWindow) wm.updateViewLayout(v, orbParams)
-            }
-        }.start()
-        prefs.edit().putInt("x", sx).putInt("y", sy).apply()
+        val (sx, sy) = resting(); goTo(sx, sy)
     }
 
     private var torchOn = false
@@ -374,7 +435,7 @@ class OrbService : Service() {
                 delay(12_000)
             }
         }
-        scope.launch { combine(seen, combine(Buddy.voice, feels) { v, x -> v ?: x }, busy, unread, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+        scope.launch { combine(seen, combine(Buddy.voice, feels) { v, x -> v ?: x }, busy, Buddy.news, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
     }
 
     // ---- What it has on its mind ----
@@ -471,18 +532,31 @@ class OrbService : Service() {
 
     private fun hideTarget() { targetView?.let { runCatching { wm.removeView(it) } }; targetView = null }
 
-    private val unread = MutableStateFlow(0)
-
     /**
-     * Steps aside while Ultimate is on screen (the jump bubble is there), and counts notifications that arrived since
-     * the orb was last opened, for its badge.
+     * Steps aside while Ultimate is on screen (the jump bubble is there), and counts the notifications waiting
+     * in the shade that you haven't looked at, for its number: clear or open one there and it counts down.
      */
     private fun watchApp() {
         val a = app ?: return
-        scope.launch { a.inApp.collect { inside -> orbView?.visibility = if (inside) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE; if (inside) bloomClose?.invoke() } }
+        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
-            a.notificationLog.changed.collect { unread.value = withContext(Dispatchers.IO) { runCatching { a.notificationLog.countSince(prefs.getLong("seen", System.currentTimeMillis())) }.getOrDefault(0) } }
+            LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
+    }
+    /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
+    private fun show() { orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE }
+
+    /** What the number stands for. Looking at it counts as seen. */
+    private fun news() {
+        if (bloomView != null) return
+        halt()
+        val groups = News.groups(LiveNotifications.waiting.value.values, Buddy.seen(this)); Buddy.see(this)
+        val open = mutableStateOf(false); lateinit var view: View
+        fun close(then: () -> Unit = {}) { open.value = false; scope.launch { delay(260); runCatching { wm.removeView(view) }; bloomView = null; bloomClose = null; show(); then() } }
+        view = compose { NewsCard(open.value, groups, look.collectAsState().value, System.currentTimeMillis(), onOpen = { w -> close { openNote(GlanceNote(w.key, w.pkg, w.app, w.text)) } }, onHistory = { close { launch("inbox") } }) { close() } }
+        orbView?.visibility = View.INVISIBLE
+        wm.addView(view, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)); bloomView = view; bloomClose = { close() }
+        scope.launch { delay(16); open.value = true }
     }
 
     private var bloomClose: (() -> Unit)? = null
@@ -496,7 +570,7 @@ class OrbService : Service() {
         val senders = today.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.take(4).map { it.key to it.value }
         val copied = if (BuildConfig.HAS_CLIPS) a.clips.clips.value.filter { it.at >= start }.sortedByDescending { it.at }.take(4).map { it.text } else emptyList()
         val focus = if (BuildConfig.HAS_FOCUS) a.focus.current.value?.let { "${it.task.ifBlank { "Focus" }} · ${FocusMath.countdown(it.left(now))} left" } else null
-        val latest = if (BuildConfig.HAS_INBOX) runCatching { a.notificationLog.search("", null, false, limit = 3).map { GlanceNote(it.key, it.pkg, it.app, listOf(it.title, it.text).filter { s -> s.isNotBlank() }.joinToString(": ")) } }.getOrDefault(emptyList()) else emptyList()
+        val latest = if (BuildConfig.HAS_INBOX) runCatching { a.notificationLog.search("", null, false, limit = 20).map { GlanceNote(it.key, it.pkg, it.app, listOf(it.title, it.text).filter { s -> s.isNotBlank() }.joinToString(": ")) } }.getOrDefault(emptyList()) else emptyList()
         return OrbGlance(if (BuildConfig.HAS_INBOX) today.size else null, senders, copied, focus, latest)
     }
 
@@ -558,19 +632,20 @@ class OrbService : Service() {
 
     private fun bloom() {
         if (bloomView != null) return
+        halt()
         val (sw, sh) = screen()
         val cx = orbParams.x + orbPx / 2f; val cy = orbParams.y + orbPx / 2f
         val list = actions()
         val spots = OrbMath.stack(cx, cy, list.size, 54 * density, PILL_W * density, orbPx / 2f + 14 * density, 26 * density, sw.toFloat(), sh.toFloat(), 16 * density)
         val pinned = mutableStateOf(pins().toSet())
-        prefs.edit().putLong("seen", System.currentTimeMillis()).apply(); unread.value = 0
+        Buddy.see(this)
         val glance = glance()
         val open = mutableStateOf(true)
         val origin = MutableStateFlow(IntOffset.Zero)
         lateinit var view: View
         fun close(then: (() -> Unit)? = null) {
             open.value = false
-            scope.launch { delay(230); runCatching { wm.removeView(view) }; bloomView = null; bloomClose = null; orbView?.visibility = if (app?.inApp?.value == true) View.GONE else View.VISIBLE; then?.invoke() }
+            scope.launch { delay(230); runCatching { wm.removeView(view) }; bloomView = null; bloomClose = null; show(); then?.invoke() }
         }
         view = compose {
             Bloom(open.value, cx, cy, list, spots, orbPx, origin, everything(), pinned.value, glance, app, onQuick = { quick(it) }, nowPlaying = { OrbMedia.nowPlaying(this@OrbService) },
@@ -661,6 +736,9 @@ class OrbService : Service() {
         @Volatile private var running = false
         const val BLOOM = "app.ultimate.orb.BLOOM"
         const val CLOSE = "app.ultimate.orb.CLOSE"
+        const val NEWS = "app.ultimate.orb.NEWS"
+        /** Shows what is waiting, over whatever is open. Only while the helper floats. */
+        fun news(c: Context) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(NEWS)) } }
         fun on(context: Context) = context.getSharedPreferences("orb", Context.MODE_PRIVATE).getBoolean("on", false)
         fun set(context: Context, on: Boolean) {
             context.getSharedPreferences("orb", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
@@ -703,7 +781,7 @@ private const val PILL_W = 168f
 private val ORB_BRUSH = Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))
 
 @Composable
-private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<Boolean>, near: MutableStateFlow<Boolean>, hover: MutableStateFlow<Boolean>, unread: MutableStateFlow<Int>, job: MutableStateFlow<androidx.compose.ui.graphics.vector.ImageVector?>, looks: MutableStateFlow<BuddyLook>, moods: MutableStateFlow<Mood>) {
+private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<Boolean>, near: MutableStateFlow<Boolean>, hover: MutableStateFlow<Boolean>, unread: MutableStateFlow<Int>, job: MutableStateFlow<androidx.compose.ui.graphics.vector.ImageVector?>, looks: MutableStateFlow<BuddyLook>, moods: MutableStateFlow<Mood>, move: BuddyMove) {
     val jobIcon by job.collectAsState()
     val p by progress.collectAsState()
     val news by unread.collectAsState()
@@ -719,7 +797,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize())
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
@@ -735,8 +813,8 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
             }
         }
         // New notifications since you last opened the orb.
-        if (news > 0 && !overTarget) Box(Modifier.align(Alignment.TopEnd).size(20.dp).clip(CircleShape).background(Color(0xFFE5484D)), contentAlignment = Alignment.Center) {
-            Text(if (news > 99) "99" else "$news", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        if (news > 0 && !overTarget) Box(Modifier.align(Alignment.TopEnd).widthIn(min = 20.dp).height(20.dp).clip(CircleShape).background(Color(0xFFE5484D)), contentAlignment = Alignment.Center) {
+            Text(if (news > 99) "99+" else "$news", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
         p?.let { f ->
             Canvas(Modifier.fillMaxSize()) {
@@ -785,7 +863,8 @@ private fun Bloom(
     val scrim by animateFloatAsState(if (shown) (if (more) 0.6f else 0.42f) else 0f, tween(220), label = "scrim")
     val d = LocalDensity.current
     val origin by windowOrigin.collectAsState()
-    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrim))
+    var tall by remember { mutableStateOf(0) }
+    Box(Modifier.fillMaxSize().onSizeChanged { tall = it.height }.background(Color.Black.copy(alpha = scrim))
         .clickable(remember { MutableInteractionSource() }, indication = null) { if (more) more = false else if (media) media = false else onClose() }) {
         // Each petal flies out from the orb on a spring, a beat after the one before; closing pulls them back in.
         val motion = motionOn()
@@ -869,13 +948,15 @@ private fun Bloom(
             var chip by remember { mutableStateOf<String?>(null) }
             val g by animateFloatAsState(if (open) 1f else 0f, spring(Spring.DampingRatioLowBouncy, Spring.StiffnessMediumLow), label = "glance")
             val top = spots.minOf { it.second } - origin.y; val bottom = spots.maxOf { it.second } - origin.y
-            val cardH = with(d) { (92 + 46 * glance.latest.size).dp.toPx() }; val gap = with(d) { 40.dp.toPx() }
+            val cardH = with(d) { (92 + 46 * glance.latest.size.coerceAtMost(4)).dp.toPx() }; val gap = with(d) { 40.dp.toPx() }
             val above = top - gap - cardH > with(d) { 60.dp.toPx() }
             val y = if (above) top - gap - cardH else bottom + gap
+            // Everything of today is in here, scrolling in the room there is.
+            val limit = with(d) { (if (above) cardH + gap * 0.6f else tall - y - 56.dp.toPx()).coerceAtLeast(150.dp.toPx()).toDp() }
             Column(
                 Modifier.align(Alignment.TopCenter).offset { IntOffset(0, y.roundToInt()) }.padding(horizontal = 24.dp).fillMaxWidth()
                     .graphicsLayer { alpha = g.coerceIn(0f, 1f); translationY = (1f - g) * 40f; scaleX = 0.9f + 0.1f * g; scaleY = 0.9f + 0.1f * g }
-                    .clip(RoundedCornerShape(24.dp)).background(PETAL).clickable(remember { MutableInteractionSource() }, indication = null) {}.animateContentSize().padding(14.dp),
+                    .clip(RoundedCornerShape(24.dp)).background(PETAL).clickable(remember { MutableInteractionSource() }, indication = null) {}.animateContentSize().heightIn(max = limit).verticalScroll(rememberScrollState()).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -918,7 +999,8 @@ private fun Bloom(
                 }
             }
         }
-        // The orb stays where it was, turning into a close button.
+        // The orb stays where it was, turning into a close button. The drawer and the media row close with a tap outside them, so there it would only be in the way.
+        if (more || media) return@Box
         val spin by animateFloatAsState(if (open) 135f else 0f, spring(Spring.DampingRatioMediumBouncy), label = "spin")
         Box(Modifier.offset { IntOffset((cx - orbPx / 2f - origin.x).roundToInt(), (cy - orbPx / 2f - origin.y).roundToInt()) }.size(with(d) { orbPx.toDp() }).padding(4.dp)
             .softShadow().clip(CircleShape).background(ORB_BRUSH).clickable(onClick = onClose), contentAlignment = Alignment.Center) {
