@@ -157,8 +157,11 @@ class NotificationLog(private val context: Context) : SQLiteOpenHelper(context, 
     }
 
     /** Everything kept since [from], oldest first, for Insights. */
-    fun since(from: Long, limit: Int = 20_000): List<Rec> =
-        readableDatabase.rawQuery("SELECT pkg, app, at, title, text, who, cat, fate, gone, removed, id, nkey FROM n WHERE at >= ? ORDER BY at LIMIT $limit", arrayOf(from.toString())).use { c ->
+    fun since(from: Long, limit: Int = 20_000): List<Rec> = recs("at >= ? ORDER BY at LIMIT $limit", from.toString())
+    /** Everything one app sent since [from], newest first. */
+    fun of(pkg: String, from: Long, limit: Int = 20_000): List<Rec> = recs("pkg = ? AND at >= ? ORDER BY at DESC LIMIT $limit", pkg, from.toString())
+    private fun recs(where: String, vararg args: String): List<Rec> =
+        readableDatabase.rawQuery("SELECT pkg, app, at, title, text, who, cat, fate, gone, removed, id, nkey FROM n WHERE $where", args).use { c ->
             buildList { while (c.moveToNext()) add(Rec(c.getString(0), c.getString(1), c.getLong(2), c.getString(3).orEmpty(), c.getString(4).orEmpty(), c.getString(5), c.getString(6), Fate.of(c.getInt(7)), c.getLong(8), c.getInt(9) == 1, c.getLong(10), c.getString(11).orEmpty())) }
         }
 
@@ -170,7 +173,7 @@ class NotificationLog(private val context: Context) : SQLiteOpenHelper(context, 
 
     fun search(query: String, pkg: String?, onlyRemoved: Boolean, limit: Int = 500): List<Logged> {
         val where = mutableListOf<String>(); val args = mutableListOf<String>()
-        if (query.isNotBlank()) { where += "(title LIKE ? OR text LIKE ? OR app LIKE ?)"; repeat(3) { args += "%${query.trim()}%" } }
+        if (query.isNotBlank()) { where += "(title LIKE ? OR text LIKE ? OR app LIKE ? OR convo LIKE ? OR who LIKE ?)"; repeat(5) { args += "%${query.trim()}%" } }
         if (pkg != null) { where += "pkg = ?"; args += pkg }
         if (onlyRemoved) where += "removed = 1"
         val sql = "SELECT id, pkg, app, at, title, text, convo, removed, nkey FROM n" + (if (where.isEmpty()) "" else " WHERE " + where.joinToString(" AND ")) + " ORDER BY at DESC LIMIT $limit"

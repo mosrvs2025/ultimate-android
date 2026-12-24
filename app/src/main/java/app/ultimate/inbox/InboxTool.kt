@@ -121,12 +121,16 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
     var rows by remember { mutableStateOf<List<Logged>>(emptyList()) }
     var apps by remember { mutableStateOf<List<Triple<String, String, Int>>>(emptyList()) }
     var settings by remember { mutableStateOf(false) }
+    var behind by remember { mutableStateOf<Behind?>(null) }
     var tab by remember { mutableStateOf(0) }
     LaunchedEffect(query, pkg, onlyRemoved, changed) {
         if (query.isNotEmpty()) delay(200)
         rows = withContext(Dispatchers.IO) { log.search(query, pkg, onlyRemoved) }
         apps = withContext(Dispatchers.IO) { log.apps() }
+        behind = pkg?.takeIf { query.isBlank() && !onlyRemoved }?.let { p -> withContext(Dispatchers.IO) { BehindMath.of(log.of(p, 0L)) } }
     }
+    // Sent here with just an app's name: that app, not everything that mentions it.
+    LaunchedEffect(Unit) { if (!initialQuery.isNullOrBlank()) withContext(Dispatchers.IO) { log.apps() }.firstOrNull { it.second.equals(initialQuery.trim(), ignoreCase = true) }?.let { pkg = it.first; query = "" } }
 
     Scaffold(topBar = {
         TopAppBar(title = { Text("Notification history") }, navigationIcon = { ToolBackButton(onExit) },
@@ -134,7 +138,7 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
     }) { pad ->
         Column(Modifier.padding(pad)) {
         GooeyTabs(listOf("History", "Insights"), tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
-        if (tab == 1) InboxInsights(log, changed, onShowPulledBack = { tab = 0; pkg = null; query = ""; onlyRemoved = true }, Modifier.weight(1f))
+        if (tab == 1) InboxInsights(log, changed, onShowPulledBack = { tab = 0; pkg = null; query = ""; onlyRemoved = true }, Modifier.weight(1f), onRead = { p, q -> tab = 0; onlyRemoved = false; pkg = p; query = q })
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!enabled) item {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -158,6 +162,12 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
                     }
                 }
             }
+            behind?.takeIf { it.count >= 3 }?.let { b -> item(key = "behind") {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Who and what is behind these ${b.count}", Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.SemiBold)
+                    BehindRows(b, System.currentTimeMillis()) { x -> query = x.find }
+                }
+            } }
             if (rows.isEmpty() && enabled) item {
                 Text(if (query.isEmpty() && pkg == null && !onlyRemoved) "New notifications will appear here as they arrive." else "Nothing matches.", Modifier.padding(vertical = 32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

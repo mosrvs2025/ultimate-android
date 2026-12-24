@@ -1,5 +1,7 @@
 package app.ultimate.timeline
 
+import app.ultimate.inbox.BehindMath
+import app.ultimate.inbox.Rec
 import java.util.TimeZone
 
 /** Where a moment came from, and the tool that holds it. */
@@ -20,7 +22,9 @@ data class Moment(
 }
 
 /** A finding, and what to show when it is tapped: one kind of record, a search, only the small hours, or one [day]. */
-data class Finding(val text: String, val source: Source? = null, val query: String? = null, val lateNight: Boolean = false, val day: Long? = null)
+data class Finding(val text: String, val source: Source? = null, val query: String? = null, val lateNight: Boolean = false, val day: Long? = null,
+    /** Who and what is behind it, by name. Shown on the phone only: never put in "About me", which is made to be shared. */
+    val behind: String? = null)
 
 /** One day's totals for the strip of days. */
 data class DayCount(val day: Long, val notifications: Int, val clips: Int, val watchedMs: Long, val focusMs: Long) {
@@ -78,9 +82,13 @@ object TimelineMath {
      */
     fun insights(all: List<Moment>, now: Long, zone: TimeZone = TimeZone.getDefault()): List<String> = findings(all, now, zone).map { it.text }
 
+    /** Who and what a set of notifications is made of, in a few words; null when their titles aren't at hand or say too little. */
+    fun behind(notes: List<Moment>, zone: TimeZone = TimeZone.getDefault()): String? =
+        BehindMath.of(notes.filter { it.title.isNotBlank() }.map { Rec(it.pkg.orEmpty(), it.app, it.at, it.title, it.detail) }, zone).takeIf { it.bunches.isNotEmpty() }?.line?.ifEmpty { null }
+
     /** The same findings, each with the filter that shows the records behind it. */
     fun findings(all: List<Moment>, now: Long, zone: TimeZone = TimeZone.getDefault()): List<Finding> = buildList {
-        fun add(text: String, source: Source? = null, query: String? = null, late: Boolean = false) { add(Finding(text, source, query, late)) }
+        fun add(text: String, source: Source? = null, query: String? = null, late: Boolean = false, behind: String? = null) { add(Finding(text, source, query, late, behind = behind)) }
         val notes = all.filter { it.source == Source.Notification }
         val focus = all.filter { it.source == Source.Focus && it.end > it.at }
         val watched = all.filter { it.source == Source.Watched }
@@ -91,7 +99,7 @@ object TimelineMath {
             val during = notes.filter { n -> focus.any { n.at in it.at..it.end } }
             if (during.size >= 3) {
                 val top = during.groupingBy { it.app }.eachCount().maxByOrNull { it.value }!!
-                add(source = Source.Notification, query = top.key, text = "${top.key} pinged you ${top.value} time${if (top.value == 1) "" else "s"} while you were focusing. That's ${during.size} interruptions across ${focus.size} session${if (focus.size == 1) "" else "s"}.")
+                add(source = Source.Notification, query = top.key, behind = behind(during.filter { it.app == top.key }, zone), text = "${top.key} pinged you ${top.value} time${if (top.value == 1) "" else "s"} while you were focusing. That's ${during.size} interruptions across ${focus.size} session${if (focus.size == 1) "" else "s"}.")
             }
         }
 

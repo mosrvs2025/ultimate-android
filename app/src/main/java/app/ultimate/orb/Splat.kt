@@ -26,8 +26,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-private val VIOLET = Color(0xFF8E7CFF); private val BLUE = Color(0xFF4FC3F7); private val DARK = Color(0xFF11151F)
-
 enum class Wall { Left, Right, Ceiling, Floor; val side get() = this == Left || this == Right }
 
 /** What it leaves behind it on the move: the faster, the longer. Pure, in pixels and seconds; [u] is how many pixels a dp is. */
@@ -112,6 +110,10 @@ object SplatMath {
         val along = 0.47f + (1.02f - 0.47f) * spread; val out = 0.94f + (0.80f - 0.94f) * spread
         cos(a) * along * lump to sin(a).coerceAtLeast(0f).pow(0.75f) * out * lump
     }
+    /** Arms it throws out along the wall and into the room: which way (0 and half a turn are along the wall), how long, how wide and how big at the end, in helpers. */
+    fun arms(seed: Int): List<GlassMath.Arm> = java.util.Random(seed * 4_409L + 3).let { r -> List(7) { i -> val a = 0.16f + (i + 0.5f + 0.6f * (r.nextFloat() - 0.5f)) / 7 * (3.1416f - 0.32f)
+        // Longer along the wall than out into the room.
+        GlassMath.Arm(a, (0.3f + 0.26f * r.nextFloat()) * (0.6f + 0.4f * abs(cos(a))), 0.13f + 0.08f * r.nextFloat(), 0.05f + 0.05f * r.nextFloat()) } }
     /** Drops thrown off: along, away, size. */
     fun drops(seed: Int): List<Triple<Float, Float, Float>> = java.util.Random(seed * 7919L + 13).let { r -> List(8) { i -> val side = if (i % 2 == 0) 1 else -1; Triple(side * (0.75f + 0.5f * r.nextFloat()), 0.12f + 0.75f * r.nextFloat(), 0.03f + 0.06f * r.nextFloat()) } }
 }
@@ -145,49 +147,57 @@ private fun DrawScope.splat(look: BuddyLook, m: SplatMove) {
     for ((a, n, r) in SplatMath.drops(m.seed)) drawCircle(all, o * r * fly, at(a * (0.5f + 0.5f * fly), n * (0.6f + 0.4f * fly)))
     // It runs down: along a side, off a ceiling, and not on the floor.
     for (k in SplatMath.drips.indices) { val (x, y) = SplatMath.root(m.wall, k) ?: break; drip(all, Offset(c + x * o, c + y * o), o * SplatMath.hang(k, m.t), o * SplatMath.drips[k].wide) }
-    drawPath(blob(1f), all)
+    val out = GlassMath.reach(m.t)
+    val arms = SplatMath.arms(m.seed).map { a -> val x = cos(a.angle); val y = sin(a.angle); val from = at(x * 0.72f, y * 0.6f + 0.02f); val to = at(x * (0.72f + a.long), y * (0.6f + a.long) + 0.02f); val d = to - from
+        limb(from, kotlin.math.atan2(d.y, d.x), d.getDistance() * out + o * 0.12f, o * a.wide, o * a.end * out.coerceIn(0f, 1f), o * a.end * 0.6f) }
+    thick(arms + blob(1f), all, o)
     if (look == BuddyLook.Dots || look == BuddyLook.Bot) drawPath(blob(0.88f), DARK)
     drawCircle(Color.White.copy(alpha = 0.16f), o * 0.09f, at(-0.5f * g, 0.3f))
 }
 
-/** A drip: wide where it leaves the blob, a thin neck, and a heavy round end. */
+/** A drip: an arm pointing down, with a glint. */
 private fun DrawScope.drip(paint: Brush, from: Offset, long: Float, wide: Float) {
     if (long < 1f) return
-    val r = wide * 0.62f; val y = from.y + long; val neck = wide * 0.24f; val x = from.x
-    drawPath(Path().apply {
-        moveTo(x - wide, from.y); cubicTo(x - wide * 0.35f, from.y + long * 0.12f, x - neck, from.y + long * 0.3f, x - neck, from.y + long * 0.55f)
-        cubicTo(x - neck, y - r * 1.2f, x - r, y - r * 0.8f, x - r, y); cubicTo(x - r, y + r * 1.3f, x + r, y + r * 1.3f, x + r, y)
-        cubicTo(x + r, y - r * 0.8f, x + neck, y - r * 1.2f, x + neck, from.y + long * 0.55f); cubicTo(x + neck, from.y + long * 0.3f, x + wide * 0.35f, from.y + long * 0.12f, x + wide, from.y); close()
-    }, paint)
-    drawCircle(Color.White.copy(alpha = 0.35f), r * 0.24f, Offset(x - r * 0.35f, y - r * 0.1f))
+    val r = wide * 0.62f; drawPath(limb(from, 1.5708f, long, wide, r, wide * 0.24f), paint)
+    drawCircle(Color.White.copy(alpha = 0.35f), r * 0.24f, Offset(from.x - r * 0.35f, from.y + long - r * 0.1f))
 }
 
 /** What comes off it: drops on their way down, the trail where it slid, and what stays on the wall when it is pulled off. In pixels and seconds. */
 class Goo(private val orb: Float, private val u: Float) {
     class Drop(val x: Float, var y: Float, val r: Float) { var v = 0f }
     val drops = ArrayList<Drop>()
+    /** Bits thrown through the air. */
+    class Bit(var x: Float, var y: Float, var vx: Float, var vy: Float, val r: Float, var life: Float, val blue: Boolean)
+    val bits = ArrayList<Bit>()
     var wall: Wall? = null; private set
     /** Where it hit, where it is now, along the wall and at it. */
     var x = 0f; private set; var y = 0f; private set; var startY = 0f; private set
     var seed = 0; private set
     /** How long ago it was pulled off, or less than 0 while it still sticks. */
     var off = -1f; private set
-    val empty get() = wall == null && drops.isEmpty()
+    val empty get() = wall == null && drops.isEmpty() && bits.isEmpty()
 
-    fun clear() { drops.clear(); wall = null; off = -1f }
+    fun clear() { drops.clear(); bits.clear(); wall = null; off = -1f }
     fun stick(w: Wall, at: Offset, s: Int) { clear(); wall = w; x = at.x; y = at.y; startY = at.y; seed = s }
     fun slide(to: Float) { y = to }
     fun pull() { if (wall != null) off = 0f }
     fun fall(from: Offset, r: Float) { drops += Drop(from.x, from.y, r) }
+    /** It hit something at [at] and bits fly off: all around, or away from wall [w]. */
+    fun spray(at: Offset, w: Wall?, s: Int, count: Int = 26, big: Float = 1f) { val r = java.util.Random(s * 911L + 1)
+        repeat(count) { val a = if (w == null) r.nextFloat() * 6.2832f else when (w) { Wall.Left -> -1.4f; Wall.Right -> 1.74f; Wall.Ceiling -> 0.17f; Wall.Floor -> 3.31f } + 2.8f * r.nextFloat()
+            val v = (300f + 900f * r.nextFloat()) * u * big; bits += Bit(at.x + cos(a) * orb * 0.4f, at.y + sin(a) * orb * 0.4f, cos(a) * v, sin(a) * v - 160f * u, orb * (0.022f + 0.06f * r.nextFloat() * r.nextFloat()) * big, 0.55f + 0.6f * r.nextFloat(), r.nextBoolean()) } }
 
     /** One frame. [land] hears where a drop reaches the floor. */
     fun step(dt: Float, floor: Float, land: (Drop) -> Unit) {
         val i = drops.iterator(); while (i.hasNext()) { val d = i.next(); d.v += 2_400f * u * dt; d.y += d.v * dt; if (d.y >= floor) { i.remove(); land(d) } }
+        val b = bits.iterator(); while (b.hasNext()) { val d = b.next(); d.life -= dt; if (d.life <= 0f || d.y > floor + orb) { b.remove(); continue }; val drag = exp(-1.1f * dt); d.vx *= drag; d.vy = d.vy * drag + 2_000f * u * dt; d.x += d.vx * dt; d.y += d.vy * dt }
         if (off >= 0f) { off += dt; if (off > STAYS) { wall = null; off = -1f } }
     }
 
     fun draw(g: DrawScope, helper: Offset) = with(g) {
         for (d in drops) { val s = (d.v / (2_000f * u)).coerceIn(0f, 0.7f); drawOval(BLUE, Offset(d.x - d.r * (1 - 0.3f * s), d.y - d.r * (1 + s)), androidx.compose.ui.geometry.Size(d.r * 2 * (1 - 0.3f * s), d.r * 2 * (1 + s))) }
+        for (d in bits) { val k = (d.life / 0.3f).coerceAtMost(1f); val v = hypot(d.vx, d.vy).coerceAtLeast(1f); val long = d.r * (v / (520f * u)).coerceAtMost(3f); val back = Offset(d.vx / v * long, d.vy / v * long)
+            drawLine(if (d.blue) BLUE else VIOLET, Offset(d.x, d.y) - back, Offset(d.x, d.y), d.r * 2 * k, StrokeCap.Round); drawCircle(Color.White.copy(alpha = 0.4f * k), d.r * 0.3f * k, Offset(d.x - d.r * 0.3f, d.y - d.r * 0.3f)) }
         val w = wall ?: return@with; val left = (1f - off.coerceAtLeast(0f) / STAYS).coerceIn(0f, 1f)
         fun at(a: Float, n: Float) = when (w) { Wall.Left -> Offset(x + n, y + a); Wall.Right -> Offset(x - n, y + a); Wall.Ceiling -> Offset(x + a, y + n); Wall.Floor -> Offset(x + a, y - n) }
         // Where it slid.

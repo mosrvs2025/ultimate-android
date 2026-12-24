@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -64,7 +66,7 @@ import java.util.Locale
 
 /** The Insights tab: what your notifications say about the apps and people in your life, worked out on the phone. */
 @Composable
-internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack: () -> Unit, modifier: Modifier = Modifier) {
+internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack: () -> Unit, modifier: Modifier = Modifier, onRead: (String?, String) -> Unit = { _, _ -> }) {
     var range by remember { mutableIntStateOf(1) }
     val spans = listOf(7, 30, 0)
     var report by remember { mutableStateOf<NotifyReport?>(null) }
@@ -90,7 +92,7 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
             Card { r.sentences.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) } }
         }
 
-        item { Heading("Signal or noise", "How often you open each app's notifications. Tap one to quiet it.") }
+        item { Heading("Signal or noise", "How often you open each app's notifications. Tap one to see who and what is behind it.") }
         val ranked = r.apps.take(8)
         items(ranked, key = { "a-" + it.pkg }) { a -> SignalRow(a, ranked.first().count) { app = a } }
         if (r.apps.none { it.tapRate != null }) item { Note("Taps and swipes are counted from this version on, so verdicts appear after a few days.") }
@@ -99,8 +101,8 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
         item { HourBars(r.hours) }
 
         if (r.people.isNotEmpty()) {
-            item { Heading("Who reaches you", "People and chats, and how quickly you usually open them.") }
-            items(r.people.take(6), key = { "p-" + it.name }) { p -> PersonRow(p, r.people.first().count) }
+            item { Heading("Who reaches you", "People and chats, and how quickly you usually open them. Tap one to read them.") }
+            items(r.people.take(6), key = { "p-" + it.name }) { p -> PersonRow(p, r.people.first().count) { onRead(null, p.name) } }
         }
 
         if (r.promoTotal > 0) {
@@ -119,15 +121,16 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
         if (r.storms.isNotEmpty()) {
             item { Heading("Bursts", "One app pinging again and again within minutes.") }
             items(r.storms.take(3), key = { "s-${it.pkg}-${it.start}" }) { s ->
-                Card {
+                Box(Modifier.pressScale(0.98f).clip(RoundedCornerShape(22.dp)).clickable { app = r.apps.firstOrNull { it.pkg == s.pkg } }) { Card {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AppIcon(s.pkg, size = 28.dp); Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text("${s.count} from ${s.app}", fontWeight = FontWeight.SemiBold)
                             Text("${SimpleDateFormat("EEE h:mm a", Locale.getDefault()).format(s.start)} · over ${((s.end - s.start) / 60_000).coerceAtLeast(1)} min", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            if (s.behind.isNotEmpty()) Text(s.behind, style = MaterialTheme.typography.bodySmall)
                         }
                     }
-                }
+                } }
             }
         }
 
@@ -165,7 +168,7 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
             }
         }
     }
-    app?.let { a -> AppSheet(a, log) { app = null } }
+    app?.let { a -> AppSheet(a, log, if (spans[range] == 0) 0L else System.currentTimeMillis() - spans[range] * 86_400_000L, { b -> app = null; onRead(a.pkg, b.find) }) { app = null } }
 }
 
 @Composable
@@ -214,13 +217,14 @@ private fun SignalRow(a: AppSignal, max: Int, onClick: () -> Unit) {
             }
             GooeyProgress({ a.count / max.toFloat() }, Modifier.fillMaxWidth().padding(vertical = 4.dp).height(6.dp), live = false)
             Text("${a.count} sent" + (a.tapRate?.let { " · you open ${Math.round(it * 100)}%" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (a.behind.isNotEmpty()) Text(a.behind, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-private fun PersonRow(p: Person, max: Int) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun PersonRow(p: Person, max: Int, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Text(p.name.trim().take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
@@ -261,13 +265,15 @@ private fun HourBars(hours: IntArray) {
     }
 }
 
-/** What to do about one app: quiet it in Android, or stop keeping its history. */
+/** One app: who and what its number is made of, and what to do about it. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppSheet(a: AppSignal, log: NotificationLog, onDismiss: () -> Unit) {
+private fun AppSheet(a: AppSignal, log: NotificationLog, from: Long, onRead: (Bunch) -> Unit, onDismiss: () -> Unit) {
     val context = LocalContext.current
+    var behind by remember { mutableStateOf<Behind?>(null) }
+    LaunchedEffect(a.pkg, from) { behind = withContext(Dispatchers.IO) { BehindMath.of(log.of(a.pkg, from)) } }
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 AppIcon(a.pkg, size = 48.dp); Spacer(Modifier.width(14.dp))
                 Column { Text(a.app, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold); Text(a.verdict.label, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -277,6 +283,7 @@ private fun AppSheet(a: AppSignal, log: NotificationLog, onDismiss: () -> Unit) 
                 if (a.decided > 0) append("You opened ${a.tapped} and swiped away ${a.dismissed}.") else append("Opened or swiped ones are counted from now on.")
                 if (a.verdict == Verdict.Noise) append(" Turning it off, or off for its noisiest kind, costs you almost nothing.")
             }, style = MaterialTheme.typography.bodyMedium)
+            behind?.let { b -> Text("Who and what", fontWeight = FontWeight.SemiBold); BehindRows(b, System.currentTimeMillis(), onRead) }
             Button({
                 val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 runCatching { context.startActivity(i) }

@@ -37,6 +37,7 @@ import app.ultimate.health.HealthReader
 import app.ultimate.left.LeftAndroid
 import app.ultimate.left.LeftStore
 import app.ultimate.left.LeftThings
+import app.ultimate.inbox.BehindMath
 import app.ultimate.left.LeftThingsActivity
 import app.ultimate.left.Spot
 import app.ultimate.left.Thing
@@ -124,6 +125,7 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         val removed = q("deleted", "unsent", "removed", t = q.text)
         val on = Settings.Secure.getString(app.contentResolver, "enabled_notification_listeners").orEmpty().contains(app.packageName)
         val need = if (on) null else AskNeed("Let it keep notifications", open = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        if (!removed && q.person == null && q.topic.all { it in COUNTING }) behind(q)?.let { return it }
         val word = q.person ?: q.topic.maxByOrNull { it.length }.orEmpty()
         val all = app.notificationLog.search(word, q.app?.id, removed, 300).filter { l -> l.pkg !in hidden && inTime(q.time, l.at) && (l.title.isNotBlank() || l.text.isNotBlank()) &&
             (q.person == null || AskText.plain(l.title + " " + l.conversation.orEmpty()).contains(AskText.plain(q.person))) &&
@@ -139,6 +141,19 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
             if (q.person != null) "$who in ${last.app}, ${ago(last.at)}" + (if (all.size > 1) " · ${all.size - 1} more" else "") else "Newest first",
             all.drop(if (q.person != null) 1 else 0).take(5).map { l -> AskRow(l.title.ifBlank { l.app }, "${l.text.lineSequence().firstOrNull().orEmpty().take(120)} · ${ago(l.at)}", l.pkg) { tool("inbox", word.ifBlank { l.app }) } },
             need = need, more = AskRow("Open notification history") { tool("inbox", word.ifBlank { q.app?.label }) })
+    }
+    /** "Why so many from Discord?": who and what the number is made of. Without an app, which apps send the most. Null when there are too few to sum up. */
+    private fun behind(q: AskQuery): AskAnswer? {
+        val from = q.time?.from ?: (now() - 30 * AskTime.DAY); val label = q.time?.label ?: "in the last 30 days"
+        q.app?.let { a ->
+            val b = BehindMath.of(app.notificationLog.of(a.id, from).filter { inTime(q.time, it.at) }); if (b.count < 8 || b.bunches.isEmpty()) return null
+            return AskAnswer("${b.count} from ${a.label} $label", b.line, b.bunches.take(5).map { x -> AskRow("${x.name} · ${x.count}", x.latest.first().let { r -> "${r.text.lineSequence().lastOrNull { it.isNotBlank() }.orEmpty().take(120)} · ${ago(r.at)}" }, a.id) { tool("inbox", x.find.ifBlank { a.label }) } },
+                more = AskRow("See everything behind it") { tool("inbox", a.label) })
+        }
+        if (!q("many", "most", "why", "lot", "noisy", "noisiest", "spam", "spamming", t = q.text)) return null
+        val all = app.notificationLog.since(from).filter { it.pkg !in hidden && inTime(q.time, it.at) }; if (all.size < 8) return null
+        val by = all.groupBy { it.pkg }.values.sortedByDescending { it.size }
+        return AskAnswer("${n(all.size, "notification")} $label", "Most from ${by[0][0].app}", by.take(5).map { l -> AskRow("${l[0].app} · ${l.size}", BehindMath.of(l).line, l[0].pkg) { tool("inbox", l[0].app) } }, more = AskRow("Open notification history") { tool("inbox") })
     }
     private fun isChat(pkg: String) = Regex("messag|mms|whatsapp|discord|telegram|signal|orca|instagram|snapchat|slack|teams", RegexOption.IGNORE_CASE).containsMatchIn(pkg)
 
@@ -449,3 +464,6 @@ class RoadAnswers(private val mph: Boolean, private val day: (Long) -> String, p
         return AskAnswer(sum, "$drives · ${TripText.feel(last)}" + if (b > 0) " · $b bump${if (b == 1) "" else "s"}" else "", mine.takeIf { it.size > 1 }.orEmpty().take(6).map { x -> AskRow("${TripText.distance(x.distanceM, mph)} in ${TripText.duration(x.durationMs)}", "${day(x.startMs)} at ${clock(x.startMs)} · ${TripText.feel(x)}", run = more.run) }, more = more)
     }
 }
+
+/** Words about how many, not about what to look for. */
+private val COUNTING = "why who what which how many much most so lot lots all keep keeps noisy noisiest spam spamming blowing behind get getting got send sends sending sent give giving".split(" ").toSet()

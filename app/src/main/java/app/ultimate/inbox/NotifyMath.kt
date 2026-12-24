@@ -28,7 +28,9 @@ data class Rec(
 )
 
 /** How one app's notifications are treated. */
-data class AppSignal(val pkg: String, val app: String, val count: Int, val tapped: Int, val dismissed: Int, val decided: Int) {
+data class AppSignal(val pkg: String, val app: String, val count: Int, val tapped: Int, val dismissed: Int, val decided: Int,
+    /** Who and what the count is made of, in a few words. */
+    val behind: String = "") {
     /** Of the ones you did something with, the share you opened. Null until there are enough to say. */
     val tapRate: Float? get() = if (decided >= 5) tapped.toFloat() / decided else null
     val verdict: Verdict get() = NotifyMath.verdict(this)
@@ -40,7 +42,7 @@ enum class Verdict(val label: String) { Worth("Worth it"), Mixed("Mixed"), Noise
 data class Person(val name: String, val count: Int, val opened: Int, val medianOpenMs: Long?, val apps: Set<String>)
 
 /** A burst: one app pinging again and again in a short time. */
-data class Storm(val pkg: String, val app: String, val start: Long, val end: Long, val count: Int)
+data class Storm(val pkg: String, val app: String, val start: Long, val end: Long, val count: Int, val behind: String = "")
 
 /** The same words sent over and over. */
 data class Repeat(val pkg: String, val app: String, val title: String, val text: String, val count: Int)
@@ -133,7 +135,7 @@ object NotifyMath {
         val apps = recs.groupBy { it.pkg }.map { (pkg, list) ->
             val tapped = list.count { it.fate == Fate.Tapped }
             val dismissed = list.count { it.fate == Fate.Swiped || it.fate == Fate.ClearedAll }
-            AppSignal(pkg, list.first().app, list.size, tapped, dismissed, tapped + dismissed)
+            AppSignal(pkg, list.first().app, list.size, tapped, dismissed, tapped + dismissed, BehindMath.of(list, zone).line)
         }.sortedByDescending { it.count }
 
         val people = recs.filter { !it.who.isNullOrBlank() }.groupBy { it.who!!.trim() }.map { (name, list) ->
@@ -150,7 +152,7 @@ object NotifyMath {
         val nightRecs = recs.filter { hourOf(it.at, zone) < 6 }
         val nightApps = nightRecs.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }.map { it.key to it.value }
 
-        val storms = storms(recs)
+        val storms = storms(recs).let { l -> l.take(3).map { s -> s.copy(behind = BehindMath.of(recs.filter { it.pkg == s.pkg && it.at in s.start..s.end }, zone).line) } + l.drop(3) }
         val repeats = repeats(recs)
         val promoRecs = recs.filter { isPromo(it.title, it.text, it.category) }
         val promos = promoRecs.groupBy { it.pkg }.map { (pkg, list) -> Promo(pkg, list.first().app, list.size, list.maxByOrNull { it.at }!!.let { listOf(it.title, it.text).filter { s -> s.isNotBlank() }.joinToString(": ") }) }.sortedByDescending { it.count }
@@ -179,11 +181,11 @@ object NotifyMath {
         r.hours.indices.maxByOrNull { r.hours[it] }?.takeIf { r.hours[it] > 0 }?.let { add("It pings most around ${clock(it)}.") }
         val decided = r.fates[Fate.Tapped]!! + r.fates[Fate.Swiped]!! + r.fates[Fate.ClearedAll]!!
         if (decided >= 10) add("You opened ${Math.round(100f * r.fates[Fate.Tapped]!! / decided)}% of the ones you dealt with. The rest you swiped away.")
-        r.apps.filter { it.verdict == Verdict.Noise }.maxByOrNull { it.count }?.let { add("${it.app} sent ${it.count} and you opened ${it.tapped}. It is mostly noise.") }
+        r.apps.filter { it.verdict == Verdict.Noise }.maxByOrNull { it.count }?.let { add("${it.app} sent ${it.count} and you opened ${it.tapped}, so it is mostly noise." + if (it.behind.isEmpty()) "" else " ${it.behind}.") }
         r.people.filter { it.medianOpenMs != null && it.opened >= 3 }.minByOrNull { it.medianOpenMs!! }?.let { add("You open ${it.name} fastest: usually within ${minutes(it.medianOpenMs!!)}.") }
         if (r.promoTotal > 0) add("${r.promoTotal} were adverts dressed up as notifications.")
         if (r.night > 0) add("${r.night} arrived between midnight and 6am.")
-        r.storms.firstOrNull()?.let { add("Biggest burst: ${it.count} from ${it.app} in ${minutes((it.end - it.start).coerceAtLeast(1000))}.") }
+        r.storms.firstOrNull()?.let { add("Biggest burst: ${it.count} from ${it.app} in ${minutes((it.end - it.start).coerceAtLeast(1000))}." + if (it.behind.isEmpty()) "" else " ${it.behind}.") }
         if (r.codes > 0) add("${r.codes} carried sign-in codes. Any app with notification access can read those.")
     }
 }
