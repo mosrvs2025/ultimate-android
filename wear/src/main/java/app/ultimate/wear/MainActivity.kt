@@ -57,6 +57,13 @@ class MainActivity : ComponentActivity() {
         link.send(WatchUpdateService.hello(this))
         setContent { MaterialTheme { WatchScreen(link) } }
     }
+
+    override fun onResume() {
+        super.onResume()
+        // An update that waits for a tap comes first; it used to be easy to miss.
+        if (UpdateNews.needsYou(UpdateNews.now.value)) { startActivity(android.content.Intent(this, UpdateActivity::class.java)); return }
+        if (UpdateNews.now.value == null) Thread { if (WatchUpdateService.waiting(applicationContext) != null) runOnUiThread { if (!isFinishing) startActivity(android.content.Intent(this, UpdateActivity::class.java)) } }.start()
+    }
 }
 
 @Composable
@@ -176,6 +183,10 @@ private fun WatchScreen(link: PhoneLink) {
     // One screen, scrolled with the bezel or a finger: everything in reach without swiping between pages.
     val list = rememberScalingLazyListState()
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?" }
+    // The phone answers our hello with the newer version, if it has one.
+    val mine = remember { runCatching { @Suppress("DEPRECATION") context.packageManager.getPackageInfo(context.packageName, 0).let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else it.versionCode.toLong() } }.getOrDefault(0L) }
+    var newer by remember { mutableStateOf(UpdateNews.offer(context, mine)) }
+    LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(context, mine) } }
     Scaffold(timeText = { TimeText() }) {
         ScalingLazyColumn(Modifier.fillMaxWidth(), state = list, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
             item {
@@ -189,6 +200,10 @@ private fun WatchScreen(link: PhoneLink) {
                     fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 4.dp),
                     color = if (shown != null) MaterialTheme.colors.primary else MaterialTheme.colors.onSurface)
             }
+            newer?.let { name -> item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, UpdateActivity::class.java).putExtra(UpdateActivity.ASK, true)) },
+                    label = { Text("Update") }, secondaryLabel = { Text("Ultimate+ $name is ready") }, colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(backgroundColor = androidx.compose.ui.graphics.Color(0xFF3DDCD0), contentColor = androidx.compose.ui.graphics.Color(0xFF06201D)), modifier = Modifier.fillMaxWidth())
+            } }
             if (streaming) item { Text("Showing live sensors on your phone", style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.secondary, textAlign = TextAlign.Center) }
             if (sent == false) item { Text("The phone didn't answer. Is Ultimate+ installed there?", style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center) }
             if (FaceActivity.here) item {

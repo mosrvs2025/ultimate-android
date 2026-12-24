@@ -77,6 +77,8 @@ class WatchTool(private val app: UltimateApp) : Tool {
     override suspend fun refresh() = Unit
 
     init {
+        // After the phone was updated: does the watch have the new version too? Its answer is handled in WatchLink.
+        Thread { runCatching { Thread.sleep(8_000); WatchUpdater.ask(app) } }.apply { isDaemon = true }.start()
         // Lets other tools (Gesture Studio) ask the watch for its live motion.
         WatchFeed.request = { on -> WatchLink.sendToWatch(app, if (on) "stream:on" else "stream:off") }
     }
@@ -122,6 +124,7 @@ class WatchTool(private val app: UltimateApp) : Tool {
                 }
                 // One scroll, everything in order: see it live, calibrate, choose actions, keep it updated.
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    UpdateCard(version)
                     TrackpadCard(enabled)
                     LiveSensorsCard()
                     CalibrateCard()
@@ -137,50 +140,12 @@ class WatchTool(private val app: UltimateApp) : Tool {
                             Text(name, color = if (act == "none") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                         }
                     }
-                    UpdateCard(version)
                     // Installing over Wi-Fi is only needed before the watch app answers; after that it folds away.
                     var showInstall by remember { mutableStateOf(false) }
                     if (version == null || showInstall) InstallCard()
                     else TextButton({ showInstall = true }) { Text("Reinstall over Wi-Fi instead") }
                 }
             }
-        }
-    }
-}
-
-/** Updates from this phone, over the watch link: no wireless debugging once the watch app is 1.2.0 or newer. */
-@Composable
-private fun UpdateCard(version: Pair<Long, String>?) {
-    val context = LocalContext.current
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    val bundled = remember { WatchUpdater.bundled(context) }
-    val status by WatchLink.updateStatus.collectAsStateWithLifecycle()
-    var sending by remember { mutableStateOf(false) }
-    var problem by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Watch app", fontWeight = FontWeight.SemiBold)
-        Text("On the watch: ${version?.second ?: "not answering (open Ultimate+ on the watch)"} · In this phone: ${bundled?.second ?: "not included in this build"}", style = MaterialTheme.typography.bodySmall)
-        val canUpdate = version != null && bundled != null && bundled.first > version.first
-        when {
-            version != null && version.first < 3 -> Text("This watch version can't take updates from the phone yet. Update it once with \"Install on my watch\" below; after that, updates come from here.", style = MaterialTheme.typography.bodySmall)
-            canUpdate -> Button({
-                sending = true; problem = null; WatchLink.updateStatus.value = null
-                scope.launch { problem = WatchUpdater.send(context); sending = false }
-            }, enabled = !sending) { Text(if (sending) "Sending…" else "Send update to watch") }
-            version != null && bundled != null -> Text("Up to date ✓", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium)
-        }
-        problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
-        status?.let { st ->
-            Text(when {
-                st == "receiving" -> "The watch is receiving it…"
-                st == "installing" -> "Installing…"
-                st == "confirm" -> "Tap Install on the watch."
-                st == "installed" -> "Installed on the watch ✓"
-                st == "needs-permission" -> "On the watch, allow Ultimate+ to install apps, then tap Send update again."
-                st.startsWith("unsupported:") -> st.removePrefix("unsupported:").replaceFirstChar { it.uppercase() } + "."
-                st.startsWith("failed:") -> "It didn't install: " + st.removePrefix("failed:")
-                else -> st
-            }, style = MaterialTheme.typography.bodySmall)
         }
     }
 }

@@ -1014,6 +1014,7 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
+            OrbAction("capture", "Capture", tools.firstOrNull { it.id == "capture" }?.icon ?: Icons.Rounded.AutoAwesome, "capture"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
             chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),

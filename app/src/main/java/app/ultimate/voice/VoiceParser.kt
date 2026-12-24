@@ -30,6 +30,8 @@ sealed interface Say {
     data class Buddy(val show: Boolean) : Say
     /** The helper goes over to your other phone, the one called [to]. */
     data class Hop(val to: String) : Say
+    /** Record the screen or film with the camera; null stops it. */
+    data class Film(val what: app.ultimate.capture.Mode?) : Say
     data object Help : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
@@ -54,6 +56,9 @@ class VoiceParser(apps: List<AskName>) {
         val t = clean(said)
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
+        if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
+        if (Regex("(?:start |begin )?(?:record|recording|film|filming|take|shoot)(?: a| the| some)?(?: background)? video(?: in the background| with the screen off)?|(?:start |begin )?filming(?: this| in the background| with the screen off)?|film (?:this|in the background|with the screen off)|(?:start |open )?(?:the |a )?background (?:video|camera)(?: recorder| recording)?").matches(t)) return Say.Film(app.ultimate.capture.Mode.Camera)
+        if (Regex("(?:stop|end|finish) (?:filming|(?:the |my )?(?:screen|video|background)(?: video)? ?(?:recording|recorder)?|recording (?:the |my )?(?:screen|video))").matches(t)) return Say.Film(null)
         if (Regex("(?:what are|show|show me|list|read|read me|do i have any) ?(?:all )?(?:my )?reminders|my reminders").matches(t)) return Say.Reminders
         if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)
         if (Regex("(?:come back|come here|stay(?: here| with me| on (?:my|the) screen)?|show yourself|come out|wake up|don t (?:go|hide))").matches(t)) return Say.Buddy(true)

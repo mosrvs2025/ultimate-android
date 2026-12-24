@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.41.0", listOf(
+            "Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.",
+            "Pause and go on, put your face in a bubble you can drag around, and the moment you pull down to press Stop is cut out for you.",
+            "Film with the screen off or while you use other apps. A notification always shows while it films, with Pause and Stop on it.",
+            "Start either from the pull-down with one tap, or say \u201crecord my screen\u201d or \u201crecord a video in the background\u201d.",
+            "Watch updates: one button that shows how far it is, a notice when there is a new version, and it goes on when you leave the page.",
+            "From this watch version on, updates install without a tap on the watch, once you have allowed it there. It can also do it by itself.",
+        ), tries = listOf("capture")),
         Entry("3.40.0", listOf(
             "Your helper can go to your other phone. Swing him until he is wound up, throw him through the edge, and he bursts out of the other screen.",
             "He leaves a glowing hole behind. Tap it and he comes back. Or say \u201cgo to my Flip\u201d and \u201ccome back\u201d. Both phones need this version and Octopus Mesh on, with the same code.",

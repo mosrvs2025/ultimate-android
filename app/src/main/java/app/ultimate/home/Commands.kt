@@ -65,6 +65,7 @@ object Commands {
         listOf("clean", "duplicate", "free up", "cleanup", "wipe", "swipe", "storage full", "old photos", "similar") to Action("cleanup", "Clean up my phone", "Clean up", "cleanup"),
         listOf("notification", "unsent", "deleted message", "missed", "who messaged", "notif") to Action("inbox", "Find an old notification", "Notification history", "inbox"),
         listOf("clipboard", "copied", "paste", "clip") to Action("clips", "Find something I copied", "Clipboard", "clips"),
+        listOf("record screen", "screen recorder", "screen recording", "record my screen", "film", "video camera", "background video", "capture") to Action("capture", "Record my screen or film", "Capture", "capture"),
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
         listOf("photo", "picture", "image", "crop", "resize", "jpeg", "webp", "exif") to Action("photos", "Fix up photos", "Photos", "photos"),
         listOf("location", "gps", "metadata", "private", "anonymous") to Action("photos-clean", "Remove location from photos", "Photos · or Share clean from any app", "photos"),
