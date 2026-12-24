@@ -29,12 +29,21 @@ class TossTest {
 
     @Test fun harderIsMorePointsAndOnlyTheHardestGoThrough() {
         val p = app.ultimate.orb.Power; val pts = listOf(1_300f, 2_600f, 5_000f, 8_500f, 10_000f).map(p::points); assertEquals(listOf(17, 68, 250, 723, 1_000), pts)
-        for (w in app.ultimate.orb.Wallness.entries) { val slams = (13..150).map { p.slam(it * 100f, w.speed) }; assertEquals("in order", slams.sortedBy { it.ordinal }, slams); assertEquals("all of them", 6, slams.toSet().size); assertEquals(app.ultimate.orb.Power.Slam.Through, p.slam(w.speed, w.speed)); assertTrue(p.slam(w.speed - 1, w.speed) != app.ultimate.orb.Power.Slam.Through) }
+        assertEquals("wound up is double", 500, p.points(5_000f, 1f)); val slams = (13..150).map { p.slam(it * 100f) }; assertEquals("in order", slams.sortedBy { it.ordinal }, slams); assertEquals(5, slams.toSet().size); assertEquals(app.ultimate.orb.Power.Slam.Through, p.slam(4_000f, true))
+        for (w in app.ultimate.orb.Wallness.entries) { assertFalse("only sticks, however hard", p.breaks(20_000f, 0.99f, w)); assertFalse(p.breaks(w.speed - 1, 1f, w)); assertTrue(p.breaks(w.speed, 1f, w)); assertTrue(w.speed > app.ultimate.orb.Body.SPLAT) }
+    }
+
+    @Test fun swingingWindsHimUpAndDraggingDoesNot() {
+        val need = app.ultimate.orb.Wallness.Brick.swing; val w = app.ultimate.orb.Windup(2f); var most = 0f
+        for (i in 0..200) most = maxOf(most, w.move(i * 10L, i * 10f, i * 4f, need)); assertTrue("straight across: $most", most < 0.01f)
+        // Circles of 80 dp round, one in half a second.
+        w.clear(); var full = -1; for (i in 0..400) { val a = i * 10 / 500f * 6.2832f; if (w.move(i * 10L, 160 * kotlin.math.cos(a), 160 * kotlin.math.sin(a), need) >= 1f && full < 0) full = i * 10 }; assertTrue("in $full ms", full in 1_500..3_000)
+        assertEquals("time to aim", 1f, w.move(4_600L, 0f, 0f, need), 0f); assertTrue("not for ever", w.move(8_000L, 0f, 0f, need) < 0.1f)
     }
 
     @Test fun theMeterComesForAWindUpAndShowsThePoints() {
         val m = app.ultimate.orb.Meter(); fun run(s: Float) = repeat((s * 60).toInt()) { m.step(1 / 60f) }
-        m.start(8_500f, 90); m.pull(900f); run(0.3f); assertEquals("moving it somewhere is no game", 0f, m.there, 0f)
+        m.start(app.ultimate.orb.Wallness.Brick, 90); m.pull(900f); run(0.3f); assertEquals("moving it somewhere is no game", 0f, m.there, 0f)
         repeat(20) { m.pull(4_000f); m.step(1 / 60f) }; assertTrue(m.there > 0.9f); assertTrue(m.bar > 3_500f); val high = m.bar; run(0.6f); assertTrue("falls when your hand stops", m.bar < high / 2)
         m.release(6_000f); m.score(360, true); run(1f); assertTrue(m.there > 0.9f); assertEquals(360, m.points); assertEquals(6_000f, m.peak, 1f); run(2.5f); assertEquals("and goes again", 0f, m.there, 0f)
     }

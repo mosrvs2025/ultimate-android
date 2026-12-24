@@ -383,7 +383,7 @@ class OrbService : Service() {
                     floatT = (floatT - dt).coerceAtLeast(0f)
                     val still = body.fly(room(), dt, feel.down, if (floatT > 0f) 0f else 1f)
                     if (jolted) spin.free(dt) else spin.upright(dt, feel.down, 45f, 7f)
-                    if (body.knock > 0f && threw > 0f && threw >= meter.wall && thrown) { breakOut(v) } else if (body.knock > 0f) { count()
+                    if (body.knock > 0f && threw > 0f && thrown && Power.breaks(threw, wound, meter.wall)) { breakOut(v) } else if (body.knock > 0f) { count()
                         if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -479,16 +479,16 @@ class OrbService : Service() {
 
     private val meter = Meter(); private val smash by lazy { Smash(density) }
     /** How fast the last throw was let go, or 0 once it has been counted. */
-    private var threw = 0f
+    private var threw = 0f; private val windup by lazy { Windup(density) }; private var wound = 0f
     private var goneT = 0f; private var outAt = Wall.Left
 
     /** The points, the moment it hits something. */
     private fun count(through: Boolean = false) {
         if (threw <= 0f) return
-        val p = Power.points(threw); val best = Power.best(this); val record = Power.keep(this, p, through); threw = 0f
+        val p = Power.points(threw, wound); val best = Power.best(this); val record = Power.keep(this, p, through); threw = 0f
         if (!Power.on(this)) return
         // The first throw ever isn't a record yet.
-        meter.score(p, record && best > 0); if (record) orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        meter.score(p, record && best > 0, through); if (record) orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
     /** Through the edge, and away. */
     private fun breakOut(v: View) {
@@ -504,7 +504,7 @@ class OrbService : Service() {
         if (goneT < Smash.AWAY) return
         smash.holes.removeAll { it.size < 1f }; smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; after = Play.Broke; going = Going.Flying; jolted = true; spin.v = 420f
-        body.throwIt((-260..260).random() * density, (if (into == Wall.Floor) -1_750 else 300) * density)
+        body.throwIt((-260..260).random() * density, if (into == Wall.Floor) -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density else 300 * density)
     }
     private fun removeSplat() { splatView?.let { runCatching { wm.removeView(it) } }; splatView = null; splatParams = null }
     private fun dropTail() { tailView?.visibility = View.GONE; tail.clear(); goo.clear(); smash.clear(); meter.clear(); threw = 0f }
@@ -576,7 +576,7 @@ class OrbService : Service() {
 
     private inner class OrbTouch : View.OnTouchListener {
         private var downX = 0f; private var downY = 0f; private var startX = 0; private var startY = 0
-        private var dragging = false; private var playing = false
+        private var dragging = false; private var playing = false; private var tosses = false
         private var held = false
         /** Touched in mid-air: that catches it, and is neither a tap nor a hold. */
         private var caught = false
@@ -602,9 +602,13 @@ class OrbService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; playing = Power.on(this@OrbService) && Buddy.tosses(this@OrbService) && !DayReader.hushed(this@OrbService); if (playing) meter.start(Power.wall(this@OrbService).speed, Power.best(this@OrbService)); bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; tosses = Buddy.tosses(this@OrbService) && !DayReader.hushed(this@OrbService); playing = tosses && Power.on(this@OrbService); windup.clear(); wound = 0f; if (tosses) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
-                        if (playing) meter.pull(Body.flick(path).let { (px, py) -> kotlin.math.hypot(px, py) / density })
+                        if (tosses) { val was = wound; wound = windup.move(e.eventTime, e.rawX, e.rawY, meter.wall.swing)
+                            // You feel him getting wound up: a tick for every fifth of it, and a thump when he is ready.
+                            if (wound >= 1f && was < 1f) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); feels.value = Mood.Dizzy } else if ((wound * 5).toInt() > (was * 5).toInt()) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            else if (wound < 1f && was >= 1f && feels.value == Mood.Dizzy) feels.value = null }
+                        if (playing) meter.pull(Body.flick(path).let { (px, py) -> kotlin.math.hypot(px, py) / density }, wound)
                         val (tx, ty) = targetCenter()
                         // The ✕ only comes up low on the screen, and only takes it once you have held still there. Thrown past it, it flies on.
                         if (e.rawY > screen().second * 0.58f) showTarget() else hideTarget()
@@ -632,7 +636,7 @@ class OrbService : Service() {
                             side != null && !(flung && kotlin.math.hypot(px, py) / density > Body.SPLAT) -> { halt(); tuck(v, side) }
                             flung && kotlin.math.hypot(px, py) / density > Body.THROW -> { out(); if (!caught) throwY = startY; run(Going.Flying); after = null; val speed = kotlin.math.hypot(px, py) / density; thrown = true; body.throwIt(px, py)
                                 // Where throwing isn't a game right now, on the road or in a call, it isn't counted and nothing breaks.
-                                if (!DayReader.hushed(this@OrbService)) { if (!playing) meter.start(Power.wall(this@OrbService).speed, Power.best(this@OrbService)); threw = speed; if (Power.on(this@OrbService)) meter.release(speed) }
+                                if (!DayReader.hushed(this@OrbService)) { if (!playing) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); threw = speed; if (Power.on(this@OrbService)) meter.release(speed) }
                                 val t = SystemClock.elapsedRealtime(); streak = if (t - threwAt < 25_000) streak + 1 else 1; if (streak == 1) offered = false; threwAt = t }
                             // Where you let go, not where it has got to on its way there.
                             else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y) }
@@ -840,8 +844,9 @@ class OrbService : Service() {
      * in the shade that you haven't looked at, for its number: clear or open one there and it counts down.
      */
     private fun watchApp() {
+        scope.launch { Buddy.playing.collect { show() } }
         val a = app ?: return
-        scope.launch { combine(a.inApp, Buddy.voice, Buddy.playing) { inside, _, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
+        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }

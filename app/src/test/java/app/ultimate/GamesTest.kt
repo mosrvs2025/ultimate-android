@@ -39,7 +39,7 @@ class GamesTest {
 
     @Test fun aStraightFlickScoresAndAWildOneMisses() {
         val g = Hoops(360f, 640f, 8); g.shoot(0f, -2_000f); val hits = g.run(2f); assertTrue("$hits", Hit.Swish in hits); assertEquals(3, g.points); assertEquals(1, g.lit.count { it }); assertTrue(g.ready)
-        g.shoot(-1_900f, -2_000f); assertTrue(Hit.Miss in g.run(3f)); assertEquals(3, g.points); g.shoot(0f, 900f); assertTrue("down isn't a throw", g.ready)
+        g.shoot(-800f, -2_000f); assertTrue(Hit.Miss in g.run(3f)); assertEquals(3, g.points); g.shoot(0f, 900f); assertTrue("down isn't a throw", g.ready)
         g.run(45f); assertTrue(g.over); assertFalse(g.ready); val soft = Hoops(360f, 640f, 8); soft.shoot(0f, -300f); assertTrue("soft gets there too", Hit.Swish in soft.run(2f))
     }
 

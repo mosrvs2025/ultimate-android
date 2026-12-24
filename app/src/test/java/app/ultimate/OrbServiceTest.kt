@@ -172,13 +172,14 @@ class OrbServiceTest {
         fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
         fun at() = (orb.layoutParams as WindowManager.LayoutParams).y
         fun touch(a: Int, x: Float, ms: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
-        fun toss(ms: Long, step: Float) { touch(MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + step * k, ms + 10L * k); touch(MotionEvent.ACTION_UP, 10f + step * 6, ms + 60) }
-        idle(50); toss(0, 60f); idle(600); assertNotNull("six thousand only splats", windows().singleOrNull { it.contentDescription?.contains("stuck") == true }); assertEquals(360, prefs.getInt("best", 0)); assertEquals(0, prefs.getInt("through", 0)); idle(14_000)
-        toss(30_000, 95f); idle(500); assertEquals("gone", 0f, orb.alpha, 0f); assertEquals("and no splat", 1, windows().size); assertEquals(903, prefs.getInt("best", 0)); assertEquals(1, prefs.getInt("through", 0))
-        idle(1_450); assertEquals("back", 1f, orb.alpha, 0f); val low = at(); idle(200); assertTrue("up from the bottom: $low ${at()}", low > 250 && at() < low - 60)
+        fun toss(at: Long, step: Float, wind: Boolean = false) { touch(MotionEvent.ACTION_DOWN, 10f, at); var ms = at; if (wind) for (k in 1..50) { ms += 40; touch(MotionEvent.ACTION_MOVE, if (k % 2 == 1) 80f else 10f, ms) }
+            for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + step * k, ms + 10L * k); touch(MotionEvent.ACTION_UP, 10f + step * 6, ms + 60) }
+        idle(50); toss(0, 95f); idle(600); assertNotNull("however hard, without winding him up he only splats", windows().singleOrNull { it.contentDescription?.contains("stuck") == true }); assertEquals(903, prefs.getInt("best", 0)); assertEquals(0, prefs.getInt("through", 0)); idle(14_000)
+        toss(30_000, 60f, wind = true); idle(500); assertEquals("gone", 0f, orb.alpha, 0f); assertEquals("and no splat", 1, windows().size); assertEquals("the best stays", 903, prefs.getInt("best", 0)); assertEquals(1, prefs.getInt("through", 0))
+        repeat(110) { if (orb.alpha == 0f) idle(16) }; assertEquals("back", 1f, orb.alpha, 0f); var low = at(); repeat(6) { low = maxOf(low, at()); idle(16) }; idle(200); assertTrue("up from the bottom: $low ${at()}", low > 250 && at() < low - 60)
         idle(12_000); assertEquals(listOf(orb), windows()); assertEquals(View.GONE, tail().visibility); assertEquals(200, at()); assertEquals(0f, orb.rotation, 0f)
         // Stopped while it is out there: nothing is left behind.
-        toss(60_000, 95f); idle(700); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
+        toss(60_000, 60f, wind = true); idle(700); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
     /** Three throws in a row: do you want to play? Once, and he is out of the way while a game is on. */

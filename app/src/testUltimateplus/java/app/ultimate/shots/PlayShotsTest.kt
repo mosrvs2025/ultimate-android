@@ -23,11 +23,14 @@ import app.ultimate.orb.BuddyLook
 import app.ultimate.play.Game
 import app.ultimate.play.GameKind
 import app.ultimate.play.PlayRoom
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import java.io.File
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -44,7 +47,8 @@ class PlayShotsTest {
     private lateinit var game: Game; private var left = 0
     private fun play(k: GameKind) { compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF3A5A78))) { PlayRoom(k, icons(), BuddyLook.Dots, { left++ }, start = { game = it }) } } }; run(200) }
     private fun run(ms: Long) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
-    private fun save(n: String) = compose.onRoot().captureRoboImage("../docs/screenshots/$n.png")
+    private val dir = System.getProperty("screenshots.dir")?.let(::File)
+    private fun save(n: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$n.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
     private fun table() = compose.onNodeWithContentDescription("${game.kind.label} table")
 
     @Test fun pool() {

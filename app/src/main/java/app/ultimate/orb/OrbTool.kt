@@ -132,7 +132,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                     Column(Modifier.weight(1f)) { Text("Power meter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(meter, { meter = it; Power.set(context, it) })
                 }
-                Text("Throwing it through the edge of the screen", style = MaterialTheme.typography.bodyMedium)
+                Text("Breaking through the screen. Throwing hard only sticks him to the edge. Swing him round and round until he is wound up, then throw!", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
                 if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }

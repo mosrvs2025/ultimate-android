@@ -75,9 +75,9 @@ object Changelog {
     val entries = listOf(
         Entry("3.38.0", listOf(
             "Throwing your helper is a game now. A power meter fills as you wind up, and the harder he slams, the more points. It keeps your best.",
-            "Throw him brutally hard and he goes right through the edge of your screen. Listen for the knocking, then he bursts up through the bottom.",
+            "Throwing him hard sticks him to the edge. But swing him round until he is all wound up and then throw, and he goes right through the edge of your screen. Wait for the knocking.",
             "Throw him three times in a row and he asks if you want to play: pool, hoops or bowling, with your own apps as the balls, the backboard and the pins. Back or the X gets you out, and your home screen stays as it was.",
-            "That takes the place of the splat on the glass, and it is much harder to do. Floating helper sets how hard: Easier, Hard or Brutal.",
+            "That takes the place of the splat on the glass, and takes some doing. Floating helper sets how much: Easier, Hard or Brutal.",
         ), tries = listOf("orb")),
         Entry("3.37.0", listOf(
             "Your helper always looks at you. Tilt the phone any way you like: his eyes go first, then his head turns after them, as if he were a little ball in there.",

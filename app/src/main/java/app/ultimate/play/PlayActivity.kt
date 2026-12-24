@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -42,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -141,8 +143,9 @@ internal fun PlayRoom(first: GameKind, icons: List<ImageBitmap>, look: BuddyLook
             IconButton({ leave() }) { Icon(Icons.Rounded.Close, "Stop playing", tint = Color.White) }
         }
         Text(line, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-        Box(Modifier.fillMaxWidth().padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
-            AnimatedContent(said, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith fadeOut() }, label = "said") { s -> if (s.isNotEmpty()) Text(s, color = Color(0xFF1B1F3A), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 9.dp)) }
+        // Always as high, so the table doesn't move when he says something.
+        Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
+            AnimatedContent(said, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith fadeOut() }, label = "said") { s -> if (s.isNotEmpty()) Text(s, color = Color(0xFF1B1F3A), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 9.dp)) }
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
             val u = LocalDensity.current.density; val roomW = maxWidth.value; val roomH = maxHeight.value
@@ -160,14 +163,15 @@ internal fun PlayRoom(first: GameKind, icons: List<ImageBitmap>, look: BuddyLook
                         val best = SAYS.firstOrNull { it in hits }; if (best != null && (best in LOUD || quiet > 1.6f)) GameTalk.say(best)?.let { said = it; quiet = 0f; mood = when (best) { Hit.Scratch, Hit.Gutter -> Mood.Dizzy; Hit.Miss -> Mood.Puzzled; else -> Mood.Happy } }
                         if (Hit.Over in hits) { val record = PlayBest.keep(c, game); val b = PlayBest.of(c, game); done = if (record) "New best!" else "Best: $b" } }
                     quiet += dt; if (quiet > 3.2f && done == null && said.isNotEmpty()) { said = ""; mood = Mood.Happy } } }
-            fun at(e: Offset) = Offset((e.x - left) / px, (e.y - top) / px)
-            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "${game.kind.label} table" }.pointerInput(game, fit) { awaitEachGesture {
+            // Folding the phone halfway a swipe doesn't cut it off.
+            val place by rememberUpdatedState(Triple(left, top, px)); fun at(e: Offset) = place.let { (l, t, k) -> Offset((e.x - l) / k, (e.y - t) / k) }
+            Canvas(Modifier.fillMaxSize().semantics { contentDescription = "${game.kind.label} table" }.pointerInput(game) { awaitEachGesture {
                 val down = awaitFirstDown(); if (!game.ready || feel.arrived < 1f) return@awaitEachGesture; val from = at(down.position); val track = VelocityTracker(); track.addPosition(down.uptimeMillis, down.position); val ballX = game.ball.x; feel.pull = Offset.Zero
                 while (true) { val e = awaitPointerEvent(); val p = e.changes.firstOrNull { it.id == down.id } ?: break; track.addPosition(p.uptimeMillis, p.position); feel.pull = at(p.position) - from; p.consume()
                     // Along the lane he goes where your finger goes, until you roll him.
                     if (game is Bowling && game.ready) game.ball.x = (ballX + feel.pull!!.x).coerceIn(game.leftX + game.ball.r, game.leftX + game.lane - game.ball.r)
                     if (!p.pressed) { val v = track.calculateVelocity(); val d = feel.pull!!; feel.pull = null
-                        if (game is Pool) { val far = d.getDistance(); if (far > TAKES) { val s = Feel.power(far) * Pool.MOST; game.shoot(-d.x / far * s, -d.y / far * s) } } else game.shoot(v.x / px, v.y / px); break } }
+                        if (game is Pool) { val far = d.getDistance(); if (far > TAKES) { val s = Feel.power(far) * Pool.MOST; game.shoot(-d.x / far * s, -d.y / far * s) } } else game.shoot(v.x / place.third, v.y / place.third); break } }
                 feel.pull = null } }) { tick.longValue; translate(left, top) { scale(px, Offset.Zero) { under(game, icons, feel) } } }
             // He is on the table, behind the front of the hoop.
             val r = game.ball.r * 1.12f
