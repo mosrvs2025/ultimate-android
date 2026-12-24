@@ -228,6 +228,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         if (!BuildConfig.HAS_LOCAL_AI) return external
         val intent = Intent().setClassName(app,"app.ultimate.alfie.ChatActivity")
         val installed = java.io.File(app.noBackupFilesDir,"alfie.task").isFile
+        if (Conversation.needsLiveSource(input)) return external
         val answer = if (input.isBlank()) null else LocalChat.engine?.answer(app,input,history)
         val line = answer ?: Conversation.starter(input)
         val entry = AskRow(if (installed) "Chat with Alfie" else "Set up offline chat",
@@ -249,7 +250,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         fun send(p: String) = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(p).putExtra(Intent.EXTRA_TEXT, text)
         val rows = AI_APPS.filter { (p, _) -> app.packageManager.resolveActivity(send(p), 0) != null }.map { (p, n) -> AskRow("Ask $n", "", p) { open(send(p)) } }
         val web = AskRow("Search the web", "", null) { open(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text)) }
-        return VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", rows + web, spoken = "That's not something on this phone, and I won't guess. You can pass it on.")
+        return VoiceReply("That's not something on this phone", "This needs a current source. Choose where to check.", rows + web, spoken = "I'd need a current source for that. Want to look it up?")
     }
 
     companion object {

@@ -23,6 +23,8 @@ class ConversationTest {
         assertFalse(p.contains("<end_of_turn>"))
         assertTrue(Conversation.direct("Chat about calling Mom"))
         assertFalse(Conversation.direct("Call Mom"))
+        assertTrue(Conversation.needsLiveSource("Who won the game last night?"))
+        assertFalse(Conversation.needsLiveSource("Write a poem about weather"))
         assertNull(Conversation.starter("Did my reminder go off?"))
     }
 }

@@ -23,6 +23,9 @@ Alfie:"""
     fun clear() = turns.clear()
 
     companion object {
+        private val live = Regex("""\b(weather|forecast|current price|stock price|live score|latest news|breaking news|who won|scores? (today|tonight|last night)|is .+ open (now|today))\b""", RegexOption.IGNORE_CASE)
+        fun needsLiveSource(s: String) = live.containsMatchIn(s) &&
+            !s.startsWith("imagine ",true) && !s.startsWith("write ",true)
         fun direct(s: String) = s.trim().startsWith("chat about ",true) ||
             s.trim().equals("chat with alfie",true) || s.trim().equals("forget our chat",true)
         fun starter(s: String): String? {
