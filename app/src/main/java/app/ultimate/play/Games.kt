@@ -56,7 +56,7 @@ sealed class Game(val kind: GameKind, val w: Float, val h: Float) {
     fun step(raw: Float) { val dt = raw.coerceIn(0f, 0.05f); val n = max(1, (dt * 480).toInt()); repeat(n) { tick(dt / n) }; for (d in all + ball) { d.hitAt += dt; d.born += dt; if (d.out) d.gone += dt } }
 }
 
-/** The apps are the balls and he is the white one. Clear the table in as few shots as you can. */
+/** The apps are the balls and he is the cue ball. Clear the table in as few shots as you can. */
 class Pool(w: Float, h: Float, count: Int) : Game(GameKind.Pool, w, h) {
     private val r = min(w * 0.056f, 24f); override val ball = Disc(w / 2, h * 0.76f, r * 1.06f, 1.1f)
     override val all = GameMath.rack(count, w / 2, h * 0.36f, r * 2.04f).map { Disc(it.first, it.second, r) }
@@ -154,5 +154,5 @@ object GameTalk {
     private var last = ""
     fun say(h: Hit, random: kotlin.random.Random = kotlin.random.Random): String? = lines[h]?.let { all -> (all - last).ifEmpty { all }.random(random).also { last = it } }
     fun all(h: Hit) = lines[h].orEmpty()
-    fun hello(k: GameKind) = when (k) { GameKind.Pool -> "I'm the white one. Pull me back and let go"; GameKind.Hoops -> "Flick me up into the hoop!"; GameKind.Bowling -> "Your apps are the pins. Roll me!" }
+    fun hello(k: GameKind) = when (k) { GameKind.Pool -> "I'm the cue ball. Pull me back, let go"; GameKind.Hoops -> "Flick me up into the hoop!"; GameKind.Bowling -> "Your apps are the pins. Roll me!" }
 }

@@ -29,7 +29,9 @@ class TossTest {
 
     @Test fun harderIsMorePointsAndOnlyTheHardestGoThrough() {
         val p = app.ultimate.orb.Power; val pts = listOf(1_300f, 2_600f, 5_000f, 8_500f, 10_000f).map(p::points); assertEquals(listOf(17, 68, 250, 723, 1_000), pts)
-        assertEquals("wound up is double", 500, p.points(5_000f, 1f)); val slams = (13..150).map { p.slam(it * 100f) }; assertEquals("in order", slams.sortedBy { it.ordinal }, slams); assertEquals(5, slams.toSet().size); assertEquals(app.ultimate.orb.Power.Slam.Through, p.slam(4_000f, true))
+        assertEquals("wound up is double", 500, p.points(5_000f, 1f)); val slams = (13..150).map { p.slam(it * 100f) }; assertEquals("in order", slams.sortedBy { it.ordinal }, slams); assertEquals(5, slams.toSet().size); assertEquals(app.ultimate.orb.Power.Slam.Through, p.slam(3_500f, true))
+        // Swung to the left, then thrown to the right: only the throw counts.
+        val swung = (0..5).map { Triple(it * 10L, 500f - it * 40f, 0f) } + (1..5).map { Triple(50L + it * 10, 300f + it * 40f, 0f) }; assertEquals(4_000f, app.ultimate.orb.Body.flick(swung, app.ultimate.orb.Body.SNAP).first, 1f); assertTrue(app.ultimate.orb.Body.flick(swung).first < 500f)
         for (w in app.ultimate.orb.Wallness.entries) { assertFalse("only sticks, however hard", p.breaks(20_000f, 0.99f, w)); assertFalse(p.breaks(w.speed - 1, 1f, w)); assertTrue(p.breaks(w.speed, 1f, w)); assertTrue(w.speed > app.ultimate.orb.Body.SPLAT) }
     }
 

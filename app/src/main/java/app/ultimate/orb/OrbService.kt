@@ -608,7 +608,7 @@ class OrbService : Service() {
                             // You feel him getting wound up: a tick for every fifth of it, and a thump when he is ready.
                             if (wound >= 1f && was < 1f) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); feels.value = Mood.Dizzy } else if ((wound * 5).toInt() > (was * 5).toInt()) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             else if (wound < 1f && was >= 1f && feels.value == Mood.Dizzy) feels.value = null }
-                        if (playing) meter.pull(Body.flick(path).let { (px, py) -> kotlin.math.hypot(px, py) / density }, wound)
+                        if (playing) meter.pull((if (wound >= 1f) Body.flick(path, Body.SNAP) else Body.flick(path)).let { (px, py) -> kotlin.math.hypot(px, py) / density }, wound)
                         val (tx, ty) = targetCenter()
                         // The ✕ only comes up low on the screen, and only takes it once you have held still there. Thrown past it, it flies on.
                         if (e.rawY > screen().second * 0.58f) showTarget() else hideTarget()
@@ -628,7 +628,7 @@ class OrbService : Service() {
                     if (dragging) {
                         if (nearTarget.value) { nearTarget.value = false; if (e.actionMasked == MotionEvent.ACTION_UP) { putAway(); return true } }
                         path += Triple(e.eventTime, e.rawX, e.rawY)
-                        val (px, py) = Body.flick(path)
+                        val (px, py) = if (wound >= 1f) Body.flick(path, Body.SNAP) else Body.flick(path)
                         val side = BuddyMind.tuck(goalX.toInt(), orbPx, screen().first)
                         val flung = e.actionMasked == MotionEvent.ACTION_UP && Buddy.tosses(this@OrbService) && ValueAnimator.areAnimatorsEnabled()
                         when {

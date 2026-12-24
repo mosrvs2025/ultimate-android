@@ -49,6 +49,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
@@ -147,7 +148,7 @@ internal fun PlayRoom(first: GameKind, icons: List<ImageBitmap>, look: BuddyLook
         Box(Modifier.fillMaxWidth().height(58.dp), contentAlignment = Alignment.Center) {
             AnimatedContent(said, transitionSpec = { (fadeIn() + scaleIn(initialScale = 0.6f)) togetherWith fadeOut() }, label = "said") { s -> if (s.isNotEmpty()) Text(s, color = Color(0xFF1B1F3A), fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, modifier = Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(20.dp)).background(Color.White).padding(horizontal = 16.dp, vertical = 9.dp)) }
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).clipToBounds(), contentAlignment = Alignment.Center) {
             val u = LocalDensity.current.density; val roomW = maxWidth.value; val roomH = maxHeight.value
             // The field is made once; when the phone folds or turns, the same game is shown bigger or smaller.
             val game = remember(kind, round) { val h = max(roomH, 480f); newGame(kind, min(roomW, min(480f, h * 0.72f)).coerceAtLeast(260f), h, icons.size).also { start?.invoke(it) } }

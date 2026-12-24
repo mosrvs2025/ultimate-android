@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
  * What it takes to go through the edge of the screen. Throwing hard isn't enough, that only sticks him to it: he has to be wound up first, swung
  * round or shaken for [swing] dp within three seconds, and then thrown at [speed] dp a second.
  */
-enum class Wallness(val label: String, val speed: Float, val swing: Float) { Glass("Easier", 3_000f, 1_500f), Brick("Hard", 4_000f, 2_400f), Steel("Brutal", 5_500f, 3_600f) }
+enum class Wallness(val label: String, val speed: Float, val swing: Float) { Glass("Easier", 3_000f, 1_500f), Brick("Hard", 3_500f, 2_400f), Steel("Brutal", 5_500f, 3_600f) }
 
 /** Winding him up: how far your finger went without getting anywhere, lately. Going somewhere, however fast, doesn't count. */
 class Windup(private val u: Float) {
