@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
+import android.view.WindowInsetsController
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import android.widget.FrameLayout
@@ -66,7 +67,7 @@ class KeysService : InputMethodService() {
     }
     private fun wear() {
         val s = KeyStore.flow(this).value; val v = view ?: return; v.wear(s); sounds.wear(s.sound); shut()
-        window?.window?.let { w -> runCatching { @Suppress("DEPRECATION") w.navigationBarColor = v.paint.back2 or (255 shl 24); if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false; if (Build.VERSION.SDK_INT >= 30) w.insetsController?.setSystemBarsAppearance(if (v.paint.light) 16 else 0, 16) } }
+        window?.window?.let { w -> runCatching { @Suppress("DEPRECATION") w.navigationBarColor = v.paint.back2 or (255 shl 24); if (Build.VERSION.SDK_INT >= 29) w.isNavigationBarContrastEnforced = false; if (Build.VERSION.SDK_INT >= 30) w.insetsController?.setSystemBarsAppearance(if (v.paint.light) WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0, WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS) } }
     }
 
     override fun onStartInput(e: EditorInfo, restarting: Boolean) { super.onStartInput(e, restarting); typist.start(e) }
