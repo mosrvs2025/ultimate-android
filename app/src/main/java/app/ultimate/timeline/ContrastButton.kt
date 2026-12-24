@@ -31,8 +31,9 @@ internal fun ContrastButton(records: List<Moment>, day: Long, now: Long, filter:
     fun label(d: Long) = date.format(Date(TimelineMath.startOf(d,zone)))
     fun clock(minute: Int) = "%02d:%02d".format(Locale.getDefault(),minute/60,minute%60)
     var excluded by remember { mutableStateOf(emptySet<Long>()) }
-    val points by produceState<List<DayContrast.Point>?>(null, records, filter) {
-        value = withContext(Dispatchers.Default) {
+    var points by remember(records, filter) { mutableStateOf<List<DayContrast.Point>?>(null) }
+    LaunchedEffect(records, filter) {
+        points = withContext(Dispatchers.Default) {
             records.asSequence().filter { filter == null || it.source == filter }
                 .distinctBy { TimelineMath.dayOf(it.at,zone) to it.uid }
                 .map { DayContrast.Point(it.source,TimelineMath.dayOf(it.at,zone),
