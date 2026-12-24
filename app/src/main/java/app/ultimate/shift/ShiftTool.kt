@@ -131,7 +131,7 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
                 Panel {
                     val steps by animateIntAsState(cur.steps, tween(if (motionOn()) 900 else 0), label = "steps")
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(12.dp).clip(CircleShape).background(tint(cur.job, jobs))); Text("  " + (cur.job?.let { "On $it" } ?: "At work"), Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                        Box(Modifier.size(12.dp).clip(CircleShape).background(tint(cur.job, jobs))); Text(cur.job?.let { "On $it" } ?: "At work", Modifier.weight(1f).padding(start = 9.dp), fontWeight = FontWeight.SemiBold)
                         Text(ShiftMath.time(cur.lasted(now)), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(verticalAlignment = Alignment.Bottom) { Text(ShiftMath.num(steps), fontSize = 58.sp, fontWeight = FontWeight.Bold, lineHeight = 60.sp); Text("  steps", Modifier.padding(bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -188,7 +188,7 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
 private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCurrencyInstance().format(rate * ms / 3_600_000.0)
 
 @Composable private fun Panel(m: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) = Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).then(m)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
-@Composable private fun Fact(label: String, value: String, m: Modifier) = Column(m.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(12.dp)) { Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
+@Composable private fun Fact(label: String, value: String, m: Modifier) = Column(m.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 11.dp)) { Text(label, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1) }
 
 @Composable private fun JobChip(name: String, color: Color, on: Boolean, plus: Boolean = false, click: () -> Unit) {
     val back by animateColorAsState(if (on) color else color.copy(alpha = 0.16f), label = "chip"); val big by animateFloatAsState(if (on) 1.05f else 1f, spring(0.45f, 420f), label = "size")
