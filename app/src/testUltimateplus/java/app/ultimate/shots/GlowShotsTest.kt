@@ -87,6 +87,18 @@ class GlowShotsTest {
         compose.onNodeWithText("38%").performClick(); assertEquals(1, gone)
     }
 
+    /** The one that stays: bright, dim after a minute, bright again at a touch, and away at the next. */
+    @Test fun staysOnTheLockScreen() {
+        compose.mainClock.autoAdvance = false; var gone = 0; val dims = ArrayList<Boolean>(); var open = 0
+        val clock = app.ultimate.glow.LockClock("10:42 PM", "Thursday, December 24", "7:30 AM")
+        compose.setContent { UltimateTheme { app.ultimate.glow.ChargeScreen(GlowChoice(), PlugFacts(38, true, "full in 48 min"), 40.dp, app.ultimate.orb.BuddyLook.Dots, app.ultimate.orb.VibeTalk.On.Plug.lines[0], false, { dims += it }, { open++ }, clock) { gone++ } } }
+        fun run(ms: Long) { compose.waitForIdle(); compose.mainClock.advanceTimeBy(ms); compose.waitForIdle() }
+        run(1_700); save("glow-stays"); compose.onNodeWithText("10:42 PM").assertExists(); compose.onNodeWithText("Alarm 7:30 AM").assertExists(); run(20_000); assertEquals("still there", 0, gone); assertEquals(false, dims.last())
+        run(42_000); assertEquals(true, dims.last()); save("glow-stays-dim"); compose.onNodeWithText("10:42 PM").performClick(); run(1_200); assertEquals("bright first", 0, gone); assertEquals(false, dims.last())
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.8f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.4f), 200) }; run(100); assertEquals(1, open); assertEquals(0, gone)
+        compose.onNodeWithText("10:42 PM").performClick(); run(100); assertEquals(1, gone)
+    }
+
     /** The lower half of the page, where running low and Wi-Fi are. */
     @Test fun theLowerHalf() {
         compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { GlowPage {} } }; compose.mainClock.advanceTimeBy(300)

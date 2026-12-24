@@ -135,6 +135,7 @@ internal fun GlowControls() {
         Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Keep a soft glow on home", fontWeight = FontWeight.SemiBold); Text("For as long as it charges", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.stay, { set(g.copy(stay = it)) }) }
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Also when it's locked", fontWeight = FontWeight.SemiBold); Text(if (over) "Lights up the screen, with how full it is" else "Needs Display over other apps", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.locked && over, { set(g.copy(locked = it)) }) }
+            if (g.locked && over) Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Stay on the lock screen", fontWeight = FontWeight.SemiBold); Text("Clock, battery and your helper until you unplug. It dims after a minute. Tap to put it away, swipe up to unlock", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.hold, { set(g.copy(hold = it)) }) }
         }
         Text("Your phone's maker may show its own charging animation too. On a Samsung you can turn that one off in Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

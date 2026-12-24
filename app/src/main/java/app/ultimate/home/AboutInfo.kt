@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.39.0", listOf(
+            "The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.",
+            "After a minute it dims to just the clock and the battery. Tap to brighten it, tap again to put it away, or swipe up to unlock.",
+            "Liked it short? Charging glow, Stay on the lock screen, off.",
+        ), tries = listOf("glow")),
         Entry("3.38.0", listOf(
             "The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.",
             "Touch any screen and light follows your finger, with rings of water where you tap. After a few seconds it comes to rest, so it doesn't use your battery while you read.",

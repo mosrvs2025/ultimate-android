@@ -22,6 +22,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -100,10 +102,21 @@ object GlowShow {
             Intent.ACTION_BATTERY_CHANGED -> battery(app, i)
             // Went below a mark in your pocket: shown when you are back.
             Intent.ACTION_USER_PRESENT -> main.postDelayed({ showLow(app) }, 900)
+            // Woken while it charges: back to the charging screen, unless a finger is unlocking it right now.
+            Intent.ACTION_SCREEN_ON -> main.postDelayed({ woken(app) }, 350)
         } } }
-        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_USER_PRESENT); addAction(Intent.ACTION_SCREEN_ON) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
         Surroundings(app) { m -> felt.tryEmit(m); if (m is Moment.Link && GlowChoice.load(app).link && !DayReader.busy(app, wide(app))) play(app, GlowChoice.load(app), m) }.start()
     }
+
+    internal fun woken(c: Context) {
+        val g = GlowChoice.load(c); if (!plugged.value || !g.on || !g.locked || !g.hold || GlowActivity.showing || !Settings.canDrawOverlays(c)) return
+        if (!c.getSystemService(PowerManager::class.java).isInteractive || !c.getSystemService(KeyguardManager::class.java).isKeyguardLocked) return
+        // Not over a call or an alarm.
+        if (c.getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL) return
+        open(c, quiet = true)
+    }
+    private fun open(c: Context, quiet: Boolean) = runCatching { c.startActivity(Intent(c, GlowActivity::class.java).putExtra("quiet", quiet).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
 
     private var watch: LowWatch? = null
     /** Gone below, and not shown yet. */
@@ -146,7 +159,7 @@ object GlowShow {
     fun play(c: Context, g: GlowChoice, m: Moment = Moment.Plug()) {
         moment = m
         when {
-            dark(c) -> if (m !is Moment.Plug) Unit else if (g.locked && Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(c, GlowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
+            dark(c) -> if (m !is Moment.Plug) Unit else if (g.locked && Settings.canDrawOverlays(c)) open(c, quiet = false)
             Settings.canDrawOverlays(c) -> over(c, g, m)
             else -> inside.value++
         }
@@ -233,22 +246,75 @@ internal fun LockedGlow(g: GlowChoice, f: PlugFacts, corner: Dp, look: app.ultim
     }
 }
 
-/** The same over the lock screen: black, the light, how full it is. Any touch closes it, and nothing private is on it. */
+/** The same over the lock screen: black, the light, how full it is. Any touch closes it, and nothing private is on it. With [GlowChoice.hold] it is a charging screen that stays. */
 class GlowActivity : ComponentActivity() {
+    private val facts = MutableStateFlow(PlugFacts(0, true, null))
+    private val battery = object : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) {
+        // Unplugged: done. Too hot: let it rest, a lit screen only makes it worse.
+        if (i.action == Intent.ACTION_POWER_DISCONNECTED || hold && i.getIntExtra("temperature", 0) >= 450) leave() else facts.value = PlugFacts.read(c) } }
+    private var hold = false
+
     override fun onCreate(b: android.os.Bundle?) {
-        super.onCreate(b)
+        super.onCreate(b); showing = true
         if (Build.VERSION.SDK_INT >= 27) { setShowWhenLocked(true); setTurnScreenOn(true) }
         androidx.core.view.WindowCompat.setDecorFitsSystemWindows(window, false)
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
-        val g = GlowChoice.load(this); val f = PlugFacts.read(this)
+        val g = GlowChoice.load(this); val quiet = intent.getBooleanExtra("quiet", false); hold = g.hold; facts.value = PlugFacts.read(this)
+        if (hold) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        androidx.core.content.ContextCompat.registerReceiver(this, battery, IntentFilter(Intent.ACTION_BATTERY_CHANGED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         setContent {
-            val said = remember { if (app.ultimate.orb.VibeTalk.wanted(this)) app.ultimate.orb.VibeTalk.of(Moment.Plug(), f.level, java.time.LocalTime.now().hour, false) else null }
-            LockedGlow(g, f, remember { GlowShow.corner(windowManager, this) }, app.ultimate.orb.Buddy.look(this), said, remember { said?.let { app.ultimate.orb.VibeTalk.line(it, emptyList()) } }) { leave() }
+            val f by facts.collectAsStateWithLifecycle(); val corner = remember { GlowShow.corner(windowManager, this) }; val look = app.ultimate.orb.Buddy.look(this)
+            val said = remember { if (app.ultimate.orb.VibeTalk.wanted(this)) app.ultimate.orb.VibeTalk.of(Moment.Plug(), f.level, java.time.LocalTime.now().hour, false) else null }; val line = remember { said?.let { app.ultimate.orb.VibeTalk.line(it, emptyList()) } }
+            if (hold) ChargeScreen(g, f, corner, look, if (quiet) null else line, quiet, onDim = ::dim, unlock = ::unlock) { leave() } else LockedGlow(g, f, corner, look, said, line) { leave() }
         }
     }
-    private fun leave() { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }
+    private fun dim(on: Boolean) { window.attributes = window.attributes.apply { screenBrightness = if (on) 0.03f else WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE } }
+    private fun unlock() { val k = getSystemService(KeyguardManager::class.java); if (!k.isKeyguardLocked) return leave()
+        k.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() { override fun onDismissSucceeded() = leave() }) }
+    private fun leave() { if (isFinishing) return; finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }
     override fun onStop() { super.onStop(); if (!isFinishing) finish() }
+    override fun onDestroy() { showing = false; runCatching { unregisterReceiver(battery) }; super.onDestroy() }
+    companion object { /** On screen now. */ var showing = false; internal set }
 }
+
+/** What the clock on the charging screen says. */
+internal data class LockClock(val time: String, val date: String, val alarm: String?) {
+    companion object { fun read(c: Context): LockClock { val now = java.util.Date(); val t = android.text.format.DateFormat.getTimeFormat(c)
+        // Only one within a day: that is the one you go to sleep with.
+        val alarm = runCatching { c.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.triggerTime }.getOrNull()?.takeIf { it - now.time in 0..86_400_000L }
+        return LockClock(t.format(now), java.text.SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "EEEEMMMMd"), java.util.Locale.getDefault()).format(now), alarm?.let { t.format(java.util.Date(it)) }) } }
+}
+
+/**
+ * The charging screen that stays until the charger comes out: the light once, then a quiet glow, with the clock, how full it is and the helper.
+ * After a minute it dims to the clock and the battery alone, and nothing moves. They shift a little every minute, so nothing burns in. A tap
+ * brightens it again, or puts it away when it is bright; a swipe up unlocks.
+ */
+@Composable
+internal fun ChargeScreen(g: GlowChoice, f: PlugFacts, corner: Dp, look: app.ultimate.orb.BuddyLook, line: String?, quiet: Boolean, onDim: (Boolean) -> Unit = {}, unlock: () -> Unit = {}, first: LockClock? = null, leave: () -> Unit) {
+    val c = androidx.compose.ui.platform.LocalContext.current; val motion = motionOn()
+    var played by remember { mutableStateOf(quiet) }; var dim by remember { mutableStateOf(false) }; var woke by remember { mutableStateOf(0) }; var minute by remember { mutableStateOf(0) }; var clock by remember { mutableStateOf(first ?: LockClock.read(c)) }
+    LaunchedEffect(woke) { dim = false; onDim(false); delay(DIMS); dim = true; onDim(true) }
+    if (first == null) LaunchedEffect(Unit) { while (true) { delay(60_050 - System.currentTimeMillis() % 60_000); clock = LockClock.read(c); minute++ } }
+    val soft by animateFloatAsState(if (dim) 0.62f else 1f, androidx.compose.animation.core.tween(900), label = "soft")
+    Box(Modifier.fillMaxSize().background(Color.Black).pointerInput(Unit) { var far = 0f; detectVerticalDragGestures(onDragStart = { far = 0f }, onDragEnd = { if (far < -80.dp.toPx()) unlock() }) { _, dy -> far += dy } }
+        .clickable(interactionSource = null, indication = null, onClickLabel = if (dim) "Brighten" else "Put away") { if (dim) woke++ else leave() }) {
+        if (!played) GlowScene(g, f, corner, pill = false) { played = true } else if (motion && !dim) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, calm = true)
+        Column(Modifier.align(Alignment.Center).graphicsLayer { alpha = soft; val (x, y) = drift(minute); translationX = x * density; translationY = y * density }.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(clock.time, color = Color.White, fontSize = 76.sp, fontWeight = FontWeight.Light, maxLines = 1); Text(clock.date, color = Color.White.copy(alpha = 0.75f), fontSize = 18.sp)
+            // His place is kept when he is gone, so nothing jumps.
+            if (look != app.ultimate.orb.BuddyLook.Plain) Box(Modifier.padding(top = 26.dp).size(116.dp)) { if (!dim) app.ultimate.orb.BuddyFace(look, if (f.level >= 100) app.ultimate.orb.Mood.Happy else app.ultimate.orb.Mood.Calm, Modifier.fillMaxSize().padding(8.dp), pep = app.ultimate.orb.Pep(f.level, true, g.color.at(f.level))) }
+            if (line != null && !played) Text(line, Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 17.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Bolt, null, Modifier.size(26.dp), tint = g.color.at(f.level).first()); Text(" ${f.level}%", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium); if (f.left != null) Text("   ${f.left}", color = Color.White.copy(alpha = 0.65f), fontSize = 16.sp) }
+            clock.alarm?.let { Text("Alarm $it", Modifier.padding(top = 10.dp), color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp) }
+        }
+        if (!dim) Text("Swipe up to unlock", Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
+    }
+}
+/** How long it is bright after a touch, in ms. */
+internal const val DIMS = 60_000L
+/** Where everything is in minute [n], in dp from the middle: round a small circle in half an hour. */
+internal fun drift(n: Int): Pair<Float, Float> { val a = (n % 30) / 30f * 6.2832f; return 14f * kotlin.math.sin(a) to -22f * (1f - kotlin.math.cos(a)) / 2 }
 
 /** For our own screens: plays there when it can't be shown over everything, and keeps the quiet glow on home while it charges. */
 @Composable

@@ -36,6 +36,15 @@ class GlowTest {
     @Test fun saysHowLong() { assertNull(GlowMath.until(-1)); assertEquals("full in 45 min", GlowMath.until(45 * 60_000L)); assertEquals("full in 1 h 5 min", GlowMath.until(65 * 60_000L)); assertEquals("full in 2 h", GlowMath.until(120 * 60_000L)) }
     @Test fun choicesAreKept() { val g = GlowChoice(false, GlowStyle.Storm, GlowColor.Neon, 9, false, false, false, false); GlowChoice.save(c, g); assertEquals(g, GlowChoice.load(c)); GlowChoice.save(c, GlowChoice()) }
 
+    @Test fun wokenWhileItChargesTheScreenIsBackAndOnlyThen() {
+        val lock = shadowOf(c.getSystemService(android.app.KeyguardManager::class.java)); val was = GlowShow.plugged.value; ShadowSettings.setCanDrawOverlays(true); GlowChoice.save(c, GlowChoice())
+        fun opened(): Boolean { GlowShow.woken(c); return shadowOf(c).nextStartedActivity != null }
+        lock.setKeyguardLocked(true); GlowShow.plugged.value = false; assertFalse("not charging", opened()); GlowShow.plugged.value = true; assertTrue(opened())
+        lock.setKeyguardLocked(false); assertFalse("unlocked", opened()); lock.setKeyguardLocked(true); GlowChoice.save(c, GlowChoice(hold = false)); assertFalse("switched off", opened())
+        GlowChoice.save(c, GlowChoice()); lock.setKeyguardLocked(false); GlowShow.plugged.value = was
+    }
+    @Test fun nothingBurnsIn() { val all = (0..29).map { app.ultimate.glow.drift(it) }; assertTrue(all.toSet().size > 25); assertTrue(all.all { kotlin.math.abs(it.first) <= 14.1f && it.second in -22.1f..0.1f }) }
+
     @Test fun overOtherAppsItLetsTouchesThroughElseItPlaysInside() {
         val windows = { org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(c.getSystemService(WindowManager::class.java)).views }
         ShadowSettings.setCanDrawOverlays(false); val before = GlowShow.inside.value; GlowShow.play(c, GlowChoice()); assertEquals(before + 1, GlowShow.inside.value); assertTrue(windows().isEmpty())

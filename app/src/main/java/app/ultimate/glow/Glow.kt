@@ -60,11 +60,11 @@ enum class GlowColor(val label: String, val colors: List<Color>) {
     }
 }
 
-data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Electric, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true, val feel: Boolean = true, val sound: Boolean = true, /** The same light in red, running out, at 50, 20, 10 and 5 percent. */ val low: Boolean = true, /** Waves when Wi-Fi comes or goes. */ val link: Boolean = true) {
+data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Electric, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true, val feel: Boolean = true, val sound: Boolean = true, /** The same light in red, running out, at 50, 20, 10 and 5 percent. */ val low: Boolean = true, /** Waves when Wi-Fi comes or goes. */ val link: Boolean = true, /** Over the lock screen it stays until the charger comes out, instead of [seconds]. */ val hold: Boolean = true) {
     companion object {
         private fun p(c: Context) = c.getSharedPreferences("glow", Context.MODE_PRIVATE)
-        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay), getBoolean("feel", d.feel), getBoolean("sound", d.sound), getBoolean("low", d.low), getBoolean("link", d.link)) }
-        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).putBoolean("feel", g.feel).putBoolean("sound", g.sound).putBoolean("low", g.low).putBoolean("link", g.link).apply()
+        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay), getBoolean("feel", d.feel), getBoolean("sound", d.sound), getBoolean("low", d.low), getBoolean("link", d.link), getBoolean("hold", d.hold)) }
+        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).putBoolean("feel", g.feel).putBoolean("sound", g.sound).putBoolean("low", g.low).putBoolean("link", g.link).putBoolean("hold", g.hold).apply()
     }
 }
 

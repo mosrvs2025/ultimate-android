@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.39.0
+- The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.
+- After a minute it dims to just the clock and the battery. Tap to brighten it, tap again to put it away, or swipe up to unlock.
+- Liked it short? Charging glow, Stay on the lock screen, off.
+
 ## 3.38.0
 - The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.
 - Touch any screen and light follows your finger, with rings of water where you tap. After a few seconds it comes to rest, so it doesn't use your battery while you read.
