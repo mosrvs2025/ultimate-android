@@ -5,7 +5,7 @@ P=app.ultimate.face; B="adb shell am broadcast -a com.google.android.wearable.ap
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 72; adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP; sleep 20
 bad=0
-for i in 0 1 2 3 4; do
+for i in 0 1 2 3 4 5; do
   adb uninstall $P > /dev/null 2>&1; adb install -r shots/face-$i.apk || bad=1; sleep 3
   adb logcat -c; $B --es operation set-watchface --es watchFaceId $P; sleep 8
   adb shell input keyevent KEYCODE_WAKEUP; sleep 5
@@ -22,5 +22,5 @@ for a in Main Wave Face Pad Devices; do
 done
 adb logcat -d | grep -A12 "FATAL EXCEPTION" > shots/crashes.txt; [ -s shots/crashes.txt ] && { cat shots/crashes.txt; bad=1; }
 # Two pictures of a living face can't be the same.
-for i in 0 1 2 3 4; do cmp -s shots/style-$i-a.png shots/style-$i-b.png && { echo "style $i did not move"; bad=1; }; done
+for i in 0 1 2 3 4 5; do cmp -s shots/style-$i-a.png shots/style-$i-b.png && { echo "style $i did not move"; bad=1; }; done
 exit $bad

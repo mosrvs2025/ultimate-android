@@ -27,7 +27,7 @@ jobs:
       - name: Build every style
         run: |
           mkdir -p shots
-          for i in 0 1 2 3 4; do
+          for i in 0 1 2 3 4 5; do
             python3 scripts/watch-face.py --first $i
             gradle --no-daemon -q :face:assembleDebug
             cp face/build/outputs/apk/debug/face-debug.apk shots/face-$i.apk

@@ -4,6 +4,7 @@
     <string name="styles">Style</string>
     <string name="slot_1">Top</string>
     <string name="slot_2">Bottom</string>
+    <string name="style_info">Info</string>
     <string name="style_alfie">Alfie</string>
     <string name="style_orbit">Orbit</string>
     <string name="style_rings">Rings</string>
