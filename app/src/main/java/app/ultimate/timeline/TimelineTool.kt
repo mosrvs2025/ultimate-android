@@ -193,6 +193,11 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
                 }
             }
             item { DayStrip(TimelineMath.days(pool, 30, now), day) { day = it; hours = null } }
+            item { ContrastButton(list, day, now, only) { source, hour ->
+                only = source
+                hours = hour?.let { it..it }
+                flash++
+            } }
             val todays = TimelineMath.onDay(pool, day).distinctBy { it.uid }
             item { DaySummary(TimelineMath.onDay(list, day).distinctBy { it.uid }, day, now, only) { s -> only = if (only == s) null else s; hours = null; flash++ } }
             if (todays.isNotEmpty()) item { HourBars(TimelineMath.hours(todays), hours) { hours = it } }
