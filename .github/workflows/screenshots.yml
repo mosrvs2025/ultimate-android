@@ -40,16 +40,3 @@ jobs:
           name: Screenshots
           path: docs/screenshots/
           if-no-files-found: warn
-      - name: Show small copies in the log
-        if: always()
-        run: |
-          pip install -q pillow
-          python3 - <<'PY'
-          import subprocess, base64, io, os
-          from PIL import Image
-          names = subprocess.run("git status --porcelain docs/screenshots | awk '{print $2}'", shell=True, capture_output=True, text=True).stdout.split()
-          for n in sorted(names):
-              if not n.endswith(".png"): continue
-              i = Image.open(n).convert("RGB"); i.thumbnail((420, 1400)); b = io.BytesIO(); i.save(b, "JPEG", quality=78)
-              print("@@" + os.path.basename(n) + "@@" + base64.b64encode(b.getvalue()).decode())
-          PY
