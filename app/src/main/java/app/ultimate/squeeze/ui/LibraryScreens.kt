@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.alive.Button
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -121,7 +122,7 @@ fun DetailScreen(
         bottomBar = {
             Surface(tonalElevation = 3.dp) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    app.ultimate.core.alive.Button({ play(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                    Button({ play(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Play")
                     }
                     androidx.compose.material3.FilledTonalButton({ share(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {

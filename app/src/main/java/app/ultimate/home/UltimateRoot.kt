@@ -1,5 +1,7 @@
 package app.ultimate.home
 
+import app.ultimate.core.AliveSky
+import app.ultimate.core.alive.TopAppBar
 import app.ultimate.core.PopOut
 import androidx.compose.runtime.collectAsState
 import androidx.compose.animation.AnimatedContent
@@ -211,7 +213,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
                 },
             ) { r ->
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().swipedPage(swipe, tabIndex(r, tabIds), corner).background(MaterialTheme.colorScheme.background)) {
-                    app.ultimate.core.AliveSky(Modifier.matchParentSize())
+                    AliveSky(Modifier.matchParentSize())
                     when (r) {
                         Route.Library -> LibraryScreen(app, pad)
                         Route.Activity -> ActivityScreen(app, pad)
@@ -251,7 +253,7 @@ private fun StandaloneRoot(app: UltimateApp, route: Route, onExitApp: () -> Unit
     when (route) {
         Route.Library, Route.Activity -> {
             BackHandler(onBack = shell::showHome)
-            app.ultimate.core.alive.Scaffold(topBar = { PageBar(if (route == Route.Library) "Library" else "Activity", shell::showHome) }) { pad ->
+            Scaffold(topBar = { PageBar(if (route == Route.Library) "Library" else "Activity", shell::showHome) }) { pad ->
                 // Standalone bars already give a back arrow, so the screens drop their own top padding duplication.
                 val inner = PaddingValues(top = pad.calculateTopPadding())
                 if (route == Route.Library) LibraryScreen(app, inner) else ActivityScreen(app, inner)
@@ -265,7 +267,7 @@ private fun StandaloneRoot(app: UltimateApp, route: Route, onExitApp: () -> Unit
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PageBar(title: String, onBack: () -> Unit) {
-    app.ultimate.core.alive.TopAppBar(
+    TopAppBar(
         title = { Text(title) },
         navigationIcon = {
             androidx.compose.material3.IconButton(onBack) {

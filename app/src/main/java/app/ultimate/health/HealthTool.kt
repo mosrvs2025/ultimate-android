@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.border
@@ -287,7 +288,7 @@ private fun FoodCard() {
                 androidx.compose.material3.TextButton({ entries = store.remove(e.id) }) { Text("✕") }
             }
         }
-        app.ultimate.core.alive.Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
+        Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
         FoodJournal.summary(week)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text("Kept on this phone only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }

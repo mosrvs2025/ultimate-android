@@ -1,5 +1,6 @@
 package app.ultimate.core
 
+import app.ultimate.core.alive.TopAppBar
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -209,7 +210,7 @@ fun ToolBackButton(onBack: () -> Unit) {
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 fun BackBar(onBack: () -> Unit, title: String = "") {
-    app.ultimate.core.alive.TopAppBar(
+    TopAppBar(
         title = { androidx.compose.material3.Text(title) },
         navigationIcon = { ToolBackButton(onBack) },
         actions = { ShellActions() },

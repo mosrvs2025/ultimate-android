@@ -1,5 +1,6 @@
 package app.ultimate.mesh
 
+import app.ultimate.core.alive.Card
 import android.app.Activity
 import android.graphics.BitmapFactory
 import android.os.Build
@@ -434,7 +435,7 @@ fun AddDeviceButton(onShowCode: () -> Unit, onScan: () -> Unit) {
 @Composable
 fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions, liveVideo: Boolean = false) {
     val live = v.card == EasyCameras.Card.LIVE
-    app.ultimate.core.alive.Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(when (v.card) {

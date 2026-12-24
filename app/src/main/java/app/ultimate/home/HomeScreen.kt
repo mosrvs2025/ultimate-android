@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.LocalAlive
 import app.ultimate.core.glassFill
 import app.ultimate.context.Motion
 import app.ultimate.context.MotionSampler
@@ -161,7 +162,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val hasSend = app.tools.any { it.id == "send" }
     var shut by remember { mutableStateOf(prefs.getStringSet("shut", emptySet()).orEmpty()) }
     fun fold(name: String) { shut = if (name in shut) shut - name else shut + name; prefs.edit().putStringSet("shut", shut).apply(); app.insights.count("home.fold.$name") }
-    val alive = app.ultimate.core.LocalAlive.current != null
+    val alive = LocalAlive.current != null
     val globeTools = remember { app.tools }
     val senseTools = remember { app.tools.filter { it.id == "blueprint" } }
     LazyVerticalGrid(
@@ -425,10 +426,10 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
 
 /** Behind a tool's icon: its own two lights in the Alive look, the phone's colour otherwise. */
 @Composable
-private fun Modifier.toolLight(tool: Tool): Modifier = if (app.ultimate.core.LocalAlive.current == null) background(MaterialTheme.colorScheme.primaryContainer)
+private fun Modifier.toolLight(tool: Tool): Modifier = if (LocalAlive.current == null) background(MaterialTheme.colorScheme.primaryContainer)
     else AliveColors.of(tool.id).let { (a, b) -> background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b))) }
 @Composable
-private fun toolInk() = if (app.ultimate.core.LocalAlive.current == null) MaterialTheme.colorScheme.onPrimaryContainer else androidx.compose.ui.graphics.Color.White
+private fun toolInk() = if (LocalAlive.current == null) MaterialTheme.colorScheme.onPrimaryContainer else androidx.compose.ui.graphics.Color.White
 
 private var lastSaved: Float? = null
 
@@ -549,7 +550,7 @@ private fun PinItem(tool: Tool, done: () -> Unit) {
 private fun LiveSenses(app: UltimateApp) {
     val sessions by app.senses.sessions.collectAsStateWithLifecycle()
     if (sessions.isEmpty()) return
-    app.ultimate.core.alive.Card(
+    Card(
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
     ) {

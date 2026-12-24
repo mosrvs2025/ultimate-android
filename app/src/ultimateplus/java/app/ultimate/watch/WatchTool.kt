@@ -1,5 +1,6 @@
 package app.ultimate.watch
 
+import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
@@ -162,7 +163,7 @@ private fun UpdateCard(version: Pair<Long, String>?) {
         val canUpdate = version != null && bundled != null && bundled.first > version.first
         when {
             version != null && version.first < 3 -> Text("This watch version can't take updates from the phone yet. Update it once with \"Install on my watch\" below; after that, updates come from here.", style = MaterialTheme.typography.bodySmall)
-            canUpdate -> app.ultimate.core.alive.Button({
+            canUpdate -> Button({
                 sending = true; problem = null; WatchLink.updateStatus.value = null
                 scope.launch { problem = WatchUpdater.send(context); sending = false }
             }, enabled = !sending) { Text(if (sending) "Sending…" else "Send update to watch") }
@@ -233,7 +234,7 @@ private fun InstallCard() {
                 Text("Right from this phone, over Wi-Fi. On the watch, open Settings → Developer options → Wireless debugging, turn it on, and tap \"Pair new device\". Then:",
                     style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    app.ultimate.core.alive.Button({ look() }) { Text("Install on my watch") }
+                    Button({ look() }) { Text("Install on my watch") }
                     // Paired before: the watch remembers this phone, so updating skips the code.
                     host?.let { h -> androidx.compose.material3.OutlinedButton({ install(h, savedPort) }) { Text("Update it") } }
                 }
@@ -255,7 +256,7 @@ private fun InstallCard() {
                 androidx.compose.material3.OutlinedTextField(code, { v -> code = v.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Wi-Fi pairing code") }, keyboardOptions = digits)
                 val target = WatchInstaller.parseAddress(address)
-                app.ultimate.core.alive.Button({
+                Button({
                     val (h, p) = target ?: return@Button
                     stage = "working"; message = "Pairing…"
                     scope.launch {
@@ -271,7 +272,7 @@ private fun InstallCard() {
                     style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.OutlinedTextField(portText, { portText = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Port") }, keyboardOptions = digits)
-                app.ultimate.core.alive.Button({ host?.let { h -> install(h, portText.toInt()) } }, enabled = portText.toIntOrNull()?.let { it in 1..65535 } == true) { Text("Install") }
+                Button({ host?.let { h -> install(h, portText.toInt()) } }, enabled = portText.toIntOrNull()?.let { it in 1..65535 } == true) { Text("Install") }
             }
             "working" -> {
                 Text(message, style = MaterialTheme.typography.bodySmall)

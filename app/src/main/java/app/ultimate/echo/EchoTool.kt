@@ -1,5 +1,6 @@
 package app.ultimate.echo
 
+import app.ultimate.core.alive.Card
 import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -120,7 +121,7 @@ class EchoTool(private val app: UltimateApp) : Tool {
                 app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach ->
                     item {
                         val known = sonar.learned
-                        app.ultimate.core.alive.Card(Modifier.fillMaxWidth().clickable { engine.stop(); sonar.stop(); app.shell.open(teach) },
+                        Card(Modifier.fillMaxWidth().clickable { engine.stop(); sonar.stop(); app.shell.open(teach) },
                             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Icon(teach.icon, null, Modifier.padding(end = 14.dp))

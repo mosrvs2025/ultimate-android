@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import app.ultimate.core.*
 import android.os.Build
@@ -197,7 +198,7 @@ fun DoneHero(queue: QueueState) {
                 }, style = MaterialTheme.typography.bodySmall, color = onContainer.copy(alpha = 0.85f))
                 if (deletable.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    app.ultimate.core.alive.Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
+                    Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
                         Text("Delete ${if (deletable.size == 1) "the original" else "${deletable.size} originals"}")
                     }
                     Text(if (Build.VERSION.SDK_INT >= 30) "Android asks first. Trash may hold files for 30 days." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))

@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.media.MediaPlayer
@@ -241,7 +242,7 @@ fun RecordingView(m: RecorderManager, id: String, autoTranscribe: Boolean = fals
                             TextButton({ seek(sel.first); if (!playing) toggle() }) { Text("Play clip") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            app.ultimate.core.alive.Button({
+                            Button({
                                 savingClip = true
                                 scope.launch {
                                     m.saveClip(rec, sel.first, sel.second).onSuccess { clipNote = "Saved as “${it.name}”. The original is unchanged."; clip = null }.onFailure { clipNote = it.message }
