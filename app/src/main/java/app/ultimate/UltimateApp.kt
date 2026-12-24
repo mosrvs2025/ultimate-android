@@ -146,6 +146,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_TERMINAL) add(app.ultimate.terminal.TerminalTool(this@UltimateApp, terminal))
             if (BuildConfig.HAS_ORB) add(app.ultimate.orb.OrbTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.glow.GlowTool())
+            if (BuildConfig.HAS_ORB) add(app.ultimate.keys.KeysTool())
             if (BuildConfig.HAS_RULES) add(app.ultimate.rules.RulesTool(this@UltimateApp))
             if (BuildConfig.HAS_FOCUS) add(app.ultimate.focus.FocusTool(this@UltimateApp))
             // You: your days, your patterns and what your phone knows (Timeline and Footprint together).

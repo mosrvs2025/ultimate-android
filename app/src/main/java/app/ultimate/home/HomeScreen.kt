@@ -465,7 +465,7 @@ internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String
         // Spatial sensing: sonar, camera hand tracking and the sensors they build on, together in one place.
         "Senses" to listOf("gesture-studio", "echo", "air", "playground", "hologram", "spatial", "identities", "roomscan", "spheres", "worldscan", "movement", "watch", "echo-teach", "echo-camera", "ruler", "sensors", "sound-meter"),
         "Network" to listOf("hosts", "ssh", "traffic", "network", "lan", "send", "mesh"),
-        "Smart" to listOf("timeline", "focus", "rules", "recipes", "orb", "glow", "screentime", "terminal"),
+        "Smart" to listOf("timeline", "focus", "rules", "recipes", "orb", "glow", "keys", "screentime", "terminal"),
     )
     val placed = families.values.flatten().toSet()
     return (families.map { (name, ids) -> name to ids.mapNotNull { id -> tools.firstOrNull { it.id == id } } } + ("More" to tools.filter { it.id !in placed }))

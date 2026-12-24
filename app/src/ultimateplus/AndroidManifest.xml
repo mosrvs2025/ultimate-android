@@ -207,6 +207,11 @@
         <service android:name=".ssh.SshForegroundService" android:exported="false" android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled SSH and SFTP server for approved computers, with visible disconnect controls" />
         </service>
+        <!-- The keyboard. Android uses it only after you switch it on and pick it. What is typed stays on the phone. -->
+        <service android:name="app.ultimate.keys.KeysService" android:exported="true" android:label="Ultimate keyboard" android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter><action android:name="android.view.InputMethod" /></intent-filter>
+            <meta-data android:name="android.view.im" android:resource="@xml/keys_method" />
+        </service>
         <service android:name=".orb.OrbService" android:exported="false" />
         <!-- The charging glow over the lock screen: a light and how full it is, nothing private. -->
         <activity android:name="app.ultimate.glow.GlowActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="app.ultimate.glow" android:excludeFromRecents="true"

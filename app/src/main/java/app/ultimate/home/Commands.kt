@@ -56,6 +56,7 @@ object Commands {
         (words + extra) to action
     } + listOf(
         listOf("charging animation", "charging", "plug in", "glow", "edge light", "pulse", "lightning") to Action("glow", "Pick a charging animation", "Charging animation", "glow"),
+        listOf("keyboard", "keys", "typing", "swipe typing", "key sounds", "keys cafe") to Action("keys", "Make a keyboard of your own", "Keyboard", "keys"),
         listOf("orb", "floating button", "bubble", "helper", "buddy", "assistant") to Action("orb", "Turn on the floating helper", "Floating helper", "orb"),
         listOf("smaller", "compress", "shrink", "squeeze", "size", "mb", "space", "storage") to Action("squeeze", "Make a video smaller", "Squeeze", "squeeze"),
         listOf("edit", "trim video", "cut video", "caption", "subtitle", "tiktok", "reel", "short", "montage", "film") to Action("studio", "Edit a video", "Studio", "studio"),
