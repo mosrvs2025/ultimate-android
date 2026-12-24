@@ -11,6 +11,8 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateFormat
+import app.ultimate.alfie.Conversation
+import app.ultimate.alfie.LocalChat
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
@@ -62,7 +64,9 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     private fun has(id: String) = app.tools.any { it.id == id }
 
     /** The likeliest of what the recogniser heard: the first one that is something to do, else the first. */
+    private val history = Conversation()
     fun understand(heard: List<String>): Say {
+        heard.firstOrNull()?.takeIf { Conversation.direct(it) }?.let { return Say.Question(it) }
         val p = VoiceParser(names); val all = heard.map(p::parse)
         return all.firstOrNull() .takeIf { it !is Say.Question } ?: all.drop(1).firstOrNull { it is Say.Play && it.app != null || it is Say.Open || it is Say.Dash || it is Say.Media } ?: all.firstOrNull() ?: Say.Stop
     }
@@ -205,11 +209,39 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     // ---- questions
 
     private suspend fun question(text: String): VoiceReply {
+        if (text.trim().equals("forget our chat",true)) {
+            history.clear()
+            return VoiceReply("Cleared this voice conversation")
+        }
+        if (Conversation.direct(text)) return chat(text)
         SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
         val q = ask.read(text, names)
         val a = if (q.answers) ask.reader.answer(q) else null
         if (a != null) return VoiceReply(a.title, a.detail, a.rows + listOfNotNull(a.more), a.need, VoiceWords.of(a))
-        return elsewhere(text)
+        return chat(text)
+    }
+
+    private suspend fun chat(text: String): VoiceReply {
+        val setup = text.trim().equals("chat with alfie",true)
+        val input = if (setup) "" else text.trim().replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE),"")
+        val external = elsewhere(input)
+        if (!BuildConfig.HAS_LOCAL_AI) return external
+        val intent = Intent().setClassName(app,"app.ultimate.alfie.ChatActivity")
+        val installed = java.io.File(app.noBackupFilesDir,"alfie.task").isFile
+        val answer = if (input.isBlank()) null else LocalChat.engine?.answer(app,input,history)
+        val line = answer ?: Conversation.starter(input)
+        val entry = AskRow(if (installed) "Chat with Alfie" else "Set up offline chat",
+            if (installed) "New conversation · manage model" else "One-time model import",null) {
+            open(intent.putExtra("draft",input))
+        }
+        val rows = listOf(entry) + if (setup) emptyList() else external.rows
+        if (line != null) return VoiceReply(if (answer == null) "Alfie" else "Alfie · AI chat · no actions",line,rows,spoken=line)
+        val hint = when {
+            setup && installed -> "Open chat to talk or manage the model."
+            installed -> "Local chat couldn't answer. Try a shorter question or check the model."
+            else -> "Set up offline chat once and we can talk right here."
+        }
+        return VoiceReply("Chat with Alfie",hint,rows,spoken=hint)
     }
 
     /** Not on this phone: an AI app you have can take it from here. Nothing leaves the phone until you send it there. */

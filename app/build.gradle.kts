@@ -308,6 +308,8 @@ android.sourceSets {
 
 dependencies {
     // Hand tracking for camera-assisted Echo calibration (Apache-2.0). Model fetched by scripts/fetch-models.sh.
+    "ultimateImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
+    "ultimateplusImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
     "ultimateImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     "ultimateplusImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     // ARCore (depth and motion tracking) for Room scan. Ultimate+ only: the offline edition stays free of Google Play Services.
