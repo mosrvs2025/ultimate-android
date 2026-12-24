@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.31.0
+- Your AI apps are one tap away. Tap Alfie and they sit in a small row under it. Say something first and your words are ready in the one you tap, if it takes them; nothing is sent until you send it.
+- Hold the row, or open the card's settings, to choose which ones and in which order. It starts with the ones among your home favourites.
+- When Alfie has no answer, the row grows and shows names, in place of the long list.
+
 ## 3.30.0
 - Alfie drips properly. Goo runs down in long drips, drops let go and fall, and when you pull it off, strings stretch between it and the wall until they snap.
 - It has weight on your home screen: where it hits a wall and where its drops land, the water ripples.

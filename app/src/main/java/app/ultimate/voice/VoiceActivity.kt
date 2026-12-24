@@ -127,7 +127,7 @@ class VoiceActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(); chosen = AiApps.chosen(this)
         setContent {
             val speaking by mouth.speaking.collectAsState()
             val mood = moodOf(screen, speaking); LaunchedEffect(mood) { Buddy.voice.value = mood }
@@ -138,9 +138,16 @@ class VoiceActivity : ComponentActivity() {
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
                 onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) },
-                onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
+                ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
         }
         if (savedInstanceState == null) start()
+    }
+
+    private var chosen by mutableStateOf<List<String>?>(null)
+    @Composable private fun shelf(): AiShelf {
+        val repo = remember { LauncherRepo.shared(this) }; val apps by repo.apps.collectAsState(); val liked by repo.favourites.collectAsState()
+        val found = remember(apps) { AiApps.found(apps.map { AiApp(it.pkg, it.label) }) }
+        return AiShelf(found, AiApps.row(found, chosen, liked), { repo.loadIcon(it) }, { a -> val words = screen.heard; if (AiApps.open(this, a.pkg, words)) finish() }, { AiApps.choose(this, it); chosen = it })
     }
 
     // Asked for again while it's open: listen again.
@@ -214,7 +221,7 @@ private val Ink = Color(0xF2101620); private val Fg = Color(0xFFF3F6FB); private
 internal fun VoiceCard(
     s: VoiceScreen, level: () -> Float, talk: Boolean, typing: Boolean, carButton: Boolean, onMic: () -> Unit, onClose: () -> Unit, onSay: (String) -> Unit, onRow: (app.ultimate.ask.AskRow) -> Unit,
     onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
-    mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {},
+    mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {}, ais: AiShelf? = null,
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -227,14 +234,14 @@ internal fun VoiceCard(
                 Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "One moment"; else -> "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Round(Icons.Rounded.Close, "Close", onClose)
             }
-            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay); return@Column }
+            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais); return@Column }
             val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
                 s.reply?.let { r ->
                     Big(r.title, 26, Fg)
                     if (r.detail.isNotBlank()) Big(r.detail, 16, Dim)
                     r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
-                    r.rows.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
+                    r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
                 }
                 s.note?.let { Big(it, 18, Fg) }
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
@@ -247,6 +254,7 @@ internal fun VoiceCard(
             if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, look, mood, onMic); words(Modifier.weight(1f)) }
             // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
             else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, look, mood, onMic) }
+            ais?.let { AiRow(it, s.heard.isNotBlank(), s.reply?.pass == true) { options = true } }
         }
     }
 }
@@ -264,11 +272,12 @@ internal fun VoiceCard(
         if (sub.isNotBlank()) Text(sub, color = c.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
-@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?) {
+@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?, ais: AiShelf?) {
     var a by remember { mutableStateOf(talk) }; var b by remember { mutableStateOf(typing) }; var c by remember { mutableStateOf(carButton) }
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> LookTile(l, l == look, Modifier.weight(1f)) { onLook(l) } } }
+        ais?.let { AiPicker(it) }
         Toggle("Answer out loud", "With the phone's own voice", a) { a = it; onTalk(it) }
         Toggle("Phone's voice typing as a backup", "Only when this phone can't recognise speech by itself. It may use the internet", b) { b = it; onTyping(it) }
         Toggle("Car or headset talk button", "Offers this when you hold the talk button. Not every car sends it", c) { c = it; onCarButton(it) }

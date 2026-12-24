@@ -44,8 +44,9 @@ import java.util.Date
 /**
  * What came of a request. [title] and [detail] are shown and, unless [spoken] says otherwise, said. [done]: it happened, so the pop-up can
  * go away by itself. [act] is run after the words are up, for things that open another screen.
+ * [pass]: the phone has no answer, so an AI app is the next step.
  */
-class VoiceReply(val title: String, val detail: String = "", val rows: List<AskRow> = emptyList(), val need: AskNeed? = null, val spoken: String? = null, val done: Boolean = false, val act: (() -> Unit)? = null)
+class VoiceReply(val title: String, val detail: String = "", val rows: List<AskRow> = emptyList(), val need: AskNeed? = null, val spoken: String? = null, val done: Boolean = false, val pass: Boolean = false, val act: (() -> Unit)? = null)
 
 /** Does what was asked, on this phone. It says what happened, and says so when it can't. */
 class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) {
@@ -217,7 +218,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         fun send(p: String) = Intent(Intent.ACTION_SEND).setType("text/plain").setPackage(p).putExtra(Intent.EXTRA_TEXT, text)
         val rows = AI_APPS.filter { (p, _) -> app.packageManager.resolveActivity(send(p), 0) != null }.map { (p, n) -> AskRow("Ask $n", "", p) { open(send(p)) } }
         val web = AskRow("Search the web", "", null) { open(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, text)) }
-        return VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", rows + web, spoken = "That's not something on this phone, and I won't guess. You can pass it on.")
+        return VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", rows + web, spoken = "That's not something on this phone, and I won't guess. You can pass it on.", pass = true)
     }
 
     companion object {
