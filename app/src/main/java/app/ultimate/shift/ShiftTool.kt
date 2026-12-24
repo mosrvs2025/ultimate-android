@@ -132,7 +132,7 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
                     val steps by animateIntAsState(cur.steps, tween(if (motionOn()) 900 else 0), label = "steps")
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(12.dp).clip(CircleShape).background(tint(cur.job, jobs))); Text(cur.job?.let { "On $it" } ?: "At work", Modifier.weight(1f).padding(start = 9.dp), fontWeight = FontWeight.SemiBold)
-                        Text(ShiftMath.time(cur.lasted(now)), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(ShiftMath.time(cur.lasted(now)) + if (shifts.rate > 0f && cur.until != null && cur.until > now) ", " + money(shifts.rate, cur.lasted(now)) else "", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Row(verticalAlignment = Alignment.Bottom) { Text(ShiftMath.num(steps), fontSize = 58.sp, fontWeight = FontWeight.Bold, lineHeight = 60.sp); Text("  steps", Modifier.padding(bottom = 10.dp), color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
