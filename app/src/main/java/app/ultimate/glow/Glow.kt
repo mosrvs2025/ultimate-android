@@ -36,6 +36,7 @@ import kotlin.math.sin
 
 /** What plays when the phone is plugged in. */
 enum class GlowStyle(val label: String, val blurb: String) {
+    Electric("Electric", "Bolts race up both sides, collide at the top, and the current keeps running"),
     Pulse("Pulse", "Light climbs both sides, meets at the top and breathes"),
     Comet("Comets", "Two comets chase each other around the edge"),
     Liquid("Liquid", "Fills up to your real battery level"),
@@ -59,11 +60,11 @@ enum class GlowColor(val label: String, val colors: List<Color>) {
     }
 }
 
-data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Pulse, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true) {
+data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Electric, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true, val feel: Boolean = true, val sound: Boolean = true) {
     companion object {
         private fun p(c: Context) = c.getSharedPreferences("glow", Context.MODE_PRIVATE)
-        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay)) }
-        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).apply()
+        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay), getBoolean("feel", d.feel), getBoolean("sound", d.sound)) }
+        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).putBoolean("feel", g.feel).putBoolean("sound", g.sound).apply()
     }
 }
 
@@ -71,6 +72,13 @@ data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.P
 object GlowMath {
     /** In over the first half second, out over the last. */
     fun fade(s: Float, total: Float): Float = smooth(minOf(s / 0.5f, (total - s) / 0.8f))
+    /** When the two bolts of Electric meet, and the surges after it: when, and how strong. Far enough apart not to strobe. */
+    const val STRIKE = 0.42f
+    val SURGES = listOf(STRIKE to 1f, 0.86f to 0.75f, 1.32f to 0.55f)
+    /** Electric is there at once, and its current dies slowly over the last third. */
+    fun current(s: Float, total: Float): Float = smooth((total - s) / (total * 0.35f))
+    /** A crooked line, -1..1: big bends with small ones on top. [n] is which bolt it is; the same [n] always looks the same. */
+    fun jag(i: Int, n: Int, k: Int): Float { val a = rnd(n * 31 + i / 3, k); val b = rnd(n * 31 + i / 3 + 1, k); return (a + (b - a) * (i % 3) / 3f - 0.5f) * 1.3f + (rnd(n * 17 + i, k + 50) - 0.5f) * 0.7f }
     fun smooth(t: Float) = t.coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
     /** How far up both sides the light has climbed, 0 at the charger to 1 at the top. */
     fun climb(s: Float) = 1f - (1f - (s / 1.5f).coerceIn(0f, 1f)).let { it * it * it }
@@ -109,6 +117,34 @@ private fun pick(colors: List<Color>, t: Float): Color { val n = colors.size; va
 
 private val DEEP = floatArrayOf(-1f, 0f, 0.35f, 0.9f, 1.7f, 3f, 5f, 8f)
 private val FALL = floatArrayOf(0.55f, 0.95f, 0.9f, 0.55f, 0.3f, 0.15f, 0.05f, 0f)
+
+/** A bolt along the edge from [from] to [to], [n] and [k] its shape, leaning inwards so that it isn't cut off by the rim. */
+private fun DrawScope.bolt(edge: Edge, from: Float, to: Float, n: Int, k: Int, tall: Float, tmp: Path, c: Color, w: Float, a: Float) {
+    val steps = maxOf(8, (abs(to - from) * 200).toInt()); tmp.reset()
+    for (i in 0..steps) {
+        val q = i / steps.toFloat(); val t = from + (to - from) * q
+        val o = (0.35f + GlowMath.jag(i, n, k)) * tall * minOf(1f, q * steps / 3f, (1 - q) * steps / 3f); val x = edge.place(t, 0) + edge.place(t, 2) * o; val y = edge.place(t, 1) + edge.place(t, 3) * o
+        if (i == 0) tmp.moveTo(x, y) else tmp.lineTo(x, y)
+    }
+    arcs(tmp, c, w, a)
+}
+
+/** A short branch from the edge at [t] towards the middle of the screen. */
+private fun DrawScope.fork(edge: Edge, t: Float, n: Int, k: Int, long: Float, tmp: Path, c: Color, w: Float, a: Float) {
+    val ix = edge.place(t, 2); val iy = edge.place(t, 3); val lean = (GlowMath.rnd(n, k) - 0.5f) * 1.6f; tmp.reset()
+    for (i in 0..7) {
+        val q = i / 7f; val side = (lean * q + GlowMath.jag(i, n, k + 9) * 0.28f * minOf(1f, q * 4)) * long; val x = edge.place(t, 0) + ix * long * q - iy * side; val y = edge.place(t, 1) + iy * long * q + ix * side
+        if (i == 0) tmp.moveTo(x, y) else tmp.lineTo(x, y)
+    }
+    arcs(tmp, c, w, a)
+}
+
+/** Sharp corners and a white-hot middle: lightning, where [glow] is soft light. */
+private fun DrawScope.arcs(p: Path, c: Color, w: Float, a: Float) {
+    for ((k, al) in HAZE) drawPath(p, c, alpha = (al * a).coerceIn(0f, 1f), style = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Plus)
+    drawPath(p, lerp(c, Color.White, 0.85f), alpha = a.coerceIn(0f, 1f), style = Stroke(w * 0.5f, cap = StrokeCap.Round, join = StrokeJoin.Miter), blendMode = BlendMode.Plus)
+}
+private val HAZE = listOf(9f to 0.06f, 4.5f to 0.14f, 1.8f to 0.45f)
 
 /** What a ribbon is made of, kept so that nothing is allocated while it plays. */
 internal class Mesh {
@@ -154,8 +190,45 @@ private val WIDE = listOf(9f to 0.05f, 6f to 0.08f, 3.6f to 0.14f, 2f to 0.28f, 
 internal fun DrawScope.glowFrame(style: GlowStyle, colors: List<Color>, s: Float, a: Float, level: Int, edge: Edge, tmp: Path, calm: Boolean = false) {
     if (a <= 0f) return
     val u = minOf(size.width, size.height) / 400f; val w = 5f * u
+    if (calm && style == GlowStyle.Electric) {
+        // A low hum along the rim, and a charge that travels round it.
+        ribbon(edge, 0f, 1f, w * 0.55f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * 0.22f) }
+        val head = s * 0.11f; ribbon(edge, head - 0.16f, head, w * 0.9f, 48) { q -> pick(colors, q * 0.6f).copy(alpha = a * 0.75f * q * q) }
+        bolt(edge, head - 0.035f, head + 0.012f, (s * 11).toInt(), 3, 9f * u, tmp, colors[colors.size / 2], w * 0.3f, a * 0.6f); return
+    }
     if (calm) { val b = 0.25f + 0.35f * GlowMath.breath(s * 0.6f); ribbon(edge, 0f, 1f, w * 0.7f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * b) }; return }
     when (style) {
+        GlowStyle.Electric -> {
+            val strike = GlowMath.STRIKE; val mid = colors[colors.size / 2]; val n = (s * 20).toInt()
+            if (s < strike) {
+                // From the charger up both sides at once, the wire behind the front already hot.
+                val up = (s / strike).let { 1f - (1f - it) * (1f - it) } / 2
+                for (side in 0..1) {
+                    val to = if (side == 0) up else 1f - up; val from = side.toFloat()
+                    ribbon(edge, from, to, w * 1.1f, 40) { q -> pick(colors, q * 0.9f).copy(alpha = a * (0.25f + 0.75f * q * q)) }
+                    bolt(edge, from, to, n, side, 24f * u, tmp, colors.first(), w * 0.6f, a); bolt(edge, from, to, n + 7, side + 2, 15f * u, tmp, mid, w * 0.35f, a * 0.8f)
+                    for (j in 0..2) { val t = up * (0.45f + 0.5f * GlowMath.rnd(n, j + side * 5)); fork(edge, if (side == 0) t else 1f - t, n, j + side * 5, (50f + 60f * GlowMath.rnd(n, j + 30)) * u, tmp, colors.first(), w * 0.3f, a * 0.8f) }
+                    spark(edge.at(to), 62f * u, colors.first(), a)
+                }
+                spark(edge.at(0f), 130f * u * (1f - 0.4f * s / strike), mid, a)
+            } else {
+                val hit = GlowBuzz.surge(s); val t = s - strike
+                // The whole rim: a flash at each surge, then a wire that stays warm, with a charge flowing round it.
+                ribbon(edge, 0f, 1f, w * (0.6f + 1.9f * hit), 110, white = 0.15f + 0.65f * hit) { q -> val flow = 0.5f + 0.5f * sin((q * 3 - s * 0.55f) * 2 * PI.toFloat()); pick(colors, q * 2f - s * 0.12f).copy(alpha = a * (0.18f + 0.3f * flow + 0.7f * hit).coerceAtMost(1f)) }
+                spark(edge.at(0.5f), 190f * u * (1f - GlowMath.smooth(t / 0.5f)), mid, a * (1f - t / 0.5f).coerceIn(0f, 1f))
+                // The current: bolts that run round the screen both ways, fewer as it settles.
+                val runners = if (s < 1.9f) 6 else 5; val rest = 0.8f + 0.2f * GlowMath.smooth(1f - (s - 1.4f) / 1.2f)
+                for (k in 0 until runners) {
+                    val way = if (k % 2 == 0) 1f else -1f; val head = k / runners.toFloat() + way * t * (0.2f + 0.1f * GlowMath.rnd(k, 40)); val long = way * (0.07f + 0.07f * GlowMath.rnd(k, 41)); val shape = n + k * 13
+                    // Each one goes out now and then and comes back, on its own time.
+                    val live = GlowMath.smooth(0.5f + 1.3f * sin(s * (2.1f + k * 0.37f) + k * 2f) + hit * 2f); if (live <= 0.02f) continue
+                    val c = pick(colors, k * 0.37f); val al = a * live * rest
+                    bolt(edge, head - long, head, shape, k, (13f + 13f * hit) * u, tmp, c, w * 0.5f, al)
+                    if (GlowMath.rnd(shape / 3, k + 60) > 0.55f - 0.5f * hit) fork(edge, head - long * GlowMath.rnd(shape / 3, k + 61), shape, k, (18f + 34f * GlowMath.rnd(shape, k + 62) + 40f * hit) * u, tmp, c, w * 0.26f, al * 0.8f)
+                    spark(edge.at(head), 26f * u, c, al)
+                }
+            }
+        }
         GlowStyle.Pulse -> {
             val up = GlowMath.climb(s) / 2; val b = if (s < 1.5f) 1f else 0.45f + 0.55f * GlowMath.breath(s - 1.5f + 1.5f)
             // Fades towards the tip while it climbs, so the light has a soft front.
@@ -224,7 +297,8 @@ fun GlowPlay(g: GlowChoice, level: Int, modifier: Modifier = Modifier, corner: D
     val colors = g.color.at(level); val kept = remember { arrayOfNulls<Any>(2) }; val tmp = remember { Path() }
     Canvas(modifier) {
         val key = Triple(size, corner, calm); if (kept[0] != key) { kept[0] = key; kept[1] = Edge(size, corner.toPx(), 2.5f * minOf(size.width, size.height) / 400f) }
-        val s = clock.floatValue; val a = if (loop || calm) GlowMath.smooth(s / 0.5f) else GlowMath.fade(s, g.seconds.toFloat())
+        // In the preview the strike comes back every eight seconds.
+        val s = clock.floatValue.let { if (loop && g.style == GlowStyle.Electric) it % 8f else it }; val a = if (loop || calm) (if (g.style == GlowStyle.Electric && !calm) 1f else GlowMath.smooth(s / 0.5f)) else if (g.style == GlowStyle.Electric) GlowMath.current(s, g.seconds.toFloat()) else GlowMath.fade(s, g.seconds.toFloat())
         glowFrame(g.style, colors, s, a, level, kept[1] as Edge, tmp, calm)
     }
 }

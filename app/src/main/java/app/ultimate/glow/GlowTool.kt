@@ -63,11 +63,11 @@ import kotlinx.coroutines.flow.asStateFlow
 
 class GlowTool : Tool {
     override val id = "glow"
-    override val title = "Charging glow"
-    override val tagline = "Light around the edge when you plug in"
+    override val title = "Charging animation"
+    override val tagline = "What happens when you plug in"
     override val icon = Icons.Rounded.Bolt
     override val acceptedMimePrefixes = emptyList<String>()
-    override val headline: StateFlow<String> = MutableStateFlow("Six animations to pick from").asStateFlow()
+    override val headline: StateFlow<String> = MutableStateFlow("Seven animations to pick from").asStateFlow()
     override val library: StateFlow<List<LibraryItem>> = MutableStateFlow<List<LibraryItem>>(emptyList()).asStateFlow()
     override fun opensOwnScreen(item: LibraryItem) = false
     override suspend fun remove(id: String, deleteFile: Boolean) = true
@@ -76,7 +76,13 @@ class GlowTool : Tool {
 }
 
 @Composable
-internal fun GlowPage(onExit: () -> Unit) {
+internal fun GlowPage(onExit: () -> Unit) = Scaffold(topBar = { BackBar(onExit, "Charging animation") }) { pad ->
+    Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp)) { GlowControls() }
+}
+
+/** Everything about the charging animation. The tool shows it, and so does home's settings. */
+@Composable
+internal fun GlowControls() {
     val c = LocalContext.current
     var g by remember { mutableStateOf(GlowChoice.load(c)) }
     fun set(n: GlowChoice) { g = n; GlowChoice.save(c, n) }
@@ -84,8 +90,7 @@ internal fun GlowPage(onExit: () -> Unit) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { over = Settings.canDrawOverlays(c) }
     val facts = remember { PlugFacts.read(c) }
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
-    Scaffold(topBar = { BackBar(onExit, "Charging glow") }) { pad ->
-        Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // The real animation, on a small phone.
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.height(270.dp).aspectRatio(0.5f).clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF10151F), Color(0xFF1B2233)))), contentAlignment = Alignment.Center) {
@@ -105,8 +110,13 @@ internal fun GlowPage(onExit: () -> Unit) {
             if (g.on && !over) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Want it over every app and on the lock screen? Android calls that \u201cDisplay over other apps\u201d."); OutlinedButton({ c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }) { Text("Allow it") }
             }
-            GlowStyle.entries.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { s -> StyleTile(s, g, facts.level, Modifier.weight(1f)) { set(g.copy(style = s)) } } } }
+            StyleTile(GlowStyle.Electric, g, facts.level, Modifier.fillMaxWidth(), 2.6f) { set(g.copy(style = GlowStyle.Electric)) }
+            (GlowStyle.entries - GlowStyle.Electric).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { s -> StyleTile(s, g, facts.level, Modifier.weight(1f)) { set(g.copy(style = s)) } } } }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { GlowColor.entries.forEach { x -> Swatch(x, x == g.color, facts.level) { set(g.copy(color = x)) } } }
+            if (g.style == GlowStyle.Electric) Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("Buzz with it", Modifier.weight(1f), fontWeight = FontWeight.SemiBold); GooeySwitch(g.feel, { set(g.copy(feel = it)) }) }
+                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Zap sound", fontWeight = FontWeight.SemiBold); Text("Not when the phone is on silent, on a call, or playing something", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.sound, { set(g.copy(sound = it)) }) }
+            }
             Column(card) {
                 Text("Plays for ${g.seconds} seconds", fontWeight = FontWeight.SemiBold); Slider(g.seconds.toFloat(), { g = g.copy(seconds = kotlin.math.round(it).toInt()) }, valueRange = 3f..15f, onValueChangeFinished = { set(g) })
             }
@@ -116,13 +126,12 @@ internal fun GlowPage(onExit: () -> Unit) {
             }
             Text("Your phone's maker may show its own charging animation too. On a Samsung you can turn that one off in Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-    }
 }
 
-@Composable private fun StyleTile(s: GlowStyle, g: GlowChoice, level: Int, m: Modifier, onClick: () -> Unit) {
+@Composable private fun StyleTile(s: GlowStyle, g: GlowChoice, level: Int, m: Modifier, shape: Float = 0.85f, onClick: () -> Unit) {
     val on = s == g.style; val big by animateFloatAsState(if (on) 1f else 0.95f, spring(0.5f, 400f), label = "tile")
     Column(m.scale(big).clip(RoundedCornerShape(22.dp)).clickable(role = Role.RadioButton, onClick = onClick).semantics { selected = on }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.fillMaxWidth().aspectRatio(0.85f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF10151F)).border(2.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(20.dp))) { GlowStill(s, g.color, level, Modifier.fillMaxSize().padding(8.dp)) }
+        Box(Modifier.fillMaxWidth().aspectRatio(shape).clip(RoundedCornerShape(20.dp)).background(Color(0xFF10151F)).border(2.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(20.dp))) { GlowStill(s, g.color, level, Modifier.fillMaxSize().padding(8.dp), at = if (s == GlowStyle.Electric) 0.34f else 2.1f) }
         Text(s.label, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal)
     }
 }

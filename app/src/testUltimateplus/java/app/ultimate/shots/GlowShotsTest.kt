@@ -16,6 +16,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
@@ -43,16 +44,25 @@ class GlowShotsTest {
     private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
 
     @Test fun everyAnimation() {
-        val colors = listOf(GlowColor.Ocean, GlowColor.Neon, GlowColor.Level, GlowColor.Rainbow, GlowColor.Sunset, GlowColor.Gold)
+        val colors = listOf(GlowColor.Ocean, GlowColor.Ocean, GlowColor.Neon, GlowColor.Level, GlowColor.Rainbow, GlowColor.Sunset, GlowColor.Gold)
         compose.setContent { Row(Modifier.fillMaxSize().background(Color(0xFF05070B)).padding(6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) { GlowStyle.entries.forEachIndexed { i, s -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0.7f, 1.4f, 3.2f).forEach { t ->
-            Box(Modifier.size(58.dp, 126.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF141A26))) { GlowStill(s, colors[i], 72, Modifier.fillMaxSize(), t, 9.dp) } } } } } }
+            Box(Modifier.size(49.dp, 106.dp).clip(RoundedCornerShape(9.dp)).background(Color(0xFF141A26))) { GlowStill(s, colors[i], 72, Modifier.fillMaxSize(), t, 9.dp) } } } } } }
         save("glow-styles")
     }
 
-    @Test fun overAnApp() {
-        compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF1B2233))) { GlowScene(GlowChoice(), PlugFacts(64, true, "full in 48 min"), 40.dp) {} } } }
+    /** Electric from the first moment to the last, at the size of a real screen. */
+    @Test fun electric() {
+        compose.setContent { Column(Modifier.fillMaxSize().background(Color(0xFF05070B)).padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { listOf(0.12f, 0.3f, 0.44f, 0.6f, 0.9f, 1.34f, 2f, 3f, 4.6f).chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { t ->
+            Box(Modifier.size(121.dp, 262.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A26))) { GlowStill(GlowStyle.Electric, GlowColor.Ocean, 72, Modifier.fillMaxSize(), t, 14.dp) } } } } } }
+        save("glow-electric")
+    }
+
+    @Test fun tapThePillToChangeIt() {
+        compose.mainClock.autoAdvance = false; var tapped = 0
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF1B2233))) { GlowScene(GlowChoice(), PlugFacts(64, false, "full in 48 min"), 40.dp, onPill = { tapped++ }) {} } } }
+        compose.onNodeWithText("64%", substring = true).assertDoesNotExist()
         compose.mainClock.advanceTimeBy(1_900); save("glow-plugged-in")
+        compose.onNodeWithText("64%", substring = true).performClick(); assertEquals(1, tapped)
     }
 
     @Test fun pickOne() {
@@ -60,7 +70,7 @@ class GlowShotsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { GlowPage {} } }
         compose.mainClock.advanceTimeBy(1_600); save("glow-page")
-        compose.onNodeWithText("Lightning").performClick(); compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("Lightning").performScrollTo().performClick(); compose.mainClock.advanceTimeBy(300)
         assertEquals(GlowStyle.Storm, GlowChoice.load(c).style); GlowChoice.save(c, GlowChoice())
     }
 }

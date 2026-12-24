@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -80,7 +81,7 @@ object GlowShow {
     val plugged = MutableStateFlow(false)
     private var started: Context? = null
     private var last = 0L
-    private var shown: Pair<View, OverlayOwner>? = null
+    private var shown: Pair<List<View>, OverlayOwner>? = null
     private val main = Handler(Looper.getMainLooper())
 
     fun start(c: Context) {
@@ -97,8 +98,8 @@ object GlowShow {
         // A loose cable connects many times in a row. Once is enough.
         if (!g.on || now - last < 8_000) return
         last = now
-        // The level and the time until full settle a moment after plugging in.
-        main.postDelayed({ if (plugged.value) play(c, g) }, 350)
+        // At once: the light should feel like the plug itself. How full it is gets read again when the pill comes up.
+        main.post { if (plugged.value) play(c, g) }
     }
 
     fun play(c: Context, g: GlowChoice) {
@@ -110,22 +111,28 @@ object GlowShow {
         }
     }
 
-    /** Over whatever is open. Touches go straight through to the app underneath. */
+    /** Where the animation is chosen. */
+    fun choose(c: Context) = runCatching { c.startActivity(Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+
+    /** Over whatever is open. Touches go straight through to the app underneath, except on the pill, which is a small window of its own. */
     private fun over(c: Context, g: GlowChoice) {
         hide(c); val wm = c.getSystemService(WindowManager::class.java); val owner = OverlayOwner().apply { start() }; val f = PlugFacts.read(c)
-        val v = ComposeView(c).apply {
-            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
-            setContent { GlowScene(g, f, corner(wm, c)) { main.post { hide(c) } } }
-        }
+        fun view(content: @Composable () -> Unit) = ComposeView(c).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); setContent(content) }
+        val v = view { GlowScene(g, f, corner(wm, c), pill = false) { main.post { hide(c) } } }
+        val tap = view { GlowPill(g, f) { hide(c); choose(c) } }
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
         // Android only lets touches through a window over other apps when it is a little see-through.
         if (Build.VERSION.SDK_INT >= 31) p.alpha = runCatching { c.getSystemService(android.hardware.input.InputManager::class.java).maximumObscuringOpacityForTouch }.getOrDefault(0.8f)
         if (Build.VERSION.SDK_INT >= 30) { p.setFitInsetsTypes(0); p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS } else p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
-        runCatching { wm.addView(v, p); shown = v to owner }.onFailure { owner.stop(); inside.value++ }
+        val small = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply {
+            gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; y = (48 * c.resources.displayMetrics.density).toInt()
+        }
+        runCatching { wm.addView(v, p); shown = listOf(v) to owner; runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner } }.onFailure { owner.stop(); inside.value++ }
     }
 
-    private fun hide(c: Context) { shown?.let { (v, o) -> runCatching { c.getSystemService(WindowManager::class.java).removeViewImmediate(v) }; o.stop() }; shown = null }
+    private fun hide(c: Context) { shown?.let { (all, o) -> shown = null; all.forEach { v -> runCatching { c.getSystemService(WindowManager::class.java).removeViewImmediate(v) } }; o.stop(); GlowBuzz.stop(c) } }
 
     /** How round this screen's own corners are, where Android says. */
     internal fun corner(wm: WindowManager, c: Context): Dp {
@@ -134,22 +141,37 @@ object GlowShow {
     }
 }
 
-/** The light, and a small pill at the bottom that says how full it is. With animations off, only the pill. */
+/** The light, and with [pill] how full it is. With animations off, only that. [onPill] is what a tap on it does. */
 @Composable
-fun GlowScene(g: GlowChoice, f: PlugFacts, corner: Dp, onEnd: () -> Unit) {
-    val motion = motionOn(); var pill by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { delay(if (motion) 500 else 0); pill = true; delay(g.seconds * 1000L - 1_300); pill = false; if (!motion) { delay(300); onEnd() } }
+fun GlowScene(g: GlowChoice, f: PlugFacts, corner: Dp, pill: Boolean = true, onPill: (() -> Unit)? = null, onEnd: () -> Unit) {
+    val motion = motionOn(); val c = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(Unit) { GlowBuzz.play(c.applicationContext, g) }
+    LaunchedEffect(Unit) { if (!motion) { delay(g.seconds * 1000L - 1_000); onEnd() } }
     Box(Modifier.fillMaxSize()) {
         if (motion) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, onEnd = onEnd)
-        val t by animateFloatAsState(if (pill) 1f else 0f, spring(0.62f, 260f), label = "pill")
-        Pill(f, g.color.at(f.level).first(), Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp).graphicsLayer { alpha = t.coerceIn(0f, 1f); translationY = (1 - t) * 60.dp.toPx(); scaleX = 0.8f + 0.2f * t; scaleY = 0.8f + 0.2f * t })
+        if (pill) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { GlowPill(g, f, onPill) }
     }
 }
 
-@Composable private fun Pill(f: PlugFacts, tint: Color, m: Modifier) = Row(m.clip(RoundedCornerShape(50)).background(Color(0xF0141820)).padding(start = 14.dp, end = 20.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+/** How full, and how long until it is. Pops up just after the light starts and leaves before it ends; there is nothing to touch in between. */
+@Composable
+internal fun GlowPill(g: GlowChoice, first: PlugFacts, onTap: (() -> Unit)?) {
+    val motion = motionOn(); val c = androidx.compose.ui.platform.LocalContext.current
+    var up by remember { mutableStateOf(!motion) }; var f by remember { mutableStateOf(first) }
+    LaunchedEffect(Unit) {
+        if (motion) delay(500)
+        up = true; delay(600); if (first.charging) f = PlugFacts.read(c)  // The time until full settles a moment after plugging in.
+        delay((g.seconds * 1000L - 2_000).coerceAtLeast(500)); up = false
+    }
+    val t by animateFloatAsState(if (up) 1f else 0f, spring(0.62f, 260f), label = "pill")
+    if (up || t > 0.02f) Box(Modifier.padding(8.dp).graphicsLayer { alpha = t.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * t; scaleY = 0.6f + 0.4f * t }) { Pill(f, g.color.at(f.level).first(), onTap) }
+}
+
+@Composable private fun Pill(f: PlugFacts, tint: Color, onTap: (() -> Unit)?) = Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0xF0141820)).then(if (onTap == null) Modifier else Modifier.clickable(onClickLabel = "Change the animation", onClick = onTap)).padding(start = 14.dp, end = if (onTap == null) 20.dp else 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(Icons.Rounded.Bolt, null, Modifier.size(22.dp), tint = tint)
     Text(" ${f.level}%", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
     if (f.left != null) Text("  ${f.left}", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
+    if (onTap != null) { Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 20.dp).background(Color.White.copy(alpha = 0.25f))); Icon(Icons.Rounded.Palette, "Change the animation", Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.85f)) }
 }
 
 /** The same over the lock screen: black, the light, how full it is. Any touch closes it, and nothing private is on it. */
@@ -182,7 +204,7 @@ fun GlowInside(calm: Boolean) {
     LaunchedEffect(n) { if (n != first) playing = n }
     val corner = remember { GlowShow.corner(c.getSystemService(WindowManager::class.java), c) }
     val g = remember(n, on) { GlowChoice.load(c) }; val f = remember(n, on) { PlugFacts.read(c) }
-    if (playing != 0L) androidx.compose.runtime.key(playing) { GlowScene(g, f, corner) { playing = 0L } }
+    if (playing != 0L) androidx.compose.runtime.key(playing) { GlowScene(g, f, corner, onPill = { playing = 0L; GlowShow.choose(c) }) { playing = 0L } }
     else if (calm && on && g.on && g.stay && motionOn()) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, calm = true)
 }
 @Composable private fun <T> MutableStateFlow<T>.collectAsStateCompat() = this.collectAsStateWithLifecycle()
