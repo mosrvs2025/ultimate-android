@@ -15,6 +15,7 @@ import androidx.core.app.NotificationCompat
 import app.ultimate.R
 import app.ultimate.UltimateApp
 import app.ultimate.core.Signal
+import app.ultimate.orb.Travel
 
 /**
  * What this phone does with something another of the owner's devices flings to it. Nothing opens by itself: each thing
@@ -97,7 +98,7 @@ class FlingHost(context: Context, private val accepts: () -> Boolean) {
         val b = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
         // The helper holds it up too, if he is here.
-        app.ultimate.orb.Travel.events.tryEmit(app.ultimate.orb.Travel.Event.Parcel(title, pi))
+        Travel.events.tryEmit(Travel.Event.Parcel(title, pi))
         if (big != null) b.setStyle(NotificationCompat.BigTextStyle().bigText(big))
         nm.notify(id, b.build())
     }

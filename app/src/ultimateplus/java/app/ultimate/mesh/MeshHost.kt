@@ -10,6 +10,7 @@ import app.ultimate.mesh.home.CameraQuality
 import app.ultimate.mesh.home.DeviceNames
 import app.ultimate.mesh.home.ViewerGate
 import app.ultimate.mesh.home.ViewerGrants
+import app.ultimate.orb.Travel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,7 +21,7 @@ import kotlinx.coroutines.launch
  * owner has switched on "Lend this phone"; a recording shows in Live now with a Stop button and in the mesh
  * notification for as long as it runs, so nothing is ever recorded or played here without being visible.
  */
-class MeshHost(context: Context, private val lends: () -> Boolean, private val onChange: () -> Unit, private val notifyPing: (String) -> Unit, accepts: () -> Boolean = { true },
+class MeshHost(context: Context, private val lends: () -> Boolean, private val onChange: () -> Unit, private val notifyPing: (String) -> Unit, private val accepts: () -> Boolean = { true },
                 private val rangeToPeer: suspend (String) -> MeshManager.Ranged = { MeshManager.Ranged.Failed("not supported") },
                 /** This phone's id on the mesh: part of what a viewer signs, so a request meant for another camera is useless here. */
                 private val selfId: () -> String = { "" }) {
@@ -44,7 +45,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (cmd == Cmd.PING) { notifyPing(from.name); return mapOf("model" to Build.MODEL) }
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
-        if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return app.ultimate.orb.Travel.receive(app, from.id, from.name, args) }
+        if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return Travel.receive(app, from.id, from.name, args) }
         if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed
             // network, and the request signed by a viewer key the owner approved. Only CAM_START below can turn it on, and only for viewers allowed to.
