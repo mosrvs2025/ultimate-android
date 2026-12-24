@@ -77,6 +77,11 @@ No new `<uses-permission>`. Edge gestures uses the **Accessibility** switch (for
 only for Brightness/Rotation, the already-declared **Modify system settings**. `canRetrieveWindowContent` is on solely so Paste
 and Scroll to top can act on the focused/scrollable node when you trigger them.
 
+`canTakeScreenshot` is for one thing: **The real screen** (home settings › Effects), off until you turn it on. Then a swipe set to
+Home takes one picture just before pressing Home, and home plays it away. It is only taken when Ultimate is the home app, an app
+is in front and the effect is on; it goes straight to home in memory, is dropped after two seconds at most, and is never written
+anywhere. Apps that block pictures come out black, and then home plays the plain card. Home never waits longer than 220 ms for it.
+
 ## Notes
 
 - The launcher's letter rail (Home screen › letter rail) also sits on the right edge. If you use both, turn off the right

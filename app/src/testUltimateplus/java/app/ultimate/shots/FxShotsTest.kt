@@ -1,6 +1,8 @@
 package app.ultimate.shots
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -90,10 +92,11 @@ class FxShotsTest {
         repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
         repo.update { it.copy(clockLayout = ClockLayout.Digital, effects = fx) }
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
+        compose.setContent { UltimateTheme { LauncherHome(repo, presses, {}, autoLoad = false) } }
         repeat(4) { settle(500); Thread.sleep(120) }
         return repo
     }
+    private var presses by androidx.compose.runtime.mutableIntStateOf(0)
     private val root get() = compose.onRoot()
     private fun tap(x: Float, y: Float) = root.performTouchInput { click(Offset(x, y)) }
     /** Lets what the last touch started begin, then [ms] of it pass. */
@@ -113,6 +116,20 @@ class FxShotsTest {
         run(1_500); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); save("fx-gone"); assertTrue(differ("fx-" + how.name.lowercase(), "fx-gone") > 100)
         openMonth(); tap(220f, 260f); run(1_600); compose.onNodeWithContentDescription("Next month").assertDoesNotExist(); dir!!.resolve("fx-gone.png").delete()
     }
+    /** Home after leaving Maps, which is in the dock: its card on the way, and nothing left of it afterwards. */
+    private fun leaveMaps(how: Goodbye, name: String, at: Long) {
+        val icon = android.graphics.Bitmap.createBitmap(192, 192, android.graphics.Bitmap.Config.ARGB_8888)
+        android.graphics.Canvas(icon).apply { val p = android.graphics.Paint(1); p.color = 0xFF1FA463.toInt(); drawRoundRect(8f, 8f, 184f, 184f, 44f, 44f, p); p.color = -1; drawCircle(96f, 82f, 34f, p) }
+        app.ultimate.launcher.AppLeaving.forTests = "demo.maps" to icon
+        try {
+            home(Effects.Fun.copy(goodbye = how, water = false)); save("fx-app-before"); presses++
+            compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame(); repeat(5) { Thread.sleep(60); compose.waitForIdle() }
+            run(at); save(name); run(1_500); save("fx-app-after")
+            assertTrue(differ("fx-app-before", name) > 300); assertTrue(differ("fx-app-before", "fx-app-after") < 60)
+        } finally { app.ultimate.launcher.AppLeaving.forTests = null; for (x in listOf("before", "after")) dir?.resolve("fx-app-$x.png")?.delete() }
+    }
+    @Test fun leavingAnAppPoursItIntoItsIcon() = leaveMaps(Goodbye.Lamp, "fx-app-lamp", 230)
+    @Test fun leavingAnAppShattersIt() = leaveMaps(Goodbye.Shatter, "fx-app-shatter", 330)
     @Test fun lamp() = goodbye(Goodbye.Lamp, 210)
     @Test fun burn() = goodbye(Goodbye.Burn, 400)
     @Test fun shatter() = goodbye(Goodbye.Shatter, 330)

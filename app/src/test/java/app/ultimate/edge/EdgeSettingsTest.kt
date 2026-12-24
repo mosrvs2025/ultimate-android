@@ -56,6 +56,13 @@ class EdgeSettingsTest {
         assertEquals(0.15f to 0.85f, EdgeLayout.spans(Zone.entries.toSet(), ZoneSplit()).single())
     }
 
+    @Test fun theRealScreenIsOffUntilYouTurnItOn() {
+        assertFalse(EdgeSettings().realScreen); assertFalse(EdgeSettings.decode(emptyMap()).realScreen)
+        val s = EdgeSettings(realScreen = true); assertEquals(s, EdgeSettings.decode(EdgeSettings.encode(s)))
+        assertFalse("no swipe goes Home to begin with", s.goesHome)
+        val home = s.with(Slot(Edge.LEFT, Zone.MIDDLE, Direction.DIAGONAL_UP, Variant.SHORT), SlotAction(EdgeAction.Home)); assertTrue(home.goesHome); assertFalse(home.copy(leftOn = false).goesHome)
+    }
+
     @Test fun batteryCheckTellsTheTruth() {
         val off = EdgeBatteryCheck.facts(EdgeSettings(), serviceOn = false, windowsNow = -1)
         assertTrue(off.first().text.startsWith("Off"))

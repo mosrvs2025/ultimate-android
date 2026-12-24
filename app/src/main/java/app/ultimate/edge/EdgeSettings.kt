@@ -37,7 +37,12 @@ data class EdgeSettings(
     val allZonesSame: Boolean = true,
     val map: Map<String, SlotAction> = emptyMap(),
     val drawerApps: List<String> = emptyList(),
+    /** Going Home takes one picture of the screen, so home can burn or pour away the real thing. Off until you turn it on. */
+    val realScreen: Boolean = false,
 ) {
+    /** Whether any swipe that is on goes Home. */
+    val goesHome get() = Edge.entries.filter { edgeOn(it) }.any { e -> zonesOn.any { z -> Direction.entries.any { d -> Variant.entries.any { v -> actionFor(Slot(e, z, d, v)).action == EdgeAction.Home } } } }
+
     /** What [slot] runs: the zone's own choice when zones differ, else the edge's shared one, else the default. */
     fun actionFor(slot: Slot): SlotAction {
         val shared = slot.copy(zone = Zone.MIDDLE)
@@ -76,7 +81,7 @@ data class EdgeSettings(
             put("split", listOf(s.split.start, s.split.topEnd, s.split.bottomStart, s.split.end).joinToString(","))
             put("width", s.handleWidthDp.toString()); put("sens", s.sensitivity.toString()); put("hold", s.holdMs.toString())
             put("haptics", s.haptics.toString()); put("showHandle", s.showHandle.toString()); put("colour", s.colour.name)
-            put("allZones", s.allZonesSame.toString())
+            put("allZones", s.allZonesSame.toString()); put("realScreen", s.realScreen.toString())
             put("drawer", s.drawerApps.joinToString(","))
             s.map.forEach { (k, v) -> put("slot.$k", v.action.name + (v.pkg?.let { "|$it" } ?: "")) }
         }
@@ -102,6 +107,7 @@ data class EdgeSettings(
                 allZonesSame = b("allZones", d.allZonesSame),
                 map = slots,
                 drawerApps = m["drawer"]?.split(',')?.filter { it.isNotBlank() }?.take(16) ?: d.drawerApps,
+                realScreen = b("realScreen", false),
             )
         }
     }

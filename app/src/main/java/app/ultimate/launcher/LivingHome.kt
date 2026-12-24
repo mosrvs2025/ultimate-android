@@ -50,6 +50,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -345,7 +347,8 @@ private fun DockSlot(
     repo: LauncherRepo, pkg: String, label: String, mine: Boolean, glowing: Boolean, iconSize: Dp, g: Float, doomed: Boolean,
     onLift: () -> Unit, onMove: (Float, Float) -> Unit, onDrop: (moved: Boolean) -> Boolean, onPick: () -> Unit,
 ) {
-    val th = LocalLauncherTheme.current
+    val th = LocalLauncherTheme.current; val leaving = LocalLeaving.current
+    androidx.compose.runtime.DisposableEffect(pkg, leaving) { onDispose { leaving?.icons?.remove(pkg) } }
     val look = LocalLook.current
     var icon by remember(pkg) { mutableStateOf(repo.icon(pkg)) }
     LaunchedEffect(pkg) { if (icon == null) icon = repo.loadIcon(pkg) }
@@ -387,7 +390,7 @@ private fun DockSlot(
             }
             .semantics { contentDescription = label + (if (glowing) ", usual for now" else "") + (if (mine) ", in your dock" else "") }
             .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(iconSize + 8.dp), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(iconSize + 8.dp).onGloballyPositioned { leaving?.icons?.set(pkg, androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))) }, contentAlignment = Alignment.Center) {
                 // The app for this hour: a still ring in the accent colours (no endless animation, so no battery spent on it).
                 if (glowing) Box(Modifier.size(iconSize + 8.dp).clip(CircleShape).border(2.dp, Brush.sweepGradient(listOf(th.a, th.b, th.a)), CircleShape)
                     .background(Brush.radialGradient(listOf(th.a.copy(alpha = 0.28f), th.a.copy(alpha = 0f)))))

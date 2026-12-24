@@ -153,7 +153,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(shown, edit)
-                SettingsPage.Effects -> effectItems(shown, setEffects)
+                SettingsPage.Effects -> effectItems(shown, setEffects) { onPage(SettingsPage.EdgeGestures) }
                 SettingsPage.Charging -> item { androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { app.ultimate.glow.GlowControls() } } }
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
@@ -684,7 +684,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: Launc
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: LauncherSettings, set: (Effects) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: LauncherSettings, set: (Effects) -> Unit, edges: () -> Unit) {
     val e = s.effects
     item {
         GlassCard(accent = s.ink) {
@@ -699,6 +699,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
                 Goodbye.entries.filter { it.possible() == it }.forEach { g -> Chip(g.label, g == how, s.ink) { set(e.copy(goodbye = g)) } }
             }
             Text(how.sub + ". For the month, your notes, settings, and cards you undo.", color = Liquid.dim, fontSize = 12.sp)
+            val c = androidx.compose.ui.platform.LocalContext.current; var may by remember { mutableStateOf(app.ultimate.checkup.engine.Collector(c).hasUsageAccess()) }
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { may = app.ultimate.checkup.engine.Collector(c).hasUsageAccess() }
+            if (how != Goodbye.Fade) Toggle("Apps you leave, too", if (may) "A card with the app's icon and colours goes back into the dock" else "Needs Usage access, to know which app you left. Tap here to allow it.", e.apps && may) { on ->
+                if (may) set(e.copy(apps = on)) else runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            if (app.ultimate.BuildConfig.HAS_EDGE_GESTURES && how != Goodbye.Fade && e.apps && android.os.Build.VERSION.SDK_INT >= 30) {
+                var edge by remember { mutableStateOf(app.ultimate.edge.EdgeStore.load(c)) }
+                Toggle("The real screen", "Plays what was really on the screen. Only when you go home with your own edge swipe: it takes one picture, keeps it in memory for two seconds at most, and never saves it.", edge.realScreen) { on ->
+                    edge = app.ultimate.edge.EdgeStore.load(c).copy(realScreen = on); app.ultimate.edge.EdgeStore.save(c, edge)
+                }
+                val missing = when { !edge.realScreen -> null; !app.ultimate.edge.edgeServiceEnabled(c) -> "Turn on Edge gestures"; !edge.goesHome -> "Set a swipe to Home"; else -> null }
+                if (missing != null) Chip(missing, true, s.ink) { edges() }
+            }
         }
     }
     item {

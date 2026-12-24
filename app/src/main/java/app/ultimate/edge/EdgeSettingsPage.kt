@@ -114,7 +114,7 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
                 color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
             Text(if (on) "Open Accessibility" else "Turn on in Accessibility", color = Color(0xFF0A0E14), fontSize = 14.sp, fontWeight = FontWeight.Medium,
                 modifier = Modifier.clip(RoundedCornerShape(50)).background(colour).clickable { runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }.padding(horizontal = 16.dp, vertical = 10.dp))
-            Text("Why Accessibility: it's the only way an app can press Back, Home and Recents, take a screenshot or lock the screen, and it lets the thin handles sit over other apps without \"Display over other apps\". Edge gestures listens to no screen events. It only touches what's on screen when you choose Paste (it asks the box you're typing in to paste) or Scroll to top. Nothing leaves the phone.",
+            Text("Why Accessibility: it's the only way an app can press Back, Home and Recents, take a screenshot or lock the screen, and it lets the thin handles sit over other apps without \"Display over other apps\". Edge gestures listens to no screen events. It only touches what's on screen when you choose Paste (it asks the box you're typing in to paste) or Scroll to top, or, if you turn on \"The real screen\" in Effects, when you swipe Home (one picture, in memory for two seconds at most, never saved). Nothing leaves the phone.",
                 color = Liquid.dim, fontSize = 12.sp, lineHeight = 16.sp)
         }
 
