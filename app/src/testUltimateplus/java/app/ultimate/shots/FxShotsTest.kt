@@ -126,7 +126,7 @@ class FxShotsTest {
             compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeByFrame(); repeat(5) { Thread.sleep(60); compose.waitForIdle() }
             run(at); save(name); run(1_500); save("fx-app-after")
             assertTrue(differ("fx-app-before", name) > 300); assertTrue(differ("fx-app-before", "fx-app-after") < 60)
-        } finally { app.ultimate.launcher.AppLeaving.forTests = null; for (x in listOf("before", "after")) dir!!.resolve("fx-app-$x.png").delete() }
+        } finally { app.ultimate.launcher.AppLeaving.forTests = null; for (x in listOf("before", "after")) dir?.resolve("fx-app-$x.png")?.delete() }
     }
     @Test fun leavingAnAppPoursItIntoItsIcon() = leaveMaps(Goodbye.Lamp, "fx-app-lamp", 230)
     @Test fun leavingAnAppShattersIt() = leaveMaps(Goodbye.Shatter, "fx-app-shatter", 330)
