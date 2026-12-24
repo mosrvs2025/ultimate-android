@@ -180,7 +180,7 @@ class VoiceShotsTest {
     @Test fun everyFace() {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
-            Mood.entries.chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { m -> BuddyFace(l, m, Modifier.size(88.dp).padding(4.dp), level = { 0.6f }) } } } } } } }
+            Mood.entries.chunked(5).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { m -> BuddyFace(l, m, Modifier.size(72.dp).padding(4.dp), level = { 0.6f }) } } } } } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("buddy-faces")
     }
 

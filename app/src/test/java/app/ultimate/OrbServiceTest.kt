@@ -12,6 +12,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.After
 import org.junit.Before
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -159,6 +161,23 @@ class OrbServiceTest {
         idle(4_500); assertTrue("back, and it talks", windows().size == 2); idle(4_000); assertEquals(listOf(orb), windows()); assertEquals("hidden again", View.GONE, tail().visibility)
         // Left alone it comes off by itself, and with talking off it is quiet about it.
         prefs.edit().putBoolean("banter", false).commit(); toss(20_000); idle(1_500); assertEquals(0f, orb.alpha, 0f); assertEquals(2, windows().size); idle(13_000); assertEquals(1f, orb.alpha, 0f); assertEquals(listOf(orb), windows())
+        c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
+    }
+
+    @Test fun itHangsWhenTheScreenTurnsAndFliesWhenThePhoneIsJerked() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val s = c.get(); val orb = windows().single()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun at() = (orb.layoutParams as WindowManager.LayoutParams).let { it.x to it.y }
+        idle(50); assertTrue(s.hangs(1, 320, 470)); idle(300); assertEquals("still the way it was", -90f, orb.rotation, 12f); val hung = at(); idle(300); assertEquals("in the same place", hung, at())
+        idle(5_000); assertEquals("upright again", 0f, orb.rotation, 0f); assertEquals("it says whoa", 2, windows().size); idle(4_000); assertEquals(1, windows().size)
+        var n = 1L; fun jerk(a: Float) { repeat(5) { s.sense(a, 0f, 0f, 0f, 9.8f, 0f, n++ * 20_000_000L); idle(16) }; repeat(5) { s.sense(-a, 0f, 0f, 0f, 9.8f, 0f, n++ * 20_000_000L); idle(16) }; repeat(4) { s.sense(0f, 0f, 0f, 0f, 9.8f, 0f, n++ * 20_000_000L) } }
+        jerk(6f); idle(200); assertEquals("a small move is nothing", 0f, orb.rotation, 0f)
+        jerk(40f); idle(600); assertNotNull("splat", windows().singleOrNull { it.contentDescription?.contains("stuck") == true })
+        idle(600); jerk(40f); idle(300); assertNull("shaken off", windows().singleOrNull { it.contentDescription?.contains("stuck") == true })
+        idle(9_000); assertEquals(0f, orb.rotation, 0f)
+        prefs.edit().putBoolean("senses", false).commit(); val rest = at(); jerk(40f); idle(300); assertEquals("switched off", rest, at()); assertFalse(s.hangs(1, 320, 470))
         c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
