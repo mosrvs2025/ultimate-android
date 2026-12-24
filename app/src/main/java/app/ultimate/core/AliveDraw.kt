@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
@@ -94,9 +95,10 @@ private fun DrawScope.plainSky(f: AliveField, origin: Offset) {
 fun Modifier.nightFill(otherwise: Color): Modifier = composed {
     val field = LocalAlive.current ?: return@composed Modifier.background(otherwise)
     var origin by remember { mutableStateOf(Offset.Zero) }
+    // Shaders need the graphics chip. A window drawn into a picture (for a screenshot or an effect) gets the gradients instead.
     val sky = remember { if (AliveShader.on && Build.VERSION.SDK_INT >= 33) runCatching { Sky() }.getOrNull() else null }
     Modifier.onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o }
-        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33) sky.draw(this, field, origin) else plainSky(field, origin) }
+        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) sky.draw(this, field, origin) else plainSky(field, origin) }
 }
 
 /** The moving light by itself, for behind a page. Nothing in the phone's own look. */

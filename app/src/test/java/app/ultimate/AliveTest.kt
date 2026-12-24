@@ -57,7 +57,7 @@ class AliveTest {
     @Test fun `every tool on the globe can be turned to the front and touched`() {
         val n = 54; val home = List(n) { GlobeMath.place(it, n) }
         home.forEach { assertEquals(1f, it.x * it.x + it.y * it.y + it.z * it.z, 0.001f) }
-        val seen = (0 until 72).flatMap { k -> val s = home.map { GlobeMath.turn(it, k * 0.0873f, 0.30f) }; s.indices.filter { GlobeMath.hit(s, s[it].x, s[it].y, 0.2f) == it } }.toSet()
+        val seen = (0 until 144).flatMap { k -> val s = home.map { GlobeMath.turn(it, k * 0.0873f, GlobeMath.lean(k * 0.0873f)) }; s.indices.filter { GlobeMath.hit(s, s[it].x, s[it].y, 0.2f) == it } }.toSet()
         assertEquals(n, seen.size)
         val s = home.map { GlobeMath.turn(it, 0.6f, 0.30f) }; val f = GlobeMath.facing(s)
         assertNotNull(s.getOrNull(f)); assertTrue(s[f].z > 0.9f); assertEquals(null, GlobeMath.hit(s, 3f, 3f, 0.2f))

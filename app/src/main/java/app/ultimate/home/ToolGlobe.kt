@@ -81,6 +81,9 @@ internal object GlobeMath {
         return Spot(x, s.y * cos(lean) - z * sin(lean), s.y * sin(lean) + z * cos(lean))
     }
 
+    /** It rocks slowly while it turns, two turns to a rock, so the tools at the very top and bottom come round to you as well. */
+    fun lean(yaw: Float) = 0.36f * cos(yaw / 2)
+
     /** How big something at depth [z] looks: 1 at the front, smaller behind. */
     fun size(z: Float) = 0.62f + 0.38f * (z + 1f) / 2f
     fun shine(z: Float) = 0.18f + 0.82f * ((z + 0.55f) / 1.55f).coerceIn(0f, 1f)
@@ -104,7 +107,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     val home = remember(tools.size) { tools.indices.map { GlobeMath.place(it, tools.size) } }
     val icons = tools.map { key(it.id) { rememberVectorPainter(it.icon) } }; val lights = remember(tools) { tools.map { AliveColors.of(it.id) } }
     var yaw by remember { mutableFloatStateOf(0.6f) }; var spin by remember { mutableFloatStateOf(0f) }; var held by remember { mutableStateOf(false) }
-    val lean = 0.30f; val open by rememberUpdatedState(onOpen); val opening = remember { Animatable(if (motion) 0.4f else 1f) }
+    val open by rememberUpdatedState(onOpen); val opening = remember { Animatable(if (motion) 0.4f else 1f) }
     LaunchedEffect(Unit) { opening.animateTo(1f, spring(0.55f, 90f)) }
     if (motion && field != null) LaunchedEffect(field) {
         var last = 0L
@@ -113,7 +116,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
             withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last, 15_000_000L)) { val dt = HudFrameCap.dtSeconds(now, last); last = now; if (!held) { spin = GlobeMath.slow(spin, dt); yaw += (spin + if (field.awake) 0.14f else 0f) * dt } } }
         }
     }
-    fun spots(): List<GlobeMath.Spot> = home.map { GlobeMath.turn(it, yaw, lean) }
+    fun spots(): List<GlobeMath.Spot> = home.map { GlobeMath.turn(it, yaw, GlobeMath.lean(yaw)) }
     val front by remember(tools) { derivedStateOf { GlobeMath.facing(spots()) } }
     var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep = Buddy.pep.value
     LaunchedEffect(glad) { if (glad > 0) { delay(1_600); glad = 0 } }
