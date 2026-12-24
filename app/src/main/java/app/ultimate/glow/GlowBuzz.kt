@@ -36,16 +36,25 @@ object GlowBuzz {
         ((teeth * 0.5f + crackle * 0.7f) * surge(s) * ends * 0.5f * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
     }
 
+    /** Light running out: strong, sinking, two stutters, gone. */
+    fun fading(s: Float): Float = (DrainMath.strength(s * DrainMath.LOW / SECONDS, DrainMath.LOW) * (1f - 0.6f * s / SECONDS)).coerceIn(0f, 1f)
+    /** The hum of [sound] winding down, as when the power goes. */
+    fun down(): ShortArray { var turn = 0f; return ShortArray((RATE * SECONDS).toInt()) { i ->
+        val s = i / RATE.toFloat(); val k = 1f - s / SECONDS; turn += (32f + 100f * k * k) / RATE; val saw = 2f * (turn % 1f) - 1f; val hum = 0.6f * saw + 0.35f * sin(turn * 4 * PI.toFloat())
+        val slot = (s * 120f).toInt(); val crackle = if (GlowMath.rnd(slot, 5) > 0.8f) (GlowMath.rnd(i, 7) * 2f - 1f) * exp(-(s * 120f - slot) * 4f) else 0f
+        ((hum * 0.45f + crackle * 0.5f) * fading(s) * minOf(1f, s / 0.01f, (SECONDS - s) / 0.2f) * 0.45f * Short.MAX_VALUE).toInt().coerceIn(-32767, 32767).toShort()
+    } }
+
     /** The same curve for the motor, in steps of 20 ms. */
-    fun feel(): Pair<LongArray, IntArray> { val n = (SECONDS / 0.02f).toInt(); return LongArray(n) { 20L } to IntArray(n) { i -> val v = surge(i * 0.02f); if (v < 0.08f) 0 else (60 + 195 * v).toInt().coerceAtMost(255) } }
+    fun feel(low: Boolean = false): Pair<LongArray, IntArray> { val n = (SECONDS / 0.02f).toInt(); return LongArray(n) { 20L } to IntArray(n) { i -> val v = if (low) fading(i * 0.02f) * 0.7f else surge(i * 0.02f); if (v < 0.08f) 0 else (60 + 195 * v).toInt().coerceAtMost(255) } }
 
     /** Sound only when the phone isn't silenced, on a call, or playing something. The buzz follows Android's own setting for notifications. */
     fun mayListen(ringer: Int, mode: Int, music: Boolean, disturb: Int) = ringer == AudioManager.RINGER_MODE_NORMAL && mode == AudioManager.MODE_NORMAL && !music && disturb <= NotificationManager.INTERRUPTION_FILTER_ALL
 
-    suspend fun play(c: Context, g: GlowChoice) {
+    suspend fun play(c: Context, g: GlowChoice, low: Boolean = false) {
         if (g.style != GlowStyle.Electric) return
         if (g.feel) runCatching {
-            val (t, a) = feel()
+            val (t, a) = feel(low)
             // Android ignores a plain vibration from an app that isn't in front; plugging in is news, so it counts as a notification.
             c.getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(t, a, -1), AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
         }
@@ -54,7 +63,7 @@ object GlowBuzz {
         if (!mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) return
         val track = withContext(Dispatchers.Default) {
             runCatching {
-                val pcm = sound()
+                val pcm = if (low) down() else sound()
                 AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
                     .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                     .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.size * 2).build().also { it.write(pcm, 0, pcm.size); it.play() }

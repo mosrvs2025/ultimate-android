@@ -9,7 +9,7 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe }
 enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */

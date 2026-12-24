@@ -90,7 +90,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             var mood by remember { mutableStateOf(Mood.Calm) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
-                else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
+                else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -141,6 +141,11 @@ private fun OrbScreen(onExit: () -> Unit) {
                     GooeySwitch(aloud, { aloud = it; Buddy.setAloud(context, it) })
                 }
             }
+            if (look != BuddyLook.Plain) { var vibes by remember { mutableStateOf(Buddy.vibes(context)) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Has feelings about your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (app.ultimate.glow.Surroundings.sees(context)) "Plugging in, a low battery, Wi-Fi, headphones, heat" else "Plugging in, a low battery, headphones, heat", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(vibes, { vibes = it; Buddy.setVibes(context, it) })
+                } }
             CheckIns()
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }

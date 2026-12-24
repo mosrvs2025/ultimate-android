@@ -45,11 +45,11 @@ class GlowTest {
         val pill = windows()[1].layoutParams as WindowManager.LayoutParams
         assertEquals(0, pill.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE); assertTrue(pill.flags and WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL != 0); assertEquals(WindowManager.LayoutParams.WRAP_CONTENT, pill.width)
         assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0); assertTrue(flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE != 0)
-        // Unplugged: gone at once.
+        // Unplugged: gone at once, and what is left of the light runs out. That has nothing to tap.
         GlowShow.start(c); val off = Intent(Intent.ACTION_POWER_DISCONNECTED)
         // Only Android itself may send this, so it is handed straight to whoever listens for it.
         shadowOf(c).registeredReceivers.filter { it.intentFilter.hasAction(Intent.ACTION_POWER_DISCONNECTED) && it.broadcastReceiver.javaClass.name.contains("GlowShow") }.forEach { it.broadcastReceiver.onReceive(c, off) }
-        shadowOf(Looper.getMainLooper()).idle(); assertTrue(windows().isEmpty())
+        shadowOf(Looper.getMainLooper()).idle(); assertEquals(1, windows().size); assertTrue((windows()[0].layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0); assertEquals(Moment.Unplug, GlowShow.moment)
         // Locked: the black screen over the lock, if it is wanted.
         shadowOf(c.getSystemService(android.app.KeyguardManager::class.java)).setKeyguardLocked(true)
         GlowShow.play(c, GlowChoice(locked = false)); assertNull(shadowOf(c).nextStartedActivity)

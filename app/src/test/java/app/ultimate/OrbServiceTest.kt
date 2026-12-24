@@ -181,6 +181,19 @@ class OrbServiceTest {
         c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
+    @Test fun itHasAWordWhenThePhoneIsPluggedInUnlessYouDontWantThat() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).putBoolean("on", true).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val before = windows().size
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        idle(200); app.ultimate.glow.GlowShow.plugged.value = true; app.ultimate.glow.GlowShow.felt.tryEmit(app.ultimate.glow.Moment.Plug())
+        idle(1_000); assertEquals("after the light", before, windows().size); idle(2_000); assertEquals(before + 1, windows().size); idle(6_000); assertEquals(before, windows().size)
+        // Pulled out again before it got to say it.
+        app.ultimate.glow.GlowShow.felt.tryEmit(app.ultimate.glow.Moment.Plug()); idle(500); app.ultimate.glow.GlowShow.plugged.value = false; idle(3_000); assertEquals(before, windows().size)
+        prefs.edit().putBoolean("vibes", false).commit(); app.ultimate.glow.GlowShow.felt.tryEmit(app.ultimate.glow.Moment.Low(20)); idle(3_000); assertEquals(before, windows().size)
+        c.destroy(); prefs.edit().clear().commit()
+    }
+
     @Test fun theNumberCountsDownWhenOneIsClearedAndOpensItsCard() {
         ShadowSettings.setCanDrawOverlays(true)
         val live = app.ultimate.inbox.LiveNotifications; val soon = System.currentTimeMillis() + 60_000

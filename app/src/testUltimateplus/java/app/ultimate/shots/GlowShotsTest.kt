@@ -61,6 +61,23 @@ class GlowShotsTest {
         save("glow-electric")
     }
 
+    /** Running out, in the style you chose; and Wi-Fi coming and going. */
+    @Test fun runningOut() {
+        compose.setContent { Column(Modifier.fillMaxSize().background(Color(0xFF05070B)).padding(4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            val low = Moment.Low(20); val g = GlowChoice()
+            val all = listOf(Triple<Moment, GlowChoice, Float>(low, g, 0.25f), Triple(low, g, 0.9f), Triple(low, g, 1.75f), Triple(low, g.copy(style = GlowStyle.Liquid), 1.1f), Triple(Moment.Low(50), g.copy(style = GlowStyle.Comet), 1f), Triple(Moment.Low(10), g.copy(style = GlowStyle.Embers), 1.1f), Triple(Moment.Unplug, g, 0.4f), Triple(Moment.Link(Net.Wifi), g, 0.7f), Triple(Moment.Link(Net.None), g, 0.7f))
+            all.chunked(3).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { row.forEach { (m, x, t) -> Box(Modifier.size(121.dp, 262.dp).clip(RoundedCornerShape(14.dp)).background(Color(0xFF141A26))) { MomentPlay(m, x, (m as? Moment.Low)?.mark ?: 60, Modifier.fillMaxSize(), 14.dp, at = t) } } } } } }
+        save("glow-running-out")
+    }
+
+    /** The helper at five levels, and on the charger at five more. */
+    @Test fun itsEnergyIsTheBattery() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { listOf(app.ultimate.orb.BuddyLook.Dots, app.ultimate.orb.BuddyLook.Bot, app.ultimate.orb.BuddyLook.Drop).forEach { l -> for (on in listOf(false, true)) Row { listOf(90, 50, 35, 20, 8).forEach { v ->
+            app.ultimate.orb.BuddyFace(l, app.ultimate.orb.BuddyMind.mood(app.ultimate.orb.BuddyMind.Facts(battery = v, charging = on)), Modifier.size(73.dp).padding(6.dp), pep = app.ultimate.orb.Pep(v, on)) } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_400); save("helper-energy")
+    }
+
     @Test fun tapThePillToChangeIt() {
         compose.mainClock.autoAdvance = false; var tapped = 0
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF1B2233))) { GlowScene(GlowChoice(), PlugFacts(64, false, "full in 48 min"), 40.dp, onPill = { tapped++ }) {} } } }
