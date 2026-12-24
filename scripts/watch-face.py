@@ -73,7 +73,8 @@ def info():
     def corner(name, x, y, *kids, target=None): return group(name, *([el("Launch", target=target)] if target else []), *kids, x=x, y=y, w=96, h=76)
     def value(body, y=30, color="#FFFFFFFF", size=27): return text(y, 34, size, body, color, "MEDIUM", w=96)
     beat = "1 + 0.12 * clamp(sin(%s * %f), 0, 1)" % (S, PI2)
-    heart = draw(dot(43, 15, 6.5, "#FFFF5E7E"), dot(54, 15, 6.5, "#FFFF5E7E"), el("Line", stroke("#FFFF5E7E", 8), startX=42, startY=17, endX=48.5, endY=24), el("Line", stroke("#FFFF5E7E", 8), startX=55, startY=17, endX=48.5, endY=24), tr("scaleX", beat), tr("scaleY", beat), w=96, h=34)
+    red = "#FFFF5E7E"  # Two round shoulders and a square on its corner.
+    heart = group("beat", tr("scaleX", beat), tr("scaleY", beat), draw(dot(42.5, 13, 7, red), dot(53.5, 13, 7, red), w=96, h=34), draw(el("RoundRectangle", fill(red), x=0, y=0, width=15, height=15, cornerRadiusX=2, cornerRadiusY=2), x=40.5, y=9.5, w=15, h=15, angle=45), w=96, h=34, pivotX=0.5, pivotY=0.5)
     cell = lambda color: draw(el("RoundRectangle", stroke("#FFFFFFFF", 2.5), x=33, y=9, width=27, height=14, cornerRadiusX=4, cornerRadiusY=4), dot(63.5, 16, 2, "#FFFFFFFF")) + draw(el("RoundRectangle", fill(color), x=36, y=12, width=21, height=8, cornerRadiusX=2, cornerRadiusY=2, ), w=96, h=34)
     feet = draw(*[el("Ellipse", fill(A), x=x, y=y, width=w, height=h) for x, y, w, h in ((36, 10, 10, 15), (38, 27, 7, 6), (51, 3, 10, 15), (52, 20, 7, 6))], w=96, h=34)
     charge = cond([("low", "[BATTERY_PERCENT] <= 20", cell("#FFFF5252")), ("charging", "[BATTERY_CHARGING_STATUS]", cell("#FF4CD98A"))], cell(B))
@@ -165,6 +166,10 @@ def face():
 if __name__ == "__main__":
     # One element to a line, except inside text: spaces there are drawn, and push it off centre.
     out = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by scripts/watch-face.py. Change that, not this. -->\n' + re.sub(r"(<(?:Group|PartDraw|PartText|PartImage|DigitalClock|ListOption|ColorOption|ComplicationSlot|Condition|Compare|Scene|UserConfigurations)\b)", r"\n\1", face()) + "\n"
+    if "--pretend" in sys.argv:
+        # Only for a picture: an emulator has no pulse, steps or weather, so this shows how they would look. Never ship it.
+        for k, v in {"WEATHER.IS_AVAILABLE": "1 == 1", "WEATHER.IS_DAY": "1 == 1", "WEATHER.CONDITION": "14", "WEATHER.TEMPERATURE": "61", "WEATHER.DAY_TEMPERATURE_LOW": "48", "WEATHER.DAY_TEMPERATURE_HIGH": "70", "HEART_RATE": "72", "STEP_COUNT": "12480", "STEP_PERCENT": "64"}.items():
+            out = out.replace("![%s]" % k, "1 == 2").replace("[%s]" % k, v)
     xml.dom.minidom.parseString(out)
     pictures()
     (RES / "raw/watchface.xml").write_text(out)

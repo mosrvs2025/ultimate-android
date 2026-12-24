@@ -74,7 +74,7 @@ private fun FaceScreen(resumed: Int) {
         item { Text("Alfie", fontSize = 22.sp, fontWeight = FontWeight.Bold) }
         if (state == FaceActivity.State.Ready) item { Text("It's on your watch. To wear it: hold your finger on the watch face, swipe to the end, tap Add, and pick Alfie.", textAlign = TextAlign.Center, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp)) }
         else {
-            item { Text("He blinks, looks around, and gets sleepy at night. Four more styles inside.", textAlign = TextAlign.Center, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp)) }
+            item { Text("Your heart rate, battery, steps, date and weather around the time. Five more styles inside.", textAlign = TextAlign.Center, fontSize = 14.sp, modifier = Modifier.padding(horizontal = 14.dp)) }
             item { Chip(onClick = { FaceActivity.news.value = null; runCatching { WatchUpdateService.install(c, FaceActivity.file(c), FaceActivity.FACE) }.onFailure { FaceActivity.news.value = "failed:${it.message}" } }, label = { Text(if (state == FaceActivity.State.Update) "Update it" else "Get the watch face") }, colors = ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth()) }
         }
         if (state == FaceActivity.State.Ready) item { Text("To change the style or colours: hold the face, then tap the pencil.", textAlign = TextAlign.Center, fontSize = 13.sp, color = MaterialTheme.colors.onSurfaceVariant, modifier = Modifier.padding(horizontal = 14.dp)) }
