@@ -7,6 +7,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.
 - Pause and go on, put your face in a bubble you can drag around, and the moment you pull down to press Stop is cut out for you.
 - Film with the screen off or while you use other apps. A notification always shows while it films, with Pause and Stop on it.
+- Side swipes: swipe down from the right edge to record, or hold for your last apps by your thumb. Slide to one and let go to open it.
 - Start either from the pull-down with one tap, or say \u201crecord my screen\u201d or \u201crecord a video in the background\u201d.
 - Watch updates: one button that shows how far it is, a notice when there is a new version, and it goes on when you leave the page.
 - From this watch version on, updates install without a tap on the watch, once you have allowed it there. It can also do it by itself.
