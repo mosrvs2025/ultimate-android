@@ -43,7 +43,7 @@ object GlassMath {
     /** How long it is on its way, how long it stays, and how long it takes to go back, in seconds. */
     const val COMES = 0.42f; const val HOLD = 4f; const val GOES = 0.34f
     /** Its body, its window's height and how far down the middle of it is, all in widths of its window. */
-    const val BODY = 0.27f; const val TALL = 1.35f; const val MID = 0.52f
+    const val BODY = 0.25f; const val TALL = 1.35f; const val MID = 0.52f
 
     /** A throw at [speed]; [hard] counts the throws hard enough to splat. The hardest always come at you, of the others every third. */
     fun atYou(speed: Float, hard: Int) = speed > HARDEST || speed > Body.SPLAT && hard % 3 == 0
@@ -107,7 +107,7 @@ private fun DrawScope.glass(look: BuddyLook, m: GlassMove) {
     val g = GlassMath.reach(on); val leave = if (m.off < 0f) 0f else (m.off / GlassMath.GOES).coerceIn(0f, 1f); val left = 1f - leave
     val s = if (m.off < 0f) 1f else GlassMath.near(left, m.small)
     // Where it slid.
-    if (m.slid > 2f) drawPath(Path().apply { moveTo(c.x - r * 0.75f, c.y); quadraticTo(c.x - r * 0.62f, c.y - r - m.slid, c.x, c.y - r * 1.05f - m.slid); quadraticTo(c.x + r * 0.62f, c.y - r - m.slid, c.x + r * 0.75f, c.y); close() }, VIOLET, 0.26f * left)
+    if (m.slid > 2f) drawPath(Path().apply { moveTo(c.x - r * 0.75f, c.y); quadraticTo(c.x - r * 0.62f, c.y - r - m.slid, c.x, c.y - r * 1.05f - m.slid); quadraticTo(c.x + r * 0.62f, c.y - r - m.slid, c.x + r * 0.75f, c.y); close() }, VIOLET, 0.24f * left * left * left * left)
     val shapes = ArrayList<Path>()
     for ((a, far, big) in GlassMath.specks(m.seed)) { val at = far * (0.55f + 0.45f * g.coerceAtMost(1f)); shapes += Path().apply { addOval(androidx.compose.ui.geometry.Rect(c + Offset(cos(a), sin(a)) * (r * at), (r * big * g.coerceIn(0f, 1f) * left).coerceAtLeast(0.1f))) } }
     // Its arms hold on to the glass at their ends while the body goes back, thinner and thinner.

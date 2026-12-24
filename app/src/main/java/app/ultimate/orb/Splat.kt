@@ -185,7 +185,7 @@ class Goo(private val orb: Float, private val u: Float) {
     /** It hit something at [at] and bits fly off: all around, or away from wall [w]. */
     fun spray(at: Offset, w: Wall?, s: Int, count: Int = 26, big: Float = 1f) { val r = java.util.Random(s * 911L + 1)
         repeat(count) { val a = if (w == null) r.nextFloat() * 6.2832f else when (w) { Wall.Left -> -1.4f; Wall.Right -> 1.74f; Wall.Ceiling -> 0.17f; Wall.Floor -> 3.31f } + 2.8f * r.nextFloat()
-            val v = (300f + 900f * r.nextFloat()) * u * big; bits += Bit(at.x + cos(a) * orb * 0.4f, at.y + sin(a) * orb * 0.4f, cos(a) * v, sin(a) * v - 160f * u, orb * (0.03f + 0.07f * r.nextFloat() * r.nextFloat()) * big, 0.55f + 0.6f * r.nextFloat(), r.nextBoolean()) } }
+            val v = (300f + 900f * r.nextFloat()) * u * big; bits += Bit(at.x + cos(a) * orb * 0.4f, at.y + sin(a) * orb * 0.4f, cos(a) * v, sin(a) * v - 160f * u, orb * (0.022f + 0.06f * r.nextFloat() * r.nextFloat()) * big, 0.55f + 0.6f * r.nextFloat(), r.nextBoolean()) } }
 
     /** One frame. [land] hears where a drop reaches the floor. */
     fun step(dt: Float, floor: Float, land: (Drop) -> Unit) {
@@ -196,7 +196,7 @@ class Goo(private val orb: Float, private val u: Float) {
 
     fun draw(g: DrawScope, helper: Offset) = with(g) {
         for (d in drops) { val s = (d.v / (2_000f * u)).coerceIn(0f, 0.7f); drawOval(BLUE, Offset(d.x - d.r * (1 - 0.3f * s), d.y - d.r * (1 + s)), androidx.compose.ui.geometry.Size(d.r * 2 * (1 - 0.3f * s), d.r * 2 * (1 + s))) }
-        for (d in bits) { val k = (d.life / 0.3f).coerceAtMost(1f); val v = hypot(d.vx, d.vy).coerceAtLeast(1f); val long = d.r * (v / (900f * u)).coerceAtMost(1.6f); val back = Offset(d.vx / v * long, d.vy / v * long)
+        for (d in bits) { val k = (d.life / 0.3f).coerceAtMost(1f); val v = hypot(d.vx, d.vy).coerceAtLeast(1f); val long = d.r * (v / (520f * u)).coerceAtMost(3f); val back = Offset(d.vx / v * long, d.vy / v * long)
             drawLine(if (d.blue) BLUE else VIOLET, Offset(d.x, d.y) - back, Offset(d.x, d.y), d.r * 2 * k, StrokeCap.Round); drawCircle(Color.White.copy(alpha = 0.4f * k), d.r * 0.3f * k, Offset(d.x - d.r * 0.3f, d.y - d.r * 0.3f)) }
         val w = wall ?: return@with; val left = (1f - off.coerceAtLeast(0f) / STAYS).coerceIn(0f, 1f)
         fun at(a: Float, n: Float) = when (w) { Wall.Left -> Offset(x + n, y + a); Wall.Right -> Offset(x - n, y + a); Wall.Ceiling -> Offset(x + a, y + n); Wall.Floor -> Offset(x + a, y - n) }

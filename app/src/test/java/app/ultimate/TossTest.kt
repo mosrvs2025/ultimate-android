@@ -31,7 +31,8 @@ class TossTest {
         val g = app.ultimate.orb.GlassMath; assertTrue(g.atYou(6_000f, 1)); assertFalse("any other throw", (0..9).any { g.atYou(2_000f, it) }); assertEquals("every third hard one", listOf(3, 6, 9), (1..9).filter { g.atYou(3_500f, it) })
         val size = List(11) { g.near(it / 10f, 0.2f) }; assertEquals(0.2f, size.first(), 0.001f); assertEquals(1f, size.last(), 0.001f)
         val grew = size.zipWithNext { a, b -> b - a }; assertTrue("faster and faster: $grew", grew.zipWithNext().all { (a, b) -> b > a && a > 0 })
-        for (s in 0..200) { for (a in g.arms(s)) assertTrue("an arm stays in its window", (0.8f + a.long * 1.35f + a.end * 1.4f) * g.BODY < 0.5f + 0.02f); assertEquals(9, g.arms(s).size) }
+        val far = (0..200).maxOf { g.reach(it / 100f) }; assertTrue("$far", far in 1.02f..1.2f)
+        for (s in 0..200) { for (a in g.arms(s)) assertTrue("an arm stays in its window", (0.8f + a.long * far + a.end) * g.BODY < 0.5f); assertEquals(9, g.arms(s).size) }
     }
 
     @Test fun whatFliesOffIsGoneSoon() {
