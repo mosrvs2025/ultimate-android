@@ -189,6 +189,15 @@ class VoiceShotsTest {
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-moving")
     }
 
+    /** Its head turned to every side, in each look. */
+    @Test fun looksAtYou() {
+        compose.mainClock.autoAdvance = false
+        fun to(x: Float, y: Float) = Turned().apply { eyeX = x; eyeY = y; headX = x; headY = y }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
+            for (y in listOf(-0.7f, 0f, 0.7f)) androidx.compose.foundation.layout.Row { for (x in listOf(-1f, -0.45f, 0f, 0.45f, 1f)) BuddyFace(l, if (x == 0f && y > 0f) Mood.Happy else Mood.Calm, Modifier.size(68.dp).padding(3.dp), turned = to(x * if (y == 0f) 1f else 0.7f, y)) } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-gaze")
+    }
+
     @Test fun everyFace() {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->

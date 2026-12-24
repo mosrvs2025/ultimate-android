@@ -130,6 +130,11 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Turn it and it hangs there for a moment. Not while driving", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(senses, { senses = it; Buddy.setSenses(context, it) })
             }
+            if (look != BuddyLook.Plain) { var watches by remember { mutableStateOf(Buddy.watches(context)) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Always looks at you", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Tilt the phone and it turns its head to you. It feels the tilt; the camera stays off", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(watches, { watches = it; Buddy.setWatches(context, it) })
+                } }
             var banter by remember { mutableStateOf(Buddy.banter(context)) }; var aloud by remember { mutableStateOf(Buddy.aloud(context)) }
             if (tosses && look != BuddyLook.Plain) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.37.0
+- Your helper always looks at you. Tilt the phone any way you like: his eyes go first, then his head turns after them, as if he were a little ball in there.
+- Everywhere he shows his face: floating, in the voice card and while charging. It uses the motion sensors, never the camera, and only while you can see him.
+- Switch: Floating helper, Always looks at you.
+
 ## 3.36.0
 - Throw your helper as hard as you can and it comes right at you: bigger and bigger, until it is flat on the inside of your screen. Tap to pop it off.
 - Better splats: goo with some body to it, arms that shoot out, and bits that fly across the screen.

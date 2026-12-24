@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.37.0", listOf(
+            "Your helper always looks at you. Tilt the phone any way you like: his eyes go first, then his head turns after them, as if he were a little ball in there.",
+            "Everywhere he shows his face: floating, in the voice card and while charging. It uses the motion sensors, never the camera, and only while you can see him.",
+            "Switch: Floating helper, Always looks at you.",
+        ), tries = listOf("orb")),
         Entry("3.36.0", listOf(
             "Throw your helper as hard as you can and it comes right at you: bigger and bigger, until it is flat on the inside of your screen. Tap to pop it off.",
             "Better splats: goo with some body to it, arms that shoot out, and bits that fly across the screen.",
