@@ -1,5 +1,7 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.alive.Button
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.media.MediaPlayer
 import android.net.Uri
@@ -50,10 +52,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -231,7 +233,7 @@ fun RecordingView(m: RecorderManager, id: String, autoTranscribe: Boolean = fals
                     }
                     // ---- clip: choose a stretch, hear it loop, save it as its own recording
                     if (sel == null) OutlinedButton({ clip = ClipMath.initial(position, duration); clipNote = null }, enabled = player != null && duration > ClipMath.MIN_MS) { Text("Make a clip") }
-                    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    else Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("Clip ${formatDuration(sel.first)} – ${formatDuration(sel.second)} (${formatDuration(sel.second - sel.first)})", style = MaterialTheme.typography.titleSmall)
                         Text("Drag on the waveform to move the nearer edge. While it plays, it loops inside the clip.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +242,7 @@ fun RecordingView(m: RecorderManager, id: String, autoTranscribe: Boolean = fals
                             TextButton({ seek(sel.first); if (!playing) toggle() }) { Text("Play clip") }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            androidx.compose.material3.Button({
+                            Button({
                                 savingClip = true
                                 scope.launch {
                                     m.saveClip(rec, sel.first, sel.second).onSuccess { clipNote = "Saved as “${it.name}”. The original is unchanged."; clip = null }.onFailure { clipNote = it.message }

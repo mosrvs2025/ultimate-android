@@ -1,5 +1,7 @@
 package app.ultimate.home
 
+import app.ultimate.core.LocalAlive
+import app.ultimate.core.glassFill
 import app.ultimate.context.Motion
 import app.ultimate.context.MotionSampler
 import app.ultimate.context.UiMorph
@@ -66,7 +68,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +102,7 @@ import app.ultimate.core.formatBytes
 import kotlinx.coroutines.flow.combine
 import app.ultimate.core.GooeyProgress
 import app.ultimate.core.motionOn
+import app.ultimate.core.AliveColors
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.runtime.collectAsState
@@ -159,6 +162,8 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val hasSend = app.tools.any { it.id == "send" }
     var shut by remember { mutableStateOf(prefs.getStringSet("shut", emptySet()).orEmpty()) }
     fun fold(name: String) { shut = if (name in shut) shut - name else shut + name; prefs.edit().putStringSet("shut", shut).apply(); app.insights.count("home.fold.$name") }
+    val alive = LocalAlive.current != null
+    val globeTools = remember { app.tools }
     val senseTools = remember { app.tools.filter { it.id == "blueprint" } }
     LazyVerticalGrid(
         GridCells.Fixed(cols), Modifier.padding(pad), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -183,6 +188,10 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
         if (running.isNotEmpty()) items(running, key = { "run-${it.first.workId}" }, span = { GridItemSpan(maxLineSpan) }) { (source, snap) ->
             RunningBanner(source, snap, app.tools.firstOrNull { it.id == source.workId }, onView = { app.tools.firstOrNull { it.id == source.workId }?.let(shell::open) })
         }
+        if (alive && app.tools.size > 12) {
+            item(key = "globe-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("All ${globeTools.size} tools", "Spin the globe", "Globe" in shut) { fold("Globe") } }
+            if ("Globe" !in shut) item(key = "globe", span = { GridItemSpan(maxLineSpan) }) { ToolGlobe(globeTools, onOpen = { app.insights.count("home.globe"); shell.open(it) }) }
+        }
         // Your tools: pins first, then what you open around this time and what is running. Compact tiles, two to a row.
         item(key = "favorites-header", span = { GridItemSpan(maxLineSpan) }) {
             Text("Your tools", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -192,7 +201,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
             // A suggestion is an offer, never an action: it looks tappable, says why, and can be turned down in one tap (which it remembers).
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (t != null) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable { shell.open(t) }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable { shell.open(t) }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(t.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
@@ -352,8 +361,8 @@ private fun CompactTile(modifier: Modifier, tool: Tool, active: Boolean, isNew: 
                 .padding(vertical = 10.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(tool.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).toolLight(tool), contentAlignment = Alignment.Center) {
+                Icon(tool.icon, null, Modifier.size(22.dp), tint = toolInk())
             }
             Text(tool.title, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
         }
@@ -384,9 +393,9 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
         ) {
             val icon = @Composable {
                 Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).toolLight(tool),
                     contentAlignment = Alignment.Center,
-                ) { Icon(tool.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                ) { Icon(tool.icon, null, Modifier.size(22.dp), tint = toolInk()) }
             }
             val text = @Composable { mod: Modifier ->
                 Column(mod) {
@@ -415,6 +424,13 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
     }
 }
 
+/** Behind a tool's icon: its own two lights in the Alive look, the phone's colour otherwise. */
+@Composable
+private fun Modifier.toolLight(tool: Tool): Modifier = if (LocalAlive.current == null) background(MaterialTheme.colorScheme.primaryContainer)
+    else AliveColors.of(tool.id).let { (a, b) -> background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b))) }
+@Composable
+private fun toolInk() = if (LocalAlive.current == null) MaterialTheme.colorScheme.onPrimaryContainer else androidx.compose.ui.graphics.Color.White
+
 private var lastSaved: Float? = null
 
 /** Space saved so far, as a small counting-up chip beside the title. */
@@ -425,7 +441,7 @@ private fun Hero(saved: Long, count: Int, onClick: () -> Unit) {
     val shown = remember { Animatable(lastSaved ?: saved.toFloat()) }
     LaunchedEffect(saved) { lastSaved = saved.toFloat(); shown.animateTo(saved.toFloat(), tween(1400, easing = FastOutSlowInEasing)); shown.snapTo(saved.toFloat()) }
     Column(
-        Modifier.pressScale().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "See where your space went", onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+        Modifier.pressScale().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "See where your space went", onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.End,
     ) {
         Text(formatBytes(shown.value.toLong()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -444,7 +460,7 @@ internal fun openItem(app: UltimateApp, tool: app.ultimate.core.Tool, item: app.
 @Composable
 private fun ShapeCard(onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -534,7 +550,7 @@ private fun PinItem(tool: Tool, done: () -> Unit) {
 private fun LiveSenses(app: UltimateApp) {
     val sessions by app.senses.sessions.collectAsStateWithLifecycle()
     if (sessions.isEmpty()) return
-    androidx.compose.material3.Card(
+    Card(
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
     ) {
@@ -630,7 +646,7 @@ private fun FollowUp(app: UltimateApp, c: AiCall, at: Long, onGone: () -> Unit) 
     val next = remember(at) { AiActions.followUp(c) }
     LaunchedEffect(at) { kotlinx.coroutines.delay(8_000); onGone() }
     androidx.compose.animation.AnimatedVisibility(true, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically()) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Done: " + AiTools.describe(c).replaceFirstChar { it.lowercase() }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             next?.let { (label, call) ->
@@ -652,7 +668,7 @@ private fun KeptControls(app: UltimateApp) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         kept.forEach { c ->
             key(tick) {
-                Text(AiActions.controlLabel(c), Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                Text(AiActions.controlLabel(c), Modifier.clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .combinedClickable(onLongClick = { KeptControlsStore.remove(context, c) }) {
                         android.widget.Toast.makeText(context, AiActions.run(app, AiActions.controlCall(c)), android.widget.Toast.LENGTH_SHORT).show(); tick++
                     }.padding(horizontal = 14.dp, vertical = 9.dp), style = MaterialTheme.typography.labelLarge)
@@ -691,7 +707,7 @@ internal object KeptControlsStore {
 @Composable
 private fun SuggestionRow(title: String, detail: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)

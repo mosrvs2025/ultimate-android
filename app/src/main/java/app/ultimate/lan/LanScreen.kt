@@ -1,5 +1,6 @@
 package app.ultimate.lan
 
+import app.ultimate.core.glassFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -38,17 +39,17 @@ import androidx.compose.material.icons.rounded.Speaker
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -121,7 +122,7 @@ private fun Radar(devices: List<Device>, scanning: Boolean) {
     val primary = MaterialTheme.colorScheme.primary
     val danger = MaterialTheme.colorScheme.error
     val ring = MaterialTheme.colorScheme.outlineVariant
-    Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(200.dp)) {
             val c = center; val r = size.minDimension / 2
             listOf(0.33f, 0.66f, 1f).forEach { drawCircle(ring, r * it, c, style = Stroke(1.dp.toPx())) }

@@ -73,6 +73,18 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.38.0", listOf(
+            "The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.",
+            "Touch any screen and light follows your finger, with rings of water where you tap. After a few seconds it comes to rest, so it doesn't use your battery while you read.",
+            "Tools open like a drop of water from the spot you touched, and close back into it.",
+            "Home has a globe with all your tools on it. Spin it, tap one to open it. Your helper sits on top; tap it, too. The list below is still there, and you can fold the globe away.",
+            "Every tool has its own colours on Home.",
+            "Liked it as it was? Settings, App: choose Match my phone for your phone's own colours, light or dark.",
+            "Throwing your helper is a game now. A power meter fills as you wind up, and the harder he slams, the more points. It keeps your best.",
+            "Throwing him hard sticks him to the edge. But swing him round until he is all wound up and then throw, and he goes right through the edge of your screen. Wait for the knocking.",
+            "Throw him three times in a row and he asks if you want to play: pool, hoops or bowling, with your own apps as the balls, the backboard and the pins. Back or the X gets you out, and your home screen stays as it was.",
+            "That takes the place of the splat on the glass, and takes some doing. Floating helper sets how much: Easier, Hard or Brutal.",
+        ), tries = listOf("orb")),
         Entry("3.37.0", listOf(
             "Your helper always looks at you. Tilt the phone any way you like: his eyes go first, then his head turns after them, as if he were a little ball in there.",
             "Everywhere he shows his face: floating, in the voice card and while charging. It uses the motion sensors, never the camera, and only while you can see him.",

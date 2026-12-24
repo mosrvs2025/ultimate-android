@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -135,14 +135,15 @@ class VoiceShotsTest {
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-splat")
     }
 
-    /** Thrown at you: on its way, landing, dripping, and letting go. */
-    @Test fun atTheGlass() {
+    /** The power meter while winding up and with the points, and the edge of the screen broken through. */
+    @Test fun throwingGame() {
         compose.mainClock.autoAdvance = false
-        val at = listOf(0.2f to -1f, 0.36f to -1f, 0.47f to -1f, 0.75f to -1f, 3.2f to -1f, 3.2f to 0.12f)
-        compose.setContent { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) { at.chunked(2).forEachIndexed { row, two -> androidx.compose.foundation.layout.Row { two.forEachIndexed { i, (t0, off0) ->
-            androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { GlassFace(if (row == 2) BuddyLook.Drop.takeIf { i == 0 } ?: BuddyLook.Dots else BuddyLook.Dots, GlassMove().apply { t = t0; off = off0; seed = 5 + row * 3 + i; slid = if (t0 > 3f) 40f else 0f; small = 0.27f }, modifier = Modifier.fillMaxWidth().aspectRatio(1 / GlassMath.TALL))
-                androidx.compose.foundation.Canvas(Modifier.matchParentSize()) { val u = 1.dp.toPx(); if (t0 in 0.46f..0.8f) Goo(60 * u, u).run { spray(androidx.compose.ui.geometry.Offset(size.width / 2, size.width * GlassMath.MID), null, 5, 40, 1.9f); repeat(((t0 - 0.42f) * 60).toInt()) { step(1 / 60f, 9_999f) {} }; draw(this@Canvas, center) } } } } } } } }
-        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); save("helper-glass")
+        compose.setContent { val words = androidx.compose.ui.text.rememberTextMeasurer(); androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(3_100f, 1f); step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(2.4f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(6_200f); step(1 / 60f) }; release(6_200f); score(384, true); repeat(60) { step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(4.6f)) { val u = 1.dp.toPx(); clipRect { Smash(u).apply { burst(Wall.Right, androidx.compose.ui.geometry.Offset(size.width, 130 * u), 4); repeat(12) { step(1 / 60f) }; burst(Wall.Floor, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height), 9); repeat(7) { step(1 / 60f) }; draw(this@Canvas) } } }
+        } }
+        compose.waitForIdle(); save("helper-game")
     }
 
     /** Pulled off: strings, what stays on the wall, and drops on their way down. */

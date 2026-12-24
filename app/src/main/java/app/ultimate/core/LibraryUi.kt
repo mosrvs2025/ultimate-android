@@ -32,8 +32,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -84,7 +84,7 @@ fun LibraryRow(item: LibraryItem, tool: Tool, onClick: () -> Unit) {
 
 @Composable
 private fun ThumbView(thumb: Thumb, tool: Tool, modifier: Modifier) {
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.glassFill(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         when (thumb) {
             is Thumb.Frame -> {
                 var bitmap by remember(thumb.path) { mutableStateOf<Bitmap?>(null) }
@@ -204,7 +204,7 @@ private fun TranscriptSection(uri: String) {
                     TextButton({ copyText(context, "Transcript", text) }) { Text("Copy") }
                 }
                 androidx.compose.foundation.layout.Box(
-                    Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
                         .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(12.dp),
                 ) { androidx.compose.foundation.text.selection.SelectionContainer { Text(text.ifBlank { "No speech was found." }, style = MaterialTheme.typography.bodySmall) } }
             }
@@ -237,7 +237,7 @@ private fun TextPreview(uri: String) {
         }
     }
     androidx.compose.foundation.layout.Box(
-        Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+        Modifier.fillMaxWidth().height(280.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
             .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(14.dp),
     ) {
         androidx.compose.foundation.text.selection.SelectionContainer {

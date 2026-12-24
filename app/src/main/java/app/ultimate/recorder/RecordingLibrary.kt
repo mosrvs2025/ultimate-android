@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.glassFill
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -494,7 +495,7 @@ fun RecordingBottomBar(a: RecordingActions, m: RecorderManager) {
     Column(Modifier.navigationBarsPadding()) {
         AnimatedVisibility(a.busy != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             val b = a.busy
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${b?.first ?: ""}… ${((b?.second ?: 0f) * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -507,7 +508,7 @@ fun RecordingBottomBar(a: RecordingActions, m: RecorderManager) {
             val chosen = all.filter { it.id in a.selected }
             var more by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(12.dp).graphicsLayer { shadowElevation = 12f; shape = RoundedCornerShape(24.dp); clip = true }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                .glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(a::clear) { Icon(Icons.Rounded.Close, "Stop choosing") }
                 RecordingListMath.summary(chosen).split(" · ", limit = 2).let { parts ->
                     Column(Modifier.weight(1f)) {

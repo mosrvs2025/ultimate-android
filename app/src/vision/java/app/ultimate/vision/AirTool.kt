@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
@@ -35,17 +36,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BackHand
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -274,7 +275,7 @@ class AirTool(private val app: UltimateApp) : Tool {
                     return@Column
                 }
                 // One compact bar instead of stacked cards: start Air mode, let gestures act, and (i) for the how-to.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 6.dp, end = 2.dp),
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 6.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.FilledTonalButton(tryStart) { Text(if (AirBridge.practiced(context)) "Start Air mode" else "Learn Air mode") }
                     Box(Modifier.weight(1f))
@@ -369,7 +370,7 @@ class AirTool(private val app: UltimateApp) : Tool {
                     Text("Each bar is measured against your face at rest, which it learns in the first seconds; it counts once a bar passes about halfway.",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                if (!faceMode && echo != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                if (!faceMode && echo != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .clickable { learning = !learning; learnPrefs.edit().putBoolean("echo_learns", learning).apply() }.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text("Echo learns from this", fontWeight = FontWeight.SemiBold)
@@ -408,7 +409,7 @@ private fun RecordForTraining() {
     var on by remember { mutableStateOf(AirBridge.recordOn(context)) }
     val rec = remember { AirBridge.recorder(context) }
     var size by remember { mutableStateOf(rec.bytes()) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("Record for training", fontWeight = FontWeight.SemiBold)
@@ -461,7 +462,7 @@ private fun GestureMappings(groups: List<Pair<String, List<Pair<String, String>>
     val open = remember { mutableStateMapOf<String, Boolean>() }
     groups.forEach { (title, items) ->
         val isOpen = open[title] ?: (groups.size == 1)
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)) {
             Row(Modifier.fillMaxWidth().clickable { open[title] = !isOpen }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text("${items.count { (chosen[it.first] ?: "none") != "none" }} of ${items.size} set", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

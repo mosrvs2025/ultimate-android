@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -69,7 +70,7 @@ private fun SourceCard(app: UltimateApp, source: WorkSource) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer),
                 contentAlignment = Alignment.Center,
             ) { Icon(tool?.icon ?: Icons.Rounded.History, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
             Spacer(Modifier.width(12.dp))

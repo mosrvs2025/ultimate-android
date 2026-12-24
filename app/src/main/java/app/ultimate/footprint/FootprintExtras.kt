@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.ContentUris
 import android.content.Context
@@ -24,7 +25,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -56,7 +57,7 @@ import app.ultimate.core.GooeySwitch
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.width
 
-private val card = @Composable { Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp) }
+private val card = @Composable { Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp) }
 
 /** What you watched and listened to. Off until switched on, and it needs notification access to see other apps' players. */
 @Composable
@@ -154,7 +155,7 @@ internal fun PlacesCard() {
                 return Offset(x, y)
             }
             val max = places.maxOf { it.count }.toFloat()
-            Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+            Box(Modifier.fillMaxWidth().height(180.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer)) {
                 // Places that are close on the map melt into one blob (the gooey effect).
                 Box(Modifier.matchParentSize().alpha(0.7f)) {
                     Canvas(Modifier.matchParentSize().gooey(6f)) {

@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.glassFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -122,7 +123,7 @@ internal fun DayClock(heat: Array<LongArray>) {
     val haptics = LocalHapticFeedback.current
     val shown = if (picked >= 0) picked else peak
     val color = MaterialTheme.colorScheme.primary; val dim = MaterialTheme.colorScheme.surfaceVariant; val hot = MaterialTheme.colorScheme.tertiary
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(230.dp).clickable { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); picked = if (shown == null) -1 else (shown + 1) % 24 }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(230.dp)) {
                 val c = center; val inner = size.minDimension * 0.24f; val outer = size.minDimension / 2f - 4.dp.toPx(); val max = (totals.maxOrNull() ?: 1L).coerceAtLeast(1L).toFloat()
@@ -153,7 +154,7 @@ internal fun AccessDonut(items: List<Pair<String, Int>>, colors: List<Color>, se
     val sweeps = remember(items) { ChartMath.sweeps(items.map { it.second }) }
     val grow = remember(items) { Animatable(0f) }
     LaunchedEffect(items) { grow.animateTo(1f, tween(1100, easing = FastOutSlowInEasing)) }
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(130.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(130.dp)) {
                 var from = -90f; val w = 16.dp.toPx(); val pad = w / 2 + 4.dp.toPx()
@@ -218,7 +219,7 @@ internal fun ExposureGauge(score: Int, word: String, detail: String) {
     val calm = MaterialTheme.colorScheme.primary; val warn = Color(0xFFF2A33A); val hot = MaterialTheme.colorScheme.error
     val f = (shown.value / 100f).coerceIn(0f, 1f)
     val arc = if (f < 0.5f) androidx.compose.ui.graphics.lerp(calm, warn, f * 2) else androidx.compose.ui.graphics.lerp(warn, hot, (f - 0.5f) * 2)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(200.dp), contentAlignment = Alignment.Center) {
             Canvas(Modifier.size(200.dp)) {
                 val w = 18.dp.toPx(); val pad = w; val sz = Size(size.width - 2 * pad, size.height - 2 * pad)

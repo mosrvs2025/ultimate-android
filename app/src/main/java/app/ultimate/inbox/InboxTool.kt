@@ -1,5 +1,6 @@
 package app.ultimate.inbox
 
+import app.ultimate.core.glassFill
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -28,7 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,10 +37,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -141,7 +142,7 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
         if (tab == 1) InboxInsights(log, changed, onShowPulledBack = { tab = 0; pkg = null; query = ""; onlyRemoved = true }, Modifier.weight(1f), onRead = { p, q -> tab = 0; onlyRemoved = false; pkg = p; query = q })
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!enabled) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Keep every notification", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Turn on notification access for Ultimate. It keeps the text of your notifications on this phone only, so you can search them later, even if a sender unsends a message.")
                     Button({ context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("Turn on notification access") }
@@ -163,7 +164,7 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
                 }
             }
             behind?.takeIf { it.count >= 3 }?.let { b -> item(key = "behind") {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Who and what is behind these ${b.count}", Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.SemiBold)
                     BehindRows(b, System.currentTimeMillis()) { x -> query = x.find }
                 }
@@ -232,7 +233,7 @@ private fun Row_(n: Logged, query: String, onCopy: () -> Unit, onDelete: () -> U
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { open = !open }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable { open = !open }
             .animateContentSize().padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {

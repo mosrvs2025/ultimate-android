@@ -1,5 +1,6 @@
 package app.ultimate.spatial
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.os.Build
 import androidx.activity.compose.BackHandler
@@ -23,18 +24,18 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -99,7 +100,7 @@ class SpatialTool(private val app: UltimateApp) : Tool {
                     Text("Spatial needs Location (Android requires it to list nearby Wi-Fi networks), Nearby devices (to hear your watch's Bluetooth beacon) and Physical activity (to count your steps for the map). Nothing leaves the phone.", style = MaterialTheme.typography.bodySmall)
                     Button({ ask.launch(needed.toTypedArray()) }) { Text("Allow") }
                 }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (s.running) "Sensing" else "Not sensing", fontWeight = FontWeight.SemiBold)
                         Text(if (keep) "Keeps going with the screen off, for your Rules (Stop in the notification)" else "Only while this screen is open", style = MaterialTheme.typography.labelSmall)
@@ -128,7 +129,7 @@ class SpatialTool(private val app: UltimateApp) : Tool {
 
 @Composable
 private fun Card(title: String, body: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         body()
     }

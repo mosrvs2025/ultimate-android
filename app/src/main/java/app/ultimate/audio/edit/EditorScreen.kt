@@ -1,5 +1,6 @@
 package app.ultimate.audio.edit
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import android.view.HapticFeedbackConstants
@@ -74,7 +75,7 @@ import androidx.compose.material.icons.rounded.VolumeDown
 import androidx.compose.material.icons.rounded.ZoomIn
 import androidx.compose.material.icons.rounded.ZoomOut
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -86,11 +87,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -606,7 +607,7 @@ private fun Overview(c: EditorController, s: EditorState, pos: Long, viewStart: 
     val latest by rememberUpdatedState(viewFrames)
     fun moveTo(x: Float, w: Float) = onMove(((x / w) * length - latest / 2).toLong().coerceIn(0L, max(0L, length - latest)))
     Canvas(
-        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        Modifier.fillMaxWidth().height(40.dp).clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer)
             .pointerInput(length) {
                 detectTapGestures { moveTo(it.x, size.width.toFloat()) }
             }

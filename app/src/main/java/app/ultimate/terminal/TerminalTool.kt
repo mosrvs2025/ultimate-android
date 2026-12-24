@@ -1,5 +1,6 @@
 package app.ultimate.terminal
 
+import app.ultimate.core.glassFill
 import android.content.Context
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -20,7 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
@@ -37,10 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -155,7 +156,7 @@ private fun TerminalScreen(app: UltimateApp, m: TerminalManager, onExit: () -> U
                 }
             } else {
             if (current?.isRunning == false) {
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().glassFill(MaterialTheme.colorScheme.surfaceContainer).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("Shell exited (${current?.exitStatus})", Modifier.weight(1f))
                     TextButton({ m.open() }) { Text("New shell") }
                 }
@@ -271,7 +272,7 @@ private fun AskSheet(onPick: (String, Boolean) -> Unit, onDismiss: () -> Unit) {
             if (q.isBlank()) Text("Try: free space · battery · find invoice · biggest files · clipboard · flashlight on", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else if (found.isEmpty()) Text("No idea yet. Type help in the terminal to see phone commands.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             found.forEach { s ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
                     Text(s.explain, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(s.command, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodyMedium)
                     Row { Spacer(Modifier.weight(1f)); TextButton({ onPick(s.command, false) }) { Text("Type it") }; TextButton({ onPick(s.command, true) }) { Text("Run") } }

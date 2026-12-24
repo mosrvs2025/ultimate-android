@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.glassFill
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -43,7 +44,7 @@ import kotlinx.coroutines.withContext
 fun NotesPanel(d: TranscriptDoc, onSeek: (Long) -> Unit) {
     var open by remember { mutableStateOf(false) }
     val notes = remember(d) { ConversationNotes.build(d) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }) {
             Text("Notes", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
             Text(if (open) "Hide" else "${notes.chapters.size} parts · ${notes.actions.size} to do · ${notes.questions.size} questions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)

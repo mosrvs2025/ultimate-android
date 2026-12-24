@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.Ultimate" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/ic_launcher_background</item>
+        <item name="android:windowBackground">@color/night</item>
     </style>
     <!-- The home screen: the phone's wallpaper can show through when the launcher's background is set to it; every other background covers it. -->
     <style name="Theme.Ultimate.Home" parent="Theme.Ultimate">

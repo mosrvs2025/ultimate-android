@@ -1,7 +1,7 @@
 package app.ultimate.orb
 
 /** What just happened to it while you played. */
-enum class Play { /** You waved. */ Waved, Threw, Wild, Splat, Peeled, Slipped, Caught, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell }
+enum class Play { /** You waved. */ Waved, Threw, Wild, Splat, Peeled, Slipped, Caught, /** Thrown right through the edge of the screen. */ Broke, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell }
 
 /** What it says about that. Only when you are playing with it, and never the same line twice in a row. Pure. */
 object PlayTalk {
@@ -17,10 +17,13 @@ object PlayTalk {
         Play.Turned to listOf("Whoa! Who turned the world?", "Whoa... warn me next time!", "Wait. That wasn't the floor?", "I was standing there!", "Okay. New floor. Got it."),
         Play.Tipped to listOf("Uh, which way is up?", "The floor moved!", "I'm fine. This is fine.", "All my blood is going to my pixels"),
         Play.Fell to listOf("I was FLYING!", "Did you just drop us?!", "Zero gravity! ...please don't do that again", "My life flashed before my eyes. All of it."),
+        Play.Broke to listOf("I took a shortcut", "You threw me THROUGH THE SCREEN!", "Your screen is fine. I checked. Mostly", "There's a whole world back there. It's mostly wires", "Knock knock. It's me", "I met your battery. Lovely fella", "Don't tell your warranty about this", "That was a wall? I didn't see a wall"),
         Play.Caught to listOf("Nice catch!", "Got me!", "Good hands!", "Whoa, reflexes!"),
     )
     private val streaks = mapOf(5 to "Five in a row! You're having a day, huh?", 10 to "Ten throws. My stomach is filing a complaint.", 25 to "Twenty-five! We should go pro")
 
+    /** Thrown three times in a row. */
+    val wants = listOf("Oh, you want to play, huh?", "Three in a row! You want to play?", "Okay, okay. Let's play for real!")
     fun all(p: Play) = lines.getValue(p)
     /** [streak] counts throws close together; [last] is what it said lately, newest at the end. */
     fun line(p: Play, streak: Int, last: List<String>, random: kotlin.random.Random = kotlin.random.Random): String {

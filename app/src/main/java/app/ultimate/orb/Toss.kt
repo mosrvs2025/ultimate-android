@@ -66,12 +66,13 @@ class Body(var x: Float, var y: Float, private val u: Float) {
         const val THROW = 1_300f
         /** Hits a wall harder than this and it splats. More than falling the whole height of a screen gives, so only a hard throw does it. */
         const val SPLAT = 2_600f
+        const val SNAP = 50L
         private const val MAX = 4_500f
 
-        /** The speed at letting go, from the last tenth of a second of [path]: time in ms, x, y. */
-        fun flick(path: List<Triple<Long, Float, Float>>): Pair<Float, Float> {
+        /** The speed at letting go, from the last tenth of a second of [path]: time in ms, x, y. Out of a swing only the last [SNAP] ms are the throw. */
+        fun flick(path: List<Triple<Long, Float, Float>>, ms: Long = 100): Pair<Float, Float> {
             val end = path.lastOrNull() ?: return 0f to 0f
-            val from = path.firstOrNull { end.first - it.first <= 100 } ?: return 0f to 0f
+            val from = path.firstOrNull { end.first - it.first <= ms } ?: return 0f to 0f
             val t = (end.first - from.first) / 1000f
             return if (t < 0.008f) 0f to 0f else (end.second - from.second) / t to (end.third - from.third) / t
         }

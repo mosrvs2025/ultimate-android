@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
@@ -43,7 +44,7 @@ import androidx.compose.material.icons.rounded.HourglassBottom
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -192,7 +193,7 @@ internal fun DriveNowCard(app: UltimateApp, tick: Int) {
 
 @Composable
 internal fun BlueprintCard(onOpen: () -> Unit) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text("Blueprint", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
             Text("Record sound and sensors together", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -284,7 +285,7 @@ internal fun ForYou(app: UltimateApp, f: Facts?) {
         // Something you would not have noticed: one finding from reading your records together.
         f?.finding?.let { found ->
             Row(
-                Modifier.fillMaxWidth().appear("finding", seen, 6).pressScale(0.98f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                Modifier.fillMaxWidth().appear("finding", seen, 6).pressScale(0.98f).clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer)
                     .clickable {
                         // Land on the records the finding is about, not on the general You screen.
                         val t = f.findingTarget
@@ -331,7 +332,7 @@ private fun Glance(modifier: Modifier, icon: ImageVector, label: String, value: 
     val primary = MaterialTheme.colorScheme.primary
     val track = MaterialTheme.colorScheme.surfaceVariant
     Column(
-        modifier.width(150.dp).height(132.dp).pressScale(0.95f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick).padding(14.dp),
+        modifier.width(150.dp).height(132.dp).pressScale(0.95f).clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick).padding(14.dp),
         verticalArrangement = Arrangement.SpaceBetween,
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -366,7 +367,7 @@ private fun DriveResumeCard(tick: Int, onOpen: (withCam: Boolean) -> Unit) {
     val card = remember(tick, car, hidden) {
         if (hidden) null else app.ultimate.drive.DriveResume.card(app.ultimate.drive.DriveSignal.dashLive, app.ultimate.drive.DriveSignal.dashInterrupted(context, now), car?.name, car != null, now)
     } ?: return
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.DirectionsCar, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {

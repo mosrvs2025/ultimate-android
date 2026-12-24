@@ -1,5 +1,6 @@
 package app.ultimate.mesh
 
+import app.ultimate.core.glassFill
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -49,7 +50,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun DeviceRow(label: String, line: String, alive: Boolean, live: Boolean, onOpen: () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onOpen).padding(14.dp, 12.dp)
+        .glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(onClick = onOpen).padding(14.dp, 12.dp)
         .semantics { role = Role.Button }, verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(when { live -> Color(0xFFFF5252); alive -> Color(0xFF4CAF50); else -> Color(0xFF9E9E9E) }))
         Spacer(Modifier.width(12.dp))
@@ -67,7 +68,7 @@ fun DeviceRow(label: String, line: String, alive: Boolean, live: Boolean, onOpen
 fun Accordion(title: String, inside: String, open: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onToggle).padding(16.dp, 12.dp)
+        .glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onToggle).padding(16.dp, 12.dp)
         .semantics { role = Role.Button; stateDescription = if (open) "Open" else "Closed" }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)

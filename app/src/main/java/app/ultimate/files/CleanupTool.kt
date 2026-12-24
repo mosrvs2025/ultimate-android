@@ -1,5 +1,7 @@
 package app.ultimate.files
 
+import app.ultimate.core.nightFill
+import app.ultimate.core.glassFill
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
@@ -46,7 +48,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -56,10 +58,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -205,7 +207,7 @@ private fun CleanupScreen(app: UltimateApp, tool: CleanupTool, onExit: () -> Uni
                 itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
                     Row(
                         Modifier.fillMaxWidth().animateItem().appear(s.id, seen, i).pressScale(0.97f).clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { reviewing = s }.padding(16.dp),
+                            .glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable { reviewing = s }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -243,7 +245,7 @@ private fun StorageHero(o: CleanupScanner.Overview?, freed: Long, progress: Stri
         FileKind.Image to Color(0xFF42A5F5), FileKind.Video to Color(0xFFAB47BC), FileKind.Audio to Color(0xFFFF7043),
         FileKind.Apk to Color(0xFF66BB6A), FileKind.Document to Color(0xFFFFCA28), FileKind.Archive to Color(0xFF8D6E63),
     )
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (o == null) {
             Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp); Spacer(Modifier.width(12.dp)); Text(progress ?: "…") }
             return@Column
@@ -306,7 +308,7 @@ private fun Thumb(f: File, modifier: Modifier, size: Int = 360, id: Long = 0) {
             }.getOrNull()
         }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) { bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+    Box(modifier.glassFill(MaterialTheme.colorScheme.surfaceVariant)) { bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 }
 
 /** One idea's files to look over: everything ticked except the copy worth keeping. */
@@ -325,7 +327,7 @@ private fun ReviewSheet(s: Suggestion, onSqueeze: (List<File>) -> Unit, onDelete
                     val on = item.file in chosen
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).clickable { chosen = if (on) chosen - item.file else chosen + item.file }) {
                         if (item.kind == FileKind.Image || item.kind == FileKind.Video) Thumb(item.file, Modifier.fillMaxSize(), 200, item.mediaId)
-                        else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) { Text(item.file.name, style = MaterialTheme.typography.labelSmall, maxLines = 4) }
+                        else Box(Modifier.fillMaxSize().glassFill(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) { Text(item.file.name, style = MaterialTheme.typography.labelSmall, maxLines = 4) }
                         Box(Modifier.fillMaxSize().background(if (on) Color.Black.copy(alpha = 0.35f) else Color.Transparent))
                         Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, Modifier.align(Alignment.TopEnd).padding(4.dp), tint = if (on) MaterialTheme.colorScheme.error else Color.White)
                         if (keep) Text("Keep", Modifier.align(Alignment.BottomStart).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E9E5B)).padding(horizontal = 6.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)
@@ -369,7 +371,7 @@ private fun SwipeDeck(photos: List<Item>, onDone: (List<Item>) -> Unit) {
     fun undo() { if (index > 0) { index--; decisions.value = decisions.value.dropLast(1) } }
 
     BackHandler { onDone(emptyList()) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.surface)) {
         if (index >= photos.size) {
             Celebration(decisions.value.count { !it.second }, goneBytes, onConfirm = { onDone(decisions.value.filter { !it.second }.map { it.first }) }, onCancel = { onDone(emptyList()) }, onUndo = ::undo)
             return@Box

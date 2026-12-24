@@ -1,5 +1,6 @@
 package app.ultimate.files
 
+import app.ultimate.core.glassFill
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.verticalScroll
@@ -65,7 +66,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -76,11 +77,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -470,7 +471,7 @@ private fun FilesHome(root: File, recent: List<Entry>, onCategory: (String, Set<
             Cat("Videos", Icons.Rounded.Movie, Color(0xFF9B5DE5)) { onCategory("Videos", setOf(FileKind.Video)) },
             Cat("Install files", Icons.Rounded.Android, Color(0xFF8DBF3F)) { onCategory("Install files", setOf(FileKind.Apk)) },
         )
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp)) {
             cats.chunked(if (androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600) 3 else 2).forEach { row ->
                 Row {
                     row.forEach { c ->
@@ -485,7 +486,7 @@ private fun FilesHome(root: File, recent: List<Entry>, onCategory: (String, Set<
                 }
             }
         }
-        if (recent.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 12.dp)) {
+        if (recent.isNotEmpty()) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer).padding(vertical = 12.dp)) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onRecentAll).padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Recent files", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "All recent files")
@@ -502,7 +503,7 @@ private fun FilesHome(root: File, recent: List<Entry>, onCategory: (String, Set<
         }
         Text("Storage", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
         val (used, total) = remember { runCatching { android.os.StatFs(root.path).let { (it.totalBytes - it.availableBytes) to it.totalBytes } }.getOrDefault(0L to 1L) }
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.fillMaxWidth().clickable(onClick = onBrowse).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.PhoneAndroid, null)
                 Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {

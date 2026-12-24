@@ -139,8 +139,8 @@ fun GooeyTabs(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
     val trail2 by animateFloatAsState(mid, moveSpec(motion, Spring.StiffnessVeryLow), label = "tabT2")
     val scroll = rememberScrollState()
     if (scrollable) LaunchedEffect(selected, target) { target?.let { scroll.animateScrollTo((it.first - 48f).toInt().coerceAtLeast(0)) } }
-    val pill = MaterialTheme.colorScheme.primary
-    val outer = if (scrollable) modifier.fillMaxWidth().horizontalScroll(scroll) else modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+    val pill: androidx.compose.ui.graphics.Brush = if (LocalAlive.current != null) AliveColors.flow else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.primary)
+    val outer = if (scrollable) modifier.fillMaxWidth().horizontalScroll(scroll) else modifier.fillMaxWidth().clip(RoundedCornerShape(50)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh)
     Box(outer.padding(3.dp)) {
         Canvas(Modifier.matchParentSize().gooey(9f)) {
             if (target == null) return@Canvas
@@ -207,6 +207,8 @@ fun GooeySwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
 @Composable
 fun GooeyProgress(progress: () -> Float, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.primary, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHighest, live: Boolean = true) {
     val motion = motionOn()
+    // The bar runs from teal to violet in the Alive look, unless it was given a colour that means something.
+    val fill: androidx.compose.ui.graphics.Brush = if (LocalAlive.current != null && color == MaterialTheme.colorScheme.primary) AliveColors.flow else androidx.compose.ui.graphics.SolidColor(color)
     val p = progress().coerceIn(0f, 1f).let { if (it.isNaN()) 0f else it }
     val head by animateFloatAsState(p, moveSpec(motion, Spring.StiffnessMediumLow), label = "head")
     val body by animateFloatAsState(p, moveSpec(motion, Spring.StiffnessVeryLow), label = "body")
@@ -215,12 +217,12 @@ fun GooeyProgress(progress: () -> Float, modifier: Modifier = Modifier, color: C
     Box(modifier.defaultMinSize(minHeight = 6.dp).progressSemantics(p).drawBehind { drawRoundRect(trackColor, cornerRadius = CornerRadius(size.height / 2)) }) {
         Spacer(Modifier.matchParentSize().gooey(3f).drawBehind {
             val h = size.height
-            if (head > 0.001f) drawRoundRect(color, size = Size((size.width * head).coerceAtLeast(h), h), cornerRadius = CornerRadius(h / 2))
-            if (body > 0.001f) drawRoundRect(color, topLeft = Offset(0f, h * 0.2f), size = Size((size.width * body).coerceAtLeast(h), h * 0.6f), cornerRadius = CornerRadius(h / 2))
+            if (head > 0.001f) drawRoundRect(fill, size = Size((size.width * head).coerceAtLeast(h), h), cornerRadius = CornerRadius(h / 2))
+            if (body > 0.001f) drawRoundRect(fill, topLeft = Offset(0f, h * 0.2f), size = Size((size.width * body).coerceAtLeast(h), h * 0.6f), cornerRadius = CornerRadius(h / 2))
             // A bulb on the leading edge while it moves or works, and a droplet that breaks off it and is pulled back.
             val moving = kotlin.math.abs(head - body) > 0.01f
-            if (head > 0.001f && (working || moving)) drawCircle(color, h * 0.62f, Offset(size.width * head, h / 2))
-            if (working) drawCircle(color, h * 0.5f, Offset(size.width * head + h * 0.4f + bob * h * 2.2f, h / 2))
+            if (head > 0.001f && (working || moving)) drawCircle(fill, h * 0.62f, Offset(size.width * head, h / 2))
+            if (working) drawCircle(fill, h * 0.5f, Offset(size.width * head + h * 0.4f + bob * h * 2.2f, h / 2))
         })
     }
 }
@@ -261,8 +263,9 @@ fun GooeyNavBar(items: List<GooeyNavItem>, selected: Int, onSelect: (Int) -> Uni
     val head by animateFloatAsState(goal, moveSpec(motion, Spring.StiffnessMediumLow, Spring.DampingRatioLowBouncy), label = "navHead")
     val mid by animateFloatAsState(goal, moveSpec(motion, Spring.StiffnessLow), label = "navMid")
     val tail by animateFloatAsState(goal, moveSpec(motion, Spring.StiffnessVeryLow), label = "navTail")
-    val blob = MaterialTheme.colorScheme.secondaryContainer
-    androidx.compose.material3.Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.surfaceContainer, tonalElevation = 3.dp) {
+    val alive = LocalAlive.current != null
+    val blob: androidx.compose.ui.graphics.Brush = if (alive) AliveColors.flow else androidx.compose.ui.graphics.SolidColor(MaterialTheme.colorScheme.secondaryContainer)
+    androidx.compose.material3.Surface(modifier.fillMaxWidth(), color = if (alive) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceContainer, tonalElevation = if (alive) 0.dp else 3.dp) {
         Box(Modifier.fillMaxWidth().navigationBarsPadding().height(80.dp)) {
             Canvas(Modifier.matchParentSize().gooey(10f)) {
                 val tab = size.width / items.size
@@ -277,7 +280,7 @@ fun GooeyNavBar(items: List<GooeyNavItem>, selected: Int, onSelect: (Int) -> Uni
                 items.forEachIndexed { i, item ->
                     val on = i == selected
                     val hop by animateFloatAsState(if (on) 1f else 0f, moveSpec(motion, Spring.StiffnessMediumLow, Spring.DampingRatioMediumBouncy), label = "navHop")
-                    val tint by animateColorAsState(if (on) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurfaceVariant, label = "navTint")
+                    val tint by animateColorAsState(if (!on) MaterialTheme.colorScheme.onSurfaceVariant else if (alive) AliveColors.ink else MaterialTheme.colorScheme.onSecondaryContainer, label = "navTint")
                     Column(
                         Modifier.weight(1f).fillMaxSize()
                             .selectable(on, role = Role.Tab, interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, indication = null) {

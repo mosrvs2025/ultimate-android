@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
@@ -42,7 +43,7 @@ internal fun WorkoutCard(store: WorkoutStore, sets: List<WorkoutSet>, onChanged:
     var adding by remember { mutableStateOf(false) }
     if (adding) LogSetDialog({ adding = false }) { s -> onChanged(store.add(s)); adding = false }
     val week = WorkoutLog.totals(sets, today - 6, today); val now = WorkoutLog.totals(sets, today, today)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Workouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         WorkoutLog.summary(sets, today)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
         if (now.isEmpty()) Text(if (sets.isEmpty()) "Count squats, push-ups, sit-ups and more from the camera, or log a set by hand." else "Nothing yet today.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
