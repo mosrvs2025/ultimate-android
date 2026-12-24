@@ -54,7 +54,7 @@ class WatchUpdateService : WearableListenerService() {
         }
 
         /** Hands [apk] to Android's installer; Android shows its own confirmation on the watch. */
-        fun install(c: Context, apk: File) {
+        fun install(c: Context, apk: File, pkg: String = c.packageName) {
             val pm = c.packageManager
             if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
                 // Ask once for "install unknown apps" for Ultimate+; the update can be sent again after allowing it.
@@ -66,11 +66,11 @@ class WatchUpdateService : WearableListenerService() {
             }
             runCatching {
                 val installer = pm.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(c.packageName) }
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(pkg) }
                 val id = installer.createSession(params)
                 installer.openSession(id).use { s ->
                     s.openWrite("ultimate-watch", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
-                    val done = PendingIntent.getBroadcast(c, id, Intent(c, UpdateResult::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+                    val done = PendingIntent.getBroadcast(c, id, Intent(c, UpdateResult::class.java).putExtra("face", pkg != c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     s.commit(done.intentSender)
                 }
                 report(c, "update:installing")
@@ -82,14 +82,17 @@ class WatchUpdateService : WearableListenerService() {
 /** Android's answer about the install: show its confirmation when it needs one, and tell the phone how it went. */
 class UpdateResult : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
+        // The watch face is the watch's own business: the phone waits for news of the app only.
+        val face = i.getBooleanExtra("face", false)
+        fun report(c: Context, text: String) { if (face) FaceActivity.news.value = text.removePrefix("update:") else WatchUpdateService.report(c, text) }
         when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
                 confirm?.let { runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-                WatchUpdateService.report(c, "update:confirm")
+                report(c, "update:confirm")
             }
-            PackageInstaller.STATUS_SUCCESS -> WatchUpdateService.report(c, "update:installed")
-            else -> WatchUpdateService.report(c, "update:failed:${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "the watch didn't install it"}")
+            PackageInstaller.STATUS_SUCCESS -> report(c, "update:installed")
+            else -> report(c, "update:failed:${i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "the watch didn't install it"}")
         }
     }
 }

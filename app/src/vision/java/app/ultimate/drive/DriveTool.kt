@@ -326,7 +326,7 @@ private fun DriveScreen(store: DriveStore, launch: ToolLaunch, onExit: () -> Uni
                 askTrip.launch(permissions.toTypedArray())
             }) { page = Page.Drive }
             Page.Clips -> ClipsPage(store, dash) { page = Page.Drive }
-            Page.Trips -> TripsPage(store, s, wifiOf) { page = Page.Drive }
+            Page.Trips -> TripsPage(store, s, wifiOf, !(fresh && (mps ?: 0f) > 2f) && dash.startedMs == 0L) { page = Page.Drive }
         }
     }
 }
@@ -1054,8 +1054,17 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
 }
 
 @Composable
-private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null, onBack: () -> Unit) {
+private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, stationary: Boolean, onBack: () -> Unit) {
     val trips by store.trips.collectAsState()
+    val gpsActive by TripGpsService.running.collectAsState()
+    var review by remember { mutableStateOf<Trip?>(null) }
+    val canReview = stationary && !gpsActive
+    if (!canReview) LaunchedEffect(Unit) { review = null }
+    if (canReview) review?.let { t ->
+        BackHandler { review = null }
+        ReportReview(t) { review = null }
+        return
+    }
     var wifi by remember { mutableStateOf(wifiOf) }
     trips.firstOrNull { it.startMs == wifi }?.let { t -> BackHandler { wifi = null }; WifiPage(t) { wifi = null }; return }
     val kept by store.kept.collectAsState()
@@ -1162,7 +1171,25 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                     val m = TripText.moments(t)
                     Note(if (m.isEmpty()) "No hard brakes or starts." else m.joinToString(" · "))
                     if (bumps.isNotEmpty()) Note("${bumps.size} bump${if (bumps.size == 1) "" else "s"} in the road, the orange dots")
-                    bumps.forEach { BumpPlayback(it.atMs, kept) }
+                    if (bumps.isNotEmpty()) {
+                        var comparisons by remember(t, felt, trips) { mutableStateOf<Map<RoadEvent,BumpHistory.Match>?>(null) }
+                        LaunchedEffect(t, felt, trips) {
+                            comparisons = withContext(Dispatchers.Default) {
+                                val previous = trips.filter { it.endMs < t.startMs }
+                                val history = felt.filter { it.kind == RoadEventKind.Bump }.mapNotNull { e ->
+                                    previous.firstOrNull { e.atMs in it.startMs..it.endMs }?.let { it.startMs to e }
+                                }
+                                bumps.mapNotNull { b -> BumpHistory.compare(b,history)?.let { b to it } }.toMap()
+                            }
+                        }
+                        // The numbers only where there are some; what they rest on is said once.
+                        val known = comparisons.orEmpty()
+                        bumps.forEach { b ->
+                            known[b]?.let { m -> Note(when0(b.atMs) + " · " + BumpHistory.say(m)) }
+                            BumpPlayback(b.atMs, kept)
+                        }
+                        if (known.isNotEmpty()) Note("Compared with bumps felt within 20 m at about the same speed. Another lane, mount or car changes the reading.")
+                    }
                     passed[t.startMs]?.let { n ->
                         if (t.startMs in listed) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0xFF22303B)).clickable { wifi = t.startMs }.padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text("$n Wi-Fi network${if (n == 1) "" else "s"}", color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f)); Text("List and map ›", color = Accent, fontSize = 15.sp)
@@ -1171,6 +1198,8 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long? = null,
                             if (!s.wifiList) Text("Keep the list from now on", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { store.update { it.copy(wifiList = true) } }.padding(horizontal = 4.dp, vertical = 12.dp))
                         }
                     }
+                    if (canReview) Pill("Review & share this drive") { review = t }
+                    else Note("Finish the drive to review it and share a report.")
                     Text("Delete this trip", color = Rec, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable { deleting = t }.padding(vertical = 8.dp))
                 }
             }
@@ -1415,6 +1444,9 @@ private fun BeltNudge(enabled: Boolean, camera: Boolean, dash: DashState, drivin
     LaunchedEffect(seen) { if (seen) { delay(4000); dismiss() } }
     androidx.compose.animation.AnimatedVisibility(visible, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically(), exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.shrinkVertically()) {
         val chime = BeltState.chimeAt > BeltState.dismissedAt && BeltState.chimeAt >= drive
+        LaunchedEffect(drive,chime) {
+            ReviewLog.event(if (chime) "Warning · Seat belt reminder · repeated chime" else "Warning · Seat belt reminder · drive started")
+        }
         Row(
             Modifier.fillMaxWidth().graphicsLayer { translationX = offset.value; alpha = (1f - kotlin.math.abs(offset.value) / 700f).coerceIn(0.2f, 1f) }
                 .clip(RoundedCornerShape(20.dp)).background(Card).border(1.dp, Accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))

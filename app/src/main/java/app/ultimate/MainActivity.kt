@@ -31,7 +31,7 @@ class MainActivity : FragmentActivity() {
             if (last != 0L && last != code) ultimate.insights.count("update.completed")
             prefs.edit().putLong("lastCode", code).apply()
         }
-        setContent { UltimateTheme { UltimateRoot(ultimate) } }
+        setContent { UltimateTheme { androidx.compose.foundation.layout.Box { UltimateRoot(ultimate); if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowInside(calm = false) } } }
         // A screen that offers a floating window (the dash cam while it records) pops out when you leave Ultimate.
         app.ultimate.core.PopOut.enterNow = { app.ultimate.core.PopOut.enter(this) }
         lifecycleScope.launch {

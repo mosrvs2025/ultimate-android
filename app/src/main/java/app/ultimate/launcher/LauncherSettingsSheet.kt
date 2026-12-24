@@ -688,6 +688,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
             Toggle("Effects", if (e.on) "On. Try them on the card above; home follows right away." else "Off. Your choices are kept for when you turn them on.", e.on) { on -> set(e.copy(on = on)) }
         }
     }
+    if (app.ultimate.BuildConfig.HAS_ORB) item {
+        val c = androidx.compose.ui.platform.LocalContext.current
+        GlassCard(title = "When you plug in", accent = s.ink) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { c.startActivity(android.content.Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                val g = remember { app.ultimate.glow.GlowChoice.load(c) }
+                Box(Modifier.size(52.dp, 72.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF10151F))) { app.ultimate.glow.GlowStill(g.style, g.color, 70, Modifier.fillMaxSize().padding(4.dp), corner = 9.dp) }
+                Column(Modifier.weight(1f)) { Text("Charging glow", color = Color.White, fontSize = 16.sp); Text(if (g.on) g.style.label + ". Tap to pick another" else "Off", color = Liquid.dim, fontSize = 13.sp) }
+            }
+        }
+    }
     if (!e.on) return
     item {
         GlassCard(title = "When you close something", accent = s.ink) {

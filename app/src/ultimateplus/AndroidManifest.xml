@@ -208,6 +208,9 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="User-enabled SSH and SFTP server for approved computers, with visible disconnect controls" />
         </service>
         <service android:name=".orb.OrbService" android:exported="false" />
+        <!-- The charging glow over the lock screen: a light and how full it is, nothing private. -->
+        <activity android:name="app.ultimate.glow.GlowActivity" android:exported="false" android:launchMode="singleInstance" android:taskAffinity="app.ultimate.glow" android:excludeFromRecents="true"
+            android:showWhenLocked="true" android:turnScreenOn="true" android:theme="@style/Theme.Ultimate.Overlay" android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" />
         <!-- Notification history: Android hands notifications to this only after the user turns on notification access. -->
         <service
             android:name=".inbox.NotificationCatcher"

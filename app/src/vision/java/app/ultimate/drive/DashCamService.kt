@@ -205,7 +205,7 @@ class DashCamService : LifecycleService() {
                     DashCam.state.value = DashCam.state.value.copy(listening=false,cabinMessage=message)
                     refresh()
                     if (matched && settings.speak && ttsReady) runCatching {
-                        tts?.speak("Check your seat belt",TextToSpeech.QUEUE_ADD,null,"belt")
+                        tts?.speak("Check your seat belt",TextToSpeech.QUEUE_ADD,null,"belt")?.let { ReviewLog.event("Warning · Check your seat belt · repeated chime · speech code $it") }
                     }
                 }
             }.also { it.start() }
@@ -481,6 +481,7 @@ class DashCamService : LifecycleService() {
             val l = lastLoc
             val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
             val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+            ReviewLog.check(SystemClock.elapsedRealtime()-started,v.lead != null)
             val reader = traceReader
             if (reader != null && quick && cool) {
                 val sample = runCatching {
@@ -526,7 +527,7 @@ class DashCamService : LifecycleService() {
             }
         }
         when (a) { RoadAlert.Brake -> noteHere(RoadEventKind.BrakeWarning, System.currentTimeMillis()); RoadAlert.TooClose -> noteHere(RoadEventKind.TooClose, System.currentTimeMillis()); else -> {} }
-        if (ttsReady) main.postDelayed({ runCatching { tts?.speak(a.say, TextToSpeech.QUEUE_FLUSH, null, "road") } }, if (a == RoadAlert.Brake) 750 else 350)
+        if (ttsReady) main.postDelayed({ runCatching { tts?.speak(a.say, TextToSpeech.QUEUE_FLUSH, null, "road")?.let { result -> ReviewLog.event("Warning · ${a.say} · ${a.name} · ${a.text} · speech code $result") } } }, if (a == RoadAlert.Brake) 750 else 350)
         if (a == RoadAlert.Brake && settings.keepNearMiss) keep("Near miss (braking warning)")
     }
 
@@ -623,6 +624,7 @@ class DashCamService : LifecycleService() {
                 return
             }
             stalled = true
+            ReviewLog.event("stall")
             val reason = "Camera stalled at " + DashCam.state.value.recordedMs / 1000 + "s"
             DriveSignal.recordIssue(this@DashCamService, reason)
             DashCam.state.value = DashCam.state.value.copy(recording = false, error = reason)
@@ -661,7 +663,8 @@ class DashCamService : LifecycleService() {
             if (!running || finished || current !== file) return@start
             if ((stalled || stopping) && e !is VideoRecordEvent.Finalize) return@start
             when (e) {
-                is VideoRecordEvent.Start -> { DashCam.state.value = DashCam.state.value.copy(recording = true, clipStartMs = start, error = if (failures == 0) null else DashCam.state.value.error,
+                is VideoRecordEvent.Start -> { ReviewLog.event(if (failures > 0) "clip restart" else "clip start")
+                     DashCam.state.value = DashCam.state.value.copy(recording = true, clipStartMs = start, error = if (failures == 0) null else DashCam.state.value.error,
                     recordedMs=0,clipBytes=0,progressMs=SystemClock.elapsedRealtime()); refresh() }
                 is VideoRecordEvent.Status -> {
                     val ms = e.recordingStats.recordedDurationNanos / 1_000_000L
@@ -687,6 +690,8 @@ class DashCamService : LifecycleService() {
                     // loop rather than inside the recorder's own callback, so the recorder has reset first.
                     runCatching { recording?.close() }
                     recording = null
+                    ReviewLog.event("end durationMs=${e.recordingStats.recordedDurationNanos/1000000} code=${e.error}")
+                    if (!ok) ReviewLog.event("error CameraX ${e.error}")
                     if (stopping) finish() else if (running) {
                         if (ok && !stalled) { failures = 0; main.post { continueRecording(sound) } }
                         else {
@@ -880,6 +885,7 @@ class DashCamService : LifecycleService() {
     }
 
     private fun fail(message: String) {
+        ReviewLog.event("error dash failure")
         DriveSignal.recordIssue(this,message)
         if (running && DashCam.state.value.clipStartMs > 0) DriveSignal.beat(this)
         getSystemService(NotificationManager::class.java)?.notify(ID + 1, NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat)

@@ -105,9 +105,9 @@ class DriveStore private constructor(context: Context) {
     private val _trips = MutableStateFlow(runCatching { tripFile.readLines().mapNotNull(Trip::decode) }.getOrDefault(emptyList()))
     val trips: StateFlow<List<Trip>> = _trips
 
-    @Synchronized fun addTrip(t: Trip) { val l = (listOf(t) + _trips.value).take(200); _trips.value = l; saveTrips(l) }
-    @Synchronized fun removeTrip(startMs: Long) { _trips.value.firstOrNull { it.startMs == startMs }?.let { RoadStore.forget(app, it.startMs, it.endMs) }; val l = _trips.value.filter { it.startMs != startMs }; _trips.value = l; saveTrips(l) }
-    @Synchronized fun clearTrips() { RoadStore.clear(app); _trips.value = emptyList(); saveTrips(emptyList()) }
+    @Synchronized fun addTrip(t: Trip) { _trips.value.drop(199).forEach { ReviewLog.file(app,it.startMs).delete() }; val l = (listOf(t) + _trips.value).take(200); _trips.value = l; saveTrips(l) }
+    @Synchronized fun removeTrip(startMs: Long) { ReviewLog.file(app,startMs).delete(); _trips.value.firstOrNull { it.startMs == startMs }?.let { RoadStore.forget(app, it.startMs, it.endMs) }; val l = _trips.value.filter { it.startMs != startMs }; _trips.value = l; saveTrips(l) }
+    @Synchronized fun clearTrips() { java.io.File(app.noBackupFilesDir,"drive-review").deleteRecursively(); RoadStore.clear(app); _trips.value = emptyList(); saveTrips(emptyList()) }
     private fun saveTrips(l: List<Trip>) { runCatching { tripFile.writeText(l.joinToString("\n") { it.encode() }) } }
 
     companion object {

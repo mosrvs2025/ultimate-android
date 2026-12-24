@@ -21,6 +21,9 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
 
+    <!-- To see whether the watch face is there already. -->
+    <queries><package android:name="app.ultimate.face" /></queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
@@ -51,9 +54,13 @@
             </intent-filter>
         </activity>
         <!-- Your other devices (ring, flashlight, start camera); opened from the main screen. -->
+        <!-- Installs the watch face that comes with the app. -->
+        <activity android:name=".FaceActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".SceneActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".DevicesActivity" android:exported="false" android:taskAffinity="" />
         <!-- The watch as a trackpad for the phone; opened from the main screen. -->
+        <!-- Your arm as the phone's cursor. -->
+        <activity android:name=".WaveActivity" android:exported="false" android:theme="@style/Pad" android:taskAffinity="" />
         <activity android:name=".PadActivity" android:exported="false" android:theme="@style/Pad" android:taskAffinity="" />
         <!-- Receives updates the phone sends (only Ultimate+ on the phone, same package and key, can). -->
         <service android:name=".WatchUpdateService" android:exported="true">

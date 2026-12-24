@@ -128,13 +128,18 @@ class HidLink private constructor(private val app: Context) {
     fun type(text: String): Int { val t = HidReports.type(text); t.reports.forEach { send(HidReports.KEYBOARD, it) }; return t.skipped }
     fun media(m: HidReports.Media) = HidReports.media(m).forEach { send(HidReports.MEDIA, it) }
 
+    /** Where the watch last pointed, to turn places into mouse steps. */
+    private var pointed: Pair<Float, Float>? = null
     /** The watch's water trackpad drives this computer's pointer instead of the phone's own cursor. */
     fun setWatchDrives(on: Boolean) {
         _state.update { it.copy(watchDrives = on) }
+        pointed = null
         PadSink.external = if (!on) null else { m ->
             if (_state.value.connected == null) false else {
                 when (m) {
                     is WatchPad.Msg.Move -> { val g = WatchPad.gain(kotlin.math.hypot(m.dx, m.dy) / m.ms.coerceAtLeast(1) * 1000f); move(m.dx * 900f * g, m.dy * 900f * g) }
+                    // A computer's mouse only knows steps, so pointing becomes the step since last time.
+                    is WatchPad.Msg.Point -> { pointed?.let { (x, y) -> move((m.x - x) * 1900f, (m.y - y) * 1100f) }; pointed = m.x to m.y }
                     WatchPad.Msg.Tap -> click()
                     WatchPad.Msg.Long -> click(HidReports.RIGHT)
                     is WatchPad.Msg.Scroll -> scroll(-m.amount.toInt().coerceIn(-10, 10))

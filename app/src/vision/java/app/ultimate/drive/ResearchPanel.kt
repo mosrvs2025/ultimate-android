@@ -93,7 +93,7 @@ internal fun ResearchPanel(feed: BlueprintFeed, resumed: Boolean, available: Boo
                         TextButton(onClick={gestures=i==0}) { Text(if (gestures==(i==0)) "✓ $label" else label,color=green) }
                     }
                 }
-                Text(if (gestures) "Hold this phone upright. Trace small circles, lines or zigzags in the air." else "Follow the prompt with this phone. Keep your movements gentle.",color=soft)
+                Text(if (gestures) "Pick this phone up and draw in the air with the phone itself: circles, lines or zigzags. This test measures the phone, not your watch. To move the cursor with your arm, open Wave on your watch." else "Follow the prompt with this phone. Keep your movements gentle.",color=soft)
                 Button(enabled=resumed && available,onClick={
                     val options=if (gestures) listOf("Circle","Vertical line","Zigzag") else listOf("Hold still","Tilt side to side","Lift and lower")
                     model=null
@@ -118,6 +118,8 @@ internal fun ResearchPanel(feed: BlueprintFeed, resumed: Boolean, available: Boo
             } else {
                 Text("${session.samples} readings · ${session.counts.size} channels",color=Color.White)
                 if (!session.complete) Text("Some trials have fewer than 10 readings. Repeat before relying on the result.",color=Color.Yellow)
+                if (session.lay) Text("The phone hardly moved in this test, so there is nothing to tell the shapes apart by. Hold the phone and draw with it.",color=Color.Yellow)
+                session.dropped()?.let { Text(it,color=Color.Yellow) }
                 Text("ZIP includes motion, environment and available linked signals. No GPS, media or answer key. Unencrypted. This screen holds the key until you leave.",color=soft)
                 Button(enabled=!exporting && session.samples>0,onClick={save.launch("Blueprint-blind.zip")}) { Text("Export blind ZIP") }
                 Text(session.choices.mapIndexed { i,s -> "${i+1} $s" }.joinToString(" · "),color=green)

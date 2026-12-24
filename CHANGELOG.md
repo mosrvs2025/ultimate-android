@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.25.0
+- New: wave at your phone. Open Wave on your watch, point your arm, and the cursor on the phone follows. Twist your wrist quickly to tap, turn the bezel to scroll, let your arm hang to rest. Three short moves teach it your arm.
+- New: plug in and light runs around the edge of the screen. Pick Pulse, Comets, Liquid, Lightning, Aurora or Embers, and six sets of colours. A quiet glow stays on home while it charges, if you like.
+- New: a watch face. Alfie blinks, looks around, sleeps at night and is happy when you reach your steps. Or wear Orbit, Rings, Liquid or Neon. Get it from Ultimate+ on the watch; it needs Wear OS 5.
+- Drive: look back at a trip and tell Drive which warnings were right. Share a report if you want to; the route, Wi-Fi names and the rest stay out unless you add them.
+- Drive: a bump you hit more than once shows how it compares, at the same speed.
+- Blueprint: the air drawing test now says that it measures this phone, and tells you when the phone lay still or the watch went quiet.
+
 ## 3.24.0
 - New: the floating orb is now a helper with a face. Pick Dots, Bot or Drop. It listens with big eyes, wears headphones when music plays, and gets sleepy late at night.
 - Tap it to talk, hold it for your tools. It listens only after you tap it.

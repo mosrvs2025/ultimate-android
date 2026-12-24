@@ -44,6 +44,7 @@ object WatchPadControl {
         main.post {
             when (m) {
                 is WatchPad.Msg.Move -> { cur.move(m.dx, m.dy, m.ms); show(cur) }
+                is WatchPad.Msg.Point -> { cur.point(m.x, m.y, m.ms); show(cur) }
                 WatchPad.Msg.Tap -> { AirBridge.actions.tryEmit(AirPointer.Action.Tap(cur.x, cur.y)); AirBridge.splash.tryEmit(Unit) }
                 WatchPad.Msg.Long -> { AirBridge.actions.tryEmit(AirPointer.Action.LongPress(cur.x, cur.y)); AirBridge.splash.tryEmit(Unit) }
                 is WatchPad.Msg.Scroll -> { val s = WatchPad.scroll(cur, m.amount); AirBridge.actions.tryEmit(AirPointer.Action.Drag(s.x0, s.y0, s.x1, s.y1, s.ms)) }
