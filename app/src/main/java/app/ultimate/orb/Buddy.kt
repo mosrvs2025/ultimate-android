@@ -94,6 +94,10 @@ object Buddy {
     fun tapTalks(c: Context) = prefs(c).getBoolean("tapTalks", true)
     fun setTapTalks(c: Context, on: Boolean) { prefs(c).edit().putBoolean("tapTalks", on).apply() }
 
+    /** It bumped into something, at this place on the screen: home makes ripples there. */
+    data class Bump(val x: Float, val y: Float, val strength: Float)
+    val bumps = kotlinx.coroutines.flow.MutableSharedFlow<Bump>(extraBufferCapacity = 8)
+
     /** What the voice card is doing right now, for the one floating outside it. */
     val voice = MutableStateFlow<Mood?>(null)
     /** Whether letting go fast throws it. */

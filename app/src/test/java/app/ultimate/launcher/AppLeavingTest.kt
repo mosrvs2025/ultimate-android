@@ -27,6 +27,10 @@ class AppLeavingTest {
         assertNull(from(note("video", 900, Event.ACTIVITY_PAUSED), note("android", 300, Event.KEYGUARD_HIDDEN)))
         assertNull(from(note("us", 100, Event.ACTIVITY_PAUSED, "Home")))
     }
+    @Test fun aCardOfOursOverHomeIsNotAnApp() {
+        fun own(screen: String) = AppLeaving.cameFrom(listOf(note("video", 1_500, Event.ACTIVITY_PAUSED), note("us", 100, Event.ACTIVITY_PAUSED, screen)), now, "Home", ours = "us", main = "Main")
+        assertNull("the voice card", own("Voice")); assertEquals("us", own("Main"))
+    }
     @Test fun theCardWearsTheIconsOwnColour() {
         val icon = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888); Canvas(icon).apply { drawColor(-0x1); drawCircle(96f, 96f, 60f, Paint().apply { color = 0xFFE02020.toInt() }) }
         val c = AppLeaving.colour(icon); assertTrue(c shr 16 and 255 > 200); assertTrue(c and 255 < 60)

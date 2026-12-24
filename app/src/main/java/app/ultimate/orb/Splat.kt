@@ -11,12 +11,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -65,13 +63,12 @@ class Tail(private val u: Float) {
     }
 }
 
-/** Draws [beads] behind a helper [orb] wide. The helper itself is a window of its own, so its place is left out. */
+/** Draws [beads] behind a helper [orb] wide. The helper is a window of its own above this one, so it covers where the tail begins. */
 fun DrawScope.tail(beads: List<Tail.Bead>, orb: Float) {
     if (beads.size < 2) return
     val head = Offset(beads.first().x, beads.first().y); val end = Offset(beads.last().x, beads.last().y)
-    val round = Path().apply { addOval(Rect(head, orb * 0.42f)) }
     fun ribbon(wide: Float, power: Float) = Path().apply { for (b in beads) addOval(Rect(Offset(b.x, b.y), (orb * wide * b.near.pow(power)).coerceAtLeast(0.5f))) }
-    clipPath(round, ClipOp.Difference) {
+    run {
         val far = if ((end - head).getDistance() < 1f) head + Offset(1f, 0f) else end
         drawPath(ribbon(0.40f, 0.8f), Brush.linearGradient(listOf(VIOLET.copy(alpha = 0.95f), BLUE.copy(alpha = 0.7f), BLUE.copy(alpha = 0f)), head, far))
         drawPath(ribbon(0.2f, 1.1f), Brush.linearGradient(listOf(Color.White.copy(alpha = 0.55f), Color.White.copy(alpha = 0f)), head, far))
@@ -91,8 +88,20 @@ object SplatMath {
     const val HOLD = 7f
     /** Spreads in a blink, too far, and wobbles into shape: 0 at first, 1 in the end. */
     fun spread(t: Float) = if (t <= 0f) 0f else 1f - exp(-9f * t) * cos(20f * t)
-    /** How far the drips have run, 0 to 1. */
+    /** How far it has run, 0 to 1. */
     fun run(t: Float) = 1f - exp(-(t - 0.25f).coerceAtLeast(0f) / 1.8f)
+
+    /** One place it drips from: where along the blob, how long and wide it gets (in helpers), when it starts and how often a drop lets go. */
+    class Drip(val at: Float, val long: Float, val wide: Float, val from: Float, val every: Float)
+    val drips = listOf(Drip(-0.34f, 0.42f, 0.13f, 0.5f, 1.7f), Drip(0.06f, 0.66f, 0.17f, 0.3f, 2.1f), Drip(0.42f, 0.32f, 0.11f, 0.8f, 1.4f))
+    /** How long drip [k] is: it runs, stretches as a drop gathers, and springs back when that lets go. */
+    fun hang(k: Int, t: Float): Float { val d = drips[k]; val s = t - d.from; if (s <= 0f) return 0f
+        val p = (s / d.every) % 1f; val back = if (s > d.every) 0.3f * exp(-10f * p) * cos(22f * p) else 0f
+        return d.long * (1f - exp(-s / 0.7f)) * (0.62f + 0.38f * p * p * p - back * 0.35f).coerceAtLeast(0.2f) }
+    /** Which drips let a drop go between these two moments. */
+    fun let(before: Float, now: Float): List<Int> = drips.indices.filter { k -> val d = drips[k]; ((now - d.from) / d.every).toInt() > ((before - d.from).coerceAtLeast(0f) / d.every).toInt() }
+    /** Where drip [k] begins, from the middle of the blob's window, in helpers. Null on the floor: there is nowhere to run to. */
+    fun root(w: Wall, k: Int): Pair<Float, Float>? = when (w) { Wall.Left -> 0.11f + 0.17f * k - ROOM / 2 to 0.84f - 0.14f * k; Wall.Right -> ROOM / 2 - 0.11f - 0.17f * k to 0.84f - 0.14f * k; Wall.Ceiling -> drips[k].at to 0.62f - ROOM / 2; Wall.Floor -> null }
     /** The edge of the blob, from one end of the wall over to the other: along the wall and away from it, in helpers. */
     fun edge(seed: Int, spread: Float): List<Pair<Float, Float>> = List(61) { i ->
         val a = (Math.PI * i / 60).toFloat(); val s = seed % 7
@@ -133,13 +142,64 @@ private fun DrawScope.splat(look: BuddyLook, m: SplatMove) {
     val fly = (m.t / 0.16f).coerceIn(0f, 1f)
     for ((a, n, r) in SplatMath.drops(m.seed)) drawCircle(all, o * r * fly, at(a * (0.5f + 0.5f * fly), n * (0.6f + 0.4f * fly)))
     // It runs down: along a side, off a ceiling, and not on the floor.
-    val run = SplatMath.run(m.t)
-    if (run > 0f) for ((k, x) in listOf(-0.32f, 0.08f, 0.4f).withIndex()) {
-        val len = o * run * floatArrayOf(0.30f, 0.48f, 0.22f)[k]; val w = o * floatArrayOf(0.11f, 0.13f, 0.09f)[k]
-        val from = when (m.wall) { Wall.Left -> Offset(o * (0.09f + 0.19f * k), c + o * (0.86f - 0.12f * k)); Wall.Right -> Offset(s - o * (0.09f + 0.19f * k), c + o * (0.86f - 0.12f * k)); Wall.Ceiling -> at(x, 0.66f); Wall.Floor -> null } ?: continue
-        drawLine(all, from, from + Offset(0f, len), w, StrokeCap.Round); drawCircle(all, w * 0.68f, from + Offset(0f, len))
-    }
+    for (k in SplatMath.drips.indices) { val (x, y) = SplatMath.root(m.wall, k) ?: break; drip(all, Offset(c + x * o, c + y * o), o * SplatMath.hang(k, m.t), o * SplatMath.drips[k].wide) }
     drawPath(blob(1f), all)
     if (look == BuddyLook.Dots || look == BuddyLook.Bot) drawPath(blob(0.88f), DARK)
     drawCircle(Color.White.copy(alpha = 0.16f), o * 0.09f, at(-0.5f * g, 0.3f))
+}
+
+/** A drip: wide where it leaves the blob, a thin neck, and a heavy round end. */
+private fun DrawScope.drip(paint: Brush, from: Offset, long: Float, wide: Float) {
+    if (long < 1f) return
+    val r = wide * 0.62f; val y = from.y + long; val neck = wide * 0.24f; val x = from.x
+    drawPath(Path().apply {
+        moveTo(x - wide, from.y); cubicTo(x - wide * 0.35f, from.y + long * 0.12f, x - neck, from.y + long * 0.3f, x - neck, from.y + long * 0.55f)
+        cubicTo(x - neck, y - r * 1.2f, x - r, y - r * 0.8f, x - r, y); cubicTo(x - r, y + r * 1.3f, x + r, y + r * 1.3f, x + r, y)
+        cubicTo(x + r, y - r * 0.8f, x + neck, y - r * 1.2f, x + neck, from.y + long * 0.55f); cubicTo(x + neck, from.y + long * 0.3f, x + wide * 0.35f, from.y + long * 0.12f, x + wide, from.y); close()
+    }, paint)
+    drawCircle(Color.White.copy(alpha = 0.35f), r * 0.24f, Offset(x - r * 0.35f, y - r * 0.1f))
+}
+
+/** What comes off it: drops on their way down, the trail where it slid, and what stays on the wall when it is pulled off. In pixels and seconds. */
+class Goo(private val orb: Float, private val u: Float) {
+    class Drop(val x: Float, var y: Float, val r: Float) { var v = 0f }
+    val drops = ArrayList<Drop>()
+    var wall: Wall? = null; private set
+    /** Where it hit, where it is now, along the wall and at it. */
+    var x = 0f; private set; var y = 0f; private set; var startY = 0f; private set
+    var seed = 0; private set
+    /** How long ago it was pulled off, or less than 0 while it still sticks. */
+    var off = -1f; private set
+    val empty get() = wall == null && drops.isEmpty()
+
+    fun clear() { drops.clear(); wall = null; off = -1f }
+    fun stick(w: Wall, at: Offset, s: Int) { clear(); wall = w; x = at.x; y = at.y; startY = at.y; seed = s }
+    fun slide(to: Float) { y = to }
+    fun pull() { if (wall != null) off = 0f }
+    fun fall(from: Offset, r: Float) { drops += Drop(from.x, from.y, r) }
+
+    /** One frame. [land] hears where a drop reaches the floor. */
+    fun step(dt: Float, floor: Float, land: (Drop) -> Unit) {
+        val i = drops.iterator(); while (i.hasNext()) { val d = i.next(); d.v += 2_400f * u * dt; d.y += d.v * dt; if (d.y >= floor) { i.remove(); land(d) } }
+        if (off >= 0f) { off += dt; if (off > STAYS) { wall = null; off = -1f } }
+    }
+
+    fun draw(g: DrawScope, helper: Offset) = with(g) {
+        for (d in drops) { val s = (d.v / (2_000f * u)).coerceIn(0f, 0.7f); drawOval(BLUE, Offset(d.x - d.r * (1 - 0.3f * s), d.y - d.r * (1 + s)), androidx.compose.ui.geometry.Size(d.r * 2 * (1 - 0.3f * s), d.r * 2 * (1 + s))) }
+        val w = wall ?: return@with; val left = (1f - off.coerceAtLeast(0f) / STAYS).coerceIn(0f, 1f)
+        fun at(a: Float, n: Float) = when (w) { Wall.Left -> Offset(x + n, y + a); Wall.Right -> Offset(x - n, y + a); Wall.Ceiling -> Offset(x + a, y + n); Wall.Floor -> Offset(x + a, y - n) }
+        // Where it slid.
+        if (w.side && y - startY > 2 * u) { val out = if (w == Wall.Left) 1 else -1; val top = startY - orb * 0.75f
+            drawPath(Path().apply { moveTo(x, top); quadraticTo(x + out * orb * 0.3f, startY, x + out * orb * 0.36f, y); quadraticTo(x + out * orb * 0.36f, y + orb * 0.35f, x, y + orb * 0.5f); close() }, Brush.verticalGradient(listOf(VIOLET.copy(alpha = 0.05f * left), VIOLET.copy(alpha = 0.6f * left)), top, y)) }
+        if (off < 0f) return@with
+        // What is left on the wall draws together and fades.
+        val shrink = 1f - 0.45f * (1f - left); val all = Brush.linearGradient(listOf(VIOLET.copy(alpha = 0.9f * left), BLUE.copy(alpha = 0.9f * left)), at(-orb, 0f), at(orb, orb * 0.4f))
+        drawPath(Path().apply { SplatMath.edge(seed, 1f).forEachIndexed { i, (a, n) -> val p = at(a * orb * shrink, n * orb * 0.34f * left); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }, all)
+        // Strings between it and the wall, thinner the further it gets, until they snap.
+        val far = hypot(helper.x - x, helper.y - y) / orb; if (far < SNAPS && off < 0.6f) for ((k, a) in listOf(-0.5f, -0.18f, 0.14f, 0.46f).withIndex()) {
+            val p = at(a * orb * 1.3f, orb * 0.1f); val q = helper + Offset(a * orb * (if (w.side) 0f else 0.7f), a * orb * (if (w.side) 0.7f else 0f)); val thin = orb * (0.15f - 0.02f * k) * (1f - far / SNAPS)
+            drawPath(Path().apply { moveTo(p.x, p.y); quadraticTo((p.x + q.x) / 2, (p.y + q.y) / 2 + orb * 0.16f * far, q.x, q.y) }, Brush.linearGradient(listOf(VIOLET, BLUE), p, q), style = androidx.compose.ui.graphics.drawscope.Stroke(thin.coerceAtLeast(1f), cap = StrokeCap.Round))
+        }
+    }
+    companion object { const val STAYS = 2.4f; private const val SNAPS = 2.6f }
 }

@@ -25,6 +25,8 @@ object OrbSettings {
 
 /** What is playing now, from the notification access the app may already have. Null when there is none or no access. */
 object OrbMedia {
+    /** Whether something is really playing: a paused video isn't music. */
+    fun playing(c: Context): Boolean = runCatching { c.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).any { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING } }.getOrDefault(false)
     fun nowPlaying(c: Context): String? = runCatching {
         val msm = c.getSystemService(MediaSessionManager::class.java)
         val s = msm.getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING } ?: msm.getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).firstOrNull() ?: return null

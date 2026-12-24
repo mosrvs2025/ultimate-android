@@ -93,12 +93,13 @@ object ThoughtStore {
 /** Reads the day from what Ultimate may already read. It never asks for a permission. Off the main thread. */
 object DayReader {
     /** Not a good moment: driving, in a call, sideways (a film, a game), locked, or Do Not Disturb. */
-    fun busy(c: Context, wide: Boolean): Boolean {
+    fun busy(c: Context, wide: Boolean): Boolean = wide || hushed(c) || c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+    /** Not even when you play with it: driving, in a call, locked. */
+    fun hushed(c: Context): Boolean {
         val turn = app.ultimate.drive.DriveSignal.turn.value
-        return wide || app.ultimate.drive.DriveSignal.car.value != null || turn != null && System.currentTimeMillis() - turn.atMs < 120_000 ||
+        return app.ultimate.drive.DriveSignal.car.value != null || turn != null && System.currentTimeMillis() - turn.atMs < 120_000 ||
             c.getSystemService(android.media.AudioManager::class.java).mode != android.media.AudioManager.MODE_NORMAL ||
-            c.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked ||
-            c.getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+            c.getSystemService(android.app.KeyguardManager::class.java).isKeyguardLocked
     }
 
     fun read(c: Context, battery: Int?, charging: Boolean, onForMin: Int): DayFacts {

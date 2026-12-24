@@ -299,6 +299,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Coming home lands softly in it.
     val firstPress = remember { homePresses }
     LaunchedEffect(homePresses) { if (homePresses != firstPress && still && rootH > 0f) water.drop(Offset(view.width / 2f, rootH), 0.55f) }
+    // The helper has weight here: where it hits a wall, or drips on the floor, the water moves.
+    LaunchedEffect(Unit) { app.ultimate.orb.Buddy.bumps.collect { b -> if (still && view.hasWindowFocus()) water.drop(Offset(b.x, b.y), b.strength) } }
     // An app you leave goes away like everything else: Android moves its window, this plays its card into its icon.
     val showLeaving by androidx.compose.runtime.rememberUpdatedState(fxNow.apps && fxNow.goodbye != Goodbye.Fade && (autoLoad || AppLeaving.forTests != null))
     androidx.compose.runtime.SideEffect { AppLeaving.wanted = showLeaving }
