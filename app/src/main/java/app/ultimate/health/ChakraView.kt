@@ -177,6 +177,8 @@ internal fun ChakraDayView(
     val cardBg = if (look.light) Color(0xFFFFFDF8) else Color(0xFF0E1621)
     val cardBorder = look.grid.copy(alpha = if (look.light) 0.55f else 0.7f)
     val selectedReading = selected?.let { sel -> readings.firstOrNull { it.center == sel } }
+    // From the ground up, as the seven are usually gone through.
+    val asking = selectedReading ?: readings.lastOrNull { it.source != ChakraLevelSource.DirectRating } ?: readings.last()
 
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Ink figure + vertical 7-light spine card
@@ -235,6 +237,17 @@ internal fun ChakraDayView(
                     Text("Orbs", color = look.pulse, fontSize = 12.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
                 }
             }
+
+            // The check-in comes first, so it is there without scrolling: it asks about one center after another.
+            // Tapping a center below asks about that one.
+            ChakraDirectRatePanel(
+                reading = asking,
+                left = readings.count { it.source != ChakraLevelSource.DirectRating },
+                chosen = selectedReading != null,
+                look = look,
+                onRate = { level -> tick(); triggerRate(asking.center, level); selected = null },
+                onClose = { selected = null },
+            )
 
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val compact = maxWidth < 340.dp
@@ -304,19 +317,6 @@ internal fun ChakraDayView(
                         }
                     }
                 }
-            }
-
-            // Direct 1-5 rating tray when a center is tapped
-            if (selectedReading != null) {
-                ChakraDirectRatePanel(
-                    reading = selectedReading,
-                    look = look,
-                    onRate = { level ->
-                        tick()
-                        triggerRate(selectedReading.center, level)
-                    },
-                    onClose = { selected = null },
-                )
             }
 
             Text(
@@ -903,6 +903,8 @@ private fun ChakraCompactLegend(
 @Composable
 private fun ChakraDirectRatePanel(
     reading: ChakraReading,
+    left: Int,
+    chosen: Boolean,
     look: LookTokens,
     onRate: (Int) -> Unit,
     onClose: () -> Unit,
@@ -930,13 +932,13 @@ private fun ChakraDirectRatePanel(
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "Done",
+                if (chosen) "Back" else if (left == 0) "All seven done" else "$left to go",
                 color = look.dim,
                 fontSize = 12.sp,
                 fontFamily = look.face,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onClose)
+                    .clickable(enabled = chosen, onClick = onClose)
                     .padding(horizontal = 6.dp, vertical = 4.dp),
             )
         }

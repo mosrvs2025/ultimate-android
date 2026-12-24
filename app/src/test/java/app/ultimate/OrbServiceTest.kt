@@ -123,6 +123,35 @@ class OrbServiceTest {
         c.destroy(); prefs.edit().clear().commit()
     }
 
+    /** Thrown for real: it flies off, comes down, and settles inside the screen at the height it started from. */
+    @Test fun thrownItFliesAndSettles() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(50))
+        fun at() = (orb.layoutParams as WindowManager.LayoutParams).let { it.x to it.y }
+        fun touch(a: Int, x: Float, ms: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
+        touch(MotionEvent.ACTION_DOWN, 10f, 0); for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + 20f * k, 10L * k); touch(MotionEvent.ACTION_UP, 130f, 60)
+        val seen = HashSet<Pair<Int, Int>>(); repeat(120) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32)); seen += at() }
+        assertTrue("it moved through ${seen.size} places", seen.size > 15); assertTrue("it never fell: $seen", seen.any { it.second > 230 })
+        repeat(200) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32)) }
+        assertEquals(200, at().second); assertEquals(prefs.getInt("x", -1), at().first)
+        c.destroy(); prefs.edit().clear().commit()
+    }
+
+    @Test fun theNumberCountsDownWhenOneIsClearedAndOpensItsCard() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val live = app.ultimate.inbox.LiveNotifications; val soon = System.currentTimeMillis() + 1_000
+        val c = Robolectric.buildService(OrbService::class.java).create(); org.junit.Assume.assumeTrue(BuildConfig.HAS_INBOX)
+        fun idle() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(64))
+        for (k in listOf("a", "b")) live.wait(k, app.ultimate.inbox.Waiting(k, "p.$k", k, "Hello", "there", soon))
+        app.ultimate.orb.Buddy.news.value = app.ultimate.inbox.News.fresh(live.waiting.value.values, app.ultimate.orb.Buddy.seen(context)); assertEquals(2, app.ultimate.orb.Buddy.news.value)
+        live.remove("a"); assertEquals(1, live.waiting.value.size)
+        val before = windows().size; c.get().onStartCommand(android.content.Intent(OrbService.NEWS), 0, 1); idle()
+        assertEquals(before + 1, windows().size); assertEquals(0, app.ultimate.orb.Buddy.news.value)
+        c.destroy(); live.waiting.value = emptyMap(); context.getSharedPreferences("orb", 0).edit().clear().commit()
+    }
+
     @Test fun aStartThatNeverFinishedLeavesTheOrbOff() {
         context.getSharedPreferences("orb", 0).edit().putBoolean("on", true).putBoolean("starting", true).commit()
         ShadowSettings.setCanDrawOverlays(true)

@@ -25,6 +25,8 @@ import app.ultimate.core.UltimateTheme
 import app.ultimate.drive.CarLink
 import app.ultimate.drive.DashCamService
 import app.ultimate.drive.DriveSignal
+import app.ultimate.inbox.News
+import app.ultimate.inbox.Waiting
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.*
@@ -94,6 +96,26 @@ class VoiceShotsTest {
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(600); save("buddy-thinking")
         compose.mainClock.advanceTimeBy(2_500); save("buddy-thoughts")
         compose.onNodeWithText("Rough").performClick(); assertEquals(listOf("Rough"), tapped)
+    }
+
+    @Test fun whatTheNumberMeans() {
+        val now = 10_000_000L; fun w(k: String, p: String, a: String, t: String, x: String, m: Int) = Waiting(k, p, a, t, x, now - m * 60_000L)
+        val all = listOf(w("1", "a.chat", "Messages", "Sam", "Are we still on for tonight?", 2), w("2", "a.chat", "Messages", "Ana", "Sent you the photos", 9), w("3", "a.mail", "Mail", "Your order has shipped", "It arrives on Friday", 31), w("4", "a.cal", "Calendar", "Team lunch", "Tomorrow at noon", 300))
+        val opened = mutableListOf<String>(); compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF33506B))) { NewsCard(true, News.groups(all, now - 60 * 60_000L), BuddyLook.Dots, now, { opened += it.key }, {}) {} } } }
+        compose.mainClock.advanceTimeBy(1_500); compose.onNodeWithText("3 new from 2 apps").assertExists(); save("helper-news")
+        // Several unfold first; a single one opens.
+        compose.onNodeWithText("Messages · 2").performClick(); compose.mainClock.advanceTimeBy(1_000); assertTrue(opened.isEmpty()); save("helper-news-open")
+        compose.onNodeWithText("Sent you the photos").performClick(); compose.mainClock.advanceTimeBy(300); compose.onNodeWithText("Mail").performClick(); compose.mainClock.advanceTimeBy(300); assertEquals(listOf("2", "3"), opened)
+    }
+
+    @Test fun onTheMove() {
+        compose.mainClock.autoAdvance = false
+        fun m(x: Float, y: Float, hit: Float = 0f, side: Float = 0f) = BuddyMove().also { it.vx = x; it.vy = y; it.hit = hit; it.side = side }
+        val all = listOf(m(0f, 0f), m(0.35f, 0f), m(1f, 0f), m(0.7f, -0.7f), m(0f, 1f), m(-0.5f, 0.2f, 1f, 1f), m(0f, -0.4f, 1f))
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
+            all.chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { v -> androidx.compose.foundation.layout.Box(Modifier.padding(2.dp).background(Color(0xFF2B4560))) { BuddyFace(l, Mood.Calm, Modifier.size(88.dp).padding(6.dp), move = v) } } } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-moving")
     }
 
     @Test fun everyFace() {

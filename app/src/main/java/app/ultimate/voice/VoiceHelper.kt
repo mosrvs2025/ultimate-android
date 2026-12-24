@@ -205,6 +205,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     // ---- questions
 
     private suspend fun question(text: String): VoiceReply {
+        SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
         val q = ask.read(text, names)
         val a = if (q.answers) ask.reader.answer(q) else null
         if (a != null) return VoiceReply(a.title, a.detail, a.rows + listOfNotNull(a.more), a.need, VoiceWords.of(a))

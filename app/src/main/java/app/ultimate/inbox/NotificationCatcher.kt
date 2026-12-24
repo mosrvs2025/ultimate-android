@@ -28,12 +28,14 @@ class NotificationCatcher : NotificationListenerService() {
     // Samsung and Android can drop the listener to save battery; asking to be bound again brings it back without the user.
     override fun onListenerDisconnected() {
         log.connected(false)
+        LiveNotifications.waiting.value = emptyMap()
         if (BuildConfig.HAS_FOOTPRINT) runCatching { app.ultimate.footprint.MediaWatcher.stop() }
         runCatching { requestRebind(android.content.ComponentName(this, NotificationCatcher::class.java)) }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         runCatching { LiveNotifications.put(sbn.key, sbn.notification.contentIntent) }
+        runCatching { LiveNotifications.wait(sbn.key, waiting(sbn)) }
         // Your navigation app's next turn, for Drive mode (kept in memory, never logged).
         runCatching { app.ultimate.drive.DriveSignal.onPosted(this, sbn.packageName, sbn.notification) }
         // Which app plays your music, learned from its player notification (only the app's name and a count are kept).
@@ -73,6 +75,18 @@ class NotificationCatcher : NotificationListenerService() {
             if (BuildConfig.HAS_RULES) (application as UltimateApp).rules.fire(RuleEvent.Notification(sbn.packageName, app, title, body))
             if (System.currentTimeMillis() - lastTrim > 3_600_000L) { lastTrim = System.currentTimeMillis(); log.trim() }
         }
+    }
+
+    /** What the helper's number counts: something a person would look at. Not silent ones, players, progress bars, or apps you left out. */
+    private fun waiting(sbn: StatusBarNotification): Waiting? {
+        val n = sbn.notification; val e = n.extras
+        if (log.paused || n.flags and Notification.FLAG_GROUP_SUMMARY != 0) return null
+        val standing = n.flags and Notification.FLAG_ONGOING_EVENT != 0 || n.category == Notification.CATEGORY_TRANSPORT || e.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || e.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
+        val title = (e.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) ?: e.getCharSequence(Notification.EXTRA_TITLE))?.toString().orEmpty(); val text = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        if (LogRules.skip(sbn.packageName, packageName, standing, title, text, log.excluded)) return null
+        val rank = Ranking(); if (currentRanking?.getRanking(sbn.key, rank) == true && rank.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT) return null
+        val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
+        return Waiting(sbn.key, sbn.packageName, app, title, text, sbn.postTime)
     }
 
     // How it left: tapped (you opened it), swiped, cleared with the rest, or taken back by the app itself (for example
