@@ -26,8 +26,8 @@
 <PartDraw x="0" y="0" width="450" height="450" pivotX="0.5" pivotY="0.5"><Arc centerX="225" centerY="225" width="414" height="414" startAngle="285" endAngle="286"><Stroke color="#FFFF5E7E" thickness="11" cap="ROUND"></Stroke><Transform target="endAngle" value="285 + 60 * clamp(([HEART_RATE] - 40) / 140, 0.02, 1)"></Transform></Arc></PartDraw>
 <Group name="heart" x="76" y="78" width="96" height="76"><Launch target="HEALTH_HEART_RATE"></Launch>
 <Group name="beat" x="0" y="0" width="96" height="34" pivotX="0.5" pivotY="0.5"><Transform target="scaleX" value="1 + 0.12 * clamp(sin([SECOND_MILLISECOND] * 6.283185), 0, 1)"></Transform><Transform target="scaleY" value="1 + 0.12 * clamp(sin([SECOND_MILLISECOND] * 6.283185), 0, 1)"></Transform>
-<PartDraw x="0" y="0" width="96" height="34" pivotX="0.5" pivotY="0.5"><Ellipse x="35.5" y="6" width="14" height="14"><Fill color="#FFFF5E7E"></Fill></Ellipse><Ellipse x="46.5" y="6" width="14" height="14"><Fill color="#FFFF5E7E"></Fill></Ellipse></PartDraw>
-<PartDraw x="40.5" y="9.5" width="15" height="15" pivotX="0.5" pivotY="0.5" angle="45"><RoundRectangle x="0" y="0" width="15" height="15" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#FFFF5E7E"></Fill></RoundRectangle></PartDraw></Group>
+<PartDraw x="0" y="0" width="96" height="34" pivotX="0.5" pivotY="0.5"><Ellipse x="36" y="6" width="14" height="14"><Fill color="#FFFF5E7E"></Fill></Ellipse><Ellipse x="46" y="6" width="14" height="14"><Fill color="#FFFF5E7E"></Fill></Ellipse></PartDraw>
+<PartDraw x="41" y="10" width="14" height="14" pivotX="0.5" pivotY="0.5" angle="45"><RoundRectangle x="0" y="0" width="14" height="14" cornerRadiusX="2" cornerRadiusY="2"><Fill color="#FFFF5E7E"></Fill></RoundRectangle></PartDraw></Group>
 <Condition><Expressions><Expression name="beating">[HEART_RATE] &gt; 0</Expression></Expressions>
 <Compare expression="beating">
 <PartText x="0" y="30" width="96" height="34"><Text align="CENTER"><Font family="SYNC_TO_DEVICE" size="27" color="#FFFFFFFF" weight="MEDIUM"><Template>%s<Parameter expression="round([HEART_RATE])"></Parameter></Template></Font></Text></PartText></Compare><Default>

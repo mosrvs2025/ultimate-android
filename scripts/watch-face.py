@@ -74,7 +74,7 @@ def info():
     def value(body, y=30, color="#FFFFFFFF", size=27): return text(y, 34, size, body, color, "MEDIUM", w=96)
     beat = "1 + 0.12 * clamp(sin(%s * %f), 0, 1)" % (S, PI2)
     red = "#FFFF5E7E"  # Two round shoulders and a square on its corner.
-    heart = group("beat", tr("scaleX", beat), tr("scaleY", beat), draw(dot(42.5, 13, 7, red), dot(53.5, 13, 7, red), w=96, h=34), draw(el("RoundRectangle", fill(red), x=0, y=0, width=15, height=15, cornerRadiusX=2, cornerRadiusY=2), x=40.5, y=9.5, w=15, h=15, angle=45), w=96, h=34, pivotX=0.5, pivotY=0.5)
+    heart = group("beat", tr("scaleX", beat), tr("scaleY", beat), draw(dot(43, 13, 7, red), dot(53, 13, 7, red), w=96, h=34), draw(el("RoundRectangle", fill(red), x=0, y=0, width=14, height=14, cornerRadiusX=2, cornerRadiusY=2), x=41, y=10, w=14, h=14, angle=45), w=96, h=34, pivotX=0.5, pivotY=0.5)
     cell = lambda color: draw(el("RoundRectangle", stroke("#FFFFFFFF", 2.5), x=33, y=9, width=27, height=14, cornerRadiusX=4, cornerRadiusY=4), dot(63.5, 16, 2, "#FFFFFFFF")) + draw(el("RoundRectangle", fill(color), x=36, y=12, width=21, height=8, cornerRadiusX=2, cornerRadiusY=2, ), w=96, h=34)
     feet = draw(*[el("Ellipse", fill(A), x=x, y=y, width=w, height=h) for x, y, w, h in ((36, 10, 10, 15), (38, 27, 7, 6), (51, 3, 10, 15), (52, 20, 7, 6))], w=96, h=34)
     charge = cond([("low", "[BATTERY_PERCENT] <= 20", cell("#FFFF5252")), ("charging", "[BATTERY_CHARGING_STATUS]", cell("#FF4CD98A"))], cell(B))
