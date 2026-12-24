@@ -20,6 +20,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
@@ -76,6 +78,20 @@ class GlowShotsTest {
         compose.setContent { UltimateTheme { Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { listOf(app.ultimate.orb.BuddyLook.Dots, app.ultimate.orb.BuddyLook.Bot, app.ultimate.orb.BuddyLook.Drop).forEach { l -> for (on in listOf(false, true)) Row { listOf(90, 50, 35, 20, 8).forEach { v ->
             app.ultimate.orb.BuddyFace(l, app.ultimate.orb.BuddyMind.mood(app.ultimate.orb.BuddyMind.Facts(battery = v, charging = on)), Modifier.size(73.dp).padding(6.dp), pep = app.ultimate.orb.Pep(v, on)) } } } } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_400); save("helper-energy")
+    }
+
+    @Test fun lockedAndPluggedIn() {
+        compose.mainClock.autoAdvance = false; var gone = 0
+        compose.setContent { UltimateTheme { LockedGlow(GlowChoice(), PlugFacts(38, false, "full in 48 min"), 40.dp, app.ultimate.orb.BuddyLook.Dots, app.ultimate.orb.VibeTalk.On.Plug, app.ultimate.orb.VibeTalk.On.Plug.lines[0]) { gone++ } } }
+        compose.mainClock.advanceTimeBy(1_700); save("glow-locked"); compose.onNodeWithText("38%").assertExists(); assertEquals(0, gone)
+        compose.onNodeWithText("38%").performClick(); assertEquals(1, gone)
+    }
+
+    /** The lower half of the page, where running low and Wi-Fi are. */
+    @Test fun theLowerHalf() {
+        compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { GlowPage {} } }; compose.mainClock.advanceTimeBy(300)
+        repeat(3) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.85f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.2f), 300) }; compose.mainClock.advanceTimeBy(900) }
+        save("glow-page-low"); compose.onNodeWithText("When it runs low").assertExists()
     }
 
     @Test fun tapThePillToChangeIt() {

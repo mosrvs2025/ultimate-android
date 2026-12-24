@@ -206,9 +206,9 @@ private fun DrawScope.charged(look: BuddyLook, d: Float, c: Offset, colors: List
         drawPath(wave, Brush.verticalGradient(listOf(colors.first().copy(alpha = 0.55f), colors.last().copy(alpha = 0.35f)), y, box.bottom.coerceAtLeast(y + 1f)), alpha = a * (0.8f - 0.3f * k))
     } }
     val beat = (s * 9f).toInt()
-    for (k in 0..2) {
-        val live = GlowMath.smooth(0.5f + 1.2f * kotlin.math.sin(s * (1.9f + k * 0.5f) + k * 2.1f)); if (live < 0.05f) continue
-        val from = s * (1.1f + 0.3f * k) * (if (k == 1) -1 else 1) + k * 2.1f; val p = Path()
+    for (k in 0..3) {
+        val live = GlowMath.smooth(0.7f + 1.2f * kotlin.math.sin(s * (1.9f + k * 0.5f) + k * 2.1f)); if (live < 0.05f) continue
+        val from = s * (1.1f + 0.3f * k) * (if (k % 2 == 1) -1 else 1) + k * 1.9f; val p = Path()
         for (i in 0..9) { val t = from + i * 0.085f; val r = d * (0.505f + 0.035f * GlowMath.jag(i, beat, k) * minOf(1f, i / 2f, (9 - i) / 2f)); val x = c.x + r * kotlin.math.cos(t); val yy = c.y + r * kotlin.math.sin(t); if (i == 0) p.moveTo(x, yy) else p.lineTo(x, yy) }
         drawPath(p, colors[k % colors.size], alpha = 0.6f * a * live, style = Stroke(d * 0.05f, cap = StrokeCap.Round)); drawPath(p, Color.White, alpha = 0.95f * a * live, style = Stroke(d * 0.018f, cap = StrokeCap.Round))
     }

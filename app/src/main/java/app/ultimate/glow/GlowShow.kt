@@ -55,6 +55,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.ultimate.core.motionOn
+import app.ultimate.orb.DayReader
 import app.ultimate.orb.OverlayOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -101,7 +102,7 @@ object GlowShow {
             Intent.ACTION_USER_PRESENT -> main.postDelayed({ showLow(app) }, 900)
         } } }
         runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
-        Surroundings(app) { m -> felt.tryEmit(m); if (m is Moment.Link && GlowChoice.load(app).link && !app.ultimate.orb.DayReader.busy(app, wide(app))) play(app, GlowChoice.load(app), m) }.start()
+        Surroundings(app) { m -> felt.tryEmit(m); if (m is Moment.Link && GlowChoice.load(app).link && !DayReader.busy(app, wide(app))) play(app, GlowChoice.load(app), m) }.start()
     }
 
     private var watch: LowWatch? = null
@@ -123,7 +124,7 @@ object GlowShow {
 
     /** Never lights up a dark phone for it: that would cost the very thing it is about. */
     private fun showLow(c: Context) {
-        val mark = due ?: return; if (plugged.value || dark(c) || app.ultimate.orb.DayReader.busy(c, wide(c))) return
+        val mark = due ?: return; if (plugged.value || dark(c) || DayReader.busy(c, wide(c))) return
         due = null; val m = Moment.Low(mark); felt.tryEmit(m); val g = GlowChoice.load(c); if (g.low) play(c, g, m)
     }
     private fun unplugged(c: Context) {
@@ -218,6 +219,20 @@ internal fun GlowPill(g: GlowChoice, first: PlugFacts, m: Moment, onTap: (() -> 
     if (onTap != null) { Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 20.dp).background(Color.White.copy(alpha = 0.25f))); Icon(Icons.Rounded.Palette, "Change the animation", Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.85f)) }
 }
 
+/** Black, the light, how full it is, and the helper with its own word on that. */
+@Composable
+internal fun LockedGlow(g: GlowChoice, f: PlugFacts, corner: Dp, look: app.ultimate.orb.BuddyLook, said: app.ultimate.orb.VibeTalk.On?, line: String?, leave: () -> Unit) = Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null, onClick = leave)) {
+    GlowScene(g, f, corner, pill = false, onEnd = leave)
+    var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
+    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (said != null && line != null) {
+            app.ultimate.orb.BuddyFace(look, said.mood, Modifier.size(128.dp).padding(10.dp), pep = app.ultimate.orb.Pep(f.level, true, g.color.at(f.level)))
+            Text(line, Modifier.padding(horizontal = 32.dp, vertical = 16.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        Text("${counted(f.level, up, false)}%", color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Thin); Text(f.left ?: "charging", color = Color.White.copy(alpha = 0.65f), fontSize = 17.sp)
+    }
+}
+
 /** The same over the lock screen: black, the light, how full it is. Any touch closes it, and nothing private is on it. */
 class GlowActivity : ComponentActivity() {
     override fun onCreate(b: android.os.Bundle?) {
@@ -227,15 +242,8 @@ class GlowActivity : ComponentActivity() {
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         val g = GlowChoice.load(this); val f = PlugFacts.read(this)
         setContent {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null) { leave() }) {
-                GlowScene(g, f, remember { GlowShow.corner(windowManager, this@GlowActivity) }) { leave() }
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    val said = remember { if (app.ultimate.orb.VibeTalk.wanted(this@GlowActivity)) app.ultimate.orb.VibeTalk.of(Moment.Plug(), f.level, java.time.LocalTime.now().hour, false) else null }
-                    var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
-                    if (said != null) { app.ultimate.orb.BuddyFace(app.ultimate.orb.Buddy.look(this@GlowActivity), said.mood, Modifier.size(112.dp).padding(8.dp), pep = app.ultimate.orb.Pep(f.level, true, g.color.at(f.level))); Text(remember { app.ultimate.orb.VibeTalk.line(said, emptyList()) }, Modifier.padding(horizontal = 32.dp, vertical = 14.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
-                    Text("${counted(f.level, up, false)}%", color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Thin); Text(f.left ?: "charging", color = Color.White.copy(alpha = 0.65f), fontSize = 17.sp)
-                }
-            }
+            val said = remember { if (app.ultimate.orb.VibeTalk.wanted(this)) app.ultimate.orb.VibeTalk.of(Moment.Plug(), f.level, java.time.LocalTime.now().hour, false) else null }
+            LockedGlow(g, f, remember { GlowShow.corner(windowManager, this) }, app.ultimate.orb.Buddy.look(this), said, remember { said?.let { app.ultimate.orb.VibeTalk.line(it, emptyList()) } }) { leave() }
         }
     }
     private fun leave() { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }

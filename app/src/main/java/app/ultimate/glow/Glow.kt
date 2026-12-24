@@ -121,7 +121,7 @@ private val DEEP = floatArrayOf(-1f, 0f, 0.35f, 0.9f, 1.7f, 3f, 5f, 8f)
 private val FALL = floatArrayOf(0.55f, 0.95f, 0.9f, 0.55f, 0.3f, 0.15f, 0.05f, 0f)
 
 /** A bolt along the edge from [from] to [to], [n] and [k] its shape, leaning inwards so that it isn't cut off by the rim. */
-private fun DrawScope.bolt(edge: Edge, from: Float, to: Float, n: Int, k: Int, tall: Float, tmp: Path, c: Color, w: Float, a: Float) {
+internal fun DrawScope.bolt(edge: Edge, from: Float, to: Float, n: Int, k: Int, tall: Float, tmp: Path, c: Color, w: Float, a: Float) {
     val steps = maxOf(8, (abs(to - from) * 200).toInt()); tmp.reset()
     for (i in 0..steps) {
         val q = i / steps.toFloat(); val t = from + (to - from) * q

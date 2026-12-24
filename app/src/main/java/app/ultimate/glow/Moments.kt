@@ -63,7 +63,7 @@ object DrainMath {
     /** How high up the screen the light still stands: from the top down to [to]. */
     fun line(s: Float, to: Float, total: Float): Float { val t = ((s - total * 0.08f) / (total * 0.5f)).coerceIn(0f, 1f); return 1f - (1f - to) * t * t * (3 - 2 * t) }
     /** Two stutters and it is out. Far enough apart not to strobe. */
-    fun strength(s: Float, total: Float): Float { fun dip(at: Float) = exp(-((s - total * at) / 0.07f).let { it * it }); return (GlowMath.smooth(s / 0.12f) * (1f - 0.75f * dip(0.6f) - 0.85f * dip(0.74f)) * GlowMath.smooth((total - s) / (total * 0.22f))).coerceIn(0f, 1f) }
+    fun strength(s: Float, total: Float): Float { fun dip(at: Float): Float { val x = (s - total * at) / 0.07f; return exp(-x * x) }; return (GlowMath.smooth(s / 0.12f) * (1f - 0.75f * dip(0.6f) - 0.85f * dip(0.74f)) * GlowMath.smooth((total - s) / (total * 0.22f))).coerceIn(0f, 1f) }
     /** Redder the less there is left. */
     fun colors(mark: Int) = when { mark >= 50 -> listOf(Color(0xFFFF8A3D), Color(0xFFFF4B3D), Color(0xFFFF6A3D)); mark >= 20 -> listOf(Color(0xFFFF5A4F), Color(0xFFFF2E4D), Color(0xFFFF7A3D)); else -> listOf(Color(0xFFFF1F3D), Color(0xFFD10F2E), Color(0xFFFF4A3D)) }
 }
@@ -76,7 +76,10 @@ internal fun DrawScope.drainFrame(style: GlowStyle, colors: List<Color>, s: Floa
     else clipRect(0f, y, size.width, size.height) { glowFrame(style, colors, 2.1f + s * 0.8f, a, 50, edge, tmp) }
     // The two places where it stands, one on each side.
     var lo = 0f; var hi = 0.5f; repeat(14) { val m = (lo + hi) / 2; if (edge.place(m, 1) > y) lo = m else hi = m }
-    for (t in floatArrayOf(lo, 1f - lo)) spark(edge.at(t), 34f * u, colors.first(), a)
+    // Electric crackles all the way up what is left of it, weaker as it goes.
+    if (style == GlowStyle.Electric || style == GlowStyle.Storm) { val n = (s * 16).toInt(); val left = 1f - 0.45f * s / total; for (side in 0..1) { val foot = side.toFloat(); val top = if (side == 0) lo else 1f - lo
+        bolt(edge, foot, top, n, side, 20f * u * left, tmp, colors.first(), 3f * u, a * left); bolt(edge, foot, top, n + 7, side + 2, 13f * u * left, tmp, colors[1], 1.8f * u, a * left * 0.8f) } }
+    for (t in floatArrayOf(lo, 1f - lo)) spark(edge.at(t), 38f * u, colors.first(), a)
     // What falls off on the way down.
     for (i in 0 until 26) {
         val born = total * 0.06f + total * 0.55f * i / 26f; val age = s - born; if (age < 0f || age > 0.9f) continue
