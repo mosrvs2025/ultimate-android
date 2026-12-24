@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.glassFill
 import app.ultimate.context.Motion
 import app.ultimate.context.MotionSampler
 import app.ultimate.context.UiMorph
@@ -66,7 +67,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -100,6 +101,7 @@ import app.ultimate.core.formatBytes
 import kotlinx.coroutines.flow.combine
 import app.ultimate.core.GooeyProgress
 import app.ultimate.core.motionOn
+import app.ultimate.core.AliveColors
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.runtime.collectAsState
@@ -159,6 +161,8 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val hasSend = app.tools.any { it.id == "send" }
     var shut by remember { mutableStateOf(prefs.getStringSet("shut", emptySet()).orEmpty()) }
     fun fold(name: String) { shut = if (name in shut) shut - name else shut + name; prefs.edit().putStringSet("shut", shut).apply(); app.insights.count("home.fold.$name") }
+    val alive = app.ultimate.core.LocalAlive.current != null
+    val globeTools = remember { app.tools }
     val senseTools = remember { app.tools.filter { it.id == "blueprint" } }
     LazyVerticalGrid(
         GridCells.Fixed(cols), Modifier.padding(pad), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -211,6 +215,10 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                 active = tool.id in runningIds, stop = app.work.sources.firstOrNull { it.workId == tool.id }?.takeIf { src -> running.any { it.first === src } },
                 onLibrary = { shell.showLibraryOf(tool.id) }, onClick = { shell.open(tool) },
             )
+        }
+        if (alive && app.tools.size > 12) {
+            item(key = "globe-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("All ${globeTools.size} tools", "Spin the globe", "Globe" in shut) { fold("Globe") } }
+            if ("Globe" !in shut) item(key = "globe", span = { GridItemSpan(maxLineSpan) }) { ToolGlobe(globeTools, onOpen = { app.insights.count("home.globe"); shell.open(it) }) }
         }
         if (pending.isNotEmpty()) item(key = "unfinished", span = { GridItemSpan(maxLineSpan) }) {
             Column {
@@ -352,8 +360,8 @@ private fun CompactTile(modifier: Modifier, tool: Tool, active: Boolean, isNew: 
                 .padding(vertical = 10.dp, horizontal = 2.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(tool.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
+            Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).toolLight(tool), contentAlignment = Alignment.Center) {
+                Icon(tool.icon, null, Modifier.size(22.dp), tint = toolInk())
             }
             Text(tool.title, Modifier.padding(top = 6.dp, start = 2.dp, end = 2.dp), style = MaterialTheme.typography.labelSmall, maxLines = 2, minLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center, overflow = TextOverflow.Ellipsis)
         }
@@ -384,9 +392,9 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
         ) {
             val icon = @Composable {
                 Box(
-                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                    Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).toolLight(tool),
                     contentAlignment = Alignment.Center,
-                ) { Icon(tool.icon, null, Modifier.size(22.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
+                ) { Icon(tool.icon, null, Modifier.size(22.dp), tint = toolInk()) }
             }
             val text = @Composable { mod: Modifier ->
                 Column(mod) {
@@ -414,6 +422,13 @@ private fun ToolTile(modifier: Modifier = Modifier, tool: Tool, wide: Boolean, a
         }
     }
 }
+
+/** Behind a tool's icon: its own two lights in the Alive look, the phone's colour otherwise. */
+@Composable
+private fun Modifier.toolLight(tool: Tool): Modifier = if (app.ultimate.core.LocalAlive.current == null) background(MaterialTheme.colorScheme.primaryContainer)
+    else AliveColors.of(tool.id).let { (a, b) -> background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(a, b))) }
+@Composable
+private fun toolInk() = if (app.ultimate.core.LocalAlive.current == null) MaterialTheme.colorScheme.onPrimaryContainer else androidx.compose.ui.graphics.Color.White
 
 private var lastSaved: Float? = null
 
@@ -534,7 +549,7 @@ private fun PinItem(tool: Tool, done: () -> Unit) {
 private fun LiveSenses(app: UltimateApp) {
     val sessions by app.senses.sessions.collectAsStateWithLifecycle()
     if (sessions.isEmpty()) return
-    androidx.compose.material3.Card(
+    app.ultimate.core.alive.Card(
         colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
         shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
     ) {
@@ -652,7 +667,7 @@ private fun KeptControls(app: UltimateApp) {
     Row(Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         kept.forEach { c ->
             key(tick) {
-                Text(AiActions.controlLabel(c), Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                Text(AiActions.controlLabel(c), Modifier.clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh)
                     .combinedClickable(onLongClick = { KeptControlsStore.remove(context, c) }) {
                         android.widget.Toast.makeText(context, AiActions.run(app, AiActions.controlCall(c)), android.widget.Toast.LENGTH_SHORT).show(); tick++
                     }.padding(horizontal = 14.dp, vertical = 9.dp), style = MaterialTheme.typography.labelLarge)

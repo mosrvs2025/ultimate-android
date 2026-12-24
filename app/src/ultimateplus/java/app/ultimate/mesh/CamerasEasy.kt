@@ -49,7 +49,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -434,7 +434,7 @@ fun AddDeviceButton(onShowCode: () -> Unit, onScan: () -> Unit) {
 @Composable
 fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions, liveVideo: Boolean = false) {
     val live = v.card == EasyCameras.Card.LIVE
-    androidx.compose.material3.Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
+    app.ultimate.core.alive.Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp)) {
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(10.dp).clip(CircleShape).background(when (v.card) {

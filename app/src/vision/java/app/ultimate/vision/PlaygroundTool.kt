@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.gestures.detectTapGestures
 import app.ultimate.air.direction
 import app.ultimate.air.BlastShot
@@ -47,16 +48,16 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -141,7 +142,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
                     return@Column
                 }
                 // Five tabs no longer fit across a phone, so the row scrolls and each tab keeps its full width instead of being squeezed.
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).horizontalScroll(rememberScrollState()).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Calling only on devices that can make calls (not on Wi-Fi tablets).
                     val canCall = remember { context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TELEPHONY) }
                     (if (canCall) listOf("🎹 Piano", "✏️ Draw", "😎 Face", "🪄 AR", "📞 Call") else listOf("🎹 Piano", "✏️ Draw", "😎 Face", "🪄 AR")).forEachIndexed { i, label ->

@@ -1,5 +1,6 @@
 package app.ultimate.watch
 
+import app.ultimate.core.glassFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -23,11 +24,11 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -127,7 +128,7 @@ class WatchTool(private val app: UltimateApp) : Tool {
                     WatchMessages.GESTURES.forEach { (kind, label) ->
                         val act = chosen[kind] ?: "none"
                         val name = AirActions.CHOICES.firstOrNull { it.first == act }?.second ?: "Nothing"
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable {
                             val next = AirActions.CHOICES[(AirActions.CHOICES.indexOfFirst { it.first == act } + 1) % AirActions.CHOICES.size].first
                             chosen[kind] = next; WatchLink.setAction(context, kind, next)
                         }.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -155,13 +156,13 @@ private fun UpdateCard(version: Pair<Long, String>?) {
     val status by WatchLink.updateStatus.collectAsStateWithLifecycle()
     var sending by remember { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Watch app", fontWeight = FontWeight.SemiBold)
         Text("On the watch: ${version?.second ?: "not answering (open Ultimate+ on the watch)"} · In this phone: ${bundled?.second ?: "not included in this build"}", style = MaterialTheme.typography.bodySmall)
         val canUpdate = version != null && bundled != null && bundled.first > version.first
         when {
             version != null && version.first < 3 -> Text("This watch version can't take updates from the phone yet. Update it once with \"Install on my watch\" below; after that, updates come from here.", style = MaterialTheme.typography.bodySmall)
-            canUpdate -> androidx.compose.material3.Button({
+            canUpdate -> app.ultimate.core.alive.Button({
                 sending = true; problem = null; WatchLink.updateStatus.value = null
                 scope.launch { problem = WatchUpdater.send(context); sending = false }
             }, enabled = !sending) { Text(if (sending) "Sending…" else "Send update to watch") }
@@ -232,7 +233,7 @@ private fun InstallCard() {
                 Text("Right from this phone, over Wi-Fi. On the watch, open Settings → Developer options → Wireless debugging, turn it on, and tap \"Pair new device\". Then:",
                     style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    androidx.compose.material3.Button({ look() }) { Text("Install on my watch") }
+                    app.ultimate.core.alive.Button({ look() }) { Text("Install on my watch") }
                     // Paired before: the watch remembers this phone, so updating skips the code.
                     host?.let { h -> androidx.compose.material3.OutlinedButton({ install(h, savedPort) }) { Text("Update it") } }
                 }
@@ -254,7 +255,7 @@ private fun InstallCard() {
                 androidx.compose.material3.OutlinedTextField(code, { v -> code = v.filter(Char::isDigit).take(6) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Wi-Fi pairing code") }, keyboardOptions = digits)
                 val target = WatchInstaller.parseAddress(address)
-                androidx.compose.material3.Button({
+                app.ultimate.core.alive.Button({
                     val (h, p) = target ?: return@Button
                     stage = "working"; message = "Pairing…"
                     scope.launch {
@@ -270,7 +271,7 @@ private fun InstallCard() {
                     style = MaterialTheme.typography.bodySmall)
                 androidx.compose.material3.OutlinedTextField(portText, { portText = it.filter(Char::isDigit).take(5) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Port") }, keyboardOptions = digits)
-                androidx.compose.material3.Button({ host?.let { h -> install(h, portText.toInt()) } }, enabled = portText.toIntOrNull()?.let { it in 1..65535 } == true) { Text("Install") }
+                app.ultimate.core.alive.Button({ host?.let { h -> install(h, portText.toInt()) } }, enabled = portText.toIntOrNull()?.let { it in 1..65535 } == true) { Text("Install") }
             }
             "working" -> {
                 Text(message, style = MaterialTheme.typography.bodySmall)

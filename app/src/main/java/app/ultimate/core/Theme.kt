@@ -10,6 +10,9 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
@@ -32,6 +35,15 @@ fun UltimateTheme(content: @Composable () -> Unit) {
         Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> Dark
         else -> Light
+    }
+    val look by AppLook.flow(context).collectAsState()
+    if (look != AppLook.Phone) {
+        val field = remember { AliveField() }
+        AliveHeart(field)
+        MaterialTheme(colorScheme = AliveColors.scheme, shapes = AliveShapes, typography = AliveType) {
+            CompositionLocalProvider(LocalIndication provides LiquidTouch, LocalAlive provides field, content = content)
+        }
+        return
     }
     MaterialTheme(colorScheme = scheme) {
         // Every touch answers with a faint ring of water and the lightest tick (see LiquidTouch).

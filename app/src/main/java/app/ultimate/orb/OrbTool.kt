@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.clickable
 import android.content.Intent
 import android.net.Uri
@@ -26,10 +27,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BubbleChart
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -88,7 +89,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             var look by remember { mutableStateOf(Buddy.look(context)) }
             // Tap it to see its moods: each one is what it looks like when that is really going on.
             var mood by remember { mutableStateOf(Mood.Calm) }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
                 else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
@@ -108,7 +109,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             }
             // Appear by itself when you leave the app, so it never has to be switched on first.
             var auto by remember { mutableStateOf(OrbSettings.auto(context)) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Bring it back when I leave the app", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text("Even after you put it away. It hides while you are in Ultimate.", style = MaterialTheme.typography.bodySmall)
@@ -116,22 +117,22 @@ private fun OrbScreen(onExit: () -> Unit) {
                 GooeySwitch(auto && allowed, { want -> auto = want; OrbSettings.setAuto(context, want); if (want && !Settings.canDrawOverlays(context)) context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))) })
             }
             var tapTalks by remember { mutableStateOf(Buddy.tapTalks(context)) }
-            if (look != BuddyLook.Plain) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (look != BuddyLook.Plain) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Tap to talk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tapTalks) "Hold for tools" else "Tap for tools, hold to talk", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tapTalks, { tapTalks = it; Buddy.setTapTalks(context, it) })
             }
             var tosses by remember { mutableStateOf(Buddy.tosses(context)) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides. Really fast, and it splats" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tosses, { tosses = it; Buddy.setTosses(context, it) })
             }
             var senses by remember { mutableStateOf(Buddy.senses(context)) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Turn it and it hangs there for a moment. Not while driving", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(senses, { senses = it; Buddy.setSenses(context, it) })
             }
             var banter by remember { mutableStateOf(Buddy.banter(context)) }; var aloud by remember { mutableStateOf(Buddy.aloud(context)) }
-            if (tosses && look != BuddyLook.Plain) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (tosses && look != BuddyLook.Plain) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Talks back", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Has something to say when you throw it", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(banter, { banter = it; Buddy.setBanter(context, it) })
@@ -142,14 +143,14 @@ private fun OrbScreen(onExit: () -> Unit) {
                 }
             }
             if (look != BuddyLook.Plain) { var vibes by remember { mutableStateOf(Buddy.vibes(context)) }
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Has feelings about your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (app.ultimate.glow.Surroundings.sees(context)) "Plugging in, a low battery, Wi-Fi, headphones, heat" else "Plugging in, a low battery, headphones, heat", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(vibes, { vibes = it; Buddy.setVibes(context, it) })
                 } }
             CheckIns()
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Where it rests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 OrbMath.Place.entries.forEach { p ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { place = p; OrbSettings.setPlace(context, p) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -184,7 +185,7 @@ private fun OrbScreen(onExit: () -> Unit) {
 @Composable
 private fun CheckIns() {
     val context = LocalContext.current
-    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
     var chatty by remember { mutableStateOf(ThoughtStore.chatty(context)) }
     Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Check in on me", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

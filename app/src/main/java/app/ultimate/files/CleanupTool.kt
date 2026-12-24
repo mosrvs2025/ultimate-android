@@ -1,5 +1,6 @@
 package app.ultimate.files
 
+import app.ultimate.core.glassFill
 import android.content.Context
 import android.graphics.Bitmap
 import android.media.MediaScannerConnection
@@ -46,7 +47,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
@@ -56,10 +57,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -205,7 +206,7 @@ private fun CleanupScreen(app: UltimateApp, tool: CleanupTool, onExit: () -> Uni
                 itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
                     Row(
                         Modifier.fillMaxWidth().animateItem().appear(s.id, seen, i).pressScale(0.97f).clip(RoundedCornerShape(20.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { reviewing = s }.padding(16.dp),
+                            .glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable { reviewing = s }.padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -306,7 +307,7 @@ private fun Thumb(f: File, modifier: Modifier, size: Int = 360, id: Long = 0) {
             }.getOrNull()
         }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) { bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+    Box(modifier.glassFill(MaterialTheme.colorScheme.surfaceVariant)) { bmp?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 }
 
 /** One idea's files to look over: everything ticked except the copy worth keeping. */
@@ -325,7 +326,7 @@ private fun ReviewSheet(s: Suggestion, onSqueeze: (List<File>) -> Unit, onDelete
                     val on = item.file in chosen
                     Box(Modifier.aspectRatio(1f).clip(RoundedCornerShape(12.dp)).clickable { chosen = if (on) chosen - item.file else chosen + item.file }) {
                         if (item.kind == FileKind.Image || item.kind == FileKind.Video) Thumb(item.file, Modifier.fillMaxSize(), 200, item.mediaId)
-                        else Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) { Text(item.file.name, style = MaterialTheme.typography.labelSmall, maxLines = 4) }
+                        else Box(Modifier.fillMaxSize().glassFill(MaterialTheme.colorScheme.surfaceVariant).padding(6.dp)) { Text(item.file.name, style = MaterialTheme.typography.labelSmall, maxLines = 4) }
                         Box(Modifier.fillMaxSize().background(if (on) Color.Black.copy(alpha = 0.35f) else Color.Transparent))
                         Icon(if (on) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked, null, Modifier.align(Alignment.TopEnd).padding(4.dp), tint = if (on) MaterialTheme.colorScheme.error else Color.White)
                         if (keep) Text("Keep", Modifier.align(Alignment.BottomStart).padding(4.dp).clip(RoundedCornerShape(6.dp)).background(Color(0xFF2E9E5B)).padding(horizontal = 6.dp), color = Color.White, style = MaterialTheme.typography.labelSmall)

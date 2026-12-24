@@ -1,5 +1,6 @@
 package app.ultimate.inbox
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
@@ -23,7 +24,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -173,7 +174,7 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
 }
 
 @Composable

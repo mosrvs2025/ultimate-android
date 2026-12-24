@@ -1,5 +1,6 @@
 package app.ultimate.audio.ui
 
+import app.ultimate.core.glassFill
 import android.net.Uri
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -42,8 +43,8 @@ import androidx.compose.material.icons.rounded.ContentCut
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Error
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,7 +55,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RangeSlider
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Slider
@@ -62,7 +63,7 @@ import androidx.compose.material3.Text
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -191,7 +192,7 @@ private fun HomeScreen(tool: app.ultimate.core.Tool, onPick: () -> Unit, onPickA
             app.ultimate.audio.model.AudioTemplates.all.forEachIndexed { i, t ->
                 Row(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp).appear(t.title, seen, i).pressScale(0.97f).clip(RoundedCornerShape(18.dp))
-                        .background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { onTemplate(t) }.padding(14.dp),
+                        .glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable { onTemplate(t) }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(if (t.audioFiles) Icons.Rounded.MusicNote else Icons.Rounded.Movie, null, tint = MaterialTheme.colorScheme.primary)

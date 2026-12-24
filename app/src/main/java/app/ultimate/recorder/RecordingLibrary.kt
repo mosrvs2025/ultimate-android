@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.glassFill
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -507,7 +508,7 @@ fun RecordingBottomBar(a: RecordingActions, m: RecorderManager) {
             val chosen = all.filter { it.id in a.selected }
             var more by remember { mutableStateOf(false) }
             Row(Modifier.fillMaxWidth().padding(12.dp).graphicsLayer { shadowElevation = 12f; shape = RoundedCornerShape(24.dp); clip = true }
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                .glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 4.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(a::clear) { Icon(Icons.Rounded.Close, "Stop choosing") }
                 RecordingListMath.summary(chosen).split(" · ", limit = 2).let { parts ->
                     Column(Modifier.weight(1f)) {

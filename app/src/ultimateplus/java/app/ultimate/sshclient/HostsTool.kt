@@ -1,5 +1,6 @@
 package app.ultimate.sshclient
 
+import app.ultimate.core.glassFill
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -42,7 +43,7 @@ import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Router
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,10 +55,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -271,7 +272,7 @@ private fun HostsTab(tool: HostsTool, hosts: List<Host>, onEdit: (Host) -> Unit,
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HostRow(h: Host, alive: Boolean?, onClick: () -> Unit, onMenu: () -> Unit, menu: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).combinedClickable(onClick = onClick, onLongClick = onMenu).padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+    Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).combinedClickable(onClick = onClick, onLongClick = onMenu).padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(44.dp).clip(RoundedCornerShape(14.dp)).background(kindColor(h.kind)), contentAlignment = Alignment.Center) { Icon(kindIcon(h.kind), null, tint = Color.White) }
         Spacer(Modifier.width(12.dp))
@@ -362,7 +363,7 @@ private fun SnippetsTab(app: UltimateApp, snippets: List<Snippet>, onEdit: (Snip
         byFolder.forEach { (folder, list) ->
             item("f-$folder") { Text(folder.ifEmpty { "Snippets" }, Modifier.padding(top = 6.dp, start = 4.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold) }
             items(list, key = { it.id }) { s ->
-                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
                     .combinedClickable(onClick = {
                         val clip = app.clips.clips.value.firstOrNull()?.text.orEmpty()
                         app.terminal.type(Snippets.fill(s.command, mapOf("clip" to clip)), true)
@@ -416,7 +417,7 @@ private fun KeysTab(identities: List<Identity>, onGenerate: () -> Unit, onImport
             }
         }
         items(identities, key = { it.id }) { i ->
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Key, null, tint = MaterialTheme.colorScheme.primary); Spacer(Modifier.width(10.dp))
                     Text(i.name, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)

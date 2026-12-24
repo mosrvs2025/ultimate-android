@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -39,11 +40,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -190,7 +191,7 @@ class HealthTool(private val context: android.content.Context) : Tool {
                     if (phone.isEmpty()) "Allow usage access (Screen time asks for it) to set your phone use beside your health." else "No clear patterns yet. They appear once there are at least ${HealthInsights.MIN_DAYS} days with both sides recorded and a strong enough link.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 insights.forEach { i ->
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(i.title, fontWeight = FontWeight.SemiBold)
                         Text(i.text, style = MaterialTheme.typography.bodyMedium)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -239,7 +240,7 @@ private fun DeltaCard(d: HealthDepth.Delta) {
         HealthDepth.Metric.Steps -> "%,d".format(v.roundToInt()); HealthDepth.Metric.Sleep -> HealthInsights.hm(v.roundToInt())
         HealthDepth.Metric.RestingHr -> "${v.roundToInt()} bpm"; HealthDepth.Metric.Hrv -> "${v.roundToInt()} ms"; HealthDepth.Metric.Active -> "${v.roundToInt()} kcal"
     }
-    Column(Modifier.width(165.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
+    Column(Modifier.width(165.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
         Text(d.metric.label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(fmt(d.now), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         Text((if (d.flat) "• " else if (d.up) "▲ " else "▼ ") + HealthDepth.pctText(d), color = tint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold)
@@ -267,7 +268,7 @@ private fun FoodCard() {
     val now = FoodJournal.day(entries, water, today)
     val week = FoodJournal.week(entries, water, today)
     if (adding) AddFoodDialog({ adding = false }) { meal, text, kcal -> entries = store.add(FoodEntry(java.util.UUID.randomUUID().toString(), today, System.currentTimeMillis(), meal, text, kcal)); adding = false }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Food and water", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             now.kcal?.let { Text("$it kcal today", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
@@ -286,7 +287,7 @@ private fun FoodCard() {
                 androidx.compose.material3.TextButton({ entries = store.remove(e.id) }) { Text("✕") }
             }
         }
-        androidx.compose.material3.Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
+        app.ultimate.core.alive.Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
         FoodJournal.summary(week)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         Text("Kept on this phone only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
@@ -315,7 +316,7 @@ private fun AddFoodDialog(onDismiss: () -> Unit, onAdd: (String, String, Int?) -
 private fun GoalStrip(g: HealthDepth.Goal, byDay: Map<Long, HealthDay>) {
     var picked by remember { mutableStateOf<Long?>(null) }
     val shown = picked ?: g.days.last().first
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // What the tapped bar says, big, so a tap visibly does something: the day, its steps, and how close it came to the goal.
         val steps = byDay[shown]?.steps
         Row(verticalAlignment = Alignment.Bottom) {
@@ -348,7 +349,7 @@ private fun GoalStrip(g: HealthDepth.Goal, byDay: Map<Long, HealthDay>) {
 private fun SleepStages(nights: List<HealthDepth.Night>) {
     var picked by remember { mutableStateOf<HealthDepth.Night?>(null) }
     val deep = Color(0xFF5E4BDB); val rem = Color(0xFFB388FF); val light = Color(0xFF8B7CF6).copy(alpha = 0.45f)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Sleep by stage", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text("avg ${HealthInsights.hm(nights.map { it.total }.average().roundToInt())}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
@@ -372,7 +373,7 @@ private fun SleepStages(nights: List<HealthDepth.Night>) {
 
 @Composable
 private fun Tile(label: String, value: String) {
-    Column(Modifier.width(150.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
+    Column(Modifier.width(150.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp)) {
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
     }
@@ -380,7 +381,7 @@ private fun Tile(label: String, value: String) {
 
 @Composable
 private fun Card(title: String, text: String) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp)) {
         Text(title, fontWeight = FontWeight.SemiBold); Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
     }
 }

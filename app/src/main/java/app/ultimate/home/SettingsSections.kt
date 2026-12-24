@@ -40,6 +40,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -106,6 +107,7 @@ internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp,
         SettingsPage.Setup -> item { SetupCard(ink) }
         SettingsPage.Updates -> item { UpdatesCard(ink) }
         SettingsPage.App -> {
+            item { AppLookCard(ink) }
             app.localAi?.let { ai -> item { LocalAiCard(ai, ink) } }
             item { HabitsCard(app.habits, inkB) }
             if (app.tools.size > 1) item { BottomBarCard(app, ink) }
@@ -117,6 +119,16 @@ internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp,
         }
         SettingsPage.Licences -> item { LicencesCard(ink) }
         else -> Unit // the home screen's pages are drawn by the launcher's settings
+    }
+}
+
+/** How the whole app looks. The home screen has its own themes; this is every tool and page. */
+@Composable
+private fun AppLookCard(ink: Color) {
+    val context = LocalContext.current; val look by app.ultimate.core.AppLook.flow(context).collectAsState()
+    GlassCard(title = "Look of the app", accent = ink) {
+        Text((look ?: app.ultimate.core.AppLook.Alive).sub, color = Liquid.dim, fontSize = 13.sp)
+        app.ultimate.core.SuggestionPills(app.ultimate.core.AppLook.entries.map { it.label }, { l -> app.ultimate.core.AppLook.entries.firstOrNull { it.label == l }?.let { app.ultimate.core.AppLook.set(context, it) } }, selected = look?.label)
     }
 }
 
@@ -393,7 +405,7 @@ private fun ReportCard(app: UltimateApp, accent: Color) {
 private fun LicencesCard(accent: Color) {
     GlassCard(title = "Open-source parts", accent = accent) {
         Text(
-            "Jetpack Compose, AndroidX, Media3 and CameraX (Apache 2.0) · Termux terminal view and emulator (Apache 2.0) · Apache MINA SSHD (Apache 2.0, Ultimate+) · ZXing (Apache 2.0) · MediaPipe hand landmarker and gesture recognizer (Apache 2.0, Ultimate editions) · Cactus Needle local AI (Apache 2.0, Ultimate editions) · jump3r (LGPL) · libadb-android (Apache 2.0), spake2-java (LGPL-3.0), Conscrypt (Apache 2.0) and Bouncy Castle (MIT), for installing the watch app, Ultimate+ · Google Play services Wearable (Google APIs terms, Ultimate+)",
+            "Outfit typeface (SIL Open Font License 1.1) · Jetpack Compose, AndroidX, Media3 and CameraX (Apache 2.0) · Termux terminal view and emulator (Apache 2.0) · Apache MINA SSHD (Apache 2.0, Ultimate+) · ZXing (Apache 2.0) · MediaPipe hand landmarker and gesture recognizer (Apache 2.0, Ultimate editions) · Cactus Needle local AI (Apache 2.0, Ultimate editions) · jump3r (LGPL) · libadb-android (Apache 2.0), spake2-java (LGPL-3.0), Conscrypt (Apache 2.0) and Bouncy Castle (MIT), for installing the watch app, Ultimate+ · Google Play services Wearable (Google APIs terms, Ultimate+)",
             color = Liquid.dim, fontSize = 12.sp,
         )
     }

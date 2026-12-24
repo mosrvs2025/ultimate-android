@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.glassFill
 import android.app.SearchManager
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
@@ -32,10 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -167,7 +168,7 @@ private fun Totals(list: List<Played>, span: Int, now: Long) {
 @Composable
 private fun PlayedRow(p: Played, app: String, open: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onToggle).animateContentSize().padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onToggle).animateContentSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(p.pkg, size = 36.dp); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

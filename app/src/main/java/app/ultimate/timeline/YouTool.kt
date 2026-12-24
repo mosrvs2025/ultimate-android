@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.core.glassFill
 import app.ultimate.health.ActivityScreen
 import app.ultimate.health.SecureWindowEffect
 import app.ultimate.health.YouExportScreen
@@ -27,7 +28,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Face
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.SaveAlt
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,10 +38,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -207,7 +208,7 @@ private fun AboutMeSheet(app: UltimateApp, onDismiss: () -> Unit) {
                 if (has.first) FilterChip(health, { health = !health }, { Text("Health") }, leadingIcon = { if (health) Icon(Icons.Rounded.Check, null) })
                 if (has.second) FilterChip(drives, { drives = !drives }, { Text("Drives") }, leadingIcon = { if (drives) Icon(Icons.Rounded.Check, null) })
             }
-            Text(text ?: "Writing it from your records…", Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(14.dp),
+            Text(text ?: "Writing it from your records…", Modifier.fillMaxWidth().heightIn(max = 360.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).verticalScroll(rememberScrollState()).padding(14.dp),
                 style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
             val t = text
             if (t != null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

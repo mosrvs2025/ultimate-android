@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.glassFill
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -40,7 +41,7 @@ import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -1241,7 +1242,7 @@ fun BodyPulse(app: UltimateApp) {
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
             .clickable { you?.let { app.shell.open(it) } }
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

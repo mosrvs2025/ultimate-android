@@ -1,5 +1,6 @@
 package app.ultimate.storage
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -47,7 +48,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -55,10 +56,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -336,7 +337,7 @@ private fun Overview(r: StorageReport, selected: FileKind?, onKind: (FileKind) -
     val parts = KIND_COLORS.keys.map { Triple(KIND_NAMES.getValue(it), KIND_COLORS.getValue(it), r.byKind[it] ?: 0L) to it } +
         listOfNotNull(r.appsBytes?.let { Triple("Apps", APPS_COLOR, it) to null }, Triple("System & other", SYSTEM_COLOR, r.system) to null)
     val week = Trend.change(r.trend, r.at)
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.Bottom) {
             Column(Modifier.weight(1f)) {
                 Text(formatBytes((r.used * grow.value).toLong()), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
@@ -463,7 +464,7 @@ internal fun FolderMap(folder: Folder, onFolder: (Folder, TransformOrigin) -> Un
 }
 
 @Composable
-private fun Bar(frac: Float) = Box(Modifier.width(60.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+private fun Bar(frac: Float) = Box(Modifier.width(60.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
     Box(Modifier.fillMaxWidth(frac.coerceIn(0.03f, 1f)).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
 }
 

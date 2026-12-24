@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -24,7 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.School
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -32,10 +33,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -267,7 +268,7 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
                     Step.Try -> {
                         Text("Camera off", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
                         Text("Echo is listening on its own now. Do the gestures you taught; each one it hears shows up here, and can start a Rule (\"When Echo hears a swipe left…\").", style = MaterialTheme.typography.bodyLarge)
-                        Box(Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().aspectRatio(1.6f).clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
                             val now = System.currentTimeMillis()
                             val shown = learnedLast?.takeIf { now - it.second < 1_500 }
                             val sc by animateFloatAsState(if (shown != null) 1f else 0.8f, label = "heard")

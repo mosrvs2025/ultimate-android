@@ -1,5 +1,6 @@
 package app.ultimate.rules
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -29,7 +30,7 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -40,7 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -200,7 +201,7 @@ private fun RulesScreen(app: UltimateApp, onExit: () -> Unit, start: String? = n
 @Composable
 private fun RuleCard(r: Rule, last: RunRecord?, appName: (String) -> String, onEnabled: (Boolean) -> Unit, onTest: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onEdit).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
+    Column(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onEdit).padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(r.name.ifBlank { "Rule" }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -286,7 +287,7 @@ private fun RuleEditor(start: Rule, isNew: Boolean, onSave: (Rule) -> Unit, onDi
 
             Text("Do", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             actions.forEachIndexed { i, a ->
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.weight(1f)) { Pick(ActionType.values().map { it.label }, a.type.ordinal) { k -> actions = actions.toMutableList().also { it[i] = Action(ActionType.values()[k], value = if (ActionType.values()[k] == ActionType.Volume) 50 else if (ActionType.values()[k] == ActionType.Ringer) 0 else 1) } } }
                         IconButton({ actions = actions.filterIndexed { j, _ -> j != i }; actionApps = actionApps.filterIndexed { j, _ -> j != i } }) { Icon(Icons.Rounded.Close, "Remove") }

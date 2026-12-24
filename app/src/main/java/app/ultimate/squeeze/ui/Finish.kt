@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.glassFill
 import app.ultimate.core.*
 import android.os.Build
 import android.view.HapticFeedbackConstants
@@ -37,7 +38,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -119,7 +120,7 @@ fun ProgressHero(queue: QueueState) {
             Text("Original · ${formatBytes(before)}", style = MaterialTheme.typography.bodyMedium)
             Text("Estimated output ≈ ${formatBytes(target)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             // One thin bar, the only progress on the screen.
-            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(shown.coerceAtLeast(0.01f)).fillMaxHeight().clip(CircleShape).background(Brush.linearGradient(listOf(primary, tertiary, primary), start = Offset(-600f + 1800f * shimmer.value, 0f), end = Offset(600f + 1800f * shimmer.value, 200f))))
             }
             val detail = buildList {
@@ -196,7 +197,7 @@ fun DoneHero(queue: QueueState) {
                 }, style = MaterialTheme.typography.bodySmall, color = onContainer.copy(alpha = 0.85f))
                 if (deletable.isNotEmpty()) {
                     Spacer(Modifier.height(10.dp))
-                    androidx.compose.material3.Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
+                    app.ultimate.core.alive.Button({ deleteAll(deletable.map { it.uri to it.source.sizeBytes }) }, Modifier.fillMaxWidth()) {
                         Text("Delete ${if (deletable.size == 1) "the original" else "${deletable.size} originals"}")
                     }
                     Text(if (Build.VERSION.SDK_INT >= 30) "Android asks first. Trash may hold files for 30 days." else "On this version of Android a deleted video is gone for good. Android asks you to confirm.", style = MaterialTheme.typography.labelSmall, color = onContainer.copy(alpha = 0.75f))

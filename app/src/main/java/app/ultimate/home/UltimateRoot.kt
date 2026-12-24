@@ -42,7 +42,7 @@ import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,7 +59,10 @@ import app.ultimate.core.RouteMotion
 import app.ultimate.core.motionOn
 import app.ultimate.core.ToolLaunch
 import kotlinx.coroutines.flow.combine
+import androidx.compose.animation.core.animateFloat
 import app.ultimate.core.GooeyNavBar
+import app.ultimate.core.LocalAlive
+import app.ultimate.core.liquidOpen
 import app.ultimate.core.GooeyNavItem
 
 @Composable
@@ -92,6 +95,7 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
     val shell = app.shell
     val active by remember { combine(app.work.sources.map { it.work }) { s -> s.any { it.active } } }.collectAsStateWithLifecycle(false)
     val motion = motionOn()
+    val field = LocalAlive.current
     val barTools by app.bottomTabs.tabs.collectAsStateWithLifecycle()
     // A tool zooms up out of Home and settles back into it; the tabs slide towards the side they sit on.
     AnimatedContent(
@@ -114,13 +118,20 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
                 EntryOrigin.ORB_RIGHT -> slideOutHorizontally(spec) { it / 3 }
                 else -> slideOutVertically(spec) { it / 5 }
             }
-            if (intoTool) (entering + fadeIn(tween(ms))) togetherWith (scaleOut(tween(ms), targetScale = 0.97f) + fadeOut(tween(ms)))
+            // In the Alive look a tool opens like a drop from the spot you touched, over Home, and closes back into it (see liquidOpen below).
+            if (field != null && motion) {
+                if (intoTool) (androidx.compose.animation.EnterTransition.None togetherWith scaleOut(tween(420), targetScale = 0.94f)).apply { targetContentZIndex = 1f }
+                else (scaleIn(tween(300), initialScale = 0.94f) togetherWith androidx.compose.animation.ExitTransition.None).apply { targetContentZIndex = 0f }
+            } else if (intoTool) (entering + fadeIn(tween(ms))) togetherWith (scaleOut(tween(ms), targetScale = 0.97f) + fadeOut(tween(ms)))
             else (scaleIn(tween(ms), initialScale = 0.97f) + fadeIn(tween(ms))) togetherWith (leaving + fadeOut(tween(ms)))
         },
     ) { shown ->
         when (shown) {
             // A tool on the bottom bar opens as a tab: the bar stays, so moving between Home and it is one tap either way.
-            is Route.InTool -> if (shown.tool.id in barTools) Tabs(app, route, active) else androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+            is Route.InTool -> if (shown.tool.id in barTools) Tabs(app, route, active) else {
+              val open by transition.animateFloat({ if (targetState == androidx.compose.animation.EnterExitState.Visible) tween(480, easing = EaseOutCubic) else tween(300, easing = EaseOutCubic) }, label = "open") { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f }
+              val from = remember { field?.began ?: androidx.compose.ui.geometry.Offset.Unspecified }
+              androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize().then(if (field != null && motion) androidx.compose.ui.Modifier.liquidOpen(from) { open } else androidx.compose.ui.Modifier)) {
                 // Back from any tool returns to where you came from (Home, Library or Activity). Tools with their own
                 // steps (an editor, a sub-screen) register their own Back after this one, so theirs comes first.
                 val exit = toolExit(shell, shown)
@@ -128,6 +139,7 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
                 // Each tool keeps its own state while the user hops between them.
                 androidx.compose.runtime.key(shown.tool.id) { shown.tool.Screen(onExit = exit, launch = shown.launch) }
                 ToolSwitcher(app, shown.tool)
+              }
             }
             else -> Tabs(app, if (route is Route.InTool) shown else route, active)
         }
@@ -199,6 +211,7 @@ private fun Tabs(app: UltimateApp, route: Route, active: Boolean) {
                 },
             ) { r ->
                 androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().swipedPage(swipe, tabIndex(r, tabIds), corner).background(MaterialTheme.colorScheme.background)) {
+                    app.ultimate.core.AliveSky(Modifier.matchParentSize())
                     when (r) {
                         Route.Library -> LibraryScreen(app, pad)
                         Route.Activity -> ActivityScreen(app, pad)
@@ -238,7 +251,7 @@ private fun StandaloneRoot(app: UltimateApp, route: Route, onExitApp: () -> Unit
     when (route) {
         Route.Library, Route.Activity -> {
             BackHandler(onBack = shell::showHome)
-            androidx.compose.material3.Scaffold(topBar = { PageBar(if (route == Route.Library) "Library" else "Activity", shell::showHome) }) { pad ->
+            app.ultimate.core.alive.Scaffold(topBar = { PageBar(if (route == Route.Library) "Library" else "Activity", shell::showHome) }) { pad ->
                 // Standalone bars already give a back arrow, so the screens drop their own top padding duplication.
                 val inner = PaddingValues(top = pad.calculateTopPadding())
                 if (route == Route.Library) LibraryScreen(app, inner) else ActivityScreen(app, inner)
@@ -252,7 +265,7 @@ private fun StandaloneRoot(app: UltimateApp, route: Route, onExitApp: () -> Unit
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun PageBar(title: String, onBack: () -> Unit) {
-    androidx.compose.material3.TopAppBar(
+    app.ultimate.core.alive.TopAppBar(
         title = { Text(title) },
         navigationIcon = {
             androidx.compose.material3.IconButton(onBack) {

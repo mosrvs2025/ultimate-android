@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.37.0
+- The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.
+- Touch any screen and light follows your finger, with rings of water where you tap. After a few seconds it comes to rest, so it doesn't use your battery while you read.
+- Tools open like a drop of water from the spot you touched, and close back into it.
+- Home has a globe with all your tools on it. Spin it, tap one to open it. Your helper sits on top; tap it, too. The list below is still there, and you can fold the globe away.
+- Every tool has its own colours on Home.
+- Liked it as it was? Settings, App: choose Match my phone for your phone's own colours, light or dark.
+
 ## 3.36.0
 - Throw your helper as hard as you can and it comes right at you: bigger and bigger, until it is flat on the inside of your screen. Tap to pop it off.
 - Better splats: goo with some body to it, arms that shoot out, and bits that fly across the screen.

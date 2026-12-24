@@ -1,5 +1,6 @@
 package app.ultimate.inbox
 
+import app.ultimate.core.glassFill
 import android.content.ComponentName
 import android.content.Intent
 import android.provider.Settings
@@ -28,7 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,10 +37,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -163,7 +164,7 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
                 }
             }
             behind?.takeIf { it.count >= 3 }?.let { b -> item(key = "behind") {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("Who and what is behind these ${b.count}", Modifier.padding(horizontal = 8.dp), fontWeight = FontWeight.SemiBold)
                     BehindRows(b, System.currentTimeMillis()) { x -> query = x.find }
                 }
@@ -232,7 +233,7 @@ private fun Row_(n: Logged, query: String, onCopy: () -> Unit, onDelete: () -> U
     var open by remember { mutableStateOf(false) }
     val context = LocalContext.current
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable { open = !open }
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable { open = !open }
             .animateContentSize().padding(14.dp),
     ) {
         Row(verticalAlignment = Alignment.Top) {
