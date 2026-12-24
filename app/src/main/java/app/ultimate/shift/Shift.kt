@@ -177,9 +177,10 @@ object Hours {
 data class Usual(val from: Int, val to: Int, val days: Set<Int> = (1..7).toSet()) {
     /** The one that is on around [now] or comes next today, or null. One past midnight belongs to the day it began. */
     fun around(now: Long, zone: ZoneId): Pair<Long, Long>? { val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-        return listOf(today.minusDays(1), today).filter { it.dayOfWeek.value in days }.map { d -> fun at(x: java.time.LocalDate, m: Int) = x.atTime(m / 60, m % 60).atZone(zone).toInstant().toEpochMilli(); at(d, from) to at(if (to <= from) d.plusDays(1) else d, to) }.firstOrNull { it.second > now } }
+        return listOf(today.minusDays(1), today).filter { it.dayOfWeek.value in days }.map { d -> at(d, from, zone) to at(if (to <= from) d.plusDays(1) else d, to, zone) }.firstOrNull { it.second > now } }
+    private fun at(d: java.time.LocalDate, m: Int, zone: ZoneId) = d.atTime(m / 60, m % 60).atZone(zone).toInstant().toEpochMilli()
     /** When the next one starts. */
-    fun next(now: Long, zone: ZoneId): Long? { val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate(); return (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek.value in days }.map { it.atTime(from / 60, from % 60).atZone(zone).toInstant().toEpochMilli() }.firstOrNull { it > now } }
+    fun next(now: Long, zone: ZoneId): Long? { val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate(); return (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek.value in days }.map { at(it, from, zone) }.firstOrNull { it > now } }
 }
 
 /** Whether a shift should begin or end, from where you are and what the calendar says. */
