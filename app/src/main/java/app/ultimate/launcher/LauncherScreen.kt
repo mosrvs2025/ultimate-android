@@ -300,7 +300,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val firstPress = remember { homePresses }
     LaunchedEffect(homePresses) { if (homePresses != firstPress && still && rootH > 0f) water.drop(Offset(view.width / 2f, rootH), 0.55f) }
     // An app you leave goes away like everything else: Android moves its window, this plays its card into its icon.
-    val showLeaving by androidx.compose.runtime.rememberUpdatedState(fxNow.apps && fxNow.goodbye != Goodbye.Fade && autoLoad)
+    val showLeaving by androidx.compose.runtime.rememberUpdatedState(fxNow.apps && fxNow.goodbye != Goodbye.Fade && (autoLoad || AppLeaving.forTests != null))
     LaunchedEffect(homePresses) {
         if (homePresses == firstPress || !showLeaving) return@LaunchedEffect
         val pkg = AppLeaving.last(view.context) ?: return@LaunchedEffect

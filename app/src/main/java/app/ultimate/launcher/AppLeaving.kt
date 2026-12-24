@@ -23,6 +23,8 @@ internal object AppLeaving {
     data class Note(val pkg: String, val screen: String, val at: Long, val kind: Int)
     /** Longer ago than this and you didn't come here from it. */
     const val JUST = 2_500L
+    /** An app and its icon to have come from, in tests: there are no other apps there. */
+    var forTests: Pair<String, Bitmap>? = null
 
     /** The app you came from, or null when you came from home itself, from the lock screen, or from nowhere in particular. */
     fun cameFrom(notes: List<Note>, now: Long, home: String, not: Set<String> = emptySet()): String? {
@@ -31,7 +33,7 @@ internal object AppLeaving {
         return near.lastOrNull { it.kind == UsageEvents.Event.ACTIVITY_PAUSED && it.pkg !in not }?.takeIf { it.screen != home }?.pkg
     }
 
-    suspend fun last(c: Context): String? = withContext(Dispatchers.IO) {
+    suspend fun last(c: Context): String? = forTests?.first ?: withContext(Dispatchers.IO) {
         runCatching {
             val now = System.currentTimeMillis(); val q = c.getSystemService(UsageStatsManager::class.java).queryEvents(now - JUST, now + 500) ?: return@runCatching null
             val notes = ArrayList<Note>(); while (q.hasNextEvent()) { val e = UsageEvents.Event(); q.getNextEvent(e); notes += Note(e.packageName ?: continue, e.className.orEmpty(), minOf(e.timeStamp, now), e.eventType) }
@@ -41,7 +43,7 @@ internal object AppLeaving {
     }
 
     /** The card: [w] by [h], the icon in the middle of its own colours. */
-    suspend fun card(c: Context, pkg: String, w: Int, h: Int): Bitmap? = withContext(Dispatchers.IO) { runCatching { draw(c.packageManager.getApplicationIcon(pkg).toBitmap(192, 192), w, h) }.getOrNull() }
+    suspend fun card(c: Context, pkg: String, w: Int, h: Int): Bitmap? = withContext(Dispatchers.IO) { runCatching { draw(forTests?.second ?: c.packageManager.getApplicationIcon(pkg).toBitmap(192, 192), w, h) }.getOrNull() }
 
     fun draw(icon: Bitmap, w: Int, h: Int): Bitmap {
         val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
