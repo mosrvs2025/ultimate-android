@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.VerifiedUser
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.SaveAlt
@@ -114,7 +115,7 @@ internal fun LauncherSettingsSheet(
     val apply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; onDraft(null) }
     val peek: (() -> Unit)? = if (canPeek) onPeek else null
     val ultimate = androidx.compose.ui.platform.LocalContext.current.applicationContext as? app.ultimate.UltimateApp
-    val pages = remember(launcher) { SettingsPage.available(launcher, app.ultimate.BuildConfig.HAS_FILES, app.ultimate.BuildConfig.HAS_EDGE_GESTURES) }
+    val pages = remember(launcher) { SettingsPage.available(launcher, app.ultimate.BuildConfig.HAS_FILES, app.ultimate.BuildConfig.HAS_EDGE_GESTURES, app.ultimate.BuildConfig.HAS_ORB) }
     // What the live preview of the home screen is drawn from: your own apps, favourites and cards, and the same suggestions the home shows.
     val favs by repo.favourites.collectAsState()
     val cardData by repo.cards.collectAsState()
@@ -141,7 +142,7 @@ internal fun LauncherSettingsSheet(
             if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
             val stage = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.27f).coerceIn(180f, 250f)
             Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp)) { FxStage(shown.effects, shown.accent.a, shown.accent.b, stage.dp) }
-        } else if (current != null && current.launcherOnly) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
+        } else if (current != null && current.launcherOnly && current != SettingsPage.Charging) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
         if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher, hubList) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -153,6 +154,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(shown, edit)
                 SettingsPage.Effects -> effectItems(shown, setEffects)
+                SettingsPage.Charging -> item { androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { app.ultimate.glow.GlowControls() } } }
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
                 SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
@@ -179,6 +181,7 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Drawer -> Icons.Rounded.Apps
     SettingsPage.Gestures -> Icons.Rounded.Gesture
     SettingsPage.Effects -> Icons.Rounded.AutoAwesome
+    SettingsPage.Charging -> Icons.Rounded.Bolt
     SettingsPage.EdgeGestures -> Icons.Rounded.SwipeLeft
     SettingsPage.Search -> Icons.Rounded.Search
     SettingsPage.About -> Icons.Rounded.Info
@@ -686,16 +689,6 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
     item {
         GlassCard(accent = s.ink) {
             Toggle("Effects", if (e.on) "On. Try them on the card above; home follows right away." else "Off. Your choices are kept for when you turn them on.", e.on) { on -> set(e.copy(on = on)) }
-        }
-    }
-    if (app.ultimate.BuildConfig.HAS_ORB) item {
-        val c = androidx.compose.ui.platform.LocalContext.current
-        GlassCard(title = "When you plug in", accent = s.ink) {
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { c.startActivity(android.content.Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                val g = remember { app.ultimate.glow.GlowChoice.load(c) }
-                Box(Modifier.size(52.dp, 72.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF10151F))) { app.ultimate.glow.GlowStill(g.style, g.color, 70, Modifier.fillMaxSize().padding(4.dp), corner = 9.dp) }
-                Column(Modifier.weight(1f)) { Text("Charging glow", color = Color.White, fontSize = 16.sp); Text(if (g.on) g.style.label + ". Tap to pick another" else "Off", color = Liquid.dim, fontSize = 13.sp) }
-            }
         }
     }
     if (!e.on) return

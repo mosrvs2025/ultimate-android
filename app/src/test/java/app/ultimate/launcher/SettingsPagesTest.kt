@@ -27,8 +27,9 @@ class SettingsPagesTest {
     }
 
     @Test fun theLauncherPagesComeFirstAndTheAppsPagesAreInEveryEdition() {
-        assertEquals(SettingsPage.entries.filter { it != SettingsPage.EdgeGestures }, SettingsPage.available(launcher = true, updates = true))
-        assertTrue(SettingsPage.entries.takeWhile { it.launcherOnly }.size == 9)
+        assertEquals(SettingsPage.entries.filter { it != SettingsPage.EdgeGestures && it != SettingsPage.Charging }, SettingsPage.available(launcher = true, updates = true))
+        assertTrue(SettingsPage.entries.takeWhile { it.launcherOnly }.size == 10)
+        assertTrue(SettingsPage.Charging in SettingsPage.available(launcher = true, updates = true, charging = true)); assertEquals(SettingsPage.Charging, SettingsPage.matching("charging animation").single())
         assertTrue(SettingsPage.EdgeGestures in SettingsPage.available(launcher = true, updates = true, edgeGestures = true))
         appPages.forEach { assertFalse("$it must not be launcher-only", it.launcherOnly) }
     }

@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.27.0", listOf(
+            "New charging animation: Electric. Plug in and bolts race up both sides, collide at the top and surge around the screen, then the current keeps running until it fades. It buzzes in your hand and makes a zap; both can be turned off, and the sound stays off when your phone is on silent.",
+            "The charging animation is easy to find now. Tap the battery pill while it plays, or open Charging in home settings.",
+            "It starts the moment you plug in.",
+        ), tries = listOf("glow")),
         Entry("3.26.0", listOf(
             "The helper has weight now. It trails your finger, looks where it goes, and thrown, it falls and bounces around. Touch it in the air to catch it. A switch in Floating helper turns throwing off.",
             "The number on the helper now counts only what is waiting in your notifications and new to you, without the silent ones. Tap the number to see them by app, and tap one to open it.",
