@@ -142,19 +142,23 @@ class AliveField {
     private var toA = tintA; private var toB = tintB
     var awake by mutableStateOf(false); private set
     /** x, y, age in seconds and strength of each ring of water. */ val rings = FloatArray(AliveMath.RINGS * 4)
+    /** Whether something is moving it along. Without that (animations off, saving battery) nothing may start, or it would hang half way. */ internal var beating = false
     private var next = 0; private var left = 0f; private var finger: Offset = Offset.Unspecified; private var held = false
 
-    fun wake(seconds: Float = AliveMath.STAYS) { left = maxOf(left, seconds); awake = true }
-    fun press(at: Offset) { began = at; finger = at; held = true; if (!light.isSpecified) light = at; drop(at); wake() }
-    fun move(at: Offset) { finger = at; wake() }
+    fun wake(seconds: Float = AliveMath.STAYS) { if (!beating) return; left = maxOf(left, seconds); awake = true }
+    fun press(at: Offset) { began = at; if (!beating) return; finger = at; held = true; if (!light.isSpecified) light = at; drop(at); wake() }
+    fun move(at: Offset) { if (beating) { finger = at; wake() } }
     fun release() { held = false; wake() }
     /** The light of the tool with this [id], or the app's own for null. It changes slowly; at once if nothing [moves]. */
     fun mood(id: String?, moves: Boolean) {
         val (a, b) = if (id == null) AliveColors.teal to AliveColors.violet else AliveColors.of(id); toA = a; toB = lerp(b, AliveColors.violet, 0.35f)
-        if (moves) wake() else { tintA = toA; tintB = toB }
+        if (moves && beating) wake() else { tintA = toA; tintB = toB }
     }
     /** A ring of water at [at]. */
-    fun drop(at: Offset, strength: Float = 1f) { val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % AliveMath.RINGS; wake() }
+    fun drop(at: Offset, strength: Float = 1f) { if (!beating) return; val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % AliveMath.RINGS; wake() }
+
+    /** Comes to rest at once: the screen is gone, or nothing may move. */
+    internal fun stop() { beating = false; held = false; left = 0f; glow = 0f; awake = false; rings.fill(0f); tintA = toA; tintB = toB }
 
     /** One frame, [dt] seconds later. */
     fun step(dt: Float) {
@@ -179,12 +183,14 @@ internal fun AliveHeart(field: AliveField) {
     LaunchedEffect(field, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if ((context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true) return@repeatOnLifecycle
-            field.wake()
-            snapshotFlow { field.awake }.collectLatest { on ->
-                if (!on) return@collectLatest
-                var last = 0L
-                while (field.awake) withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last)) { field.step(HudFrameCap.dtSeconds(now, last)); last = now } }
-            }
+            field.beating = true; field.wake()
+            try {
+                snapshotFlow { field.awake }.collectLatest { on ->
+                    if (!on) return@collectLatest
+                    var last = 0L
+                    while (field.awake) withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last)) { field.step(HudFrameCap.dtSeconds(now, last)); last = now } }
+                }
+            } finally { field.stop() }
         }
     }
 }

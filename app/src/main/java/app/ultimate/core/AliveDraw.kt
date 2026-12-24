@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -99,8 +100,9 @@ fun Modifier.nightFill(otherwise: Color): Modifier = composed {
 }
 
 /** The moving light by itself, for behind a page. Nothing in the phone's own look. */
+// A picture of its own (Offscreen): scrolling over it doesn't paint it again.
 @Composable
-fun AliveSky(modifier: Modifier = Modifier) { if (LocalAlive.current != null) Spacer(modifier.graphicsLayer { }.nightFill(Color.Transparent)) }
+fun AliveSky(modifier: Modifier = Modifier) { if (LocalAlive.current != null) Spacer(modifier.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.nightFill(Color.Transparent)) }
 
 /** What a surface of [color] looks like: glass that catches the light from above in the Alive look, the plain colour otherwise. */
 fun Modifier.glassFill(color: Color): Modifier = if (color == AliveColors.scheme.primaryContainer || color == AliveColors.scheme.secondaryContainer) drawBehind {

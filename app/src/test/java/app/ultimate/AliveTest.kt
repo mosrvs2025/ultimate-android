@@ -32,13 +32,19 @@ class AliveTest {
     }
 
     @Test fun `it moves after a touch and then rests`() {
-        val f = AliveField(); assertFalse(f.awake)
+        val f = AliveField().apply { beating = true }; assertFalse(f.awake)
         f.press(Offset(100f, 200f)); assertTrue(f.awake); assertEquals(Offset(100f, 200f), f.began)
         repeat(20) { f.step(1 / 30f) }; assertTrue(f.glow > 0.8f); assertTrue(f.rings[3] > 0f)
         f.move(Offset(300f, 200f)); repeat(20) { f.step(1 / 30f) }; assertTrue(f.light.x > 280f)
         f.release(); repeat(((AliveMath.STAYS + 0.5f) * 30).toInt()) { f.step(1 / 30f) }
         assertFalse(f.awake); assertEquals(0f, f.glow, 0f); assertTrue(f.rings.filterIndexed { i, _ -> i % 4 == 3 }.all { it == 0f })
         val still = f.clock; f.step(1f); assertEquals(still, f.clock, 0f)
+    }
+
+    @Test fun `with nothing moving it a touch leaves no trace but where it was`() {
+        val f = AliveField(); f.press(Offset(10f, 20f)); f.move(Offset(30f, 20f)); f.release()
+        assertEquals(Offset(10f, 20f), f.began); assertFalse(f.awake); assertTrue(f.rings.all { it == 0f })
+        f.mood("squeeze", true); assertEquals(AliveColors.of("squeeze").first, f.tintA); f.mood(null, true); assertEquals(AliveColors.teal, f.tintA)
     }
 
     @Test fun `an opening circle covers the far corner`() {
