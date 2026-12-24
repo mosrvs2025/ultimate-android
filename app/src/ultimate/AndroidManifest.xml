@@ -200,6 +200,8 @@
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Watches the charger, headphones, battery and Wi-Fi so the user's own rules can run" />
         </service>
+        <!-- The buttons on your shift's notifications. -->
+        <receiver android:name="app.ultimate.shift.ShiftReceiver" android:exported="false" />
         <receiver android:name=".orb.ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

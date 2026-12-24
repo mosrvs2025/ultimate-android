@@ -1,5 +1,11 @@
 package app.ultimate.voice
 
+import app.ultimate.shift.Hours
+import app.ultimate.shift.Job
+import app.ultimate.shift.ShiftKeeper
+import app.ultimate.shift.ShiftMath
+import app.ultimate.shift.ShiftTalk
+import app.ultimate.shift.Shifts
 import android.app.SearchManager
 import android.content.Context
 import android.content.Intent
@@ -85,6 +91,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Buddy -> buddy(s.show)
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
+        is Say.Work -> work(s)
         is Say.Question -> question(s.text)
     }
 
@@ -106,6 +113,28 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         val now = java.time.LocalDateTime.now(); val all = Reminders.get(app).all.value
         if (all.isEmpty()) return VoiceReply("No reminders", "Say \u201cremind me to call Mom at 5\u201d")
         return VoiceReply(if (all.size == 1) "One reminder" else "${all.size} reminders", rows = all.map { r -> AskRow(r.text, RemindWhen.say(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(r.at), java.time.ZoneId.systemDefault()), r.again, now, h24())) { tool("orb") } })
+    }
+
+    /** Your shift. Only a job of yours counts as one; during a shift a new word may become one, with a tap. */
+    private suspend fun work(s: Say.Work): VoiceReply {
+        if (!has("shift")) return if (s.text.isBlank()) VoiceReply("Shifts aren't in this app") else question(s.text)
+        val all = Shifts.get(app); val cur = all.now.value; val now = System.currentTimeMillis()
+        val need = if (ShiftKeeper.mayCount(app)) null else AskNeed("Let me count your steps", open = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "shift"))
+        return when (s.what) {
+            WorkDo.Begin -> if (cur != null) VoiceReply("Your shift is on", "${ShiftMath.time(cur.lasted(now))}, ${ShiftMath.num(cur.steps)} steps") else { all.act("begin"); VoiceReply("Shift started", "Say \u201cI'm on carts\u201d any time", need = need, spoken = "Shift started. Tell me what you're on.", done = need == null) }
+            WorkDo.End -> if (cur == null) VoiceReply("No shift is on") else all.act("end").orEmpty().let { VoiceReply("Done!", it.removePrefix("Done! "), spoken = it, done = true) }
+            WorkDo.How -> { val x = cur ?: all.past.value.firstOrNull() ?: return VoiceReply("No shifts yet", "Say \u201cstart my shift\u201d when you get to work")
+                val line = "${ShiftMath.num(x.steps)} steps in ${ShiftMath.time(x.lasted(now))}, around ${ShiftMath.far(x.steps, ShiftMath.milesHere())}"
+                VoiceReply(if (cur != null) (cur.job?.let { "On $it" } ?: "At work") else "Your last shift", line, listOf(AskRow("Open My shift", "") { tool("shift") }), spoken = line) }
+            WorkDo.Plan -> { val j = Job.match(s.job, all.jobs.value); val zone = java.time.ZoneId.systemDefault()
+                if (j == null) question(s.text) else if (cur == null) VoiceReply("Start your shift first", "Then tell me your hours, and I'll remind you of each", listOf(AskRow("Start my shift") { all.act("begin") }))
+                else { val a = Hours.named(cur, s.from, now, zone); val n = ((s.to - s.from) % 12 + 12) % 12
+                    if (a == null || n == 0) VoiceReply("Which hour?", "Say \u201cI have sweeps from 7 to 8\u201d") else { repeat(n) { all.hour(a + it * Hours.H, j.name) }; val label = "${s.from} to ${s.to}"; VoiceReply("${j.name}, $label", "Got it", spoken = "${j.name} from $label. Got it.", done = true) } } }
+            WorkDo.On -> { val j = Job.match(s.job, all.jobs.value)
+                if (j != null) VoiceReply(all.act(ShiftTalk.job(j, 0)).orEmpty(), if (cur == null) "I started your shift" else "", need = need, spoken = if (j.rest) "Enjoy your break." else "${j.name}, got it.", done = need == null)
+                else if (cur != null) VoiceReply("Is ${s.job} a job?", "I don't know that one yet", listOf(AskRow("Add ${s.job}", "And switch to it") { all.addJob(s.job)?.let { n -> all.act(ShiftTalk.job(n, 0)) } }))
+                else question(s.text) }
+        }
     }
 
     private fun buddy(show: Boolean): VoiceReply {

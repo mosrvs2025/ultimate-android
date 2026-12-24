@@ -95,6 +95,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.FLAVOR == "ultimateplus" || BuildConfig.FLAVOR == "ultimate") add(app.ultimate.launcher.LauncherTool(this@UltimateApp))
             // Your work hours from the phone's calendar, for the launcher's Schedule card.
             if (BuildConfig.FLAVOR == "ultimateplus" || BuildConfig.FLAVOR == "ultimate") add(app.ultimate.schedule.ScheduleTool())
+            if (BuildConfig.HAS_ORB) add(app.ultimate.shift.ShiftTool())
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.watch.WatchTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.room.RoomScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.movement.MovementTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
@@ -208,6 +209,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
         // Plug/unplug are heard only while this process lives (Android 8+ never delivers them to manifest receivers).
         if (BuildConfig.HAS_FOOTPRINT || BuildConfig.HAS_CHECKUP) app.ultimate.timeline.ChargeReceiver.register(this)
         if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowShow.start(this)
+        if (BuildConfig.HAS_ORB) app.ultimate.shift.ShiftKeeper.start(this)
         // A focus session that was running when the phone restarted (or Ultimate was closed) picks up where it was.
         if (BuildConfig.HAS_FOCUS && focus.current.value != null) app.ultimate.focus.FocusService.start(this)
         if (BuildConfig.HAS_RULES) {
