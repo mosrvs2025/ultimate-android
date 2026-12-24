@@ -29,7 +29,10 @@ internal fun ContrastButton(records: List<Moment>, day: Long, now: Long, filter:
     val cutoff = if (day == today) Math.floorMod(now + zone.getOffset(now),86400000L).toInt()/60000 else 1440
     val date = remember { SimpleDateFormat("EEE, MMM d",Locale.getDefault()).apply { timeZone = zone } }
     fun label(d: Long) = date.format(Date(TimelineMath.startOf(d,zone)))
-    fun clock(minute: Int) = "%02d:%02d".format(Locale.getDefault(),minute/60,minute%60)
+    // The way this phone shows the time.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val time = remember { (android.text.format.DateFormat.getTimeFormat(context).clone() as java.text.DateFormat).apply { timeZone = TimeZone.getTimeZone("UTC") } }
+    fun clock(minute: Int) = time.format(Date(minute * 60_000L))
     var excluded by remember { mutableStateOf(emptySet<Long>()) }
     var points by remember(records, filter) { mutableStateOf<List<DayContrast.Point>?>(null) }
     LaunchedEffect(records, filter) {

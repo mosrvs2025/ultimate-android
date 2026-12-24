@@ -37,7 +37,7 @@ class TossTest {
         val m = app.ultimate.orb.SplatMath; val g = app.ultimate.orb.Goo(180f, 3f); var t = 0f; var let = 0; var landed = 0; var last = List(3) { 0f }
         g.stick(app.ultimate.orb.Wall.Left, androidx.compose.ui.geometry.Offset(0f, 400f), 3)
         while (t < m.HOLD) { val n = t + 1 / 60f; for (k in m.let(t, n)) { let++; g.fall(androidx.compose.ui.geometry.Offset(30f, 500f), 10f) }; g.step(1 / 60f, 2_000f) { landed++ }; t = n
-            val now = List(3) { m.hang(it, t) }; now.forEach { assertTrue("$it", it in 0f..0.7f) }; if (let == 0) now.zip(last).forEach { (a, b) -> assertTrue("only longer until the first drop", a >= b - 0.001f) }; last = now }
+            val now = List(3) { m.hang(it, t) }; now.forEach { assertTrue("$it", it in 0f..0.9f) }; if (let == 0) now.zip(last).forEach { (a, b) -> assertTrue("only longer until the first drop", a >= b - 0.001f) }; last = now }
         assertTrue("$let", let in 8..14); repeat(120) { g.step(1 / 60f, 2_000f) { landed++ } }; assertEquals(let, landed)
         g.pull(); repeat(200) { g.step(1 / 60f, 2_000f) {} }; assertTrue("nothing stays on the wall", g.empty)
     }

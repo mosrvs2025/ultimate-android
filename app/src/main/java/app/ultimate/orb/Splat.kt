@@ -83,7 +83,7 @@ class SplatMove { var t by mutableFloatStateOf(0f); var wall = Wall.Left; var se
 
 object SplatMath {
     /** How wide its window is, in helpers. */
-    const val ROOM = 2.8f
+    const val ROOM = 3.4f
     /** How long it sticks before it comes off by itself, in seconds. */
     const val HOLD = 7f
     /** Spreads in a blink, too far, and wobbles into shape: 0 at first, 1 in the end. */
@@ -93,7 +93,9 @@ object SplatMath {
 
     /** One place it drips from: where along the blob, how long and wide it gets (in helpers), when it starts and how often a drop lets go. */
     class Drip(val at: Float, val long: Float, val wide: Float, val from: Float, val every: Float)
-    val drips = listOf(Drip(-0.34f, 0.42f, 0.13f, 0.5f, 1.7f), Drip(0.06f, 0.66f, 0.17f, 0.3f, 2.1f), Drip(0.42f, 0.32f, 0.11f, 0.8f, 1.4f))
+    val drips = listOf(Drip(-0.42f, 0.5f, 0.11f, 0.5f, 1.7f), Drip(0.08f, 0.82f, 0.14f, 0.3f, 2.1f), Drip(0.5f, 0.42f, 0.1f, 0.8f, 1.4f))
+    /** On a side wall: how far from the wall and how far down each begins, along the underside of the blob. */
+    private val under = listOf(0.14f to 0.80f, 0.42f to 0.62f, 0.66f to 0.30f)
     /** How long drip [k] is: it runs, stretches as a drop gathers, and springs back when that lets go. */
     fun hang(k: Int, t: Float): Float { val d = drips[k]; val s = t - d.from; if (s <= 0f) return 0f
         val p = (s / d.every) % 1f; val back = if (s > d.every) 0.3f * exp(-10f * p) * cos(22f * p) else 0f
@@ -101,7 +103,7 @@ object SplatMath {
     /** Which drips let a drop go between these two moments. */
     fun let(before: Float, now: Float): List<Int> = drips.indices.filter { k -> val d = drips[k]; ((now - d.from) / d.every).toInt() > ((before - d.from).coerceAtLeast(0f) / d.every).toInt() }
     /** Where drip [k] begins, from the middle of the blob's window, in helpers. Null on the floor: there is nowhere to run to. */
-    fun root(w: Wall, k: Int): Pair<Float, Float>? = when (w) { Wall.Left -> 0.11f + 0.17f * k - ROOM / 2 to 0.84f - 0.14f * k; Wall.Right -> ROOM / 2 - 0.11f - 0.17f * k to 0.84f - 0.14f * k; Wall.Ceiling -> drips[k].at to 0.62f - ROOM / 2; Wall.Floor -> null }
+    fun root(w: Wall, k: Int): Pair<Float, Float>? = when (w) { Wall.Left -> under[k].first - ROOM / 2 to under[k].second; Wall.Right -> ROOM / 2 - under[k].first to under[k].second; Wall.Ceiling -> drips[k].at to 0.62f - ROOM / 2; Wall.Floor -> null }
     /** The edge of the blob, from one end of the wall over to the other: along the wall and away from it, in helpers. */
     fun edge(seed: Int, spread: Float): List<Pair<Float, Float>> = List(61) { i ->
         val a = (Math.PI * i / 60).toFloat(); val s = seed % 7

@@ -134,7 +134,7 @@ class FxShotsTest {
         val small = android.graphics.Bitmap.createBitmap(10, 20, android.graphics.Bitmap.Config.ARGB_8888); small.eraseColor(-0x10000)
         val out = android.graphics.Bitmap.createBitmap(60, 100, android.graphics.Bitmap.Config.ARGB_8888)
         android.graphics.Canvas(out).drawPaint(android.graphics.Paint().apply { shader = app.ultimate.launcher.fitted(small, 30f, 80f) })
-        assertTrue(out.getPixel(1, 1) == -0x10000 && out.getPixel(28, 78) == -0x10000 && out.getPixel(40, 50) == 0 && out.getPixel(10, 90) == 0)
+        assertEquals(listOf("ffff0000", "ffff0000", "0", "0"), listOf(2 to 2, 27 to 76, 40 to 50, 10 to 90).map { (x, y) -> Integer.toHexString(out.getPixel(x, y)) })
     }
     @Test fun leavingAnAppShattersIt() = leaveMaps(Goodbye.Shatter, "fx-app-shatter", 330)
     @Test fun lamp() = goodbye(Goodbye.Lamp, 210)

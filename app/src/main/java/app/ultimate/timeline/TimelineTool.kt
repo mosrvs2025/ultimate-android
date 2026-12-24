@@ -138,7 +138,7 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
 
     var memory by remember { mutableStateOf<Moment?>(null) }
     memory?.let { selected ->
-        PlaybackHistory(app, selected, list, preset != null, { memory = null }) { at ->
+        PlaybackHistory(app, selected, list, preset != null, embedded, { memory = null }) { at ->
             memory = null
             only = null
             query = ""

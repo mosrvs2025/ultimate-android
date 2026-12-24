@@ -8,7 +8,8 @@ A small face over your apps and on home. Switch it on in **Floating helper**, or
 - **Hide it**: push it into the side and it peeks, drag it to the ✕, or say "hide". Say "come back" to the microphone on home.
 - **Throw it** and it falls, bounces and settles on the side it landed on, at the height it came from. Touch it in the air to catch it. A switch turns this off, and it doesn't fly when Android's animations are off.
 - **Throw it really hard** and it splats: faster than 2,600 dp a second into a wall, more than any fall gives. A tap or a drag gets it off; after 7 seconds it comes off by itself. Flung at a side it splats, pushed into it, it peeks.
-- **It talks back** when you throw, catch or unstick it: a bubble, and out loud unless the phone is silenced, in a call or playing something. A plain throw gets a word every other time. Both can be turned off, and it says nothing when it wouldn't say anything else either (driving, sideways, Do Not Disturb).
+- **It drips and stretches.** Three drips run down from it and let drops go, which fall to the floor. Pulled off, strings stretch between it and the wall and snap, and what stays on the wall fades in about two seconds. On Ultimate's home screen a hit and a landing drop make ripples, when water is on.
+- **It talks back** when you throw, catch or unstick it: a bubble, and out loud unless the phone is silenced, in a call or playing something. A plain throw gets a word every other time. Both can be turned off, and it says nothing at all in some places (driving, in a call, locked). You are playing with it, so Do Not Disturb, which also comes on when you record the screen, still lets a bubble through.
 - **Its tail** grows with its speed. It is a window of its own that lets touches through, there only while it moves.
 ![Splats and tails](screenshots/helper-splat.png)
 - **The number** counts notifications waiting in the shade that you haven't looked at here: not silent ones, players, progress bars or apps you left out. It goes down when you clear or open them. Tap it to see them by app. They are held in memory only.
@@ -33,7 +34,7 @@ While the screen is on it looks at your day once a minute, and speaks up when th
 | In the afternoon | How's your day going? Your answers are kept on the phone for two weeks, and you can clear them |
 
 *Now and then* is up to 4 a day, at least 90 minutes apart. *Often* is up to 10, at least 35 minutes apart. Calendar events don't wait for that. *Never* leaves only your reminders.
-Close the same kind three times in a row and it stops for a week. It says nothing while a car is connected or directions are running, in a call, sideways, locked or in Do Not Disturb.
+Close the same kind three times in a row and it stops for a week. By itself it says nothing while a car is connected or directions are running, in a call, sideways, locked or in Do Not Disturb.
 It uses what Ultimate may already read, and never asks for a permission by itself.
 
 ## Reminders

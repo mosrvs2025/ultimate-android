@@ -19,10 +19,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+/** 4:05, or 1:12:30. */
+private fun length(ms: Long) = android.text.format.DateUtils.formatElapsedTime(ms / 1000)
+
 private fun Moment.play() = PlaybackMemory.Play(title,detail,app,at,end)
 
 @Composable
-internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Moment>, demo: Boolean,
+internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Moment>, demo: Boolean, embedded: Boolean,
                             close: () -> Unit, inspect: (Long) -> Unit) {
     BackHandler(onBack = close)
     var entries by remember(target) { mutableStateOf<List<PlaybackMemory.Entry>?>(null) }
@@ -40,7 +43,7 @@ internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Mo
         }
     }
     val stamp = remember { SimpleDateFormat("EEE, MMM d · h:mm a",Locale.getDefault()) }
-    Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(horizontal=16.dp)) {
+    Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal=16.dp)) {
         TextButton(close) { Text("‹  Back to Days") }
         val rows = entries
         if (rows == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
@@ -73,7 +76,7 @@ internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Mo
                                 Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f,1f)).background(MaterialTheme.colorScheme.primary))
                             }
                             Text(if (row.drivingMs == 0L) "No matching drive" else
-                                "${row.drivingMs/1000}s of ${duration/1000}s overlapped a drive")
+                                "${length(row.drivingMs)} of ${length(duration)} overlapped a drive")
                         }
                         Text("Within 5 minutes of the start",style=MaterialTheme.typography.labelLarge)
                         Text(row.nearby.entries.joinToString("  ·  ") { "${it.value} ${it.key.label}" }
