@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -118,7 +119,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     }
     fun spots(): List<GlobeMath.Spot> = home.map { GlobeMath.turn(it, yaw, GlobeMath.lean(yaw)) }
     val front by remember(tools) { derivedStateOf { GlobeMath.facing(spots()) } }
-    var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep = Buddy.pep.value
+    var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep by Buddy.pep.collectAsState()
     LaunchedEffect(glad) { if (glad > 0) { delay(1_600); glad = 0 } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(306.dp), contentAlignment = Alignment.TopCenter) {
