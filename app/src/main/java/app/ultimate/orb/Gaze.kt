@@ -13,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import kotlin.math.acos
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.hypot
@@ -56,9 +57,9 @@ class Facing {
         // Nobody is above the top of their phone for long: looking up there is over soonest.
         val (tx, ty, tz) = turn(q, -downX, -downY, 0f); val up = if (a > 0.001f) ((ux * tx + uy * ty + uz * tz) / sin(a).coerceAtLeast(0.001f)).coerceIn(0f, 1f) else 0f; val back = BACK - (BACK - UP) * up
         if (a > 0.001f) { val to = minOf(a * exp(-dt / back), MOST); towards(nx, ny, nz, a, 1f - to / a); a = to }
-        val (x, y, _) = turn(floatArrayOf(-q[0], -q[1], -q[2], q[3]), ux, uy, uz); val l = hypot(x, y); if (l < 0.0001f) return Offset.Zero
-        // As far as the phone turned, and never past where its face would be gone.
-        val s = tanh(a * GAIN / Turned.FAR) / l; return Offset(x * s, y * s)
+        val (x, y, z) = turn(floatArrayOf(-q[0], -q[1], -q[2], q[3]), ux, uy, uz); val l = hypot(x, y); if (l < 0.0001f) return Offset.Zero
+        // As far as you are from straight in front of the screen, and never past where its face would be gone.
+        val s = tanh(atan2(l, z) * GAIN / Turned.FAR) / l; return Offset(x * s, y * s)
     }
     private fun angle(x: Float, y: Float, z: Float) = acos((ux * x + uy * y + uz * z).coerceIn(-1f, 1f))
     private fun towards(x: Float, y: Float, z: Float, a: Float, part: Float) {
