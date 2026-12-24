@@ -241,7 +241,7 @@ internal fun VoiceCard(
                     Big(r.title, 26, Fg)
                     if (r.detail.isNotBlank()) Big(r.detail, 16, Dim)
                     r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
-                    r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.iconPackage } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
+                    r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
                 }
                 s.note?.let { Big(it, 18, Fg) }
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }

@@ -38,6 +38,9 @@ import app.ultimate.orb.SplatMove
 import app.ultimate.orb.SplatFace
 import app.ultimate.orb.Wall
 import app.ultimate.orb.*
+import app.ultimate.voice.AiShelf
+import app.ultimate.voice.AiApps
+import app.ultimate.voice.AiApp
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
 import app.ultimate.voice.Say
@@ -85,12 +88,12 @@ class VoiceShotsTest {
     @Test fun handsOver() { show(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", listOf("Ask Claude", "Ask ChatGPT", "Search the web").map { AskRow(it) {} }))); save("voice-elsewhere") }
     // ---- your AI apps
 
-    private val ais = listOf("ai.x.grok" to "Grok Bot", "com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.perplexity" to "Perplexity").map { (p, l) -> app.ultimate.voice.AiApp(p, l) }
+    private val ais = listOf("ai.x.grok" to "Grok Bot", "com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.perplexity" to "Perplexity").map { (p, l) -> AiApp(p, l) }
     private var picked by androidx.compose.runtime.mutableStateOf(ais.take(4).map { it.pkg }); private val opened = ArrayList<String>()
     private fun showWithAis(s: VoiceScreen) { compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
             VoiceCard(s, { 0.5f }, talk = true, typing = false, carButton = false, onMic = {}, onClose = {}, onSay = {}, onRow = {}, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, onStay = {},
-                ais = app.ultimate.voice.AiShelf(ais, app.ultimate.voice.AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it })) } } }
+                ais = AiShelf(ais, AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it })) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700) }
 
     @Test fun yourAisAreOneTapAway() {

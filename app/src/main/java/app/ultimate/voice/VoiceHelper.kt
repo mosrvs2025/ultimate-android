@@ -46,7 +46,7 @@ import java.util.Date
  * go away by itself. [act] is run after the words are up, for things that open another screen.
  * [pass]: the phone has no answer, so an AI app is the next step.
  */
-class VoiceReply(val title: String, val detail: String = "", val rows: List<AskRow> = emptyList(), val need: AskNeed? = null, val spoken: String? = null, val done: Boolean = false, val act: (() -> Unit)? = null, val pass: Boolean = false)
+class VoiceReply(val title: String, val detail: String = "", val rows: List<AskRow> = emptyList(), val need: AskNeed? = null, val spoken: String? = null, val done: Boolean = false, val pass: Boolean = false, val act: (() -> Unit)? = null)
 
 /** Does what was asked, on this phone. It says what happened, and says so when it can't. */
 class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) {
