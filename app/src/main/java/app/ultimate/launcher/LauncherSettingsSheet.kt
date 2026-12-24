@@ -585,6 +585,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         GlassCard(title = "A home that adapts", accent = s.ink) {
             Text("Home sets itself up for the moment, says why, and one tap undoes it. Undo the same one twice in a row and it switches off here.", color = Liquid.dim, fontSize = 13.sp)
             SceneKind.entries.forEach { k -> Toggle(k.label, k.sub, k in s.scenes) { on -> edit { it.copy(scenes = if (on) it.scenes + k else it.scenes - k) } } }
+            Toggle("Each style's own toy", "Every home style has one: a cube to spin on Pages, honey on Hive, a volume ring on Dial, tiles that turn over on Metro, commands on Prompt, paper notes on Sketch, bubbles to throw, a shelf with a lamp and a plant, a station board on Desktop. They show your real battery, steps, calendar, notes, music and notifications.", s.toys) { on -> edit { it.copy(toys = on) } }
             Toggle("Tilt", "Light slides over the glass and things float a little as you tilt the phone. Rests while the phone lies still or saves battery.", s.tilt) { on -> edit { it.copy(tilt = on) } }
         }
     }

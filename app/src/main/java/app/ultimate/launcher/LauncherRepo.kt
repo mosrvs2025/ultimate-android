@@ -147,6 +147,7 @@ class LauncherRepo(context: Context) {
     internal fun seedCards(data: CardData) { cardsFixed = true; _cards.value = data }
     private var cardsFixed = false
     /** For previews and tests: what the dial shows. */
+    internal var toysFixed: ToyFacts? = null
     internal var sideFixed: SideFacts? = null
     /** For previews and tests: the day the clock slides through. */
     internal var dayFixed: DayFacts? = null

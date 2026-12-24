@@ -294,7 +294,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val dockGlideScope = androidx.compose.runtime.rememberCoroutineScope()
     val dockGlide = remember { Glide(dockGlideScope) }; val dialGlide = remember { Glide(dockGlideScope) }
     val unfolding = { place.unfold.moving(android.os.SystemClock.uptimeMillis()) }
-    androidx.compose.runtime.CompositionLocalProvider(LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
+    // Each style's own toy (Lists has its dial). Read only while one is on screen, or its picture in the style picker.
+    val toys = if (settings.toys && (styles || settings.homeStyle != HomeStyle.Lists)) rememberToys(repo, homePresses, openTool = onOpenTool, open = { f -> when (f) {
+        SideFace.Note -> { noteFirst = null; notesOpen = true }
+        SideFace.Next -> clockOpen = true
+        SideFace.Battery -> onOpenTool("tune", null)
+        else -> Unit
+    } }) else null
+    androidx.compose.runtime.CompositionLocalProvider(LocalToys provides toys, LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     val still by androidx.compose.runtime.rememberUpdatedState(fxNow.water && !settingsOpen && !searching && !styles && !notesOpen && !place.on)
     // Coming home lands softly in it.
     val firstPress = remember { homePresses }
@@ -693,7 +700,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
         undoStyle?.let { (before, now) ->
             LaunchedEffect(undoStyle) { delay(5_000); undoStyle = null }
-            StyleToast(now.label, onUndo = { repo.update { it.copy(homeStyle = before) }; undoStyle = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 28.dp))
+            StyleToast(now.label, onUndo = { repo.update { it.copy(homeStyle = before) }; undoStyle = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 124.dp))
         }
         // Once, after this update: how to find the new styles.
         val hints = remember { view.context.getSharedPreferences("launcher_hints", android.content.Context.MODE_PRIVATE) }

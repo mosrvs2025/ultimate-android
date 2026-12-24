@@ -194,6 +194,42 @@ class OrbServiceTest {
         c.destroy(); prefs.edit().clear().commit()
     }
 
+    /** Thrown down past the ✕ it flies on. Only held still there is it put away, and then there are two ways back. */
+    @Test fun onlyHeldOverTheXIsItPutAwayAndItCanComeBack() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).putBoolean("banter", false).putBoolean("on", true).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val s = c.get()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun touch(what: Int, x: Float, y: Float) { val t = android.os.SystemClock.uptimeMillis(); val e = android.view.MotionEvent.obtain(t, t, what, x, y, 0); orb.dispatchTouchEvent(e); e.recycle() }
+        val dm = context.resources.displayMetrics; val w = dm.widthPixels; val h = dm.heightPixels; val x = w / 2f; val y = h - 90 * dm.density
+        idle(100)
+        // Straight down over it, and let go right on it while moving.
+        touch(0, x, 100f); for (k in 1..5) { idle(16); touch(2, x, 100f + (y - 100f) * k / 5f) }; touch(1, x, y); idle(200)
+        assertTrue("a throw keeps it", OrbService.on(context)); assertEquals(View.VISIBLE, orb.visibility); idle(9_000)
+        fun hold() { val from = 100f; touch(0, x, from); for (k in 1..12) { idle(48); touch(2, x, from + (y - from) * k / 12f) }; idle(700); touch(1, x, y); idle(300) }
+        hold(); assertFalse("held there, it goes", OrbService.on(context)); assertEquals(View.GONE, orb.visibility); assertFalse(shadowOf(s).isStoppedBySelf)
+        // Asked for again while the goodbye is up.
+        prefs.edit().putBoolean("on", true).commit(); s.onStartCommand(android.content.Intent(), 0, 2); idle(300)
+        assertEquals(View.VISIBLE, orb.visibility); assertEquals(listOf(orb), windows()); idle(9_000); assertFalse("and it stays", shadowOf(s).isStoppedBySelf)
+        hold(); idle(8_500); assertTrue("left alone, it is off", shadowOf(s).isStoppedBySelf); c.destroy(); assertTrue(windows().isEmpty())
+        // Off for an hour: home brings it back once the hour is up, not before.
+        prefs.edit().putBoolean("on", false).putLong("backAt", System.currentTimeMillis() + 60_000).commit(); OrbService.resume(context); assertFalse(OrbService.on(context))
+        prefs.edit().putLong("backAt", System.currentTimeMillis() - 1).commit(); OrbService.resume(context); assertTrue(OrbService.on(context))
+        prefs.edit().clear().commit()
+    }
+
+    @Test fun waveAtItAndItWavesBack() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val s = c.get(); val before = windows().size
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        var t = 1_000_000_000L; idle(100)
+        // Three hertz, four centimetres.
+        fun wave(ms: Int) = repeat(ms / 16) { t += 16_000_000L; s.sense(6f * kotlin.math.sin(2 * Math.PI * 3 * t / 1e9).toFloat(), 0.5f, 0f, 0f, 9.8f, 0f, t); idle(16) }
+        wave(2_000); idle(400); assertEquals("it says hi", before + 1, windows().size); idle(6_000); assertEquals(before, windows().size)
+        c.destroy(); prefs.edit().clear().commit()
+    }
+
     @Test fun touchedOnItsWayBackItStillGetsThere() {
         ShadowSettings.setCanDrawOverlays(true)
         val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).putBoolean("banter", false).commit()

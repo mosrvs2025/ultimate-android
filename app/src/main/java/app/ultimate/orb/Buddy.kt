@@ -41,7 +41,7 @@ enum class BuddyLook(val label: String) { Dots("Dots"), Bot("Bot"), Drop("Drop")
 /** What it is doing or noticing. Every one of these comes from something real; it never pretends. */
 enum class Mood(val words: String) {
     Calm("calm"), Listening("listening"), Thinking("thinking"), Talking("talking"), Happy("happy"), Puzzled("puzzled"),
-    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy"), Splat("splat"), Whoa("startled")
+    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy"), Splat("splat"), Whoa("startled"), Waving("waving back")
 }
 
 /** The face as numbers, so one mood melts into the next. Sizes are shares of the whole. Pure. */
@@ -74,6 +74,7 @@ object BuddyMind {
         Mood.Listening -> Face(open = 1f, size = 1.25f, smile = 0.2f, mouth = 0.35f)
         Mood.Thinking -> Face(open = 0.8f, gazeX = 0.5f, gazeY = -0.9f, quirk = 0.25f, mouth = 0.35f, tilt = 6f)
         Mood.Talking -> Face(smile = 0.6f, mouth = 1f)
+        Mood.Waving -> Face(open = 1f, bend = 1f, smile = 1f, mouth = 1f, tilt = -5f)
         Mood.Happy -> Face(open = 1f, bend = 1f, smile = 1f, mouth = 1f)
         Mood.Puzzled -> Face(open = 0.9f, quirk = 0.7f, smile = -0.35f, mouth = 0.6f, tilt = -10f)
         Mood.Working -> Face(open = 0.55f, gazeY = 0.5f, mouth = 0.4f)
@@ -147,6 +148,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
     val smile by animateFloatAsState(to.smile, soft, label = "smile"); val mouth by animateFloatAsState(to.mouth, soft, label = "mouth"); val tilt by animateFloatAsState(to.tilt, soft, label = "tilt")
     val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }; val roll = remember { Animatable(0f) }
     val vigor by animateFloatAsState(pep.vigor, tween(900), label = "vigor"); val charge by animateFloatAsState(if (pep.charging) 1f else 0f, spring(0.45f, 200f), label = "charge")
+    val hand = remember { Animatable(if (mood == Mood.Waving) 1f else 0f) }; val shake = remember { Animatable(0f) }
     val yawn = remember { Animatable(0f) }; val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }; val awake by Buddy.awake.collectAsState(); val worn = pep.vigor < 0.6f
     if (motionOn()) {
         // Power runs over it only on the charger, at twenty steps a second, and not in the dark.
@@ -164,6 +166,12 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         }
         // A few beats when the music starts, not for the whole song.
         LaunchedEffect(mood) { if (mood == Mood.Music) repeat(8) { sway.animateTo(if (it % 2 == 0) 7f else -7f, tween(300)) }; sway.animateTo(0f, tween(250)) }
+        // A little hand comes up from its side, waves, and goes down again.
+        LaunchedEffect(mood) {
+            if (mood != Mood.Waving) { if (hand.value > 0f) { shake.animateTo(0f, tween(120)); hand.animateTo(0f, tween(180)) }; return@LaunchedEffect }
+            launch { hand.animateTo(1f, spring(0.5f, Spring.StiffnessMedium)) }
+            repeat(7) { shake.animateTo(if (it % 2 == 0) 26f else -20f, tween(150)) }; shake.animateTo(0f, tween(150))
+        }
         // Its eyes go round after a rough landing.
         LaunchedEffect(mood) { roll.snapTo(0f); if (mood == Mood.Dizzy) roll.animateTo(12.6f, tween(1_500)) }
         LaunchedEffect(mood) { if (mood == Mood.Talking) while (true) talk.animateTo(Random.nextFloat() * 0.8f + 0.2f, tween(110)) else talk.animateTo(0f, tween(120)) }
@@ -188,6 +196,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
+        if (hand.value > 0.01f) hand(look, d, c, hand.value, shake.value)
     }
 }
 
@@ -250,6 +259,19 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
         val m = mid + Offset(0f, d * 0.165f); val w = d * 0.075f * f.mouth
         if (talk > 0.12f) drawOval(eye, m - Offset(w * 0.75f, d * 0.05f * talk), Size(w * 1.5f, d * 0.1f * talk))
         else drawPath(Path().apply { moveTo(m.x - w, m.y - f.smile * d * 0.015f); quadraticTo(m.x, m.y + f.smile * d * 0.06f, m.x + w, m.y - f.smile * d * 0.015f) }, eye, style = Stroke(d * 0.03f, cap = StrokeCap.Round))
+    }
+}
+
+/** A mitten at its side, up by [out] and turned by [turn] degrees about the wrist. */
+private fun DrawScope.hand(look: BuddyLook, d: Float, c: Offset, out: Float, turn: Float) {
+    val wrist = c + Offset(d * 0.33f, d * (0.42f - 0.10f * out)); val s = d * 0.24f * out.coerceIn(0f, 1.15f)
+    rotate(18f + turn, wrist) {
+        fun mitt(grow: Float, colour: Color) {
+            drawRoundRect(colour, Offset(wrist.x - s * 0.42f - grow, wrist.y - s * 1.12f - grow), Size(s * 0.84f + 2 * grow, s * 1.18f + 2 * grow), CornerRadius(s * 0.42f + grow))
+            rotate(-42f, wrist + Offset(-s * 0.2f, -s * 0.35f)) { drawRoundRect(colour, Offset(wrist.x - s * 0.36f - grow, wrist.y - s * 0.95f - grow), Size(s * 0.34f + 2 * grow, s * 0.7f + 2 * grow), CornerRadius(s * 0.17f + grow)) }
+        }
+        // Dark round it, so it stands out from the body and from whatever is behind.
+        mitt(d * 0.022f, INK); mitt(0f, if (look == BuddyLook.Bot) GLOW else Color.White)
     }
 }
 

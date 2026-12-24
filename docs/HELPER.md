@@ -5,8 +5,9 @@ A small face over your apps and on home. Switch it on in **Floating helper**, or
 ![Its three looks and all its moods](screenshots/buddy-faces.png)
 
 - **Tap** to talk ([what it understands](VOICE.md)), **hold** for your tools; or the other way round.
-- **Hide it**: push it into the side and it peeks, drag it to the ✕, or say "hide". Say "come back" to the microphone on home.
+- **Hide it**: push it into the side and it peeks, hold it still on the ✕ for about half a second, or say "hide". The ✕ only shows low on the screen, and a throw past it never counts. After that there are 8 seconds of "Bring back" and "Back in an hour" (home brings it back once the hour is up). Say "come back" to the microphone on home.
 - **Throw it** and it falls, bounces and settles on the side it landed on, at the height it came from. Touch it in the air to catch it. A switch turns this off, and it doesn't fly when Android's animations are off.
+- **Wave at it**: waggle the phone from side to side, small and quick (2 to 5 times a second, a few centimetres). It waves back and says hi. Harder than that is a jerk, and it flies. Walking, a rough road and one move don't count (`Waver` in `orb/Feel.kt`).
 - **Throw it really hard** and it splats: faster than 2,600 dp a second into a wall, more than any fall gives. A tap or a drag gets it off; after 7 seconds it comes off by itself. Flung at a side it splats, pushed into it, it peeks.
 - **It drips and stretches.** Three drips run down from it and let drops go, which fall to the floor. Pulled off, strings stretch between it and the wall and snap, and what stays on the wall fades in about two seconds. On Ultimate's home screen a hit and a landing drop make ripples, when water is on.
 - **Its energy is the battery.** From 60% down its colours fade towards red, its eyes droop, it sags and now and then it yawns. On the charger it fills up to the real level, glows and sparks, in the colours of your charging animation; that runs at twenty steps a second and only while the screen is on.

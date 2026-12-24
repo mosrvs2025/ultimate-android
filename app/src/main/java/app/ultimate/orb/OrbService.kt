@@ -207,6 +207,8 @@ class OrbService : Service() {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
         when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news() }
+        // Asked for again (by voice, say) while its goodbye was still up.
+        if (away && on(this)) back()
         // One you keep around comes back when Android has closed the app to make room.
         return if (on(this)) START_STICKY else START_NOT_STICKY
     }
@@ -254,12 +256,22 @@ class OrbService : Service() {
     /** Whether it may be moved around right now: it is there, awake, not in your hand, and nothing more important is going on. */
     private fun loose() = orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
         Buddy.voice.value == null && !DayReader.hushed(this)
+    private val waver = Waver()
+    /** You waved: it waves back, and says hi unless it is told to be quiet. */
+    internal fun wave() {
+        if (going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
+        orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        say(Play.Waved)
+        if (thought.value == null) { feels.value = Mood.Waving; scope.launch { delay(1_900); if (feels.value == Mood.Waving) feels.value = null } }
+    }
     /** Off into the air from wherever it is, to come back here afterwards. */
     private fun lift() { if (going == Going.Nowhere) throwY = orbParams.y; if (thought.value?.kind == ThoughtKind.Play) goAway(); run(Going.Flying) }
 
     internal fun sense(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, at: Long) {
         feltAt = SystemClock.elapsedRealtime()
-        for (f in feel.step(ax, ay, az, gx, gy, gz, at)) if (loose()) when (f) {
+        val did = feel.step(ax, ay, az, gx, gy, gz, at)
+        if (did.isNotEmpty()) waver.hush(at) else if (waver.step(ax, ay, at) && loose()) wave()
+        for (f in did) if (loose()) when (f) {
             is Felt.Jolt -> when {
                 // A splat takes a moment before it can be shaken off: the end of the same jerk doesn't do it.
                 going == Going.Stuck -> if (splat.t > 0.7f) { after = Play.ShookOff; peel() }
@@ -288,7 +300,7 @@ class OrbService : Service() {
         Buddy.awake.value = true; runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
         scope.cancel()
-        listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        listOfNotNull(awayView, orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         orbView = null; bloomView = null; peekView = null; targetView = null
         runCatching { owner.stop() }
         super.onDestroy()
@@ -526,6 +538,10 @@ class OrbService : Service() {
         private val path = ArrayList<Triple<Long, Float, Float>>()
         private val hold = Runnable { held = true; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); if (talks()) bloom() else VoiceActivity.open(this@OrbService) }
         private val slop = ViewConfiguration.get(this@OrbService).scaledTouchSlop
+        private var taking = false
+        private val take = Runnable { val v = orbView ?: return@Runnable
+            nearTarget.value = true; v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+            val (tx, ty) = targetCenter(); goalX = tx - orbPx / 2; goalY = ty - orbPx / 2; if (ValueAnimator.areAnimatorsEnabled()) run(Going.Finger) }
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
@@ -539,11 +555,15 @@ class OrbService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         val (tx, ty) = targetCenter()
-                        val near = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 90 * density)
-                        nearTarget.value = near
+                        // The ✕ only comes up low on the screen, and only takes it once you have held still there. Thrown past it, it flies on.
+                        if (e.rawY > screen().second * 0.58f) showTarget() else hideTarget()
+                        val over = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 64 * density)
+                        val quick = path.lastOrNull { e.eventTime - it.first >= 60 }?.let { kotlin.math.hypot(e.rawX - it.second, e.rawY - it.third) / (e.eventTime - it.first) / density > 0.35f } ?: true
+                        if (!over) { nearTarget.value = false; v.removeCallbacks(take); taking = false } else if (!nearTarget.value && (quick || !taking)) { taking = true; v.removeCallbacks(take); v.postDelayed(take, HOLD_OVER) }
+                        val near = nearTarget.value
                         // Near the ✕ the orb is pulled onto it, so letting go there is easy.
                         goalX = if (near) tx - orbPx / 2 else startX + dx; goalY = if (near) ty - orbPx / 2 else startY + dy
                         if (ValueAnimator.areAnimatorsEnabled()) run(Going.Finger) else { orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); wm.updateViewLayout(v, orbParams) }
@@ -552,9 +572,9 @@ class OrbService : Service() {
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     touching = false; settleSoon(500)
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
-                    hideTarget(); v.removeCallbacks(hold)
+                    hideTarget(); v.removeCallbacks(hold); v.removeCallbacks(take); taking = false
                     if (dragging) {
-                        if (nearTarget.value) { nearTarget.value = false; putAway(); return true }
+                        if (nearTarget.value) { nearTarget.value = false; if (e.actionMasked == MotionEvent.ACTION_UP) { putAway(); return true } }
                         path += Triple(e.eventTime, e.rawX, e.rawY)
                         val (px, py) = Body.flick(path)
                         val side = BuddyMind.tuck(goalX.toInt(), orbPx, screen().first)
@@ -727,9 +747,26 @@ class OrbService : Service() {
         }
     }
 
+    private var away = false; private var awayView: View? = null; private var awayJob: kotlinx.coroutines.Job? = null
+    /** Gone from the screen, with a few seconds to change your mind; only then is it really off. */
     private fun putAway() {
-        prefs.edit().putBoolean("on", false).apply()
-        stopSelf()
+        if (away) return
+        away = true; halt(); goAway(); prefs.edit().putBoolean("on", false).remove("backAt").apply(); show()
+        fun off(backAt: Long?) { if (backAt != null) prefs.edit().putLong("backAt", backAt).apply(); goodbyeDone(); stopSelf() }
+        val shown = runCatching {
+            val v = compose { AwayCard(onBack = { prefs.edit().putBoolean("on", true).apply(); back() }, onHour = { off(System.currentTimeMillis() + 3_600_000) }) }
+            val (sw, sh) = screen(); val w = minOf(sw - (24 * density).toInt(), (360 * density).toInt()); val h = (64 * density).toInt()
+            wm.addView(v, overlayParams(w, h).apply { x = (sw - w) / 2; y = sh - navBar() - h - (24 * density).toInt() }); awayView = v
+        }.isSuccess
+        if (!shown) { off(null); return }
+        awayJob = scope.launch { delay(8_000); off(null) }
+    }
+    private fun goodbyeDone() { awayJob?.cancel(); awayJob = null; awayView?.let { runCatching { wm.removeView(it) } }; awayView = null }
+    /** Back on its side, away from the ✕ it was dropped on. */
+    private fun back() {
+        goodbyeDone(); away = false; orbParams.y = (screen().second * 0.4f).toInt()
+        val (x, y) = resting(); orbParams.x = x; orbParams.y = y; prefs.edit().putInt("x", x).putInt("y", y).apply()
+        orbView?.let { if (it.isAttachedToWindow) wm.updateViewLayout(it, orbParams) }; show()
     }
 
     // ---- The ✕ that appears while dragging ----
@@ -760,7 +797,7 @@ class OrbService : Service() {
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if (going == Going.Stuck && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
         if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
-        orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+        orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         settleSoon(200) }
 
     /** What the number stands for. Looking at it counts as seen. */
@@ -958,13 +995,15 @@ class OrbService : Service() {
         fun news(c: Context) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(NEWS)) } }
         fun on(context: Context) = context.getSharedPreferences("orb", Context.MODE_PRIVATE).getBoolean("on", false)
         fun set(context: Context, on: Boolean) {
-            context.getSharedPreferences("orb", Context.MODE_PRIVATE).edit().putBoolean("on", on).apply()
+            context.getSharedPreferences("orb", Context.MODE_PRIVATE).edit().putBoolean("on", on).remove("backAt").apply()
             val i = Intent(context, OrbService::class.java)
             if (on) runCatching { context.startService(i) } else context.stopService(i)
         }
         /** Starts the orb if it was left on; called whenever Ultimate comes to the front. */
         fun resume(context: Context) {
             val prefs = context.getSharedPreferences("orb", Context.MODE_PRIVATE)
+            // Sent off for an hour, and the hour is up.
+            prefs.getLong("backAt", 0).let { at -> if (at > 0 && System.currentTimeMillis() >= at) prefs.edit().remove("backAt").putBoolean("on", true).commit() }
             // The last start never got past its first seconds: it crashed, so leave the orb off rather than crash again.
             if (prefs.getBoolean("starting", false) && !running) { prefs.edit().putBoolean("starting", false).putBoolean("on", false).putBoolean("crashed", true).apply(); return }
             if (on(context) && Settings.canDrawOverlays(context)) runCatching { context.startService(Intent(context, OrbService::class.java)) }
@@ -1040,6 +1079,19 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
                 drawArc(Color.White, -90f, 360f * f, false, Offset(w / 2, w / 2), Size(size.width - w, size.height - w), style = Stroke(w, cap = StrokeCap.Round))
             }
         }
+    }
+}
+
+/** How long it has to be held still over the ✕ before that takes it. */
+internal const val HOLD_OVER = 450L
+
+/** After it was put away: two ways back, for a few seconds. */
+@Composable
+internal fun AwayCard(onBack: () -> Unit, onHour: () -> Unit) {
+    androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Color(0xFF171B22)).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        androidx.compose.material3.Text("Alfie's off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        androidx.compose.material3.TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
+        androidx.compose.material3.TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
     }
 }
 

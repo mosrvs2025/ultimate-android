@@ -158,6 +158,7 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
     val th = LocalLauncherTheme.current
     val preview = LocalHomePreview.current
     val drawer = LocalDrawer.current
+    val toys = LocalToys.current
     val context = LocalContext.current
     val widgets = remember { HomeWidgets.get(context) }
     var picking by remember { mutableStateOf(false) }
@@ -275,6 +276,7 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                 Box(Modifier.fillMaxWidth().height(handleH).clickable(onClickLabel = "All apps") { drawer.show() }.semantics { contentDescription = "All apps: pull up" }, contentAlignment = Alignment.Center) {
                     Box(Modifier.width(36.dp).height(5.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.85f)))
                 }
+                if (toys != null) ToyFlaps(toys, Modifier.padding(bottom = 8.dp))
                 Row(Modifier.fillMaxWidth().height(dockH).clip(RoundedCornerShape(26.dp)).background(look.fg.copy(alpha = 0.07f)), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     dock.take(5).forEach { a -> AppCell(repo, a, 48.dp * settings.dockIcons.scale, look.iconShape, label = false) }
                     if (dock.isEmpty()) Text("Hold any app to put it in the dock.", color = look.dim, fontSize = 13.sp, fontFamily = look.face)
