@@ -43,10 +43,11 @@ internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Mo
         }
     }
     val stamp = remember { SimpleDateFormat("EEE, MMM d · h:mm a",Locale.getDefault()) }
-    Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal=16.dp)) {
+    // Its own background: opened by itself there is none behind it.
+    Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Column(Modifier.fillMaxSize().then(if (embedded) Modifier else Modifier.statusBarsPadding().navigationBarsPadding()).padding(horizontal=16.dp)) {
         TextButton(close) { Text("‹  Back to Days") }
         val rows = entries
-        if (rows == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return }
+        if (rows == null) { LinearProgressIndicator(Modifier.fillMaxWidth()); return@Column }
         LazyColumn(verticalArrangement=Arrangement.spacedBy(12.dp),contentPadding=PaddingValues(bottom=24.dp)) {
             item {
                 Surface(shape=MaterialTheme.shapes.extraLarge,color=MaterialTheme.colorScheme.primaryContainer) {
@@ -86,5 +87,5 @@ internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Mo
                 }
             }
         }
-    }
+    } }
 }
