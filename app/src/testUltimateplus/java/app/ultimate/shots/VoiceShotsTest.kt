@@ -29,6 +29,7 @@ import app.ultimate.inbox.News
 import app.ultimate.inbox.Waiting
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.Goo
 import app.ultimate.orb.tail
 import app.ultimate.orb.Tail
 import app.ultimate.orb.SplatMove
@@ -102,6 +103,17 @@ class VoiceShotsTest {
                 tail(t.beads(), 60 * u); drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(330 * u, (40 + i * 85) * u)) } }
         } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-splat")
+    }
+
+    /** Pulled off: strings, what stays on the wall, and drops on their way down. */
+    @Test fun gooPulledOff() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { androidx.compose.foundation.Canvas(Modifier.fillMaxSize().background(Color(0xFF2B4560))) { val u = 1.dp.toPx(); val o = 60 * u
+            listOf(0.05f to 0.8f, 0.12f to 1.6f, 0.9f to 4f).forEachIndexed { i, (off, far) ->
+                val g = Goo(o, u); val y = (110 + i * 200) * u; g.stick(Wall.Left, androidx.compose.ui.geometry.Offset(0f, y), 4); g.slide(y + 30 * u); g.pull(); g.step(off, 9_999f) {}
+                g.fall(androidx.compose.ui.geometry.Offset(20 * u, y + (60 + 20 * i) * u), 6 * u); g.drops.last().v = 700 * u * i
+                val h = androidx.compose.ui.geometry.Offset(far * o, y + 10 * u); g.draw(this, h); drawCircle(Color(0xFF11151F), 27 * u, h) } } }
+        compose.waitForIdle(); save("helper-goo")
     }
 
     @Test fun thoughts() {

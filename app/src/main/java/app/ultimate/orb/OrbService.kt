@@ -264,6 +264,11 @@ class OrbService : Service() {
         // For screen readers and switches, which can't tell a tap from a hold here.
         androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Talk") { _, _ -> VoiceActivity.open(this); true }
         androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Open tools") { _, _ -> bloom(); true }
+        // What it leaves behind has a window under its own, over the whole screen and hidden while nothing moves. Under it, because a window can't be
+        // moved below another later. Android lets touches through to the app below only when a window over it is a bit see-through.
+        tailView = compose { Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) { val o = orbPx.toFloat(); if (going != Going.Stuck) tail(tail.beads(), o); goo.draw(this, Offset(body.x + o / 2, body.y + o / 2)) } } }.also { t ->
+            t.tag = "tail"; t.visibility = View.GONE; if (runCatching { wm.addView(t, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false).apply { alpha = 0.8f }) }.isFailure) tailView = null
+        }
         wm.addView(frame, orbParams)
         orbView = frame
         val (sx, sy) = OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())
@@ -293,6 +298,7 @@ class OrbService : Service() {
                     if (body.knock > 0f) {
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        if (body.knock > 420f && !(thrown && body.knock > Body.SPLAT)) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
                     }
                     if (thrown && body.knock > Body.SPLAT) stick(v)
                     else if (still) { body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (thrown) after = if (dizzy) Play.Wild else Play.Threw; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
@@ -304,10 +310,13 @@ class OrbService : Service() {
                     if (s < 0.5f && splat.t >= 0.5f) say(Play.Splat)
                     // It slides down a side a little.
                     if (splat.wall.side && s > 0.8f) body.y = (body.y + 9 * density * dt).coerceAtMost(room().bottom)
+                    goo.slide(body.y + orbPx / 2f)
+                    for (k in SplatMath.let(s, splat.t)) SplatMath.root(splat.wall, k)?.let { (x, y) -> val p = splatParams ?: return@let; val o = orbPx.toFloat(); goo.fall(Offset(p.x + p.width / 2f + x * o, p.y + p.height / 2f + (y + SplatMath.hang(k, s)) * o), o * SplatMath.drips[k].wide * 0.6f) }
                     splatPlace(); if (s > SplatMath.HOLD) { after = Play.Slipped; peel() }
                 }
                 Going.Nowhere -> Unit
             }
+            goo.step(dt.coerceAtMost(0.05f), (screen().second - navBar()).toFloat()) { bump(it.x, it.y, 0.3f) }
             tail.add(body.x + orbPx / 2f, body.y + orbPx / 2f, body.speed, dt); tick.floatValue += 1f
             orbParams.x = body.x.roundToInt(); orbParams.y = body.y.roundToInt()
             move.vx = body.vx / density / 2_600f; move.vy = body.vy / density / 2_600f; move.hit = (move.hit * kotlin.math.exp(-11f * dt)).let { if (it < 0.01f) 0f else it }
@@ -319,12 +328,7 @@ class OrbService : Service() {
     /** Off it goes, from where it is. */
     private fun run(g: Going) {
         if (going == Going.Nowhere) { body.x = orbParams.x.toFloat(); body.y = orbParams.y.toFloat(); body.halt(); lastFrame = 0L; android.view.Choreographer.getInstance().postFrameCallback(frame) }
-        if ((g == Going.Finger || g == Going.Flying) && tailView == null) {
-            tail.clear()
-            // Android lets touches through to the app below only when a window over it is a bit see-through.
-            val p = overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false).apply { alpha = 0.8f }
-            tailView = compose { Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) tail(tail.beads(), orbPx.toFloat()) } }.also { runCatching { wm.addView(it, p) } }
-        }
+        if (g == Going.Finger || g == Going.Flying) tailView?.visibility = View.VISIBLE
         going = g
     }
 
@@ -349,7 +353,7 @@ class OrbService : Service() {
     private fun stick(v: View) {
         body.vx = 0f; body.vy = 0f; thrown = false; splat.wall = body.wall; splat.seed = (0..999).random(); splat.t = 0f; going = Going.Stuck
         v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
-        dropTail(); removeSplat()
+        tail.clear(); goo.stick(splat.wall, atWall(splat.wall), splat.seed); atWall(splat.wall).let { bump(it.x, it.y, 1.5f) }; removeSplat()
         val s = (orbPx * SplatMath.ROOM).roundToInt(); val p = overlayParams(s, s); splatParams = p
         val f = FrameLayout(this).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); contentDescription = "Ultimate helper, stuck. Tap to get it off." }
         val inner = object : FrameLayout(this) { override fun onInterceptTouchEvent(ev: MotionEvent?) = true }
@@ -373,17 +377,21 @@ class OrbService : Service() {
     }
     /** Pops off the wall, into the room. */
     private fun peel() {
-        val w = splat.wall; val what = after; halt(); after = what; thrown = false; run(Going.Flying); move.hit = 1f; move.side = if (w.side) 1f else 0f
+        val w = splat.wall; val what = after; val from = goo.startY; val now = goo.y; halt(); after = what; goo.stick(w, atWall(w).let { if (w.side) it.copy(y = from) else it }, splat.seed); if (w.side) goo.slide(now); goo.pull(); thrown = false; run(Going.Flying); move.hit = 1f; move.side = if (w.side) 1f else 0f
         val d = density; when (w) { Wall.Left -> body.throwIt(620 * d, -420 * d); Wall.Right -> body.throwIt(-620 * d, -420 * d); Wall.Ceiling -> body.throwIt(120 * d, 200 * d); Wall.Floor -> body.throwIt(160 * d, -1_250 * d) }
     }
     private fun removeSplat() { splatView?.let { runCatching { wm.removeView(it) } }; splatView = null; splatParams = null }
-    private fun dropTail() { tailView?.let { runCatching { wm.removeView(it) } }; tailView = null; tail.clear() }
+    private fun dropTail() { tailView?.visibility = View.GONE; tail.clear(); goo.clear() }
+    private val goo by lazy { Goo(orbPx.toFloat(), density) }
+    /** It hit something here: home feels it. */
+    private fun bump(x: Float, y: Float, strength: Float) { Buddy.bumps.tryEmit(Buddy.Bump(x, y, strength)) }
+    private fun atWall(w: Wall): Offset { val o = orbPx / 2f; val (sw, sh) = screen(); return when (w) { Wall.Left -> Offset(0f, body.y + o); Wall.Right -> Offset(sw.toFloat(), body.y + o); Wall.Ceiling -> Offset(body.x + o, statusBar().toFloat()); Wall.Floor -> Offset(body.x + o, (sh - navBar()).toFloat()) } }
 
     /** A few words about what you just did, in a bubble, and out loud when that is on and the phone isn't silenced or playing something. */
     private fun say(p: Play) {
         if (!Buddy.banter(this) || look.value == BuddyLook.Plain || !PlayTalk.speaks(p, streak) || app?.inApp?.value == true || bloomView != null || Buddy.voice.value != null) return
         // Something that matters is being said: that stays.
-        if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.busy(this, wide())) return
+        if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
         val line = PlayTalk.line(p, streak, lately); lately += line; while (lately.size > 12) lately.removeAt(0)
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
         if (!Buddy.aloud(this)) return
@@ -517,7 +525,7 @@ class OrbService : Service() {
                 if (power.isInteractive && look.value != BuddyLook.Plain) {
                     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
-                    val music = withContext(Dispatchers.IO) { OrbMedia.nowPlaying(this@OrbService) != null }
+                    val music = withContext(Dispatchers.IO) { OrbMedia.playing(this@OrbService) }
                     seen.value = BuddyMind.Facts(music = music, battery = level, charging = (b?.getIntExtra("plugged", 0) ?: 0) != 0, hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), idleMs = SystemClock.elapsedRealtime() - touched)
                 }
                 delay(12_000)
@@ -633,6 +641,7 @@ class OrbService : Service() {
     }
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if (going == Going.Stuck && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
+        if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
         orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE }
 
     /** What the number stands for. Looking at it counts as seen. */

@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.30.0", listOf(
+            "Alfie drips properly. Goo runs down in long drips, drops let go and fall, and when you pull it off, strings stretch between it and the wall until they snap.",
+            "It has weight on your home screen: where it hits a wall and where its drops land, the water ripples.",
+            "It talks back while Do Not Disturb is on, like when you record your screen, and a paused video no longer keeps it quiet.",
+            "Burning an app away burns the whole card. Before, a small card stood in the corner while the fire was somewhere else. Closing the voice card no longer burns anything.",
+            "You, Days: What changed? puts a day next to the same weekday in the weeks before. Playback history, on anything you played, shows every other time and whether you were driving.",
+        ), tries = listOf("orb")),
         Entry("3.29.0", listOf(
             "Throw Alfie really hard and it splats against the wall, with drips and all. Tap it to get it off, or drag it off. After a few seconds it comes off by itself.",
             "It leaves a tail behind it, and the faster it goes, the longer the tail.",

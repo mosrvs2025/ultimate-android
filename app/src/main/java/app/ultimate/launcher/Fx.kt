@@ -262,9 +262,13 @@ private fun DrawScope.ghost(g: Ghost, box: Rect, into: Rect, paint: Paint) = dra
 @RequiresApi(33)
 internal fun fxShader(text: String): RuntimeShader? = runCatching { RuntimeShader(text) }.recoverCatching { RuntimeShader(text.replace("img.eval(", "sample(img, ")) }.getOrNull()
 
+/** [b] stretched over [w] by [h]: a card is painted smaller than it is shown. */
+internal fun fitted(b: android.graphics.Bitmap, w: Float, h: Float) = BitmapShader(b, if (Build.VERSION.SDK_INT >= 31) Shader.TileMode.DECAL else Shader.TileMode.CLAMP, if (Build.VERSION.SDK_INT >= 31) Shader.TileMode.DECAL else Shader.TileMode.CLAMP)
+    .apply { setLocalMatrix(android.graphics.Matrix().apply { setScale(w / b.width, h / b.height) }) }
+
 @RequiresApi(33)
 private fun burn(b: android.graphics.Bitmap, box: Rect, t: Float) = fxShader(BURN)?.apply {
-    setInputShader("img", BitmapShader(b, Shader.TileMode.DECAL, Shader.TileMode.DECAL))
+    setInputShader("img", fitted(b, box.width, box.height).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
     setFloatUniform("size", box.width, box.height); setFloatUniform("t", t)
 }
 

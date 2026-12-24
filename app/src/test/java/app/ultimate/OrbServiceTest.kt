@@ -37,7 +37,8 @@ class OrbServiceTest {
     }
 
     private val context get() = ApplicationProvider.getApplicationContext<Application>()
-    private fun windows(): List<View> = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views
+    private fun windows(): List<View> = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views.filter { it.tag != "tail" }
+    private fun tail(): View = org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views.single { it.tag == "tail" }
 
     /** Small editions like Squeeze share this code but have no floating helper. */
     @Before fun onlyWhereThereIsOne() = org.junit.Assume.assumeTrue(BuildConfig.HAS_ORB)
@@ -143,17 +144,19 @@ class OrbServiceTest {
     @Test fun thrownReallyHardItSplatsAndATapGetsItOff() {
         ShadowSettings.setCanDrawOverlays(true)
         val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        // Do Not Disturb, as when recording the screen: a bubble is fine, you are playing with it.
+        shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).setNotificationPolicyAccessGranted(true); context.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
         fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
         idle(50)
         fun touch(v: View, a: Int, x: Float, ms: Long) = v.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
         fun toss(ms: Long) { touch(orb, MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + 45f * k, ms + 10L * k); touch(orb, MotionEvent.ACTION_UP, 280f, ms + 60) }
-        toss(0); idle(32); assertEquals("its tail", 2, windows().size)
-        idle(400); assertEquals("flat against the wall", 0f, orb.alpha, 0f); val splat = windows().single { it.contentDescription?.contains("stuck") == true }; assertEquals("the tail is gone", 2, windows().size)
+        toss(0); idle(32); assertEquals("its tail", View.VISIBLE, tail().visibility); assertEquals("the tail is under it", 0, org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views.indexOf(tail()))
+        idle(400); assertEquals("flat against the wall", 0f, orb.alpha, 0f); val splat = windows().single { it.contentDescription?.contains("stuck") == true }; assertEquals(2, windows().size)
         idle(500); assertEquals("it says so", 3, windows().size)
         touch(splat, MotionEvent.ACTION_DOWN, 50f, 2_000); assertEquals(1f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_UP, 50f, 2_050); idle(200)
         assertFalse(splat.isAttachedToWindow); assertEquals("a tap here only gets it off", null, shadowOf(context).nextStartedActivity)
-        idle(4_500); assertTrue("back, and it talks", windows().size == 2); idle(4_000); assertEquals(listOf(orb), windows())
+        idle(4_500); assertTrue("back, and it talks", windows().size == 2); idle(4_000); assertEquals(listOf(orb), windows()); assertEquals("hidden again", View.GONE, tail().visibility)
         // Left alone it comes off by itself, and with talking off it is quiet about it.
         prefs.edit().putBoolean("banter", false).commit(); toss(20_000); idle(1_500); assertEquals(0f, orb.alpha, 0f); assertEquals(2, windows().size); idle(13_000); assertEquals(1f, orb.alpha, 0f); assertEquals(listOf(orb), windows())
         c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
@@ -161,7 +164,7 @@ class OrbServiceTest {
 
     @Test fun theNumberCountsDownWhenOneIsClearedAndOpensItsCard() {
         ShadowSettings.setCanDrawOverlays(true)
-        val live = app.ultimate.inbox.LiveNotifications; val soon = System.currentTimeMillis() + 1_000
+        val live = app.ultimate.inbox.LiveNotifications; val soon = System.currentTimeMillis() + 60_000
         val c = Robolectric.buildService(OrbService::class.java).create(); org.junit.Assume.assumeTrue(BuildConfig.HAS_INBOX)
         fun idle() = shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(64))
         for (k in listOf("a", "b")) live.wait(k, app.ultimate.inbox.Waiting(k, "p.$k", k, "Hello", "there", soon))

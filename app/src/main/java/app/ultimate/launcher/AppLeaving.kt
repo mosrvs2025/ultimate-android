@@ -29,11 +29,11 @@ internal object AppLeaving {
     /** An app and its icon to have come from, in tests: there are no other apps there. */
     var forTests: Pair<String, Bitmap>? = null
 
-    /** The app you came from, or null when you came from home itself, from the lock screen, or from nowhere in particular. */
-    fun cameFrom(notes: List<Note>, now: Long, home: String, not: Set<String> = emptySet()): String? {
+    /** The app you came from, or null when you came from home itself, from a card of [ours] over it like the voice card (only [main] is the app), from the lock screen, or from nowhere in particular. */
+    fun cameFrom(notes: List<Note>, now: Long, home: String, not: Set<String> = emptySet(), ours: String = "", main: String = ""): String? {
         val near = notes.filter { now - it.at in 0..JUST }.sortedBy { it.at }
         if (near.any { it.kind == UsageEvents.Event.KEYGUARD_HIDDEN || it.kind == UsageEvents.Event.SCREEN_INTERACTIVE || it.kind == UsageEvents.Event.SCREEN_NON_INTERACTIVE }) return null
-        return near.lastOrNull { it.kind == UsageEvents.Event.ACTIVITY_PAUSED && it.pkg !in not }?.takeIf { it.screen != home }?.pkg
+        return near.lastOrNull { it.kind == UsageEvents.Event.ACTIVITY_PAUSED && it.pkg !in not }?.takeIf { it.screen != home && (it.pkg != ours || it.screen == main) }?.pkg
     }
 
     /** Home is on the screen: there is no app to leave, and nothing to take a picture of. */
@@ -60,7 +60,7 @@ internal object AppLeaving {
             val now = System.currentTimeMillis(); val q = c.getSystemService(UsageStatsManager::class.java).queryEvents(now - JUST, now + 500) ?: return@runCatching null
             val notes = ArrayList<Note>(); while (q.hasNextEvent()) { val e = UsageEvents.Event(); q.getNextEvent(e); notes += Note(e.packageName ?: continue, e.className.orEmpty(), minOf(e.timeStamp, now), e.eventType) }
             // The notification shade and the like are Android's own and never "left".
-            cameFrom(notes, now, HomeActivity::class.java.name, setOf("com.android.systemui", "android"))
+            cameFrom(notes, now, HomeActivity::class.java.name, setOf("com.android.systemui", "android", "com.android.intentresolver", "com.android.permissioncontroller", "com.google.android.permissioncontroller"), c.packageName, app.ultimate.MainActivity::class.java.name)
         }.getOrNull()
     }
 

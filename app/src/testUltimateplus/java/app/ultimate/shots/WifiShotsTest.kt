@@ -13,6 +13,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
@@ -76,6 +78,20 @@ class WifiShotsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { TimelineScreen(app, "", {}, preset = m.filter { it.at <= now }.sortedBy { it.at }) } }
         await("Screenshots are up"); compose.onNodeWithText("Screenshots are up", substring = true).assertIsDisplayed(); save("records_together")
+    }
+
+    /** A day next to the same weekdays before it, and every time something was played. */
+    @Test fun dayComparedAndPlayedBefore() {
+        val now = System.currentTimeMillis(); val m = ArrayList<Moment>()
+        for (w in 0..4) { val at = now - w * 7 * 86_400_000L - 60_000; repeat(4 + w) { m += Moment(Source.Screenshot, at - it * 1_000L, "Screenshot", id = "$w-$it") }
+            m += Moment(Source.Watched, at - 30_000, "Slow Tide", "Demo Band", "Player", end = at, id = "p$w") }
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { TimelineScreen(app, "", {}, preset = m.sortedBy { it.at }) } }
+        await("What changed?"); compose.onNodeWithText("What changed?", substring = true).performClick(); await("Selected day vs median"); save("day_compared")
+        compose.onNodeWithText("Done").performClick(); await("What changed?")
+        fun row() = compose.onAllNodesWithText("Playback history", substring = true)
+        repeat(12) { if (row().fetchSemanticsNodes().isEmpty()) { compose.onAllNodes(androidx.compose.ui.test.isRoot())[0].performTouchInput { swipe(center, center.copy(y = 80f), 200) }; settle() } }
+        row()[0].performClick(); await("5 saved"); save("played_before")
     }
 
     @Test fun listAndMap() {

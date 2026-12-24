@@ -136,6 +136,21 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     fun hourOf(at: Long) = java.util.Calendar.getInstance().apply { timeInMillis = at }.get(java.util.Calendar.HOUR_OF_DAY)
 
+    var memory by remember { mutableStateOf<Moment?>(null) }
+    memory?.let { selected ->
+        PlaybackHistory(app, selected, list, preset != null, embedded, { memory = null }) { at ->
+            memory = null
+            only = null
+            query = ""
+            late = false
+            day = TimelineMath.dayOf(at)
+            val h = hourOf(at)
+            hours = h..h
+            flash++
+        }
+        return
+    }
+
     TimeHost(!embedded, onExit) { pad ->
         LazyColumn(Modifier.padding(pad), state = listState, contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = if (embedded) 8.dp else 0.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (header != null) item { header() }
@@ -167,7 +182,7 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
                 hits.take(300).forEach { m ->
                     val d = TimelineMath.dayOf(m.at)
                     if (d != lastDay) { lastDay = d; item(key = "qd-$d") { DayHeader(m.at, now) } }
-                    item(key = "q-" + m.uid) { MomentRow(m, open == m, actions) { open = if (open == m) null else m } }
+                    item(key = "q-" + m.uid) { MomentRow(m, open == m, actions, { memory = m }) { open = if (open == m) null else m } }
                 }
                 return@LazyColumn
             }
@@ -193,6 +208,11 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
                 }
             }
             item { DayStrip(TimelineMath.days(pool, 30, now), day) { day = it; hours = null } }
+            item { ContrastButton(list, day, now, only) { source, hour ->
+                only = source
+                hours = hour?.let { it..it }
+                flash++
+            } }
             val todays = TimelineMath.onDay(pool, day).distinctBy { it.uid }
             item { DaySummary(TimelineMath.onDay(list, day).distinctBy { it.uid }, day, now, only) { s -> only = if (only == s) null else s; hours = null; flash++ } }
             if (todays.isNotEmpty()) item { HourBars(TimelineMath.hours(todays), hours) { hours = it } }
@@ -203,7 +223,7 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
             // Two records can share an id (a notification that was updated); a repeated key crashes a lazy list, so repeats get a suffix.
             val rows = run { val seen = HashMap<String, Int>(); shown.reversed().take(400).map { m -> val n = seen.merge(m.uid, 1, Int::plus)!!; (if (n == 1) "m-" + m.uid else "m-" + m.uid + "#" + n) to m } }
             afterHeader[0] = if (shown.isEmpty()) 1 else rows.size
-            items(rows, key = { it.first }) { (_, m) -> MomentRow(m, open == m, actions) { open = if (open == m) null else m } }
+            items(rows, key = { it.first }) { (_, m) -> MomentRow(m, open == m, actions, { memory = m }) { open = if (open == m) null else m } }
         }
     }
 }
@@ -346,7 +366,7 @@ private fun HourBars(hours: Array<IntArray>, picked: IntRange?, onPick: (IntRang
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun MomentRow(m: Moment, open: Boolean, actions: MomentActions, onToggle: () -> Unit) {
+private fun MomentRow(m: Moment, open: Boolean, actions: MomentActions, recall: () -> Unit, onToggle: () -> Unit) {
     var menu by remember { mutableStateOf(false) }
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box {
@@ -366,6 +386,7 @@ private fun MomentRow(m: Moment, open: Boolean, actions: MomentActions, onToggle
                 Text(m.title, fontWeight = FontWeight.SemiBold, maxLines = if (open) 4 else 1, overflow = TextOverflow.Ellipsis)
                 if (m.detail.isNotBlank() && m.detail != m.title) Text(m.detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = if (open) 30 else 2, overflow = TextOverflow.Ellipsis)
                 if (open && m.source == Source.Focus && m.focusDrift > 0) Text("${m.focusDrift} drifting check${if (m.focusDrift == 1) "" else "s"}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (m.source == Source.Watched) TextButton(onClick = recall) { Text("Playback history ›") }
                 val smart = remember(m.uid) { actions.smart(m) }
                 if (smart.isNotEmpty()) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     if (m.source == Source.Clip) app.ultimate.clips.ClipSmart.color(m.detail.ifBlank { m.title })?.takeIf { app.ultimate.clips.ClipSmart.kind(m.detail.ifBlank { m.title }) == app.ultimate.clips.ClipSmart.Kind.Color }?.let { c ->
