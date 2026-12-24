@@ -134,6 +134,8 @@ data class LauncherSettings(
     val scenes: Set<SceneKind> = SceneKind.entries.toSet(),
     /** Light and depth that answer to how the phone is tilted (see [Tilt]). */
     val tilt: Boolean = true,
+    /** The toy each home style other than Lists has of its own (see [Toys]). */
+    val toys: Boolean = true,
     /** Water, wobbling, turning pages and how things close (see [Effects]). */
     val effects: Effects = Effects(),
 ) {
@@ -158,7 +160,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt", "effects")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt", "toys", "effects")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -181,7 +183,7 @@ object SettingsCodec {
             arrange = get("arrange")?.let { HomeArrange.decode(it) } ?: base.arrange,
             dial = get("dial")?.let { SideFace.decode(it) } ?: base.dial,
             scenes = get("scenes")?.let { SceneKind.decode(it) } ?: base.scenes,
-            tilt = bool("tilt", base.tilt),
+            tilt = bool("tilt", base.tilt), toys = bool("toys", base.toys),
             effects = get("effects")?.let { Effects.decode(it) } ?: base.effects,
         )
     }
@@ -202,6 +204,7 @@ object SettingsCodec {
         "dial" to SideFace.encode(s.dial),
         "scenes" to SceneKind.encode(s.scenes),
         "tilt" to s.tilt.toString(),
+        "toys" to s.toys.toString(),
         "effects" to s.effects.encode(),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }

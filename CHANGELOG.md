@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.34.0
+- Every home style has its own toy now, showing your real battery, steps, calendar, notes, music and notifications. Pinch home to try them.
+- Pages: a 3D cube you spin. Hive: cells that fill with honey and slop about as you tilt. Dial: a second ring inside that is the volume. Metro: tiles that turn over to show what's waiting.
+- Prompt: tell it things, such as torch on, note buy milk, timer 10, volume 40. Sketch: your notes as paper you flick through, and letters that burst into sparks. Bubbles: loose ones to throw.
+- Shelves: a lamp that is your torch, a jar with your battery in it, a plant your steps grow, a record player. Desktop: a station board that clatters from one thing to the next.
+- Wave at Alfie and Alfie waves back: a small, quick waggle of the phone from side to side. Jerk it hard and Alfie still goes flying.
+- Throwing Alfie down no longer gets rid of Alfie. The ✕ only shows low on the screen, and you have to hold Alfie still on it. If you do, there is Bring back, and Back in an hour.
+- Home no longer suggests Ultimate to you, and the message after picking a style sits above the dock.
+- The switch is in Launcher settings, Home: Each style's own toy.
+
 ## 3.33.0
 - Your charging animation now runs out too. At 50, 20, 10 and 5% it plays in red and drains down to where your battery is, with sparks falling off and a hum that dies. In your pocket or while you drive, it waits.
 - Pull the cable and the light goes with it. On home, the soft charging glow is bright up to your real battery level.

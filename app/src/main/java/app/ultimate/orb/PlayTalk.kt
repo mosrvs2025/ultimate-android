@@ -1,11 +1,12 @@
 package app.ultimate.orb
 
 /** What just happened to it while you played. */
-enum class Play { Threw, Wild, Splat, Peeled, Slipped, Caught, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell }
+enum class Play { /** You waved. */ Waved, Threw, Wild, Splat, Peeled, Slipped, Caught, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell }
 
 /** What it says about that. Only when you are playing with it, and never the same line twice in a row. Pure. */
 object PlayTalk {
     private val lines = mapOf(
+        Play.Waved to listOf("Hey you!", "Hi! Hi hi hi!", "Hello up there!", "I see you!", "Oh hey, it's you!", "Right back at you!", "Well hello!", "Aww, hi!"),
         Play.Threw to listOf("Whoa, that was fun! Do it again!", "Wheee!", "Again, again!", "I can see my house from up there!", "Okay, that was crazy", "Is that all you've got?", "Did you see that bounce?", "Smooth landing. Ten out of ten.", "Higher this time!", "I meant to do that"),
         Play.Wild to listOf("Whoa... everything's spinning", "Which way is up?", "I counted every wall. Twice.", "That was crazy! Give me a second", "Ooooh, the stars are pretty", "My eyes are still bouncing"),
         Play.Splat to listOf("Splat! A little help?", "Ow. Worth it.", "I'm stuck! Tap me off?", "So this is what a bug feels like", "I am one with the wall now", "Mmmf. Peel me off?", "Tell my pixels I love them"),
@@ -28,5 +29,5 @@ object PlayTalk {
     }
     /** A plain throw gets a word every other time; the rest always do. */
     fun speaks(p: Play, streak: Int) = p != Play.Threw || streak % 2 == 1 || streak in streaks
-    fun mood(p: Play) = when (p) { Play.Wild -> Mood.Dizzy; Play.Splat, Play.Jolted, Play.Tipped -> Mood.Puzzled; else -> Mood.Happy }
+    fun mood(p: Play) = when (p) { Play.Waved -> Mood.Waving; Play.Wild -> Mood.Dizzy; Play.Splat, Play.Jolted, Play.Tipped -> Mood.Puzzled; else -> Mood.Happy }
 }

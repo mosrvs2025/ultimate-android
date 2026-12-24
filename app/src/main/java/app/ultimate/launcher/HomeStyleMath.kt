@@ -15,15 +15,15 @@ import kotlin.math.roundToInt
  */
 enum class HomeStyle(val label: String, val blurb: String) {
     Lists("Lists", "Your favourites as a list, and a liquid letter rail for everything else"),
-    Pages("Pages", "Every app in a grid of pages you swipe between, with your favourites in a dock"),
-    Hive("Hive", "Hexagon icons packed like a honeycomb, scrolling down"),
-    Dial("Dial", "A ring of apps round the corner your thumb rests in: spin it"),
-    Tiles("Metro", "Big coloured tiles for your favourites, wide and small, with All apps at the end"),
-    Prompt("Prompt", "A command line: type a few letters and press Enter"),
-    Sketch("Sketch", "Draw a letter anywhere and the apps that start with it bloom out; draw another to narrow it down"),
-    Bubbles("Bubbles", "Every app as a bubble: drag them around, the ones in the middle grow"),
-    Shelves("Shelves", "Apps sorted onto shelves for you: talk, watch & listen, photos, money, work, games"),
-    Desktop("Desktop", "Your widgets on top, a dense grid of icons over the wallpaper, a dock, and every app A–Z a pull away"),
+    Pages("Pages", "Every app in a grid of pages you swipe between, with your favourites in a dock and a cube to spin on top"),
+    Hive("Hive", "Hexagon icons packed like a honeycomb, under cells that fill with honey: your battery and steps"),
+    Dial("Dial", "A ring of apps round the corner your thumb rests in: spin it. The ring inside it is the volume"),
+    Tiles("Metro", "Big coloured tiles for your favourites, that turn over to show what is waiting"),
+    Prompt("Prompt", "A command line: type an app, or tell it to do something: torch on, note, timer 10"),
+    Sketch("Sketch", "Draw a letter anywhere and the apps that start with it bloom out; draw another to narrow it down. Your notes hang there as paper"),
+    Bubbles("Bubbles", "Every app as a bubble: drag them around, the ones in the middle grow. The loose ones on top are for throwing"),
+    Shelves("Shelves", "Apps sorted onto shelves for you: talk, watch & listen, photos, money, work, games. On top a lamp, a battery jar and a plant your steps grow"),
+    Desktop("Desktop", "Your widgets on top, a dense grid of icons over the wallpaper, a dock, and a station board, and every app A–Z a pull away"),
 }
 
 /** The sums behind the home styles, apart from drawing, so they are tested without a phone. */

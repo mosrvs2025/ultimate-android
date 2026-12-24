@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -139,14 +140,18 @@ internal fun HomeStyleBlock(style: HomeStyle, repo: LauncherRepo, apps: List<Hom
 private fun PagesStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<HomeApp>, settings: LauncherSettings, modifier: Modifier) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
+    val toys = LocalToys.current
     BoxWithConstraints(modifier) {
         val dockH = 84.dp; val dotsH = 22.dp
+        // The cube needs its room and still two rows of apps under it.
+        val cubeH = if (toys != null && maxHeight > 450.dp) 158.dp else 0.dp
         val cellW = 76.dp; val cellH = 92.dp
-        val (cols, rows) = StyleMath.gridFit(maxWidth.value, (maxHeight - dockH - dotsH).value, cellW.value, cellH.value)
+        val (cols, rows) = StyleMath.gridFit(maxWidth.value, (maxHeight - dockH - dotsH - cubeH).value, cellW.value, cellH.value)
         val perPage = cols * rows
         val count = StyleMath.pages(apps.size, perPage)
         val pager = rememberPagerState(pageCount = { count })
         Column(Modifier.fillMaxSize()) {
+            if (toys != null && cubeH > 0.dp) ToyCube(toys, Modifier.padding(bottom = 12.dp))
             HorizontalPager(pager, Modifier.weight(1f)) { page ->
                 Column(Modifier.fillMaxSize().pageTurn(LocalEffects.current.pages) { page - pager.currentPage - pager.currentPageOffsetFraction }, verticalArrangement = Arrangement.Top) {
                     StyleMath.pageSlice(apps, page, perPage).chunked(cols).forEach { row ->
@@ -177,16 +182,20 @@ private fun HiveStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
     val hexW = 64.dp; val hexH = 74.dp; val gap = 3.dp
     val pitchX = hexW + gap
     val pitchY = hexH * 0.75f + gap
+    val toys = LocalToys.current
     BoxWithConstraints(modifier) {
         val cols = StyleMath.hiveCols(maxWidth.value, pitchX.value)
         val rows = StyleMath.hiveRows(apps, cols)
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp)) {
+            if (toys != null) item { ToyHoney(toys, this@BoxWithConstraints.maxWidth, Modifier.padding(bottom = 10.dp)) }
             itemsIndexed(rows) { r, row ->
                 // Every other row is pushed half a cell across, and each row's box is only three quarters of a hexagon tall so the next one tucks in.
                 Row(Modifier.fillMaxWidth().height(pitchY).wrapContentHeight(Alignment.Top, unbounded = true).padding(start = if (r % 2 == 1) pitchX / 2 else 0.dp)) {
                     row.forEachIndexed { i, a ->
                         val tint = if ((r + i) % 2 == 0) th.a else th.b
-                        AppCell(repo, a, hexW, HexShape, Modifier.padding(end = gap).height(hexH), label = false, background = tint.copy(alpha = 0.30f))
+                        // An app with something waiting has honey in it.
+                        val full = toys?.waiting(a.pkg) != null
+                        AppCell(repo, a, hexW, HexShape, Modifier.padding(end = gap).height(hexH).semantics { if (full) stateDescription = "Something waiting" }, label = false, background = if (full) Color(0xFFFFB627).copy(alpha = 0.85f) else tint.copy(alpha = 0.30f))
                     }
                 }
             }
@@ -211,18 +220,26 @@ private fun DialStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
         var offset by remember { mutableFloatStateOf(0f) }
         var last by remember { mutableFloatStateOf(0f) }
         val selected = StyleMath.dialSelected(offset, apps.size)
+        val knob = if (LocalToys.current != null) rememberVolume() else null
+        val inner = radius * 0.62f; val knobR = radius * 0.50f
+        var turning by remember { mutableStateOf(false) }
+        val notch = ((knob?.now ?: 0f) * 24).roundToInt()
+        LaunchedEffect(notch) { if (turning) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         LaunchedEffect(selected) { if (selected >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-        Box(Modifier.fillMaxSize().pointerInput(apps.size) {
+        Box(Modifier.fillMaxSize().pointerInput(apps.size, knob) {
             detectDragGestures(
-                onDragStart = { p -> last = StyleMath.angleOf(p.x, p.y, centre.x, centre.y) },
+                onDragStart = { p -> last = StyleMath.angleOf(p.x, p.y, centre.x, centre.y); turning = knob != null && kotlin.math.hypot(p.x - centre.x, p.y - centre.y) < inner },
+                onDragEnd = { turning = false }, onDragCancel = { turning = false },
                 onDrag = { change, _ ->
                     val a = StyleMath.angleOf(change.position.x, change.position.y, centre.x, centre.y)
-                    offset = StyleMath.dialClamp(offset - StyleMath.turn(last, a), apps.size); last = a; change.consume()
+                    if (turning) knob?.set(ToyMath.turned(knob.now, StyleMath.turn(last, a))) else offset = StyleMath.dialClamp(offset - StyleMath.turn(last, a), apps.size)
+                    last = a; change.consume()
                 },
             )
         }) {
             // The ring, faint, so you can see what you are spinning.
             Canvas(Modifier.fillMaxSize()) { drawArc(look.fg.copy(alpha = 0.12f), 180f, 90f, false, Offset(centre.x - radius, centre.y - radius), Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx())) }
+            if (knob != null) VolumeRing(knob, centre, knobR, turning)
             val iconPx = with(density) { 48.dp.toPx() }
             apps.indices.filter { StyleMath.dialVisible(StyleMath.dialAngle(it, offset)) }.forEach { i ->
                 val ang = Math.toRadians(StyleMath.dialAngle(i, offset).toDouble())
@@ -231,7 +248,10 @@ private fun DialStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
                 AppCell(repo, apps[i], 48.dp * settings.drawerIcons.scale, look.iconShape, Modifier.offset { IntOffset((x - iconPx / 2f).roundToInt(), (y - iconPx / 2f).roundToInt()) }.scale(if (on) 1.35f else 1f), label = false)
             }
             // The name of the app in the middle of the arc, in the corner under it.
-            apps.getOrNull(selected)?.let { a ->
+            if (turning && knob != null) Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
+                Text("${(knob.now * 100).roundToInt()}%", color = look.fg, fontSize = 24.sp, fontWeight = FontWeight.Light, maxLines = 1, fontFamily = look.face)
+                Text("Volume", color = th.a, fontSize = 12.sp, fontFamily = look.face)
+            } else apps.getOrNull(selected)?.let { a ->
                 Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {
                     Text(a.label, color = look.fg, fontSize = 24.sp, fontWeight = FontWeight.Light, maxLines = 1, fontFamily = look.face)
                     Text("${selected + 1} of ${apps.size}", color = th.a, fontSize = 12.sp, fontFamily = look.face)
@@ -248,16 +268,23 @@ private fun TilesStyle(repo: LauncherRepo, dock: List<HomeApp>, settings: Launch
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
     val plan = remember(dock.size) { StyleMath.tilePlan(dock.size) }
+    val toys = LocalToys.current
     LazyVerticalGrid(GridCells.Fixed(2), modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (toys != null) {
+            item { LiveTile(toys, listOf(ToyKind.Next, ToyKind.Note, ToyKind.Music), 0, th.b.copy(alpha = 0.85f), Modifier.fillMaxWidth().height(110.dp)) }
+            item { LiveTile(toys, listOf(ToyKind.Battery, ToyKind.Steps, ToyKind.Torch), 3, th.a.copy(alpha = 0.85f), Modifier.fillMaxWidth().height(110.dp)) }
+        }
         itemsIndexed(dock, span = { i, _ -> GridItemSpan(plan[i].span) }) { i, a ->
             val kind = plan[i]
             val colour = (if (i % 2 == 0) th.a else th.b).copy(alpha = if (kind == StyleMath.Tile.Large) 0.85f else 0.65f)
             val ink = inkOn(colour)
             val shape = RoundedCornerShape(14.dp)
-            Box(Modifier.fillMaxWidth().height(kind.tallDp.dp).clip(shape).background(Brush.linearGradient(listOf(colour, colour.copy(alpha = colour.alpha * 0.7f)))).clickable { repo.launch(a.pkg) }.semantics { contentDescription = a.label }) {
+            val news = toys?.waiting(a.pkg); val more = toys?.facts?.waiting?.count { it.pkg == a.pkg } ?: 0
+            FlipBox(if (news != null) 2 else 1, i + 1, Modifier.fillMaxWidth().height(kind.tallDp.dp)) { back -> Box(Modifier.fillMaxWidth().height(kind.tallDp.dp).clip(shape).background(Brush.linearGradient(listOf(colour, colour.copy(alpha = colour.alpha * 0.7f)))).clickable { repo.launch(a.pkg) }.semantics { contentDescription = a.label }) {
+                if (back == 1 && news != null) { NewsSide(news, more, ink, kind == StyleMath.Tile.Large); return@Box }
                 TileIcon(repo, a, if (kind == StyleMath.Tile.Large) 56.dp else 36.dp, Modifier.align(Alignment.TopStart).padding(10.dp))
                 Text(a.label, color = ink, fontSize = if (kind == StyleMath.Tile.Large) 20.sp else 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face, modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, end = 8.dp, bottom = 8.dp))
-            }
+            } }
         }
         item(span = { GridItemSpan(2) }) {
             Box(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(14.dp)).border(1.dp, th.a.copy(alpha = 0.5f), RoundedCornerShape(14.dp)).clickable { onSearch() }, contentAlignment = Alignment.Center) {
@@ -284,10 +311,29 @@ private fun PromptStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Home
     val look = LocalLook.current
     var q by remember { mutableStateOf("") }
     val listed = remember(q, apps, dock) { StyleMath.promptList(apps, dock, q) }
-    fun enter() { StyleMath.promptEnter(apps, dock, q)?.let { repo.launch(it.pkg); q = "" } }
+    val toys = LocalToys.current; val context = androidx.compose.ui.platform.LocalContext.current; val volume = if (toys != null) rememberVolume() else null
+    // A whole command wins over an app; what it did is printed, as a command line does.
+    val job = remember(q, toys != null) { if (toys != null) PromptJobs.read(q) else null }
+    var said by remember { mutableStateOf<List<String>>(emptyList()) }
+    fun run(j: PromptJob) {
+        val f = toys?.facts ?: return; val typed = q.trim()
+        said = listOf("$ $typed") + when (j) {
+            is PromptJob.Torch -> toys.of(ToyKind.Torch).let { t -> val on = j.on ?: (t?.lit != true); if (t == null) listOf("there is no torch free right now") else { if (t.lit != on) toys.touch(t); listOf("torch " + if (on) "on" else "off") } }
+            is PromptJob.Note -> listOf(if (HomeNotes.get(context).add(j.text) != null) "kept: ${j.text}" else "that note could not be kept")
+            is PromptJob.Timer -> listOf(if (PromptJobs.startTimer(context, j.minutes)) "timer sent to your clock: ${j.minutes} min" else "no clock app took the timer")
+            is PromptJob.Volume -> listOf(if (volume?.set(j.pct / 100f) == true) "volume " + PromptJobs.bar(j.pct / 100f) + " ${j.pct}%" else "this phone's volume is fixed")
+            is PromptJob.Music -> when { f.song == null -> listOf("nothing is playing"); j.play == null -> { toys.transport(Transport.Next); listOf("skipped") }; j.play == f.playing -> listOf(if (f.playing) "already playing" else "already paused"); else -> { toys.transport(Transport.Toggle); listOf(if (j.play) "playing ${f.song}" else "paused") } }
+            PromptJob.Help -> PromptJobs.help
+        }
+        q = ""
+    }
+    fun enter() { if (job != null) run(job) else StyleMath.promptEnter(apps, dock, q)?.let { repo.launch(it.pkg); q = ""; said = emptyList() } }
     Column(modifier.fillMaxSize().imePadding()) {
+        if (toys != null) PromptStatus(toys)
         // The output sits at the bottom, nearest the line you type on, where the thumb is.
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
+            if (q.isBlank()) said.forEachIndexed { i, l -> Text(l, color = if (i == 0) th.a else look.fg, fontSize = 14.sp, fontFamily = look.face, modifier = Modifier.padding(bottom = if (i == said.lastIndex) 14.dp else 2.dp)) }
+            if (job != null) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(th.a.copy(alpha = 0.18f)).clickable { run(job) }.padding(horizontal = 10.dp, vertical = 10.dp)) { Text("↵ " + job.says, color = look.fg, fontSize = 16.sp, fontFamily = look.face) }
             Text(if (q.isBlank()) "$ ls favourites" else "$ grep \"${q.trim()}\"", color = th.a, fontSize = 13.sp, fontFamily = look.face, modifier = Modifier.padding(bottom = 6.dp))
             listed.forEachIndexed { i, a ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { repo.launch(a.pkg); q = "" }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -305,7 +351,7 @@ private fun PromptStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Home
                 textStyle = TextStyle(color = look.fg, fontSize = 20.sp, fontFamily = look.face), cursorBrush = SolidColor(th.a),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { enter() }),
-                decorationBox = { inner -> Box { if (q.isEmpty()) Text("type to find an app", color = look.dim, fontSize = 20.sp, fontFamily = look.face); inner() } },
+                decorationBox = { inner -> Box { if (q.isEmpty()) Text(if (toys != null) "an app, or help" else "type to find an app", color = look.dim, fontSize = 20.sp, fontFamily = look.face); inner() } },
             )
         }
     }

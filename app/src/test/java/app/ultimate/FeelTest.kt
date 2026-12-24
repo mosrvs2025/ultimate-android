@@ -59,4 +59,15 @@ class FeelTest {
         assertEquals(0f to -1f, Feel.across(0f, 1f, 0)); assertEquals(-1f, Feel.across(0f, 1f, 1).first, 0f); assertEquals(1f, Feel.across(0f, 1f, 3).first, 0f)
         assertTrue(abs(Spin.hang(1, 0f) + 90f) < 1f && abs(Spin.hang(3, 0f) - 90f) < 1f && abs(Spin.hang(-1, 0f) - 90f) < 1f)
     }
+
+    /** Side to side at [hz], [cm] each way. */
+    private fun waves(hz: Double, cm: Double, up: Double = 0.0, secs: Double = 3.0): Boolean {
+        val w = app.ultimate.orb.Waver(); val a = cm / 100 * (2 * Math.PI * hz).let { it * it }; var hit = false
+        for (i in 1..(secs * 60).toInt()) { val t = i / 60.0; val s = Math.sin(2 * Math.PI * hz * t); if (w.step((a * s).toFloat(), (up * s).toFloat(), (t * 1e9).toLong())) hit = true }
+        return hit
+    }
+    @Test fun aSmallWaveIsAWaveAndWalkingAndDrivingAreNot() {
+        org.junit.Assert.assertTrue(waves(2.5, 3.0)); org.junit.Assert.assertTrue(waves(4.0, 1.5))
+        org.junit.Assert.assertFalse("a step", waves(0.9, 12.0)); org.junit.Assert.assertFalse("up and down", waves(2.5, 3.0, up = 12.0)); org.junit.Assert.assertFalse("a rough road", waves(12.0, 0.2)); org.junit.Assert.assertFalse("once", waves(3.0, 3.0, secs = 0.4)); org.junit.Assert.assertFalse("held", waves(3.0, 0.2))
+    }
 }

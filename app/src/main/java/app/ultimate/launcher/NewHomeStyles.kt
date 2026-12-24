@@ -85,6 +85,9 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
     val density = LocalDensity.current
     val motion = motionOn()
     val scope = rememberCoroutineScope()
+    val toys = LocalToys.current
+    // A letter it could read falls apart into sparks; one it couldn't just fades.
+    var sparks by remember { mutableStateOf(false) }
     val ink = remember { mutableStateListOf<Offset>() }
     val inkAlpha = remember { Animatable(0f) }
     var prefix by remember { mutableStateOf("") }
@@ -114,26 +117,35 @@ internal fun SketchStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Hom
 
     Box(modifier.fillMaxSize().pointerInput(apps, settings.swipeUp) {
         detectDragGestures(
-            onDragStart = { p -> ink.clear(); ink.add(p); scope.launch { inkAlpha.snapTo(1f) } },
+            onDragStart = { p -> sparks = false; ink.clear(); ink.add(p); scope.launch { inkAlpha.snapTo(1f) } },
             onDrag = { change, _ -> ink.add(change.position); change.consume() },
-            onDragEnd = { finish(); scope.launch { if (motion) inkAlpha.animateTo(0f, tween(650)) else inkAlpha.snapTo(0f); ink.clear() } },
+            onDragEnd = { finish(); sparks = !missed && motion; scope.launch { if (motion) inkAlpha.animateTo(0f, tween(650)) else inkAlpha.snapTo(0f); ink.clear() } },
             onDragCancel = { ink.clear() },
         )
     }.semantics { contentDescription = "Draw a letter to find an app" }) {
         // The ink, glowing while you draw and fading after.
         Canvas(Modifier.fillMaxSize().alpha(inkAlpha.value)) {
             if (ink.size < 2) return@Canvas
+            if (sparks) {
+                val gone = 1f - inkAlpha.value; val every = (ink.size / 70).coerceAtLeast(1)
+                for (i in ink.indices step every) for (k in 0..1) {
+                    val a = (i * 37 + k * 180) * 0.0174f; val far = (50 + (i * 29 + k * 53) % 90).dp.toPx() * gone
+                    drawCircle(if (k == 0) th.a else th.b, (3.5f - 2.5f * gone).dp.toPx(), ink[i] + Offset(kotlin.math.cos(a) * far, kotlin.math.sin(a) * far + 160.dp.toPx() * gone * gone))
+                }
+                return@Canvas
+            }
             val path = Path().apply { moveTo(ink[0].x, ink[0].y); for (i in 1 until ink.size) lineTo(ink[i].x, ink[i].y) }
             drawPath(path, th.a.copy(alpha = 0.25f), style = Stroke(18.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             drawPath(path, th.a, style = Stroke(5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
         Column(Modifier.fillMaxSize()) {
             if (prefix.isEmpty()) {
-                Column(Modifier.weight(1f).fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                    Text("✍", fontSize = 40.sp, color = look.dim.copy(alpha = 0.6f))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) { val roomy = maxHeight > 330.dp
+                Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                    if (toys != null && roomy) { ToyPaper(toys); Spacer(Modifier.height(18.dp)) } else Text("✍", fontSize = 40.sp, color = look.dim.copy(alpha = 0.6f))
                     Text(if (missed) "Didn't catch that. Try a bigger letter." else "Draw a letter anywhere", color = look.dim, fontSize = 18.sp, fontFamily = look.face, modifier = Modifier.padding(top = 8.dp))
                     Text("Then another to narrow it down", color = look.dim.copy(alpha = 0.7f), fontSize = 13.sp, fontFamily = look.face)
-                }
+                } }
                 if (dock.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(bottom = 18.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
                     dock.take(5).forEach { AppCell(repo, it, 52.dp * settings.dockIcons.scale, look.iconShape, label = settings.dockLabels) }
                 }
@@ -187,7 +199,9 @@ internal fun BubblesStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
     val panY = remember { Animatable(0f) }
     val nearest = BubbleMath.nearest(order.size, pitch, panX.value, panY.value)
     LaunchedEffect(nearest) { if (nearest >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
-    BoxWithConstraints(modifier.fillMaxSize().pointerInput(order.size, limit) {
+    val toys = LocalToys.current
+    Box(modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.padding(top = if (toys != null) 84.dp else 0.dp).fillMaxSize().pointerInput(order.size, limit) {
         val tracker = VelocityTracker()
         detectDragGestures(
             onDragStart = { tracker.resetTracking(); scope.launch { panX.stop(); panY.stop() } },
@@ -225,6 +239,8 @@ internal fun BubblesStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp))
         }
     }
+    if (toys != null) ToyBubbles(toys)
+    }
 }
 
 // ---- Shelves: apps sorted onto shelves for you -----------------------------------------------------------------------------------------
@@ -237,7 +253,9 @@ internal fun ShelvesStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
     val rows = remember(apps, dock) { ShelfMath.rows(apps, dock, System.currentTimeMillis(), { it.category }) }
     var open by remember { mutableStateOf<String?>(null) }
     val size = 50.dp * settings.drawerIcons.scale
+    val toys = LocalToys.current
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        if (toys != null) item(key = "toys") { ToyShelf(toys) }
         items(rows, key = { it.title }) { row ->
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {

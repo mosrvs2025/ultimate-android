@@ -147,6 +147,7 @@ class LauncherRepo(context: Context) {
     internal fun seedCards(data: CardData) { cardsFixed = true; _cards.value = data }
     private var cardsFixed = false
     /** For previews and tests: what the dial shows. */
+    internal var toysFixed: ToyFacts? = null
     internal var sideFixed: SideFacts? = null
     /** For previews and tests: the day the clock slides through. */
     internal var dayFixed: DayFacts? = null
@@ -215,7 +216,7 @@ class LauncherRepo(context: Context) {
         val list = _apps.value
         val installed = list.map { it.pkg }.toSet()
         val labels = list.associate { it.pkg to it.label }
-        runCatching { NowSuggest.suggest(NowReader.read(app, installed, habits), labels::get, shown) }.getOrDefault(emptyList())
+        runCatching { NowSuggest.suggest(NowReader.read(app, installed - app.packageName, habits), labels::get, shown) }.getOrDefault(emptyList())
     }
 
     fun act(id: String) = NowReader.act(app, id)

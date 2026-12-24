@@ -68,6 +68,25 @@ class Feel {
     }
 }
 
+/**
+ * A small, friendly wave of the phone: side to side at least five times, a hand's pace apart, and mostly sideways. Walking is slower, a car
+ * is quicker, and one jerk is one jerk. Pure: metres a second squared across the screen, time in ns.
+ */
+class Waver {
+    private var side = 0; private var turns = 0; private var turned = 0L; private var quiet = 0L
+    fun step(ax: Float, ay: Float, at: Long): Boolean {
+        if (turned > 0 && at - turned > 480_000_000L) { side = 0; turns = 0 }
+        if (at < quiet || abs(ax) < 2.2f || abs(ax) < 1.4f * abs(ay)) return false
+        val s = if (ax > 0) 1 else -1; if (s == side) return false
+        val gap = at - turned; turns = if (side != 0 && gap > 85_000_000L) turns + 1 else 1; side = s; turned = at
+        if (turns < TURNS) return false
+        hush(at, 5_000_000_000L); return true
+    }
+    /** Not for the next [ns]: it was just thrown about, or just waved. */
+    fun hush(at: Long, ns: Long = 1_500_000_000L) { quiet = at + ns; side = 0; turns = 0 }
+    companion object { const val TURNS = 6 }
+}
+
 /** Which way up it is, in degrees. */
 class Spin {
     var angle = 0f; var v = 0f
