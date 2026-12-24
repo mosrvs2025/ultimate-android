@@ -10,7 +10,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Shelves: a lamp that is your torch, a jar with your battery in it, a plant your steps grow, a record player. Desktop: a station board that clatters from one thing to the next.
 - Wave at Alfie and Alfie waves back: a small, quick waggle of the phone from side to side. Jerk it hard and Alfie still goes flying.
 - Throwing Alfie down no longer gets rid of Alfie. The ✕ only shows low on the screen, and you have to hold Alfie still on it. If you do, there is Bring back, and Back in an hour.
-- Home no longer suggests Ultimate to you, and the message after picking a style sits above the dock.
+- The message after picking a style sits above the dock.
 - The switch is in Launcher settings, Home: Each style's own toy.
 
 ## 3.33.0

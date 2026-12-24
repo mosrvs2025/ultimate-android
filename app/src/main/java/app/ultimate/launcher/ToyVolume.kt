@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -88,10 +89,10 @@ internal fun PromptStatus(toys: Toys) {
     val name = toys.things.filter { it.kind != ToyKind.Torch && it.kind != ToyKind.Note }
     Column(Modifier.fillMaxWidth().padding(bottom = 12.dp)) {
         name.forEach { t ->
-            val key = when (t.kind) { ToyKind.Next -> "next"; ToyKind.Battery -> "power"; ToyKind.Steps -> "steps"; else -> "music" }.padEnd(6)
+            val key = when (t.kind) { ToyKind.Next -> "next"; ToyKind.Battery -> "power"; ToyKind.Steps -> "steps"; else -> "music" }
             val value = when { t.fill != null -> PromptJobs.bar(t.fill) + " " + t.title; t.kind == ToyKind.Music -> (if (t.lit) "> " else "= ") + t.title; else -> listOf(t.title, t.line).filter { it.isNotBlank() }.joinToString(", ") }
             androidx.compose.foundation.layout.Row(Modifier.fillMaxWidth().clickable(onClickLabel = t.kind.label) { toys.touch(t) }.padding(vertical = 3.dp)) {
-                Text(key, color = th.a, fontSize = 13.sp, fontFamily = look.face); Text(value, color = look.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face, modifier = Modifier.padding(start = 10.dp))
+                Text(key, color = th.a, fontSize = 13.sp, fontFamily = look.face, maxLines = 1, modifier = Modifier.width(56.dp)); Text(value, color = look.fg, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face, modifier = Modifier.padding(start = 10.dp))
             }
         }
         toys.facts.waiting.groupBy { it.pkg }.values.take(3).forEach { g ->

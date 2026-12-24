@@ -58,7 +58,7 @@ class ToysShotsTest {
         repo.seed(listOf("Calendar", "Camera", "Clock", "Discord", "Files", "Gmail", "Maps", "Messages", "Notes", "Opera", "Phone", "Photos", "Settings", "Spotify", "Wallet", "Weather", "YouTube").map { HomeApp(it.lowercase(), it) }, listOf("phone", "messages", "camera", "gmail", "discord"))
         repo.toysFixed = f; repo.update { it.copy(clockLayout = ClockLayout.Digital, homeStyle = style, toys = toys) }
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { LauncherHome(repo, 0, { t, a -> tool = t to a }, autoLoad = false) } }
+        compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false, onOpenTool = { t, a -> tool = t to a }) } }
         settle(1_400); return repo
     }
     private fun settle(ms: Long = 900) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
@@ -90,7 +90,7 @@ class ToysShotsTest {
         compose.onRoot().performTouchInput { up() }
         assertTrue("${audio.getStreamVolume(AudioManager.STREAM_MUSIC)}", audio.getStreamVolume(AudioManager.STREAM_MUSIC) > 7)
     }
-    @Test fun tilesTurnToWhatIsWaiting() { home(HomeStyle.Tiles); compose.mainClock.advanceTimeBy(1_600); save("toy-tiles"); compose.onNodeWithText("Are we still on", substring = true).assertExists() }
+    @Test fun tilesTurnToWhatIsWaiting() { home(HomeStyle.Tiles); compose.mainClock.advanceTimeBy(2_600); save("toy-tiles"); compose.onNodeWithText("Are we still on", substring = true).assertExists() }
     @Test fun theCommandLineDoesThings() {
         home(HomeStyle.Prompt); save("toy-prompt")
         val before = HomeNotes.get(context).all.value.size

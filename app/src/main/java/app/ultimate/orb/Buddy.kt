@@ -264,7 +264,7 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
 
 /** A mitten at its side, up by [out] and turned by [turn] degrees about the wrist. */
 private fun DrawScope.hand(look: BuddyLook, d: Float, c: Offset, out: Float, turn: Float) {
-    val wrist = c + Offset(d * 0.33f, d * (0.24f - 0.10f * out)); val s = d * 0.24f * out.coerceIn(0f, 1.15f)
+    val wrist = c + Offset(d * 0.33f, d * (0.42f - 0.10f * out)); val s = d * 0.24f * out.coerceIn(0f, 1.15f)
     rotate(18f + turn, wrist) {
         fun mitt(grow: Float, colour: Color) {
             drawRoundRect(colour, Offset(wrist.x - s * 0.42f - grow, wrist.y - s * 1.12f - grow), Size(s * 0.84f + 2 * grow, s * 1.18f + 2 * grow), CornerRadius(s * 0.42f + grow))

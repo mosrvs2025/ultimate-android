@@ -209,10 +209,11 @@ private fun HoneyCell(toys: Toys, t: ToyThing, modifier: Modifier) {
             drawPath(p, Honey.copy(alpha = 0.75f), style = Stroke(3.dp.toPx()))
             drawLine(Color.White.copy(alpha = 0.35f), Offset(w * 0.10f, h * 0.32f), Offset(w * 0.10f, h * 0.55f), 3.dp.toPx(), StrokeCap.Round)
         }
-        // Dark ink where the honey is behind the words.
-        val ink = if ((t.fill ?: 0f) > 0.5f || t.lit) Color(0xFF241400) else look.fg
+        // Dark ink where there is honey behind it: the icon is higher up than the words.
+        val dark = Color(0xFF241400); val pale = if (look.light && !t.lit) look.fg else Color(0xFFFFF4DC)
+        val ink = if ((t.fill ?: 0f) > 0.5f) dark else pale
         Column(Modifier.padding(horizontal = 10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(t.icon, null, tint = ink, modifier = Modifier.size(20.dp))
+            Icon(t.icon, null, tint = if ((t.fill ?: 0f) > 0.76f) dark else pale, modifier = Modifier.size(20.dp))
             Text(t.title, color = ink, fontSize = if (t.title.length <= 6) 20.sp else 13.sp, lineHeight = if (t.title.length <= 6) 24.sp else 15.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
             if (t.line.isNotEmpty()) Text(t.line, color = ink.copy(alpha = 0.85f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
         }

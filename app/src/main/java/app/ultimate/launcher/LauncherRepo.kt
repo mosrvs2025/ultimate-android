@@ -216,7 +216,7 @@ class LauncherRepo(context: Context) {
         val list = _apps.value
         val installed = list.map { it.pkg }.toSet()
         val labels = list.associate { it.pkg to it.label }
-        runCatching { NowSuggest.suggest(NowReader.read(app, installed - app.packageName, habits), labels::get, shown) }.getOrDefault(emptyList())
+        runCatching { NowSuggest.suggest(NowReader.read(app, installed, habits), labels::get, shown) }.getOrDefault(emptyList())
     }
 
     fun act(id: String) = NowReader.act(app, id)

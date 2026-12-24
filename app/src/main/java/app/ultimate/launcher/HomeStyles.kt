@@ -334,7 +334,7 @@ private fun PromptStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Home
         Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
             if (q.isBlank()) said.forEachIndexed { i, l -> Text(l, color = if (i == 0) th.a else look.fg, fontSize = 14.sp, fontFamily = look.face, modifier = Modifier.padding(bottom = if (i == said.lastIndex) 14.dp else 2.dp)) }
             if (job != null) Row(Modifier.fillMaxWidth().padding(bottom = 10.dp).clip(RoundedCornerShape(8.dp)).background(th.a.copy(alpha = 0.18f)).clickable { run(job) }.padding(horizontal = 10.dp, vertical = 10.dp)) { Text("↵ " + job.says, color = look.fg, fontSize = 16.sp, fontFamily = look.face) }
-            Text(if (q.isBlank()) "$ ls favourites" else "$ grep \"${q.trim()}\"", color = th.a, fontSize = 13.sp, fontFamily = look.face, modifier = Modifier.padding(bottom = 6.dp))
+            if (job == null || listed.isNotEmpty()) Text(if (q.isBlank()) "$ ls favourites" else "$ grep \"${q.trim()}\"", color = th.a, fontSize = 13.sp, fontFamily = look.face, modifier = Modifier.padding(bottom = 6.dp))
             listed.forEachIndexed { i, a ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { repo.launch(a.pkg); q = "" }.padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("[${i + 1}]", color = th.a, fontSize = 15.sp, fontFamily = look.face)
@@ -342,7 +342,7 @@ private fun PromptStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Home
                     Text(a.label, color = look.fg, fontSize = 18.sp, maxLines = 1, fontFamily = look.face)
                 }
             }
-            if (listed.isEmpty()) Text(if (q.isBlank()) "no favourites yet: hold an app to add one" else "no match", color = look.dim, fontSize = 14.sp, fontFamily = look.face)
+            if (listed.isEmpty() && job == null) Text(if (q.isBlank()) "no favourites yet: hold an app to add one" else "no match", color = look.dim, fontSize = 14.sp, fontFamily = look.face)
         }
         Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("> ", color = th.a, fontSize = 20.sp, fontFamily = look.face)
