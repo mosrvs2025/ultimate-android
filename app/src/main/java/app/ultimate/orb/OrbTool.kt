@@ -125,6 +125,17 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides. Really fast, and it splats" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tosses, { tosses = it; Buddy.setTosses(context, it) })
             }
+            // The game: how hard you throw is what you score.
+            if (tosses) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                var meter by remember { mutableStateOf(Power.on(context)) }; var wall by remember { mutableStateOf(Power.wall(context)) }; var best by remember { mutableStateOf(Power.best(context)) }; val through = if (best == 0) 0 else Power.through(context)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Power meter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(meter, { meter = it; Power.set(context, it) })
+                }
+                Text("Throwing it through the edge of the screen", style = MaterialTheme.typography.bodyMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
+                if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
+            }
             var senses by remember { mutableStateOf(Buddy.senses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Turn it and it hangs there for a moment. Not while driving", style = MaterialTheme.typography.bodySmall) }

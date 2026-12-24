@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.38.0
+- Throwing your helper is a game now. A power meter fills as you wind up, and the harder he slams, the more points. It keeps your best.
+- Throw him brutally hard and he goes right through the edge of your screen. Listen for the knocking, then he bursts up through the bottom.
+- That takes the place of the splat on the glass, and it is much harder to do. Floating helper sets how hard: Easier, Hard or Brutal.
+
 ## 3.37.0
 - Your helper always looks at you. Tilt the phone any way you like: his eyes go first, then his head turns after them, as if he were a little ball in there.
 - Everywhere he shows his face: floating, in the voice card and while charging. It uses the motion sensors, never the camera, and only while you can see him.

@@ -27,12 +27,22 @@ class TossTest {
         val b = Body(400f, 900f, 3f); b.throwIt(-14_000f, 0f); while (b.knock == 0f) b.fly(room, 1 / 120f); assertEquals(app.ultimate.orb.Wall.Left, b.wall)
     }
 
-    @Test fun theHardestThrowsComeAtYou() {
-        val g = app.ultimate.orb.GlassMath; assertTrue(g.atYou(6_000f, 1)); assertFalse("any other throw", (0..9).any { g.atYou(2_000f, it) }); assertEquals("every third hard one", listOf(3, 6, 9), (1..9).filter { g.atYou(3_500f, it) })
-        val size = List(11) { g.near(it / 10f, 0.2f) }; assertEquals(0.2f, size.first(), 0.001f); assertEquals(1f, size.last(), 0.001f)
-        val grew = size.zipWithNext { a, b -> b - a }; assertTrue("faster and faster: $grew", grew.zipWithNext().all { (a, b) -> b > a && a > 0 })
-        val far = (0..200).maxOf { g.reach(it / 100f) }; assertTrue("$far", far in 1.02f..1.2f)
-        for (s in 0..200) { for (a in g.arms(s)) assertTrue("an arm stays in its window", (0.8f + a.long * far + a.end) * g.BODY < 0.5f); assertEquals(9, g.arms(s).size) }
+    @Test fun harderIsMorePointsAndOnlyTheHardestGoThrough() {
+        val p = app.ultimate.orb.Power; val pts = listOf(1_300f, 2_600f, 5_000f, 8_500f, 10_000f).map(p::points); assertEquals(listOf(17, 68, 250, 723, 1_000), pts)
+        for (w in app.ultimate.orb.Wallness.entries) { val slams = (13..150).map { p.slam(it * 100f, w.speed) }; assertEquals("in order", slams.sortedBy { it.ordinal }, slams); assertEquals("all of them", 6, slams.toSet().size); assertEquals(app.ultimate.orb.Power.Slam.Through, p.slam(w.speed, w.speed)); assertTrue(p.slam(w.speed - 1, w.speed) != app.ultimate.orb.Power.Slam.Through) }
+    }
+
+    @Test fun theMeterComesForAWindUpAndShowsThePoints() {
+        val m = app.ultimate.orb.Meter(); fun run(s: Float) = repeat((s * 60).toInt()) { m.step(1 / 60f) }
+        m.start(8_500f, 90); m.pull(900f); run(0.3f); assertEquals("moving it somewhere is no game", 0f, m.there, 0f)
+        repeat(20) { m.pull(4_000f); m.step(1 / 60f) }; assertTrue(m.there > 0.9f); assertTrue(m.bar > 3_500f); val high = m.bar; run(0.6f); assertTrue("falls when your hand stops", m.bar < high / 2)
+        m.release(6_000f); m.score(360, true); run(1f); assertTrue(m.there > 0.9f); assertEquals(360, m.points); assertEquals(6_000f, m.peak, 1f); run(2.5f); assertEquals("and goes again", 0f, m.there, 0f)
+    }
+
+    @Test fun aHoleOpensAndClosesAndThePiecesFlyIn() {
+        for (w in app.ultimate.orb.Wall.entries) { val s = app.ultimate.orb.Smash(3f); s.burst(w, androidx.compose.ui.geometry.Offset(500f, 500f), 7)
+            assertTrue("$w", s.shards.count { when (w) { app.ultimate.orb.Wall.Left -> it.vx > 0; app.ultimate.orb.Wall.Right -> it.vx < 0; app.ultimate.orb.Wall.Ceiling -> it.vy > 0; app.ultimate.orb.Wall.Floor -> it.vy < 0 } } > 18)
+            repeat(100) { s.step(1 / 60f) }; assertTrue(s.shards.isEmpty()); assertEquals("open until told", 1, s.holes.size); s.close(); repeat(60) { s.step(1 / 60f) }; assertTrue(s.empty); assertTrue(app.ultimate.orb.Smash.back(w) != w) }
     }
 
     @Test fun whatFliesOffIsGoneSoon() {

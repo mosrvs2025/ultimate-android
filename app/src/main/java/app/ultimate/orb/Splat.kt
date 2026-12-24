@@ -111,9 +111,9 @@ object SplatMath {
         cos(a) * along * lump to sin(a).coerceAtLeast(0f).pow(0.75f) * out * lump
     }
     /** Arms it throws out along the wall and into the room: which way (0 and half a turn are along the wall), how long, how wide and how big at the end, in helpers. */
-    fun arms(seed: Int): List<GlassMath.Arm> = java.util.Random(seed * 4_409L + 3).let { r -> List(7) { i -> val a = 0.16f + (i + 0.5f + 0.6f * (r.nextFloat() - 0.5f)) / 7 * (3.1416f - 0.32f)
+    fun arms(seed: Int): List<GooMath.Arm> = java.util.Random(seed * 4_409L + 3).let { r -> List(7) { i -> val a = 0.16f + (i + 0.5f + 0.6f * (r.nextFloat() - 0.5f)) / 7 * (3.1416f - 0.32f)
         // Longer along the wall than out into the room.
-        GlassMath.Arm(a, (0.3f + 0.26f * r.nextFloat()) * (0.6f + 0.4f * abs(cos(a))), 0.13f + 0.08f * r.nextFloat(), 0.05f + 0.05f * r.nextFloat()) } }
+        GooMath.Arm(a, (0.3f + 0.26f * r.nextFloat()) * (0.6f + 0.4f * abs(cos(a))), 0.13f + 0.08f * r.nextFloat(), 0.05f + 0.05f * r.nextFloat()) } }
     /** Drops thrown off: along, away, size. */
     fun drops(seed: Int): List<Triple<Float, Float, Float>> = java.util.Random(seed * 7919L + 13).let { r -> List(8) { i -> val side = if (i % 2 == 0) 1 else -1; Triple(side * (0.75f + 0.5f * r.nextFloat()), 0.12f + 0.75f * r.nextFloat(), 0.03f + 0.06f * r.nextFloat()) } }
 }
@@ -147,7 +147,7 @@ private fun DrawScope.splat(look: BuddyLook, m: SplatMove) {
     for ((a, n, r) in SplatMath.drops(m.seed)) drawCircle(all, o * r * fly, at(a * (0.5f + 0.5f * fly), n * (0.6f + 0.4f * fly)))
     // It runs down: along a side, off a ceiling, and not on the floor.
     for (k in SplatMath.drips.indices) { val (x, y) = SplatMath.root(m.wall, k) ?: break; drip(all, Offset(c + x * o, c + y * o), o * SplatMath.hang(k, m.t), o * SplatMath.drips[k].wide) }
-    val out = GlassMath.reach(m.t)
+    val out = GooMath.reach(m.t)
     val arms = SplatMath.arms(m.seed).map { a -> val x = cos(a.angle); val y = sin(a.angle); val from = at(x * 0.72f, y * 0.6f + 0.02f); val to = at(x * (0.72f + a.long), y * (0.6f + a.long) + 0.02f); val d = to - from
         limb(from, kotlin.math.atan2(d.y, d.x), d.getDistance() * out + o * 0.12f, o * a.wide, o * a.end * out.coerceIn(0f, 1f), o * a.end * 0.6f) }
     thick(arms + blob(1f), all, o)
