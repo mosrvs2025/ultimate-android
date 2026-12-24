@@ -1,5 +1,6 @@
 package app.ultimate.spheres
 
+import app.ultimate.core.nightFill
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -206,7 +207,7 @@ class SpheresTool(context: Context) : Tool {
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { camera = it }
         LaunchedEffect(Unit) { if (!camera) ask.launch(Manifest.permission.CAMERA) }
         if (!camera) {
-            Column(Modifier.fillMaxSize().background(Liquid.bg).padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Column(Modifier.fillMaxSize().nightFill(Liquid.bg).padding(24.dp), verticalArrangement = Arrangement.Center) {
                 Text("Step inside uses the camera to build the spheres. Camera pictures are placed onto the sphere on the phone and not kept on their own.", color = Color.White, lineHeight = 20.sp)
                 LiquidButton("Allow the camera", { ask.launch(Manifest.permission.CAMERA) }, Modifier.fillMaxWidth().padding(top = 12.dp))
                 Text("Back", color = Liquid.dim, modifier = Modifier.clickable(onClick = onDone).padding(12.dp))
@@ -225,7 +226,7 @@ class SpheresTool(context: Context) : Tool {
         }
         val s = session
         if (s == null) {
-            Column(Modifier.fillMaxSize().background(Liquid.bg).padding(24.dp), verticalArrangement = Arrangement.Center) {
+            Column(Modifier.fillMaxSize().nightFill(Liquid.bg).padding(24.dp), verticalArrangement = Arrangement.Center) {
                 Text(problem ?: "Starting the camera…", color = Color.White)
                 if (problem != null) Text("Back", color = Liquid.dim, modifier = Modifier.clickable(onClick = onDone).padding(12.dp))
             }

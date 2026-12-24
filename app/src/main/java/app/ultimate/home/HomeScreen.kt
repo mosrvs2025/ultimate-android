@@ -188,6 +188,10 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
         if (running.isNotEmpty()) items(running, key = { "run-${it.first.workId}" }, span = { GridItemSpan(maxLineSpan) }) { (source, snap) ->
             RunningBanner(source, snap, app.tools.firstOrNull { it.id == source.workId }, onView = { app.tools.firstOrNull { it.id == source.workId }?.let(shell::open) })
         }
+        if (alive && app.tools.size > 12) {
+            item(key = "globe-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("All ${globeTools.size} tools", "Spin the globe", "Globe" in shut) { fold("Globe") } }
+            if ("Globe" !in shut) item(key = "globe", span = { GridItemSpan(maxLineSpan) }) { ToolGlobe(globeTools, onOpen = { app.insights.count("home.globe"); shell.open(it) }) }
+        }
         // Your tools: pins first, then what you open around this time and what is running. Compact tiles, two to a row.
         item(key = "favorites-header", span = { GridItemSpan(maxLineSpan) }) {
             Text("Your tools", Modifier.padding(start = 4.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -216,10 +220,6 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                 active = tool.id in runningIds, stop = app.work.sources.firstOrNull { it.workId == tool.id }?.takeIf { src -> running.any { it.first === src } },
                 onLibrary = { shell.showLibraryOf(tool.id) }, onClick = { shell.open(tool) },
             )
-        }
-        if (alive && app.tools.size > 12) {
-            item(key = "globe-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("All ${globeTools.size} tools", "Spin the globe", "Globe" in shut) { fold("Globe") } }
-            if ("Globe" !in shut) item(key = "globe", span = { GridItemSpan(maxLineSpan) }) { ToolGlobe(globeTools, onOpen = { app.insights.count("home.globe"); shell.open(it) }) }
         }
         if (pending.isNotEmpty()) item(key = "unfinished", span = { GridItemSpan(maxLineSpan) }) {
             Column {

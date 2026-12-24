@@ -85,6 +85,8 @@ object AliveColors {
     /** The surfaces that are glass in this look. Used to tell them from a plain colour, so the phone's own colours are left alone. */
     internal val glass = setOf(scheme.surfaceContainerLow, scheme.surfaceContainer, scheme.surfaceContainerHigh, scheme.surfaceContainerHighest, scheme.surfaceVariant)
 
+    /** Cards in one of the app's own colours: coloured glass. */ internal val lit = setOf(scheme.primaryContainer, scheme.secondaryContainer, scheme.tertiaryContainer)
+
     /** The light that runs through main buttons, the bar and everything that is on. */
     val flow = Brush.linearGradient(listOf(teal, blue, violet))
 

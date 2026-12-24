@@ -1,3 +1,5 @@
 <resources>
+    <!-- The window before the first screen is drawn, and behind it while a tool opens (AliveColors.night). -->
+    <color name="night">#060912</color>
     <color name="ic_launcher_background">#1E1250</color>
 </resources>

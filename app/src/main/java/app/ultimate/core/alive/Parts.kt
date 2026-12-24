@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import app.ultimate.core.AliveColors
 import app.ultimate.core.AliveSky
+import app.ultimate.core.Liquid
 import app.ultimate.core.LocalAlive
 
 /*
@@ -66,7 +67,7 @@ fun Scaffold(
     floatingActionButton: @Composable () -> Unit = {}, floatingActionButtonPosition: FabPosition = FabPosition.End, containerColor: Color = MaterialTheme.colorScheme.background,
     contentColor: Color = contentColorFor(containerColor), contentWindowInsets: WindowInsets = ScaffoldDefaults.contentWindowInsets, content: @Composable (PaddingValues) -> Unit,
 ) {
-    if (LocalAlive.current == null || containerColor != MaterialTheme.colorScheme.background) {
+    if (LocalAlive.current == null || (containerColor != MaterialTheme.colorScheme.background && containerColor != Liquid.bg)) {
         androidx.compose.material3.Scaffold(modifier, topBar, bottomBar, snackbarHost, floatingActionButton, floatingActionButtonPosition, containerColor, contentColor, contentWindowInsets, content)
     } else Box(modifier, propagateMinConstraints = true) {
         AliveSky(Modifier.matchParentSize())
@@ -82,7 +83,7 @@ fun TopAppBar(
     title: @Composable () -> Unit, modifier: Modifier = Modifier, navigationIcon: @Composable () -> Unit = {}, actions: @Composable RowScope.() -> Unit = {},
     expandedHeight: Dp = TopAppBarDefaults.TopAppBarExpandedHeight, windowInsets: WindowInsets = TopAppBarDefaults.windowInsets, colors: TopAppBarColors? = null, scrollBehavior: TopAppBarScrollBehavior? = null,
 ) {
-    val c = colors ?: if (LocalAlive.current == null) TopAppBarDefaults.topAppBarColors()
+    val c = if (LocalAlive.current != null && colors?.containerColor == Liquid.bg) colors.copy(containerColor = Color.Transparent) else colors ?: if (LocalAlive.current == null) TopAppBarDefaults.topAppBarColors()
         else TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
     androidx.compose.material3.TopAppBar(title, modifier, navigationIcon, actions, expandedHeight, windowInsets, c, scrollBehavior)
 }
@@ -91,7 +92,7 @@ private val EDGE = BorderStroke(1.dp, Brush.verticalGradient(listOf(Color.White.
 
 /** Glass is a little see-through, so the light moves behind it. */
 @Composable
-private fun glassy(c: CardColors): CardColors = if (LocalAlive.current == null) c else c.copy(containerColor = if (c.containerColor in AliveColors.glass) c.containerColor.copy(alpha = 0.80f) else c.containerColor)
+private fun glassy(c: CardColors): CardColors = if (LocalAlive.current == null) c else c.copy(containerColor = if (c.containerColor in AliveColors.glass) c.containerColor.copy(alpha = 0.72f) else if (c.containerColor in AliveColors.lit) c.containerColor.copy(alpha = 0.66f) else c.containerColor)
 
 @Composable
 fun Card(

@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
@@ -85,14 +86,21 @@ private fun DrawScope.plainSky(f: AliveField, origin: Offset) {
         drawCircle(AliveColors.teal.copy(alpha = 0.22f * a * (1 - p) * (1 - p)), 300.dp.toPx() * f.rings[k + 2], Offset(f.rings[k], f.rings[k + 1]) - origin, style = Stroke((10f * (1 - p) + 1f).dp.toPx())) } }
 }
 
-/** The moving light, filling its place. All of them together show one sky: each draws the part that is behind it. */
-@Composable
-fun AliveSky(modifier: Modifier = Modifier) {
-    val field = LocalAlive.current ?: return
+/**
+ * The moving light behind a page, or plain [otherwise] in the phone's own look. All of them together show one sky: each draws the part
+ * that is behind it.
+ */
+fun Modifier.nightFill(otherwise: Color): Modifier = composed {
+    val field = LocalAlive.current ?: return@composed Modifier.background(otherwise)
     var origin by remember { mutableStateOf(Offset.Zero) }
     val sky = remember { if (AliveShader.on && Build.VERSION.SDK_INT >= 33) runCatching { Sky() }.getOrNull() else null }
-    Spacer(modifier.onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o }.graphicsLayer { }.drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33) sky.draw(this, field, origin) else plainSky(field, origin) })
+    Modifier.onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o }
+        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33) sky.draw(this, field, origin) else plainSky(field, origin) }
 }
+
+/** The moving light by itself, for behind a page. Nothing in the phone's own look. */
+@Composable
+fun AliveSky(modifier: Modifier = Modifier) { if (LocalAlive.current != null) Spacer(modifier.graphicsLayer { }.nightFill(Color.Transparent)) }
 
 /** What a surface of [color] looks like: glass that catches the light from above in the Alive look, the plain colour otherwise. */
 fun Modifier.glassFill(color: Color): Modifier = if (color == AliveColors.scheme.primaryContainer || color == AliveColors.scheme.secondaryContainer) drawBehind {
@@ -101,7 +109,7 @@ fun Modifier.glassFill(color: Color): Modifier = if (color == AliveColors.scheme
     drawRect(Brush.linearGradient(listOf(a, b), Offset.Zero, Offset(size.width, size.height)))
     drawRect(Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.16f), Color.Transparent), 0f, size.height * 0.5f))
 } else if (color !in AliveColors.glass) background(color) else drawBehind {
-    drawRect(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.055f), color)), alpha = 0.90f)
+    drawRect(Brush.verticalGradient(listOf(lerp(color, Color.White, 0.055f), color)), alpha = 0.74f)
     drawRect(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.20f), Color.Transparent)), size = Size(size.width, 1.dp.toPx()))
 }
 

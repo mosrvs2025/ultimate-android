@@ -118,7 +118,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep = Buddy.pep.value
     LaunchedEffect(glad) { if (glad > 0) { delay(1_600); glad = 0 } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(334.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxWidth().height(306.dp), contentAlignment = Alignment.TopCenter) {
             Canvas(
                 Modifier.fillMaxSize().semantics { contentDescription = "All ${tools.size} tools on a globe. Swipe to spin, tap one to open it." }
                     .pointerInput(tools) {
@@ -149,7 +149,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
             // The helper sits on top of the world. Tap it and it hops.
             if (tools.any { it.id == "orb" }) BuddyFace(
                 Buddy.look(androidx.compose.ui.platform.LocalContext.current), if (glad > 0) Mood.Happy else Mood.Calm,
-                Modifier.offset(y = 2.dp).size(62.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.pointerInput(Unit) {
+                Modifier.offset(y = 2.dp).size(58.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.pointerInput(Unit) {
                     detectTapGestures { glad++; haptics.performHapticFeedback(HapticFeedbackType.LongPress); if (motion) scope.launch { hop.animateTo(1f, tween(170)); hop.animateTo(0f, spring(0.35f, 420f)) } }
                 },
                 pep = pep,
@@ -163,6 +163,6 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     }
 }
 
-private fun radius(width: Float, density: Float) = minOf(width * 0.40f, 132f * density)
+private fun radius(width: Float, density: Float) = minOf(width * 0.40f, 116f * density)
 /** The middle of the globe: far enough down to leave room for the helper on top. */
-private fun middle(width: Float, r: Float, density: Float) = Offset(width / 2, 60f * density + r)
+private fun middle(width: Float, r: Float, density: Float) = Offset(width / 2, 54f * density + r)

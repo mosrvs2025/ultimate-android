@@ -1,5 +1,6 @@
 package app.ultimate.files
 
+import app.ultimate.core.nightFill
 import app.ultimate.core.glassFill
 import android.content.Context
 import android.graphics.Bitmap
@@ -370,7 +371,7 @@ private fun SwipeDeck(photos: List<Item>, onDone: (List<Item>) -> Unit) {
     fun undo() { if (index > 0) { index--; decisions.value = decisions.value.dropLast(1) } }
 
     BackHandler { onDone(emptyList()) }
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+    Box(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.surface)) {
         if (index >= photos.size) {
             Celebration(decisions.value.count { !it.second }, goneBytes, onConfirm = { onDone(decisions.value.filter { !it.second }.map { it.first }) }, onCancel = { onDone(emptyList()) }, onUndo = ::undo)
             return@Box

@@ -1,5 +1,6 @@
 package app.ultimate.echo
 
+import app.ultimate.core.nightFill
 import app.ultimate.core.alive.Card
 import app.ultimate.core.glassFill
 import android.Manifest
@@ -385,7 +386,7 @@ private fun BenchDialog(bench: EchoBench, sonar: SonarEngine, onClose: () -> Uni
     androidx.compose.ui.window.Dialog(::close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             // Inside the safe area: on the Fold's cover screen the navigation bar otherwise hides the bottom buttons.
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(top = top, bottom = bottom).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.surface).padding(top = top, bottom = bottom).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {

@@ -1,5 +1,6 @@
 package app.ultimate.movement
 
+import app.ultimate.core.nightFill
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.Intent
@@ -325,7 +326,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
         val context = LocalContext.current
         var scrub by remember { mutableFloatStateOf(0f) }
         val pad = Liquid.gutter()
-        Column(Modifier.fillMaxSize().background(Liquid.bg).verticalScroll(rememberScrollState()).padding(pad), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().nightFill(Liquid.bg).verticalScroll(rememberScrollState()).padding(pad), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Headline(entry, r)
             PlaceCard(entry, r)
             ConditionsCard(entry, r)
