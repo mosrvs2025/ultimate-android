@@ -122,8 +122,19 @@ private fun OrbScreen(onExit: () -> Unit) {
             }
             var tosses by remember { mutableStateOf(Buddy.tosses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides. Really fast, and it splats" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tosses, { tosses = it; Buddy.setTosses(context, it) })
+            }
+            var banter by remember { mutableStateOf(Buddy.banter(context)) }; var aloud by remember { mutableStateOf(Buddy.aloud(context)) }
+            if (tosses && look != BuddyLook.Plain) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Talks back", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Has something to say when you throw it", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(banter, { banter = it; Buddy.setBanter(context, it) })
+                }
+                if (banter) Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Out loud", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Not on silent, in a call or over your music", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(aloud, { aloud = it; Buddy.setAloud(context, it) })
+                }
             }
             CheckIns()
             // Where it rests after you move it.
@@ -144,7 +155,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                 (if (tapTalks) "Tap" else "Hold") to "Talk to it. It listens only while its card is open.",
                 (if (tapTalks) "Hold" else "Tap") to "Your tools bloom out around it. The ones you use most come first.",
                 "Drag" to "Put it anywhere. Where it rests is your choice above.",
-                "Throw it" to "It falls, bounces and settles on the side it landed on. Touch it in the air to catch it.",
+                "Throw it" to "It falls, bounces and settles on the side it landed on. Touch it in the air to catch it. Throw it really hard and it sticks to the wall; tap it to get it off.",
                 "The number" to "Notifications waiting that you haven't looked at. Tap the number to see them.",
                 "Into the side" to "Push it half off the screen and it stays there, peeking. Tap to bring it out.",
                 "Say \u201chide\u201d" to "It goes away. Open the microphone on home and say \u201ccome back\u201d.",
