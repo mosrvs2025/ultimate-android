@@ -200,7 +200,10 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
                             f.day?.let { day = it; hours = null; flash++ }
                         }.padding(vertical = 6.dp, horizontal = 2.dp)) {
                             Text("•", Modifier.width(16.dp), color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(f.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, softWrap = true)
+                            Column(Modifier.weight(1f)) {
+                                Text(f.text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer, softWrap = true)
+                                f.behind?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)) }
+                            }
                             if (f.source != null || f.lateNight || f.day != null) Text("›", color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.6f))
                         }
                     }

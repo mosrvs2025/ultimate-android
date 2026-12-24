@@ -807,7 +807,7 @@ class OrbService : Service() {
         val groups = News.groups(LiveNotifications.waiting.value.values, Buddy.seen(this)); Buddy.see(this)
         val open = mutableStateOf(false); lateinit var view: View
         fun close(then: () -> Unit = {}) { open.value = false; scope.launch { delay(260); runCatching { wm.removeView(view) }; bloomView = null; bloomClose = null; show(); then() } }
-        view = compose { NewsCard(open.value, groups, look.collectAsState().value, System.currentTimeMillis(), onOpen = { w -> close { openNote(GlanceNote(w.key, w.pkg, w.app, w.text)) } }, onHistory = { close { launch("inbox") } }) { close() } }
+        view = compose { NewsCard(open.value, groups, look.collectAsState().value, System.currentTimeMillis(), onOpen = { w -> close { openNote(GlanceNote(w.key, w.pkg, w.app, w.text)) } }, onHistory = { close { launch("inbox") } }, onApp = { g -> close { launch("inbox", query = g.app) } }) { close() } }
         orbView?.visibility = View.INVISIBLE
         wm.addView(view, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT)); bloomView = view; bloomClose = { close() }
         scope.launch { delay(16); open.value = true }
@@ -920,10 +920,10 @@ class OrbService : Service() {
         bloomClose = { close() }
     }
 
-    private fun launch(toolId: String?, source: String? = null) {
+    private fun launch(toolId: String?, source: String? = null, query: String? = null) {
         // Holding "display over other apps" lets the orb open Ultimate from the background.
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            .apply { toolId?.let { putExtra(MainActivity.EXTRA_TOOL, it) }; source?.let { putExtra(MainActivity.EXTRA_SOURCE, it) } })
+            .apply { toolId?.let { putExtra(MainActivity.EXTRA_TOOL, it) }; source?.let { putExtra(MainActivity.EXTRA_SOURCE, it) }; query?.let { putExtra(MainActivity.EXTRA_QUERY, it) } })
     }
 
     // ---- Peeks: a card that slides out of the orb ----

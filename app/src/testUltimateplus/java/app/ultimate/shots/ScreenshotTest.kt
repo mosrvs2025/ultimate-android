@@ -248,6 +248,18 @@ class ScreenshotTest {
         save("inbox-insights")
     }
 
+    @Test fun whoIsBehindTheNumber() {
+        // Two weeks of a made-up busy chat app: a loud group, a friend, a notice that repeats, and one-offs.
+        val log = NotificationLog(app); val now = System.currentTimeMillis(); var k = 0
+        fun ping(hoursAgo: Double, title: String, text: String, who: String?) = log.add("com.example.chat", "Chatterbox", now - (hoursAgo * 3_600_000L).toLong(), title, text, null, "b${k++}", if (who != null) "msg" else null, who)
+        repeat(312) { ping(1 + it * 1.0, "Climbing crew", (if (it % 3 == 0) "Ana: " else "Sam: ") + "Beta for wall ${it}", "Climbing crew") }
+        repeat(120) { ping(2 + it * 2.5, "Mom", "Dinner on day $it?", "Mom") }; repeat(60) { ping(3 + it * 5.0, "${it + 2} people reacted to your post", "See who", null) }; repeat(9) { ping(5.0 + it, "Welcome tip " + "abcdefghi"[it], "Try this", null) }
+        val b = app.ultimate.inbox.BehindMath.of(log.of("com.example.chat", 0L))
+        show { androidx.compose.foundation.layout.Column(Modifier.padding(16.dp)) { app.ultimate.inbox.BehindRows(b, now) {} } }
+        compose.mainClock.advanceTimeBy(1200); compose.onNodeWithText("Climbing crew").performClick(); compose.waitForIdle(); compose.mainClock.advanceTimeBy(1200)
+        compose.onNodeWithText("Writing most: Sam (208), Ana (104)").assertExists(); save("inbox-behind")
+    }
+
     @Test fun watchHistory() {
         // Two weeks of made-up viewing and listening.
         val log = MediaLog(app)

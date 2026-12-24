@@ -197,7 +197,7 @@ object DeepFindings {
         // What reaches the phone while most people sleep.
         val notes = m.filter { it.source == Source.Notification }; val wee = notes.filter { minuteOf(it.at, zone) in 0 until 5 * 60 }; val nights = wee.map { TimelineMath.dayOf(it.at, zone) }.distinct().size
         if (nights >= 7 && wee.size >= nights * 5) wee.groupingBy { it.app }.eachCount().maxByOrNull { it.value }!!.let { top ->
-            add(Deep(Theme.Nights, Finding("About ${wee.size / nights} notifications a night arrive between midnight and 5am. ${top.key} sends the most (${Math.round(top.value * 100.0 / wee.size)}%).", Source.Notification, top.key, lateNight = true))) }
+            add(Deep(Theme.Nights, Finding("About ${wee.size / nights} notifications a night arrive between midnight and 5am. ${top.key} sends the most (${Math.round(top.value * 100.0 / wee.size)}%).", Source.Notification, top.key, lateNight = true, behind = TimelineMath.behind(wee.filter { it.app == top.key }, zone)))) }
         val slept = h.mapNotNull { it.sleepMin?.takeIf { x -> x > 0 } }
         if (slept.size >= 7) { val short = slept.count { it < 6 * 60 }
             add(Deep(Theme.Nights, Finding("Your watch or phone recorded ${mins((slept.average() * 60_000).toLong())} of sleep a night" + (if (short > 0) ", and less than 6 hours on $short of ${slept.size} nights." else ".")), health = true)) }
@@ -209,10 +209,11 @@ object DeepFindings {
         val notes = m.filter { it.source == Source.Notification }
         if (notes.size >= 200) {
             val by = notes.groupingBy { it.app }.eachCount().entries.sortedByDescending { it.value }; val three = by.take(3); val share = three.sumOf { it.value } * 100 / notes.size
-            if (by.size >= 6 && share >= 40) add(Deep(Theme.Attention, Finding("${three.joinToString(", ") { it.key }.replaceAfterLast(", ", "and " + three.last().key).replace(", and", " and")} send $share% of your notifications. ${by.size - 3} other apps share the rest.", Source.Notification, three[0].key)))
+            if (by.size >= 6 && share >= 40) add(Deep(Theme.Attention, Finding("${three.joinToString(", ") { it.key }.replaceAfterLast(", ", "and " + three.last().key).replace(", and", " and")} send $share% of your notifications. ${by.size - 3} other apps share the rest.", Source.Notification, three[0].key,
+                behind = three.mapNotNull { a -> TimelineMath.behind(notes.filter { it.app == a.key }, zone)?.let { "${a.key}: ${it.replaceFirstChar(Char::lowercase)}" } }.joinToString("\n").ifEmpty { null })))
             // One notice that keeps coming back is usually a setting away from quiet.
             notes.filter { it.title.isNotBlank() }.groupingBy { it.app to it.title }.eachCount().maxByOrNull { it.value }?.takeIf { it.value >= 60 }?.let { (k, n) ->
-                add(Deep(Theme.Attention, Finding("One ${k.first} notification has come back $n times with the same title. Switching off that one kind would quiet the most.", Source.Notification, k.first))) }
+                add(Deep(Theme.Attention, Finding("One ${k.first} notification has come back $n times with the same title. Switching off that one kind would quiet the most.", Source.Notification, k.first, behind = "It says \u201c${k.second.take(80)}\u201d"))) }
         }
         // Long stretches: things playing with no more than ten minutes between them.
         val runs = ArrayList<MutableList<Moment>>()

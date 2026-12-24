@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.36.0
+- When an app has sent you hundreds of notifications, you now see who and what they were: the people, the group chats and who writes most in them, and the notices that keep coming back.
+- Notification history, Insights: every app says what its number is made of. Tap it for the list, tap a name for what it last said, and Read them all for the rest.
+- Tap the number on your helper, open an app there, and Everything it has been sending is one tap away.
+- Ask it: why so many from an app, or who sends the most. The answer comes with names.
+- Findings in You name names too. They stay on your phone: About me, which you can share, never includes them.
+
 ## 3.35.0
 - Your own keyboard, in every app. Open Keyboard, switch it on and pick it. Your old one stays, and the globe takes you back to it.
 - Seven looks: glass, jelly keys that wobble, honeycomb, chunky caps, neon, paper and bare. It can match your home screen, or sit on your own photo.

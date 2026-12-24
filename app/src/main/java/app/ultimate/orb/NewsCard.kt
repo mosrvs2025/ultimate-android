@@ -32,7 +32,7 @@ private val Fg = Color(0xFFF3F6FB); private val Dim = Color(0xFFA9B4C4); private
 
 /** What the number on the helper stands for: everything waiting in the shade, by app. A single one opens; several unfold first. */
 @Composable
-internal fun NewsCard(shown: Boolean, groups: List<NewsGroup>, look: BuddyLook, now: Long, onOpen: (Waiting) -> Unit, onHistory: () -> Unit, onClose: () -> Unit) {
+internal fun NewsCard(shown: Boolean, groups: List<NewsGroup>, look: BuddyLook, now: Long, onOpen: (Waiting) -> Unit, onHistory: () -> Unit, onApp: (NewsGroup) -> Unit = {}, onClose: () -> Unit) {
     val t by animateFloatAsState(if (shown) 1f else 0f, spring(0.72f, Spring.StiffnessMediumLow), label = "news")
     // The one that is unfolded.
     var open by remember { mutableStateOf<String?>(null) }
@@ -49,6 +49,7 @@ internal fun NewsCard(shown: Boolean, groups: List<NewsGroup>, look: BuddyLook, 
                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color.White.copy(alpha = if (g.fresh > 0) 0.10f else 0.05f)).animateContentSize(spring(0.8f, Spring.StiffnessMediumLow))) {
                         Line(g.items[0], g.app + if (g.items.size > 1) " · ${g.items.size}" else "", g.fresh, now, icon = true, wide = wide) { if (g.items.size == 1) onOpen(g.items[0]) else open = if (wide) null else g.pkg }
                         if (wide) g.items.forEach { w -> Line(w, w.title.ifBlank { g.app }, 0, now, icon = false) { onOpen(w) } }
+                        if (wide) Text("Everything ${g.app} has been sending  ›", color = Color(0xFFB9AEFF), fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.fillMaxWidth().clickable { onApp(g) }.padding(start = 60.dp, end = 12.dp, top = 14.dp, bottom = 16.dp))
                     }
                 }
             }
