@@ -1,7 +1,7 @@
 package app.ultimate.orb
 
 /** What just happened to it while you played. */
-enum class Play { Threw, Wild, Splat, Peeled, Slipped, Caught }
+enum class Play { Threw, Wild, Splat, Peeled, Slipped, Caught, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell }
 
 /** What it says about that. Only when you are playing with it, and never the same line twice in a row. Pure. */
 object PlayTalk {
@@ -11,6 +11,11 @@ object PlayTalk {
         Play.Splat to listOf("Splat! A little help?", "Ow. Worth it.", "I'm stuck! Tap me off?", "So this is what a bug feels like", "I am one with the wall now", "Mmmf. Peel me off?", "Tell my pixels I love them"),
         Play.Peeled to listOf("Pop! Thanks. Do it again!", "Free! That was amazing", "I left a bit of me up there", "Phew. Harder next time?", "Back in shape!"),
         Play.Slipped to listOf("Fine, I'll do it myself", "And... I'm down", "Gravity: one. Me: zero.", "I was getting comfy up there"),
+        Play.Jolted to listOf("Hey! I live in here!", "Whoa, earthquake!", "Easy, easy!", "Do I look like a snow globe?", "What did I do?!", "Seat belt. I need a seat belt.", "Okay, that one I felt"),
+        Play.ShookOff to listOf("You shook me off! Rude. Again!", "Wheee, and I'm loose", "That's one way to do it", "Unstuck! My turn to shake you"),
+        Play.Turned to listOf("Whoa! Who turned the world?", "Whoa... warn me next time!", "Wait. That wasn't the floor?", "I was standing there!", "Okay. New floor. Got it."),
+        Play.Tipped to listOf("Uh, which way is up?", "The floor moved!", "I'm fine. This is fine.", "All my blood is going to my pixels"),
+        Play.Fell to listOf("I was FLYING!", "Did you just drop us?!", "Zero gravity! ...please don't do that again", "My life flashed before my eyes. All of it."),
         Play.Caught to listOf("Nice catch!", "Got me!", "Good hands!", "Whoa, reflexes!"),
     )
     private val streaks = mapOf(5 to "Five in a row! You're having a day, huh?", 10 to "Ten throws. My stomach is filing a complaint.", 25 to "Twenty-five! We should go pro")
@@ -23,5 +28,5 @@ object PlayTalk {
     }
     /** A plain throw gets a word every other time; the rest always do. */
     fun speaks(p: Play, streak: Int) = p != Play.Threw || streak % 2 == 1 || streak in streaks
-    fun mood(p: Play) = when (p) { Play.Wild -> Mood.Dizzy; Play.Splat -> Mood.Puzzled; else -> Mood.Happy }
+    fun mood(p: Play) = when (p) { Play.Wild -> Mood.Dizzy; Play.Splat, Play.Jolted, Play.Tipped -> Mood.Puzzled; else -> Mood.Happy }
 }

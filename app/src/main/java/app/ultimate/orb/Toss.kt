@@ -33,20 +33,28 @@ class Body(var x: Float, var y: Float, private val u: Float) {
         x = tx; y = ty; vx = 0f; vy = 0f; return true
     }
 
-    /** One frame in the air. [knock] is how hard it hit something in this frame, in dp a second, or 0. True once it lies still. */
-    fun fly(r: Room, dt: Float): Boolean {
-        knock = 0f
+    /** Pushed for a frame, in dp a second squared: the phone moved around it. */
+    fun push(ax: Float, ay: Float, dt: Float) { val h = dt.coerceIn(0f, 0.05f) * u; val x = vx + ax * h; val y = vy + ay * h; val s = hypot(x, y) / u; val k = if (s > MAX) MAX / s else 1f; vx = x * k; vy = y * k }
+
+    /**
+     * One frame in the air. [knock] is how hard it hit something in this frame, in dp a second, or 0. True once it lies still. It falls towards
+     * [down]; with [weight] 0 it floats.
+     */
+    fun fly(r: Room, dt: Float, down: Wall = Wall.Floor, weight: Float = 1f): Boolean {
+        knock = 0f; val dx = when (down) { Wall.Left -> -1f; Wall.Right -> 1f; else -> 0f }; val dy = when (down) { Wall.Floor -> 1f; Wall.Ceiling -> -1f; else -> 0f }
+        // What it lies on stops a slow bounce and rubs along the way.
+        fun back(v: Float, at: Wall): Float { val s = abs(v); hit(s, at); return if (at == down && weight > 0f) { if (at.side) vy *= 0.88f else vx *= 0.88f; if (s < 160 * u) 0f else s * BOUNCE } else s * BOUNCE }
         steps(dt) { h ->
-            vy += GRAVITY * u * h; val drag = exp(-0.25f * h); vx *= drag; vy *= drag
+            vx += GRAVITY * weight * dx * u * h; vy += GRAVITY * weight * dy * u * h; val drag = exp(-0.25f * h); vx *= drag; vy *= drag
             x += vx * h; y += vy * h
-            if (x < r.left) { x = r.left; hit(abs(vx), Wall.Left); vx = abs(vx) * BOUNCE } else if (x > r.right) { x = r.right; hit(abs(vx), Wall.Right); vx = -abs(vx) * BOUNCE }
-            if (y < r.top) { y = r.top; hit(abs(vy), Wall.Ceiling); vy = abs(vy) * BOUNCE }
-            else if (y > r.bottom) { y = r.bottom; hit(abs(vy), Wall.Floor); vy = if (abs(vy) < 160 * u) 0f else -abs(vy) * BOUNCE; vx *= 0.88f }
-            // Rolling along the floor.
-            if (y >= r.bottom && vy == 0f) vx *= exp(-3.5f * h)
+            if (x < r.left) { x = r.left; vx = back(vx, Wall.Left) } else if (x > r.right) { x = r.right; vx = -back(vx, Wall.Right) }
+            if (y < r.top) { y = r.top; vy = back(vy, Wall.Ceiling) } else if (y > r.bottom) { y = r.bottom; vy = -back(vy, Wall.Floor) }
+            // Rolling along what it lies on.
+            if (weight > 0f && lies(r, down)) { if (down.side) { if (vx == 0f) vy *= exp(-3.5f * h) } else if (vy == 0f) vx *= exp(-3.5f * h) }
         }
-        return y >= r.bottom - 0.5f && abs(vy) < 30 * u && abs(vx) < 30 * u
+        return weight > 0f && lies(r, down) && abs(vy) < 30 * u && abs(vx) < 30 * u
     }
+    private fun lies(r: Room, down: Wall) = when (down) { Wall.Floor -> y >= r.bottom - 0.5f; Wall.Ceiling -> y <= r.top + 0.5f; Wall.Left -> x <= r.left + 0.5f; Wall.Right -> x >= r.right - 0.5f }
 
     private fun hit(v: Float, at: Wall) { val s = v / u; if (s > 160) { hits++; if (s > knock) { knock = s; wall = at } } }
     /** Small equal steps, so a slow frame can't throw it through a wall or make the spring explode. */

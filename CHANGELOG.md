@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.32.0
+- Alfie feels the phone move. Jerk it and Alfie keeps going when the phone stops: it bounces, and if you really mean it, it splats. Jerk it again to shake it off the wall.
+- Turn the phone and Alfie hangs in mid-air the way it was, eyes wide, until it notices there is nothing under it. Then it drops and rights itself.
+- It tumbles after a hard knock, floats when the phone falls, and drops to the real floor when you hold the phone upside down.
+- It doesn't do this while driving, in a call or locked, and doesn't hang there when something is playing. The switch is in Floating helper: Feels the phone move.
+
 ## 3.31.0
 - Your AI apps are one tap away. Tap Alfie and they sit in a small row under it. Say something first and your words are ready in the one you tap, if it takes them; nothing is sent until you send it.
 - Hold the row, or open the card's settings, to choose which ones and in which order. It starts with the ones among your home favourites.

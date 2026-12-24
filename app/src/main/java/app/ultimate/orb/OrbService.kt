@@ -195,7 +195,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchMoves() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -210,11 +210,77 @@ class OrbService : Service() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        orbView?.let { snapToEdge(it) }
+        val turn = turnOf(); val quarters = turn - lastTurn; val (w, h) = lastScreen; lastTurn = turn; lastScreen = screen(); feel.turned()
+        orbView?.let { if (quarters == 0 || !hangs(quarters, w, h)) snapToEdge(it) }
+    }
+
+    // ---- The phone moves, and it feels that ----
+
+    private val feel = Feel(); private val spin = Spin()
+    private var lastTurn = 0; private var lastScreen = 0 to 0; private var hangT = 0f; private var quartersOff = 0
+    /** In the air because the phone was jerked. */
+    private var jolted = false; private var jolts = 0; private var feltAt = 0L; private var floatT = 0f; private var saidTurn = 0L
+    private val gravity = FloatArray(3)
+    private fun turnOf() = runCatching { getSystemService(android.hardware.display.DisplayManager::class.java).getDisplay(android.view.Display.DEFAULT_DISPLAY).rotation }.getOrDefault(0)
+    private val sensors by lazy { getSystemService(android.hardware.SensorManager::class.java) }
+    private val moves = object : android.hardware.SensorEventListener {
+        override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
+        override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            if (e.sensor.type == android.hardware.Sensor.TYPE_GRAVITY) { e.values.copyInto(gravity, 0, 0, 3); return }
+            // The gravity sensor points up, away from the floor.
+            val (ax, ay) = Feel.across(e.values[0], e.values[1], lastTurn); val (gx, gy) = Feel.across(-gravity[0], -gravity[1], lastTurn)
+            sense(ax, ay, e.values[2], gx, gy, -gravity[2], e.timestamp)
+        }
+    }
+    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { sensing() } }
+
+    /** Only while the screen is on: a dark phone has nobody to play with. */
+    private fun watchMoves() {
+        lastTurn = turnOf(); lastScreen = screen()
+        androidx.core.content.ContextCompat.registerReceiver(this, screenOnOff, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        scope.launch { Buddy.sensing.collect { sensing() } }
+    }
+    private fun sensing() {
+        sensors.unregisterListener(moves); feel.rest()
+        if (!Buddy.senses(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive) return
+        for (t in listOf(android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_GAME) }
+    }
+
+    /** Whether it may be moved around right now: it is there, awake, not in your hand, and nothing more important is going on. */
+    private fun loose() = orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
+        Buddy.voice.value == null && !DayReader.hushed(this)
+    /** Off into the air from wherever it is, to come back here afterwards. */
+    private fun lift() { if (going == Going.Nowhere) throwY = orbParams.y; if (thought.value?.kind == ThoughtKind.Play) goAway(); run(Going.Flying) }
+
+    internal fun sense(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, at: Long) {
+        feltAt = SystemClock.elapsedRealtime()
+        for (f in feel.step(ax, ay, az, gx, gy, gz, at)) if (loose()) when (f) {
+            is Felt.Jolt -> when {
+                // A splat takes a moment before it can be shaken off: the end of the same jerk doesn't do it.
+                going == Going.Stuck -> if (splat.t > 0.7f) { after = Play.ShookOff; peel() }
+                going == Going.Flying || going == Going.Hanging -> Unit
+                else -> { lift(); after = null; thrown = true; jolted = true; body.throwIt(f.vx * density, f.vy * density) }
+            }
+            Felt.Falling -> if (going != Going.Stuck) { lift(); after = Play.Fell; thrown = false; jolted = true; floatT = 3f; feels.value = Mood.Whoa; body.throwIt(body.vx * 0.3f + 90 * density, body.vy * 0.3f - 260 * density); spin.v = 200f }
+            Felt.Landed -> floatT = 0f
+            is Felt.Lean -> if (f.down != Wall.Floor && going == Going.Nowhere) { lift(); after = Play.Tipped; thrown = false; jolted = false }
+        }
+    }
+
+    /** The screen turned under it: it stays where it was on the glass, the way it was, for as long as it takes to notice. False when it doesn't. */
+    internal fun hangs(quarters: Int, w: Int, h: Int): Boolean {
+        // Turned to watch something: then it just goes to its place.
+        if (!loose() || w < 1 || getSystemService(android.media.AudioManager::class.java).isMusicActive) return false
+        if (going == Going.Nowhere) { body.x = orbParams.x.toFloat(); body.y = orbParams.y.toFloat() }
+        val o = orbPx / 2f; val (x, y) = Feel.moved(body.x + o, body.y + o, w.toFloat(), h.toFloat(), quarters); halt()
+        val r = room(); orbParams.x = (x - o).coerceIn(r.left, maxOf(r.left, r.right)).roundToInt(); orbParams.y = (y - o).coerceIn(r.top, maxOf(r.top, r.bottom)).roundToInt(); throwY = orbParams.y
+        if (thoughtView != null) goAway()
+        hangT = 0f; quartersOff = quarters; spin.angle = Spin.hang(quarters, 0f); feels.value = Mood.Whoa; run(Going.Hanging); return true
     }
 
     override fun onDestroy() {
         running = false
+        runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
         scope.cancel()
         listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
@@ -282,7 +348,7 @@ class OrbService : Service() {
 
     // ---- How it moves: it trails your finger, flies when thrown, and walks back to where it rests ----
 
-    private enum class Going { Nowhere, Finger, Flying, Lying, Resting, /** Flat against a wall. */ Stuck }
+    private enum class Going { Nowhere, Finger, Flying, Lying, Resting, /** Flat against a wall. */ Stuck, /** Nothing under it, and it hasn't noticed yet. */ Hanging }
     private val body by lazy { Body(0f, 0f, density) }
     private val move = BuddyMove()
     private var going = Going.Nowhere
@@ -294,15 +360,20 @@ class OrbService : Service() {
             when (going) {
                 Going.Finger -> body.follow(goalX, goalY, dt, 1_100f, 44f)
                 Going.Flying -> {
-                    val still = body.fly(room(), dt)
+                    if (SystemClock.elapsedRealtime() - feltAt < 80 && Buddy.senses(this@OrbService)) body.push(feel.pushX, feel.pushY, dt)
+                    floatT = (floatT - dt).coerceAtLeast(0f)
+                    val still = body.fly(room(), dt, feel.down, if (floatT > 0f) 0f else 1f)
+                    if (jolted) spin.free(dt) else spin.upright(dt, feel.down, 45f, 7f)
                     if (body.knock > 0f) {
+                        if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                         if (body.knock > 420f && !(thrown && body.knock > Body.SPLAT)) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
                     }
                     if (thrown && body.knock > Body.SPLAT) stick(v)
-                    else if (still) { body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (thrown) after = if (dizzy) Play.Wild else Play.Threw; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
+                    else if (still) { if (feels.value == Mood.Whoa) feels.value = null; body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (thrown) after = if (dizzy) Play.Wild else if (jolted) Play.Jolted else Play.Threw; thrown = false; jolted = false; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
                 }
+                Going.Hanging -> { hangT += dt; spin.angle = Spin.hang(quartersOff, hangT); if (hangT > Spin.HANG) { thrown = false; jolted = false; after = Play.Turned; run(Going.Flying) } }
                 Going.Lying -> if (now >= lieUntil) { if (feels.value == Mood.Dizzy) feels.value = null; orbParams.x = body.x.roundToInt(); orbParams.y = throwY; val (x, y) = resting(); goTo(x, y) }
                 Going.Resting -> if (body.follow(goalX, goalY, dt, 190f, 20f)) going = Going.Nowhere
                 Going.Stuck -> {
@@ -316,6 +387,8 @@ class OrbService : Service() {
                 }
                 Going.Nowhere -> Unit
             }
+            when (going) { Going.Lying -> spin.upright(dt, feel.down); Going.Resting, Going.Finger -> spin.upright(dt); else -> Unit }
+            v.rotation = spin.angle
             goo.step(dt.coerceAtMost(0.05f), (screen().second - navBar()).toFloat()) { bump(it.x, it.y, 0.3f) }
             tail.add(body.x + orbPx / 2f, body.y + orbPx / 2f, body.speed, dt); tick.floatValue += 1f
             orbParams.x = body.x.roundToInt(); orbParams.y = body.y.roundToInt()
@@ -377,7 +450,7 @@ class OrbService : Service() {
     }
     /** Pops off the wall, into the room. */
     private fun peel() {
-        val w = splat.wall; val what = after; val from = goo.startY; val now = goo.y; halt(); after = what; goo.stick(w, atWall(w).let { if (w.side) it.copy(y = from) else it }, splat.seed); if (w.side) goo.slide(now); goo.pull(); thrown = false; run(Going.Flying); move.hit = 1f; move.side = if (w.side) 1f else 0f
+        val w = splat.wall; val what = after; val from = goo.startY; val now = goo.y; halt(); after = what; goo.stick(w, atWall(w).let { if (w.side) it.copy(y = from) else it }, splat.seed); if (w.side) goo.slide(now); goo.pull(); thrown = false; jolted = false; run(Going.Flying); move.hit = 1f; move.side = if (w.side) 1f else 0f
         val d = density; when (w) { Wall.Left -> body.throwIt(620 * d, -420 * d); Wall.Right -> body.throwIt(-620 * d, -420 * d); Wall.Ceiling -> body.throwIt(120 * d, 200 * d); Wall.Floor -> body.throwIt(160 * d, -1_250 * d) }
     }
     private fun removeSplat() { splatView?.let { runCatching { wm.removeView(it) } }; splatView = null; splatParams = null }
@@ -389,6 +462,9 @@ class OrbService : Service() {
 
     /** A few words about what you just did, in a bubble, and out loud when that is on and the phone isn't silenced or playing something. */
     private fun say(p: Play) {
+        // Turning the phone is something you do all day: it says so now and then. A jerk gets a word every other time.
+        if (p == Play.Turned || p == Play.Tipped) { val t = SystemClock.elapsedRealtime(); if (saidTurn > 0 && t - saidTurn < 180_000) return; saidTurn = t }
+        if (p == Play.Jolted && jolts++ % 2 == 1) return
         if (!Buddy.banter(this) || look.value == BuddyLook.Plain || !PlayTalk.speaks(p, streak) || app?.inApp?.value == true || bloomView != null || Buddy.voice.value != null) return
         // Something that matters is being said: that stays.
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
@@ -399,7 +475,7 @@ class OrbService : Service() {
         if (GlowBuzz.mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) runCatching { VoiceMouth.get(this).say(line, 1.45f) }
     }
 
-    private fun halt() { going = Going.Nowhere; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); after = null; dropTail(); orbView?.alpha = 1f; if (fingerOnSplat) splatView?.alpha = 0f else removeSplat(); if (feels.value == Mood.Dizzy) feels.value = null }
+    private fun halt() { going = Going.Nowhere; jolted = false; floatT = 0f; spin.still(); orbView?.rotation = 0f; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); after = null; dropTail(); orbView?.alpha = 1f; if (fingerOnSplat) splatView?.alpha = 0f else removeSplat(); if (feels.value == Mood.Dizzy || feels.value == Mood.Whoa) feels.value = null }
     private fun room(): Room { val (sw, sh) = screen(); val m = 6 * density; return Room(m, statusBar() + m, sw - orbPx - m, sh - navBar() - orbPx - m) }
     /** Where it comes to rest from here, by your setting. */
     private fun resting(): Pair<Int, Int> { val (sw, sh) = screen(); return OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt()) }
@@ -425,7 +501,7 @@ class OrbService : Service() {
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    stuck = going == Going.Stuck; midair = going == Going.Flying; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
+                    stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
                     if (!caught) v.postDelayed(hold, 420)
                     v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
