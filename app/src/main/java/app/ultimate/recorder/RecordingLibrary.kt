@@ -495,7 +495,7 @@ fun RecordingBottomBar(a: RecordingActions, m: RecorderManager) {
     Column(Modifier.navigationBarsPadding()) {
         AnimatedVisibility(a.busy != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
             val b = a.busy
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("${b?.first ?: ""}… ${((b?.second ?: 0f) * 100).toInt()}%", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSecondaryContainer)

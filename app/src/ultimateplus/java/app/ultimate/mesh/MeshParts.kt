@@ -68,7 +68,7 @@ fun DeviceRow(label: String, line: String, alive: Boolean, live: Boolean, onOpen
 fun Accordion(title: String, inside: String, open: Boolean, onToggle: () -> Unit) {
     val turn by animateFloatAsState(if (open) 180f else 0f, label = "chevron")
     Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).clip(RoundedCornerShape(16.dp))
-        .background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onToggle).padding(16.dp, 12.dp)
+        .glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onToggle).padding(16.dp, 12.dp)
         .semantics { role = Role.Button; stateDescription = if (open) "Open" else "Closed" }, verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSecondaryContainer)

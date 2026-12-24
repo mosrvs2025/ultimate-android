@@ -332,7 +332,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
         calling?.let { (who, since) ->
             var left by remember(since) { mutableIntStateOf(3) }
             LaunchedEffect(since) { while (left > 0) { kotlinx.coroutines.delay(1_000); left-- } }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Calling ${who.name} in $left…", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("Close your eyes or raise your eyebrows to cancel", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton({ calling = null }) { Text("Cancel") }

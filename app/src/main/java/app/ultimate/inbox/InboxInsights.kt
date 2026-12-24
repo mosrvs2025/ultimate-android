@@ -197,7 +197,7 @@ private fun Hero(r: NotifyReport) {
         .map { (f, label) -> label to (r.fates[f] ?: 0) }.filter { it.second > 0 }
     val colors = listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary, MaterialTheme.colorScheme.secondary, MaterialTheme.colorScheme.error, MaterialTheme.colorScheme.outlineVariant)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp)) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(20.dp)) {
             Text("%,d".format(Math.round(shown.value)), style = MaterialTheme.typography.displayMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
             Text("notifications in ${r.days} day${if (r.days == 1) "" else "s"} · about ${Math.round(r.perDay)} a day", color = MaterialTheme.colorScheme.onPrimaryContainer)
         }
@@ -226,7 +226,7 @@ private fun SignalRow(a: AppSignal, max: Int, onClick: () -> Unit) {
 @Composable
 private fun PersonRow(p: Person, max: Int, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.width(36.dp).height(36.dp).clip(RoundedCornerShape(50)).glassFill(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
             Text(p.name.trim().take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
         }
         Spacer(Modifier.width(12.dp))

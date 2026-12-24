@@ -285,7 +285,7 @@ internal fun ForYou(app: UltimateApp, f: Facts?) {
         // Something you would not have noticed: one finding from reading your records together.
         f?.finding?.let { found ->
             Row(
-                Modifier.fillMaxWidth().appear("finding", seen, 6).pressScale(0.98f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer)
+                Modifier.fillMaxWidth().appear("finding", seen, 6).pressScale(0.98f).clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer)
                     .clickable {
                         // Land on the records the finding is about, not on the general You screen.
                         val t = f.findingTarget
@@ -367,7 +367,7 @@ private fun DriveResumeCard(tick: Int, onOpen: (withCam: Boolean) -> Unit) {
     val card = remember(tick, car, hidden) {
         if (hidden) null else app.ultimate.drive.DriveResume.card(app.ultimate.drive.DriveSignal.dashLive, app.ultimate.drive.DriveSignal.dashInterrupted(context, now), car?.name, car != null, now)
     } ?: return
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.DirectionsCar, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
             Column(Modifier.weight(1f).padding(start = 12.dp)) {

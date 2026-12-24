@@ -96,7 +96,7 @@ fun HandSheet(app: UltimateApp, pending: Incoming) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(recipes) { r ->
                             Column(
-                                Modifier.width(200.dp).pressScale(0.96f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+                                Modifier.width(200.dp).pressScale(0.96f).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer)
                                     .clickable { app.insights.count("hand.recipe.${r.id}"); shell.dismissIncoming(); app.recipes.run(r, pending.uris); app.tools.firstOrNull { it.id == "recipes" }?.let(shell::open) }
                                     .padding(horizontal = 14.dp, vertical = 10.dp),
                             ) {

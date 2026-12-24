@@ -1,5 +1,6 @@
 package app.ultimate.inbox
 
+import app.ultimate.core.glassFill
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -46,7 +47,7 @@ internal fun BehindRows(b: Behind, now: Long, onRead: (Bunch) -> Unit) {
             val id = "${x.person}:${x.name}"; val wide = open == id
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(if (wide) MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surface.copy(alpha = 0f)).clickable { open = if (wide) null else id }.padding(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(36.dp).clip(CircleShape).glassFill(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
                         if (x.person) Text(x.name.take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
                         else Icon(Icons.Rounded.Notifications, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
                     }

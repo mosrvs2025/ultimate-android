@@ -94,7 +94,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                 else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep it on screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(if (allowed) "Floats over every app" else "Needs “Display over other apps”", style = MaterialTheme.typography.bodySmall)

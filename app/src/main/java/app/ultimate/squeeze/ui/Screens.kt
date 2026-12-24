@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.glassFill
 import androidx.compose.material.icons.rounded.Edit
 import kotlinx.coroutines.launch
 import android.content.Intent
@@ -162,7 +163,7 @@ private fun HomeScreen(tool: app.ultimate.core.Tool, onPick: () -> Unit, onExit:
             if (recents.isEmpty()) Spacer(Modifier.height(72.dp))
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                 Box(
-                    Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+                    Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer),
                     contentAlignment = Alignment.Center,
                 ) { Icon(Icons.Rounded.Compress, null, Modifier.size(34.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                 Spacer(Modifier.width(16.dp))

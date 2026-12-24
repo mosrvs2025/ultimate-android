@@ -161,7 +161,7 @@ class GestureStudioTool(private val app: UltimateApp) : Tool {
         Scaffold(topBar = { TopAppBar(title = { Text("Gesture Studio") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // What it just recognised, or what to do now while teaching.
-                Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                     val now = System.currentTimeMillis()
                     val text = when (val t = teach) {
                         is Teach.Ready -> "Get ready: ${t.name}"

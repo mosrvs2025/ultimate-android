@@ -134,7 +134,7 @@ class HealthTool(private val context: android.content.Context) : Tool {
 
                 if (!available) Card("Health Connect isn't available", "It's built into Android 14 and later; on older phones, install \"Health Connect\" from the Play Store. Your watch's data reaches it through Samsung Health.")
                 // Setup: what's allowed, one kind at a time.
-                if (available && granted.size < HealthKind.entries.size) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
+                if (available && granted.size < HealthKind.entries.size) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(if (granted.isEmpty()) "Connect your health data" else "Add more", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
                     Text("Choose what Ultimate may read. It's read-only and stays on this phone.", style = MaterialTheme.typography.bodySmall)

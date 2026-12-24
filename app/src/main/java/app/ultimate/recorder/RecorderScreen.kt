@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -170,7 +171,7 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
             error?.let { Text(it, Modifier.padding(top = 12.dp), color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
             val notice by m.notice.collectAsStateWithLifecycle()
             notice?.let { n ->
-                Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
                     androidx.compose.material3.TextButton({ m.notice.value = null }) { Text("OK") }
                 }

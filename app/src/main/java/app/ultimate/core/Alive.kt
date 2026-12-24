@@ -27,6 +27,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.isSpecified
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -89,8 +90,8 @@ object AliveColors {
 
     /** Every tool its own light: two colours a step apart, picked by its place among the tools. */
     fun of(id: String): Pair<Color, Color> {
-        val h = (172 + (id.hashCode() and 0x7fffffff) % 150).toFloat()
-        return Color.hsl(h, 0.72f, 0.66f) to Color.hsl((h + 42f) % 360f, 0.62f, 0.46f)
+        val h = (165 + (id.hashCode() and 0x7fffffff) % 122).toFloat()
+        return Color.hsl(h, 0.74f, 0.64f) to Color.hsl(h + 32f, 0.66f, 0.48f)
     }
 }
 
@@ -134,6 +135,9 @@ class AliveField {
     /** The light, on its way to the finger. */ var light by mutableStateOf(Offset.Unspecified); private set
     /** How bright the light under the finger is. */ var glow by mutableFloatStateOf(0f); private set
     /** Seconds it has been moving, all together. */ var clock by mutableFloatStateOf(0f); private set
+    /** The two lights of the sky. Home has the app's own; a tool brings its own. */ var tintA by mutableStateOf(AliveColors.teal); private set
+    var tintB by mutableStateOf(AliveColors.violet); private set
+    private var toA = tintA; private var toB = tintB
     var awake by mutableStateOf(false); private set
     /** x, y, age in seconds and strength of each ring of water. */ val rings = FloatArray(AliveMath.RINGS * 4)
     private var next = 0; private var left = 0f; private var finger: Offset = Offset.Unspecified; private var held = false
@@ -142,6 +146,11 @@ class AliveField {
     fun press(at: Offset) { began = at; finger = at; held = true; if (!light.isSpecified) light = at; drop(at); wake() }
     fun move(at: Offset) { finger = at; wake() }
     fun release() { held = false; wake() }
+    /** The light of the tool with this [id], or the app's own for null. It changes slowly; at once if nothing [moves]. */
+    fun mood(id: String?, moves: Boolean) {
+        val (a, b) = if (id == null) AliveColors.teal to AliveColors.violet else AliveColors.of(id); toA = a; toB = lerp(b, AliveColors.violet, 0.35f)
+        if (moves) wake() else { tintA = toA; tintB = toB }
+    }
     /** A ring of water at [at]. */
     fun drop(at: Offset, strength: Float = 1f) { val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % AliveMath.RINGS; wake() }
 
@@ -151,6 +160,7 @@ class AliveField {
         left -= dt; clock += dt * AliveMath.pace(left)
         if (finger.isSpecified) light = if (light.isSpecified) light + (finger - light) * AliveMath.ease(dt, 9f) else finger
         glow += ((if (held) 1f else 0f) - glow) * AliveMath.ease(dt, if (held) 10f else 2.2f)
+        val turn = AliveMath.ease(dt, 2.4f); if (tintA != toA) tintA = lerp(tintA, toA, turn); if (tintB != toB) tintB = lerp(tintB, toB, turn)
         for (i in 0 until AliveMath.RINGS) if (rings[i * 4 + 3] > 0f) { rings[i * 4 + 2] += dt; if (rings[i * 4 + 2] > AliveMath.RING_LIFE) rings[i * 4 + 3] = 0f }
         if (left <= 0f) { left = 0f; glow = 0f; awake = false }
     }

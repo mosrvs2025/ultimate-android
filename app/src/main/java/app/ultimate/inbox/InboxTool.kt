@@ -142,7 +142,7 @@ private fun InboxScreen(app: UltimateApp, onExit: () -> Unit, initialQuery: Stri
         if (tab == 1) InboxInsights(log, changed, onShowPulledBack = { tab = 0; pkg = null; query = ""; onlyRemoved = true }, Modifier.weight(1f), onRead = { p, q -> tab = 0; onlyRemoved = false; pkg = p; query = q })
         else LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (!enabled) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Keep every notification", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text("Turn on notification access for Ultimate. It keeps the text of your notifications on this phone only, so you can search them later, even if a sender unsends a message.")
                     Button({ context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }) { Text("Turn on notification access") }

@@ -130,7 +130,7 @@ fun PhotosScreen(tool: PhotosTool, onExit: () -> Unit, launch: ToolLaunch) {
 private fun Landing(tool: PhotosTool, onPick: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(32.dp))
-        Box(Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.AddPhotoAlternate, null, Modifier.size(48.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer)
         }
         Spacer(Modifier.height(16.dp))

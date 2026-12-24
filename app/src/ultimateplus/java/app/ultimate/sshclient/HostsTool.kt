@@ -223,7 +223,7 @@ private fun HostsTab(tool: HostsTool, hosts: List<Host>, onEdit: (Host) -> Unit,
         target?.let { t ->
             item("quick") {
                 val h = HostRules.fromTarget(t, tool.vault.newHostId(), defaultUser = t.user ?: "root")
-                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable { tool.connector.connect(h); query = "" }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable { tool.connector.connect(h); query = "" }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Bolt, null, tint = MaterialTheme.colorScheme.onPrimaryContainer); Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Connect to ${HostRules.label(h)}", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onPrimaryContainer)

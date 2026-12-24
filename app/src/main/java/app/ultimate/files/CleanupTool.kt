@@ -244,7 +244,7 @@ private fun StorageHero(o: CleanupScanner.Overview?, freed: Long, progress: Stri
         FileKind.Image to Color(0xFF42A5F5), FileKind.Video to Color(0xFFAB47BC), FileKind.Audio to Color(0xFFFF7043),
         FileKind.Apk to Color(0xFF66BB6A), FileKind.Document to Color(0xFFFFCA28), FileKind.Archive to Color(0xFF8D6E63),
     )
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (o == null) {
             Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp); Spacer(Modifier.width(12.dp)); Text(progress ?: "…") }
             return@Column

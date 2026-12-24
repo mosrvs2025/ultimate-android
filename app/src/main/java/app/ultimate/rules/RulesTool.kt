@@ -133,7 +133,7 @@ private fun RulesScreen(app: UltimateApp, onExit: () -> Unit, start: String? = n
                     )
                     when (val a = answer) {
                         is RuleParser.Result.Unclear -> Text(a.why, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
-                        is RuleParser.Result.Ok -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        is RuleParser.Result.Ok -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("Is this right?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             Text(Describe.rule(a.rule, appName), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSecondaryContainer)
                             a.notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer) }

@@ -152,7 +152,7 @@ internal fun KeysPage(onExit: () -> Unit, ready: KeysReady? = null, first: Int =
 
 @Composable private fun Setup(state: KeysReady, again: () -> Unit) {
     val c = LocalContext.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val ink = MaterialTheme.colorScheme.onPrimaryContainer
         if (state == KeysReady.Off) {
             Text("1 of 2: switch it on", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

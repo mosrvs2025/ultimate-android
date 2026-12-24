@@ -353,7 +353,7 @@ private fun BenchCard(bench: EchoBench, sonar: SonarEngine, sensing: Boolean) {
     val step by bench.step.collectAsStateWithLifecycle()
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable(enabled = !sensing || step !is EchoBench.Step.Idle) { open = true }.padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(enabled = !sensing || step !is EchoBench.Step.Idle) { open = true }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -558,7 +558,7 @@ private fun CalibrateRow(r: BenchReport, sonar: SonarEngine) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val fit = androidx.compose.runtime.remember(r) { EchoCalibration.fit(r.rows.map { it.heldCm.toDouble() }, r.rows.map { it.medianCm ?: Double.NaN }) }
     var active by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sonar.calibration) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Calibrate for this phone", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
         if (fit == null) Text("These results can't be turned into a correction: Echo read about the same at every height, or missed too many. Try again with the hand over the bottom edge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
         else {

@@ -197,7 +197,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
             // A suggestion is an offer, never an action: it looks tappable, says why, and can be turned down in one tap (which it remembers).
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (t != null) Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable { shell.open(t) }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable { shell.open(t) }.padding(start = 12.dp, top = 4.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(t.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
@@ -441,7 +441,7 @@ private fun Hero(saved: Long, count: Int, onClick: () -> Unit) {
     val shown = remember { Animatable(lastSaved ?: saved.toFloat()) }
     LaunchedEffect(saved) { lastSaved = saved.toFloat(); shown.animateTo(saved.toFloat(), tween(1400, easing = FastOutSlowInEasing)); shown.snapTo(saved.toFloat()) }
     Column(
-        Modifier.pressScale().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "See where your space went", onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
+        Modifier.pressScale().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable(onClickLabel = "See where your space went", onClick = onClick).padding(horizontal = 14.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.End,
     ) {
         Text(formatBytes(shown.value.toLong()), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -460,7 +460,7 @@ internal fun openItem(app: UltimateApp, tool: app.ultimate.core.Tool, item: app.
 @Composable
 private fun ShapeCard(onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick).padding(16.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(onClick = onClick).padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(androidx.compose.material.icons.Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
@@ -646,7 +646,7 @@ private fun FollowUp(app: UltimateApp, c: AiCall, at: Long, onGone: () -> Unit) 
     val next = remember(at) { AiActions.followUp(c) }
     LaunchedEffect(at) { kotlinx.coroutines.delay(8_000); onGone() }
     androidx.compose.animation.AnimatedVisibility(true, enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.expandVertically()) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Text("Done: " + AiTools.describe(c).replaceFirstChar { it.lowercase() }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             next?.let { (label, call) ->
@@ -707,7 +707,7 @@ internal object KeptControlsStore {
 @Composable
 private fun SuggestionRow(title: String, detail: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.onPrimaryContainer)

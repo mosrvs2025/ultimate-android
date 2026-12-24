@@ -207,7 +207,7 @@ internal fun StorageScreen(app: UltimateApp, tool: StorageTool, onExit: () -> Un
             item { Overview(r, kindFilter, onKind = { k -> kindFilter = if (kindFilter == k) null else k }, onApps = { app.tools.firstOrNull { it.id == "pluck" }?.let { app.shell.open(it) } }) }
             val saved = all.sumOf { it.savedBytes }
             if (saved > 0) item {
-                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.primaryContainer).clickable { showSavings = true }.padding(14.dp),
+                Row(Modifier.fillMaxWidth().pressScale(0.98f).clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).clickable { showSavings = true }.padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Text("Ultimate has freed ${formatBytes(saved)} for you", Modifier.weight(1f), color = MaterialTheme.colorScheme.onPrimaryContainer, fontWeight = FontWeight.SemiBold)
                     Text("See how ›", color = MaterialTheme.colorScheme.onPrimaryContainer, style = MaterialTheme.typography.labelLarge)

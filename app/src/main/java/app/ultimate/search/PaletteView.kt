@@ -1,5 +1,6 @@
 package app.ultimate.search
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,7 +108,7 @@ private fun HitRow(h: Hit, big: Boolean, onClick: () -> Unit) {
     ) {
         Box(Modifier.size(if (big) 40.dp else 32.dp), contentAlignment = Alignment.Center) {
             if (h.iconPackage != null && (h.kind == Kind.App || h.kind == Kind.Message)) AppIcon(h.iconPackage, size = if (big) 40.dp else 30.dp)
-            else Box(Modifier.size(if (big) 40.dp else 30.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
+            else Box(Modifier.size(if (big) 40.dp else 30.dp).clip(CircleShape).glassFill(MaterialTheme.colorScheme.secondaryContainer), contentAlignment = Alignment.Center) {
                 Icon(h.kind.icon(), null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
             }
         }

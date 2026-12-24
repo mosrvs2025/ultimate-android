@@ -98,6 +98,8 @@ private fun SuiteRoot(app: UltimateApp, route: Route) {
     val active by remember { combine(app.work.sources.map { it.work }) { s -> s.any { it.active } } }.collectAsStateWithLifecycle(false)
     val motion = motionOn()
     val field = LocalAlive.current
+    // The room takes on the light of the tool you open.
+    androidx.compose.runtime.LaunchedEffect(field, (route as? Route.InTool)?.tool?.id) { field?.mood((route as? Route.InTool)?.tool?.id, motion) }
     val barTools by app.bottomTabs.tabs.collectAsStateWithLifecycle()
     // A tool zooms up out of Home and settles back into it; the tabs slide towards the side they sit on.
     AnimatedContent(
