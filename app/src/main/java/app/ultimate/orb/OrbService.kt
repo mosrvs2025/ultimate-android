@@ -1,5 +1,7 @@
 package app.ultimate.orb
 
+import app.ultimate.shift.ShiftKeeper
+import app.ultimate.shift.Shifts
 import app.ultimate.play.GameKind
 import app.ultimate.play.PlayActivity
 import app.ultimate.voice.VoiceActivity
@@ -738,6 +740,7 @@ class OrbService : Service() {
 
     /** Looks at your day once a minute while the screen is on, and speaks up when there is a reason to. */
     private fun watchDay() {
+        scope.launch { ShiftKeeper.say.collect { r -> think(Thought(ThoughtKind.Work, r.key, r.text, r.choices.map { (l, a) -> Choice(l, ThoughtDo.Work, a) }, if (r.asks) Mood.Curious else Mood.Happy), 25_000) } }
         scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
         scope.launch {
             val power = getSystemService(android.os.PowerManager::class.java)
@@ -785,7 +788,7 @@ class OrbService : Service() {
 
     private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null }
     private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
-    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
+    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Work && t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
 
     private fun choose(t: Thought, c: Choice) {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
@@ -799,6 +802,7 @@ class OrbService : Service() {
             ThoughtDo.Alarm -> { goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
                 // The clock app opens with the time filled in, for you to change or save.
                 runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            ThoughtDo.Work -> { val back = Shifts.get(this).act(c.arg); ShiftKeeper.wake(); if (back == null) goAway() else think(Thought(t.kind, t.key + ":ok", back, mood = Mood.Happy), if (back.length > 60) 9_000 else 3_200) }
             ThoughtDo.Directions -> { goAway(); runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(c.arg))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
         }
     }

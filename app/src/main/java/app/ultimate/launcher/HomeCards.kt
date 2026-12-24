@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -475,7 +476,8 @@ private fun ScheduleCard(g: ScheduleGlance?, nowMs: Long, onOpen: (String, Strin
     val h24 = android.text.format.DateFormat.is24HourFormat(context)
     val zone = ZoneId.systemDefault()
     val now = if (nowMs > 0) nowMs else System.currentTimeMillis()
-    CardShell({ onOpen(tool, source) }) {
+    val shift = if (app.ultimate.BuildConfig.HAS_ORB) app.ultimate.shift.Shifts.get(context).now.collectAsStateWithLifecycle().value else null
+    CardShell({ if (shift != null) onOpen("shift", null) else onOpen(tool, source) }) {
         Icon(Icons.Rounded.CalendarMonth, null, tint = th.a, modifier = Modifier.size(30.dp))
         Column(Modifier.weight(1f)) {
             if (!g.allowed) {
@@ -487,6 +489,7 @@ private fun ScheduleCard(g: ScheduleGlance?, nowMs: Long, onOpen: (String, Strin
             Text(h.title, color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(h.detail, color = if (h is app.ultimate.schedule.ScheduleMath.Headline.AtWork || h is app.ultimate.schedule.ScheduleMath.Headline.WorkLater) th.a else look.dim,
                 fontSize = 12.sp, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (shift != null) Text("${shift.job ?: "Shift on"} \u00b7 ${app.ultimate.shift.ShiftMath.num(shift.steps)} steps", color = th.a, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Other things still to come today (work is already in the headline).
             app.ultimate.schedule.ScheduleMath.upcoming(g.events, now, zone, 6)
                 .filter { !app.ultimate.schedule.ScheduleMath.isWork(it, g.rule) && !h.title.endsWith(it.title.ifBlank { "Busy" }) }.take(2).forEach { e ->

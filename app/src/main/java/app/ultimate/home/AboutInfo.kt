@@ -77,7 +77,10 @@ object Changelog {
             "The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.",
             "After a minute it dims to just the clock and the battery. Tap to brighten it, tap again to put it away, or swipe up to unlock.",
             "Liked it short? Charging glow, Stay on the lock screen, off.",
-        ), tries = listOf("glow")),
+            "My shift: your steps, hours and jobs at work. Say \u201cstart my shift\u201d, \u201cI'm on carts\u201d, \u201cI'm on break\u201d, or tap them.",
+            "Moving a lot more, or gone quiet? Your helper asks what you're on, in your pocket too, with buttons to answer. It learns your own pace for each job.",
+            "Switch on \u201cNotice when I'm at work\u201d and mark the place, and your shift starts and ends by itself.",
+        ), tries = listOf("shift", "glow")),
         Entry("3.38.0", listOf(
             "The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.",
             "Touch any screen and light follows your finger, with rings of water where you tap. After a few seconds it comes to rest, so it doesn't use your battery while you read.",
