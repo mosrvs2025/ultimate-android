@@ -354,7 +354,7 @@ class OrbService : Service() {
         androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Open tools") { _, _ -> bloom(); true }
         // What it leaves behind has a window under its own, over the whole screen and hidden while nothing moves. Under it, because a window can't be
         // moved below another later. Android lets touches through to the app below only when a window over it is a bit see-through.
-        tailView = compose { val words = androidx.compose.ui.text.rememberTextMeasurer(); Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) { val o = orbPx.toFloat(); if (going != Going.Stuck) tail(tail.beads(), o); goo.draw(this, Offset(body.x + o / 2, body.y + o / 2)); smash.draw(this); meter.draw(this, words, statusBar() + 18 * density) } } }.also { t ->
+        tailView = compose { val words = androidx.compose.ui.text.rememberTextMeasurer(); Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) { val o = orbPx.toFloat(); if (going != Going.Stuck) tail(tail.beads(), o); goo.draw(this, Offset(body.x + o / 2, body.y + o / 2)); smash.draw(this); meter.draw(this, words, Offset(orbParams.x + o / 2, orbParams.y + o / 2), o / 2) } } }.also { t ->
             t.tag = "tail"; t.visibility = View.GONE; if (runCatching { wm.addView(t, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false).apply { alpha = 0.8f }) }.isFailure) tailView = null
         }
         wm.addView(frame, orbParams)
@@ -388,7 +388,7 @@ class OrbService : Service() {
                     if (jolted) spin.free(dt) else spin.upright(dt, feel.down, 45f, 7f)
                     // A jerk of the phone that is hard enough sticks him too; thrown, he has to be wound up or thrown really hard.
                     val sticks = thrown && if (jolted) body.knock > Body.SPLAT else Power.sticks(threw, wound, body.knock, meter.wall)
-                    if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count(stuck = sticks)
+                    if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count()
                         if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
@@ -488,12 +488,12 @@ class OrbService : Service() {
     private var goneT = 0f; private var outAt = Wall.Left
 
     /** The points, the moment it hits something. */
-    private fun count(through: Boolean = false, stuck: Boolean = false) {
+    private fun count(through: Boolean = false) {
         if (threw <= 0f) return
         val p = Power.points(threw, wound); val best = Power.best(this); val record = Power.keep(this, p, through); threw = 0f
         if (!Power.on(this)) return
         // The first throw ever isn't a record yet.
-        meter.score(p, record && best > 0, through, stuck); if (record) orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        meter.score(p, record && best > 0, through); if (record) orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
     }
     /** Through the edge, and away. */
     private fun breakOut(v: View) {

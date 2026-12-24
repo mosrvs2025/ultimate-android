@@ -16,6 +16,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - He leaves a glowing hole behind. Tap it and he comes back. Or say \u201cgo to my Flip\u201d and \u201ccome back\u201d. Both phones need this version and Octopus Mesh on, with the same code.
 - Send a photo or a link to your other phone, and your helper there holds it up for you to open.
 - A quick flick doesn't splat him any more, he bounces. Swing him first, or throw really hard.
+- No more meter over the top of the screen: a thin ring round your helper closes as you wind him up, and the points rise small from where he lands.
 - He looks at you more calmly, and in the right direction when you hold the phone up after it lay flat.
 - Leaving an app no longer shows a coloured card: only the effect. Burn is now real flames running up your home screen.
 
