@@ -1,5 +1,7 @@
 package app.ultimate.orb
 
+import app.ultimate.play.GameKind
+import app.ultimate.play.PlayActivity
 import app.ultimate.voice.VoiceActivity
 
 import androidx.compose.material.icons.rounded.Mic
@@ -511,8 +513,19 @@ class OrbService : Service() {
     private fun bump(x: Float, y: Float, strength: Float) { Buddy.bumps.tryEmit(Buddy.Bump(x, y, strength)) }
     private fun atWall(w: Wall): Offset { val o = orbPx / 2f; val (sw, sh) = screen(); return when (w) { Wall.Left -> Offset(0f, body.y + o); Wall.Right -> Offset(sw.toFloat(), body.y + o); Wall.Ceiling -> Offset(body.x + o, statusBar().toFloat()); Wall.Floor -> Offset(body.x + o, (sh - navBar()).toFloat()) } }
 
+    private var offered = false; private var noGame = 0L
+    /** Three throws in a row, and he is down again: do you want to play? Once for every time you get going. */
+    private fun offerGame(p: Play): Boolean {
+        if (streak < 3 || offered || p == Play.Splat || !Buddy.games(this) || app?.inApp?.value == true || Buddy.playing.value || bloomView != null || Buddy.voice.value != null) return false
+        if (noGame > 0 && SystemClock.elapsedRealtime() - noGame < 600_000 || thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return false
+        offered = true; val line = PlayTalk.wants.random()
+        think(Thought(ThoughtKind.Play, "game:${SystemClock.elapsedRealtime()}", line, GameKind.entries.map { Choice(it.label, ThoughtDo.Game, it.name) } + Choice("Not now", ThoughtDo.NoGame), Mood.Happy), 9_000)
+        if (Buddy.banter(this)) speak(line); return true
+    }
+
     /** A few words about what you just did, in a bubble, and out loud when that is on and the phone isn't silenced or playing something. */
     private fun say(p: Play) {
+        if (offerGame(p)) return
         // Turning the phone is something you do all day: it says so now and then. A jerk gets a word every other time.
         if (p == Play.Turned || p == Play.Tipped) { val t = SystemClock.elapsedRealtime(); if (saidTurn > 0 && t - saidTurn < 180_000) return; saidTurn = t }
         if (p == Play.Jolted && jolts++ % 2 == 1) return
@@ -620,7 +633,7 @@ class OrbService : Service() {
                             flung && kotlin.math.hypot(px, py) / density > Body.THROW -> { out(); if (!caught) throwY = startY; run(Going.Flying); after = null; val speed = kotlin.math.hypot(px, py) / density; thrown = true; body.throwIt(px, py)
                                 // Where throwing isn't a game right now, on the road or in a call, it isn't counted and nothing breaks.
                                 if (!DayReader.hushed(this@OrbService)) { if (!playing) meter.start(Power.wall(this@OrbService).speed, Power.best(this@OrbService)); threw = speed; if (Power.on(this@OrbService)) meter.release(speed) }
-                                val t = SystemClock.elapsedRealtime(); streak = if (t - threwAt < 25_000) streak + 1 else 1; threwAt = t }
+                                val t = SystemClock.elapsedRealtime(); streak = if (t - threwAt < 25_000) streak + 1 else 1; if (streak == 1) offered = false; threwAt = t }
                             // Where you let go, not where it has got to on its way there.
                             else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y) }
                         }
@@ -774,6 +787,8 @@ class OrbService : Service() {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()
+            ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }
+            ThoughtDo.NoGame -> { goAway(); noGame = SystemClock.elapsedRealtime() }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
             ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }
@@ -826,15 +841,15 @@ class OrbService : Service() {
      */
     private fun watchApp() {
         val a = app ?: return
-        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
+        scope.launch { combine(a.inApp, Buddy.voice, Buddy.playing) { inside, _, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
-    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
-        if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
-        orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
+        if (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
+        orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 

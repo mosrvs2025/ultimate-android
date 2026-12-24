@@ -181,6 +181,20 @@ class OrbServiceTest {
         toss(60_000, 95f); idle(700); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
+    /** Three throws in a row: do you want to play? Once, and he is out of the way while a game is on. */
+    @Test fun threeThrowsInARowAndItAsksToPlay() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).putBoolean("banter", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun touch(a: Int, x: Float, ms: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
+        fun toss(ms: Long) { touch(MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + 18f * k, ms + 10L * k); touch(MotionEvent.ACTION_UP, 10f + 18f * 6, ms + 60) }
+        idle(50); toss(0); idle(5_000); toss(20_000); idle(5_000); assertEquals("not after two", 1, windows().size)
+        toss(40_000); idle(5_000); assertEquals("it asks", 2, windows().size); idle(12_000); assertEquals("and lets it go", 1, windows().size)
+        app.ultimate.orb.Buddy.playing.value = true; idle(50); assertEquals(View.GONE, orb.visibility); app.ultimate.orb.Buddy.playing.value = false; idle(50); assertEquals(View.VISIBLE, orb.visibility)
+        c.destroy(); prefs.edit().clear().commit()
+    }
+
     @Test fun itHangsWhenTheScreenTurnsAndFliesWhenThePhoneIsJerked() {
         ShadowSettings.setCanDrawOverlays(true)
         val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).commit()

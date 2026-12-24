@@ -22,6 +22,8 @@ object PlayTalk {
     )
     private val streaks = mapOf(5 to "Five in a row! You're having a day, huh?", 10 to "Ten throws. My stomach is filing a complaint.", 25 to "Twenty-five! We should go pro")
 
+    /** Thrown three times in a row. */
+    val wants = listOf("Oh, you want to play, huh?", "Three in a row! You want to play?", "Okay, okay. Let's play for real!")
     fun all(p: Play) = lines.getValue(p)
     /** [streak] counts throws close together; [last] is what it said lately, newest at the end. */
     fun line(p: Play, streak: Int, last: List<String>, random: kotlin.random.Random = kotlin.random.Random): String {

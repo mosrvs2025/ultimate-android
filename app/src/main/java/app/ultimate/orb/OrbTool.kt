@@ -136,6 +136,12 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
                 if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                var games by remember { mutableStateOf(Buddy.games(context)) }
+                Text("Play with your apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.play.GameKind.entries.forEach { k -> androidx.compose.material3.AssistChip({ app.ultimate.play.PlayActivity.open(context, k) }, { Text(k.label, maxLines = 1) }) } }
+                if (tosses) Row(verticalAlignment = Alignment.CenterVertically) { Text("Offer a game after three throws in a row", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); GooeySwitch(games, { games = it; Buddy.setGames(context, it) }) }
+            }
             var senses by remember { mutableStateOf(Buddy.senses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Turn it and it hangs there for a moment. Not while driving", style = MaterialTheme.typography.bodySmall) }

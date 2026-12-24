@@ -112,6 +112,11 @@ object Buddy {
     /** What the voice card is doing right now, for the one floating outside it. */
     val voice = MutableStateFlow<Mood?>(null)
     /** Whether letting go fast throws it. */
+    /** A game is on screen, and he is in it: then he isn't over it as well. */
+    val playing = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Offers a game when you keep throwing him. */
+    fun games(c: Context) = prefs(c).getBoolean("games", true)
+    fun setGames(c: Context, on: Boolean) { prefs(c).edit().putBoolean("games", on).apply() }
     fun tosses(c: Context) = prefs(c).getBoolean("toss", true)
     fun setTosses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("toss", on).apply() }
     /** Whether it has something to say when you play with it, and whether it says it out loud too. */
