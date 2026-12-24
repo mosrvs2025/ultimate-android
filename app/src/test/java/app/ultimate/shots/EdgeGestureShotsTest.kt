@@ -33,6 +33,9 @@ import app.ultimate.edge.QuickToolsState
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -106,5 +109,31 @@ class EdgeGestureShotsTest {
             AppDrawerPanel(names.map { DrawerApp("x.$it", it, null) }, ice)
         } } }
         save("edge-app-drawer")
+    }
+
+    /** The list opens by the thumb; the finger that opened it slides to an app, and pins stay tappable. */
+    @Test fun recentList() {
+        val slide = app.ultimate.edge.RecentSlide(); val pinned = mutableListOf<String>(); var opened: String? = null
+        val names = listOf("Camera", "Gallery", "Messages", "Chrome", "Maps", "Music", "Notes", "Clock", "Calculator", "Calendar")
+        still {
+            compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF26364C))) {
+                app.ultimate.edge.RecentListPanel(names.map { DrawerApp("x.$it", it, null) }, listOf("x.Camera"), true, Edge.RIGHT, 1000f, ice, slide, false, onOpen = { opened = it }, onPin = { pinned += it })
+            } } }
+            compose.waitForIdle()
+            val row = compose.onNodeWithText("Chrome", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+            compose.runOnIdle { org.junit.Assert.assertTrue(slide.move(row)); org.junit.Assert.assertFalse("the same app again", slide.move(row)); org.junit.Assert.assertEquals("x.Chrome", slide.over) }
+            compose.waitForIdle(); if (dir != null) save("edge-recent-list")
+            compose.runOnIdle { slide.move(androidx.compose.ui.geometry.Offset(5f, 5f)); org.junit.Assert.assertNull(slide.over) }
+            compose.onNodeWithContentDescription("Keep Maps on top").performClick(); org.junit.Assert.assertEquals(listOf("x.Maps"), pinned); org.junit.Assert.assertNull(opened)
+            compose.onNodeWithText("Maps").performClick(); org.junit.Assert.assertEquals("x.Maps", opened)
+        }
+    }
+
+    @Test fun recordCard() {
+        var look = app.ultimate.capture.CaptureLook(); var began: app.ultimate.capture.Mode? = null
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(18.dp), contentAlignment = Alignment.Center) { app.ultimate.edge.RecordPanel(look, ice, { look = it }, { began = it }) } } }
+        if (dir != null) save("edge-record")
+        compose.onNodeWithText("No sound").performClick(); org.junit.Assert.assertEquals(app.ultimate.capture.Hear.Nothing, look.hear)
+        compose.onNodeWithText("Record the screen").performClick(); org.junit.Assert.assertEquals(app.ultimate.capture.Mode.Screen, began)
     }
 }

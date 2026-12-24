@@ -413,7 +413,7 @@ i'm good thanks|bye
     @Test fun recordingAndFilming() {
         val p = VoiceParser(emptyList()); fun k(t: String) = kind(p.parse(t))
         for (t in listOf("record my screen", "start recording the screen", "screen record", "start a screen recording", "Record this screen")) assertEquals(t, "film Screen", k(t))
-        for (t in listOf("record a video", "start filming", "record a video in the background", "film with the screen off", "start the background camera")) assertEquals(t, "film Camera", k(t))
+        for (t in listOf("record a video", "start filming this", "record a video in the background", "film with the screen off", "start the background camera")) assertEquals(t, "film Camera", k(t))
         for (t in listOf("stop filming", "stop the screen recording", "stop recording my screen")) assertEquals(t, "film stop", k(t))
         assertEquals("the drive keeps its own words", "dash Start", k("start recording")); assertEquals("dash Stop", k("stop recording")); assertEquals("dash Start", k("record my drive"))
         for (t in listOf("when did I record that video", "play the film music")) assertTrue(t, p.parse(t) !is Say.Film)

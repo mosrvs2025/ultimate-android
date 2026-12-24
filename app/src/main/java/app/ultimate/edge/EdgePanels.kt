@@ -132,7 +132,7 @@ private fun mockHome(s: DrawScope) = with(s) {
 }
 
 @Composable
-private fun PanelShell(colour: Color, title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
+internal fun PanelShell(colour: Color, title: String, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null, content: @Composable () -> Unit) {
     Column(
         modifier.widthIn(max = 360.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(PanelBg)
             .border(BorderStroke(1.dp, Brush.verticalGradient(listOf(colour.copy(alpha = 0.55f), Color(0x14FFFFFF)))), RoundedCornerShape(30.dp))
@@ -173,7 +173,7 @@ enum class QuickTool(val label: String, val icon: ImageVector, val honest: Strin
     Notifications("Alerts", Icons.Rounded.Notifications),
     Settings("Quick set", Icons.Rounded.Tune),
     Power("Power", Icons.Rounded.PowerSettingsNew),
-    Record("Record", Icons.Rounded.FiberManualRecord, "opens Quick settings for the recorder tile"),
+    Record("Record", Icons.Rounded.FiberManualRecord),
 }
 
 @Composable
@@ -215,7 +215,7 @@ fun QuickToolsPanel(
                 }
             }
         }
-        Text("Wi-Fi and Bluetooth open their panels (Android doesn't let apps switch them). Record opens Quick settings.", color = Liquid.dim, fontSize = 10.sp, lineHeight = 13.sp)
+        Text("Wi-Fi and Bluetooth open their panels (Android doesn't let apps switch them).", color = Liquid.dim, fontSize = 10.sp, lineHeight = 13.sp)
     }
 }
 

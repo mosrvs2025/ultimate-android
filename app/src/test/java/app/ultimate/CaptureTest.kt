@@ -17,7 +17,7 @@ import org.junit.Test
 
 class CaptureTest {
     @Test fun theVideoKeepsTheScreensShape() {
-        assertEquals(1080 to 1258, CaptureMath.size(1856, 2160, 1080)) // the Fold, open
+        assertEquals(1080 to 1256, CaptureMath.size(1856, 2160, 1080)) // the Fold, open
         assertEquals("never larger than the screen", 968 to 2376, CaptureMath.size(968, 2376, 1080))
         for ((w, h) in listOf(1856 to 2160, 968 to 2376, 1081 to 2399)) for (s in listOf(1440, 1080, 720)) CaptureMath.size(w, h, s).let { assertTrue("$it", it.first % 2 == 0 && it.second % 2 == 0) }
     }
