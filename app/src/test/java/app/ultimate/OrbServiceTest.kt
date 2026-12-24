@@ -194,6 +194,23 @@ class OrbServiceTest {
         c.destroy(); prefs.edit().clear().commit()
     }
 
+    @Test fun touchedOnItsWayBackItStillGetsThere() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("aloud", false).putBoolean("banter", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun x() = (orb.layoutParams as WindowManager.LayoutParams).x
+        fun touch(what: Int, x: Float, y: Float) { val t = android.os.SystemClock.uptimeMillis(); val e = android.view.MotionEvent.obtain(t, t, what, x, y, 0); orb.dispatchTouchEvent(e); e.recycle() }
+        idle(100); val home = x()
+        // Put down in the middle, then touched while it slides back: pressed and taken away, tapped, and held.
+        fun away() { touch(0, home + 20f, 200f); repeat(6) { idle(48); touch(2, home + 20f - it * 20f, 200f) }; idle(400); touch(1, home - 80f, 200f); idle(110); assertTrue("on its way at ${x()}, home $home", x() in 1 until home) }
+        away(); touch(0, x() + 20f, 200f); touch(3, x() + 20f, 200f); idle(3_000); assertEquals("let go of", home, x())
+        away(); touch(0, x() + 20f, 200f); idle(48); touch(1, x() + 20f, 200f); idle(5_000); assertEquals("tapped", home, x())
+        away(); touch(0, x() + 20f, 200f); idle(600); touch(1, x() + 20f, 200f); idle(5_000)
+        c.get().onStartCommand(android.content.Intent(OrbService.CLOSE), 0, 1); idle(3_000); assertEquals("held", home, x())
+        c.destroy(); prefs.edit().clear().commit()
+    }
+
     @Test fun theNumberCountsDownWhenOneIsClearedAndOpensItsCard() {
         ShadowSettings.setCanDrawOverlays(true)
         val live = app.ultimate.inbox.LiveNotifications; val soon = System.currentTimeMillis() + 60_000

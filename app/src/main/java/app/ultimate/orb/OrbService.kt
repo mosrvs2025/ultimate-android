@@ -214,7 +214,9 @@ class OrbService : Service() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         val turn = turnOf(); val quarters = turn - lastTurn; val (w, h) = lastScreen; lastTurn = turn; lastScreen = screen(); feel.turned()
-        orbView?.let { if (quarters == 0 || !hangs(quarters, w, h)) snapToEdge(it) }
+        orbView?.let { bound = null; if (quarters == 0 || !hangs(quarters, w, h)) snapToEdge(it) }
+        // On a fold the size of the screen can still be the old one here.
+        settleSoon(700)
     }
 
     // ---- The phone moves, and it feels that ----
@@ -528,6 +530,7 @@ class OrbService : Service() {
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
                     stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
                     if (!caught) v.postDelayed(hold, 420)
@@ -536,7 +539,7 @@ class OrbService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         val (tx, ty) = targetCenter()
                         val near = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 90 * density)
@@ -547,6 +550,7 @@ class OrbService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touching = false; settleSoon(500)
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
                     hideTarget(); v.removeCallbacks(hold)
                     if (dragging) {
@@ -588,6 +592,17 @@ class OrbService : Service() {
         ValueAnimator.ofFloat(0f, 1f).apply { duration = 260; addUpdateListener { a -> orbParams.x = (from + (x - from) * a.animatedValue as Float).toInt(); if (v.isAttachedToWindow) wm.updateViewLayout(v, orbParams) } }.start()
     }
 
+    /** Where it was going when a touch stopped it on the way. */
+    private var bound: Pair<Int, Int>? = null
+    private var touching = false
+    /** Nothing leaves it halfway: whatever stopped it, it finishes the way to its place. */
+    private val settle = Runnable {
+        val v = orbView
+        if (v != null && v.visibility == View.VISIBLE && going == Going.Nowhere && !touching && !tucked.value && bloomView == null) {
+            val (x, y) = bound ?: resting(); bound = null; if (x != orbParams.x || y != orbParams.y) goTo(x, y)
+        }
+    }
+    private fun settleSoon(ms: Long) { orbView?.let { it.removeCallbacks(settle); it.postDelayed(settle, ms) } }
     private fun snapToEdge(v: View) {
         val (sw, sh) = screen()
         if (tucked.value) { tuck(v, if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100); return }
@@ -745,7 +760,8 @@ class OrbService : Service() {
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if (going == Going.Stuck && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
         if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
-        orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE }
+        orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+        settleSoon(200) }
 
     /** What the number stands for. Looking at it counts as seen. */
     private fun news() {

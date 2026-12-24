@@ -78,6 +78,8 @@ object Changelog {
             "Pull the cable and the light goes with it. On home, the soft charging glow is bright up to your real battery level.",
             "Alfie's energy is your battery. Below 60% the colours fade, the eyes droop and there is the odd yawn. On the charger Alfie fills up, glows and sparks.",
             "Alfie has feelings about it all: plugging in, unplugging too soon, running low, Wi-Fi coming and going, headphones, a hot phone. When you plug in a locked phone, Alfie is there too.",
+            "Fixed: home could lose your list and the dial and show icons instead, after it was short of room for a moment, such as on its side. They come back now.",
+            "Fixed: Alfie could stay stranded in the middle after a touch on the way back to the side.",
             "Switches: Charging animation has When it runs low and Wi-Fi waves. Floating helper has Has feelings about your phone.",
         ), tries = listOf("glow", "orb")),
         Entry("3.32.0", listOf(
