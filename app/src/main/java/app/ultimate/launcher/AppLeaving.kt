@@ -11,12 +11,15 @@ import android.graphics.RectF
 import android.graphics.Shader
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toBitmap
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Lets an app you leave go away with the effect you picked. Android animates other apps' windows itself and shows home nothing of them, so what
- * plays is a card in the app's own colours with its icon, never a picture of what was on the screen.
+ * plays is a card in the app's own colours with its icon. Only when you turned on "The real screen" and went home with your own edge swipe is it
+ * a picture of what was there: taken by [app.ultimate.edge.EdgeGestureService] for that one swipe, held in memory for two seconds at most.
  */
 internal object AppLeaving {
     /** Something Android noted down: [kind] is one of the constants of [UsageEvents.Event]. */
@@ -32,6 +35,25 @@ internal object AppLeaving {
         if (near.any { it.kind == UsageEvents.Event.KEYGUARD_HIDDEN || it.kind == UsageEvents.Event.SCREEN_INTERACTIVE || it.kind == UsageEvents.Event.SCREEN_NON_INTERACTIVE }) return null
         return near.lastOrNull { it.kind == UsageEvents.Event.ACTIVITY_PAUSED && it.pkg !in not }?.takeIf { it.screen != home }?.pkg
     }
+
+    /** Home is on the screen: there is no app to leave, and nothing to take a picture of. */
+    @Volatile var atHome = false
+    /** Home would play a picture if it were given one now. */
+    @Volatile var wanted = false
+    private var coming: CompletableDeferred<Bitmap?>? = null
+    private val main by lazy { android.os.Handler(android.os.Looper.getMainLooper()) }
+
+    /** A picture of the screen is on its way; give it to what this returns, or null when there won't be one. Main thread. */
+    fun expect(): CompletableDeferred<Bitmap?> { val d = CompletableDeferred<Bitmap?>(); coming = d; main.postDelayed({ if (coming === d) coming = null; d.complete(null) }, KEEP); return d }
+    /** No picture is kept longer than this, whether or not it was used. */
+    const val KEEP = 2_000L
+    /** The picture taken for this trip home, if there is one that fits a [w] by [h] screen. */
+    suspend fun screen(w: Float, h: Float): Bitmap? = coming?.let { withTimeoutOrNull(300) { it.await() } }?.takeIf { fits(it.width, it.height, w, h) }
+    fun used() { coming = null }
+    /** A sideways video doesn't fit an upright home; stretching it would look wrong. */
+    fun fits(pw: Int, ph: Int, w: Float, h: Float) = pw > 0 && ph > 0 && w > 0 && h > 0 && kotlin.math.abs((pw.toFloat() / ph) / (w / h) - 1f) < 0.06f
+    /** Apps that don't allow pictures of themselves come out black. */
+    fun blank(b: Bitmap): Boolean { for (y in 1..24) for (x in 1..12) { val v = b.getPixel(b.width * x / 13, b.height * y / 25); if ((v shr 16 and 255) + (v shr 8 and 255) + (v and 255) > 24) return false }; return true }
 
     suspend fun last(c: Context): String? = forTests?.first ?: withContext(Dispatchers.IO) {
         runCatching {

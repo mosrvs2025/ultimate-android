@@ -250,6 +250,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                     removeCallbacks(arm)
                     val g = EdgeClassifier.classify(edge, start, now, screen().second.toFloat(), held, threshold, settings.sensitivity, settings.split)
                     val action = g?.let { settings.actionFor(Slot(it.edge, it.zone, it.direction, it.variant)) }
+                    if (action?.action == EdgeAction.Home && picturesHome()) { lastPoint = now; cancelGesture(); main.postDelayed({ homeWithPicture() }, 34); return true }
                     releaseGoo(edge, start, now, then = if (action?.action == EdgeAction.Screenshot) ({ run(action) }) else null)
                     if (action != null && action.action != EdgeAction.Screenshot) { lastPoint = now; run(action) }
                 }
@@ -264,6 +265,35 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     private var lastPoint = EdgePoint(0f, 0f)
 
     private fun run(a: SlotAction) { runCatching { EdgeActions.run(this, a, torch, this) } }
+
+    /** Only when you turned it on, home is Ultimate's, it would play the picture, and an app is in front of it. */
+    private fun picturesHome() = Build.VERSION.SDK_INT >= 30 && settings.realScreen && app.ultimate.launcher.AppLeaving.wanted && !app.ultimate.launcher.AppLeaving.atHome &&
+        runCatching { packageManager.resolveActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), android.content.pm.PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo?.packageName == packageName }.getOrDefault(false)
+
+    /** One picture of the screen, handed to home in memory, then Home. Home never waits for it longer than [PICTURE_MS]. */
+    @androidx.annotation.RequiresApi(30)
+    private fun homeWithPicture() {
+        val into = app.ultimate.launcher.AppLeaving.expect(); var gone = false
+        fun go() { if (!gone) { gone = true; run(SlotAction(EdgeAction.Home)) } }
+        main.postDelayed({ if (!gone) { into.complete(null); go() } }, PICTURE_MS)
+        runCatching {
+            takeScreenshot(android.view.Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(shot: ScreenshotResult) {
+                    go()
+                    // Half size is plenty for something on its way out, and reading it back takes a moment: not on this thread.
+                    Thread {
+                        into.complete(runCatching {
+                            shot.hardwareBuffer.use { buffer ->
+                                val hard = android.graphics.Bitmap.wrapHardwareBuffer(buffer, shot.colorSpace)!!; val soft = hard.copy(android.graphics.Bitmap.Config.ARGB_8888, false); hard.recycle()
+                                android.graphics.Bitmap.createScaledBitmap(soft, soft.width / 2, soft.height / 2, true).also { if (it !== soft) soft.recycle() }
+                            }
+                        }.getOrNull()?.takeUnless(app.ultimate.launcher.AppLeaving::blank))
+                    }.start()
+                }
+                override fun onFailure(code: Int) { android.util.Log.i("Edge", "No picture for home: $code"); into.complete(null); go() }
+            })
+        }.onFailure { into.complete(null); go() }
+    }
 
     // ---- goo ----
 
@@ -429,6 +459,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         const val THRESHOLD_DP = 36f
         const val HOLD_SLOP_DP = 12f
         const val RELEASE_MS = 200L
+        private const val PICTURE_MS = 220L
         const val EXTRA_OPEN = "app.ultimate.edge.OPEN_SETTINGS"
         internal val running = MutableStateFlow(false)
         internal val handleWindows = MutableStateFlow(-1)

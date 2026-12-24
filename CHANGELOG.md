@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.28.0
+- Apps you leave go away with your effect too. A card with the app's icon and colours pours back into its place in the dock, burns or shatters. It needs Usage access to know which app you left; the switch is in home settings, Effects.
+- The real screen, off until you turn it on: go home with your own edge swipe and what was really on the screen burns away. It takes one picture for that, keeps it in memory for two seconds at most, and never saves it.
+
 ## 3.27.0
 - New charging animation: Electric. Plug in and bolts race up both sides, collide at the top and surge around the screen, then the current keeps running until it fades. It buzzes in your hand and makes a zap; both can be turned off, and the sound stays off when your phone is on silent.
 - The charging animation is easy to find now. Tap the battery pill while it plays, or open Charging in home settings.

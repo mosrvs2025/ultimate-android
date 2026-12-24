@@ -9,7 +9,7 @@ Settings, Effects has a main switch (off keeps your choices), a choice for each 
 | Cube, Cards | How pages turn | Months; Grid and Desktop pages |
 | Magic lamp, Burn, Shatter | How things close | Month, notes, settings, an undone card, and apps you leave |
 
-- A launcher can only animate its own screen. Android doesn't let it touch other apps' windows, or see them. For an app you leave, home plays a card with that app's icon and colours into its place in the dock, or off the bottom. It needs Usage access to know which app it was, and doesn't play after unlocking.
+- A launcher can only animate its own screen. Android doesn't let it touch other apps' windows, or see them. For an app you leave, home plays a card with that app's icon and colours into its place in the dock, or off the bottom. It needs Usage access to know which app it was, and doesn't play after unlocking. **The real screen** (off until you turn it on) plays the app's real screen, only for your own edge swipe Home; see [Edge gestures](EDGE_GESTURES.md).
 - The real thing is gone at once; only a picture of it plays (`Leaving`), so nothing waits for an effect.
 - With animations off on the phone, all of it is off. At rest nothing runs.
 - Bending water and Burn need Android 13. Before that, or if the phone's graphics refuse the shader, water is drawn as rings and Burn becomes the lamp.

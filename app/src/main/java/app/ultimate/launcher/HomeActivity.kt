@@ -68,9 +68,11 @@ class HomeActivity : FragmentActivity() {
     /** Home pressed while already home: close search and the letter panel. */
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); presses.intValue++ }
 
+    override fun onPause() { super.onPause(); AppLeaving.atHome = false }
+
     /** Apps may have been installed or removed while away. */
     override fun onResume() {
-        super.onResume()
+        super.onResume(); AppLeaving.atHome = true
         // The helper you keep on screen is there on home too.
         if (BuildConfig.HAS_ORB) OrbService.resume(this)
 ; presses.intValue++; lifecycleScope.launch { repo.load() }
