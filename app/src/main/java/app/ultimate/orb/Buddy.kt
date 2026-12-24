@@ -37,7 +37,7 @@ enum class BuddyLook(val label: String) { Dots("Dots"), Bot("Bot"), Drop("Drop")
 /** What it is doing or noticing. Every one of these comes from something real; it never pretends. */
 enum class Mood(val words: String) {
     Calm("calm"), Listening("listening"), Thinking("thinking"), Talking("talking"), Happy("happy"), Puzzled("puzzled"),
-    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy")
+    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy"), Splat("splat")
 }
 
 /** The face as numbers, so one mood melts into the next. Sizes are shares of the whole. Pure. */
@@ -47,6 +47,7 @@ data class Face(
     val gazeX: Float = 0f, val gazeY: Float = 0f, val size: Float = 1f,
     /** How different the two eyes are: one up, one down. */ val quirk: Float = 0f,
     /** 1 smiles, -1 frowns. */ val smile: Float = 0f, /** 0 no mouth. */ val mouth: Float = 0f, val tilt: Float = 0f,
+    /** Eyes like an x. */ val cross: Boolean = false,
 )
 
 object BuddyMind {
@@ -78,6 +79,7 @@ object BuddyMind {
         Mood.Sleepy -> Face(open = 1f, bend = -1f, smile = 0.2f, mouth = 0.3f)
         Mood.Peeking -> Face(open = 1f, size = 1.1f)
         Mood.Dizzy -> Face(open = 0.8f, size = 1.1f, quirk = 0.4f, smile = -0.2f, mouth = 0.7f, tilt = 8f)
+        Mood.Splat -> Face(size = 1.25f, smile = -0.5f, mouth = 0.9f, tilt = -7f, cross = true)
     }
 
     /** Let go with a good part of it over the side: it stays there and peeks. Null when it isn't. */
@@ -97,6 +99,11 @@ object Buddy {
     /** Whether letting go fast throws it. */
     fun tosses(c: Context) = prefs(c).getBoolean("toss", true)
     fun setTosses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("toss", on).apply() }
+    /** Whether it has something to say when you play with it, and whether it says it out loud too. */
+    fun banter(c: Context) = prefs(c).getBoolean("banter", true)
+    fun setBanter(c: Context, on: Boolean) { prefs(c).edit().putBoolean("banter", on).apply() }
+    fun aloud(c: Context) = prefs(c).getBoolean("aloud", true)
+    fun setAloud(c: Context, on: Boolean) { prefs(c).edit().putBoolean("aloud", on).apply() }
     /** Up to when you have seen what is waiting; the number counts from here. */
     fun seen(c: Context) = prefs(c).getLong("seen", 0L).let { if (it > 0) it else System.currentTimeMillis().also { t -> prefs(c).edit().putLong("seen", t).apply() } }
     fun see(c: Context) { prefs(c).edit().putLong("seen", System.currentTimeMillis()).apply(); news.value = 0 }
@@ -143,7 +150,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c) }) {
             if (body) body(look, d, c)
             val f = Face(maxOf(open * lid.value, fast), bend * (1f - fast), gx + lookX.value + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
-                size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile, maxOf(mouth, fast))
+                size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile, maxOf(mouth, fast), cross = to.cross)
             rotate(tilt + sway.value, c) { face(look, d, c, f, maxOf(talk.value, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
         }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
@@ -171,7 +178,8 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
         val at = mid + Offset(side * apart, -side * f.quirk * d * 0.05f); val tall = r * (if (look == BuddyLook.Drop) 1.25f else 1.15f) * (1 + side * f.quirk * 0.3f)
         val curve = kotlin.math.abs(f.bend)
         // Between a round eye and a curve, the round one closes while the curve grows out of it.
-        if (curve < 0.6f) {
+        if (f.cross) for (k in intArrayOf(-1, 1)) drawLine(eye, at + Offset(-r, -r * k), at + Offset(r, r * k), d * 0.045f, StrokeCap.Round)
+        else if (curve < 0.6f) {
             val h = (tall * f.open * (1 - curve)).coerceAtLeast(r * 0.16f)
             drawRoundRect(eye, at - Offset(r, h), Size(2 * r, 2 * h), CornerRadius(minOf(r, h)))
             if (look == BuddyLook.Drop && f.open > 0.4f) { drawCircle(INK, r * 0.58f, at + Offset(f.gazeX * r * 0.35f, f.gazeY * r * 0.35f)); drawCircle(Color.White, r * 0.2f, at + Offset(r * 0.2f, -r * 0.25f)) }

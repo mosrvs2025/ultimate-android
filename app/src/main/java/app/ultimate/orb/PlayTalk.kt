@@ -1,0 +1,27 @@
+package app.ultimate.orb
+
+/** What just happened to it while you played. */
+enum class Play { Threw, Wild, Splat, Peeled, Slipped, Caught }
+
+/** What it says about that. Only when you are playing with it, and never the same line twice in a row. Pure. */
+object PlayTalk {
+    private val lines = mapOf(
+        Play.Threw to listOf("Whoa, that was fun! Do it again!", "Wheee!", "Again, again!", "I can see my house from up there!", "Okay, that was crazy", "Is that all you've got?", "Did you see that bounce?", "Smooth landing. Ten out of ten.", "Higher this time!", "I meant to do that"),
+        Play.Wild to listOf("Whoa... everything's spinning", "Which way is up?", "I counted every wall. Twice.", "That was crazy! Give me a second", "Ooooh, the stars are pretty", "My eyes are still bouncing"),
+        Play.Splat to listOf("Splat! A little help?", "Ow. Worth it.", "I'm stuck! Tap me off?", "So this is what a bug feels like", "I am one with the wall now", "Mmmf. Peel me off?", "Tell my pixels I love them"),
+        Play.Peeled to listOf("Pop! Thanks. Do it again!", "Free! That was amazing", "I left a bit of me up there", "Phew. Harder next time?", "Back in shape!"),
+        Play.Slipped to listOf("Fine, I'll do it myself", "And... I'm down", "Gravity: one. Me: zero.", "I was getting comfy up there"),
+        Play.Caught to listOf("Nice catch!", "Got me!", "Good hands!", "Whoa, reflexes!"),
+    )
+    private val streaks = mapOf(5 to "Five in a row! You're having a day, huh?", 10 to "Ten throws. My stomach is filing a complaint.", 25 to "Twenty-five! We should go pro")
+
+    fun all(p: Play) = lines.getValue(p)
+    /** [streak] counts throws close together; [last] is what it said lately, newest at the end. */
+    fun line(p: Play, streak: Int, last: List<String>, random: kotlin.random.Random = kotlin.random.Random): String {
+        if (p == Play.Threw || p == Play.Wild) streaks[streak]?.let { return it }
+        val all = all(p); return (all.filter { it !in last.takeLast(all.size - 1) }.ifEmpty { all }).random(random)
+    }
+    /** A plain throw gets a word every other time; the rest always do. */
+    fun speaks(p: Play, streak: Int) = p != Play.Threw || streak % 2 == 1 || streak in streaks
+    fun mood(p: Play) = when (p) { Play.Wild -> Mood.Dizzy; Play.Splat -> Mood.Puzzled; else -> Mood.Happy }
+}

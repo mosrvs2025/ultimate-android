@@ -26,7 +26,7 @@ class VoiceMouth private constructor(private val app: Context) {
     private val main = Handler(Looper.getMainLooper())
     private var tts: TextToSpeech? = null
     private var ready = false
-    private var next: Pair<String, () -> Unit>? = null
+    private var next: Triple<String, Float, () -> Unit>? = null
     private var after: (() -> Unit)? = null
     private val how = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANT).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build()
     private val duck = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK).setAudioAttributes(how).build()
@@ -35,7 +35,7 @@ class VoiceMouth private constructor(private val app: Context) {
     fun warm() {
         main.removeCallbacks(rest)
         if (tts != null) return
-        tts = TextToSpeech(app) { ok -> main.post { ready = ok == TextToSpeech.SUCCESS; val n = next; next = null; if (n != null) { if (ready) say(n.first, n.second) else n.second() } } }.apply {
+        tts = TextToSpeech(app) { ok -> main.post { ready = ok == TextToSpeech.SUCCESS; val n = next; next = null; if (n != null) { if (ready) say(n.first, n.second, n.third) else n.third() } } }.apply {
             setAudioAttributes(how)
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) = Unit
@@ -48,9 +48,11 @@ class VoiceMouth private constructor(private val app: Context) {
     /** Whether it is talking right now. */
     val speaking = kotlinx.coroutines.flow.MutableStateFlow(false)
 
-    fun say(text: String, then: () -> Unit = {}) {
+    /** [pitch] above 1 is a smaller voice. */
+    fun say(text: String, pitch: Float = 1f, then: () -> Unit = {}) {
         warm()
-        if (!ready) { next = text to then; return }
+        if (!ready) { next = Triple(text, pitch, then); return }
+        tts?.setPitch(pitch)
         audio.requestAudioFocus(duck); after = then
         if (tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "helper") != TextToSpeech.SUCCESS) finished() else speaking.value = true
     }

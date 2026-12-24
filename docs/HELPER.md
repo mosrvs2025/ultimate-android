@@ -7,6 +7,10 @@ A small face over your apps and on home. Switch it on in **Floating helper**, or
 - **Tap** to talk ([what it understands](VOICE.md)), **hold** for your tools; or the other way round.
 - **Hide it**: push it into the side and it peeks, drag it to the ✕, or say "hide". Say "come back" to the microphone on home.
 - **Throw it** and it falls, bounces and settles on the side it landed on, at the height it came from. Touch it in the air to catch it. A switch turns this off, and it doesn't fly when Android's animations are off.
+- **Throw it really hard** and it splats: faster than 2,600 dp a second into a wall, more than any fall gives. A tap or a drag gets it off; after 7 seconds it comes off by itself. Flung at a side it splats, pushed into it, it peeks.
+- **It talks back** when you throw, catch or unstick it: a bubble, and out loud unless the phone is silenced, in a call or playing something. A plain throw gets a word every other time. Both can be turned off, and it says nothing when it wouldn't say anything else either (driving, sideways, Do Not Disturb).
+- **Its tail** grows with its speed. It is a window of its own that lets touches through, there only while it moves.
+![Splats and tails](screenshots/helper-splat.png)
 - **The number** counts notifications waiting in the shade that you haven't looked at here: not silent ones, players, progress bars or apps you left out. It goes down when you clear or open them. Tap it to see them by app. They are held in memory only.
 ![Moving fast, and flat against a wall](screenshots/helper-moving.png) ![What the number stands for](screenshots/helper-news.png)
 

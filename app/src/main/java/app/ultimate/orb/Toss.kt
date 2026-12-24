@@ -19,7 +19,8 @@ class Body(var x: Float, var y: Float, private val u: Float) {
     /** How many times it hit something since it was thrown, and how hard and which way the last hit was. */
     var hits = 0; private set
     var knock = 0f; private set
-    var knockSide = false; private set
+    var wall = Wall.Floor; private set
+    val knockSide get() = wall.side
 
     val speed get() = hypot(vx, vy) / u
     fun halt() { vx = 0f; vy = 0f; hits = 0 }
@@ -38,23 +39,26 @@ class Body(var x: Float, var y: Float, private val u: Float) {
         steps(dt) { h ->
             vy += GRAVITY * u * h; val drag = exp(-0.25f * h); vx *= drag; vy *= drag
             x += vx * h; y += vy * h
-            if (x < r.left) { x = r.left; hit(abs(vx), true); vx = abs(vx) * BOUNCE } else if (x > r.right) { x = r.right; hit(abs(vx), true); vx = -abs(vx) * BOUNCE }
-            if (y < r.top) { y = r.top; hit(abs(vy), false); vy = abs(vy) * BOUNCE }
-            else if (y > r.bottom) { y = r.bottom; hit(abs(vy), false); vy = if (abs(vy) < 160 * u) 0f else -abs(vy) * BOUNCE; vx *= 0.88f }
+            if (x < r.left) { x = r.left; hit(abs(vx), Wall.Left); vx = abs(vx) * BOUNCE } else if (x > r.right) { x = r.right; hit(abs(vx), Wall.Right); vx = -abs(vx) * BOUNCE }
+            if (y < r.top) { y = r.top; hit(abs(vy), Wall.Ceiling); vy = abs(vy) * BOUNCE }
+            else if (y > r.bottom) { y = r.bottom; hit(abs(vy), Wall.Floor); vy = if (abs(vy) < 160 * u) 0f else -abs(vy) * BOUNCE; vx *= 0.88f }
             // Rolling along the floor.
             if (y >= r.bottom && vy == 0f) vx *= exp(-3.5f * h)
         }
         return y >= r.bottom - 0.5f && abs(vy) < 30 * u && abs(vx) < 30 * u
     }
 
-    private fun hit(v: Float, side: Boolean) { val s = v / u; if (s > 160) { hits++; if (s > knock) { knock = s; knockSide = side } } }
+    private fun hit(v: Float, at: Wall) { val s = v / u; if (s > 160) { hits++; if (s > knock) { knock = s; wall = at } } }
     /** Small equal steps, so a slow frame can't throw it through a wall or make the spring explode. */
     private inline fun steps(dt: Float, step: (Float) -> Unit) { val n = (dt.coerceIn(0f, 0.05f) * 480).toInt().coerceAtLeast(1); repeat(n) { step(dt.coerceIn(0f, 0.05f) / n) } }
 
     companion object {
         const val GRAVITY = 3_000f; const val BOUNCE = 0.66f
         /** Let go faster than this (dp a second) and it is a throw. Slower, and it is put down. */
-        const val THROW = 1_300f; private const val MAX = 4_500f
+        const val THROW = 1_300f
+        /** Hits a wall harder than this and it splats. More than falling the whole height of a screen gives, so only a hard throw does it. */
+        const val SPLAT = 2_600f
+        private const val MAX = 4_500f
 
         /** The speed at letting go, from the last tenth of a second of [path]: time in ms, x, y. */
         fun flick(path: List<Triple<Long, Float, Float>>): Pair<Float, Float> {

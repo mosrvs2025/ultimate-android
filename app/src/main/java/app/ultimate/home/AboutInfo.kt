@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.29.0", listOf(
+            "Throw Alfie really hard and it splats against the wall, with drips and all. Tap it to get it off, or drag it off. After a few seconds it comes off by itself.",
+            "It leaves a tail behind it, and the faster it goes, the longer the tail.",
+            "It has something to say when you play with it, in a bubble and out loud. Not out loud on silent, in a call or over your music. Both have a switch in Floating helper.",
+        ), tries = listOf("orb")),
         Entry("3.28.0", listOf(
             "Apps you leave go away with your effect too. A card with the app's icon and colours pours back into its place in the dock, burns or shatters. It needs Usage access to know which app you left; the switch is in home settings, Effects.",
             "The real screen, off until you turn it on: go home with your own edge swipe and what was really on the screen burns away. It takes one picture for that, keeps it in memory for two seconds at most, and never saves it.",

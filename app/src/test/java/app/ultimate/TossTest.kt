@@ -20,6 +20,24 @@ class TossTest {
         }
     }
 
+    @Test fun onlyAHardThrowSplats() {
+        fun hardest(vx: Float, vy: Float, tall: Float): Float { val b = Body(400f, 60f, 3f); b.throwIt(vx, vy); var k = 0f; val r = Room(0f, 50f, 900f, tall); repeat(1200) { if (!b.fly(r, 1 / 120f)) k = maxOf(k, b.knock) }; return k }
+        assertTrue("falling down a whole Fold", hardest(0f, 0f, 2700f) < Body.SPLAT); assertTrue("an easy throw", hardest(5_000f, -2_000f, 2400f) < Body.SPLAT)
+        assertTrue("as hard as you can", hardest(14_000f, -500f, 2400f) > Body.SPLAT)
+        val b = Body(400f, 900f, 3f); b.throwIt(-14_000f, 0f); while (b.knock == 0f) b.fly(room, 1 / 120f); assertEquals(app.ultimate.orb.Wall.Left, b.wall)
+    }
+
+    @Test fun theTailGrowsWithSpeed() {
+        fun long(v: Float): Float { val t = app.ultimate.orb.Tail(3f); var x = 0f; repeat(60) { x += v * 3 / 120; t.add(x, 100f, v, 1 / 120f) }; return t.beads().let { if (it.isEmpty()) 0f else (it.first().x - it.last().x) / 3f } }
+        val l = listOf(60f, 700f, 1_500f, 2_600f, 4_500f).map(::long); assertEquals("none when it is slow", 0f, l[0], 0f); assertTrue("$l", l.zipWithNext().all { (a, b) -> b > a - 0.1f }); assertTrue("$l", l[1] in 20f..120f && l[4] in 220f..270f)
+        val t = app.ultimate.orb.Tail(3f); repeat(30) { t.add(it * 30f, 0f, 1_200f, 1 / 120f) }; repeat(60) { t.add(870f, 0f, 0f, 1 / 120f) }; assertTrue("gone once it stops", t.beads().isEmpty())
+    }
+
+    @Test fun itHasSomethingElseToSayEachTime() {
+        val talk = app.ultimate.orb.PlayTalk; for (p in app.ultimate.orb.Play.entries) { val last = ArrayList<String>(); repeat(40) { val s = talk.line(p, 1, last); assertTrue("$s again", last.isEmpty() || s != last.last()); assertTrue(s, s.length < 60); last += s }; assertEquals("uses them all", talk.all(p).toSet(), last.toSet()) }
+        assertTrue(talk.line(app.ultimate.orb.Play.Threw, 5, emptyList()).startsWith("Five")); assertFalse(talk.speaks(app.ultimate.orb.Play.Threw, 2)); assertTrue(talk.speaks(app.ultimate.orb.Play.Splat, 2))
+    }
+
     @Test fun theSpringArrivesWithoutExplodingEvenOnSlowFrames() {
         for (dt in listOf(1 / 120f, 1 / 60f, 0.2f)) { val b = Body(0f, 0f, 3f); var n = 0; while (!b.follow(800f, 1500f, dt, 190f, 20f)) { assertTrue(++n < 600); assertTrue(abs(b.x) < 1000 && abs(b.y) < 1900) }; assertEquals(800f, b.x, 0f); assertEquals(0f, b.vx, 0f) }
     }

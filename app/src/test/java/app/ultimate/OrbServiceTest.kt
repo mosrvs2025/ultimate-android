@@ -115,7 +115,7 @@ class OrbServiceTest {
         ShadowSettings.setCanDrawOverlays(true)
         val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
         fun touch(a: Int, x: Float, at: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + at, a, x, 10f, 0))
-        touch(MotionEvent.ACTION_DOWN, 1000f, 0); touch(MotionEvent.ACTION_MOVE, 500f, 40); touch(MotionEvent.ACTION_MOVE, -2000f, 80); touch(MotionEvent.ACTION_UP, -2000f, 120)
+        touch(MotionEvent.ACTION_DOWN, 1000f, 0); touch(MotionEvent.ACTION_MOVE, 500f, 40); touch(MotionEvent.ACTION_MOVE, -2000f, 80); touch(MotionEvent.ACTION_MOVE, -2000f, 260); touch(MotionEvent.ACTION_UP, -2000f, 280)
         shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(400))
         val prefs = context.getSharedPreferences("orb", 0); assertTrue(prefs.getBoolean("tucked", false)); assertTrue(prefs.getInt("tuckX", 0) < 0)
         touch(MotionEvent.ACTION_DOWN, 10f, 500); touch(MotionEvent.ACTION_UP, 10f, 540)
@@ -137,6 +137,26 @@ class OrbServiceTest {
         repeat(200) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(32)) }
         assertEquals(200, at().second); assertEquals(prefs.getInt("x", -1), at().first)
         c.destroy(); prefs.edit().clear().commit()
+    }
+
+    /** As hard as it goes: it sticks, a tap gets it off, and it comes down with something to say. Nothing is left over the screen. */
+    @Test fun thrownReallyHardItSplatsAndATapGetsItOff() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        idle(50)
+        fun touch(v: View, a: Int, x: Float, ms: Long) = v.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
+        fun toss(ms: Long) { touch(orb, MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + 45f * k, ms + 10L * k); touch(orb, MotionEvent.ACTION_UP, 280f, ms + 60) }
+        toss(0); idle(32); assertEquals("its tail", 2, windows().size)
+        idle(400); assertEquals("flat against the wall", 0f, orb.alpha, 0f); val splat = windows().single { it.contentDescription?.contains("stuck") == true }; assertEquals("the tail is gone", 2, windows().size)
+        idle(500); assertEquals("it says so", 3, windows().size)
+        touch(splat, MotionEvent.ACTION_DOWN, 50f, 2_000); assertEquals(1f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_UP, 50f, 2_050); idle(200)
+        assertFalse(splat.isAttachedToWindow); assertEquals("a tap here only gets it off", null, shadowOf(context).nextStartedActivity)
+        idle(4_500); assertTrue("back, and it talks", windows().size == 2); idle(4_000); assertEquals(listOf(orb), windows())
+        // Left alone it comes off by itself, and with talking off it is quiet about it.
+        prefs.edit().putBoolean("banter", false).commit(); toss(20_000); idle(1_500); assertEquals(0f, orb.alpha, 0f); assertEquals(2, windows().size); idle(13_000); assertEquals(1f, orb.alpha, 0f); assertEquals(listOf(orb), windows())
+        c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
     }
 
     @Test fun theNumberCountsDownWhenOneIsClearedAndOpensItsCard() {

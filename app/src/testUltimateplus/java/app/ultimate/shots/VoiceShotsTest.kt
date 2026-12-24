@@ -29,6 +29,11 @@ import app.ultimate.inbox.News
 import app.ultimate.inbox.Waiting
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.tail
+import app.ultimate.orb.Tail
+import app.ultimate.orb.SplatMove
+import app.ultimate.orb.SplatFace
+import app.ultimate.orb.Wall
 import app.ultimate.orb.*
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
@@ -83,6 +88,20 @@ class VoiceShotsTest {
         save("voice-car-sideways-answer"); val b = compose.onNodeWithContentDescription("Talk").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         assertTrue("$b", b.height > 200 && b.bottom <= 768)
         compose.onNodeWithText("Ask ChatGPT").assertIsDisplayed()
+    }
+
+    /** Flat against each wall, and what it leaves behind when it goes slower and faster. */
+    @Test fun splatsAndTails() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) {
+            listOf(BuddyLook.Dots, BuddyLook.Drop).forEachIndexed { k, l -> androidx.compose.foundation.layout.Row { Wall.entries.forEachIndexed { i, w -> androidx.compose.foundation.layout.Box(Modifier.padding(3.dp).background(Color(0xFF37597A))) {
+                SplatFace(l, SplatMove().apply { wall = w; seed = i * 3 + k; t = if (k == 0) 0.9f else 4f }, Modifier.size(88.dp)) } } } }
+            androidx.compose.foundation.layout.Box(Modifier.size(170.dp).background(Color(0xFF37597A))) { SplatFace(BuddyLook.Bot, SplatMove().apply { t = 2f; seed = 4 }, Modifier.fillMaxSize()) }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val u = 1.dp.toPx(); listOf(500f, 1_400f, 3_500f).forEachIndexed { i, v ->
+                val t = Tail(u); for (n in 0..80) { val back = (80 - n) / 120f * v; t.add((330 - back) * u, (40 + i * 85 + 0.0012f * back * back) * u, v, 1 / 120f) }
+                tail(t.beads(), 60 * u); drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(330 * u, (40 + i * 85) * u)) } }
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-splat")
     }
 
     @Test fun thoughts() {
