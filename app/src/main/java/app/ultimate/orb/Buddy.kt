@@ -26,6 +26,10 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import app.ultimate.core.motionOn
+import app.ultimate.glow.GlowMath
+import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.lerp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
@@ -113,6 +117,13 @@ object Buddy {
     fun senses(c: Context) = prefs(c).getBoolean("senses", true)
     fun setSenses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("senses", on).apply(); sensing.value = on }
     val sensing = MutableStateFlow<Boolean?>(null)
+    /** Whether it has a word about the phone: plugged in, running low, Wi-Fi. */
+    fun vibes(c: Context) = prefs(c).getBoolean("vibes", true)
+    fun setVibes(c: Context, on: Boolean) { prefs(c).edit().putBoolean("vibes", on).apply() }
+    /** The battery, which is how much life is in it. */
+    val pep = MutableStateFlow(Pep())
+    /** False while the screen is off: then nothing moves. */
+    val awake = MutableStateFlow(true)
     /** Up to when you have seen what is waiting; the number counts from here. */
     fun seen(c: Context) = prefs(c).getLong("seen", 0L).let { if (it > 0) it else System.currentTimeMillis().also { t -> prefs(c).edit().putLong("seen", t).apply() } }
     fun see(c: Context) { prefs(c).edit().putLong("seen", System.currentTimeMillis()).apply(); news.value = 0 }
@@ -129,13 +140,20 @@ private val INK = Color(0xFF11151F); private val GLOW = Color(0xFF7DF3E6)
  * [level] is how loud you or it are (0..1), for the mouth and the eyes. [body] false draws only the face, for a body that is already there.
  */
 @Composable
-fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, level: () -> Float = { 0f }) {
+fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), level: () -> Float = { 0f }) {
     val to = BuddyMind.face(mood); val soft = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
     val open by animateFloatAsState(to.open, soft, label = "open"); val bend by animateFloatAsState(to.bend, soft, label = "bend"); val size by animateFloatAsState(to.size, soft, label = "size")
     val gx by animateFloatAsState(to.gazeX, soft, label = "gx"); val gy by animateFloatAsState(to.gazeY, soft, label = "gy"); val quirk by animateFloatAsState(to.quirk, soft, label = "quirk")
     val smile by animateFloatAsState(to.smile, soft, label = "smile"); val mouth by animateFloatAsState(to.mouth, soft, label = "mouth"); val tilt by animateFloatAsState(to.tilt, soft, label = "tilt")
     val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }; val roll = remember { Animatable(0f) }
+    val vigor by animateFloatAsState(pep.vigor, tween(900), label = "vigor"); val charge by animateFloatAsState(if (pep.charging) 1f else 0f, spring(0.45f, 200f), label = "charge")
+    val yawn = remember { Animatable(0f) }; val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }; val awake by Buddy.awake.collectAsState(); val worn = pep.vigor < 0.6f
     if (motionOn()) {
+        // Power runs over it only on the charger, at twenty steps a second, and not in the dark.
+        if (pep.charging && awake) LaunchedEffect(Unit) { while (true) { delay(50); clock.floatValue += 0.05f } }
+        LaunchedEffect(mood, worn) {
+            if (worn && (mood == Mood.Calm || mood == Mood.Tired || mood == Mood.Curious)) while (true) { delay(Random.nextLong(14_000, 32_000)); launch { lid.animateTo(0.12f, tween(500)); delay(500); lid.animateTo(1f, tween(400)) }; yawn.animateTo(1f, tween(550)); delay(450); yawn.animateTo(0f, tween(450)) } else yawn.snapTo(0f)
+        }
         LaunchedEffect(mood) {
             if (mood == Mood.Sleepy) { lid.snapTo(1f); return@LaunchedEffect }
             while (true) {
@@ -156,19 +174,49 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         val vx = move?.vx ?: 0f; val vy = move?.vy ?: 0f; val fast = kotlin.math.hypot(vx, vy).coerceAtMost(1f); val hit = move?.hit ?: 0f; val flatX = hit * (move?.side ?: 0f); val flatY = hit - flatX
         val way = if (fast > 0.02f) Math.toDegrees(kotlin.math.atan2(vy, vx).toDouble()).toFloat() else 0f
         val reel = if (mood == Mood.Dizzy && roll.value > 0f) (1f - roll.value / 12.6f) * 1.5f else 0f
-        withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c) }) {
-            if (body) body(look, d, c)
-            val f = Face(maxOf(open * lid.value, fast), bend * (1f - fast), gx + lookX.value + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
-                size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile, maxOf(mouth, fast), cross = to.cross)
-            rotate(tilt + sway.value, c) { face(look, d, c, f, maxOf(talk.value, to.gasp, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
+        withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c)
+            // Low on power it sags a little; a fresh charge puffs it up for a moment.
+            scale(1f + 0.03f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), 1f - 0.06f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), c + Offset(0f, d * 0.45f)) }) {
+            if (body && charge > 0f) aura(d, c, pep.colors, charge.coerceIn(0f, 1f), clock.floatValue)
+            if (body) body(look, d, c, 1f - vigor)
+            if (body && charge > 0f) charged(look, d, c, pep.colors, charge.coerceIn(0f, 1f), pep.level ?: 100, clock.floatValue)
+            // The moods that show nothing else show how tired it is.
+            val slump = if (mood == Mood.Calm || mood == Mood.Peeking || mood == Mood.Curious || mood == Mood.Working) 1f - vigor else 0f
+            val f = Face(maxOf(open * lid.value * (1f - 0.5f * slump), fast), bend * (1f - fast), gx + lookX.value + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + 0.55f * slump + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
+                size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile - 0.65f * slump, maxOf(mouth, fast, yawn.value), cross = to.cross)
+            rotate(tilt + sway.value, c) { face(look, d, c, f, maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
         }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
     }
 }
 
-private fun DrawScope.body(look: BuddyLook, d: Float, c: Offset) {
-    val all = Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)), c - Offset(d / 2, d / 2), c + Offset(d / 2, d / 2))
+/** Its own light, breathing, while it charges. */
+private fun DrawScope.aura(d: Float, c: Offset, colors: List<Color>, a: Float, s: Float) {
+    val glow = colors[colors.size / 2]; val b = 0.65f + 0.35f * GlowMath.breath(s * 1.2f)
+    drawCircle(Brush.radialGradient(0.72f to glow.copy(alpha = 0.75f * a * b), 1f to Color.Transparent, center = c, radius = d * 0.58f), d * 0.58f, c)
+}
+
+/** The battery inside it, as full as the phone's, and sparks running round the outside. */
+private fun DrawScope.charged(look: BuddyLook, d: Float, c: Offset, colors: List<Color>, a: Float, level: Int, s: Float) {
+    val room = Path().apply { if (look == BuddyLook.Bot) addRoundRect(androidx.compose.ui.geometry.RoundRect(c.x - d * 0.35f, c.y - d * 0.25f, c.x + d * 0.35f, c.y + d * 0.31f, CornerRadius(d * 0.2f))) else addOval(androidx.compose.ui.geometry.Rect(c, d * (if (look == BuddyLook.Dots) 0.435f else 0.47f))) }
+    val box = room.getBounds(); val y = box.bottom - box.height * (level / 100f) * a
+    clipPath(room) { for (k in 0..1) {
+        val wave = Path().apply { moveTo(box.left, box.bottom); for (i in 0..12) { val q = i / 12f; lineTo(box.left + box.width * q, y + d * 0.02f * k + d * 0.022f * kotlin.math.sin(q * 6.28f * (1.1f + 0.3f * k) + s * (2.4f + k) + k * 2f)) }; lineTo(box.right, box.bottom); close() }
+        drawPath(wave, Brush.verticalGradient(listOf(colors.first().copy(alpha = 0.55f), colors.last().copy(alpha = 0.35f)), y, box.bottom.coerceAtLeast(y + 1f)), alpha = a * (0.8f - 0.3f * k))
+    } }
+    val beat = (s * 9f).toInt()
+    for (k in 0..3) {
+        val live = GlowMath.smooth(0.7f + 1.2f * kotlin.math.sin(s * (1.9f + k * 0.5f) + k * 2.1f)); if (live < 0.05f) continue
+        val from = s * (1.1f + 0.3f * k) * (if (k % 2 == 1) -1 else 1) + k * 1.9f; val p = Path()
+        for (i in 0..9) { val t = from + i * 0.085f; val r = d * (0.505f + 0.035f * GlowMath.jag(i, beat, k) * minOf(1f, i / 2f, (9 - i) / 2f)); val x = c.x + r * kotlin.math.cos(t); val yy = c.y + r * kotlin.math.sin(t); if (i == 0) p.moveTo(x, yy) else p.lineTo(x, yy) }
+        drawPath(p, colors[k % colors.size], alpha = 0.6f * a * live, style = Stroke(d * 0.05f, cap = StrokeCap.Round)); drawPath(p, Color.White, alpha = 0.95f * a * live, style = Stroke(d * 0.018f, cap = StrokeCap.Round))
+    }
+}
+
+/** [worn] is how far down its battery is, 0..1: its colours go dull, and then red. */
+private fun DrawScope.body(look: BuddyLook, d: Float, c: Offset, worn: Float) {
+    val all = Brush.linearGradient(listOf(lerp(Color(0xFF8E7CFF), Color(0xFFB04A5C), worn * 0.85f), lerp(Color(0xFF4FC3F7), Color(0xFF7A5566), worn * 0.85f)), c - Offset(d / 2, d / 2), c + Offset(d / 2, d / 2))
     when (look) {
         BuddyLook.Dots -> { drawCircle(all, d * 0.47f, c); drawCircle(INK, d * 0.435f, c); drawCircle(Color.White.copy(alpha = 0.10f), d * 0.16f, c + Offset(-d * 0.17f, -d * 0.24f)) }
         BuddyLook.Bot -> {

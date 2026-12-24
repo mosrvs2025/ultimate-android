@@ -117,6 +117,17 @@ internal fun GlowControls() {
             Row(verticalAlignment = Alignment.CenterVertically) { Text("Buzz with it", Modifier.weight(1f), fontWeight = FontWeight.SemiBold); GooeySwitch(g.feel, { set(g.copy(feel = it)) }) }
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Zap sound", fontWeight = FontWeight.SemiBold); Text("Not when the phone is on silent, on a call, or playing something", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.sound, { set(g.copy(sound = it)) }) }
         }
+        Row(card, horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.height(120.dp).aspectRatio(0.5f).clip(RoundedCornerShape(14.dp)).background(Color(0xFF10151F))) { if (motionOn()) MomentPlay(Moment.Low(20), g, 20, Modifier.fillMaxSize(), 14.dp, loop = true) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) { Text("When it runs low", Modifier.weight(1f), fontWeight = FontWeight.SemiBold); GooeySwitch(g.low, { set(g.copy(low = it)) }) }
+                Text("Your animation in red, draining away. Once each at 50, 20, 10 and 5%", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton({ GlowShow.play(c, g, Moment.Low(20)) }) { Text("Play it") }
+            }
+        }
+        if (Surroundings.sees(c)) Row(card, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Wi-Fi waves", fontWeight = FontWeight.SemiBold); Text("When Wi-Fi comes or goes", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.link, { set(g.copy(link = it)) })
+        }
         Column(card) {
             Text("Plays for ${g.seconds} seconds", fontWeight = FontWeight.SemiBold); Slider(g.seconds.toFloat(), { g = g.copy(seconds = kotlin.math.round(it).toInt()) }, valueRange = 3f..15f, onValueChangeFinished = { set(g) })
         }

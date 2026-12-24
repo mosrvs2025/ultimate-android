@@ -60,11 +60,11 @@ enum class GlowColor(val label: String, val colors: List<Color>) {
     }
 }
 
-data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Electric, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true, val feel: Boolean = true, val sound: Boolean = true) {
+data class GlowChoice(val on: Boolean = true, val style: GlowStyle = GlowStyle.Electric, val color: GlowColor = GlowColor.Ocean, val seconds: Int = 6, val locked: Boolean = true, val stay: Boolean = true, val feel: Boolean = true, val sound: Boolean = true, /** The same light in red, running out, at 50, 20, 10 and 5 percent. */ val low: Boolean = true, /** Waves when Wi-Fi comes or goes. */ val link: Boolean = true) {
     companion object {
         private fun p(c: Context) = c.getSharedPreferences("glow", Context.MODE_PRIVATE)
-        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay), getBoolean("feel", d.feel), getBoolean("sound", d.sound)) }
-        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).putBoolean("feel", g.feel).putBoolean("sound", g.sound).apply()
+        fun load(c: Context) = p(c).run { val d = GlowChoice(); GlowChoice(getBoolean("on", d.on), GlowStyle.entries.firstOrNull { it.name == getString("style", null) } ?: d.style, GlowColor.entries.firstOrNull { it.name == getString("color", null) } ?: d.color, getInt("seconds", d.seconds).coerceIn(3, 15), getBoolean("locked", d.locked), getBoolean("stay", d.stay), getBoolean("feel", d.feel), getBoolean("sound", d.sound), getBoolean("low", d.low), getBoolean("link", d.link)) }
+        fun save(c: Context, g: GlowChoice) = p(c).edit().putBoolean("on", g.on).putString("style", g.style.name).putString("color", g.color.name).putInt("seconds", g.seconds).putBoolean("locked", g.locked).putBoolean("stay", g.stay).putBoolean("feel", g.feel).putBoolean("sound", g.sound).putBoolean("low", g.low).putBoolean("link", g.link).apply()
     }
 }
 
@@ -84,6 +84,8 @@ object GlowMath {
     fun climb(s: Float) = 1f - (1f - (s / 1.5f).coerceIn(0f, 1f)).let { it * it * it }
     /** One slow breath every three seconds, 0..1. */
     fun breath(s: Float) = (1f - kotlin.math.cos(s * 2 * PI.toFloat() / 3f)) / 2f
+    /** The quiet glow is bright up to where the battery is, and faint above. [high] is how far up the screen. */
+    fun lit(high: Float, level: Int) = 0.22f + 0.78f * smooth((level / 100f - high) / 0.06f + 0.5f)
     /** The same scatter every time for the same [i] and [k]. */
     fun rnd(i: Int, k: Int): Float { val x = sin(i * 127.1f + k * 311.7f) * 43758.547f; return x - kotlin.math.floor(x) }
     fun until(ms: Long): String? { val m = (ms / 60_000).toInt(); return when { ms <= 0 -> null; m < 1 -> "almost full"; m < 60 -> "full in $m min"; m % 60 == 0 -> "full in ${m / 60} h"; else -> "full in ${m / 60} h ${m % 60} min" } }
@@ -119,7 +121,7 @@ private val DEEP = floatArrayOf(-1f, 0f, 0.35f, 0.9f, 1.7f, 3f, 5f, 8f)
 private val FALL = floatArrayOf(0.55f, 0.95f, 0.9f, 0.55f, 0.3f, 0.15f, 0.05f, 0f)
 
 /** A bolt along the edge from [from] to [to], [n] and [k] its shape, leaning inwards so that it isn't cut off by the rim. */
-private fun DrawScope.bolt(edge: Edge, from: Float, to: Float, n: Int, k: Int, tall: Float, tmp: Path, c: Color, w: Float, a: Float) {
+internal fun DrawScope.bolt(edge: Edge, from: Float, to: Float, n: Int, k: Int, tall: Float, tmp: Path, c: Color, w: Float, a: Float) {
     val steps = maxOf(8, (abs(to - from) * 200).toInt()); tmp.reset()
     for (i in 0..steps) {
         val q = i / steps.toFloat(); val t = from + (to - from) * q
@@ -192,11 +194,11 @@ internal fun DrawScope.glowFrame(style: GlowStyle, colors: List<Color>, s: Float
     val u = minOf(size.width, size.height) / 400f; val w = 5f * u
     if (calm && style == GlowStyle.Electric) {
         // A low hum along the rim, and a charge that travels round it.
-        ribbon(edge, 0f, 1f, w * 0.55f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * 0.22f) }
+        ribbon(edge, 0f, 1f, w * 0.55f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * 0.34f * GlowMath.lit(1f - edge.place(q, 1) / size.height, level)) }
         val head = s * 0.11f; ribbon(edge, head - 0.16f, head, w * 0.9f, 48) { q -> pick(colors, q * 0.6f).copy(alpha = a * 0.75f * q * q) }
         bolt(edge, head - 0.035f, head + 0.012f, (s * 11).toInt(), 3, 9f * u, tmp, colors[colors.size / 2], w * 0.3f, a * 0.6f); return
     }
-    if (calm) { val b = 0.25f + 0.35f * GlowMath.breath(s * 0.6f); ribbon(edge, 0f, 1f, w * 0.7f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * b) }; return }
+    if (calm) { val b = 0.25f + 0.35f * GlowMath.breath(s * 0.6f); ribbon(edge, 0f, 1f, w * 0.7f, 72, white = 0f) { q -> pick(colors, q + s * 0.03f).copy(alpha = a * b * GlowMath.lit(1f - edge.place(q, 1) / size.height, level)) }; return }
     when (style) {
         GlowStyle.Electric -> {
             val strike = GlowMath.STRIKE; val mid = colors[colors.size / 2]; val n = (s * 20).toInt()
@@ -280,7 +282,7 @@ internal fun DrawScope.glowFrame(style: GlowStyle, colors: List<Color>, s: Float
     }
 }
 
-private fun DrawScope.spark(at: Offset, r: Float, c: Color, a: Float) { if (r > 1f) drawCircle(Brush.radialGradient(listOf(lerp(c, Color.White, 0.8f), c.copy(alpha = 0.5f), Color.Transparent), at, r), r, at, alpha = a.coerceIn(0f, 1f), blendMode = BlendMode.Plus) }
+internal fun DrawScope.spark(at: Offset, r: Float, c: Color, a: Float) { if (r > 1f) drawCircle(Brush.radialGradient(listOf(lerp(c, Color.White, 0.8f), c.copy(alpha = 0.5f), Color.Transparent), at, r), r, at, alpha = a.coerceIn(0f, 1f), blendMode = BlendMode.Plus) }
 
 /**
  * Plays [g] once, [GlowChoice.seconds] long, then calls [onEnd]. With [loop] it plays on, for the preview; [calm] is the quiet one for home.

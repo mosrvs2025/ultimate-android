@@ -39,7 +39,7 @@ private val CLOUD = Color(0xFFF6F7FF); private val WORDS = Color(0xFF1B2030)
 fun ThoughtBubble(t: Thought, shown: Boolean, left: Boolean, onChoice: (Choice) -> Unit, onClose: () -> Unit) {
     val motion = motionOn()
     val grow by animateFloatAsState(if (shown) 1f else 0f, if (motion) spring(0.6f, Spring.StiffnessMediumLow) else tween(0), label = "bubble")
-    var thinking by remember(t.key) { mutableStateOf(motion && t.kind != ThoughtKind.Play) }
+    var thinking by remember(t.key) { mutableStateOf(motion && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) }
     LaunchedEffect(t.key) { if (thinking) { delay(1_100); thinking = false } }
     val puffs: @Composable () -> Unit = {
         @Composable fun puff(size: Int, from: Float) = Box(Modifier.size(size.dp).graphicsLayer { val s = ((grow - from) / (1f - from)).coerceIn(0f, 1f); scaleX = s; scaleY = s }.clip(CircleShape).background(CLOUD))

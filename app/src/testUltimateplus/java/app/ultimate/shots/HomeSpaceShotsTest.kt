@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredHeight
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -76,10 +78,12 @@ class HomeSpaceShotsTest {
         repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
         repo.update { it.copy(clockLayout = ClockLayout.Digital) }
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false) } }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().then(if (tall.value > 0) Modifier.requiredHeight(tall.value.dp) else Modifier.fillMaxHeight())) { LauncherHome(repo, 0, {}, autoLoad = false) } } }
         repeat(4) { settle(500); Thread.sleep(120) }
         return repo
     }
+    /** How high home is, in dp; 0 is the whole screen. */
+    private val tall = androidx.compose.runtime.mutableStateOf(0)
     private fun dial() = compose.onNode(hasContentDescription("Dial, on", substring = true))
 
     @Test fun theDialTurnsAndWritesANote() {
@@ -96,6 +100,13 @@ class HomeSpaceShotsTest {
         dial().performTouchInput { click(center) }; settle()
         compose.onNodeWithContentDescription("Next month").assertIsDisplayed()            // "Next up" opens the month
         compose.onNodeWithContentDescription("Next month").performTouchInput { click() }; settle()
+    }
+
+    /** Short of room for a while, as on its side, the names fold into icons. With the room back, so are the names and the dial. */
+    @Test fun theListAndTheDialComeBackWithTheRoom() {
+        home(); dial().assertIsDisplayed(); compose.onNodeWithText("Messages").assertIsDisplayed()
+        tall.value = 380; repeat(6) { settle(400) }; dial().assertDoesNotExist()
+        tall.value = 0; repeat(6) { settle(400) }; save("home-room-back"); dial().assertIsDisplayed(); compose.onNodeWithText("Messages").assertIsDisplayed()
     }
 
     @Test fun aNoteIsKept() {

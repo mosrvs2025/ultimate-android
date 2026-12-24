@@ -39,6 +39,7 @@ internal object RoomMath {
 internal class HomeRoom {
     private var known: Any? = null
     private var things = 0
+    private var high = 0f
     private val levels = object : LinkedHashMap<Any, Int>() { override fun removeEldestEntry(e: MutableMap.MutableEntry<Any, Int>?) = size > 24 }
     var level by mutableIntStateOf(0); private set
     var music by mutableStateOf(false)
@@ -46,13 +47,22 @@ internal class HomeRoom {
     var sceneOpen by mutableStateOf<Boolean?>(null)
     var musicOpen by mutableStateOf<Boolean?>(null)
 
-    /** [key] is what is on home, [count] how much of it. With more on it, it stays as folded as it was; with less, it opens up again. */
-    fun shows(key: Any, count: Int) {
+    /**
+     * [key] is what is on home, [count] how much of it. With more on it, it stays as folded as it was; with less, or on a screen of another
+     * [height] (turned, folded), it opens up again.
+     */
+    fun shows(key: Any, count: Int, height: Float = 0f) {
         if (key == known) return
-        level = levels[key] ?: if (count >= things && known != null) level else 0
-        known = key; things = count
+        known?.let { levels[it] = level }
+        level = levels[key] ?: if (count >= things && known != null && height == high) level else 0
+        known = key; things = count; high = height
     }
-    fun settled(room: Float, need: Float) { val n = RoomMath.next(level, room, need); if (n != level) { level = n; known?.let { levels[it] = n } } }
+    /**
+     * [names] is what the favourites ask for by name. Once they are icons and there is room for the names again, whatever took it is gone, so
+     * everything opens and folds only as far as it really must. That can't go round in circles: icons give nothing else on home more room, so
+     * with this much of it the names are never folded in the first place.
+     */
+    fun settled(room: Float, need: Float, names: Float = Float.MAX_VALUE) { val n = if (level >= RoomMath.ICONS && room >= names + 4f) 0 else RoomMath.next(level, room, need); if (n != level) { level = n; known?.let { levels[it] = n } } }
 
     val sceneFolded get() = !(sceneOpen ?: (level < RoomMath.SCENE))
     val musicSmall get() = !(musicOpen ?: (level < RoomMath.MUSIC))

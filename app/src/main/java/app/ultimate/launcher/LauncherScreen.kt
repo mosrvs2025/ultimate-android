@@ -466,7 +466,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             if (resting) {
                 val things = listOf(scene != null, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
                 val key = listOf(scene?.key, moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
-                LaunchedEffect(key) { homeRoom.shows(key, things) }
+                LaunchedEffect(key) { homeRoom.shows(key, things, rootH) }
             }
             arrange.order.forEachIndexed { at, part -> androidx.compose.runtime.key(part) {
                 // The first part starts at the top; the ones after it keep the distance the look has.
@@ -540,7 +540,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
                             val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
                             val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level, inCar)
-                            LaunchedEffect(maxHeight, need, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need) } }
+                            val names = RoomMath.need(dock.size, rowed, row, icon, RoomMath.CARDS, inCar)
+                            LaunchedEffect(maxHeight, need, names, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need, names) } }
                             // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
                             val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
                             ArrangePart(part, place, if (gap == gapSet) arrange else arrange.with(part, arrange.spot(part).copy(gap = gap.roundToInt())), centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {

@@ -55,6 +55,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.ultimate.core.motionOn
+import app.ultimate.orb.DayReader
 import app.ultimate.orb.OverlayOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +79,10 @@ data class PlugFacts(val level: Int, val charging: Boolean, val left: String?) {
 object GlowShow {
     /** Counts up each time it should play inside our own screens, because it can't be shown over everything. */
     val inside = MutableStateFlow(0L)
+    /** What [inside] is about. */
+    var moment: Moment = Moment.Plug(); private set
+    /** What the phone goes through, as it happens. */
+    val felt = kotlinx.coroutines.flow.MutableSharedFlow<Moment>(extraBufferCapacity = 8)
     val plugged = MutableStateFlow(false)
     private var started: Context? = null
     private var last = 0L
@@ -89,24 +94,60 @@ object GlowShow {
         if (started === app) return
         started = app
         plugged.value = PlugFacts.read(app).charging
-        val r = object : BroadcastReceiver() { override fun onReceive(x: Context, i: Intent) { val on = i.action == Intent.ACTION_POWER_CONNECTED; plugged.value = on; if (on) pluggedIn(app) else hide(app) } }
-        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
+        val r = object : BroadcastReceiver() { override fun onReceive(x: Context, i: Intent) { when (i.action) {
+            Intent.ACTION_POWER_CONNECTED -> { plugged.value = true; due = null; pluggedIn(app) }
+            Intent.ACTION_POWER_DISCONNECTED -> { plugged.value = false; hide(app); unplugged(app) }
+            Intent.ACTION_BATTERY_CHANGED -> battery(app, i)
+            // Went below a mark in your pocket: shown when you are back.
+            Intent.ACTION_USER_PRESENT -> main.postDelayed({ showLow(app) }, 900)
+        } } }
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, r, IntentFilter().apply { addAction(Intent.ACTION_POWER_CONNECTED); addAction(Intent.ACTION_POWER_DISCONNECTED); addAction(Intent.ACTION_BATTERY_CHANGED); addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED) }
+        Surroundings(app) { m -> felt.tryEmit(m); if (m is Moment.Link && GlowChoice.load(app).link && !DayReader.busy(app, wide(app))) play(app, GlowChoice.load(app), m) }.start()
     }
+
+    private var watch: LowWatch? = null
+    /** Gone below, and not shown yet. */
+    private var due: Int? = null
+    private var full = false; private var hotAt = 0L; private var offAt = 0L
+    private fun wide(c: Context) = c.resources.configuration.let { it.screenWidthDp > it.screenHeightDp * 1.25f }
+
+    internal fun battery(c: Context, i: Intent) {
+        val level = (i.getIntExtra("level", -1) * 100 / i.getIntExtra("scale", 100).coerceAtLeast(1)).takeIf { it in 0..100 } ?: return; val on = i.getIntExtra("plugged", 0) != 0
+        app.ultimate.orb.Buddy.pep.value = app.ultimate.orb.Pep(level, on, GlowChoice.load(c).color.at(level))
+        val p = c.getSharedPreferences("glow", Context.MODE_PRIVATE); val w = watch ?: LowWatch(p.getInt("lowest", level)).also { watch = it }; val was = w.low
+        w.seen(level, on)?.let { due = it }
+        if (w.low != was || !p.contains("lowest")) p.edit().putInt("lowest", w.low).apply()
+        if (on) { due = null; if (level == 100 && !full) felt.tryEmit(Moment.Full); full = level == 100 } else { full = false; showLow(c) }
+        // In tenths of a degree.
+        val t = SystemClock.elapsedRealtime(); if (i.getIntExtra("temperature", 0) >= 430 && (hotAt == 0L || t - hotAt > 2 * 3_600_000L)) { hotAt = t; felt.tryEmit(Moment.Hot) }
+    }
+
+    /** Never lights up a dark phone for it: that would cost the very thing it is about. */
+    private fun showLow(c: Context) {
+        val mark = due ?: return; if (plugged.value || dark(c) || DayReader.busy(c, wide(c))) return
+        due = null; val m = Moment.Low(mark); felt.tryEmit(m); val g = GlowChoice.load(c); if (g.low) play(c, g, m)
+    }
+    private fun unplugged(c: Context) {
+        val now = SystemClock.elapsedRealtime(); if (offAt > 0 && now - offAt < 8_000) return
+        offAt = now; felt.tryEmit(Moment.Unplug); val g = GlowChoice.load(c); if (g.on) play(c, g, Moment.Unplug)
+    }
+    private fun dark(c: Context) = !c.getSystemService(PowerManager::class.java).isInteractive || c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
     private fun pluggedIn(c: Context) {
         val g = GlowChoice.load(c); val now = SystemClock.elapsedRealtime()
         // A loose cable connects many times in a row. Once is enough.
-        if (!g.on || now - last < 8_000) return
-        last = now
+        if (last > 0 && now - last < 8_000) return
+        last = now; felt.tryEmit(Moment.Plug(runCatching { c.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra("plugged", 0) == BatteryManager.BATTERY_PLUGGED_WIRELESS }.getOrDefault(false)))
+        if (!g.on) return
         // At once: the light should feel like the plug itself. How full it is gets read again when the pill comes up.
         main.post { if (plugged.value) play(c, g) }
     }
 
-    fun play(c: Context, g: GlowChoice) {
-        val dark = !c.getSystemService(PowerManager::class.java).isInteractive || c.getSystemService(KeyguardManager::class.java).isKeyguardLocked
+    fun play(c: Context, g: GlowChoice, m: Moment = Moment.Plug()) {
+        moment = m
         when {
-            dark -> if (g.locked && Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(c, GlowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
-            Settings.canDrawOverlays(c) -> over(c, g)
+            dark(c) -> if (m !is Moment.Plug) Unit else if (g.locked && Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(c, GlowActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_NO_ANIMATION or Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS)) }
+            Settings.canDrawOverlays(c) -> over(c, g, m)
             else -> inside.value++
         }
     }
@@ -115,11 +156,11 @@ object GlowShow {
     fun choose(c: Context) = runCatching { c.startActivity(Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
     /** Over whatever is open. Touches go straight through to the app underneath, except on the pill, which is a small window of its own. */
-    private fun over(c: Context, g: GlowChoice) {
+    private fun over(c: Context, g: GlowChoice, m: Moment) {
         hide(c); val wm = c.getSystemService(WindowManager::class.java); val owner = OverlayOwner().apply { start() }; val f = PlugFacts.read(c)
         fun view(content: @Composable () -> Unit) = ComposeView(c).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); setContent(content) }
-        val v = view { GlowScene(g, f, corner(wm, c), pill = false) { main.post { hide(c) } } }
-        val tap = view { GlowPill(g, f) { hide(c); choose(c) } }
+        val v = view { GlowScene(g, f, corner(wm, c), pill = false, m = m) { main.post { hide(c) } } }
+        val tap = if (m is Moment.Plug || m is Moment.Low) view { GlowPill(g, f, m) { hide(c); choose(c) } } else null
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
         // Android only lets touches through a window over other apps when it is a little see-through.
@@ -129,7 +170,7 @@ object GlowShow {
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply {
             gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; y = (48 * c.resources.displayMetrics.density).toInt()
         }
-        runCatching { wm.addView(v, p); shown = listOf(v) to owner; runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner } }.onFailure { owner.stop(); inside.value++ }
+        runCatching { wm.addView(v, p); shown = listOf(v) to owner; if (tap != null) runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner } }.onFailure { owner.stop(); inside.value++ }
     }
 
     private fun hide(c: Context) { shown?.let { (all, o) -> shown = null; all.forEach { v -> runCatching { c.getSystemService(WindowManager::class.java).removeViewImmediate(v) } }; o.stop(); GlowBuzz.stop(c) } }
@@ -143,35 +184,53 @@ object GlowShow {
 
 /** The light, and with [pill] how full it is. With animations off, only that. [onPill] is what a tap on it does. */
 @Composable
-fun GlowScene(g: GlowChoice, f: PlugFacts, corner: Dp, pill: Boolean = true, onPill: (() -> Unit)? = null, onEnd: () -> Unit) {
+fun GlowScene(g: GlowChoice, f: PlugFacts, corner: Dp, pill: Boolean = true, onPill: (() -> Unit)? = null, m: Moment = Moment.Plug(), onEnd: () -> Unit) {
     val motion = motionOn(); val c = androidx.compose.ui.platform.LocalContext.current
-    LaunchedEffect(Unit) { GlowBuzz.play(c.applicationContext, g) }
-    LaunchedEffect(Unit) { if (!motion) { delay(g.seconds * 1000L - 1_000); onEnd() } }
+    val plug = m is Moment.Plug; val low = m is Moment.Low
+    LaunchedEffect(Unit) { if (plug || low) GlowBuzz.play(c.applicationContext, g, low) }
+    LaunchedEffect(Unit) { if (!motion) { delay(if (plug) g.seconds * 1000L - 1_000 else if (low) 3_000L else 0L); onEnd() } }
     Box(Modifier.fillMaxSize()) {
-        if (motion) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, onEnd = onEnd)
-        if (pill) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { GlowPill(g, f, onPill) }
+        if (motion) { if (plug) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, onEnd = onEnd) else MomentPlay(m, g, f.level, Modifier.fillMaxSize(), corner, onEnd = onEnd) }
+        if (pill && (plug || low)) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { GlowPill(g, f, m, onPill) }
     }
 }
 
 /** How full, and how long until it is. Pops up just after the light starts and leaves before it ends; there is nothing to touch in between. */
 @Composable
-internal fun GlowPill(g: GlowChoice, first: PlugFacts, onTap: (() -> Unit)?) {
+internal fun GlowPill(g: GlowChoice, first: PlugFacts, m: Moment, onTap: (() -> Unit)?) {
     val motion = motionOn(); val c = androidx.compose.ui.platform.LocalContext.current
     var up by remember { mutableStateOf(!motion) }; var f by remember { mutableStateOf(first) }
     LaunchedEffect(Unit) {
         if (motion) delay(500)
         up = true; delay(600); if (first.charging) f = PlugFacts.read(c)  // The time until full settles a moment after plugging in.
-        delay((g.seconds * 1000L - 2_000).coerceAtLeast(500)); up = false
+        delay(if (m is Moment.Low) 1_500 else (g.seconds * 1000L - 2_000).coerceAtLeast(500)); up = false
     }
     val t by animateFloatAsState(if (up) 1f else 0f, spring(0.62f, 260f), label = "pill")
-    if (up || t > 0.02f) Box(Modifier.padding(8.dp).graphicsLayer { alpha = t.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * t; scaleY = 0.6f + 0.4f * t }) { Pill(f, g.color.at(f.level).first(), onTap) }
+    if (up || t > 0.02f) Box(Modifier.padding(8.dp).graphicsLayer { alpha = t.coerceIn(0f, 1f); scaleX = 0.6f + 0.4f * t; scaleY = 0.6f + 0.4f * t }) { Pill(f, if (m is Moment.Low) DrainMath.colors(m.mark).first() else g.color.at(f.level).first(), counted(f.level, up, m is Moment.Low), onTap) }
 }
 
-@Composable private fun Pill(f: PlugFacts, tint: Color, onTap: (() -> Unit)?) = Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0xF0141820)).then(if (onTap == null) Modifier else Modifier.clickable(onClickLabel = "Change the animation", onClick = onTap)).padding(start = 14.dp, end = if (onTap == null) 20.dp else 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+/** Runs up to how full it is, or down to it. */
+@Composable private fun counted(level: Int, go: Boolean, down: Boolean): Int { val n by androidx.compose.animation.core.animateIntAsState(if (go || !motionOn()) level else if (down) minOf(100, level + 15) else 0, androidx.compose.animation.core.tween(850), label = "count"); return n }
+
+@Composable private fun Pill(f: PlugFacts, tint: Color, now: Int, onTap: (() -> Unit)?) = Row(Modifier.clip(RoundedCornerShape(50)).background(Color(0xF0141820)).then(if (onTap == null) Modifier else Modifier.clickable(onClickLabel = "Change the animation", onClick = onTap)).padding(start = 14.dp, end = if (onTap == null) 20.dp else 14.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
     Icon(Icons.Rounded.Bolt, null, Modifier.size(22.dp), tint = tint)
-    Text(" ${f.level}%", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+    Text(" $now%", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
     if (f.left != null) Text("  ${f.left}", color = Color.White.copy(alpha = 0.7f), fontSize = 15.sp)
     if (onTap != null) { Box(Modifier.padding(horizontal = 12.dp).size(1.dp, 20.dp).background(Color.White.copy(alpha = 0.25f))); Icon(Icons.Rounded.Palette, "Change the animation", Modifier.size(20.dp), tint = Color.White.copy(alpha = 0.85f)) }
+}
+
+/** Black, the light, how full it is, and the helper with its own word on that. */
+@Composable
+internal fun LockedGlow(g: GlowChoice, f: PlugFacts, corner: Dp, look: app.ultimate.orb.BuddyLook, said: app.ultimate.orb.VibeTalk.On?, line: String?, leave: () -> Unit) = Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null, onClick = leave)) {
+    GlowScene(g, f, corner, pill = false, onEnd = leave)
+    var up by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { up = true }
+    Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+        if (said != null && line != null) {
+            app.ultimate.orb.BuddyFace(look, said.mood, Modifier.size(128.dp).padding(10.dp), pep = app.ultimate.orb.Pep(f.level, true, g.color.at(f.level)))
+            Text(line, Modifier.padding(horizontal = 32.dp, vertical = 16.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        Text("${counted(f.level, up, false)}%", color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Thin); Text(f.left ?: "charging", color = Color.White.copy(alpha = 0.65f), fontSize = 17.sp)
+    }
 }
 
 /** The same over the lock screen: black, the light, how full it is. Any touch closes it, and nothing private is on it. */
@@ -183,12 +242,8 @@ class GlowActivity : ComponentActivity() {
         androidx.core.view.WindowInsetsControllerCompat(window, window.decorView).hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         val g = GlowChoice.load(this); val f = PlugFacts.read(this)
         setContent {
-            Box(Modifier.fillMaxSize().background(Color.Black).clickable(interactionSource = null, indication = null) { leave() }) {
-                GlowScene(g, f, remember { GlowShow.corner(windowManager, this@GlowActivity) }) { leave() }
-                Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${f.level}%", color = Color.White, fontSize = 72.sp, fontWeight = FontWeight.Thin); Text(f.left ?: "charging", color = Color.White.copy(alpha = 0.65f), fontSize = 17.sp)
-                }
-            }
+            val said = remember { if (app.ultimate.orb.VibeTalk.wanted(this)) app.ultimate.orb.VibeTalk.of(Moment.Plug(), f.level, java.time.LocalTime.now().hour, false) else null }
+            LockedGlow(g, f, remember { GlowShow.corner(windowManager, this) }, app.ultimate.orb.Buddy.look(this), said, remember { said?.let { app.ultimate.orb.VibeTalk.line(it, emptyList()) } }) { leave() }
         }
     }
     private fun leave() { finish(); @Suppress("DEPRECATION") overridePendingTransition(0, android.R.anim.fade_out) }
@@ -204,7 +259,7 @@ fun GlowInside(calm: Boolean) {
     LaunchedEffect(n) { if (n != first) playing = n }
     val corner = remember { GlowShow.corner(c.getSystemService(WindowManager::class.java), c) }
     val g = remember(n, on) { GlowChoice.load(c) }; val f = remember(n, on) { PlugFacts.read(c) }
-    if (playing != 0L) androidx.compose.runtime.key(playing) { GlowScene(g, f, corner, onPill = { playing = 0L; GlowShow.choose(c) }) { playing = 0L } }
+    if (playing != 0L) androidx.compose.runtime.key(playing) { GlowScene(g, f, corner, onPill = { playing = 0L; GlowShow.choose(c) }, m = GlowShow.moment) { playing = 0L } }
     else if (calm && on && g.on && g.stay && motionOn()) GlowPlay(g, f.level, Modifier.fillMaxSize(), corner, calm = true)
 }
 @Composable private fun <T> MutableStateFlow<T>.collectAsStateCompat() = this.collectAsStateWithLifecycle()

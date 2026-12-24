@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.33.0", listOf(
+            "Your charging animation now runs out too. At 50, 20, 10 and 5% it plays in red and drains down to where your battery is, with sparks falling off and a hum that dies. In your pocket or while you drive, it waits.",
+            "Pull the cable and the light goes with it. On home, the soft charging glow is bright up to your real battery level.",
+            "Alfie's energy is your battery. Below 60% the colours fade, the eyes droop and there is the odd yawn. On the charger Alfie fills up, glows and sparks.",
+            "Alfie has feelings about it all: plugging in, unplugging too soon, running low, Wi-Fi coming and going, headphones, a hot phone. When you plug in a locked phone, Alfie is there too.",
+            "Fixed: home could lose your list and the dial and show icons instead, after it was short of room for a moment, such as on its side. They come back now.",
+            "Fixed: Alfie could stay stranded in the middle after a touch on the way back to the side.",
+            "Switches: Charging animation has When it runs low and Wi-Fi waves. Floating helper has Has feelings about your phone.",
+        ), tries = listOf("glow", "orb")),
         Entry("3.32.0", listOf(
             "Alfie feels the phone move. Jerk it and Alfie keeps going when the phone stops: it bounces, and if you really mean it, it splats. Jerk it again to shake it off the wall.",
             "Turn the phone and Alfie hangs in mid-air the way it was, eyes wide, until it notices there is nothing under it. Then it drops and rights itself.",

@@ -33,5 +33,17 @@ class HomeRoomTest {
     @Test fun itOpensAgainAndRemembers() {
         val r = HomeRoom(); r.shows("music", 2); r.rest(4, 40f, 190f); r.shows("quiet", 1); assertEquals(0, r.level); r.shows("music", 2); assertEquals("no folding all over again", 1, r.level)
     }
+    /** On its side there is no room, and upright there is: the names and the dial are back, however often it is turned. */
+    @Test fun turnedAndTurnedBack() {
+        val r = HomeRoom(); r.shows("upright", 0, 800f); assertEquals(0, r.rest(5, 500f))
+        repeat(3) { r.shows("side", 0, 380f); assertEquals(4, r.rest(5, 20f)); r.shows("upright", 0, 800f); assertEquals(0, r.rest(5, 500f)) }
+    }
+    /** Something took the room for a moment, with nothing else on home changing. */
+    @Test fun whatFoldedForAMomentOpensAgain() {
+        fun HomeRoom.go(room: Float) { repeat(10) { settled(room, RoomMath.need(5, true, row, icon, level), RoomMath.need(5, true, row, icon, RoomMath.CARDS)) } }
+        val r = HomeRoom(); r.shows("a", 1); r.go(20f); assertEquals(4, r.level); r.go(500f); assertEquals(0, r.level)
+        // Really full: it stays put, and doesn't go to and fro.
+        r.go(100f); assertEquals(4, r.level); repeat(20) { r.settled(100f, RoomMath.need(5, true, row, icon, r.level), 124f); assertEquals(4, r.level) }
+    }
     @Test fun neverBeyondTheLast() { val r = HomeRoom(); r.shows("a", 1); assertEquals(4, r.rest(4, 0f)) }
 }

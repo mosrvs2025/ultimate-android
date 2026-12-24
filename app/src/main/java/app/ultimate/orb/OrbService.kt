@@ -119,6 +119,9 @@ import kotlin.math.roundToInt
 import app.ultimate.core.gooey
 import app.ultimate.voice.VoiceMouth
 import app.ultimate.glow.GlowBuzz
+import app.ultimate.glow.GlowShow
+import app.ultimate.glow.Moment
+import app.ultimate.glow.PlugFacts
 import app.ultimate.core.motionOn
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.foundation.layout.heightIn
@@ -195,7 +198,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchMoves() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchMoves(); watchVibes() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -211,7 +214,9 @@ class OrbService : Service() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         val turn = turnOf(); val quarters = turn - lastTurn; val (w, h) = lastScreen; lastTurn = turn; lastScreen = screen(); feel.turned()
-        orbView?.let { if (quarters == 0 || !hangs(quarters, w, h)) snapToEdge(it) }
+        orbView?.let { bound = null; if (quarters == 0 || !hangs(quarters, w, h)) snapToEdge(it) }
+        // On a fold the size of the screen can still be the old one here.
+        settleSoon(700)
     }
 
     // ---- The phone moves, and it feels that ----
@@ -232,7 +237,7 @@ class OrbService : Service() {
             sense(ax, ay, e.values[2], gx, gy, -gravity[2], e.timestamp)
         }
     }
-    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { sensing() } }
+    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { Buddy.awake.value = i?.action != Intent.ACTION_SCREEN_OFF; sensing() } }
 
     /** Only while the screen is on: a dark phone has nobody to play with. */
     private fun watchMoves() {
@@ -280,7 +285,7 @@ class OrbService : Service() {
 
     override fun onDestroy() {
         running = false
-        runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
+        Buddy.awake.value = true; runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
         scope.cancel()
         listOfNotNull(orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
@@ -470,9 +475,33 @@ class OrbService : Service() {
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
         val line = PlayTalk.line(p, streak, lately); lately += line; while (lately.size > 12) lately.removeAt(0)
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
+        speak(line)
+    }
+
+    // ---- What happens to the phone, happens to it ----
+
+    private val plugs = ArrayList<Long>()
+    private fun watchVibes() { scope.launch { GlowShow.felt.collect { m ->
+        val now = SystemClock.elapsedRealtime(); if (m is Moment.Plug || m == Moment.Unplug) { plugs += now; plugs.removeAll { now - it > 120_000 } }
+        scope.launch { delay(if (m is Moment.Plug) 2_100 else 700); react(m) }
+    } } }
+    private suspend fun react(m: Moment) {
+        // In the air or stuck somewhere: first it comes down.
+        for (i in 0 until 20) if (going != Going.Nowhere) delay(250)
+        if (going != Going.Nowhere || !VibeTalk.wanted(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive || app?.inApp?.value == true || bloomView != null || peekView != null || Buddy.voice.value != null) return
+        if (thought.value?.let { it.kind != ThoughtKind.Play && it.kind != ThoughtKind.Vibe } == true || DayReader.busy(this, wide())) return
+        val plugged = GlowShow.plugged.value; if (m is Moment.Plug && !plugged || m == Moment.Unplug && plugged) return
+        val level = PlugFacts.read(this).level; val on = VibeTalk.of(m, level, java.time.LocalTime.now().hour, plugs.size > 3) ?: return
+        val line = VibeTalk.line(on, lately); lately += line; while (lately.size > 12) lately.removeAt(0)
+        // Said now, so the daily "plug me in soon" isn't said on top of it.
+        if (m is Moment.Low && m.mark <= 20) ThoughtStore.save(this, ThoughtStore.memory(this).let { it.copy(said = (it.said + "battery:${java.time.LocalDate.now()}").takeLast(80)) })
+        think(Thought(ThoughtKind.Vibe, "vibe:${SystemClock.elapsedRealtime()}", line, mood = on.mood), 4_200); speak(line)
+    }
+
+    private fun speak(line: String) {
         if (!Buddy.aloud(this)) return
         val am = getSystemService(android.media.AudioManager::class.java); val quiet = runCatching { getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter }.getOrDefault(1)
-        if (GlowBuzz.mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) runCatching { VoiceMouth.get(this).say(line, 1.45f) }
+        if (GlowBuzz.mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) runCatching { VoiceMouth.get(this).say(line, 1.15f + 0.3f * Buddy.pep.value.vigor) }
     }
 
     private fun halt() { going = Going.Nowhere; jolted = false; floatT = 0f; spin.still(); orbView?.rotation = 0f; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); after = null; dropTail(); orbView?.alpha = 1f; if (fingerOnSplat) splatView?.alpha = 0f else removeSplat(); if (feels.value == Mood.Dizzy || feels.value == Mood.Whoa) feels.value = null }
@@ -501,6 +530,7 @@ class OrbService : Service() {
         override fun onTouch(v: View, e: MotionEvent): Boolean {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
                     stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
                     if (!caught) v.postDelayed(hold, 420)
@@ -509,7 +539,7 @@ class OrbService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
-                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); showTarget(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         val (tx, ty) = targetCenter()
                         val near = OrbMath.overTarget(e.rawX, e.rawY, tx, ty, 90 * density)
@@ -520,6 +550,7 @@ class OrbService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    touching = false; settleSoon(500)
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
                     hideTarget(); v.removeCallbacks(hold)
                     if (dragging) {
@@ -561,6 +592,17 @@ class OrbService : Service() {
         ValueAnimator.ofFloat(0f, 1f).apply { duration = 260; addUpdateListener { a -> orbParams.x = (from + (x - from) * a.animatedValue as Float).toInt(); if (v.isAttachedToWindow) wm.updateViewLayout(v, orbParams) } }.start()
     }
 
+    /** Where it was going when a touch stopped it on the way. */
+    private var bound: Pair<Int, Int>? = null
+    private var touching = false
+    /** Nothing leaves it halfway: whatever stopped it, it finishes the way to its place. */
+    private val settle = Runnable {
+        val v = orbView
+        if (v != null && v.visibility == View.VISIBLE && going == Going.Nowhere && !touching && !tucked.value && bloomView == null) {
+            val (x, y) = bound ?: resting(); bound = null; if (x != orbParams.x || y != orbParams.y) goTo(x, y)
+        }
+    }
+    private fun settleSoon(ms: Long) { orbView?.let { it.removeCallbacks(settle); it.postDelayed(settle, ms) } }
     private fun snapToEdge(v: View) {
         val (sw, sh) = screen()
         if (tucked.value) { tuck(v, if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100); return }
@@ -607,7 +649,7 @@ class OrbService : Service() {
                 delay(12_000)
             }
         }
-        scope.launch { combine(seen, combine(Buddy.voice, feels) { v, x -> v ?: x }, busy, Buddy.news, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+        scope.launch { combine(seen, combine(Buddy.voice, feels, Buddy.pep) { v, x, p -> (v ?: x) to p }, busy, Buddy.news, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v.first, battery = v.second.level ?: f.battery, charging = if (v.second.level == null) f.charging else v.second.charging, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
     }
 
     // ---- What it has on its mind ----
@@ -669,7 +711,7 @@ class OrbService : Service() {
 
     private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null }
     private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
-    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
+    private fun closed(t: Thought) { if (t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
 
     private fun choose(t: Thought, c: Choice) {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
@@ -718,7 +760,8 @@ class OrbService : Service() {
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if (going == Going.Stuck && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
         if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
-        orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE }
+        orbView?.visibility = if (app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+        settleSoon(200) }
 
     /** What the number stands for. Looking at it counts as seen. */
     private fun news() {
@@ -971,7 +1014,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move)
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
