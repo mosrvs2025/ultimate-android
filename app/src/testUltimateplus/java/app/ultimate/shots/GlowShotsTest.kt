@@ -12,11 +12,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasAnyDescendant
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
@@ -70,7 +74,7 @@ class GlowShotsTest {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { GlowPage {} } }
         compose.mainClock.advanceTimeBy(1_600); save("glow-page")
-        compose.onNodeWithText("Lightning").performScrollTo().performClick(); compose.mainClock.advanceTimeBy(300)
+        compose.onNode(hasClickAction() and hasAnyDescendant(hasText("Lightning")) or (hasClickAction() and hasText("Lightning"))).performSemanticsAction(SemanticsActions.OnClick); compose.mainClock.advanceTimeBy(300)
         assertEquals(GlowStyle.Storm, GlowChoice.load(c).style); GlowChoice.save(c, GlowChoice())
     }
 }
