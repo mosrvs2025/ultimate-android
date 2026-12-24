@@ -90,42 +90,42 @@ internal fun GlowControls() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { over = Settings.canDrawOverlays(c) }
     val facts = remember { PlugFacts.read(c) }
     val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
-        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            // The real animation, on a small phone.
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.height(270.dp).aspectRatio(0.5f).clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF10151F), Color(0xFF1B2233)))), contentAlignment = Alignment.Center) {
-                    if (motionOn()) GlowPlay(g, facts.level, Modifier.fillMaxSize(), 26.dp, loop = true)
-                    Text("${facts.level}%", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Light)
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(g.style.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                    Text(g.style.blurb, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Button({ if (over) GlowShow.play(c, g) else GlowShow.inside.value++ }) { Text("Play it") }
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        // The real animation, on a small phone.
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.height(270.dp).aspectRatio(0.5f).clip(RoundedCornerShape(26.dp)).background(Brush.verticalGradient(listOf(Color(0xFF10151F), Color(0xFF1B2233)))), contentAlignment = Alignment.Center) {
+                if (motionOn()) GlowPlay(g, facts.level, Modifier.fillMaxSize(), 26.dp, loop = true)
+                Text("${facts.level}%", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Light)
             }
-            Row(card, verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Play when I plug in", fontWeight = FontWeight.SemiBold); Text(if (over) "Over any app" else "On home and in Ultimate", style = MaterialTheme.typography.bodySmall) }
-                GooeySwitch(g.on, { set(g.copy(on = it)) })
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(g.style.label, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(g.style.blurb, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Button({ if (over) GlowShow.play(c, g) else GlowShow.inside.value++ }) { Text("Play it") }
             }
-            if (g.on && !over) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Want it over every app and on the lock screen? Android calls that \u201cDisplay over other apps\u201d."); OutlinedButton({ c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }) { Text("Allow it") }
-            }
-            StyleTile(GlowStyle.Electric, g, facts.level, Modifier.fillMaxWidth(), 2.6f) { set(g.copy(style = GlowStyle.Electric)) }
-            (GlowStyle.entries - GlowStyle.Electric).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { s -> StyleTile(s, g, facts.level, Modifier.weight(1f)) { set(g.copy(style = s)) } } } }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { GlowColor.entries.forEach { x -> Swatch(x, x == g.color, facts.level) { set(g.copy(color = x)) } } }
-            if (g.style == GlowStyle.Electric) Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Text("Buzz with it", Modifier.weight(1f), fontWeight = FontWeight.SemiBold); GooeySwitch(g.feel, { set(g.copy(feel = it)) }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Zap sound", fontWeight = FontWeight.SemiBold); Text("Not when the phone is on silent, on a call, or playing something", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.sound, { set(g.copy(sound = it)) }) }
-            }
-            Column(card) {
-                Text("Plays for ${g.seconds} seconds", fontWeight = FontWeight.SemiBold); Slider(g.seconds.toFloat(), { g = g.copy(seconds = kotlin.math.round(it).toInt()) }, valueRange = 3f..15f, onValueChangeFinished = { set(g) })
-            }
-            Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Keep a soft glow on home", fontWeight = FontWeight.SemiBold); Text("For as long as it charges", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.stay, { set(g.copy(stay = it)) }) }
-                Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Also when it's locked", fontWeight = FontWeight.SemiBold); Text(if (over) "Lights up the screen, with how full it is" else "Needs Display over other apps", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.locked && over, { set(g.copy(locked = it)) }) }
-            }
-            Text("Your phone's maker may show its own charging animation too. On a Samsung you can turn that one off in Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        Row(card, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Play when I plug in", fontWeight = FontWeight.SemiBold); Text(if (over) "Over any app" else "On home and in Ultimate", style = MaterialTheme.typography.bodySmall) }
+            GooeySwitch(g.on, { set(g.copy(on = it)) })
+        }
+        if (g.on && !over) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Want it over every app and on the lock screen? Android calls that \u201cDisplay over other apps\u201d."); OutlinedButton({ c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }) { Text("Allow it") }
+        }
+        StyleTile(GlowStyle.Electric, g, facts.level, Modifier.fillMaxWidth(), 2.6f) { set(g.copy(style = GlowStyle.Electric)) }
+        (GlowStyle.entries - GlowStyle.Electric).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) { row.forEach { s -> StyleTile(s, g, facts.level, Modifier.weight(1f)) { set(g.copy(style = s)) } } } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { GlowColor.entries.forEach { x -> Swatch(x, x == g.color, facts.level) { set(g.copy(color = x)) } } }
+        if (g.style == GlowStyle.Electric) Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Text("Buzz with it", Modifier.weight(1f), fontWeight = FontWeight.SemiBold); GooeySwitch(g.feel, { set(g.copy(feel = it)) }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Zap sound", fontWeight = FontWeight.SemiBold); Text("Not when the phone is on silent, on a call, or playing something", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.sound, { set(g.copy(sound = it)) }) }
+        }
+        Column(card) {
+            Text("Plays for ${g.seconds} seconds", fontWeight = FontWeight.SemiBold); Slider(g.seconds.toFloat(), { g = g.copy(seconds = kotlin.math.round(it).toInt()) }, valueRange = 3f..15f, onValueChangeFinished = { set(g) })
+        }
+        Column(card, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Keep a soft glow on home", fontWeight = FontWeight.SemiBold); Text("For as long as it charges", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.stay, { set(g.copy(stay = it)) }) }
+            Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Also when it's locked", fontWeight = FontWeight.SemiBold); Text(if (over) "Lights up the screen, with how full it is" else "Needs Display over other apps", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(g.locked && over, { set(g.copy(locked = it)) }) }
+        }
+        Text("Your phone's maker may show its own charging animation too. On a Samsung you can turn that one off in Settings.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 @Composable private fun StyleTile(s: GlowStyle, g: GlowChoice, level: Int, m: Modifier, shape: Float = 0.85f, onClick: () -> Unit) {
