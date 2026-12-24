@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.35.0
+- Your own keyboard, in every app. Open Keyboard, switch it on and pick it. Your old one stays, and the globe takes you back to it.
+- Seven looks: glass, jelly keys that wobble, honeycomb, chunky caps, neon, paper and bare. It can match your home screen, or sit on your own photo.
+- Every press does something: water that pushes the keys around, sparks, bubbles or light. Sounds too, or Music, where whatever you type is a tune.
+- Your helper lives on it. His eyes follow your fingers and he hides them for passwords. Touch him in any app and tell him what to do: timer 10, torch on, play a song.
+- Swipe to type, words offered as you go, and slips fixed. Delete straight after a fix puts yours back, and it's remembered.
+- Make any key yours: wider, coloured, swapped with another, or hold it to type a whole sentence.
+- What you type stays on this phone. Only the words you use are remembered, never in passwords or private browsing, and you can forget them all.
+
 ## 3.34.0
 - Every home style has its own toy now, showing your real battery, steps, calendar, notes, music and notifications. Pinch home to try them.
 - Pages: a 3D cube you spin. Hive: cells that fill with honey and slop about as you tilt. Dial: a second ring inside that is the volume. Metro: tiles that turn over to show what's waiting.
