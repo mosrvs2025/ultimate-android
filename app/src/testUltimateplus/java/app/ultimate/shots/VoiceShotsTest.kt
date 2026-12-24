@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -197,6 +198,13 @@ class VoiceShotsTest {
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
             for (y in listOf(-0.7f, 0f, 0.7f)) androidx.compose.foundation.layout.Row { for (x in listOf(-1f, -0.45f, 0f, 0.45f, 1f)) BuddyFace(l, if (x == 0f && y > 0f) Mood.Happy else Mood.Calm, Modifier.size(68.dp).padding(3.dp), turned = to(x * if (y == 0f) 1f else 0.7f, y)) } } } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-gaze")
+    }
+
+    /** The hole he leaves, at both edges, and as it is up close. */
+    @Test fun theHoleHeLeaves() {
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF33506B))) {
+            app.ultimate.orb.HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterStart).offset(x = (-30).dp)); app.ultimate.orb.HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterEnd).offset(x = 30.dp)); app.ultimate.orb.HoleFace(Modifier.size(180.dp).align(androidx.compose.ui.Alignment.Center)) } } }
+        save("helper-hole")
     }
 
     @Test fun everyFace() {

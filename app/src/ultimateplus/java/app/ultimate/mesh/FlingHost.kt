@@ -96,6 +96,8 @@ class FlingHost(context: Context, private val accepts: () -> Boolean) {
         val pi = PendingIntent.getActivity(app, id, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)
+        // The helper holds it up too, if he is here.
+        app.ultimate.orb.Travel.events.tryEmit(app.ultimate.orb.Travel.Event.Parcel(title, pi))
         if (big != null) b.setStyle(NotificationCompat.BigTextStyle().bigText(big))
         nm.notify(id, b.build())
     }

@@ -35,6 +35,13 @@ class TossTest {
         for (w in app.ultimate.orb.Wallness.entries) { assertFalse("only sticks, however hard", p.breaks(20_000f, 0.99f, w)); assertFalse(p.breaks(w.speed - 1, 1f, w)); assertTrue(p.breaks(w.speed, 1f, w)); assertTrue(w.speed > app.ultimate.orb.Body.SPLAT) }
     }
 
+    /** Barely flicked, he bounces. To stick he has to be swung a bit first, or thrown harder than a hand does by accident. */
+    @Test fun aQuickFlickOnlyBounces() {
+        val p = app.ultimate.orb.Power; val hard = app.ultimate.orb.Wallness.Brick
+        assertFalse(p.sticks(4_500f, 0f, 4_500f, hard)); assertFalse(p.sticks(6_000f, 0.2f, 4_500f, hard)); assertTrue(p.sticks(3_000f, 0.5f, 2_900f, hard)); assertTrue(p.sticks(7_500f, 0f, 4_500f, hard)); assertFalse("a slow hit", p.sticks(9_000f, 1f, 2_000f, hard))
+        assertTrue(app.ultimate.orb.Wallness.entries.zipWithNext().all { (a, b) -> a.part < b.part && a.bare < b.bare })
+    }
+
     @Test fun swingingWindsHimUpAndDraggingDoesNot() {
         val need = app.ultimate.orb.Wallness.Brick.swing; val w = app.ultimate.orb.Windup(2f); var most = 0f
         for (i in 0..200) most = maxOf(most, w.move(i * 10L, i * 10f, i * 4f, need)); assertTrue("straight across: $most", most < 0.01f)

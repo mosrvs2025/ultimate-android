@@ -25,10 +25,11 @@ import kotlin.math.hypot
 import kotlin.math.roundToInt
 
 /**
- * What it takes to go through the edge of the screen. Throwing hard isn't enough, that only sticks him to it: he has to be wound up first, swung
+ * What it takes to go through the edge of the screen. Throwing hard isn't enough: he has to be wound up first, swung
  * round or shaken for [swing] dp within three seconds, and then thrown at [speed] dp a second.
  */
-enum class Wallness(val label: String, val speed: Float, val swing: Float) { Glass("Easier", 3_000f, 1_500f), Brick("Hard", 3_500f, 2_400f), Steel("Brutal", 5_500f, 3_600f) }
+enum class Wallness(val label: String, val speed: Float, val swing: Float, /** Wound up this far, a hard throw sticks him to the edge. */ val part: Float, /** So does this fast without any. */ val bare: Float) {
+    Glass("Easier", 3_000f, 1_500f, 0.25f, 5_000f), Brick("Hard", 3_500f, 2_400f, 0.4f, 7_000f), Steel("Brutal", 5_500f, 3_600f, 0.7f, 10_000f) }
 
 /** Winding him up: how far your finger went without getting anywhere, lately. Going somewhere, however fast, doesn't count. */
 class Windup(private val u: Float) {
@@ -46,11 +47,13 @@ class Windup(private val u: Float) {
 
 /** The throwing game: how hard you throw is what you score. Pure, except for the few numbers it keeps. */
 object Power {
-    enum class Slam(val label: String, val color: Color) { Soft("Soft", Color(0xFF4FC3F7)), Good("Nice throw", Color(0xFF7DF3E6)), Hard("SPLAT!", Color(0xFF9B8CFF)), Brutal("Brutal!", Color(0xFFFFC857)), Monster("MONSTER!", Color(0xFFFF7A59)), Through("THROUGH THE WALL!", Color(0xFFFF3D7F)) }
+    enum class Slam(val label: String, val color: Color) { Soft("Soft", Color(0xFF4FC3F7)), Good("Nice throw", Color(0xFF7DF3E6)), Hard("Hard throw!", Color(0xFF9B8CFF)), Brutal("Brutal!", Color(0xFFFFC857)), Monster("MONSTER!", Color(0xFFFF7A59)), Through("THROUGH THE WALL!", Color(0xFFFF3D7F)) }
 
     /** Twice as hard is four times the points, and wound up all the way it is double. */
     fun points(speed: Float, wound: Float = 0f) = (speed / 1_000f).let { it * it * 10f * (1f + wound.coerceIn(0f, 1f)) }.roundToInt()
     fun slam(speed: Float, through: Boolean = false) = when { through -> Slam.Through; speed >= 6_500f -> Slam.Monster; speed >= 4_500f -> Slam.Brutal; speed > Body.SPLAT -> Slam.Hard; speed > 1_800f -> Slam.Good; else -> Slam.Soft }
+    /** Whether he goes flat against the edge, hitting it at [knock]. A flick, however quick, only makes him bounce. */
+    fun sticks(speed: Float, wound: Float, knock: Float, wall: Wallness) = knock > Body.SPLAT && (wound >= wall.part || speed >= wall.bare)
     fun breaks(speed: Float, wound: Float, wall: Wallness) = wound >= 1f && speed >= wall.speed
 
     private fun prefs(c: Context) = c.getSharedPreferences("orb", Context.MODE_PRIVATE)
@@ -70,16 +73,16 @@ class Meter {
     /** How fast your hand goes now, how fast it went at most, and what the bar shows, in dp a second. */
     var hand = 0f; var peak = 0f; private set; var bar = 0f; private set
     /** How much of it is there, 0..1. */ var there = 0f; private set
-    var wall = Wallness.Brick; private set; /** How far wound up, 0..1. */ var wound = 0f; private set; private var through = false; private var clock = 0f; var best = 0; private set
+    var wall = Wallness.Brick; private set; /** How far wound up, 0..1. */ var wound = 0f; private set; private var through = false; private var flat = false; private var clock = 0f; var best = 0; private set
     var points = -1; private set; var record = false; private set; private var scored = -1f; private var up = false; private var gone = false
 
-    fun clear() { hand = 0f; peak = 0f; bar = 0f; there = 0f; points = -1; scored = -1f; up = false; gone = false; wound = 0f; through = false }
+    fun clear() { hand = 0f; peak = 0f; bar = 0f; there = 0f; points = -1; scored = -1f; up = false; gone = false; wound = 0f; through = false; flat = false }
     fun start(wallNow: Wallness, bestSoFar: Int) { clear(); wall = wallNow; best = bestSoFar }
     /** It only comes up for a real wind-up: moving the helper somewhere else isn't a game. */
     fun pull(speed: Float, woundUp: Float = 0f) { hand = speed; wound = woundUp; if (speed > SHOWS || woundUp > 0.3f) up = true }
     /** Let go this fast: that is what counts. */
     fun release(speed: Float) { hand = speed; peak = speed; up = true }
-    fun score(p: Int, isRecord: Boolean, wentThrough: Boolean = false) { points = p; through = wentThrough; record = isRecord; scored = 0f; hand = 0f }
+    fun score(p: Int, isRecord: Boolean, wentThrough: Boolean = false, stuck: Boolean = false) { points = p; through = wentThrough; flat = stuck; record = isRecord; scored = 0f; hand = 0f }
     /** Put down, not thrown. */
     fun away() { gone = true; hand = 0f }
     fun step(dt: Float) {
@@ -100,8 +103,8 @@ class Meter {
             drawRect(Brush.horizontalGradient(0f to Color(0xFF4FC3F7), 0.35f to Color(0xFF8E7CFF), 0.62f to Color(0xFFFFC857), 0.85f to Color(0xFFFF3D7F), startX = x, endX = x + w), Offset(x + shake, y), Size(to, h), alpha = there)
             drawRect(Color.White.copy(alpha = 0.35f * there), Offset(x + shake, y + 3 * u), Size(to, h * 0.22f))
         }
-        // Where he splats and sticks.
-        val a = x + shake + w * (Body.SPLAT / full); drawLine(Color.White.copy(alpha = 0.7f * there), Offset(a, y + 4 * u), Offset(a, y + h - 4 * u), 1.6f * u)
+        // Where he splats and sticks: a lot sooner once he is wound up a bit.
+        val a = x + shake + w * ((if (wound >= wall.part) Body.SPLAT else wall.bare) / full).coerceAtMost(1f); drawLine(Color.White.copy(alpha = 0.7f * there), Offset(a, y + 4 * u), Offset(a, y + h - 4 * u), 1.6f * u)
         // How far he is wound up. All the way, and there is a crack in the bar to throw him through.
         val ready = wound >= 1f; val glow = if (ready) 0.7f + 0.3f * cos(clock * 22f) else 1f
         if (wound > 0.05f && scored < 0f) { val y2 = y + h + 9 * u; drawRoundRect(Color(0xD0101420), Offset(x, y2), Size(w, 9 * u), CornerRadius(5 * u), alpha = there); drawRoundRect(Color(0xFFFFD76A), Offset(x + 1.5f * u, y2 + 1.5f * u), Size((w - 3 * u) * wound, 6 * u), CornerRadius(3 * u), alpha = there * glow) }
@@ -112,7 +115,7 @@ class Meter {
         if (scored < 0f) { if (wound > 0.3f) line(if (ready) "NOW THROW HIM!" else "Winding up…", y + h + 24 * u, if (ready) 24 else 16, if (ready) Color(0xFFFFD76A) else Color.White, FontWeight.ExtraBold, 1f); return@with }
         val pop = 1f + 1.6f * exp(-11f * scored) * cos(16f * scored); val count = (points * (1f - exp(-9f * scored)) + 0.5f).toInt().let { if (scored > 0.6f) points else it }
         line("+$count", y + h + 14 * u, 64, slam.color, FontWeight.Black, pop.coerceAtLeast(0.2f))
-        line(slam.label, y + h + 92 * u, 22, Color.White, FontWeight.ExtraBold, (1f - exp(-14f * (scored - 0.1f).coerceAtLeast(0f))).coerceAtLeast(0.01f))
+        line(if (flat && !through) "SPLAT!" else slam.label, y + h + 92 * u, 22, Color.White, FontWeight.ExtraBold, (1f - exp(-14f * (scored - 0.1f).coerceAtLeast(0f))).coerceAtLeast(0.01f))
         line(if (record) "New best!" else "Best $best", y + h + 122 * u, 15, if (record) Color(0xFFFFD76A) else Color.White, FontWeight.SemiBold, (1f - exp(-14f * (scored - 0.22f).coerceAtLeast(0f))).coerceAtLeast(0.01f))
     }
     companion object { const val SHOWS = 1_900f; const val STAYS = 2.3f; /** The end of the bar. */ const val FULL = 9_000f }

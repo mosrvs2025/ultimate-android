@@ -31,13 +31,12 @@ class AppLeavingTest {
         fun own(screen: String) = AppLeaving.cameFrom(listOf(note("video", 1_500, Event.ACTIVITY_PAUSED), note("us", 100, Event.ACTIVITY_PAUSED, screen)), now, "Home", ours = "us", main = "Main")
         assertNull("the voice card", own("Voice")); assertEquals("us", own("Main"))
     }
-    @Test fun theCardWearsTheIconsOwnColour() {
-        val icon = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888); Canvas(icon).apply { drawColor(-0x1); drawCircle(96f, 96f, 60f, Paint().apply { color = 0xFFE02020.toInt() }) }
-        val c = AppLeaving.colour(icon); assertTrue(c shr 16 and 255 > 200); assertTrue(c and 255 < 60)
-        assertEquals("grey icons get a quiet card", 0xFF3A4356.toInt(), AppLeaving.colour(Bitmap.createBitmap(64, 64, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF808080.toInt()) }))
-        val card = AppLeaving.draw(icon, 200, 400); assertEquals(200, card.width); assertEquals("round corners", 0, card.getPixel(0, 0) ushr 24); assertEquals(-0x1, card.getPixel(100, 172))
+    @Test fun nothingIsDrawnBehindTheIcon() {
+        assertEquals("only fire", 0, AppLeaving.nothing.getPixel(4, 4))
+        val icon = Bitmap.createBitmap(192, 192, Bitmap.Config.ARGB_8888); Canvas(icon).drawCircle(96f, 96f, 60f, Paint().apply { color = 0xFFE02020.toInt() })
+        AppLeaving.forTests = "x" to icon; try { val b = kotlinx.coroutines.runBlocking { AppLeaving.icon(org.robolectric.RuntimeEnvironment.getApplication(), "x")!! }; assertEquals(0, b.getPixel(0, 0) ushr 24); assertEquals(255, b.getPixel(96, 96) ushr 24) } finally { AppLeaving.forTests = null }
     }
-    @Test fun aPictureThatCantBeUsedGivesWayToTheCard() {
+    @Test fun aPictureThatCantBeUsedGivesWayToTheIcon() {
         assertTrue(AppLeaving.fits(540, 1170, 1080f, 2340f)); assertFalse("a sideways video", AppLeaving.fits(1170, 540, 1080f, 2340f))
         val b = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888); b.eraseColor(-0x1000000); assertTrue("an app that hides itself", AppLeaving.blank(b)); b.eraseColor(0xFF203040.toInt()); assertFalse(AppLeaving.blank(b))
     }

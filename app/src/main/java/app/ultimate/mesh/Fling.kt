@@ -104,6 +104,8 @@ object DeviceFling {
         suspend fun app(targetId: String, pkg: String, label: String): String?
         suspend fun text(targetId: String, text: String): String?
         suspend fun file(targetId: String, name: String, mime: String, bytes: ByteArray, progress: (Float) -> Unit = {}): String?
+        /** Something for the helper on that phone (see [app.ultimate.orb.Travel]). Throws when it says no or doesn't answer. */
+        suspend fun buddy(targetId: String, args: Map<String, String>): String? = throw IllegalStateException("not possible here")
     }
 
     @Volatile var provider: Provider? = null

@@ -19,7 +19,7 @@ class VoiceParserTest {
 
     private fun kind(s: Say): String = when (s) {
         is Say.Play -> "play ${s.app?.label ?: "-"} ${s.what ?: "-"}"; is Say.Media -> s.key.name; is Say.Volume -> if (s.steps > 0) "up" else "down"; is Say.Go -> "go ${s.saved?.name ?: s.to}"
-        is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
+        is Say.Hop -> "hop ${s.to}"; is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
         is Say.Control -> when (val q = s.quick) { is Quick.Timer -> "timer ${q.seconds}"; is Quick.Alarm -> "alarm ${q.hour}:${q.minute}"; is Quick.Sum -> "sum ${q.answer}"; is Quick.Controls -> "set ${q.list[0].name} ${q.value ?: q.on}" }
     }
 
@@ -408,5 +408,11 @@ i'm good thanks|bye
     @Test fun theirOwnWordsAreKept() {
         assertEquals("Who won the Lakers game", VoiceParser.strip("Hey, can you, Who won the Lakers game"))
         assertEquals(Say.Note("Pick up Sam's cake, 5 pm"), parser.parse("Make a note Pick up Sam's cake, 5 pm"))
+    }
+
+    @Test fun offToTheOtherPhone() {
+        val p = VoiceParser(emptyList())
+        for (t in listOf("go to my flip", "Jump over to my other phone", "hop to the Z Flip 6 please", "go to the other one", "visit my flip")) assertTrue(t, p.parse(t) is Say.Hop)
+        for (t in listOf("go to work", "go to my mom's house", "jump to the next song", "go to the store", "fly to Boston", "go to my phone")) assertTrue(t, p.parse(t) !is Say.Hop)
     }
 }

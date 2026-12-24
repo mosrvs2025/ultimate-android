@@ -414,7 +414,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val byYou = s.you?.nearest
         return s.peers.filter { it.id in s.alive }.map { p ->
             val band = s.bleBands[p.id]
-            DeviceFling.Target(p.id, p.name, p.profile.kind.key, p.id == byYou || band == MeshBleCodec.Band.Touching || band == MeshBleCodec.Band.Near)
+            DeviceFling.Target(p.id, label(p), p.profile.kind.key, p.id == byYou || band == MeshBleCodec.Band.Touching || band == MeshBleCodec.Band.Near)
         }.sortedWith(compareByDescending<DeviceFling.Target> { it.id == byYou }.thenByDescending { it.near })
     }
 
@@ -426,6 +426,11 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
             _state.update { it.copy(flows = it.flows + Flow(it.selfId, targetId, System.currentTimeMillis(), true)) }
             null
         } catch (e: Exception) { log("could not send $what to $name: ${e.message}"); e.message ?: "it did not answer" }
+    }
+
+    override suspend fun buddy(targetId: String, args: Map<String, String>): String? = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val n = node ?: throw IllegalStateException("Octopus Mesh is off")
+        n.command(targetId, Cmd.BUDDY, args, 2_500); null
     }
 
     private fun toWeb(targetId: String, json: String): String? =

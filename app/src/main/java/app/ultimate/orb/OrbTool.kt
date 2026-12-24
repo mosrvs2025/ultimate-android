@@ -123,7 +123,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             }
             var tosses by remember { mutableStateOf(Buddy.tosses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides. Really fast, and it splats" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tosses, { tosses = it; Buddy.setTosses(context, it) })
             }
             // The game: how hard you throw is what you score.
@@ -133,7 +133,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                     Column(Modifier.weight(1f)) { Text("Power meter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(meter, { meter = it; Power.set(context, it) })
                 }
-                Text("Breaking through the screen. Throwing hard only sticks him to the edge. Swing him round and round until he is wound up, then throw!", style = MaterialTheme.typography.bodyMedium)
+                Text("Breaking through the screen. A flick only makes him bounce. Swing him round first and a hard throw splats him on the edge. Wound up all the way, he goes right through it.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
                 if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }
@@ -169,6 +169,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                     Column(Modifier.weight(1f)) { Text("Has feelings about your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (app.ultimate.glow.Surroundings.sees(context)) "Plugging in, a low battery, Wi-Fi, headphones, heat" else "Plugging in, a low battery, headphones, heat", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(vibes, { vibes = it; Buddy.setVibes(context, it) })
                 } }
+            TravelCard()
             CheckIns()
             // Where it rests after you move it.
             var place by remember { mutableStateOf(OrbSettings.place(context)) }
@@ -238,5 +239,24 @@ private fun CheckIns() {
             Text(java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d")), Modifier.weight(1f)); Text(f.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
         Text("Kept only on this phone.", style = MaterialTheme.typography.bodySmall); androidx.compose.material3.TextButton({ ThoughtStore.forget(context); days = emptyMap() }) { Text("Forget these") }
+    }
+}
+
+/** Going to your other phones. Only where the phones can reach each other. */
+@Composable
+private fun TravelCard() {
+    if (app.ultimate.mesh.DeviceFling.provider == null) return
+    val context = LocalContext.current; var on by remember { mutableStateOf(Travel.on(context)) }; val away by Travel.away.collectAsState()
+    var phones by remember { mutableStateOf(Travel.phones()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { phones = Travel.phones(); kotlinx.coroutines.delay(3_000) } }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Visits my other phones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Throw him through the edge and he comes out on the other one", style = MaterialTheme.typography.bodySmall) }
+            GooeySwitch(on, { on = it; Travel.set(context, it) })
+        }
+        val gone = away
+        if (gone != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("He's on your ${gone.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.home(context) }) { Text("Call him back") } }
+        else if (on && phones.isEmpty()) Text("No other phone is connected now. Turn on Octopus Mesh on both, with the same code.", style = MaterialTheme.typography.bodyMedium)
+        else if (on && OrbService.on(context)) phones.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.go(context, p.id, p.name) }) { Text("Send him") } } }
     }
 }
