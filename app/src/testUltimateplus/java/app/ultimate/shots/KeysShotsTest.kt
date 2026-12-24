@@ -9,7 +9,8 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.click
@@ -39,7 +40,7 @@ import java.io.File
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], application = UltimateApp::class, qualifiers = "w384dp-h900dp-notnight-xhdpi")
 class KeysShotsTest {
-    @get:Rule val compose = createComposeRule()
+    @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val c: Context get() = ApplicationProvider.getApplicationContext()
     private fun file(n: String) = File(System.getProperty("shots.dir") ?: "../docs/screenshots", "$n.png")
     private fun save(n: String) = compose.onRoot().captureRoboImage(file(n), RoborazziOptions(taskType = RoborazziTaskType.Record))
@@ -71,7 +72,11 @@ class KeysShotsTest {
 
     @Test fun itsPage() {
         compose.mainClock.autoAdvance = false; KeyStore.set(c, KeySettings(home = false)); compose.setContent { UltimateTheme { KeysPage({}, KeysReady.InUse) } }
-        compose.mainClock.advanceTimeBy(800); save("keys-page"); compose.onNodeWithText("Keys").performClick(); compose.mainClock.advanceTimeBy(800); compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.055f, height * 0.785f)) }; compose.mainClock.advanceTimeBy(600); compose.onNodeWithText("Holding it types").assertExists(); save("keys-page-keys"); compose.onNodeWithText("Shape").performClick(); compose.mainClock.advanceTimeBy(800); save("keys-page-shape")
+        compose.mainClock.advanceTimeBy(800); save("keys-page"); compose.onNodeWithText("Keys").performClick(); compose.mainClock.advanceTimeBy(800); fun find(x: android.view.View): KeysView? = (x as? KeysView) ?: (x as? android.view.ViewGroup)?.let { g -> (0 until g.childCount).firstNotNullOfOrNull { find(g.getChildAt(it)) } }
+        val b = find(compose.activity.window.decorView)!!; val q = b.keys.first { it.key.id == "q" }; println("DIAG editing=${b.editing} size=${b.width}x${b.height} attached=${b.isAttachedToWindow} q=${q.cx},${q.cy}")
+        compose.onNodeWithContentDescription("Your keyboard").performTouchInput { println("DIAG node ${width}x$height"); click(androidx.compose.ui.geometry.Offset(q.cx, q.cy)) }; println("DIAG chosen=${b.chosen}"); compose.mainClock.advanceTimeBy(600); println("DIAG after=${b.chosen}")
+        if (b.chosen == null) { val t = android.os.SystemClock.uptimeMillis(); val m = android.view.MotionEvent.obtain(t, t, 0, q.cx, q.cy, 0); compose.runOnUiThread { println("DIAG direct=${b.dispatchTouchEvent(m)} ${b.chosen}") }; compose.mainClock.advanceTimeBy(600) }
+        compose.onNodeWithText("Holding it types").assertExists(); save("keys-page-keys"); compose.onNodeWithText("Shape").performClick(); compose.mainClock.advanceTimeBy(800); save("keys-page-shape")
     }
     @Test fun setup() { compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { KeysPage({}, KeysReady.Off) } }; compose.mainClock.advanceTimeBy(600); compose.onNodeWithText("Switch it on").assertExists(); save("keys-setup") }
 
