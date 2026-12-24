@@ -80,18 +80,18 @@ def info():
     charge = cond([("low", "[BATTERY_PERCENT] <= 20", cell("#FFFF5252")), ("charging", "[BATTERY_CHARGING_STATUS]", cell("#FF4CD98A"))], cell(B))
     # Alfie keeps you company under the time.
     blink = "clamp(abs(fract(%s / 5) - 0.96) * 45, 0.1, 1)" % S; look = "clamp(sin(%s * %f) * 8, -4, 4)" % (S, PI2 * 4 / 60)
-    eyes = [draw(el("RoundRectangle", fill(C), x=0, y=0, width=11, height=17, cornerRadiusX=5, cornerRadiusY=5), tr("scaleY", blink), tr("x", "%d + %s" % (x, look)), x=x, y=276, w=11, h=17) for x in (206, 233)] + [draw(arc(7, 120, 240, C, 3, cx=225, cy=295))]
+    eyes = [draw(el("RoundRectangle", fill(C), x=0, y=0, width=11, height=17, cornerRadiusX=5, cornerRadiusY=5), tr("scaleY", blink), tr("x", "%d + %s" % (x, look)), x=x, y=268, w=11, h=17) for x in (206, 233)] + [draw(arc(7, 120, 240, C, 3, cx=225, cy=287))]
     second = group("second", tr("angle", "6 * " + S), draw(dot(225, 7, 3.5, "#FFFFFFFF")), pivotX=0.5, pivotY=0.5)
     # Where the day's temperature is between its lowest and its highest.
     warm = group("warm", tr("angle", "60 * clamp(([WEATHER.TEMPERATURE] - [WEATHER.DAY_TEMPERATURE_LOW]) / clamp([WEATHER.DAY_TEMPERATURE_HIGH] - [WEATHER.DAY_TEMPERATURE_LOW], 1, 200), 0, 1)"),
                  draw(dot(225 + R * math.sin(math.radians(195)), 225 - R * math.cos(math.radians(195)), 8, "#FFFFFFFF")), pivotX=0.5, pivotY=0.5)
     date = text(0, 30, 22, DATE, "#CCFFFFFF", w=96)
-    sky = cond([("known", "[WEATHER.IS_AVAILABLE]", [draw(arc(R, 195, 255, C, 11), alpha=55), warm, corner("sky", 76, 298, el("Launch", target="CALENDAR"), date, weather(24, 46), text(29, 34, 26, tmpl("%d°", "[WEATHER.TEMPERATURE]"), weight="MEDIUM", x=38, w=58))])],
-               [draw(arc(R, 195, 255, C, 11), alpha=55), corner("day", 76, 298, el("Launch", target="CALENDAR"), text(4, 26, 20, tmpl("%s", "[DAY_OF_WEEK_S]"), "#CCFFFFFF", w=96), value(tmpl("%s", "[DAY]")))])
+    sky = cond([("known", "[WEATHER.IS_AVAILABLE]", [draw(arc(R, 195, 255, C, 11), alpha=55), warm, corner("sky", 74, 274, el("Launch", target="CALENDAR"), date, weather(24, 46), text(29, 34, 26, tmpl("%d°", "[WEATHER.TEMPERATURE]"), weight="MEDIUM", x=38, w=58))])],
+               [draw(arc(R, 195, 255, C, 11), alpha=55), corner("day", 74, 274, el("Launch", target="CALENDAR"), text(4, 26, 20, tmpl("%s", "[DAY_OF_WEEK_S]"), "#CCFFFFFF", w=96), value(tmpl("%s", "[DAY]")))])
     return [glow(225, 225, 200, B, 60), second,
             gauge(285, "([HEART_RATE] - 40) / 140", "#FFFF5E7E"), corner("heart", 76, 78, heart, cond([("beating", "[HEART_RATE] > 0", [value(tmpl("%s", "round([HEART_RATE])"))])], [value("–", color="#88FFFFFF")]), target="HEALTH_HEART_RATE"),
             gauge(15, "[BATTERY_PERCENT] / 100", B), corner("battery", 278, 78, charge, value(tmpl("%s%%", "[BATTERY_PERCENT]")), target="BATTERY_STATUS"),
-            gauge(105, "[STEP_PERCENT] / 100", A), corner("steps", 278, 298, feet, value(tmpl("%s", "[STEP_COUNT]"), y=34, size=25)), sky,
+            gauge(105, "[STEP_PERCENT] / 100", A), corner("steps", 280, 274, feet, value(tmpl("%s", "[STEP_COUNT]"), y=34, size=25)), sky,
             clock(158, 112, 106, weight="MEDIUM"), *eyes]
 
 def orbit():
@@ -160,7 +160,7 @@ def face():
     styles = el("ListConfiguration", [el("ListOption", group("style_" + n, ambient("alpha", 0), *f()), id=i) for n, f, i in STYLES], id="style")
     # Always-on: a thin clock on black, the date, and Alfie asleep. Few lit dots, so it's easy on the battery and the screen.
     still = group("ambient", ambient("alpha", 255), draw(arc(20, 118, 242, "#FF8A93A6", 5, cx=185, cy=118)), draw(arc(20, 118, 242, "#FF8A93A6", 5, cx=265, cy=118)), clock(165, 120, 104, color="#FFC9D1E0", weight="THIN"), text(286, 40, 26, DATE, "#FF8A93A6"), alpha=0)
-    scene = el("Scene", [styles, slot(1, 108, "SUNRISE_SUNSET"), slot(2, 342, "NEXT_EVENT"), still], backgroundColor="#FF000000")
+    scene = el("Scene", [styles, slot(1, 108, "SUNRISE_SUNSET"), slot(2, 360, "NEXT_EVENT"), still], backgroundColor="#FF000000")
     return el("WatchFace", [el("Metadata", key="CLOCK_TYPE", value="DIGITAL"), el("Metadata", key="PREVIEW_TIME", value="10:08:32"), cfg, scene], width=450, height=450)
 
 if __name__ == "__main__":
