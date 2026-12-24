@@ -20,6 +20,14 @@ is a switch, off to begin with; not every car sends that button to the phone.
 | "Where did I park?", "how was my last drive?", "did Sam text me?" | Answered from the phone's own records, the same as [Ask](ASK.md) |
 | Anything about the world | It says it doesn't know, and passes your words to an AI app or the web when you tap |
 
+## Your AI apps
+
+The AI apps you have sit in a small row under the helper: tap one and it opens. If you had already said something, your words are ready in it when that app takes shared
+text, and nothing is sent until you send it there. When the phone has no answer the row grows, with names. Hold the row, or open the card's settings, to choose which ones and in which order; choose none and it is gone.
+It starts with the ones among your home favourites.
+
+![Your AI apps](screenshots/voice-ais.png)
+
 ## What stays on the phone
 
 - It listens only while the card is open, and stops when the card closes. What you say isn't kept.

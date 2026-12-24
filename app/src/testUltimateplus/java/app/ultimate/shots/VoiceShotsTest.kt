@@ -1,5 +1,7 @@
 package app.ultimate.shots
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -81,6 +83,29 @@ class VoiceShotsTest {
     @Test fun hearing() { show(VoiceScreen(VoiceMode.Listening, heard = "where did I park")); save("voice-hearing") }
     @Test fun answered() { show(VoiceScreen(VoiceMode.Answer, heard = "where did I park", reply = VoiceReply("Parked 2 hours ago", "Today at 3:10 PM · good to about 8 m", listOf(AskRow("Show it on the map") {})))); save("voice-answer"); compose.onNodeWithText("Show it on the map").performClick(); assertEquals(listOf("Show it on the map"), ran) }
     @Test fun handsOver() { show(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", listOf("Ask Claude", "Ask ChatGPT", "Search the web").map { AskRow(it) {} }))); save("voice-elsewhere") }
+    // ---- your AI apps
+
+    private val ais = listOf("ai.x.grok" to "Grok Bot", "com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.perplexity" to "Perplexity").map { (p, l) -> app.ultimate.voice.AiApp(p, l) }
+    private var picked by androidx.compose.runtime.mutableStateOf(ais.take(4).map { it.pkg }); private val opened = ArrayList<String>()
+    private fun showWithAis(s: VoiceScreen) { compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
+            VoiceCard(s, { 0.5f }, talk = true, typing = false, carButton = false, onMic = {}, onClose = {}, onSay = {}, onRow = {}, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, onStay = {},
+                ais = app.ultimate.voice.AiShelf(ais, app.ultimate.voice.AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it })) } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(700) }
+
+    @Test fun yourAisAreOneTapAway() {
+        showWithAis(VoiceScreen(VoiceMode.Listening)); save("voice-ais"); compose.onNodeWithContentDescription("Open Claude").performClick(); assertEquals(listOf("Claude"), opened)
+        compose.onNodeWithContentDescription("Open Perplexity").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Voice settings").performClick(); compose.mainClock.advanceTimeBy(300)
+        compose.onNodeWithText("Gemini").performClick(); compose.mainClock.advanceTimeBy(100); compose.onNodeWithText("Perplexity").performClick(); compose.mainClock.advanceTimeBy(300)
+        assertEquals(listOf("ai.x.grok", "com.anthropic.claude", "com.openai.chatgpt", "ai.perplexity"), picked); save("voice-ais-settings")
+    }
+    @Test fun noAnswerPutsThemUpFront() {
+        showWithAis(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", ais.take(4).map { AskRow("Ask " + it.label, "", it.pkg) {} } + AskRow("Search the web") {}, pass = true)))
+        save("voice-ais-pass"); compose.onNodeWithText("Ask Claude").assertDoesNotExist(); compose.onNodeWithText("Search the web").assertIsDisplayed(); compose.onNodeWithContentDescription("Ask Grok Bot").performClick(); assertEquals(listOf("Grok Bot"), opened)
+    }
+    @Test @Config(qualifiers = "w832dp-h384dp-land-notnight-xxhdpi") fun sidewaysTheyStillFit() { showWithAis(VoiceScreen(VoiceMode.Listening)); save("voice-ais-flat"); compose.onNodeWithContentDescription("Open Gemini").assertIsDisplayed(); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
+
     @Test fun options() { show(VoiceScreen(VoiceMode.Idle)); compose.onNodeWithContentDescription("Voice settings").performClick(); compose.mainClock.advanceTimeBy(300); save("voice-settings"); compose.onNodeWithText("Answer out loud").assertIsDisplayed() }
     @Config(qualifiers = "w832dp-h384dp-land-notnight-xhdpi") @Test fun sideways() { show(VoiceScreen(VoiceMode.Listening)); save("voice-car-sideways"); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
 
