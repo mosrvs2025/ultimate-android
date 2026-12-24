@@ -130,7 +130,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             if (tosses) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 var meter by remember { mutableStateOf(Power.on(context)) }; var wall by remember { mutableStateOf(Power.wall(context)) }; var best by remember { mutableStateOf(Power.best(context)) }; val through = if (best == 0) 0 else Power.through(context)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) { Text("Power meter", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
+                    Column(Modifier.weight(1f)) { Text("Power ring and points", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(meter, { meter = it; Power.set(context, it) })
                 }
                 Text("Breaking through the screen. A flick only makes him bounce. Swing him round first and a hard throw splats him on the edge. Wound up all the way, he goes right through it.", style = MaterialTheme.typography.bodyMedium)

@@ -141,8 +141,11 @@ class VoiceShotsTest {
     @Test fun throwingGame() {
         compose.mainClock.autoAdvance = false
         compose.setContent { val words = androidx.compose.ui.text.rememberTextMeasurer(); androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(3_100f, 1f); step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(2.4f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(6_200f); step(1 / 60f) }; release(6_200f); score(384, true); repeat(60) { step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(3_100f, 1f); step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width * 0.7f, size.height / 2), 26 * u) }
+                Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(2_100f, 0.6f); step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height / 2), 26 * u) }
+                for (f in listOf(0.3f, 0.7f)) drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(size.width * f, size.height / 2)) }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(2.4f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(6_200f); step(1 / 60f) }; release(6_200f); score(384, true); repeat(30) { step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width - 26 * u, size.height / 2), 26 * u) }
+                drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(size.width - 26 * u, size.height / 2)) }
             androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(4.6f)) { val u = 1.dp.toPx(); clipRect { Smash(u).apply { burst(Wall.Right, androidx.compose.ui.geometry.Offset(size.width, 130 * u), 4); repeat(12) { step(1 / 60f) }; burst(Wall.Floor, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height), 9); repeat(7) { step(1 / 60f) }; draw(this@Canvas) } } }
         } }
         compose.waitForIdle(); save("helper-game")
