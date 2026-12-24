@@ -67,10 +67,35 @@ class ShiftTest {
         assertEquals("Carts", again.addJob("cart")!!.name); assertEquals("Recovery", again.addJob("recovery")!!.name); assertEquals("Break", again.jobs.value.last().name)
         file.writeText("not json"); assertNull(Shifts(c, file).now.value); assertTrue(file.parentFile!!.list()!!.any { it.startsWith(file.name + ".unreadable") })
     }
+    @Test fun asksAtTheTopOfEachHour() {
+        val z = java.time.ZoneId.of("UTC"); val h = Hours.H; val five = Hours.of(t0, z); val start = five + 30 * m; val s = Shift(start, until = five + 6 * h)
+        assertEquals("whole hours only", (1..5).map { five + it * h }, Hours.all(s, start, z)); assertNull(Hours.ask(s, start + m, Job.STARTERS, z, false))
+        val six = five + h; val r = Hours.ask(s, six + 2000, Job.STARTERS, z, false)!!; assertEquals(listOf("Carts", "Sweeps", "Nothing"), r.choices.map { it.first }); assertTrue(r.text, r.text.endsWith("carts, sweeps or nothing?"))
+        assertNull("once", Hours.ask(s.copy(said = setOf(r.key)), six + 9 * m, Job.STARTERS, z, false)); assertNull("shift over", Hours.ask(s, five + 6 * h + m, Job.STARTERS, z, false))
+        // Answered twenty minutes late: it still counts from the top of the hour.
+        var a = Hours.set(Hours.turn(s, six + 2000, z), six, "Sweeps", six + 20 * m); assertEquals("Sweeps", a.job); assertEquals(six, a.turns.last().from)
+        assertNull("no pace question in an hour you answered", ShiftTalk.pick(a.walk(60, 20, 95), start + 80 * m, Job.STARTERS, emptyMap(), true, settled = true))
+        // The next hour isn't taken for granted, unless it was planned.
+        assertNull(Hours.turn(a, six + h + 2000, z).job); a = Hours.set(a, six + h, "Carts", six + 21 * m); assertEquals("not yet", "Sweeps", a.job); a = Hours.turn(a, six + h + 2000, z); assertEquals("Carts", a.job)
+        val told = Hours.ask(a, six + h + 2000, Job.STARTERS, z, false)!!; assertTrue(told.text, "You have carts till" in told.text && told.choices.isEmpty())
+        // A break in between stays where it was.
+        val b = Hours.set(ShiftMath.on(Shift(six), "Break", six + 10 * m), six, "Carts", six + 30 * m); assertEquals(listOf("Carts", "Break", "Carts"), b.turns.map { it.job }); assertNull(Hours.set(b, six + h, "", six + h + m).job)
+        assertEquals(six + h, Hours.named(s, (java.time.Instant.ofEpochMilli(six + h).atZone(z).hour + 11) % 12 + 1, start, z))
+    }
+    @Test fun usualHoursFindTheShift() {
+        val z = java.time.ZoneId.of("UTC"); val day = java.time.LocalDate.of(2026, 1, 5); fun at(d: java.time.LocalDate, h: Int, mi: Int = 0) = d.atTime(h, mi).atZone(z).toInstant().toEpochMilli()
+        val u = Usual(9 * 60 + 15, 14 * 60, setOf(1, 3)); assertEquals(at(day, 9, 15) to at(day, 14), u.around(at(day, 8), z)); assertNull("a Tuesday", u.around(at(day.plusDays(1), 10), z)); assertNull(u.around(at(day, 15), z)); assertEquals(at(day.plusDays(2), 9, 15), u.next(at(day, 10), z))
+        val night = Usual(22 * 60, 6 * 60); assertEquals(at(day, 6), night.around(at(day, 2), z)!!.second); val s = Shifts(c, File(c.cacheDir, "u-${System.nanoTime()}.json")) { t0 }; s.usual = u; assertEquals(u, s.usual); s.usual = null; assertNull(s.usual)
+    }
+    @Test fun anHourAnsweredFromAButton() {
+        val file = File(c.cacheDir, "h-${System.nanoTime()}.json"); val h = Hours.of(t0); val a = Shifts(c, file) { h + 3 * m }; a.begin(h - 30 * m); assertTrue(a.act("hour|$h|Sweeps")!!.startsWith("Sweeps till")); assertEquals("Sweeps", a.now.value!!.job)
+        assertEquals(a.now.value, Shifts(c, file).now.value); assertEquals("Nothing this hour. Nice!", a.act("hour|$h|")); assertNull(a.now.value!!.job); a.on("Carts"); assertEquals("Carts", a.now.value!!.job)
+    }
     @Test fun saidOutLoud() {
         val p = VoiceParser(emptyList()); fun w(x: String) = p.parse(x) as? Say.Work
         assertEquals("carts", w("I'm on carts")!!.job.lowercase()); assertEquals("sweeps", w("I'm on sweeps now")!!.job.lowercase()); assertEquals("break", w("i'm on break")!!.job); assertEquals("register", w("they put me on register")!!.job)
         assertEquals(WorkDo.Begin, w("start my shift")!!.what); assertEquals(WorkDo.Begin, w("clock me in")!!.what); assertEquals(WorkDo.Begin, w("I'm at work")!!.what); assertEquals(WorkDo.End, w("I'm off work")!!.what); assertEquals(WorkDo.End, w("clock out")!!.what); assertEquals(WorkDo.How, w("how's my shift going")!!.what); assertEquals(WorkDo.How, w("how many steps did I take at work")!!.what)
+        val h = w("I have sweeps from 7 to 8")!!; assertEquals(WorkDo.Plan, h.what); assertEquals("sweeps" to (7 to 8), h.job to (h.from to h.to)); assertEquals(8 to 9, w("I'm on carts at 8")!!.let { it.from to it.to }); assertEquals(12 to 1, w("I got sweeps at 12")!!.let { it.from to it.to })
         for (x in listOf("I'm on my way", "I'm on it", "I'm driving", "take me to work", "stop", "I'm on vacation")) assertNull(x, w(x))
         assertEquals("Break", Job.match("my lunch break", Job.STARTERS)!!.name); assertNull(Job.match("the moon", Job.STARTERS))
     }

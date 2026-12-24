@@ -24,9 +24,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -150,6 +153,16 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
                         JobChip("New", MaterialTheme.colorScheme.outline, false, plus = true) { adding = true }
                     }
                 }
+                val hours = Hours.all(cur, now)
+                if (hours.isNotEmpty()) Panel {
+                    Text("Hour by hour", fontWeight = FontWeight.SemiBold); Text("Know your hours already? Fill them in and it won't ask.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val pick = Hours.recent(cur, jobs)
+                    hours.forEach { h -> val live = now in h until h + Hours.H; val had = cur.plan[h]
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(if (live) Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest) else Modifier).padding(horizontal = 10.dp, vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(Hours.label(h, ZoneId.systemDefault(), h24), Modifier.width(70.dp), fontWeight = if (live) FontWeight.Bold else FontWeight.Normal, maxLines = 1)
+                            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { (pick.map { it.name } + "").forEach { n -> HourChip(n.ifBlank { "Nothing" }, if (n.isBlank()) REST else tint(n, jobs), had != null && had.equals(n, true)) { shifts.hour(h, n) } } }
+                        } }
+                }
                 val by = ShiftMath.byJob(cur, now).filter { it.first != null }
                 if (by.isNotEmpty()) Panel { Text("So far", fontWeight = FontWeight.SemiBold); JobBars(by, jobs) }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -196,6 +209,9 @@ private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCur
         if (plus) Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Text(name, fontWeight = FontWeight.SemiBold, fontSize = 16.sp, color = if (on) Color(0xFF0B1220) else MaterialTheme.colorScheme.onSurface) }
 }
 
+@Composable private fun HourChip(name: String, color: Color, on: Boolean, click: () -> Unit) { val back by animateColorAsState(if (on) color else color.copy(alpha = 0.14f), label = "hour")
+    Box(Modifier.clip(CircleShape).background(back).selectable(on, onClick = click).heightIn(min = 44.dp).padding(horizontal = 13.dp), contentAlignment = Alignment.Center) { Text(name, fontSize = 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal, color = if (on) Color(0xFF0B1220) else MaterialTheme.colorScheme.onSurface) } }
+
 @Composable private fun JobBars(by: List<Pair<String?, Span>>, jobs: List<Job>) { val most = by.maxOfOrNull { it.second.to }?.coerceAtLeast(1) ?: 1
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { by.forEach { (j, x) -> Column { Row { Text(j.orEmpty(), Modifier.weight(1f)); Text("${ShiftMath.time(x.to)}, ${ShiftMath.num(x.steps)} steps", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         val w by animateFloatAsState(x.to.toFloat() / most, spring(0.7f, 200f), label = "bar"); Box(Modifier.padding(top = 4.dp).fillMaxWidth(w.coerceIn(0.02f, 1f)).height(8.dp).clip(CircleShape).background(tint(j, jobs))) } } } }
@@ -219,13 +235,16 @@ private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCur
     val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { if (ShiftKeeper.mayPlace(c)) mark() }
     val askAlways = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { always = ShiftKeeper.mayAlways(c) }
     Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Notice when I'm at work", fontWeight = FontWeight.SemiBold); Text("Starts and ends your shift from your calendar and the place you mark below", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(notice, { notice = it; shifts.noticing = it; ShiftKeeper.wake() }) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Notice when I'm at work", fontWeight = FontWeight.SemiBold); Text("Starts and ends your shift from your hours and the place you mark", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(notice, { notice = it; shifts.noticing = it; ShiftKeeper.wake() }) }
         if (notice) {
             if (place == null) Button({ if (ShiftKeeper.mayPlace(c)) mark() else askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, enabled = !looking) { Text(if (looking) "Looking\u2026" else "I'm at work now, remember this place") }
             else { Row(verticalAlignment = Alignment.CenterVertically) { Text("It knows where work is", Modifier.weight(1f)); TextButton({ shifts.place = null; place = null }) { Text("Forget") } }
                 if (!always) { Text("Android only tells it where you are while Ultimate is open. To notice by itself, choose \u201cAllow all the time\u201d.", style = MaterialTheme.typography.bodySmall); TextButton({ if (android.os.Build.VERSION.SDK_INT >= 29) askAlways.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) { Text("Choose it") } } }
+            UsualHours(shifts)
             if (!app.ultimate.schedule.ScheduleReader.allowed(c)) Text("With your calendar allowed in Schedule, it also knows your hours.", style = MaterialTheme.typography.bodySmall)
         }
+        var hourly by remember { mutableStateOf(shifts.hourly) }
+        Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Ask me every hour", fontWeight = FontWeight.SemiBold); Text("At the top of each hour of a shift: which job, or nothing", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(hourly, { hourly = it; shifts.hourly = it; ShiftKeeper.wake() }) }
         if (!app.ultimate.orb.Reminders.canNotify(c)) TextButton({ runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) } }) { Text("Allow notifications, for questions in your pocket") }
     }
     Panel {
@@ -237,4 +256,19 @@ private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCur
         OutlinedTextField(rate, { v -> rate = v.filter { it.isDigit() || it == '.' }.take(7); shifts.rate = rate.toFloatOrNull() ?: 0f }, Modifier.fillMaxWidth(), label = { Text("Pay per hour, if you like") }, supportingText = { Text("Shows what you've earned so far: before tax, breaks counted") }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
     }
     Text("Kept on this phone only. Steps are counted from when a shift starts until it ends.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+}
+
+/** The hours you usually work, for when your calendar says nothing. */
+@Composable private fun UsualHours(shifts: Shifts) {
+    val c = LocalContext.current; val h24 = android.text.format.DateFormat.is24HourFormat(c); var u by remember { mutableStateOf(shifts.usual) }
+    fun save(v: Usual?) { u = v; shifts.usual = v; ShiftKeeper.wake() }
+    fun say(m: Int) = java.time.LocalTime.of(m / 60, m % 60).format(DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a", Locale.getDefault()))
+    fun ask(title: String, at: Int, then: (Int) -> Unit) = android.app.TimePickerDialog(c, { _, h, m -> then(h * 60 + m) }, at / 60, at % 60, h24).apply { setTitle(title) }.show()
+    val now = u
+    if (now == null) TextButton({ ask("Work starts at", 9 * 60) { a -> ask("And ends at", (a + 8 * 60) % 1440) { b -> save(Usual(a, b)) } } }) { Text("Set my usual hours") }
+    else {
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("Usually", Modifier.weight(1f)); TextButton({ ask("Work starts at", now.from) { save(now.copy(from = it)) } }) { Text(say(now.from)) }; Text("to"); TextButton({ ask("Work ends at", now.to) { save(now.copy(to = it)) } }) { Text(say(now.to)) }; IconButton({ save(null) }) { Icon(Icons.Rounded.Close, "Forget my usual hours", Modifier.size(18.dp)) } }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { (1..7).forEach { d -> val on = d in now.days; val day = java.time.DayOfWeek.of(d)
+            Box(Modifier.size(42.dp).clip(CircleShape).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest).selectable(on) { save(now.copy(days = if (on) now.days - d else now.days + d)) }.semantics { contentDescription = day.getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) }, contentAlignment = Alignment.Center) { Text(day.getDisplayName(java.time.format.TextStyle.NARROW, Locale.getDefault()), color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface) } } }
+    }
 }

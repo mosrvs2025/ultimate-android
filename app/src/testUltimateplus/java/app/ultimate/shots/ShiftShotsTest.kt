@@ -46,8 +46,10 @@ class ShiftShotsTest {
         for (d in 3 downTo 1) { val s = made(start - d * 86_400_000L, 0.8f + 0.05f * d); now = s.start; all.begin(); all.change { s }; now += 285 * ShiftMath.MIN; all.finish() }
         compose.setContent { UltimateTheme { ShiftScreen(all, {}, start + 285 * ShiftMath.MIN) } }; run(500); save("shift-start"); compose.onNodeWithText("Start my shift").assertExists()
         now = start; all.begin(); all.change { made(start, 1f) }; now = start + 285 * ShiftMath.MIN; run(1_500); save("shift"); compose.onNodeWithText("On Sweeps").assertExists()
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.8f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.3f), 500) }; run(900); save("shift-hours"); compose.onAllNodesWithText("Nothing")[0].performClick(); run(300); assertEquals(1, all.now.value!!.plan.size)
+        compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.3f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.95f), 200) }; run(900)
         compose.onAllNodesWithText("Break")[0].performClick(); run(800); assertEquals("Break", all.now.value!!.job); compose.onNodeWithText("On Break").assertExists()
-        repeat(2) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.85f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.2f), 300) }; run(900) }; save("shift-more")
+        repeat(3) { compose.onRoot().performTouchInput { swipe(androidx.compose.ui.geometry.Offset(centerX, bottom * 0.85f), androidx.compose.ui.geometry.Offset(centerX, bottom * 0.2f), 300) }; run(900) }; save("shift-more")
     }
     private fun shadow() { org.robolectric.Shadows.shadowOf(c).grantPermissions(android.Manifest.permission.ACTIVITY_RECOGNITION); org.robolectric.Shadows.shadowOf(c.getSystemService(android.hardware.SensorManager::class.java)).addSensor(org.robolectric.shadows.ShadowSensor.newInstance(android.hardware.Sensor.TYPE_STEP_COUNTER)) }
 }

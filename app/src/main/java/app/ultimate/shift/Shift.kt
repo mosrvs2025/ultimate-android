@@ -1,5 +1,6 @@
 package app.ultimate.shift
 
+import java.time.ZoneId
 import java.util.Locale
 
 /*
@@ -25,7 +26,7 @@ data class Turn(val from: Long, val job: String?)
 data class Span(val job: String?, val from: Long, val to: Long, val steps: Int) { val minutes get() = (to - from) / 60_000f; val pace get() = if (minutes < 1f) 0f else steps / minutes }
 
 /** [minutes] holds the steps of each minute since [start]. [until] is when the calendar says it ends. [said] is what was already brought up, [askedAt] when. */
-data class Shift(val start: Long, val end: Long? = null, val until: Long? = null, val turns: List<Turn> = emptyList(), val minutes: List<Int> = emptyList(), val said: Set<String> = emptySet(), val askedAt: Long = 0) {
+data class Shift(val start: Long, val end: Long? = null, val until: Long? = null, val turns: List<Turn> = emptyList(), val minutes: List<Int> = emptyList(), val said: Set<String> = emptySet(), val askedAt: Long = 0, /** What each hour is for, by when it begins: a job, or "" for nothing. */ val plan: Map<Long, String> = emptyMap()) {
     val steps get() = minutes.sum()
     val job get() = turns.lastOrNull()?.job
     fun lasted(now: Long) = ((end ?: now) - start).coerceAtLeast(0)
@@ -101,18 +102,20 @@ object ShiftTalk {
     fun job(j: Job, since: Long) = "job|$since|${j.name}"
 
     /** The one thing worth saying now, or null. Every line rests on the steps, the clock or your calendar. */
-    fun pick(s: Shift, now: Long, jobs: List<Job>, learned: Map<String, Float>, miles: Boolean): Remark? {
+    fun pick(s: Shift, now: Long, jobs: List<Job>, learned: Map<String, Float>, miles: Boolean, /** You said what this hour is for, so the pace asks nothing. */ settled: Boolean = false): Remark? {
+        // One thing at a time.
+        if (now - s.askedAt < 3 * ShiftMath.MIN) return null
         fun fresh(r: Remark?) = r?.takeIf { it.key !in s.said }
         s.until?.let { u -> if (u - now in 1..60 * ShiftMath.MIN && u - s.start > 3 * 60 * ShiftMath.MIN) fresh(Remark("last", if (u - now > 50 * ShiftMath.MIN) "Last hour! ${ShiftMath.num(s.steps)} steps so far." else "${ShiftMath.time(u - now)} to go. ${ShiftMath.num(s.steps)} steps so far."))?.let { return it } }
         val k = s.steps / 5000; if (k > 0) fresh(Remark("steps:$k", "${ShiftMath.num(k * 5000)} steps this shift! That's around ${ShiftMath.far(k * 5000, miles)}."))?.let { return it }
         if (now - s.askedAt < GAP || now - s.start < 10 * ShiftMath.MIN || now - (s.turns.lastOrNull()?.from ?: 0) < 12 * ShiftMath.MIN) return null
         val p = ShiftMath.pace(s, now, 10); val on = jobs.firstOrNull { it.name.equals(s.job, true) }; val g = ShiftMath.guess(p, jobs, learned)
-        if (p >= 55f && g != null && !g.name.equals(s.job, true) && (on == null || on.rest || ShiftMath.usual(on, learned) < p * 0.55f)) {
+        if (!settled && p >= 55f && g != null && !g.name.equals(s.job, true) && (on == null || on.rest || ShiftMath.usual(on, learned) < p * 0.55f)) {
             val since = ShiftMath.since(s, now); val rest = jobs.filter { !it.rest && it != g && it != on }.take(1)
             return Remark("move:${now / ShiftMath.GAPS}", "You're moving! ${ShiftMath.num(ShiftMath.steps(s, now - 10 * ShiftMath.MIN, now))} steps in 10 minutes. Are you on ${g.name}?", (listOf(g) + rest).map { it.name to job(it, since) } + ("Just busy" to "no"), true)
         }
         val pause = jobs.firstOrNull { it.rest }
-        if (on != null && !on.rest && pause != null && ShiftMath.usual(on, learned) >= 25f && ShiftMath.pace(s, now, 12) < 5f)
+        if (!settled && on != null && !on.rest && pause != null && ShiftMath.usual(on, learned) >= 25f && ShiftMath.pace(s, now, 12) < 5f)
             return Remark("still:${now / ShiftMath.GAPS}", "Quiet for a while. Taking a break?", listOf("On a break" to job(pause, now - 12 * ShiftMath.MIN), "Still on ${on.name}" to "no"), true)
         // Three hours on your feet with no break told of.
         val lastRest = ShiftMath.spans(s, now).lastOrNull { j -> jobs.any { it.rest && it.name.equals(j.job, true) } }?.to ?: s.start
@@ -126,6 +129,57 @@ object ShiftTalk {
         val best = before.isNotEmpty() && s.steps > before.maxOf { it.steps } && before.size >= 3
         return "${ShiftMath.time(s.lasted(end))}, ${ShiftMath.num(s.steps)} steps, around ${ShiftMath.far(s.steps, miles)}." + (top?.let { " Mostly ${it.first}." } ?: "") + if (best) " Your most steps in a shift yet!" else ""
     }
+}
+
+/** Work handed out by the hour: sweeps from 7 to 8, carts from 8 to 9. */
+object Hours {
+    const val H = 60 * ShiftMath.MIN
+    /** When the clock hour around [now] began. */
+    fun of(now: Long, zone: ZoneId = ZoneId.systemDefault()): Long = java.time.Instant.ofEpochMilli(now).atZone(zone).truncatedTo(java.time.temporal.ChronoUnit.HOURS).toInstant().toEpochMilli()
+    /** The whole hours of a shift. With no end known, up to the one after [now]. */
+    fun all(s: Shift, now: Long, zone: ZoneId = ZoneId.systemDefault()): List<Long> {
+        val first = of(s.start, zone).let { if (s.start - it <= 15 * ShiftMath.MIN) it else it + H }; val last = maxOf(s.until ?: 0, if (s.until == null) of(now, zone) + 2 * H else 0)
+        return generateSequence(first) { it + H }.takeWhile { it + 40 * ShiftMath.MIN <= last }.take(16).toList()
+    }
+    private fun n(at: Long, zone: ZoneId, h24: Boolean) = java.time.Instant.ofEpochMilli(at).atZone(zone).hour.let { if (h24) it else (it + 11) % 12 + 1 }
+    fun label(h: Long, zone: ZoneId, h24: Boolean) = "${n(h, zone, h24)} to ${n(h + H, zone, h24)}"
+
+    /** Hour [h] was for [job], "" for nothing. Answered late, it still counts from the top of the hour; a break told of since then stays. */
+    fun set(s: Shift, h: Long, job: String, now: Long): Shift {
+        val p = s.copy(plan = s.plan + (h to job)); if (h > now) return p
+        val at = maxOf(h, s.start); val j = job.ifBlank { null }; val later = s.turns.filter { it.from > at }; val current = now < h + H
+        val after = when { current && later.isNotEmpty() && later.last().job != j -> later + Turn(now, j); !current && later.isEmpty() -> listOf(Turn(h + H, s.job)); else -> later }
+        return p.copy(turns = s.turns.filter { it.from < at } + Turn(at, j) + after)
+    }
+    /** A new hour: on to what was planned for it, or to nothing said yet. What you had last hour isn't taken for granted. */
+    fun turn(s: Shift, now: Long, zone: ZoneId = ZoneId.systemDefault()): Shift { val h = of(now, zone); val k = "turn:$h"
+        if (k in s.said || h !in all(s, now, zone)) return s; val t = s.copy(said = s.said + k)
+        return if ((s.turns.lastOrNull()?.from ?: 0) >= h || s.start > h) t else ShiftMath.on(t, s.plan[h]?.ifBlank { null }, h) }
+
+    /** The question at the top of the hour, or a word on what was planned. Once each hour, and not when the hour is nearly over. */
+    fun ask(s: Shift, now: Long, jobs: List<Job>, zone: ZoneId, h24: Boolean): Remark? {
+        val h = of(now, zone); val k = "hour:$h"; if (k in s.said || h !in all(s, now, zone) || now - h > 40 * ShiftMath.MIN) return null
+        val planned = s.plan[h]; val at = n(h, zone, h24); val till = n(h + H, zone, h24)
+        if (planned != null) return if (planned.isBlank() || s.plan[h - H].equals(planned, true) || now - h > 10 * ShiftMath.MIN) null else Remark(k, "It's $at! You have ${planned.lowercase(Locale.ROOT)} till $till")
+        val two = recent(s, jobs).take(2)
+        return Remark(k, "It's ${label(h, zone, h24)}: ${two.joinToString(", ") { it.name.lowercase(Locale.ROOT) }} or nothing?", two.map { it.name to say(h, it.name) } + ("Nothing" to say(h, "")), true)
+    }
+    /** The ones you had most lately first, breaks aside. */
+    fun recent(s: Shift, jobs: List<Job>): List<Job> { val last = s.plan.entries.sortedByDescending { it.key }.map { it.value.lowercase(Locale.ROOT) }.distinct(); val list = jobs.filter { !it.rest }; val two = list.sortedBy { j -> last.indexOf(j.name.lowercase(Locale.ROOT)).let { if (it < 0) 99 else it } }.take(2)
+        // Always in the same order, so the buttons don't jump about.
+        return list.filter { it in two } + list.filter { it !in two } }
+    fun say(h: Long, job: String) = "hour|$h|$job"
+    /** The hour of the shift someone means by "7". */
+    fun named(s: Shift, n: Int, now: Long, zone: ZoneId): Long? = generateSequence(of(s.start, zone)) { it + H }.take(12).filter { it + H > now || it >= of(s.start, zone) }.firstOrNull { (java.time.Instant.ofEpochMilli(it).atZone(zone).hour - n) % 12 == 0 }
+}
+
+/** The hours you usually work, in minutes of the day, and on which days (1 is Monday). */
+data class Usual(val from: Int, val to: Int, val days: Set<Int> = (1..7).toSet()) {
+    /** The one that is on around [now] or comes next today, or null. One past midnight belongs to the day it began. */
+    fun around(now: Long, zone: ZoneId): Pair<Long, Long>? { val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+        return listOf(today.minusDays(1), today).filter { it.dayOfWeek.value in days }.map { d -> fun at(x: java.time.LocalDate, m: Int) = x.atTime(m / 60, m % 60).atZone(zone).toInstant().toEpochMilli(); at(d, from) to at(if (to <= from) d.plusDays(1) else d, to) }.firstOrNull { it.second > now } }
+    /** When the next one starts. */
+    fun next(now: Long, zone: ZoneId): Long? { val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate(); return (0L..7L).map { today.plusDays(it) }.filter { it.dayOfWeek.value in days }.map { it.atTime(from / 60, from % 60).atZone(zone).toInstant().toEpochMilli() }.firstOrNull { it > now } }
 }
 
 /** Whether a shift should begin or end, from where you are and what the calendar says. */

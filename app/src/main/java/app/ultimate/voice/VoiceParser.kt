@@ -8,7 +8,7 @@ import app.ultimate.ask.QuickAsk
 import java.util.Locale
 
 /** Something said, as what to do about it. */
-enum class WorkDo { Begin, End, On, How }
+enum class WorkDo { Begin, End, On, How, /** An hour of the shift is for this. */ Plan }
 sealed interface Say {
     /** Play music: in [app] when one was named, and [what] when a song, artist or station was. */
     data class Play(val app: AskName? = null, val what: String? = null) : Say
@@ -33,7 +33,7 @@ sealed interface Say {
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
     data class Question(val text: String) : Say
     /** Your shift. [job] is what you said you are on, [text] all of it, for when that is no job. */
-    data class Work(val what: WorkDo, val job: String = "", val text: String = "") : Say
+    data class Work(val what: WorkDo, val job: String = "", val text: String = "", val from: Int = 0, val to: Int = 0) : Say
 }
 
 enum class MediaKey { Pause, Resume, Next, Previous }
@@ -72,6 +72,8 @@ class VoiceParser(apps: List<AskName>) {
         if (Regex("(?:start|begin) (?:my |a |the )?(?:shift|work|work day|workday)|clock (?:me )?in|i m clocking in|i (?:m|just got) (?:here )?(?:at|to) work(?: now)?|i m starting (?:my shift|work)").matches(t)) return Say.Work(WorkDo.Begin)
         if (Regex("(?:end|finish|stop) (?:my |the )?(?:shift|work|work day|workday)|clock (?:me )?out|i m clocking out|i m (?:off|done with|done at|leaving) work(?: now)?|i m off the clock|my shift(?: is| s) over|i m done for the day").matches(t)) return Say.Work(WorkDo.End)
         if (Regex("(?:how s|how is|how was|show me|show|open) (?:my )?(?:shift|day at work|work day)(?: going)?|how long have i been at work|how many steps (?:(?:have i done |did i do |did i take |have i taken )?(?:at work|this shift|on my shift))(?: today)?|my shift").matches(t)) return Say.Work(WorkDo.How)
+        Regex("^(?:i have|i ve got|i got|i m on|i m doing|they gave me|they have me on|put me on) (.+?) (?:from |at )(\\d{1,2})(?: ?00)?(?: (?:to|till|until|through) (\\d{1,2})(?: ?00)?)?(?: (?:pm|am|tonight|today|o clock))*$").find(digits(t))?.let { x ->
+            val (what, a, b) = x.destructured; val f = a.toInt(); val e = b.toIntOrNull() ?: (f % 12 + 1); if (f in 1..23 && e in 1..24 && what.split(' ').size <= 3) return Say.Work(WorkDo.Plan, what, strip(said), f, e) }
         val m = Regex("^(?:i m|i am|they (?:have|got|put) me|i got put|put me|i m back|i m now|now i m) (?:now |back )?(?:on|doing) (?:the )?(.+?)(?: now| today| again)?$|^(?:switch(?:ing)?|change|move) me to (.+)$").find(t) ?: return null
         val job = m.groupValues.drop(1).first { it.isNotEmpty() }
         return if (job.split(' ').size > 3 || Regex("^(?:my way|it|that|this|the way|fire|hold|time|speaker|mute|vacation|holiday|home|well|good|great|fine|okay|ok)\\b").containsMatchIn(job)) null else Say.Work(WorkDo.On, tail(said, job), strip(said))

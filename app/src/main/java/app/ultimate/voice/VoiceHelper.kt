@@ -1,5 +1,6 @@
 package app.ultimate.voice
 
+import app.ultimate.shift.Hours
 import app.ultimate.shift.Job
 import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.ShiftMath
@@ -125,6 +126,10 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             WorkDo.How -> { val x = cur ?: all.past.value.firstOrNull() ?: return VoiceReply("No shifts yet", "Say \u201cstart my shift\u201d when you get to work")
                 val line = "${ShiftMath.num(x.steps)} steps in ${ShiftMath.time(x.lasted(now))}, around ${ShiftMath.far(x.steps, ShiftMath.milesHere())}"
                 VoiceReply(if (cur != null) (cur.job?.let { "On $it" } ?: "At work") else "Your last shift", line, listOf(AskRow("Open My shift", "") { tool("shift") }), spoken = line) }
+            WorkDo.Plan -> { val j = Job.match(s.job, all.jobs.value); val zone = java.time.ZoneId.systemDefault()
+                if (j == null) question(s.text) else if (cur == null) VoiceReply("Start your shift first", "Then tell me your hours, and I'll remind you of each", listOf(AskRow("Start my shift") { all.act("begin") }))
+                else { val a = Hours.named(cur, s.from, now, zone); val n = ((s.to - s.from) % 12 + 12) % 12
+                    if (a == null || n == 0) VoiceReply("Which hour?", "Say \u201cI have sweeps from 7 to 8\u201d") else { repeat(n) { all.hour(a + it * Hours.H, j.name) }; val label = "${s.from} to ${s.to}"; VoiceReply("${j.name}, $label", "Got it", spoken = "${j.name} from $label. Got it.", done = true) } } }
             WorkDo.On -> { val j = Job.match(s.job, all.jobs.value)
                 if (j != null) VoiceReply(all.act(ShiftTalk.job(j, 0)).orEmpty(), if (cur == null) "I started your shift" else "", need = need, spoken = if (j.rest) "Enjoy your break." else "${j.name}, got it.", done = need == null)
                 else if (cur != null) VoiceReply("Is ${s.job} a job?", "I don't know that one yet", listOf(AskRow("Add ${s.job}", "And switch to it") { all.addJob(s.job)?.let { n -> all.act(ShiftTalk.job(n, 0)) } }))

@@ -2,6 +2,7 @@ package app.ultimate.shift
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.AlarmManager
 import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -33,12 +34,15 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.time.LocalDate
+import java.time.ZoneId
 
 /** Your shifts, in one file in the app's own storage. */
 class Shifts internal constructor(private val c: Context, private val file: File, private val clock: () -> Long = System::currentTimeMillis) {
@@ -58,9 +62,15 @@ class Shifts internal constructor(private val c: Context, private val file: File
     /** Where work is, as you marked it. */
     var place: Pair<Double, Double>? get() = prefs.getString("place", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
         set(v) = prefs.edit().apply { if (v == null) remove("place") else putString("place", "${v.first},${v.second}") }.apply()
+    /** Asks at the top of each hour what it is for. */
+    var hourly: Boolean get() = prefs.getBoolean("hourly", true); set(v) = prefs.edit().putBoolean("hourly", v).apply()
+    /** The hours you usually work, for days your calendar says nothing. */
+    var usual: Usual? get() = prefs.getString("usual", null)?.split(',')?.mapNotNull { it.toIntOrNull() }?.takeIf { it.size >= 2 }?.let { Usual(it[0], it[1], it.drop(2).toSet()) }
+        set(v) = prefs.edit().apply { if (v == null) remove("usual") else putString("usual", (listOf(v.from, v.to) + v.days.sorted()).joinToString(",")) }.apply()
+    private fun usualEnd(at: Long) = usual?.around(at, ZoneId.systemDefault())?.takeIf { at >= it.first - 60 * ShiftMath.MIN }?.second
     var declined: String? get() = prefs.getString("declined", null); set(v) = prefs.edit().putString("declined", v).apply()
 
-    @Synchronized fun begin(at: Long = clock(), until: Long? = null): Shift = _now.value ?: Shift(at, until = until).also { set(it) }
+    @Synchronized fun begin(at: Long = clock(), until: Long? = null): Shift = _now.value ?: Shift(at, until = until ?: usualEnd(at)).also { set(it) }
     @Synchronized fun finish(at: Long = clock()): Shift? {
         val s = _now.value ?: return null; val e = at.coerceIn(s.start, maxOf(s.start, clock())); val n = ((e - s.start + ShiftMath.MIN - 1) / ShiftMath.MIN).toInt()
         val done = s.copy(end = e, minutes = s.minutes.take(n), turns = s.turns.filter { it.from < e }, said = emptySet())
@@ -68,8 +78,10 @@ class Shifts internal constructor(private val c: Context, private val file: File
         if (e - s.start >= 5 * ShiftMath.MIN) _past.value = (listOf(done) + _past.value).take(250)
         _now.value = null; save(); return done
     }
-    @Synchronized fun change(f: (Shift) -> Shift) { _now.value?.let { set(f(it)) } }
-    fun on(job: String, at: Long = clock()) = change { ShiftMath.on(it, job, at) }
+    @Synchronized fun change(f: (Shift) -> Shift) { _now.value?.let { s -> val n = f(s); if (n != s) set(n) } }
+    /** Saying it once also answers for this hour. */
+    fun on(job: String, at: Long = clock()) = change { s -> val h = Hours.of(clock()); ShiftMath.on(s, job, at).let { if (job.equals(Job.BREAK, true) || h in s.plan) it else it.copy(plan = it.plan + (h to job)) } }
+    fun hour(h: Long, job: String) = change { Hours.set(it, h, job, clock()) }
     @Synchronized fun remove(s: Shift) { _past.value = _past.value.filter { it.start != s.start }; known = null; save() }
     @Synchronized fun restore(s: Shift) { if (_past.value.none { it.start == s.start }) { _past.value = (_past.value + s).sortedByDescending { it.start }; known = null; save() } }
     @Synchronized fun addJob(name: String): Job? { val n = name.trim().replace('\n', ' ').take(24); if (n.isEmpty()) return null; Job.match(n, _jobs.value)?.let { return it }
@@ -80,9 +92,9 @@ class Shifts internal constructor(private val c: Context, private val file: File
     private fun saveJobs() = prefs.edit().putString("jobs", JSONArray().apply { _jobs.value.forEach { put(JSONObject().put("n", it.name).put("p", it.pace.toDouble())) } }.toString()).apply()
     private fun loadJobs(): List<Job> = runCatching { JSONArray(prefs.getString("jobs", null)!!).let { a -> List(a.length()) { a.getJSONObject(it).let { o -> Job(o.getString("n"), o.getDouble("p").toFloat()) } } } }.getOrDefault(Job.STARTERS)
 
-    private fun json(s: Shift) = JSONObject().put("start", s.start).apply { s.end?.let { put("end", it) }; s.until?.let { put("until", it) } }.put("asked", s.askedAt).put("said", JSONArray(s.said.toList())).put("min", JSONArray(s.minutes)).put("turns", JSONArray().apply { s.turns.forEach { put(JSONObject().put("at", it.from).apply { if (it.job != null) put("job", it.job) }) } })
+    private fun json(s: Shift) = JSONObject().put("start", s.start).apply { s.end?.let { put("end", it) }; s.until?.let { put("until", it) } }.put("asked", s.askedAt).put("plan", JSONObject().apply { s.plan.forEach { (k, v) -> put("$k", v) } }).put("said", JSONArray(s.said.toList())).put("min", JSONArray(s.minutes)).put("turns", JSONArray().apply { s.turns.forEach { put(JSONObject().put("at", it.from).apply { if (it.job != null) put("job", it.job) }) } })
     private fun shift(o: JSONObject): Shift { val m = o.getJSONArray("min"); val t = o.getJSONArray("turns"); val k = o.getJSONArray("said")
-        return Shift(o.getLong("start"), if (o.has("end")) o.getLong("end") else null, if (o.has("until")) o.getLong("until") else null, List(t.length()) { t.getJSONObject(it).let { x -> Turn(x.getLong("at"), if (x.has("job")) x.getString("job") else null) } }, List(m.length()) { m.getInt(it) }, List(k.length()) { k.getString(it) }.toSet(), o.optLong("asked")) }
+        return Shift(o.getLong("start"), if (o.has("end")) o.getLong("end") else null, if (o.has("until")) o.getLong("until") else null, List(t.length()) { t.getJSONObject(it).let { x -> Turn(x.getLong("at"), if (x.has("job")) x.getString("job") else null) } }, List(m.length()) { m.getInt(it) }, List(k.length()) { k.getString(it) }.toSet(), o.optLong("asked"), o.optJSONObject("plan")?.let { p -> p.keys().asSequence().associate { it.toLong() to p.getString(it) } }.orEmpty()) }
     private fun save() { runCatching { val o = JSONObject().put("past", JSONArray().apply { _past.value.forEach { put(json(it)) } }); _now.value?.let { o.put("now", json(it)) }
         file.parentFile?.mkdirs(); val tmp = File(file.path + ".tmp"); tmp.writeText(o.toString()); check(tmp.renameTo(file)) } }
     private fun load() { if (!file.exists()) return
@@ -95,6 +107,8 @@ class Shifts internal constructor(private val c: Context, private val file: File
         return when (p[0]) {
             "job" -> { val at = p.getOrNull(1)?.toLongOrNull() ?: t; val name = p.getOrNull(2) ?: return null; if (_now.value == null) begin(t); on(name, if (at <= 0) t else at)
                 if (name.equals(Job.BREAK, true)) "Enjoy your break!" else "$name, got it" }
+            "hour" -> { val h = p.getOrNull(1)?.toLongOrNull() ?: return null; val name = p.getOrNull(2).orEmpty(); if (_now.value == null) return null; hour(h, name)
+                if (name.isBlank()) "Nothing this hour. Nice!" else "$name till ${ScheduleMath.time(h + Hours.H, ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(c))}, got it" }
             "begin" -> { begin(p.getOrNull(1)?.toLongOrNull() ?: t, p.getOrNull(2)?.toLongOrNull()); "Have a good shift! Tell me what you're on" }
             "end" -> { val before = _past.value; val d = finish(p.getOrNull(1)?.toLongOrNull() ?: t) ?: return null; "Done! " + ShiftTalk.recap(d, before, ShiftMath.milesHere()) }
             "notday" -> { declined = LocalDate.now().toString(); _now.value?.let { if (t - it.start < 60 * ShiftMath.MIN) { _now.value = null; save() } }; "Okay, enjoy your day" }
@@ -127,13 +141,25 @@ object ShiftKeeper {
         val x = app.applicationContext; if (c === x) return
         c = x; val s = Shifts.get(x)
         scope.launch { s.now.collect { n -> if (n != null) listen(x) else rest(x); wake(); card(x, n) } }
+        scope.launch { s.now.map { it?.start }.distinctUntilChanged().collect { ring(x) } }
     }
     /** After a switch or a button. */
     fun wake() {
-        val x = c ?: return; val s = Shifts.get(x)
+        val x = c ?: return; val s = Shifts.get(x); ring(x)
         if (s.now.value == null && !s.noticing) { loop?.cancel(); loop = null; return }
         if (loop?.isActive != true) loop = scope.launch { while (true) { runCatching { look(x) }; delay(60_000) } }
     }
+
+    /** An alarm for the top of the next hour, or the start of your next shift, so it comes on time with the phone asleep in your pocket. */
+    private fun ring(x: Context) {
+        val s = Shifts.get(x); val now = System.currentTimeMillis(); val z = ZoneId.systemDefault(); val am = x.getSystemService(AlarmManager::class.java) ?: return
+        val at = if (s.now.value != null) Hours.of(now, z) + Hours.H else if (s.noticing) s.usual?.next(now, z) else null
+        val p = press(x, "tick"); if (at == null || s.now.value != null && !s.hourly) { rung = 0; runCatching { am.cancel(p) }; return }
+        if (at == rung) return; rung = at
+        runCatching { if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 2_000, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 2_000, p) }
+    }
+    private var rung = 0L
+    internal fun tick(app: Context, done: () -> Unit) { start(app); rung = 0; scope.launch { try { kotlinx.coroutines.withTimeoutOrNull(9_000) { runCatching { /* The hour first: finding out where you are can take longer than Android waits for us. */ if (here != false) consider(c!!); look(c!!) } } } finally { wake(); done() } } }
 
     // ---- steps
 
@@ -172,10 +198,12 @@ object ShiftKeeper {
         val s = Shifts.get(x); val now = System.currentTimeMillis()
         if (s.place != null && now - looked > 5 * ShiftMath.MIN) { looked = now; val at = whereAmI(x); here = if (at == null) null else near(at, s.place!!); awaySince = if (here == false) awaySince ?: now else null }
         val w = withContext(Dispatchers.IO) { runCatching { val r = ScheduleSettings.rule(x); ScheduleReader.events(x, now).orEmpty().filter { !it.allDay && ScheduleMath.isWork(it, r) && now in it.startMs - 30 * ShiftMath.MIN..it.endMs } .minByOrNull { it.startMs } }.getOrNull() }
+        // Your calendar first, your usual hours when it says nothing.
+        val due = w?.let { it.startMs to it.endMs } ?: s.usual?.around(now, ZoneId.systemDefault())
         val cur = s.now.value
-        when (ShiftSensing.decide(now, cur, here, awaySince, w?.startMs, w?.endMs, s.declined == LocalDate.now().toString() || !s.noticing || !fresh(s, now))) {
-            ShiftSensing.Do.Begin -> { s.begin(now, w?.endMs); tell(x, Remark("begun", "You're at work, so I started your shift. What are you on?", s.jobs.value.filter { !it.rest }.take(2).map { it.name to ShiftTalk.job(it, 0) } + ("Not working" to "notday"), true)) }
-            ShiftSensing.Do.AskBegin -> if (s.asked != LocalDate.now().toString()) { s.asked = LocalDate.now().toString(); tell(x, Remark("begin?", "At work? I can count your shift.", listOf("Start it" to "begin|$now|${w?.endMs ?: ""}", "Not today" to "notday"), true)) }
+        when (ShiftSensing.decide(now, cur, here, awaySince, due?.first, due?.second, s.declined == LocalDate.now().toString() || !s.noticing || !fresh(s, now))) {
+            ShiftSensing.Do.Begin -> { s.begin(now, due?.second); tell(x, Remark("begun", "You're at work, so I started your shift. What are you on?", s.jobs.value.filter { !it.rest }.take(2).map { it.name to ShiftTalk.job(it, 0) } + ("Not working" to "notday"), true)) }
+            ShiftSensing.Do.AskBegin -> if (s.asked != LocalDate.now().toString()) { s.asked = LocalDate.now().toString(); tell(x, Remark("begin?", "At work? I can count your shift.", listOf("Start it" to "begin|$now|${due?.second ?: ""}", "Not today" to "notday"), true)) }
             ShiftSensing.Do.End -> { val before = s.past.value; val at = (if (cur != null && now - cur.start > ShiftMath.LONGEST) cur.until ?: (cur.start + cur.minutes.indexOfLast { it > 0 }.coerceAtLeast(0) * ShiftMath.MIN) else awaySince) ?: now; s.finish(at)?.let { d -> tell(x, Remark("recap", "Shift done! " + ShiftTalk.recap(d, before, ShiftMath.milesHere()))) } }
             ShiftSensing.Do.AskEnd -> { s.change { it.copy(said = it.said + "over") }; tell(x, Remark("over?", "Your shift was over at ${ScheduleMath.time(cur!!.until!!, java.time.ZoneId.systemDefault(), android.text.format.DateFormat.is24HourFormat(x))}. All done?", listOf("I'm done" to "end|${cur.until}", "Still here" to "over"), true)) }
             null -> consider(x)
@@ -190,7 +218,9 @@ object ShiftKeeper {
         val s = Shifts.get(x); val cur = s.now.value ?: return; val now = System.currentTimeMillis()
         // Nobody answers a bubble at the wheel.
         if (app.ultimate.drive.DriveSignal.car.value != null) return
-        val r = ShiftTalk.pick(cur, now, s.jobs.value, s.learned(), ShiftMath.milesHere()) ?: return
+        if (s.hourly) { val z = ZoneId.systemDefault(); s.change { Hours.turn(it, now, z) }
+            Hours.ask(s.now.value ?: return, now, s.jobs.value, z, android.text.format.DateFormat.is24HourFormat(x))?.let { r -> s.change { it.copy(said = it.said + r.key, askedAt = now) }; tell(x, r, HOUR); return } }
+        val r = ShiftTalk.pick(s.now.value ?: return, now, s.jobs.value, s.learned(), ShiftMath.milesHere(), s.hourly && Hours.of(now) in cur.plan) ?: return
         s.change { it.copy(said = it.said + r.key, askedAt = if (r.asks) now else it.askedAt) }; tell(x, r)
     }
 
@@ -211,18 +241,18 @@ object ShiftKeeper {
 
     // ---- saying it
 
-    private const val ASKS = "work"; private const val CARD = "work-card"
-    private fun tell(x: Context, r: Remark) {
+    private const val HOUR = "work-hour"; private const val ASKS = "work"; private const val CARD = "work-card"
+    private fun tell(x: Context, r: Remark, channel: String = ASKS) {
         val open = x.getSystemService(PowerManager::class.java).isInteractive && !x.getSystemService(KeyguardManager::class.java).isKeyguardLocked
         if (open && say.subscriptionCount.value > 0 && say.tryEmit(r)) return
-        val nm = x.getSystemService(NotificationManager::class.java); nm.createNotificationChannel(NotificationChannel(ASKS, "At work", NotificationManager.IMPORTANCE_DEFAULT))
-        val b = Notification.Builder(x, ASKS).setSmallIcon(R.drawable.ic_stat).setContentTitle(r.text).setStyle(Notification.BigTextStyle().bigText("")).setAutoCancel(true).setTimeoutAfter(30 * ShiftMath.MIN).setContentIntent(page(x))
+        val nm = x.getSystemService(NotificationManager::class.java); nm.createNotificationChannel(if (channel == HOUR) NotificationChannel(HOUR, "Every hour at work", NotificationManager.IMPORTANCE_DEFAULT).apply { description = "A short buzz, no sound"; setSound(null, null); enableVibration(true); vibrationPattern = longArrayOf(0, 60) } else NotificationChannel(ASKS, "At work", NotificationManager.IMPORTANCE_DEFAULT))
+        val b = Notification.Builder(x, channel).setSmallIcon(R.drawable.ic_stat).setContentTitle(r.text).setStyle(Notification.BigTextStyle().bigText("")).setAutoCancel(true).setTimeoutAfter(30 * ShiftMath.MIN).setContentIntent(page(x))
         r.choices.take(3).forEach { (l, a) -> b.addAction(Notification.Action.Builder(null, l, press(x, a)).build()) }
-        runCatching { nm.notify(ASKS, 1, b.build()) }
+        runCatching { nm.notify(channel, 1, b.build()) }
     }
     private fun page(x: Context) = PendingIntent.getActivity(x, 72, Intent(x, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "shift"), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
     private fun press(x: Context, a: String) = PendingIntent.getBroadcast(x, a.hashCode(), Intent(x, ShiftReceiver::class.java).setAction("app.ultimate.shift:$a").putExtra("act", a), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-    fun quiet(x: Context) { runCatching { x.getSystemService(NotificationManager::class.java).cancel(ASKS, 1) } }
+    fun quiet(x: Context) { runCatching { x.getSystemService(NotificationManager::class.java).let { it.cancel(ASKS, 1); it.cancel(HOUR, 1) } } }
 
     /** The shift in the notification shade and on the lock screen, with the other jobs one tap away. */
     private fun card(x: Context, s: Shift?) {
@@ -237,5 +267,5 @@ object ShiftKeeper {
 }
 
 class ShiftReceiver : BroadcastReceiver() {
-    override fun onReceive(c: Context, i: Intent) { val said = i.getStringExtra("act")?.let { Shifts.get(c).act(it) }; ShiftKeeper.quiet(c); ShiftKeeper.wake(); if (said != null) runCatching { android.widget.Toast.makeText(c, said, android.widget.Toast.LENGTH_LONG).show() } }
+    override fun onReceive(c: Context, i: Intent) { if (i.getStringExtra("act") == "tick") { val r = goAsync(); return ShiftKeeper.tick(c) { r?.finish() } }; val said = i.getStringExtra("act")?.let { Shifts.get(c).act(it) }; ShiftKeeper.quiet(c); ShiftKeeper.wake(); if (said != null) runCatching { android.widget.Toast.makeText(c, said, android.widget.Toast.LENGTH_LONG).show() } }
 }
