@@ -33,7 +33,7 @@ class Turned {
     }
     fun front() { eyeX = 0f; eyeY = 0f; headX = 0f; headY = 0f; going = false }
     companion object { const val STILL = 0.03f
-        /** How far it can turn its head, in radians. */ const val FAR = 0.8f }
+        /** How far it can turn its head, in radians. */ const val FAR = 0.55f }
 }
 
 /**
