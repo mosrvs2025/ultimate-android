@@ -854,6 +854,7 @@ class OrbService : Service() {
     private fun show() { if ((going == Going.Stuck || going == Going.Glass) && (app?.inApp?.value == true || Buddy.voice.value != null)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
         if (app?.inApp?.value == true || Buddy.voice.value != null) tailView?.visibility = View.GONE
         orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+        Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 
     /** What the number stands for. Looking at it counts as seen. */
@@ -1109,7 +1110,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value)
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
