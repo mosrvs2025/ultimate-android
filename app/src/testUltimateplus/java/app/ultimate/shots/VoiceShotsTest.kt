@@ -25,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
+import app.ultimate.orb.HoleFace
 import app.ultimate.ask.AskRow
 import app.ultimate.core.UltimateTheme
 import app.ultimate.drive.CarLink
@@ -203,7 +204,7 @@ class VoiceShotsTest {
     /** The hole he leaves, at both edges, and as it is up close. */
     @Test fun theHoleHeLeaves() {
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF33506B))) {
-            app.ultimate.orb.HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterStart).offset(x = (-30).dp)); app.ultimate.orb.HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterEnd).offset(x = 30.dp)); app.ultimate.orb.HoleFace(Modifier.size(180.dp).align(androidx.compose.ui.Alignment.Center)) } } }
+            HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterStart).offset(x = (-30).dp)); HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterEnd).offset(x = 30.dp)); HoleFace(Modifier.size(180.dp).align(androidx.compose.ui.Alignment.Center)) } } }
         save("helper-hole")
     }
 
