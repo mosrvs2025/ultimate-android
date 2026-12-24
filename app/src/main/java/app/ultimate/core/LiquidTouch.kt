@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -96,7 +97,11 @@ object LiquidTouch : IndicationNodeFactory {
             drawContent()
             val tint = lerp(currentValueOf(LocalContentColor), TEAL, 0.45f)
             val h = held.value
-            if (h > 0.001f) drawRect(tint.copy(alpha = 0.07f * h))
+            if (h > 0.001f) {
+                drawRect(tint.copy(alpha = 0.07f * h))
+                // In the Alive look the finger is a small light, too.
+                if (at != Offset.Unspecified && currentValueOf(LocalAlive) != null) clipRect { drawCircle(Brush.radialGradient(listOf(TEAL.copy(alpha = 0.24f * h), Color.Transparent), at, 110f * density), 110f * density, at) }
+            }
             val p = progress.value
             if (p < 1f && at != Offset.Unspecified) clipRect {
                 for ((delay, weight) in listOf(0f to 1f, 0.16f to 0.55f)) {

@@ -1,5 +1,6 @@
 package app.ultimate.studio
 
+import app.ultimate.core.glassFill
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -84,7 +85,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -628,7 +629,7 @@ private fun TimelineView(
                 Spacer(Modifier.height(4.dp))
                 Box(Modifier.width(with(density) { (total * pxPerMs).toDp() }).height(22.dp)) {
                     if (project.layers.isEmpty()) {
-                        Row(Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onAddLayer).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onAddLayer).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Layers, null, Modifier.size(14.dp)); Spacer(Modifier.width(6.dp)); Text("Add text or stickers", fontSize = 12.sp)
                         }
                     }
@@ -840,7 +841,7 @@ private fun Badge(text: String) = Text(
 private fun MusicTrack(music: StudioMusic?, width: androidx.compose.ui.unit.Dp, enabled: Boolean, onClick: () -> Unit) {
     if (music == null) {
         Row(
-            Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.MusicNote, null, Modifier.size(14.dp))
@@ -892,7 +893,7 @@ private fun FiltersPanel(c: StudioClip, onPick: (Look) -> Unit, onAll: (Look) ->
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(look) }) {
                 Box(
                     Modifier.size(68.dp).clip(RoundedCornerShape(10.dp)).border(if (c.look == look) 2.dp else 0.dp, if (c.look == look) Accent else Color.Transparent, RoundedCornerShape(10.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                        .glassFill(MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     thumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = lookFilter(look)) }
                 }
@@ -1211,7 +1212,7 @@ private fun LayersPanel(project: StudioProject, playhead: Long, selected: String
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             androidx.compose.material3.FilledTonalButton({ typing = true }) { Icon(Icons.Rounded.TextFields, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Text") }
             Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Layers.STICKERS.forEach { s -> Text(s, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant).clickable { manager.addLayer(LayerKind.Sticker, s, playhead); onSelect(manager.project.value.layers.lastOrNull()?.id) }.padding(8.dp)) }
+                Layers.STICKERS.forEach { s -> Text(s, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable { manager.addLayer(LayerKind.Sticker, s, playhead); onSelect(manager.project.value.layers.lastOrNull()?.id) }.padding(8.dp)) }
             }
         }
         if (project.layers.isEmpty()) Text("Add text or a sticker. It appears for three seconds from where the playhead is; drag its ends on the track to change when, and drag it on the picture to move it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

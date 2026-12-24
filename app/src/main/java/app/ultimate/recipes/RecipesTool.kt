@@ -1,5 +1,6 @@
 package app.ultimate.recipes
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -29,8 +30,8 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoMode
 import androidx.compose.material.icons.rounded.Delete
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -40,10 +41,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -128,7 +129,7 @@ private fun RecipesScreen(app: UltimateApp, onExit: () -> Unit) {
             }
             itemsIndexed(recipes, key = { _, r -> r.id }) { i, r ->
                 Row(
-                    Modifier.fillMaxWidth().animateItem().appear(r.id, seen, i).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    Modifier.fillMaxWidth().animateItem().appear(r.id, seen, i).pressScale(0.97f).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
                         .clickable(enabled = state !is RecipeRunner.State.Running) {
                             chosen = r
                             val kinds = r.starts.map { when (it) { Kind.Video -> "video/*"; Kind.Audio -> "audio/*"; Kind.Image -> "image/*" } }

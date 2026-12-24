@@ -1,5 +1,8 @@
 package app.ultimate.echo
 
+import app.ultimate.core.nightFill
+import app.ultimate.core.alive.Card
+import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,16 +29,16 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Waves
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -119,7 +122,7 @@ class EchoTool(private val app: UltimateApp) : Tool {
                 app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach ->
                     item {
                         val known = sonar.learned
-                        androidx.compose.material3.Card(Modifier.fillMaxWidth().clickable { engine.stop(); sonar.stop(); app.shell.open(teach) },
+                        Card(Modifier.fillMaxWidth().clickable { engine.stop(); sonar.stop(); app.shell.open(teach) },
                             colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
                             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                                 androidx.compose.material3.Icon(teach.icon, null, Modifier.padding(end = 14.dp))
@@ -323,7 +326,7 @@ private fun DistanceView(tool: EchoTool) {
 @Composable
 private fun HardwarePanel(h: EchoHardware) {
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("This phone's hardware", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
             TextButton({ open = !open }) { Text(if (open) "Hide" else "Show") }
@@ -351,7 +354,7 @@ private fun BenchCard(bench: EchoBench, sonar: SonarEngine, sensing: Boolean) {
     val step by bench.step.collectAsStateWithLifecycle()
     var open by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable(enabled = !sensing || step !is EchoBench.Step.Idle) { open = true }.padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable(enabled = !sensing || step !is EchoBench.Step.Idle) { open = true }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
@@ -383,7 +386,7 @@ private fun BenchDialog(bench: EchoBench, sonar: SonarEngine, onClose: () -> Uni
     androidx.compose.ui.window.Dialog(::close, androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Column(
             // Inside the safe area: on the Fold's cover screen the navigation bar otherwise hides the bottom buttons.
-            Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).padding(top = top, bottom = bottom).padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.surface).padding(top = top, bottom = bottom).padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -457,7 +460,7 @@ private fun BenchDialog(bench: EchoBench, sonar: SonarEngine, onClose: () -> Uni
 
 @Composable
 private fun ResultLine(label: String, value: String, good: Boolean) {
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(label, Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = if (good) Color(0xFF3DDC97) else Color(0xFFFF8A5C))
     }
@@ -467,7 +470,7 @@ private fun ResultLine(label: String, value: String, good: Boolean) {
 @Composable
 private fun AccuracyRow(r: BenchMath.Row) {
     val good = r.medianCm != null && kotlin.math.abs(r.medianCm - r.heldCm) <= 3
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Hand at ${r.heldCm} cm", Modifier.weight(1f))
             Text(r.medianCm?.let { "read %.0f cm".format(it) } ?: "not detected", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = if (good) Color(0xFF3DDC97) else Color(0xFFFF8A5C))
@@ -520,7 +523,7 @@ private fun LogCard(sonar: SonarEngine) {
         var last: SonarFrame? = null
         sonar.state.collect { s -> (s as? SonarState.Running)?.frame?.let { f -> if (f !== last) { last = f; log.add(f); count = log.frames } } }
     }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Record a session", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text(
             if (rec) "Recording what Echo measures: $count frames. Tap a marker whenever you change what you're doing."
@@ -556,7 +559,7 @@ private fun CalibrateRow(r: BenchReport, sonar: SonarEngine) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val fit = androidx.compose.runtime.remember(r) { EchoCalibration.fit(r.rows.map { it.heldCm.toDouble() }, r.rows.map { it.medianCm ?: Double.NaN }) }
     var active by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(sonar.calibration) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Calibrate for this phone", fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSecondaryContainer)
         if (fit == null) Text("These results can't be turned into a correction: Echo read about the same at every height, or missed too many. Try again with the hand over the bottom edge.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
         else {

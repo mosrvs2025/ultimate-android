@@ -1,5 +1,6 @@
 package app.ultimate.keys
 
+import app.ultimate.core.glassFill
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -30,12 +31,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Keyboard
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -151,7 +152,7 @@ internal fun KeysPage(onExit: () -> Unit, ready: KeysReady? = null, first: Int =
 
 @Composable private fun Setup(state: KeysReady, again: () -> Unit) {
     val c = LocalContext.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val ink = MaterialTheme.colorScheme.onPrimaryContainer
         if (state == KeysReady.Off) {
             Text("1 of 2: switch it on", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -167,7 +168,7 @@ internal fun KeysPage(onExit: () -> Unit, ready: KeysReady? = null, first: Int =
     }
 }
 
-@Composable private fun Card(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+@Composable private fun Card(content: @Composable () -> Unit) = Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 @Composable private fun Line(title: String, on: Boolean, sub: String? = null, set: (Boolean) -> Unit) = Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
     Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold); if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; GooeySwitch(on, set, Modifier.semantics { contentDescription = title })
 }
@@ -199,7 +200,7 @@ internal fun KeysPage(onExit: () -> Unit, ready: KeysReady? = null, first: Int =
 /** One look, drawn with real keys. */
 @Composable private fun Tile(l: KeyLook, s: KeySettings, m: Modifier, onClick: () -> Unit) {
     val on = l == s.look
-    Column(m.clip(RoundedCornerShape(20.dp)).border(2.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton, onClick = onClick).semantics(mergeDescendants = true) { selected = on }.background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Column(m.clip(RoundedCornerShape(20.dp)).border(2.dp, if (on) MaterialTheme.colorScheme.primary else Color.Transparent, RoundedCornerShape(20.dp)).clickable(role = Role.RadioButton, onClick = onClick).semantics(mergeDescendants = true) { selected = on }.glassFill(MaterialTheme.colorScheme.surfaceContainerLow)) {
         // The top left corner of the board, at its real size.
         Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(20.dp))) { AndroidView({ x -> KeysView(x).apply { still = true; importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS } }, Modifier.fillMaxWidth()) { v -> val q = s.copy(look = l, home = false, buddy = false, hints = false, numbers = false, side = KeySide.Full, height = 0.86f, tweaks = emptyMap()); v.crop = true; v.wear(q) }; Box(Modifier.matchParentSize().clickable(role = Role.RadioButton, onClick = onClick)) }
         Column(Modifier.padding(12.dp)) { Text(l.label, fontWeight = FontWeight.SemiBold); Text(l.blurb, minLines = 2, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

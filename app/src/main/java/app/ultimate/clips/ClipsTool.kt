@@ -1,5 +1,6 @@
 package app.ultimate.clips
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -28,10 +29,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -103,7 +104,7 @@ private fun ClipsScreen(store: ClipStore, onExit: () -> Unit) {
                 }
             }
             if (clips.isEmpty()) item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("How clips get here", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text("Android only lets an app read the clipboard while it's on screen, so Ultimate catches clips when you:")
                     Text("• open Ultimate after copying something")

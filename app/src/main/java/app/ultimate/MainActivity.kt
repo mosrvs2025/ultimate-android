@@ -1,5 +1,6 @@
 package app.ultimate
 
+import app.ultimate.core.LocalAlive
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -10,6 +11,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import app.ultimate.core.UltimateTheme
+import app.ultimate.core.aliveTouch
 import app.ultimate.home.UltimateRoot
 import app.ultimate.home.EntryOrigin
 import app.ultimate.home.YouTarget
@@ -31,7 +33,7 @@ class MainActivity : FragmentActivity() {
             if (last != 0L && last != code) ultimate.insights.count("update.completed")
             prefs.edit().putLong("lastCode", code).apply()
         }
-        setContent { UltimateTheme { androidx.compose.foundation.layout.Box { UltimateRoot(ultimate); if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowInside(calm = false) } } }
+        setContent { app.ultimate.core.AliveBars(this); UltimateTheme { androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.aliveTouch(LocalAlive.current)) { UltimateRoot(ultimate); if (BuildConfig.HAS_ORB) app.ultimate.glow.GlowInside(calm = false) } } }
         // A screen that offers a floating window (the dash cam while it records) pops out when you leave Ultimate.
         app.ultimate.core.PopOut.enterNow = { app.ultimate.core.PopOut.enter(this) }
         lifecycleScope.launch {

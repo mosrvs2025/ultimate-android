@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.border
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
@@ -46,10 +47,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -188,7 +189,7 @@ internal fun TimelineScreen(app: UltimateApp, initialQuery: String, onExit: () -
             }
 
             item {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("What your records say together", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     if (findings.isEmpty()) Text("These appear once there are a few days of notifications, copies, viewing and focus sessions to read across.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
                     else Text("Tap one to see the records behind it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
@@ -334,7 +335,7 @@ private fun HourBars(hours: Array<IntArray>, picked: IntRange?, onPick: (IntRang
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     LaunchedEffect(hours.sumOf { it.sum() }) { if (motion) grow.animateTo(1f, tween(700, easing = FastOutSlowInEasing)) else grow.snapTo(1f) }
     val max = (hours.maxOfOrNull { it.sum() } ?: 1).coerceAtLeast(1).toFloat()
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp)) {
         Canvas(Modifier.fillMaxWidth().height(90.dp)
             .pointerInput(Unit) { detectTapGestures { o -> val h = (o.x / (size.width / 24f)).toInt().coerceIn(0, 23); onPick(if (picked == h..h) null else h..h) } }
             .pointerInput(Unit) {
@@ -374,7 +375,7 @@ private fun MomentRow(m: Moment, open: Boolean, actions: MomentActions, recall: 
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     Box {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)
                 .combinedClickable(onLongClick = { haptics.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress); menu = true }) { if (!actions.primary(m)) onToggle() }
                 .animateContentSize().padding(12.dp),
             verticalAlignment = Alignment.Top,

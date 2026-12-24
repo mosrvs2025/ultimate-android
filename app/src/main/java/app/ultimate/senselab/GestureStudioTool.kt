@@ -1,5 +1,6 @@
 package app.ultimate.senselab
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,7 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Sensors
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -35,11 +36,11 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -160,7 +161,7 @@ class GestureStudioTool(private val app: UltimateApp) : Tool {
         Scaffold(topBar = { TopAppBar(title = { Text("Gesture Studio") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 // What it just recognised, or what to do now while teaching.
-                Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                     val now = System.currentTimeMillis()
                     val text = when (val t = teach) {
                         is Teach.Ready -> "Get ready: ${t.name}"
@@ -189,7 +190,7 @@ class GestureStudioTool(private val app: UltimateApp) : Tool {
                     Text("Your gestures", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     val rel = remember(model) { model?.let { StudioMath.reliability(it) }.orEmpty() }
                     taught.forEach { name ->
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(name, Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                                 TextButton({ val m = model?.let { GestureModel(it.samples.filter { s -> s.label != name }) }; model = m; save(m) }) { Text("Forget") }
@@ -235,7 +236,7 @@ class GestureStudioTool(private val app: UltimateApp) : Tool {
 @Composable
 private fun LaneRow(lane: Lane, live: Boolean, hub: SenseHub, tick: Long, switch: Pair<Boolean, (Boolean) -> Unit>?, note: String?) {
     val channel = StudioMath.CHANNELS.indexOf(lane.channels.first())
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.size(9.dp).clip(CircleShape).background(if (live) Color(0xFF3DDC97) else MaterialTheme.colorScheme.outline))
         Column(Modifier.width(110.dp).padding(start = 8.dp)) {
             Text(lane.title, fontWeight = FontWeight.Medium, style = MaterialTheme.typography.bodyMedium)

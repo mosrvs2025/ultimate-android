@@ -1,5 +1,6 @@
 package app.ultimate.screentime
 
+import app.ultimate.core.glassFill
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
@@ -28,14 +29,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.HourglassBottom
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -177,7 +178,7 @@ private fun ScreenTimeScreen(app: UltimateApp, data: ScreenTime, onExit: () -> U
                         Row { Text(a.label, Modifier.weight(1f), fontWeight = FontWeight.Medium, maxLines = 1); Text(UsageMath.hm(a.ms), style = MaterialTheme.typography.labelLarge) }
                         val frac = (a.ms.toFloat() / (list.first().ms.coerceAtLeast(1))).coerceIn(0.02f, 1f)
                         val over = limit > 0 && a.ms >= limit
-                        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.fillMaxWidth().padding(top = 4.dp).height(6.dp).clip(RoundedCornerShape(3.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                             Box(Modifier.fillMaxWidth(frac).height(6.dp).clip(RoundedCornerShape(3.dp)).background(if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary))
                         }
                         if (limit > 0) Text("Limit ${UsageMath.hm(limit)}", style = MaterialTheme.typography.labelSmall, color = if (over) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

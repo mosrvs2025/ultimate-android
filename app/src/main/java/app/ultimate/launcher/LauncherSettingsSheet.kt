@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.nightFill
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -124,7 +125,7 @@ internal fun LauncherSettingsSheet(
     val live = LivePreview(repo, allApps, favs, cardData, nowItems)
     // Held here, so coming back from a page finds the list where you left it.
     val hubList = androidx.compose.foundation.lazy.rememberLazyListState()
-    Column(Modifier.fillMaxSize().background(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding().testTag(SettingsTags.ROOT)) {
+    Column(Modifier.fillMaxSize().nightFill(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding().testTag(SettingsTags.ROOT)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to settings" else "Close settings", tint = Color.White) }
             Text(page?.title ?: "Settings", color = Color.White, fontSize = 20.sp, modifier = Modifier.testTag(SettingsTags.TITLE))

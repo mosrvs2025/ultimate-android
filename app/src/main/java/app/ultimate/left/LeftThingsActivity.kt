@@ -1,5 +1,6 @@
 package app.ultimate.left
 
+import app.ultimate.core.nightFill
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -103,7 +104,7 @@ internal fun LeftThingsScreen(paired: ((Context) -> List<Thing>) = LeftAndroid::
     var askedAt by remember { mutableLongStateOf(0L) }
     // Back at once means Android showed nothing (it stops asking after two refusals), so open the page where it can be changed.
     val more = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (!ok && SystemClock.elapsedRealtime() - askedAt < 600) appPage(); tick++ }
-    Column(Modifier.fillMaxSize().background(Liquid.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().nightFill(Liquid.bg).safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Column(Modifier.widthIn(max = 620.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Where did I leave it?", Modifier.weight(1f), color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.SemiBold)

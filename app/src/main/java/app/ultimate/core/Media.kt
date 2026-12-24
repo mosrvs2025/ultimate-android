@@ -93,7 +93,7 @@ fun VideoThumb(uri: Uri, modifier: Modifier, durationMs: Long = 0) {
     LaunchedEffect(uri) {
         bitmap = withContext(Dispatchers.IO) { frameAt(context, uri, durationMs * 300) ?: frameAt(context, uri, 0) }
     }
-    Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+    Box(modifier.glassFill(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
         bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             ?: Icon(Icons.Rounded.VideoLibrary, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }

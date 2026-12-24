@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -36,15 +37,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Fingerprint
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -222,7 +223,7 @@ internal fun FootprintScreen(app: UltimateApp, onExit: () -> Unit, preset: Loade
             if (d.facts.size > 6 && !allFacts) row { TextButton({ allFacts = true }) { Text("Show all ${d.facts.size}") } }
 
             row {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("What this page can't see", fontWeight = FontWeight.SemiBold)
                     Text("Google also keeps things in your Google account: places you have been, what you searched, what you watched. This app can't read that. You can see and delete it at myactivity.google.com.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     OutlinedButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://myactivity.google.com")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open my Google activity") }
@@ -258,7 +259,7 @@ internal fun FootprintScreen(app: UltimateApp, onExit: () -> Unit, preset: Loade
 private fun Stat(label: String, value: Float, onClick: () -> Unit, format: (Float) -> String) {
     val shown = remember(value) { Animatable(0f) }
     LaunchedEffect(value) { shown.animateTo(value, tween(900, easing = FastOutSlowInEasing)) }
-    Column(Modifier.width(140.dp).pressScale(0.96f).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(Modifier.width(140.dp).pressScale(0.96f).clip(RoundedCornerShape(22.dp)).clickable(onClick = onClick).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(format(shown.value), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
@@ -270,7 +271,7 @@ internal fun AppBar(pkg: String, label: String, fraction: Float, detail: String,
         AppIcon(pkg, size = 36.dp); Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Box(Modifier.padding(vertical = 3.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+            Box(Modifier.padding(vertical = 3.dp).fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                 val grown by animateFloatAsState(fraction.coerceIn(0.03f, 1f), tween(900, easing = FastOutSlowInEasing), label = "bar")
                 Box(Modifier.fillMaxWidth(grown).height(6.dp).clip(RoundedCornerShape(3.dp)).background(MaterialTheme.colorScheme.primary))
             }
@@ -342,7 +343,7 @@ private fun StepsCard() {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { StepSampler.start(context); on = true; tick++ } }
     var days by remember { mutableStateOf<Map<Long, Long>>(emptyMap()) }
     LaunchedEffect(on, tick) { if (on) days = withContext(Dispatchers.IO) { StepSampler.sampleNow(context); StepMath.daily(store.all()) } }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when {
             !StepSampler.supported(context) -> Text("This phone has no step counter.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             !on -> {

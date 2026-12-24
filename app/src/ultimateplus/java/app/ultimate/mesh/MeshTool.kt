@@ -25,6 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material3.*
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
+import app.ultimate.core.alive.TopAppBar
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

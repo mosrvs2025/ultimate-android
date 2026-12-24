@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.glassFill
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -329,7 +330,7 @@ private fun TodayStrip(today: List<Moment>, onOpen: () -> Unit) {
 /** A matching record: what it is, from where, and when. */
 @Composable
 private fun Hit(m: Moment, now: Long, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().pressScale(0.97f).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().pressScale(0.97f).clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onClick).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(m.source.chipIcon(), null, Modifier.size(20.dp), tint = m.source.chipColor()); Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(m.title, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)

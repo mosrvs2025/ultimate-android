@@ -1,5 +1,6 @@
 package app.ultimate.watch
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,7 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -96,7 +97,7 @@ internal fun LiveSensorsCard() {
     }
     DisposableEffect(Unit) { onDispose { recorder.stop() } }
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Live from your watch", fontWeight = FontWeight.SemiBold)
         if (!live) Text("Open Ultimate+ on the watch to see its sensors here.", style = MaterialTheme.typography.bodySmall)
@@ -204,7 +205,7 @@ internal fun CalibrateCard() {
         if ((got[kind]?.size ?: 0) >= 3) { step++; since = System.currentTimeMillis(); if (step >= order.size) result = WristCalibration.build(got.toMap()) }
     }
 
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Calibrate gestures to your wrist", fontWeight = FontWeight.SemiBold)
         when {

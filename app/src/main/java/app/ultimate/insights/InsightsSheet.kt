@@ -1,5 +1,6 @@
 package app.ultimate.insights
 
+import app.ultimate.core.glassFill
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ContentValues
@@ -30,7 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -105,7 +106,7 @@ fun InsightsSheet(app: UltimateApp, onDismiss: () -> Unit) {
                 OutlinedButton({ full?.let { save(context, it)?.let { Toast.makeText(context, "Saved to Downloads/Ultimate", Toast.LENGTH_SHORT).show() } } }, Modifier.weight(1f), enabled = full != null) { Icon(Icons.Rounded.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Save") }
                 Button({ full?.let { share(context, it) } }, Modifier.weight(1f), enabled = full != null) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Share") }
             }
-            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
                 val t = text
                 if (t == null) CircularProgressIndicator(Modifier.align(Alignment.Center))
                 else SelectionContainer { Text(t, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }

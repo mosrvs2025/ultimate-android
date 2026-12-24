@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.glassFill
 import android.os.Environment
 import android.os.StatFs
 import androidx.compose.animation.core.Animatable
@@ -103,7 +104,7 @@ fun SavingsSheet(tools: List<Tool>, all: List<LibraryItem>, onOpen: (Tool, Libra
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                             Box(Modifier.fillMaxWidth((made.toFloat() / biggestMade * grow.value).coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.primary))
                         }
                     }

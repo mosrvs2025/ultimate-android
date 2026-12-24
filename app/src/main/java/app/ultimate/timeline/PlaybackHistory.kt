@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.core.glassFill
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -73,7 +74,7 @@ internal fun PlaybackHistory(host: UltimateApp, target: Moment, records: List<Mo
                         if (duration <= 0) Text("Duration and overlap unavailable")
                         else if (hasTrips) {
                             val fraction = row.drivingMs.toFloat()/duration
-                            Box(Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceVariant)) {
+                            Box(Modifier.fillMaxWidth().height(6.dp).clip(MaterialTheme.shapes.small).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                                 Box(Modifier.fillMaxHeight().fillMaxWidth(fraction.coerceIn(0f,1f)).background(MaterialTheme.colorScheme.primary))
                             }
                             Text(if (row.drivingMs == 0L) "No matching drive" else

@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.glassFill
 import android.app.SearchManager
 import android.content.Intent
 import androidx.compose.animation.animateContentSize
@@ -32,10 +33,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -153,7 +154,7 @@ private fun Totals(list: List<Played>, span: Int, now: Long) {
     val motion = motionOn()
     LaunchedEffect(total) { if (motion) shown.animateTo(total.toFloat(), tween(800, easing = FastOutSlowInEasing)) else shown.snapTo(total.toFloat()) }
     val days = if (span == 0) 30 else span
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(hm(shown.value.toLong()), style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
         Text(
             "playing, across ${list.size} ${if (list.size == 1) "thing" else "things"}" + (MediaStats.busiestHour(list)?.let { " · usually around ${app.ultimate.footprint.Habits.clock(it * 60)}" } ?: ""),
@@ -167,7 +168,7 @@ private fun Totals(list: List<Played>, span: Int, now: Long) {
 @Composable
 private fun PlayedRow(p: Played, app: String, open: Boolean, onToggle: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onToggle).animateContentSize().padding(12.dp)) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).clickable(onClick = onToggle).animateContentSize().padding(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             AppIcon(p.pkg, size = 36.dp); Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {

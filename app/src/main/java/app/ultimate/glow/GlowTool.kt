@@ -1,5 +1,6 @@
 package app.ultimate.glow
 
+import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -25,10 +26,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,7 +90,7 @@ internal fun GlowControls() {
     var over by remember { mutableStateOf(Settings.canDrawOverlays(c)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { over = Settings.canDrawOverlays(c) }
     val facts = remember { PlugFacts.read(c) }
-    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
+    val card = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp)
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         // The real animation, on a small phone.
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {

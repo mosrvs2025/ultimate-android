@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.Context
 import android.graphics.Bitmap
@@ -31,16 +32,16 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CameraFront
-import androidx.compose.material3.Button
+import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -223,7 +224,7 @@ private fun Readout(label: String, value: String, note: String, truth: Truth) {
 @Composable
 private fun Scatter(pairs: List<Pair<Double, Double>>, fit: EchoCalibration?, modifier: Modifier) {
     val ink = MaterialTheme.colorScheme.onSurface
-    Box(modifier.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)) {
+    Box(modifier.clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow)) {
         Canvas(Modifier.fillMaxSize().padding(12.dp)) {
             val max = 50f
             fun p(echoCm: Double, camCm: Double) = Offset((camCm.toFloat() / max).coerceIn(0f, 1f) * size.width, size.height - (echoCm.toFloat() / max).coerceIn(0f, 1f) * size.height)

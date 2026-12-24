@@ -1,5 +1,6 @@
 package app.ultimate.checkup.ui
 
+import app.ultimate.core.glassFill
 import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
 import android.content.Intent
@@ -59,8 +60,8 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -73,11 +74,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
+import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
+import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -217,7 +218,7 @@ private fun ReportCards(p: app.ultimate.checkup.ui.ReportView.Parsed, context: C
     if (p.findings.isNotEmpty()) {
         Text("What to look at", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         p.findings.forEach { f ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).height(IntrinsicSize.Min)) {
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).height(IntrinsicSize.Min)) {
                 Box(Modifier.width(6.dp).fillMaxHeight().background(sevColor(f.severity)))
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -232,14 +233,14 @@ private fun ReportCards(p: app.ultimate.checkup.ui.ReportView.Parsed, context: C
     } else Text("Nothing to fix.", style = MaterialTheme.typography.bodyLarge, color = Color(0xFF43A047))
     if (p.access.isNotEmpty()) {
         Text("Who can reach what", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-        p.access.forEach { a -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        p.access.forEach { a -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) { Text(a.label, Modifier.weight(1f), fontWeight = FontWeight.SemiBold); Text("${a.count} app${if (a.count == 1) "" else "s"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             AppChips(a.apps) } }
     }
     if (p.device.isNotEmpty()) {
         Text("Your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            p.device.forEach { (k, v) -> Column(Modifier.clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            p.device.forEach { (k, v) -> Column(Modifier.clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Text(k, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(v, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium) } }
         }
     }
@@ -263,7 +264,7 @@ private fun LastReport(r: app.ultimate.checkup.engine.SavedReport, onScan: () ->
     var text by remember(r.at) { mutableStateOf<String?>(null) }
     LaunchedEffect(r.at) { text = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(Uri.parse(r.uri))?.bufferedReader()?.use { it.readText() } }.getOrNull() } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer).padding(18.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text("${r.score}/100", style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text(Checkup.verdict(r.score), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -286,7 +287,7 @@ private fun Intro(onScan: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(24.dp))
         Box(
-            Modifier.size((112 * pulse).dp).clip(RoundedCornerShape(36.dp)).background(MaterialTheme.colorScheme.primaryContainer),
+            Modifier.size((112 * pulse).dp).clip(RoundedCornerShape(36.dp)).glassFill(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) { Icon(Icons.Rounded.HealthAndSafety, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.onPrimaryContainer) }
         Spacer(Modifier.height(24.dp))
@@ -604,7 +605,7 @@ private fun ShareSheet(scan: Scan, own: Set<String>, onDismiss: () -> Unit) {
             }
             HorizontalDivider()
             Text("Preview", style = MaterialTheme.typography.labelLarge)
-            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
                 SelectionContainer { Text(text, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
             }
         }
@@ -671,7 +672,7 @@ private fun AskAiSheet(scan: Scan, own: Set<String>, onDismiss: () -> Unit) {
                 GooeySwitch(includeApps, { includeApps = it })
             }
             TextButton({ preview = !preview }) { Text(if (preview) "Hide what will be sent" else "See exactly what will be sent to ${provider.label} (≈ ${report.length / 4} tokens)") }
-            if (preview) Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
+            if (preview) Box(Modifier.fillMaxWidth().height(200.dp).clip(RoundedCornerShape(12.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).verticalScroll(rememberScrollState()).padding(12.dp)) {
                 SelectionContainer { Text("$question\n\n---\n\n$report", style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace) }
             }
             Button(
