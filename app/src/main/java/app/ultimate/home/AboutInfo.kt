@@ -78,7 +78,7 @@ object Changelog {
             "It also understands \"shrink my last screen recording\", \"make that video under 50 megs\", \"get my last video ready for email\", \"pull the sound out of my last video\", \"write down what I said in my last recording\" and \"make my last photo smaller\".",
             "Your original is never touched, and nothing is sent until you send it. If it can't be made small enough, he says so.",
             "Fixed: a recipe could carry on with an older video when an earlier Squeeze result was still open. It now always uses the one you picked.",
-        ), tries = listOf("make")),
+        ), tries = listOf("squeeze")),
         Entry("3.47.0", listOf(
             "Say \"save this moment\" and it becomes a keepsake: a living picture with the time, the place, the song and your heart rate, as far as your phone knows them. Add words after it, like \"save this moment, first snow\".",
             "The sky in it is the sky you had: the sun as high as it was there at that minute, and the moon in its real shape. The orb beats at your heart rate from then. Hold it to feel that heartbeat.",
