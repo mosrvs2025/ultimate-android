@@ -10,7 +10,7 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
 }
 
 enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made }
-enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made }
+enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
 data class Thought(val kind: ThoughtKind, val key: String, val text: String, val choices: List<Choice> = emptyList(), val mood: Mood = Mood.Curious)
@@ -61,6 +61,8 @@ object Thoughts {
             f.back?.takeIf { f.hour >= 9 }?.let { Thought(ThoughtKind.Keep, it.key, it.text, listOf(Choice("Show me", ThoughtDo.Keep, "${it.at}"), Choice("Not now", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 6..10) morning(f) else null,
             if (f.hour in 20..22) evening(f) else null,
+            // On the charger that late usually means bed. Asked once, never pressed.
+            if (f.hour in 21..22 && f.charging) Thought(ThoughtKind.Evening, "night:${f.date}", "Heading to bed? I can get us ready for tomorrow.", listOf(Choice("Goodnight", ThoughtDo.Night), Choice("Not yet", ThoughtDo.Close)), Mood.Tired) else null,
             if (f.mayAsk) UpdateTalk.ask() else null,
             // Once a day, at an hour that changes from day to day.
             f.fresh?.takeIf { f.hour >= 10 + Math.floorMod(f.date.hashCode(), 9) }?.let { UpdateTalk.fresh(it, f.version, f.date) },

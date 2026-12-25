@@ -19,11 +19,14 @@ class VoiceParserTest {
 
     private fun kind(s: Say): String = when (s) {
         is Say.Play -> "play ${s.app?.label ?: "-"} ${s.what ?: "-"}"; is Say.Media -> s.key.name; is Say.Volume -> if (s.steps > 0) "up" else "down"; is Say.Go -> "go ${s.saved?.name ?: s.to}"
-        is Say.Hop -> "hop ${s.to}"; is Say.Film -> "film ${s.what ?: "stop"}"; is Say.Do -> "make ${s.make.of} ${when (val d = s.make.what) { is app.ultimate.make.MakeDo.Fit -> "${d.mb} ${d.place ?: "-"}"; else -> d.toString() }}"; is Say.Keep -> if (s.show) "moments" else "keep ${s.note}".trim(); is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
+        Say.Night -> "night"; is Say.Hop -> "hop ${s.to}"; is Say.Film -> "film ${s.what ?: "stop"}"; is Say.Do -> "make ${s.make.of} ${when (val d = s.make.what) { is app.ultimate.make.MakeDo.Fit -> "${d.mb} ${d.place ?: "-"}"; else -> d.toString() }}"; is Say.Keep -> if (s.show) "moments" else "keep ${s.note}".trim(); is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
         is Say.Control -> when (val q = s.quick) { is Quick.Timer -> "timer ${q.seconds}"; is Quick.Alarm -> "alarm ${q.hour}:${q.minute}"; is Quick.Sum -> "sum ${q.answer}"; is Quick.Controls -> "set ${q.list[0].name} ${q.value ?: q.on}" }
     }
 
     private val known = """
+goodnight alfie|night
+Good night!|night
+okay I'm going to bed|night
 make that last video fit discord|make Video 10 Discord
 Hey, can you make my last video fit on Discord please?|make Video 10 Discord
 get my last screen recording ready for discord|make Screen 10 Discord
