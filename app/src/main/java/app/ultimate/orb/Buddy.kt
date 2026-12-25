@@ -46,7 +46,7 @@ enum class BuddyLook(val label: String) { Dots("Dots"), Bot("Bot"), Drop("Drop")
 /** What it is doing or noticing. Every one of these comes from something real; it never pretends. */
 enum class Mood(val words: String) {
     Calm("calm"), Listening("listening"), Thinking("thinking"), Talking("talking"), Happy("happy"), Puzzled("puzzled"),
-    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy"), Splat("splat"), Whoa("startled"), Waving("waving back")
+    Working("working"), Curious("something new"), Music("enjoying the music"), Tired("low battery"), Sleepy("sleepy"), Peeking("peeking out"), Dizzy("dizzy"), Splat("splat"), Whoa("startled"), Waving("waving back"), Hiding("hiding its eyes")
 }
 
 /** The face as numbers, so one mood melts into the next. Sizes are shares of the whole. Pure. */
@@ -80,6 +80,7 @@ object BuddyMind {
         Mood.Thinking -> Face(open = 0.8f, gazeX = 0.5f, gazeY = -0.9f, quirk = 0.25f, mouth = 0.35f, tilt = 6f)
         Mood.Talking -> Face(smile = 0.6f, mouth = 1f)
         Mood.Waving -> Face(open = 1f, bend = 1f, smile = 1f, mouth = 1f, tilt = -5f)
+        Mood.Hiding -> Face(open = 0.1f, smile = 0.7f, mouth = 0.8f)
         Mood.Happy -> Face(open = 1f, bend = 1f, smile = 1f, mouth = 1f)
         Mood.Puzzled -> Face(open = 0.9f, quirk = 0.7f, smile = -0.35f, mouth = 0.6f, tilt = -10f)
         Mood.Working -> Face(open = 0.55f, gazeY = 0.5f, mouth = 0.4f)
@@ -108,6 +109,13 @@ object Buddy {
     /** It bumped into something, at this place on the screen: home makes ripples there. */
     data class Bump(val x: Float, val y: Float, val strength: Float)
     val bumps = kotlinx.coroutines.flow.MutableSharedFlow<Bump>(extraBufferCapacity = 8)
+
+    /** What it wears because of the light and the day. */
+    val outfit = MutableStateFlow(Outfit())
+    /** Whether it dresses up on the days people do. */
+    fun dresses(c: Context) = prefs(c).getBoolean("dresses", true)
+    fun setDresses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("dresses", on).apply(); dress(c) }
+    fun dress(c: Context) { outfit.value = outfit.value.copy(hat = if (dresses(c)) Hat.of(java.time.LocalDate.now()) else Hat.None) }
 
     /** He waved back just now. */
     val waved = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -161,13 +169,14 @@ private val INK = Color(0xFF11151F); private val GLOW = Color(0xFF7DF3E6)
  * [level] is how loud you or it are (0..1), for the mouth and the eyes. [body] false draws only the face, for a body that is already there.
  */
 @Composable
-fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, level: () -> Float = { 0f }) {
+fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, outfit: Outfit = Outfit(), level: () -> Float = { 0f }) {
     val to = BuddyMind.face(mood); val soft = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
     val open by animateFloatAsState(to.open, soft, label = "open"); val bend by animateFloatAsState(to.bend, soft, label = "bend"); val size by animateFloatAsState(to.size, soft, label = "size")
     val gx by animateFloatAsState(to.gazeX, soft, label = "gx"); val gy by animateFloatAsState(to.gazeY, soft, label = "gy"); val quirk by animateFloatAsState(to.quirk, soft, label = "quirk")
     val smile by animateFloatAsState(to.smile, soft, label = "smile"); val mouth by animateFloatAsState(to.mouth, soft, label = "mouth"); val tilt by animateFloatAsState(to.tilt, soft, label = "tilt")
     val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }; val roll = remember { Animatable(0f) }
     val vigor by animateFloatAsState(pep.vigor, tween(900), label = "vigor"); val charge by animateFloatAsState(if (pep.charging) 1f else 0f, spring(0.45f, 200f), label = "charge")
+    val lamp by animateFloatAsState(if (outfit.lamp) 1f else 0f, tween(900), label = "lamp"); val cool by animateFloatAsState(if (outfit.shades) 1f else 0f, spring(0.55f, 180f), label = "shades"); val hide by animateFloatAsState(if (mood == Mood.Hiding) 1f else 0f, spring(0.6f, 600f), label = "hide")
     val hand = remember { Animatable(if (mood == Mood.Waving) 1f else 0f) }; val shake = remember { Animatable(0f) }
     val yawn = remember { Animatable(0f) }; val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }; val awake by Buddy.awake.collectAsState(); val worn = pep.vigor < 0.6f
     if (motionOn()) {
@@ -206,6 +215,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c)
             // Low on power it sags a little; a fresh charge puffs it up for a moment.
             scale(1f + 0.03f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), 1f - 0.06f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), c + Offset(0f, d * 0.45f)) }) {
+            if (body && lamp > 0f) glow(d, c, lamp)
             if (body && charge > 0f) aura(d, c, pep.colors, charge.coerceIn(0f, 1f), clock.floatValue)
             // Its head turns to you. Asleep, dizzy or flat on a wall it doesn't, flying it looks where it goes, and thinking it looks away a bit.
             val heed = when (mood) { Mood.Sleepy, Mood.Dizzy, Mood.Splat -> 0f; Mood.Thinking -> 0.5f; else -> 1f } * (1f - fast) * (if (look == BuddyLook.Bot) 0.42f else 1f) * if (body) 1f else 0f
@@ -216,7 +226,9 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
             val slump = if (mood == Mood.Calm || mood == Mood.Peeking || mood == Mood.Curious || mood == Mood.Working) 1f - vigor else 0f
             val f = Face(maxOf(open * lid.value * (1f - 0.5f * slump), fast), bend * (1f - fast), gx + lookX.value + turned.eyeX * 0.6f * heed + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + 0.55f * slump + turned.eyeY * 0.6f * heed + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
                 size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile - 0.65f * slump, maxOf(mouth, fast, yawn.value), cross = to.cross)
-            rotate(tilt + sway.value, c) { face(look, d, c, f, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
+            rotate(tilt + sway.value, c) { face(look, d, c, f, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f))
+                val turn = Offset(yaw, pitch) * (d * 0.36f)
+                if (cool > 0.01f) shades(d, c + turn, cool); if (body && outfit.hat != Hat.None) hat(outfit.hat, d, c + turn * 0.35f); if (hide > 0.01f) hiding(look, d, c + turn, hide) }
         }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
@@ -234,6 +246,36 @@ private fun Follow(awake: Boolean) {
         val eye = LifecycleEventObserver { _, _ -> hold(on && owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) }
         owner.lifecycle.addObserver(eye); onDispose { owner.lifecycle.removeObserver(eye); hold(false) }
     }
+}
+
+/** In the dark it is a little lamp. Steady: nothing is drawn again for it. */
+private fun DrawScope.glow(d: Float, c: Offset, a: Float) = drawCircle(Brush.radialGradient(0.7f to Bits.LAMP.copy(alpha = 0.95f * a), 0.86f to Bits.LAMP.copy(alpha = 0.4f * a), 1f to Color.Transparent, center = c, radius = d * 0.62f), d * 0.62f, c)
+
+/** Sunglasses, which come down onto its nose. */
+private fun DrawScope.shades(d: Float, c: Offset, on: Float) {
+    val y = c.y - d * 0.035f - d * 0.5f * (1f - on); val a = on.coerceIn(0f, 1f); val frame = Color(0xFFFFC857)
+    drawLine(frame, Offset(c.x - d * 0.36f, y - d * 0.06f), Offset(c.x + d * 0.36f, y - d * 0.06f), d * 0.035f, StrokeCap.Round, alpha = a)
+    for (s in intArrayOf(-1, 1)) { val x = c.x + s * d * 0.165f; val lens = Path().apply { moveTo(x - d * 0.135f, y - d * 0.07f); lineTo(x + d * 0.135f, y - d * 0.07f); quadraticTo(x + d * 0.135f, y + d * 0.1f, x, y + d * 0.1f); quadraticTo(x - d * 0.135f, y + d * 0.1f, x - d * 0.135f, y - d * 0.07f); close() }
+        drawPath(lens, Brush.verticalGradient(listOf(Color(0xFF05070C), Color(0xFF34406B)), y - d * 0.07f, y + d * 0.1f), alpha = a); drawPath(lens, frame, alpha = a, style = Stroke(d * 0.022f)); drawLine(Color.White, Offset(x - d * 0.07f, y + d * 0.01f), Offset(x - d * 0.02f, y - d * 0.045f), d * 0.022f, StrokeCap.Round, alpha = 0.7f * a) }
+}
+
+/** Both mittens in front of its eyes. */
+private fun DrawScope.hiding(look: BuddyLook, d: Float, c: Offset, up: Float) {
+    for (s in intArrayOf(-1, 1)) { val at = c + Offset(s * d * 0.155f, d * 0.4f + (-d * 0.42f) * up); val r = d * 0.135f; val a = up.coerceIn(0f, 1f)
+        drawCircle(INK, r + d * 0.022f, at, alpha = a); drawCircle(if (look == BuddyLook.Bot) GLOW else Color.White, r, at, alpha = a)
+        for (k in -1..1) drawLine(INK.copy(alpha = 0.35f), at + Offset(k * r * 0.45f, -r * 0.75f), at + Offset(k * r * 0.45f, -r * 0.2f), d * 0.014f, StrokeCap.Round, alpha = a) }
+}
+
+private fun DrawScope.hat(h: Hat, d: Float, c: Offset) {
+    val top = c + Offset(0f, -d * 0.33f); val w = d * 0.3f
+    rotate(-10f, top) { when (h) {
+        Hat.Santa -> { drawPath(Path().apply { moveTo(top.x - w, top.y); quadraticTo(top.x - w * 0.5f, top.y - d * 0.22f, top.x + w * 0.5f, top.y - d * 0.17f); quadraticTo(top.x + w * 1.25f, top.y - d * 0.13f, top.x + w * 1.2f, top.y + d * 0.03f); lineTo(top.x + w, top.y); close() }, Brush.verticalGradient(listOf(Color(0xFFFF4B4B), Color(0xFFC61F2E)), top.y - d * 0.2f, top.y))
+            drawRoundRect(Color.White, Offset(top.x - w * 1.08f, top.y - d * 0.035f), Size(w * 2.16f, d * 0.085f), CornerRadius(d * 0.045f)); drawCircle(Color.White, d * 0.055f, Offset(top.x + w * 1.22f, top.y + d * 0.05f)) }
+        Hat.Party -> { val cone = Path().apply { moveTo(top.x - w * 0.6f, top.y + d * 0.02f); lineTo(top.x, top.y - d * 0.2f); lineTo(top.x + w * 0.6f, top.y + d * 0.02f); close() }; drawPath(cone, Brush.linearGradient(listOf(Color(0xFF7DF3E6), Color(0xFFB7A6FF)), top - Offset(w, 0f), top + Offset(w, 0f)))
+            for ((x, y) in listOf(-0.25f to -0.02f, 0.18f to -0.04f, 0f to -0.1f)) drawCircle(Color(0xFFFFE066), d * 0.02f, top + Offset(x * w, y * d)); drawPath(Bits.star(top - Offset(0f, d * 0.19f), d * 0.05f), Color(0xFFFFE066)) }
+        Hat.Witch -> { drawPath(Path().apply { moveTo(top.x - w * 0.7f, top.y); lineTo(top.x + w * 0.15f, top.y - d * 0.2f); lineTo(top.x + w * 0.7f, top.y); close() }, Color(0xFF43307A)); drawRoundRect(Color(0xFFFF9F45), Offset(top.x - w * 0.62f, top.y - d * 0.045f), Size(w * 1.24f, d * 0.04f), CornerRadius(d * 0.01f)); drawOval(Color(0xFF35265F), Offset(top.x - w * 1.25f, top.y - d * 0.015f), Size(w * 2.5f, d * 0.07f)) }
+        Hat.None -> Unit
+    } }
 }
 
 /** Its own light, breathing, while it charges. */

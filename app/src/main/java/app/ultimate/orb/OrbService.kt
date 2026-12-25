@@ -254,6 +254,12 @@ class OrbService : Service() {
     private val moves = object : android.hardware.SensorEventListener {
         override fun onAccuracyChanged(s: android.hardware.Sensor?, a: Int) = Unit
         override fun onSensorChanged(e: android.hardware.SensorEvent) {
+            when (e.sensor.type) {
+                android.hardware.Sensor.TYPE_LIGHT -> { around.light(e.values[0]); return }
+                android.hardware.Sensor.TYPE_PROXIMITY -> { around.near(e.values[0] < minOf(e.sensor.maximumRange, 5f)); return }
+                android.hardware.Sensor.TYPE_PRESSURE -> { lift.step(e.values[0], e.timestamp / 1_000_000)?.let(::notice); return }
+                android.hardware.Sensor.TYPE_HINGE_ANGLE -> { hinge.turn(e.values[0]); return }
+            }
             if (e.sensor.type == android.hardware.Sensor.TYPE_GRAVITY) { e.values.copyInto(gravity, 0, 0, 3); return }
             // The gravity sensor points up, away from the floor.
             val (ax, ay) = Feel.across(e.values[0], e.values[1], lastTurn); val (gx, gy) = Feel.across(-gravity[0], -gravity[1], lastTurn)
@@ -269,10 +275,55 @@ class OrbService : Service() {
         scope.launch { Buddy.sensing.collect { sensing() } }
     }
     private fun sensing() {
-        sensors.unregisterListener(moves); feel.rest()
+        sensors.unregisterListener(moves); feel.rest(); around.forget(); lift.forget(); hinge.forget(); perched = false; if (feels.value == Mood.Hiding) feels.value = null
+        Buddy.outfit.value = Buddy.outfit.value.copy(lamp = false, shades = false); Buddy.dress(this)
         if (!Buddy.senses(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive) return
         for (t in listOf(android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_GAME) }
+        // These say something only when it changes, or a few times a second. None needs a permission.
+        for (t in listOf(android.hardware.Sensor.TYPE_LIGHT, android.hardware.Sensor.TYPE_PROXIMITY, android.hardware.Sensor.TYPE_PRESSURE, android.hardware.Sensor.TYPE_HINGE_ANGLE)) if (t != android.hardware.Sensor.TYPE_HINGE_ANGLE || Build.VERSION.SDK_INT >= 30) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
     }
+
+    // ---- Where the phone is: light, a hand over it, its fold, a lift ----
+
+    private val around = Around(); private val lift = Lift(); private val hinge = Hinge(); private var lookedAt = 0L; private var perched = false; private val saidAt = HashMap<Play, Long>()
+    /** Something that happens all day long gets a word now and then. */
+    private fun seldom(p: Play, every: Long) { val t = SystemClock.elapsedRealtime(); if (saidAt[p]?.let { t - it < every } == true) return; saidAt[p] = t; say(p) }
+    /** A small jump on the spot, and what it says when it is down again. */
+    private fun hop(p: Play, up: Float = 520f) { if (going != Going.Nowhere) return; lift(); thrown = false; jolted = false; body.throwIt(0f, -up * density); after = p }
+    internal fun notice(n: Noticed) {
+        // What it wears is just how things are; the rest is only when it may play.
+        when (n) { Noticed.Dark -> Buddy.outfit.value = Buddy.outfit.value.copy(lamp = true); Noticed.Lit -> Buddy.outfit.value = Buddy.outfit.value.copy(lamp = false); Noticed.Sun -> Buddy.outfit.value = Buddy.outfit.value.copy(shades = true); Noticed.Shade -> Buddy.outfit.value = Buddy.outfit.value.copy(shades = false); else -> Unit }
+        val hid = feels.value == Mood.Hiding; if (hid && n != Noticed.Covered) feels.value = null
+        if (n == Noticed.Flat) { if (perched) { perched = false; if (going == Going.Nowhere) { orbParams.y = throwY; resting().let { (x, y) -> goTo(x, y) } } }; return }
+        if (!loose() || going != Going.Nowhere || tucked.value) return
+        when (n) {
+            Noticed.Covered -> if (thought.value == null) { feels.value = Mood.Hiding; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
+            Noticed.Peekaboo -> if (hid) { bits { stars(it) }; hop(Play.Peekaboo); Fresh.did(this, "peek") }
+            Noticed.Dark -> { bits { shine() }; seldom(Play.Dark, 30 * 60_000L) }
+            Noticed.Lit -> seldom(Play.Lit, 30 * 60_000L)
+            Noticed.Sun -> seldom(Play.Sun, 60 * 60_000L)
+            Noticed.Up -> seldom(Play.Up, 60_000L); Noticed.Down -> seldom(Play.Down, 60_000L); Noticed.Arrived -> hop(Play.Arrived, 380f)
+            Noticed.Opened -> { bits { stars(it) }; hop(Play.Opened, 640f) }
+            Noticed.Pinched -> seldom(Play.Pinched, 10 * 60_000L)
+            Noticed.Bent -> { val (w, h) = screen(); if (Hinge.shelf(w, h, turnOf())) { throwY = orbParams.y; perched = true; if (thought.value?.kind == ThoughtKind.Play) goAway(); goTo(orbParams.x, h / 2 - orbPx); saidAt[Play.Perched].let { t -> val now = SystemClock.elapsedRealtime(); if (t == null || now - t > 10 * 60_000L) { saidAt[Play.Perched] = now; after = Play.Perched } } } }
+            else -> Unit
+        }
+    }
+
+    /** Hearts, stars and light have a window of their own, over everything, that lets touches through and is gone when they are. */
+    private val bits by lazy { Bits(density) }; private var bitsView: View? = null; private var bitsAt = 0L; private val bitsTick = androidx.compose.runtime.mutableFloatStateOf(0f)
+    private fun middle() = Offset(orbParams.x + orbPx / 2f, orbParams.y + orbPx / 2f)
+    private fun bits(add: Bits.(Offset) -> Unit) {
+        if (!ValueAnimator.areAnimatorsEnabled() || orbView == null) return
+        bits.add(middle()); if (bitsView != null) return
+        val v = compose { Canvas(Modifier.fillMaxSize()) { if (bitsTick.floatValue >= 0f) bits.draw(this, middle()) } }
+        if (runCatching { wm.addView(v, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false).apply { alpha = 0.8f }) }.isFailure) return
+        bitsView = v; bitsAt = 0L; android.view.Choreographer.getInstance().postFrameCallback(bitsFrame)
+    }
+    private val bitsFrame = object : android.view.Choreographer.FrameCallback { override fun doFrame(now: Long) {
+        val v = bitsView ?: return; bits.step(if (bitsAt == 0L) 0.008f else ((now - bitsAt) / 1e9f).coerceAtMost(0.05f)); bitsAt = now; bitsTick.floatValue += 1f
+        if (bits.done) { bitsView = null; runCatching { wm.removeView(v) } } else android.view.Choreographer.getInstance().postFrameCallback(this)
+    } }
 
     /** Whether it may be moved around right now: it is there, awake, not in your hand, and nothing more important is going on. */
     private fun loose() = Travel.away.value == null && leaving == null && orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
@@ -290,6 +341,7 @@ class OrbService : Service() {
 
     internal fun sense(ax: Float, ay: Float, az: Float, gx: Float, gy: Float, gz: Float, at: Long) {
         feltAt = SystemClock.elapsedRealtime()
+        if (feltAt - lookedAt > 90) { lookedAt = feltAt; around.step(feltAt)?.let(::notice); hinge.step(feltAt)?.let(::notice) }
         val did = feel.step(ax, ay, az, gx, gy, gz, at)
         if (did.isNotEmpty()) waver.hush(at) else if (waver.step(ax, ay, at) && loose()) wave()
         for (f in did) if (loose()) when (f) {
@@ -321,8 +373,8 @@ class OrbService : Service() {
         Buddy.awake.value = true; runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
         scope.cancel()
-        listOfNotNull(awayView, orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView, keepView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
-        orbView = null; bloomView = null; peekView = null; targetView = null
+        listOfNotNull(awayView, orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView, keepView, bitsView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        orbView = null; bloomView = null; peekView = null; targetView = null; bitsView = null; Buddy.outfit.value = Outfit()
         runCatching { owner.stop() }
         super.onDestroy()
     }
@@ -692,7 +744,7 @@ class OrbService : Service() {
         private var caught = false
         /** Touched while it was flat against a wall: that gets it off. */
         private var stuck = false; private var midair = false
-        private val path = ArrayList<Triple<Long, Float, Float>>()
+        private val path = ArrayList<Triple<Long, Float, Float>>(); private val strokes = Strokes(); private var petted = false
         private val hold = Runnable { held = true; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); if (talks()) bloom() else VoiceActivity.open(this@OrbService) }
         private val slop = ViewConfiguration.get(this@OrbService).scaledTouchSlop
         private var taking = false
@@ -710,12 +762,15 @@ class OrbService : Service() {
                     stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
                     if (!caught) v.postDelayed(hold, 420)
+                    strokes.start(e.rawX / density, e.rawY / density, e.eventTime); petted = false
                     v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
                     if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; tosses = Buddy.tosses(this@OrbService) && !DayReader.hushed(this@OrbService); playing = tosses && Power.on(this@OrbService); windup.clear(); wound = 0f; if (tosses) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
+                    // Stroked: hearts, and you feel it purr.
+                    if (dragging && look.value != BuddyLook.Plain && wound < 0.5f && strokes.move(e.rawX / density, e.rawY / density, e.eventTime) && !DayReader.hushed(this@OrbService)) { petted = true; feels.value = Mood.Happy; bits { hearts(it) }; v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
                     if (dragging) {
                         if (tosses) { val was = wound; wound = windup.move(e.eventTime, e.rawX, e.rawY, meter.wall.swing)
                             // You feel him getting wound up: a click once he will stick, a tick for every fifth of it, and a thump when he can go right through.
@@ -735,7 +790,7 @@ class OrbService : Service() {
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    touching = false; settleSoon(500)
+                    touching = false; settleSoon(500); if (petted && feels.value == Mood.Happy) feels.value = null
                     v.animate().scaleX(1f).scaleY(1f).setDuration(160).setInterpolator(OvershootInterpolator(3f)).start()
                     hideTarget(); v.removeCallbacks(hold); v.removeCallbacks(take); taking = false
                     if (dragging) {
@@ -752,7 +807,7 @@ class OrbService : Service() {
                                 if (!DayReader.hushed(this@OrbService)) { if (!playing) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); threw = speed; if (Power.on(this@OrbService)) meter.release(speed) }
                                 val t = SystemClock.elapsedRealtime(); streak = if (t - threwAt < 25_000) streak + 1 else 1; if (streak == 1) offered = false; threwAt = t }
                             // Where you let go, not where it has got to on its way there.
-                            else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y) }
+                            else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y); if (petted) after = Play.Petted }
                         }
                     } else if (stuck) { after = Play.Peeled; peel() }
                     else if (caught) resting().let { (x, y) -> goTo(x, y); if (midair) after = Play.Caught }
@@ -1322,7 +1377,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value)
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value, outfit = Buddy.outfit.collectAsState().value)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
