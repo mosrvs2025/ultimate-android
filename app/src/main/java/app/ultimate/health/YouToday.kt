@@ -1,5 +1,8 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
 import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.app.Activity
@@ -565,7 +568,7 @@ fun YouTodayContent(
     onOpenHealth: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     val motion = motionOn()
     CompositionLocalProvider(LocalLook provides look) {
         val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors

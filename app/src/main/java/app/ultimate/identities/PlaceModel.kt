@@ -159,6 +159,7 @@ data class IdentityStorageData(
  */
 object PlaceLearner {
     const val MAX_PLACES = 40
+    const val UNNAMED = "Unlabelled place "
     const val MAX_EXAMPLES = 64
 
     fun lightBucket(lux: Double?): Int? = when {
@@ -170,6 +171,37 @@ object PlaceLearner {
     }
 
     /** Confirms an existing place and folds [frame]'s statistics into its centroid & exemplars. */
+    /** Whether [frame] can really have come from [place]. Something never heard on the radio has nothing to compare, so it can. */
+    fun fits(place: LearnedPlace, frame: SignalFrame): Boolean {
+        val r = frame.radio
+        if (place.radioSignatureCount == 0) return true
+        return (r.connectedWifiHash != null && r.connectedWifiHash in place.connectedWifiHashes) || bestWifiSimilarity(r.wifiScanHashes, place) >= 0.3 ||
+            (place.identityKind == IdentityKind.Car && r.connectedBluetoothHashes.any { it in place.carBluetoothHashes || it in place.bluetoothHashes })
+    }
+
+    /** The place that sounds like [frame], named or not, or null when none is close enough. */
+    fun soundsLike(data: IdentityStorageData, frame: SignalFrame): LearnedPlace? = data.places.map { it to bestWifiSimilarity(frame.radio.wifiScanHashes, it) }.filter { it.second >= 0.55 }.maxByOrNull { it.second }?.first
+
+    /** Two entries that are the same place become one: [into] keeps its name and gains everything [from] knew. */
+    fun join(data: IdentityStorageData, from: String, into: String, nowMs: Long): IdentityStorageData {
+        val a = data.places.firstOrNull { it.id == from } ?: return data; val b = data.places.firstOrNull { it.id == into } ?: return data
+        if (from == into) return data
+        val na = a.sampleCount.coerceAtLeast(1).toDouble(); val nb = b.sampleCount.coerceAtLeast(1).toDouble()
+        val wifi = (a.wifiCentroid.keys + b.wifiCentroid.keys).associateWith { k -> val x = a.wifiCentroid[k]; val y = b.wifiCentroid[k]; if (x != null && y != null) (x * na + y * nb) / (na + nb) else x ?: y!! }
+            .entries.sortedByDescending { it.value }.take(LearnedPlace.MAX_WIFI_KEYS).associate { it.key to it.value }
+        val lights = a.lightCount + b.lightCount; val ma = a.lightMeanLog ?: 0.0; val mb = b.lightMeanLog ?: 0.0
+        val one = b.copy(
+            confirmed = true, sampleCount = a.sampleCount + b.sampleCount, wifiCentroid = wifi, wifiExemplars = (b.wifiExemplars.take(3) + a.wifiExemplars.take(2) + b.wifiExemplars.drop(3) + a.wifiExemplars.drop(2)).distinct().take(LearnedPlace.MAX_EXEMPLARS),
+            connectedWifiHashes = b.connectedWifiHashes + a.connectedWifiHashes, excludedWifiHashes = b.excludedWifiHashes - a.wifiCentroid.keys - a.connectedWifiHashes,
+            bluetoothHashes = b.bluetoothHashes + a.bluetoothHashes, carBluetoothHashes = b.carBluetoothHashes + a.carBluetoothHashes, coarseCellHashes = b.coarseCellHashes + a.coarseCellHashes,
+            lightMeanLog = if (lights == 0) null else (ma * a.lightCount + mb * b.lightCount) / lights, lightCount = lights,
+            lightM2Log = if (a.lightCount == 0 || b.lightCount == 0) a.lightM2Log + b.lightM2Log else a.lightM2Log + b.lightM2Log + (ma - mb) * (ma - mb) * a.lightCount * b.lightCount / lights,
+            hourHistogram = List(24) { (a.hourHistogram.getOrNull(it) ?: 0) + (b.hourHistogram.getOrNull(it) ?: 0) }, weekdayCount = a.weekdayCount + b.weekdayCount, weekendCount = a.weekendCount + b.weekendCount,
+            stillFraction = (a.stillFraction * na + b.stillFraction * nb) / (na + nb), createdAtMs = kotlin.math.min(a.createdAtMs, b.createdAtMs), lastSeenMs = max(a.lastSeenMs, b.lastSeenMs))
+        return data.copy(places = data.places.filterNot { it.id == from }.map { if (it.id == into) one else it },
+            examples = data.examples.map { if (it.placeId == from) it.copy(placeId = into, targetKind = one.identityKind, targetLabel = one.label) else it }, updatedAtMs = nowMs)
+    }
+
     fun confirm(
         data: IdentityStorageData,
         placeId: String,
@@ -177,6 +209,8 @@ object PlaceLearner {
         nowMs: Long,
     ): IdentityStorageData {
         val target = data.places.firstOrNull { it.id == placeId } ?: return data
+        // Confirmed from somewhere else: the place is right, but what is around the phone now is not what it looks like.
+        if (!fits(target, frame)) return data.copy(places = data.places.map { if (it.id == placeId) it.copy(confirmed = true) else it }, updatedAtMs = nowMs)
         val updated = foldObservation(target, frame, nowMs, confirm = true, weight = 1)
         val example = buildExample(
             id = "ex_${nowMs}_${data.examples.size}",
@@ -279,7 +313,7 @@ object PlaceLearner {
             if (place.id == placeId) {
                 val resolved = resolveKindFromLabel(IdentityKind.Custom, clean)
                 nextKind = resolved
-                place.copy(identityKind = resolved, label = clean, confirmed = true, lastSeenMs = max(place.lastSeenMs, nowMs))
+                place.copy(identityKind = resolved, label = clean, confirmed = true)
             } else {
                 place
             }
@@ -357,11 +391,12 @@ object PlaceLearner {
         }
         if (overlapsConfirmed) return data
 
-        val candidateNumber = data.places.count { !it.confirmed } + 1
+        // Counting them gave the same number again once the oldest had made room for a new one.
+        val candidateNumber = (data.places.mapNotNull { it.label.removePrefix(UNNAMED).toIntOrNull() }.maxOrNull() ?: 0) + 1
         val candidate = createPlace(
             id = "cand_${nowMs}_${data.places.size}",
             kind = IdentityKind.Custom,
-            label = "Unlabelled place $candidateNumber",
+            label = "$UNNAMED$candidateNumber",
             confirmed = false,
             frame = frame,
             nowMs = nowMs,
@@ -644,7 +679,8 @@ object IdentityStoreCodec {
                 JSONObject()
                     .put("enabled", data.config.enabled)
                     .put("micBandsEnabled", data.config.micBandsEnabled)
-                    .put("coarseGpsEnabled", data.config.coarseGpsEnabled),
+                    .put("coarseGpsEnabled", data.config.coarseGpsEnabled)
+                    .put("keepDetails", data.config.keepDetails),
             )
             .put("places", JSONArray().apply { data.places.forEach { put(encodePlace(it)) } })
             .put("examples", JSONArray().apply { data.examples.forEach { put(encodeExample(it)) } })
@@ -665,6 +701,7 @@ object IdentityStoreCodec {
                     enabled = cfgObj.optBoolean("enabled", false),
                     micBandsEnabled = cfgObj.optBoolean("micBandsEnabled", false),
                     coarseGpsEnabled = cfgObj.optBoolean("coarseGpsEnabled", false),
+                    keepDetails = cfgObj.optBoolean("keepDetails", false),
                 )
             } else {
                 IdentityConfig.DEFAULT

@@ -68,8 +68,14 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
     /** How many lines of the log are already in [builder] (up to the last one that parsed, so a half-written last line is retried). */
     private var consumed = 0
 
-    fun start(): Boolean {
+    /** The length being walked to teach it, and the recording that was, until it is used or let go. */
+    val course = MutableStateFlow<Double?>(null)
+    val taught = MutableStateFlow<Pair<String, Double>?>(null)
+
+    /** With a [length], this is a walk along a known course: it starts at the line, so nothing the watch saw before counts. */
+    fun start(length: Double? = null): Boolean {
         if (_live.value.recording) return true
+        course.value = length
         val (rid, file) = store.newRecording()
         return try {
             recorder.start(file)
@@ -77,7 +83,7 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
             id = rid; startedAt = System.currentTimeMillis(); startNs = android.os.SystemClock.elapsedRealtime()
             // If the watch has been walking with you for a while, the clock starts when it says the walk began, not at 0:00.
             val w = WatchActivity.now.value
-            val adopted = w?.let { WatchBout.adoptedStart(startedAt, it.state, it.since, it.at) }
+            val adopted = w?.takeIf { length == null }?.let { WatchBout.adoptedStart(startedAt, it.state, it.since, it.at) }
             val early = adopted?.let { (startedAt - it) / 1000.0 } ?: 0.0
             if (adopted != null) { startedAt = adopted; startNs -= (early * 1000).toLong() }
             val earlySteps = if (adopted != null) WatchActivity.stepsSince(adopted) else null
@@ -172,6 +178,7 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
             val name = "Movement · " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(startedAt))
             store.finish(rid, name, startedAt, dur); saved = rid
         } else if (rid != null) cleanup(rid)
+        taught.value = course.value?.let { c -> saved?.let { it to c } }; course.value = null
         _live.value = Live(savedId = saved, report = null)
         if (rid != null) app.senses.publish(if (saved != null) Signal("movement", "saved", "Recording saved") else Signal("movement", "short", "Too short to keep"))
         return saved

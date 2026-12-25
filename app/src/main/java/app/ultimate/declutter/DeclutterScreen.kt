@@ -1,5 +1,8 @@
 package app.ultimate.declutter
 
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
 import app.ultimate.core.orSay
 import android.app.Activity
 import android.content.Intent
@@ -534,7 +537,7 @@ internal fun DeclutterScreen(
         }
     }
 
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     CompositionLocalProvider(LocalLook provides look) {
         DeclutterContent(
             state = ui,
@@ -631,7 +634,7 @@ internal fun DeclutterContent(
 
     DeskBackdrop {
         Scaffold(
-            containerColor = Color.Transparent,
+            containerColor = houseContainer(),
             topBar = {
                 TopAppBar(
                     colors = TopAppBarDefaults.topAppBarColors(

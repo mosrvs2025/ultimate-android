@@ -54,6 +54,8 @@ data class IdentitiesUiState(
     val storageBytes: Long = 0L,
     val exportedJson: String? = null,
     val bannerMessage: String? = null,
+    /** What was heard at each place, by its id. */
+    val details: Map<String, Blueprint> = emptyMap(),
 )
 
 /**
@@ -110,12 +112,15 @@ class IdentityManager(private val app: UltimateApp) {
 
     fun saveBlueprint() {
         val heard = scanned.value.heard; val (place, label) = here(_state.value.decision) ?: return
-        if (heard.isNotEmpty()) { Fresh.did(app, "blueprint"); keep(place, Blueprints.merge(blueprints.value[place], place, label, heard, System.currentTimeMillis())) }
+        if (heard.isNotEmpty()) { Fresh.did(app, "blueprint"); keep(place, Blueprints.merge(blueprints.value[place], place, label, heard, System.currentTimeMillis(), scanner.spot())) }
     }
     fun forgetBlueprint() { here(_state.value.decision)?.let { keep(it.first, null) } }
     fun keepBlueprintFresh(on: Boolean) { here(_state.value.decision)?.first?.let { p -> blueprints.value[p]?.let { keep(p, it.copy(fresh = on)) } } }
     @Synchronized private fun keep(place: String, b: Blueprint?) {
-        blueprints.update { if (b == null) it - place else it + (place to b) }
+        val known = data.places.mapTo(HashSet()) { it.id }
+        // A place that was only noticed goes when newer ones need the room, and what was heard there goes with it.
+        blueprints.update { all -> (if (b == null) all - place else all + (place to b)).filterKeys { !it.startsWith("cand_") || it in known } }
+        _state.update { it.copy(details = blueprints.value) }
         runCatching { blueprintStore.save(blueprints.value) }.onFailure { e -> _state.update { it.copy(bannerMessage = "The blueprint couldn't be saved: ${e.message}") } }
     }
 
@@ -127,8 +132,37 @@ class IdentityManager(private val app: UltimateApp) {
             val heard = scanner.scan(seconds = 6)
             // It must really look like the place, or a wrong guess would mix two places up.
             val still = blueprints.value[place]
-            if (still != null && Blueprints.sameSpot(still, heard) && here(_state.value.decision)?.first == place) keep(place, Blueprints.merge(still, place, label, heard, now))
+            if (still != null && Blueprints.sameSpot(still, heard) && here(_state.value.decision)?.first == place) keep(place, Blueprints.merge(still, place, label, heard, now, scanner.spot()))
         }
+    }
+
+    /** With the details on, looks a little closer at the place the phone is at, named or not. Never with the screen off. */
+    private fun lookCloser(frame: SignalFrame) {
+        if (!data.config.keepDetails || scanJob?.isActive == true || !collector.isScreenOn()) return
+        val place = PlaceLearner.soundsLike(data, frame) ?: return; val now = System.currentTimeMillis()
+        if (!Blueprints.wanted(blueprints.value[place.id], now)) return
+        scanJob = scope.launch {
+            val heard = scanner.scan(seconds = 6)
+            // Only when what was just heard is still that place, or walking out of the door would mix two places up.
+            val p = data.places.firstOrNull { it.id == place.id } ?: return@launch
+            if (PlaceLearner.bestWifiSimilarity(heard.filter { it.kind == RadioKind.Wifi }.associate { it.key to it.dbm }, p) >= 0.4) keep(p.id, Blueprints.merge(blueprints.value[p.id], p.id, p.label, heard, now, scanner.spot()))
+        }
+    }
+
+    fun setKeepDetails(on: Boolean) {
+        if (on) Fresh.did(app, "details")
+        data = data.copy(config = data.config.copy(keepDetails = on), updatedAtMs = System.currentTimeMillis()); store.save(data)
+        publishUiState(banner = if (on) "I'll keep the names and the spot of each place, on this phone. Places fill in as you go to them." else "I won't add any more. What's already there stays until you forget it.")
+        if (on) _state.value.lastFrame?.let(::lookCloser)
+    }
+    fun forgetDetails(placeId: String) = keep(placeId, null)
+
+    fun joinPlaces(from: String, into: String) {
+        val now = System.currentTimeMillis(); val b = data.places.firstOrNull { it.id == into } ?: return
+        data = PlaceLearner.join(data, from, into, now); store.save(data)
+        Blueprints.join(blueprints.value[from], blueprints.value[into], into, b.label)?.let { keep(into, it) }; keep(from, null)
+        reScoreLatestFrame(now, forceCommitTarget = null)
+        publishUiState(banner = "Those are one place now: ${b.label}.")
     }
 
     init {
@@ -162,6 +196,7 @@ class IdentityManager(private val app: UltimateApp) {
             powerBudget = initialBudget,
             storageBytes = store.storageBytes(),
             bannerMessage = banner,
+            details = blueprints.value,
         )
 
         scope.launch {
@@ -236,12 +271,13 @@ class IdentityManager(private val app: UltimateApp) {
     /** Confirms a learned place (or creates/confirms one from the current decision) using the latest frame. */
     fun confirmPlace(placeId: String) {
         val frame = _state.value.lastFrame ?: return
+        val here = data.places.firstOrNull { it.id == placeId }?.let { PlaceLearner.fits(it, frame) } == true
         val now = System.currentTimeMillis()
         data = PlaceLearner.confirm(data, placeId, frame, now)
         store.save(data)
-        reScoreLatestFrame(now, forceCommitTarget = data.places.firstOrNull { it.id == placeId }?.identityId)
+        reScoreLatestFrame(now, forceCommitTarget = if (here) data.places.firstOrNull { it.id == placeId }?.identityId else null)
         val label = data.places.firstOrNull { it.id == placeId }?.label ?: "place"
-        publishUiState(banner = "Confirmed $label — on-device model updated.")
+        publishUiState(banner = if (here) "Got it, this is $label. I know it a little better now." else "Got it, $label is a real place. I'll learn more when you're there.")
     }
 
     /** Confirms the current predicted identity if place-backed, or saves it as a learned place. */
@@ -280,10 +316,13 @@ class IdentityManager(private val app: UltimateApp) {
         val now = System.currentTimeMillis()
         val clean = IdentityId.sanitizeLabel(newName)
         if (clean.isEmpty()) return
+        // Giving it the name of a place that is already there means they are the same place.
+        data.places.firstOrNull { it.id != placeId && it.confirmed && it.label.equals(clean, ignoreCase = true) }?.let { joinPlaces(placeId, it.id); return }
         data = PlaceLearner.rename(data, placeId, clean, now)
         store.save(data)
         reScoreLatestFrame(now, forceCommitTarget = null)
-        publishUiState(banner = "Renamed place to $clean.")
+        publishUiState(banner = "This place is $clean now.")
+        blueprints.value[placeId]?.let { keep(placeId, it.copy(label = clean)) }
     }
 
     fun forgetPlace(placeId: String) {
@@ -293,7 +332,7 @@ class IdentityManager(private val app: UltimateApp) {
         if (placeId in blueprints.value) keep(placeId, null)
         store.save(data)
         reScoreLatestFrame(now, forceCommitTarget = null)
-        publishUiState(banner = "Forgot $oldLabel and removed its local fingerprint.")
+        publishUiState(banner = "Forgot $oldLabel and everything I knew about it.")
     }
 
     fun exportData(): String {
@@ -321,6 +360,7 @@ class IdentityManager(private val app: UltimateApp) {
             exampleCount = 0,
             powerBudget = powerMeter.report(System.currentTimeMillis(), false, IdentityConfig.DEFAULT, SchedulerMode.Paused),
             storageBytes = store.storageBytes(),
+            details = emptyMap(),
             bannerMessage = "All learned places, examples and install salt deleted.",
         )
     }
@@ -467,7 +507,7 @@ class IdentityManager(private val app: UltimateApp) {
                     storageBytes = store.storageBytes(),
                 )
             }
-            freshenBlueprint()
+            freshenBlueprint(); lookCloser(enrichedFrame)
         } finally {
             _state.update { it.copy(sensingNow = false) }
         }

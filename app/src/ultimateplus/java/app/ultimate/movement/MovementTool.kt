@@ -21,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.DirectionsRun
 import androidx.compose.material3.*
 import app.ultimate.core.alive.TopAppBar
@@ -92,14 +94,15 @@ class MovementTool(private val host: UltimateApp) : Tool {
         BackHandler(enabled = showing != "L") { if (!live.recording) mode = "L" }
         Scaffold(containerColor = WorldColors.bg, topBar = {
             TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = WorldColors.bg, titleContentColor = Color.White, navigationIconContentColor = Color.White),
-                title = { Text(when { showing == "R" -> "Recording"; showing.startsWith("V:") -> "Review"; else -> "Movement" }) },
+                title = { Text(when { showing == "R" -> "Recording"; showing.startsWith("V:") -> "Review"; showing == "C" -> "Teach it your steps"; else -> "Movement" }) },
                 navigationIcon = { IconButton({ if (showing == "L" || live.recording) onExit() else mode = "L" }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
         }) { pad ->
             Box(Modifier.padding(pad).fillMaxSize()) {
                 when {
                     showing == "R" -> RecordScreen(live, onSaved = { id -> mode = if (id != null) "V:$id" else "L" })
                     showing.startsWith("V:") -> ReviewScreen(showing.removePrefix("V:"))
-                    else -> ListScreen(onOpen = { mode = "V:$it" }, onRecord = { mode = "R" })
+                    showing == "C" -> CalibrateScreen(onOpen = { mode = "V:$it" }, onRecord = { mode = "R" })
+                    else -> ListScreen(onOpen = { mode = "V:$it" }, onRecord = { mode = "R" }, onTeach = { mode = "C" })
                 }
             }
         }
@@ -107,7 +110,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
 
     // ---------------------------------------------------------------- list
 
-    @Composable private fun ListScreen(onOpen: (String) -> Unit, onRecord: () -> Unit) {
+    @Composable private fun ListScreen(onOpen: (String) -> Unit, onRecord: () -> Unit, onTeach: () -> Unit) {
         val context = LocalContext.current
         var entries by remember { mutableStateOf<List<MovementStore.Entry>>(emptyList()) }
         var loaded by remember { mutableStateOf(false) }
@@ -127,20 +130,15 @@ class MovementTool(private val host: UltimateApp) : Tool {
                 }, Modifier.fillMaxWidth())
                 live2()?.let { Text(it, color = WorldColors.red, fontSize = 12.sp) }
             }
+            CalibrationSummary(onTeach)
             WatchCard()
             if (!loaded) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = WorldColors.teal) }
             else if (entries.isEmpty()) Text("Nothing recorded yet. World Scan walks and motion recorded on your other devices (Octopus Mesh) show up here too.", color = WorldColors.dim, fontSize = 13.sp)
-            entries.forEach { e ->
-                Column(Modifier.fillMaxWidth().background(WorldColors.card, RoundedCornerShape(16.dp)).clickable { onOpen(e.id) }.padding(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(e.name, color = Color.White, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
-                        if (e.origin != MovementStore.Origin.Walk) TextButton({ confirm = e }) { Text("Delete", color = WorldColors.dim, fontSize = 12.sp) }
-                    }
-                    Text("${e.origin.label} · ${fmtTime(e.durationS)}" + (if (e.note.isNotBlank()) " · ${e.note}" else ""), color = WorldColors.dim, fontSize = 12.sp)
-                }
-            }
+            // Real walks first. Very short ones and ones from another phone are nearly always a test, so they wait behind a button.
+            val (tests, walks) = entries.partition { it.durationS < 60 }
+            if (walks.isNotEmpty()) Recordings("Your recordings", walks, 5, onOpen) { confirm = it }
+            if (tests.isNotEmpty()) Recordings("Under a minute", tests, 0, onOpen) { confirm = it }
             PlacesAsk()
-            CalibrationSummary()
         }
         confirm?.let { e -> AlertDialog({ confirm = null }, confirmButton = { TextButton({ store.delete(e); confirm = null; bump++ }) { Text("Delete") } },
             dismissButton = { TextButton({ confirm = null }) { Text("Keep") } }, title = { Text("Delete this recording?") }, text = { Text("The raw sensor record is removed from this phone. It cannot be reanalysed afterwards.") }) }
@@ -200,18 +198,95 @@ class MovementTool(private val host: UltimateApp) : Tool {
 
     @Composable private fun live2(): String? { val l by recorder.live.collectAsState(); return l.error }
 
-    @Composable private fun CalibrationSummary() {
+    /** Recordings in one card, the newest few shown and the rest a tap away. */
+    @Composable internal fun Recordings(title: String, list: List<MovementStore.Entry>, first: Int, onOpen: (String) -> Unit, onDelete: (MovementStore.Entry) -> Unit) {
+        var all by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+        Card(title, accent = WorldColors.violet) {
+            (if (all) list else list.take(first)).forEach { e ->
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Open") { onOpen(e.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(if (e.name.startsWith("Movement \u00b7")) java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.startedAt)) else e.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        Text(listOf(fmtTime(e.durationS), e.origin.label, e.note).filter { it.isNotBlank() }.joinToString(" \u00b7 "), color = WorldColors.dim, fontSize = 12.sp)
+                    }
+                    if (e.origin != MovementStore.Origin.Walk) IconButton({ onDelete(e) }) { Icon(Icons.Rounded.DeleteOutline, "Delete ${e.name}", tint = WorldColors.dim) }
+                    Icon(Icons.Rounded.ChevronRight, null, tint = WorldColors.dim)
+                }
+            }
+            if (list.size > first) SuggestionPills(listOf(if (all) "Show fewer" else "Show all ${list.size}"), { all = !all })
+        }
+    }
+
+    // ---------------------------------------------------------------- teaching it your steps
+
+    private fun taughtLines(cal: Calibrator) = listOf(
+        Triple("Walking", "walk", cal.correction(Calibrator.key(Build.MODEL, "walk", "stride"), StrideModel.DEFAULT_REL_SIGMA)),
+        Triple("Running", "run", cal.correction(Calibrator.key(Build.MODEL, "run", "stride"), StrideModel.DEFAULT_REL_SIGMA)))
+
+    @Composable private fun Taught(name: String, what: String, c: Correction) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) { repeat(Calibrator.MIN_RUNS) { i -> Box(Modifier.size(12.dp).clip(RoundedCornerShape(6.dp)).background(if (i < c.n) WorldColors.green else WorldColors.line)) } }
+            Column(Modifier.weight(1f)) { Text(name, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.SemiBold); Text(CalibrationWords.say(c, what), color = if (CalibrationWords.done(c)) WorldColors.green else WorldColors.dim, fontSize = 12.sp, lineHeight = 17.sp) }
+        }
+    }
+
+    @Composable internal fun CalibrationSummary(onTeach: () -> Unit) {
+        val lines = remember { taughtLines(store.calibrator()) }
+        Card("Teach it your steps", accent = WorldColors.green) {
+            Text("Walk a length you know, twice, and it learns how long your steps are. Then distance stays right even where GPS doesn't reach.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp)
+            lines.forEach { (n, w, c) -> Taught(n, w, c) }
+            LiquidButton(if (lines.all { it.third.n == 0 }) "Show me how" else if (lines.first().third.n == 1) "Do the second one" else "Open", onTeach, Modifier.fillMaxWidth())
+        }
+    }
+
+    @Composable internal fun CalibrateScreen(onOpen: (String) -> Unit, onRecord: () -> Unit) {
+        val context = LocalContext.current
         var cal by remember { mutableStateOf(store.calibrator()) }
-        val dev = Build.MODEL
-        val lines = listOf(
-            "Walking stride" to cal.correction(Calibrator.key(dev, "walk", "stride"), StrideModel.DEFAULT_REL_SIGMA),
-            "Running stride" to cal.correction(Calibrator.key(dev, "run", "stride"), StrideModel.DEFAULT_REL_SIGMA),
-            "Camera scale" to cal.cameraScale(dev),
-        )
-        Card("Calibration") {
-            Text("Learns your stride and the camera's scale, only from courses whose length you tell it. It never learns from its own estimates.", color = WorldColors.dim, fontSize = 12.sp)
-            lines.forEach { (n, c) -> Text("$n: ${c.note}", color = if (c.active) WorldColors.green else Color.White, fontSize = 13.sp) }
-            if (cal.keys().isNotEmpty()) TextButton({ store.clearCalibration(); cal = Calibrator() }) { Text("Reset calibration", color = WorldColors.dim) }
+        var typed by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("400") }
+        var past by remember { mutableStateOf<List<MovementStore.Entry>>(emptyList()) }
+        LaunchedEffect(Unit) { past = withContext(Dispatchers.IO) { store.list().filter { it.origin == MovementStore.Origin.Recorded && it.durationS >= 60 }.take(5) } }
+        val length = CalibrationWords.metres(typed)
+        val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> if (r[Manifest.permission.ACCESS_FINE_LOCATION] == true) { if (recorder.start(length)) onRecord() } else android.widget.Toast.makeText(context, "It needs location to record a walk.", android.widget.Toast.LENGTH_LONG).show() }
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Card("1. Pick a length you know") {
+                SuggestionPills(listOf("One track lap, 400 m", "Two laps, 800 m", "100 m", "1 km"), { typed = when { it.startsWith("One") -> "400"; it.startsWith("Two") -> "800"; it == "100 m" -> "100"; else -> "1000" } },
+                    selected = when (length) { 400.0 -> "One track lap, 400 m"; 800.0 -> "Two laps, 800 m"; 100.0 -> "100 m"; 1000.0 -> "1 km"; else -> null })
+                OutlinedTextField(typed, { t -> typed = t.filter { it.isDigit() || it == '.' || it == ',' }.take(8) }, Modifier.fillMaxWidth(), label = { Text("Or your own, in metres") }, singleLine = true, isError = length == null,
+                    supportingText = if (length == null) { { Text("At least 50 metres") } } else null, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
+                Text("No track nearby? In Google Maps, press and hold where you'll start, choose Measure distance, and drag to where you'll stop. Longer is better.", color = WorldColors.dim, fontSize = 12.sp, lineHeight = 17.sp)
+            }
+            Card("2. Walk it") {
+                Text("Stand at the start with the phone where you usually carry it. Press the button, walk at your normal pace, and press Stop at the end. Run it instead and it learns your running steps.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp)
+                LiquidButton(length?.let { "Start my ${CalibrationWords.length(it)}" } ?: "Pick a length first", {
+                    if (context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { if (recorder.start(length)) onRecord() }
+                    else perms.launch(buildList { add(Manifest.permission.ACCESS_FINE_LOCATION); if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS) }.toTypedArray())
+                }, Modifier.fillMaxWidth(), enabled = length != null)
+                live2()?.let { Text(it, color = WorldColors.red, fontSize = 12.sp) }
+            }
+            Card("3. Say it was right") { Text("When you stop, it asks if you really walked that far. Say yes and it learns. Do it twice, so one odd walk can't teach it something wrong.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp) }
+            Card("How far you've got", accent = WorldColors.green) {
+                taughtLines(cal).forEach { (n, w, c) -> Taught(n, w, c) }
+                Taught("Camera", "World Scan walk", cal.cameraScale(Build.MODEL))
+                if (cal.keys().isNotEmpty()) TextButton({ store.clearCalibration(); cal = Calibrator() }) { Text("Forget what it learned", color = WorldColors.dim) }
+            }
+            if (past.isNotEmpty()) Card("Already walked one?", accent = WorldColors.violet) {
+                Text("If you know how long one of these was, open it and enter the length near the bottom.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp)
+                past.forEach { e -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable { onOpen(e.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.startedAt)), Modifier.weight(1f), color = Color.White, fontSize = 14.sp); Text(fmtTime(e.durationS), color = WorldColors.dim, fontSize = 13.sp)
+                    Icon(Icons.Rounded.ChevronRight, null, tint = WorldColors.dim) } }
+            }
+        }
+    }
+
+    /** Right after a walk along a known course: was it really that long? */
+    @Composable private fun WasItRight(id: String, onTeach: (Double) -> String) {
+        val t by recorder.taught.collectAsState(); val length = t?.takeIf { it.first == id }?.second
+        var result by remember { mutableStateOf<String?>(null) }; var busy by remember { mutableStateOf(false) }; val scope = rememberCoroutineScope()
+        result?.let { r -> Card("Thanks", accent = WorldColors.green) { Text(r, color = Color.White, fontSize = 14.sp, lineHeight = 20.sp) }; return }
+        if (length == null) return
+        Card("Did you walk ${CalibrationWords.length(length)}?", accent = WorldColors.green, live = busy) {
+            Text("Say yes only if you started and stopped at the right spots.", color = WorldColors.dim, fontSize = 13.sp)
+            LiquidButton("Yes, learn from it", { busy = true; scope.launch(Dispatchers.Default) { result = runCatching { onTeach(length) }.getOrElse { "That didn't work: ${it.message}" }; busy = false; recorder.taught.value = null } }, Modifier.fillMaxWidth(), enabled = !busy)
+            TextButton({ recorder.taught.value = null }, Modifier.fillMaxWidth()) { Text("No, leave it out", color = WorldColors.dim) }
         }
     }
 
@@ -239,6 +314,8 @@ class MovementTool(private val host: UltimateApp) : Tool {
         val bigClockGone = scroll.value > with(density) { 96.dp.toPx() }
         Box(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                val course by recorder.course.collectAsState()
+                course?.let { Text("Teaching it: walk exactly ${CalibrationWords.length(it)}, then press Stop.", color = WorldColors.green, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
                 Text(clock, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Bold)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Metric("Distance", d?.let { fmtDist(it.value) } ?: "—", d?.let { "± ${fmtDist(2 * it.sigma)}" } ?: "waiting", Modifier.weight(1f))
@@ -305,7 +382,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
         when {
             failed != null -> Text(failed!!, Modifier.padding(16.dp), color = WorldColors.red)
             r == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Column(horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator(color = WorldColors.teal); Spacer(Modifier.height(8.dp)); Text("Reading every sensor…", color = WorldColors.dim) } }
-            else -> ReviewBody(entry, r, onTeach = { truth -> teach(entry, truth).also { reload++ } })
+            else -> ReviewBody(entry, r, onTeach = { truth -> teach(entry, truth) })
         }
     }
 
@@ -328,6 +405,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
         var scrub by remember { mutableFloatStateOf(0f) }
         val pad = Liquid.gutter()
         Column(Modifier.fillMaxSize().nightFill(Liquid.bg).verticalScroll(rememberScrollState()).padding(pad), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            entry?.let { WasItRight(it.id, onTeach) }
             Headline(entry, r)
             PlaceCard(entry, r)
             ConditionsCard(entry, r)

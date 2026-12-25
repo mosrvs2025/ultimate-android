@@ -51,7 +51,7 @@ data class ScanState(val scanning: Boolean = false, val heard: List<Heard> = emp
 
 class ScanActions(val scan: () -> Unit = {}, val save: () -> Unit = {}, val forget: () -> Unit = {}, val fresh: (Boolean) -> Unit = {}, val allow: (() -> Unit)? = null)
 
-private fun LookTokens.of(kind: RadioKind) = when (kind) { RadioKind.Wifi -> pulse; RadioKind.Tower -> if (light) Color(0xFFB26A00) else Color(0xFFFFB454); RadioKind.Bluetooth -> ok }
+internal fun LookTokens.of(kind: RadioKind) = when (kind) { RadioKind.Wifi -> pulse; RadioKind.Tower -> if (light) Color(0xFFB26A00) else Color(0xFFFFB454); RadioKind.Bluetooth -> ok }
 
 private fun spotOn(h: Heard, size: Float): Offset {
     val r = size / 2f * (0.16f + 0.78f * (1f - Nearness.of(h.kind, h.dbm))); val a = Nearness.spot(h.key) * PI.toFloat() / 180f
@@ -64,12 +64,8 @@ internal fun LazyListScope.scanPage(s: ScanState, act: ScanActions, motion: Bool
         RadarView(s, motion, chosen, compared?.new.orEmpty(), only, onChoose)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val look = LocalLook.current
             RadioKind.entries.forEach { k ->
-                val n = s.heard.count { it.kind == k }; val on = only == k
-                Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).background(look.of(k).copy(alpha = if (on) 0.3f else 0.1f)).clickable { onOnly(if (on) null else k) }.padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("$n", color = look.of(k), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = look.face); Text(k.label, color = look.fg, fontSize = 11.sp, fontFamily = look.face, maxLines = 1)
-                }
+                KindPill(k, s.heard.count { it.kind == k }, only == k, Modifier.weight(1f)) { onOnly(if (only == k) null else k) }
             }
         }
         Spacer(Modifier.height(10.dp))
@@ -88,7 +84,7 @@ internal fun LazyListScope.scanPage(s: ScanState, act: ScanActions, motion: Bool
 }
 
 @Composable
-private fun RadarView(s: ScanState, motion: Boolean, chosen: String?, new: Set<String>, only: RadioKind?, onChoose: (String?) -> Unit) {
+internal fun RadarView(s: ScanState, motion: Boolean, chosen: String?, new: Set<String>, only: RadioKind?, onChoose: (String?) -> Unit) {
     val look = LocalLook.current; val sweep = remember { Animatable(0f) }
     LaunchedEffect(s.scanning, motion) { if (s.scanning && motion) sweep.animateTo(sweep.value + 360f, infiniteRepeatable(tween(2_400, easing = LinearEasing), RepeatMode.Restart)) }
     val born = remember { HashMap<String, Animatable<Float, *>>() }
@@ -126,7 +122,7 @@ private fun RadarView(s: ScanState, motion: Boolean, chosen: String?, new: Set<S
 private fun line(h: Heard) = listOf(h.kind.label, Nearness.words(Nearness.of(h.kind, h.dbm)), h.detail).filter { it.isNotBlank() }.joinToString(" · ")
 
 @Composable
-private fun HeardRow(h: Heard, on: Boolean, new: Boolean, onClick: () -> Unit) {
+internal fun HeardRow(h: Heard, on: Boolean, new: Boolean, onClick: () -> Unit) {
     val look = LocalLook.current; val color = look.of(h.kind)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(if (on) color.copy(alpha = 0.18f) else cardSurface(look)).clickable(onClick = onClick).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Box(Modifier.size(10.dp).clip(CircleShape).background(color))
@@ -176,5 +172,14 @@ private fun BlueprintCard(s: ScanState, compared: Compared?, act: ScanActions) {
             if (compared != null && compared.new.isNotEmpty()) HudSecondaryButton("Add this scan to it", onClick = act.save)
             HudSecondaryButton("Forget it", onClick = act.forget, tint = look.hazard)
         }
+    }
+}
+
+/** How many of one kind there are; tapped, it shows only those. */
+@Composable
+internal fun KindPill(k: RadioKind, n: Int, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val look = LocalLook.current
+    Column(modifier.clip(RoundedCornerShape(14.dp)).background(look.of(k).copy(alpha = if (on) 0.3f else 0.1f)).clickable(onClick = onClick).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("$n", color = look.of(k), fontSize = 20.sp, fontWeight = FontWeight.Bold, fontFamily = look.face); Text(k.label, color = look.fg, fontSize = 11.sp, fontFamily = look.face, maxLines = 1)
     }
 }

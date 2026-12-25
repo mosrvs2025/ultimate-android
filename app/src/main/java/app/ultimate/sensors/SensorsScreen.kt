@@ -30,6 +30,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -212,7 +215,7 @@ fun SensorsScreen(onExit: () -> Unit) {
     LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(500); now = android.os.SystemClock.elapsedRealtime() } }
     val feeds = live.map { it.toFeed() }
     // Pulse is the default HUD surface for Sensors when no outer look overrides LocalLook.
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     CompositionLocalProvider(LocalLook provides look) {
         SensorsHudContent(
             feeds = feeds,
@@ -254,7 +257,7 @@ internal fun SensorsHudContent(
     fun of(type: Int) = feeds.firstOrNull { it.type == type }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = houseContainer(),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -292,7 +295,7 @@ internal fun SensorsHudContent(
                 },
             )
         },
-        modifier = Modifier.background(Brush.verticalGradient(bgColors)),
+        modifier = Modifier.houseBackdrop(look),
     ) { pad ->
         LazyColumn(
             Modifier.fillMaxSize().padding(pad),
