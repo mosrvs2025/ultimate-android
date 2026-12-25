@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.53.0
+- Slide the clock, then pull down, and home goes back through the last four weeks, a day at a time. Up looks a week ahead. Your photos and the moments you kept are in there too.
+- Pull any line sideways to follow it: a song to every time you played it, a person to everything they wrote, a dinner to the last one. Dots show each time, and you can slide along them.
+- Every moment says how much battery you had. Ahead of now it says about how much will be left, and where you usually are.
+- Hold an app to see its week, and slide through it: when you had it open, and when it wanted you.
+- Places shows your usual day as one bar. Slide along it to see where you usually are, hour by hour.
+
 ## 3.52.0
 - Say goodnight to Alfie. He shows you the best bit of your day and what's first in the morning, sets an alarm with one tap, and keeps the phone quiet until then.
 - Alfie sleeps on the screen through the night, with a dim clock. On a charger he stays there. Tap I'm up and he wakes with you.

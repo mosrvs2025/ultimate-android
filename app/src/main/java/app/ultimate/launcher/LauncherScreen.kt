@@ -207,7 +207,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = clockOpen && !settingsOpen && !searching) { closeMonth() }
     // Slid sideways, the clock takes home through the day and back.
     val dayScope = androidx.compose.runtime.rememberCoroutineScope()
-    val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }) { now -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now) } }
+    val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }, { m, now -> repo.dayFixed?.let { f -> DayRide.marks(f, DayDig.span(now, f.zone, DayDig.PAST).first..now).filter { it.kind == m.kind } } ?: traceDay(view.context, repo.apps.value.associate { it.pkg to it.label }, m, now) }) { now, span -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now, span) } }
     travel.motion = motion
     val hintMemory by repo.hints.memory.collectAsState()
     BackHandler(enabled = travel.on && !settingsOpen && !searching) { travel.goHome() }
@@ -496,7 +496,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                             // What fills the width under the clock doesn't move it: the clock keeps the place it was dragged to.
                             val side = androidx.compose.ui.BiasAlignment.Horizontal((arrange.spot(HomePart.Clock).x ?: if (centred) 0.5f else 0f) * 2 - 1)
                             Column(horizontalAlignment = side) {
-                                Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
+                                Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onDug = { repo.hints.finish(HomeHint.Dig); app.ultimate.orb.Fresh.did(view.context, "dig") }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
                                     .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { if (clockOpen) closeMonth() else clockOpen = true; repo.hints.finish(HomeHint.Month) } },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
@@ -1075,6 +1075,7 @@ internal fun AppRow(
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            AppWeek(a.pkg) { repo.hints.finish(HomeHint.Week) }
             val dockOn by repo.settings.collectAsState()
             val inDock by repo.dockPinned.collectAsState()
             DropdownMenuItem({ Text(if (a.pkg in favs) "Remove from favourites" else "Add to favourites") }, { repo.toggleFavourite(a.pkg); menu = false })

@@ -11,15 +11,19 @@ import kotlin.math.abs
 import kotlin.math.pow
 import kotlin.math.sign
 
-internal enum class MarkKind { Event, Alarm, Leave, Drive, Played, Notice }
+internal enum class MarkKind { Event, Alarm, Leave, Drive, Played, Notice, Keep, Photo }
 
 /** One thing that happened or will. [arg] is what a tap needs: the app's package, or the event's number. */
-internal data class DayMark(val kind: MarkKind, val at: Long, val end: Long, val title: String, val sub: String, val arg: String = "")
+internal data class DayMark(val kind: MarkKind, val at: Long, val end: Long, val title: String, val sub: String, val arg: String = "",
+    /** Who it was from, when it was one person, and in which app. */ val who: String = "", val app: String = "",
+    /** What it said, shown only when its thread is pulled. */ val said: String = "")
 
 /** What the phone knows about the day. [events] is null when Ultimate may not see the calendar. */
 internal data class DayFacts(
     val now: Long, val zone: ZoneId, val h24: Boolean = false, val events: List<CalEvent>? = null, val alarm: Long? = null,
     val trips: List<Trip> = emptyList(), val played: List<Played> = emptyList(), val notices: List<Rec> = emptyList(), val labels: Map<String, String> = emptyMap(),
+    val keeps: List<app.ultimate.keeps.Keepsake> = emptyList(), /** When, and where to find it. */ val photos: List<Pair<Long, String>> = emptyList(),
+    val battery: List<app.ultimate.tune.BatterySample> = emptyList(), /** Percent an hour, as measured. */ val drain: Float? = null, val places: List<UsualPlace> = emptyList(),
 )
 
 /** Sliding the clock through the day: where the finger is in time, and what was or will be there. Pure. */
@@ -56,8 +60,7 @@ internal object DayRide {
         return marks.filter { it.kind != MarkKind.Notice }.minByOrNull { abs(it.at - raw) }?.at?.takeIf { abs(it - raw) <= PULL } ?: (raw / STEP * STEP)
     }
 
-    fun marks(f: DayFacts): List<DayMark> {
-        val span = span(f.now, f.zone)
+    fun marks(f: DayFacts, span: LongRange = span(f.now, f.zone)): List<DayMark> {
         fun time(ms: Long) = ScheduleMath.time(ms, f.zone, f.h24)
         val out = ArrayList<DayMark>()
         f.events.orEmpty().filter { !it.allDay }.forEach { e ->
@@ -81,12 +84,16 @@ internal object DayRide {
             fun close() {
                 if (run.isEmpty()) return
                 val names = run.mapNotNull { r -> (r.who ?: r.title).trim().takeIf { it.isNotEmpty() } }.distinct()
-                out += DayMark(MarkKind.Notice, run.first().at, run.last().at, run.first().app + if (run.size > 1) ", ${run.size} notifications" else "", listOf(time(run.first().at), names.take(2).joinToString(", ") + if (names.size > 2) " and ${names.size - 2} more" else "").filter { it.isNotEmpty() }.joinToString(" · "), run.first().pkg)
+                out += DayMark(MarkKind.Notice, run.first().at, run.last().at, run.first().app + if (run.size > 1) ", ${run.size} notifications" else "", listOf(time(run.first().at), names.take(2).joinToString(", ") + if (names.size > 2) " and ${names.size - 2} more" else "").filter { it.isNotEmpty() }.joinToString(" · "), run.first().pkg, names.singleOrNull().orEmpty(), run.first().app, run.last().text.trim().take(400))
                 run = ArrayList()
             }
             list.sortedBy { it.at }.forEach { r -> if (run.isNotEmpty() && r.at - run.last().at > 30 * MIN) close(); run += r }
             close()
         }
+        f.keeps.forEach { k -> out += DayMark(MarkKind.Keep, k.at, k.at, k.note.ifBlank { "A moment you kept" }, listOf(time(k.at), k.place, k.song.orEmpty()).filter { it.isNotBlank() }.joinToString(" \u00b7 "), "${k.at}") }
+        // Photos taken within half an hour of each other are one line, with the first to look at.
+        f.photos.sortedBy { it.first }.fold(ArrayList<ArrayList<Pair<Long, String>>>()) { all, p -> if (all.isNotEmpty() && p.first - all.last().last().first <= 30 * MIN) all.last() += p else all += arrayListOf(p); all }
+            .forEach { l -> out += DayMark(MarkKind.Photo, l.first().first, l.last().first, if (l.size == 1) "A photo" else "${l.size} photos", time(l.first().first), l.first().second) }
         return out.filter { it.end >= span.first && it.at <= span.last }.sortedBy { it.at }
     }
 
@@ -105,6 +112,7 @@ internal object DayRide {
 
     fun headline(at: Long, now: Long, zone: ZoneId): String {
         if (abs(at - now) < MIN) return "Now"
+        val off = DayDig.daysTo(at, now, zone); if (off !in -1..1) return DayDig.name(now, zone, off)
         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         val name = when (day(at)) { day(now).plusDays(1) -> "Tomorrow, "; day(now).minusDays(1) -> "Yesterday, "; else -> "" }
         val s = name + if (at > now) "in ${ScheduleMath.until(at - now)}" else "${ScheduleMath.until(now - at)} ago"

@@ -53,4 +53,6 @@ class PlaceDetailsTest {
         assertNull(PlaceWords.light(null)); assertNull(PlaceWords.days(2, 0)); assertEquals("only on weekdays so far", PlaceWords.days(9, 0))
         assertTrue(PlaceWords.heard(p, null).all { !it.named }); assertEquals(8, PlaceWords.heard(p, null).size)
     }
+    @Test fun `the usual day only speaks of places you named`() { assertEquals(listOf("Home"), listOf(place("a", "h", "Home"), place("b", "x", "Unlabelled place 3", named = false)).usual().map { it.name })
+        assertEquals("Often Home", UsualDayWords.title(listOf("Home" to 0.5f, "Gym" to 0.4f, "Shop" to 0.05f))); assertEquals("Sometimes Gym", UsualDayWords.more(listOf("Home" to 0.5f, "Gym" to 0.4f, "Shop" to 0.05f))) }
 }

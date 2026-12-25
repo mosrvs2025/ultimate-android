@@ -110,6 +110,7 @@ internal fun AppCell(repo: LauncherRepo, a: HomeApp, size: Dp, shape: Shape, mod
         }
         if (label) Text(a.label, color = look.fg, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, fontFamily = look.face, modifier = Modifier.padding(top = 4.dp).width(size + 14.dp))
         DropdownMenu(menu, { menu = false }) {
+            AppWeek(a.pkg) { repo.hints.finish(HomeHint.Week) }
             DropdownMenuItem({ Text(if (a.pkg in favs) "Remove from favourites" else "Add to favourites") }, { repo.toggleFavourite(a.pkg); menu = false })
             DropdownMenuItem({ Text("App info") }, { repo.appInfo(a.pkg); menu = false })
         }

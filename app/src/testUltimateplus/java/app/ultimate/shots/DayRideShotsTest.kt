@@ -142,4 +142,23 @@ class DayRideShotsTest {
         home(day); root.performTouchInput { down(Offset(220f, 260f)) }; repeat(6) { root.performTouchInput { moveBy(Offset(3f, 14f)) }; compose.mainClock.advanceTimeByFrame() }; lift(); settle()
         compose.onNodeWithText("Dinner with friends").assertDoesNotExist(); compose.onNodeWithText("Back to now").assertDoesNotExist()
     }
+
+    private val weeks get() = day.copy(battery = listOf(app.ultimate.tune.BatterySample(at(15), 70, false), app.ultimate.tune.BatterySample(at(13, 0, -4), 64, false)), drain = 8f, places = listOf(app.ultimate.launcher.UsualPlace("Home", List(24) { if (it in 17..23) 9 else 0 })),
+        keeps = listOf(app.ultimate.keeps.Keepsake(at(12, 40, -4), "First snow", "the park")), notices = listOf(Rec("demo.messages", "Messages", at(14, 40), "Ana", "Are you coming tonight?"), Rec("demo.messages", "Messages", at(13, 10, -4), "Ana", "Look outside! It's snowing"), Rec("demo.messages", "Messages", at(19, 0, -11), "Ana", "Tickets booked")))
+
+    @Test fun pullingDownGoesBackDays() {
+        val repo = home(weeks); slide(-30f); repeat(12) { root.performTouchInput { moveBy(Offset(0f, 33f)) }; compose.mainClock.advanceTimeByFrame() }; settle(700); save("day-dig")
+        compose.onNodeWithText("First snow").assertIsDisplayed(); assertTrue(HomeHint.Dig in repo.hints.memory.value.done); lift(); compose.onNodeWithText("Back to now").performClick(); repeat(3) { settle() }; compose.onNodeWithText("First snow").assertDoesNotExist()
+    }
+    @Test fun aheadSaysTheBatteryAndWhere() { home(weeks); slide(262f); save("day-ahead"); compose.onNodeWithText("battery left \u00b7 usually at Home", substring = true).assertIsDisplayed(); lift() }
+    @Test fun aPulledLineIsFollowed() {
+        home(weeks); slide(-30f); lift(); settle(300); val line = compose.onNodeWithText("Messages"); line.assertIsDisplayed()
+        line.performTouchInput { down(center) }; repeat(10) { line.performTouchInput { moveBy(Offset(-40f, 0f)) }; compose.mainClock.advanceTimeByFrame() }; line.performTouchInput { up() }; repeat(2) { settle(700) }; save("day-thread")
+        compose.onNodeWithText("Ana, Messages").assertIsDisplayed(); compose.onNodeWithText("Look outside! It's snowing").assertIsDisplayed(); compose.onNodeWithText("2 of 3", substring = true).assertIsDisplayed()
+    }
+    @Test fun anAppHasItsWeek() {
+        val now = at(15); val r = java.util.Random(4); val week = app.ultimate.launcher.AppWeekMath.build(now, zone, (0..60).map { at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()) to listOf("Ana", "Sam", "Work")[r.nextInt(3)] }.filter { it.first < now }, (0..30).map { val a = at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()); a..a + r.nextInt(40) * 60_000L }.filter { it.last < now })
+        compose.setContent { UltimateTheme { androidx.compose.material3.Surface { app.ultimate.launcher.AppWeekStrip(week, zone, true) } } }; compose.waitForIdle()
+        compose.onNodeWithText("Its week").assertIsDisplayed(); root.performTouchInput { down(Offset(width * 0.3f, height * 0.7f)); moveBy(Offset(60f, 0f)); moveBy(Offset(60f, 0f)); up() }; compose.waitForIdle(); compose.onNodeWithText("Its week").assertDoesNotExist(); if (dir != null) save("app-week")
+    }
 }

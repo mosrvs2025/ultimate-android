@@ -28,6 +28,8 @@ internal enum class HomeHint(val says: String) {
     Slide("Slide the clock sideways to travel through your day"),
     Month("Tap the clock to see your month"),
     Move("Hold the clock to move or resize it"),
+    Dig("While you slide the clock, pull down for the days before"),
+    Week("Hold any app and slide through its week"),
 }
 
 /** Pure: which hint is next. [done] ones are over; [lastDay] is when one last ended. */
