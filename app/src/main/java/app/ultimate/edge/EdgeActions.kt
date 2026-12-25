@@ -90,6 +90,8 @@ object EdgeActions {
         fun appDrawer()
         fun quickTools(brightness: Boolean)
         fun quickNote()
+        fun recentList()
+        fun record()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -124,6 +126,8 @@ object EdgeActions {
             EdgeAction.AppDrawer -> ui.appDrawer()
             EdgeAction.QuickTools -> ui.quickTools(brightness = false)
             EdgeAction.QuickNote -> ui.quickNote()
+            EdgeAction.RecentList -> ui.recentList()
+            EdgeAction.RecordScreen -> ui.record()
             EdgeAction.Chakra -> EdgeControls.open(s, Intent(s, MainActivity::class.java)
                 .putExtra(MainActivity.EXTRA_TOOL, YouTarget.TOOL_ID)
                 .putExtra(MainActivity.EXTRA_SOURCE, YouTarget.Chakra.source))

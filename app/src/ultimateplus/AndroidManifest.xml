@@ -47,6 +47,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CAMERA" />
+    <!-- Capture: Android asks you every time before the screen is recorded. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
     <!-- Only asked for when the user turns on "new screen recordings"; it lets Ultimate notice them. -->
     <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -166,6 +168,17 @@
         <!-- Air mode: the camera watches your hand while you use other apps (started only from Air control, with Stop in its notification). -->
         <!-- Drive mode: the dash cam (only while its notification shows) and noticing your car's Bluetooth. -->
         <service android:name="app.ultimate.drive.TripGpsService" android:exported="false" android:foregroundServiceType="location" />
+        <receiver android:name="app.ultimate.watch.WatchUpdateGo" android:exported="false" />
+        <!-- Capture: records the screen or films, only after your tap and only with its notification showing. -->
+        <service android:name="app.ultimate.capture.CaptureService" android:exported="false" android:foregroundServiceType="mediaProjection|camera|microphone" />
+        <activity android:name="app.ultimate.capture.CaptureActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:taskAffinity="app.ultimate.capture"
+            android:theme="@style/Theme.Ultimate.Overlay" android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" />
+        <service android:name="app.ultimate.capture.ScreenTile" android:exported="true" android:icon="@drawable/ic_stat_recorder" android:label="Record screen" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name="app.ultimate.capture.CameraTile" android:exported="true" android:icon="@drawable/ic_stat_recorder" android:label="Film" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name="app.ultimate.drive.DashCamService" android:exported="false" android:foregroundServiceType="camera|location|microphone" />
         <!-- Where did I leave it: off (not even woken) until you turn it on. Exported because Android's Bluetooth sends these; other apps can't. -->
         <activity android:name="app.ultimate.left.LeftThingsActivity" android:exported="false" android:label="Where did I leave it?" android:theme="@style/Theme.Ultimate" />

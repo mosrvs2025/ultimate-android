@@ -22,6 +22,8 @@ class WatchUpdateService : WearableListenerService() {
         if (event.path != PhoneLink.FROM_PHONE) return
         val text = String(event.data)
         if (text == "version?") report(this, hello(this))
+        if (text.startsWith("update:offer:")) UpdateNews.offered(this, text)
+        if (text.startsWith("update:size:")) expected = text.removePrefix("update:size:").toLongOrNull() ?: 0L
         // The phone started or stopped a movement recording: the watch screen shows it, and the sharing service follows more closely.
         StepActivity.fromPhone(text)
     }
@@ -30,12 +32,17 @@ class WatchUpdateService : WearableListenerService() {
         if (channel.path != UPDATE_PATH) return
         val client = Wearable.getChannelClient(this)
         val file = File(cacheDir, "update.apk").apply { delete() }
-        report(this, "update:receiving")
+        tell(this, "receiving")
+        val here = java.util.concurrent.atomic.AtomicBoolean(true)
+        if (expected > 0) Thread {
+            var said = -1
+            while (here.get()) { val p = (file.length() * 100 / expected).toInt().coerceIn(0, 99); if (p / 5 != said) { said = p / 5; tell(this, "got:$p") }; Thread.sleep(400) }
+        }.apply { isDaemon = true }.start()
         client.receiveFile(channel, android.net.Uri.fromFile(file), false)
         client.registerChannelCallback(channel, object : ChannelClient.ChannelCallback() {
             override fun onInputClosed(c: ChannelClient.Channel, closeReason: Int, appErrorCode: Int) {
-                client.unregisterChannelCallback(this)
-                if (closeReason != CLOSE_REASON_NORMAL || !file.exists() || file.length() == 0L) { report(this@WatchUpdateService, "update:failed:the transfer stopped, try again"); return }
+                client.unregisterChannelCallback(this); here.set(false)
+                if (closeReason != CLOSE_REASON_NORMAL || !file.exists() || file.length() == 0L) { file.delete(); tell(this@WatchUpdateService, "failed:the transfer stopped, try again"); return }
                 install(this@WatchUpdateService, file)
             }
         })
@@ -43,6 +50,18 @@ class WatchUpdateService : WearableListenerService() {
 
     companion object {
         const val UPDATE_PATH = "/ultimate/update"
+        /** How large the update is, as the phone announced it just before sending. */
+        @Volatile private var expected = 0L
+
+        /** What came in and is not installed yet, if it is newer than this. Anything else is thrown away. */
+        fun waiting(c: Context): File? = File(c.cacheDir, "update.apk").takeIf { it.exists() }?.let { f ->
+            fun code(i: android.content.pm.PackageInfo) = @Suppress("DEPRECATION") if (Build.VERSION.SDK_INT >= 28) i.longVersionCode else i.versionCode.toLong()
+            val new = c.packageManager.getPackageArchiveInfo(f.path, 0)
+            if (new != null && new.packageName == c.packageName && code(new) > code(c.packageManager.getPackageInfo(c.packageName, 0))) f else null
+        }
+
+        /** Where the update is, for the phone and for the screen here. When it needs you, a notification brings that screen up. */
+        fun tell(c: Context, text: String) { report(c, "update:$text"); UpdateNews.at(c, text) }
 
         fun report(c: Context, text: String) = PhoneLink(c).send(text)
 
@@ -57,7 +76,8 @@ class WatchUpdateService : WearableListenerService() {
         fun install(c: Context, apk: File, pkg: String = c.packageName) {
             val pm = c.packageManager
             if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
-                // Ask once for "install unknown apps" for Ultimate+; the update can be sent again after allowing it.
+                // The watch app itself: its own screen asks, and carries on once it is allowed. Android won't open settings for an app that isn't showing.
+                if (pkg == c.packageName) { tell(c, "needs-permission"); return }
                 val ok = runCatching {
                     c.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${c.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                 }.isSuccess
@@ -66,15 +86,19 @@ class WatchUpdateService : WearableListenerService() {
             }
             runCatching {
                 val installer = pm.packageInstaller
-                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply { setAppPackageName(pkg) }
+                val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+                    setAppPackageName(pkg)
+                    // An app replacing itself may do so without asking again (Android 12 and later).
+                    if (pkg == c.packageName && Build.VERSION.SDK_INT >= 31) setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+                }
                 val id = installer.createSession(params)
                 installer.openSession(id).use { s ->
                     s.openWrite("ultimate-watch", 0, apk.length()).use { out -> apk.inputStream().use { it.copyTo(out) }; s.fsync(out) }
                     val done = PendingIntent.getBroadcast(c, id, Intent(c, UpdateResult::class.java).putExtra("face", pkg != c.packageName), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
                     s.commit(done.intentSender)
                 }
-                report(c, "update:installing")
-            }.onFailure { e -> report(c, "update:failed:${e.message ?: e.javaClass.simpleName}") }
+                if (pkg == c.packageName) tell(c, "installing") else report(c, "update:installing")
+            }.onFailure { e -> if (pkg == c.packageName) tell(c, "failed:${e.message ?: e.javaClass.simpleName}") else report(c, "update:failed:${e.message ?: e.javaClass.simpleName}") }
         }
     }
 }
@@ -84,10 +108,11 @@ class UpdateResult : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         // The watch face is the watch's own business: the phone waits for news of the app only.
         val face = i.getBooleanExtra("face", false)
-        fun report(c: Context, text: String) { if (face) FaceActivity.news.value = text.removePrefix("update:") else WatchUpdateService.report(c, text) }
+        fun report(c: Context, text: String) { if (face) FaceActivity.news.value = text.removePrefix("update:") else WatchUpdateService.tell(c, text.removePrefix("update:")) }
         when (i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val confirm = i.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+                if (!face) UpdateNews.confirm = confirm
                 confirm?.let { runCatching { c.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
                 report(c, "update:confirm")
             }

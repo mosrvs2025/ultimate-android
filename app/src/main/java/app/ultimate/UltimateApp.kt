@@ -96,6 +96,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             // Your work hours from the phone's calendar, for the launcher's Schedule card.
             if (BuildConfig.FLAVOR == "ultimateplus" || BuildConfig.FLAVOR == "ultimate") add(app.ultimate.schedule.ScheduleTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.shift.ShiftTool())
+            if (BuildConfig.HAS_ORB) add(app.ultimate.capture.CaptureTool())
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.watch.WatchTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.room.RoomScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.movement.MovementTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }

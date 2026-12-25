@@ -59,13 +59,14 @@ data class EdgeSettings(
 
         /**
          * The starting map, after Moe's One Hand Operation+ setup: right edge straight = screenshot (hold: recents), right edge
-         * from the middle towards the top-left = flashlight (hold: floating app drawer), left edge straight = back.
+         * from the middle towards the top-left = flashlight (hold: floating app drawer), downwards = record the screen (hold: the last
+         * apps by your thumb), left edge straight = back.
          */
         fun default(slot: Slot): SlotAction = SlotAction(when (slot.edge) {
             Edge.RIGHT -> when (slot.direction) {
                 Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Screenshot else EdgeAction.Recents
                 Direction.DIAGONAL_UP -> if (slot.variant == Variant.SHORT) EdgeAction.Flashlight else EdgeAction.AppDrawer
-                Direction.DIAGONAL_DOWN -> if (slot.variant == Variant.SHORT) EdgeAction.Notifications else EdgeAction.QuickTools
+                Direction.DIAGONAL_DOWN -> if (slot.variant == Variant.SHORT) EdgeAction.RecordScreen else EdgeAction.RecentList
             }
             Edge.LEFT -> when (slot.direction) {
                 Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Back else EdgeAction.PreviousApp

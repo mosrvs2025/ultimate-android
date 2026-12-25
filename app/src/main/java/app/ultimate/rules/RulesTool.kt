@@ -280,7 +280,7 @@ private fun RuleEditor(start: Rule, isNew: Boolean, onSave: (Rule) -> Unit, onDi
                             Text("Put things back when it ends", Modifier.weight(1f)); GooeySwitch(undo, { undo = it })
                         }
                     }
-                    Text("Turn on the source tool (e.g. Identities, Echo or Spatial) for this signal to fire.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+                    Text("Turn on the source tool (e.g. Places, Echo or Spatial) for this signal to fire.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
                 }
                 TriggerType.Copied -> OutlinedTextField(t.contains, { t = t.copy(contains = it) }, Modifier.fillMaxWidth(), label = { Text("Containing (e.g. http for links; empty for anything)") }, singleLine = true)
             }

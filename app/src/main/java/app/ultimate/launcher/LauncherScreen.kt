@@ -320,11 +320,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             AppLeaving.used(); leaving.away(real, androidx.compose.ui.geometry.Rect(0f, 0f, w, h), into, fxNow.goodbye); return@LaunchedEffect
         }
         val pkg = AppLeaving.last(view.context) ?: return@LaunchedEffect
-        // Never wider than a phone, so on an open Fold it is still a card and not a wall.
-        val cw = minOf(w * 0.8f, h * 0.5f); val ch = minOf(h * 0.8f, cw * 2f); val box = androidx.compose.ui.geometry.Rect(Offset((w - cw) / 2, (h - ch) / 2), androidx.compose.ui.geometry.Size(cw, ch))
-        val pic = AppLeaving.card(view.context, pkg, (cw / 3).toInt().coerceAtLeast(120), (ch / 3).toInt().coerceAtLeast(160)) ?: return@LaunchedEffect
-        val into = leaving.icons[pkg] ?: floor
-        leaving.away(pic, box, into, fxNow.goodbye)
+        val into = leaving.icons[pkg] ?: floor; val how = leaving.pick(fxNow.goodbye)
+        // Only the effect, over home as it is: fire sweeps up the screen, or the app's icon breaks or pours back into its place.
+        if (how == Goodbye.Burn) { leaving.away(AppLeaving.nothing, androidx.compose.ui.geometry.Rect(0f, 0f, w, h), into, how); return@LaunchedEffect }
+        val side = minOf(w * 0.42f, h * 0.24f); val box = androidx.compose.ui.geometry.Rect(Offset((w - side) / 2, (h - side) / 2), androidx.compose.ui.geometry.Size(side, side))
+        val pic = AppLeaving.icon(view.context, pkg) ?: return@LaunchedEffect
+        leaving.away(pic, box, into, how)
     }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
         .splash(water) { still && drawer.pull < 0.05f }

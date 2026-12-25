@@ -9,8 +9,15 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - He tells you when people like your stuff: "5 people liked your video on TikTok". Likes, comments, new followers and shares, counted from the notifications your phone already gets. Nothing is looked up online.
 - Ask him: "how many likes did I get today?", "who liked my video?", "any new followers?"
 - Notification history, Insights, has a new card: who likes your stuff, what got the most, and who shows up most.
-- Helper: tap a voice to hear it
-- Ask: who liked my video?
+
+## 3.40.0
+- Your helper can go to your other phone. Swing him until he is wound up, throw him through the edge, and he bursts out of the other screen.
+- He leaves a glowing hole behind. Tap it and he comes back. Or say \u201cgo to my Flip\u201d and \u201ccome back\u201d. Both phones need this version and Octopus Mesh on, with the same code.
+- Send a photo or a link to your other phone, and your helper there holds it up for you to open.
+- A quick flick doesn't splat him any more, he bounces. Swing him first, or throw really hard.
+- No more meter over the top of the screen: a thin ring round your helper closes as you wind him up, and the points rise small from where he lands.
+- He looks at you more calmly, and in the right direction when you hold the phone up after it lay flat.
+- Leaving an app no longer shows a coloured card: only the effect. Burn is now real flames running up your home screen.
 
 ## 3.39.0
 - The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.

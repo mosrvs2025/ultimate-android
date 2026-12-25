@@ -131,10 +131,10 @@ class IdentityManager(private val app: UltimateApp) {
         store.save(data)
         if (enabled) {
             startEngine()
-            publishUiState(banner = "Identities enabled — sensing in short duty-cycled bursts on-device.")
+            publishUiState(banner = "On. Tell me where you are and I'll learn it.")
         } else {
             stopEngine()
-            publishUiState(banner = "Identities turned off — all sensing stopped.")
+            publishUiState(banner = "Off. Nothing is sensed any more.")
         }
     }
 
@@ -220,7 +220,7 @@ class IdentityManager(private val app: UltimateApp) {
         }
         reScoreLatestFrame(now, forceCommitTarget = updatedPlace?.identityId ?: IdentityId(targetKind, clean))
         scheduler.onTrigger(WakeTrigger.UserCorrection, now)
-        publishUiState(banner = "Corrected to ${updatedPlace?.label ?: clean} — model updated on-device.")
+        publishUiState(banner = "Got it: ${updatedPlace?.label ?: clean}. I'll know it next time.")
     }
 
     fun renamePlace(placeId: String, newName: String) {
@@ -311,7 +311,7 @@ class IdentityManager(private val app: UltimateApp) {
         app.senses.begin(
             id = SESSION_ID,
             module = "Identities",
-            label = "On-device environment sensing (duty-cycled)",
+            label = "Knows where you are",
             sensitive = false,
             stop = { setEnabled(false) },
         )

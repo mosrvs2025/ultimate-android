@@ -1,11 +1,18 @@
 package app.ultimate.home
 
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.foundation.gestures.horizontalDrag
+import androidx.compose.foundation.gestures.drag
+import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.withInfiniteAnimationFrameNanos
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,7 +30,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -76,14 +82,24 @@ internal object GlobeMath {
         return Spot(cos(a) * r, y, sin(a) * r)
     }
 
-    /** The place after turning by [yaw] and leaning by [lean]. z is towards you. */
-    fun turn(s: Spot, yaw: Float, lean: Float): Spot {
-        val x = s.x * cos(yaw) + s.z * sin(yaw); val z = s.z * cos(yaw) - s.x * sin(yaw)
-        return Spot(x, s.y * cos(lean) - z * sin(lean), s.y * sin(lean) + z * cos(lean))
+    /** How the globe lies, as three rows of numbers. It can be pushed any way, so there is no up that it always keeps. */
+    class Lie(val m: FloatArray) {
+        fun of(s: Spot) = Spot(m[0] * s.x + m[1] * s.y + m[2] * s.z, m[3] * s.x + m[4] * s.y + m[5] * s.z, m[6] * s.x + m[7] * s.y + m[8] * s.z)
+        /** Rolled under your finger by ([right], [down]), in radii: what faces you goes along with it. */
+        fun roll(right: Float, down: Float): Lie {
+            val c = cos(right); val s = sin(right); val e = cos(down); val f = sin(down); val o = FloatArray(9)
+            for (i in 0..2) { val x = m[i]; val y = m[3 + i]; val z = m[6 + i]; val z1 = z * c - x * s; o[i] = x * c + z * s; o[3 + i] = y * e - z1 * f; o[6 + i] = y * f + z1 * e }
+            // Thousands of small pushes later it still has to be a ball.
+            fun dot(a: Int, b: Int) = o[a] * o[b] + o[a + 1] * o[b + 1] + o[a + 2] * o[b + 2]
+            fun one(a: Int) { val l = sqrt(dot(a, a)); for (i in 0..2) o[a + i] /= l }
+            one(0); val d = dot(0, 3); for (i in 0..2) o[3 + i] -= d * o[i]; one(3)
+            o[6] = o[1] * o[5] - o[2] * o[4]; o[7] = o[2] * o[3] - o[0] * o[5]; o[8] = o[0] * o[4] - o[1] * o[3]
+            return Lie(o)
+        }
+        companion object { val START = Lie(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)).roll(0.6f, 0.3f) }
     }
-
-    /** It rocks slowly while it turns, two turns to a rock, so the tools at the very top and bottom come round to you as well. */
-    fun lean(yaw: Float) = 0.36f * cos(yaw / 2)
+    /** Left alone it turns this way, a bit slanted so that the top and the bottom come round too. */
+    const val IDLE_RIGHT = 0.14f; const val IDLE_DOWN = 0.05f
 
     /** How big something at depth [z] looks: 1 at the front, smaller behind. */
     fun size(z: Float) = 0.62f + 0.38f * (z + 1f) / 2f
@@ -99,7 +115,7 @@ internal object GlobeMath {
 }
 
 /**
- * Every tool on a globe you can spin, with your helper sitting on top. Swipe it sideways, tap a tool to open it. It turns by itself for a few
+ * Every tool on a globe you can spin, with your helper sitting on top. Push the ball any way you like, tap a tool to open it; up and down beside the ball scrolls the page. It turns by itself for a few
  * seconds after a touch and then rests. The same tools are in the list below, for reading out loud and for finding one by name.
  */
 @Composable
@@ -107,32 +123,40 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     val field = LocalAlive.current; val motion = motionOn(); val haptics = LocalHapticFeedback.current; val scope = rememberCoroutineScope()
     val home = remember(tools.size) { tools.indices.map { GlobeMath.place(it, tools.size) } }
     val icons = tools.map { key(it.id) { rememberVectorPainter(it.icon) } }; val lights = remember(tools) { tools.map { AliveColors.of(it.id) } }
-    var yaw by remember { mutableFloatStateOf(0.6f) }; var spin by remember { mutableFloatStateOf(0f) }; var held by remember { mutableStateOf(false) }
+    var lie by remember { mutableStateOf(GlobeMath.Lie.START) }; var spin by remember { mutableStateOf(Offset.Zero) }; var held by remember { mutableStateOf(false) }
     val open by rememberUpdatedState(onOpen); val opening = remember { Animatable(if (motion) 0.4f else 1f) }
     LaunchedEffect(Unit) { opening.animateTo(1f, spring(0.55f, 90f)) }
     if (motion && field != null) LaunchedEffect(field) {
         var last = 0L
         while (true) {
-            if (!field.awake && abs(spin) < 0.02f) { last = 0L; snapshotFlow { field.awake || abs(spin) >= 0.02f }.first { it } }
-            withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last, 15_000_000L)) { val dt = HudFrameCap.dtSeconds(now, last); last = now; if (!held) { spin = GlobeMath.slow(spin, dt); yaw += (spin + if (field.awake) 0.14f else 0f) * dt } } }
+            if (!field.awake && spin.getDistance() < 0.02f) { last = 0L; snapshotFlow { field.awake || spin.getDistance() >= 0.02f }.first { it } }
+            withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last, 15_000_000L)) { val dt = HudFrameCap.dtSeconds(now, last); last = now; if (!held) { spin *= GlobeMath.slow(1f, dt); val idle = if (field.awake) 1f else 0f; lie = lie.roll((spin.x + idle * GlobeMath.IDLE_RIGHT) * dt, (spin.y + idle * GlobeMath.IDLE_DOWN) * dt) } } }
         }
     }
-    fun spots(): List<GlobeMath.Spot> = home.map { GlobeMath.turn(it, yaw, GlobeMath.lean(yaw)) }
+    fun spots(): List<GlobeMath.Spot> = home.map(lie::of)
     val front by remember(tools) { derivedStateOf { GlobeMath.facing(spots()) } }
     var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep by Buddy.pep.collectAsState()
     LaunchedEffect(glad) { if (glad > 0) { delay(1_600); glad = 0 } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.fillMaxWidth().height(306.dp), contentAlignment = Alignment.TopCenter) {
+        Box(Modifier.fillMaxWidth().height(336.dp), contentAlignment = Alignment.TopCenter) {
             Canvas(
-                Modifier.fillMaxSize().semantics { contentDescription = "All ${tools.size} tools on a globe. Swipe to spin, tap one to open it." }
+                Modifier.fillMaxSize().semantics { contentDescription = "All ${tools.size} tools on a globe. Push it any way to turn it, tap one to open it." }
                     .pointerInput(tools) {
-                        detectHorizontalDragGestures(onDragStart = { held = true; spin = 0f }, onDragEnd = { held = false }, onDragCancel = { held = false }) { c, dx ->
-                            c.consume(); val r = radius(size.width.toFloat(), density); val by = dx / r; yaw += by
-                            val dt = (c.uptimeMillis - c.previousUptimeMillis).coerceAtLeast(4L) / 1000f; spin = (spin * 0.6f + by / dt * 0.4f).coerceIn(-9f, 9f)
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false); val r = radius(size.width.toFloat(), density); val c = middle(size.width.toFloat(), r, density)
+                            val ball = (down.position - c).getDistance() < r * 1.1f
+                            fun push(p: PointerInputChange, by: Offset) {
+                                val d = if (ball) by / r else Offset(by.x / r, 0f); lie = lie.roll(d.x, d.y)
+                                val dt = (p.uptimeMillis - p.previousUptimeMillis).coerceAtLeast(4L) / 1000f; val v = spin * 0.6f + d * (0.4f / dt); spin = if (v.getDistance() > 9f) v * (9f / v.getDistance()) else v
+                            }
+                            // On the ball every way turns it. Beside it only sideways does, so the page still scrolls there.
+                            val first = if (ball) awaitTouchSlopOrCancellation(down.id) { p, _ -> p.consume() } else awaitHorizontalTouchSlopOrCancellation(down.id) { p, _ -> p.consume() }
+                            if (first != null) { held = true; spin = Offset.Zero
+                                try { if (ball) drag(first.id) { p -> push(p, p.positionChange()); p.consume() } else horizontalDrag(first.id) { p -> push(p, p.positionChange()); p.consume() } } finally { held = false } }
                         }
                     }
                     .pointerInput(tools) {
-                        detectTapGestures(onPress = { spin = 0f }) { at ->
+                        detectTapGestures(onPress = { spin = Offset.Zero }) { at ->
                             val r = radius(size.width.toFloat(), density); val c = middle(size.width.toFloat(), r, density)
                             GlobeMath.hit(spots(), (at.x - c.x) / r, -(at.y - c.y) / r, 27.dp.toPx() / r)?.let { haptics.performHapticFeedback(HapticFeedbackType.LongPress); open(tools[it]) }
                         }
@@ -167,6 +191,6 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     }
 }
 
-private fun radius(width: Float, density: Float) = minOf(width * 0.40f, 116f * density)
+private fun radius(width: Float, density: Float) = minOf(width * 0.40f, 130f * density)
 /** The middle of the globe: far enough down to leave room for the helper on top. */
 private fun middle(width: Float, r: Float, density: Float) = Offset(width / 2, 54f * density + r)

@@ -3,6 +3,7 @@
     xmlns:tools="http://schemas.android.com/tools">
     <queries>
         <package android:name="com.suno.android" />
+        <package android:name="com.samsung.android.sidegesturepad" />
         <intent><action android:name="android.speech.RecognitionService" /></intent>
         <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
     </queries>

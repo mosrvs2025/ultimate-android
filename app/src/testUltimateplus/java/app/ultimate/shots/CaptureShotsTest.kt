@@ -1,0 +1,80 @@
+package app.ultimate.shots
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onRoot
+import androidx.test.core.app.ApplicationProvider
+import app.ultimate.UltimateApp
+import app.ultimate.core.UltimateTheme
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.unit.dp
+import app.ultimate.capture.*
+import app.ultimate.watch.UpdateLook
+import app.ultimate.watch.WatchStep
+import org.junit.Assert.assertEquals
+
+/** The clock stands still here and a scroll would never end, so nothing scrolls. Capture's page in each state, its countdown, and the watch update card. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], application = UltimateApp::class, qualifiers = "w384dp-h832dp-notnight-xxhdpi")
+class CaptureShotsTest {
+    @get:Rule val compose = createComposeRule()
+    private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
+    private val did = ArrayList<String>(); private var look = CaptureLook()
+    private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
+
+    private fun page(s: CaptureState, mode: Mode, level: Float = 0f) {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { CapturePage(s, { level }, mode, look, emptyList(), {}, { did += it.name }, { look = it }, { did += "main" }, { did += "pause" }) } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900)
+    }
+
+    @Test fun readyToRecord() {
+        page(CaptureState(), Mode.Screen); save("capture-screen")
+        compose.onNodeWithContentDescription("Start recording the screen").performClick(); compose.onNodeWithText("Camera").performClick(); assertEquals(listOf("main", "Camera"), did)
+        compose.onNodeWithText("My voice").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(Hear.Me, look.hear)
+        compose.onNodeWithContentDescription("My face in a bubble").assertExists()
+    }
+    @Test fun readyToFilm() { page(CaptureState(mode = Mode.Camera), Mode.Camera); save("capture-camera"); compose.onNodeWithText("Front").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(true, look.front) }
+    @Test fun recording() {
+        page(CaptureState(Phase.Rolling, Mode.Screen, ms = 134_000, hears = true), Mode.Screen, 0.7f); save("capture-rolling")
+        compose.onNodeWithText("Pause").performClick(); compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(listOf("pause", "main"), did)
+    }
+    @Test fun paused() { page(CaptureState(Phase.Paused, Mode.Camera, ms = 3_725_000), Mode.Camera); save("capture-paused"); compose.onNodeWithText("Go on").assertIsDisplayed(); compose.onNodeWithText("Nothing is recorded until you go on").assertIsDisplayed() }
+
+    @Test fun countingDown() {
+        Capture.state.value = CaptureState(Phase.Count, Mode.Screen, left = 3); compose.mainClock.autoAdvance = false
+        try { compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF3A6B8A))) { CountDown(Mode.Screen, { did += "cancel" }, { did += "done" }) } } }
+            compose.waitForIdle(); compose.mainClock.advanceTimeBy(550); save("capture-count"); compose.onNodeWithText("Tap to cancel").performClick(); assertEquals(listOf("cancel"), did)
+        } finally { Capture.state.value = CaptureState() }
+    }
+
+    @Test fun watchUpdates() {
+        compose.mainClock.autoAdvance = false; val old = 17L to "1.16.0"; val new = 18L to "1.17.0"
+        compose.setContent { UltimateTheme { Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            UpdateLook(old, new, null, false, {}) { did += "send" }; UpdateLook(old, new, WatchStep.of("got:45"), false, {}) {}; UpdateLook(old, new, WatchStep.of("confirm"), false, {}) {}; UpdateLook(new, new, null, true, {}) {}
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("watch-update"); compose.onNodeWithText("Update my watch").performClick(); assertEquals(listOf("send"), did)
+    }
+}

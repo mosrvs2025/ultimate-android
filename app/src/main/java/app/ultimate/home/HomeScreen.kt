@@ -1,5 +1,7 @@
 package app.ultimate.home
 
+import app.ultimate.identities.HereTalk
+import app.ultimate.identities.IdentityManager
 import app.ultimate.core.LocalAlive
 import app.ultimate.core.glassFill
 import app.ultimate.context.Motion
@@ -475,7 +477,7 @@ private fun ShapeCard(onClick: () -> Unit) {
 /** Home's families of tools, in a fixed order; a tool not named here joins "More". */
 internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String, List<app.ultimate.core.Tool>>> {
     val families = linkedMapOf(
-        "Create" to listOf("studio", "squeeze", "audio", "recorder", "photos", "prompter"),
+        "Create" to listOf("capture", "studio", "squeeze", "audio", "recorder", "photos", "prompter"),
         "Health" to listOf("health"),
         "Phone" to listOf("launcher", "friends", "hid", "files", "storage", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint"),
         // Spatial sensing: sonar, camera hand tracking and the sensors they build on, together in one place.
@@ -558,8 +560,13 @@ private fun LiveSenses(app: UltimateApp) {
             Text("Live now", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
             sessions.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.label, Modifier.weight(1f).clickable { app.tools.firstOrNull { it.id == s.module }?.let { app.shell.open(it) } }, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                    androidx.compose.material3.TextButton({ app.senses.stop(s.id) }) { Text("Stop") }
+                    val place = s.id == IdentityManager.SESSION_ID
+                    val tool = app.tools.firstOrNull { it.id == s.module || place && it.id == "identities" }
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(enabled = tool != null) { tool?.let { app.shell.open(it) } }.padding(vertical = 6.dp)) {
+                        if (place) { val at by app.identitiesManager.state.collectAsStateWithLifecycle(); Text(HereTalk.short(at.decision), color = MaterialTheme.colorScheme.onTertiaryContainer) }
+                        else Text(s.label, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                    androidx.compose.material3.TextButton({ app.senses.stop(s.id) }) { Text(if (place) "Turn off" else "Stop") }
                 }
             }
             if (sessions.size > 1) androidx.compose.material3.TextButton({ app.senses.stopAll() }) { Text("Stop everything") }

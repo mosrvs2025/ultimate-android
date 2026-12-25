@@ -102,6 +102,8 @@ class FlavorIsolationTest {
             "FOREGROUND_SERVICE_DATA_SYNC",
             "FOREGROUND_SERVICE_LOCATION",
             "FOREGROUND_SERVICE_MEDIA_PLAYBACK",
+            // 3.41.0 Capture: a normal permission; Android itself asks before every screen recording.
+            "FOREGROUND_SERVICE_MEDIA_PROJECTION",
             "FOREGROUND_SERVICE_MICROPHONE",
             "FOREGROUND_SERVICE_SPECIAL_USE",
             "MANAGE_EXTERNAL_STORAGE",

@@ -28,6 +28,8 @@ import app.ultimate.ask.AskRow
 import app.ultimate.ask.PhoneControl
 import app.ultimate.ask.Quick
 import app.ultimate.drive.DriveNav
+import app.ultimate.capture.Capture
+import app.ultimate.capture.Mode
 import app.ultimate.drive.DriveSignal
 import app.ultimate.drive.MusicApp
 import app.ultimate.drive.NavApp
@@ -41,6 +43,8 @@ import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
 import app.ultimate.orb.Again
 import app.ultimate.orb.OrbService
+import app.ultimate.mesh.DeviceFling
+import app.ultimate.orb.Travel
 import app.ultimate.orb.RemindWhen
 import app.ultimate.orb.Reminders
 import app.ultimate.inbox.Cheers
@@ -93,6 +97,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Dash -> dash(s.what)
         is Say.Tell -> tell(s.what)
         is Say.Buddy -> buddy(s.show)
+        is Say.Hop -> hop(s.to)
+        is Say.Film -> film(s.what)
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
@@ -141,9 +147,18 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
+    private fun hop(to: String): VoiceReply {
+        if (DeviceFling.provider == null) return VoiceReply("I can't leave this phone in this app")
+        Travel.away.value?.let { return VoiceReply("I'm on your ${it.name}", "Say \u201ccome back\u201d and I'm here") }
+        if (!OrbService.on(app)) return VoiceReply("I have to be on your screen first", "Say \u201cstay on my screen\u201d")
+        val all = Travel.phones()
+        val p = Travel.match(to, all) ?: return if (all.isEmpty()) VoiceReply("No other phone is connected", "Octopus Mesh has to be on, on both, with the same code") else VoiceReply("I don't see that one", "Connected now: ${all.joinToString { it.name }}")
+        return VoiceReply("Off to your ${p.name}!", done = true) { OrbService.go(app, p.id, p.name) }
+    }
     private fun buddy(show: Boolean): VoiceReply {
         if (!BuildConfig.HAS_ORB) return VoiceReply("I can't stay on screen in this app")
         if (!show) return if (OrbService.on(app)) VoiceReply("See you later", spoken = "See you later. Ask me to come back any time.", done = true) { OrbService.set(app, false) } else VoiceReply("I'm not on your screen now")
+        if (Travel.away.value != null) return VoiceReply("On my way!", done = true) { OrbService.home(app) }
         if (!Settings.canDrawOverlays(app)) return VoiceReply("I need your OK to stay on screen", "Android calls it Display over other apps", need = AskNeed("Allow it", open = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + app.packageName))))
         OrbService.set(app, true)
         return VoiceReply("I'm here", done = true)
@@ -199,7 +214,19 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
+    private fun film(what: Mode?): VoiceReply {
+        if (!has("capture")) return VoiceReply("Recording the screen isn't part of this app")
+        val busy = Capture.state.value.busy
+        return when {
+            what == null -> if (!busy) VoiceReply("Nothing is recording") else { Capture.stop(app, tidy = true); VoiceReply("Saved", spoken = "", done = true) }
+            busy -> VoiceReply("It's already recording", "Say stop filming to end it")
+            else -> VoiceReply(if (what == Mode.Screen) "Recording your screen" else "Filming", spoken = "", done = true) { open(Capture.begin(what, app)) }
+        }
+    }
+
     private fun dash(d: DashDo): VoiceReply {
+        // "Stop recording" means whatever is recording.
+        if (d == DashDo.Stop && !DriveSignal.dashLive && Capture.state.value.busy) return film(null)
         if (!has("drive")) return VoiceReply("Drive isn't part of this app")
         fun tell(action: String) = runCatching { app.startService(Intent(action).setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return when (d) {

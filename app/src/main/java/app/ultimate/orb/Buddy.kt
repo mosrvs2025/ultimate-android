@@ -211,7 +211,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
             if (body && charge > 0f) charged(look, d, c, pep.colors, charge.coerceIn(0f, 1f), pep.level ?: 100, clock.floatValue)
             // The moods that show nothing else show how tired it is.
             val slump = if (mood == Mood.Calm || mood == Mood.Peeking || mood == Mood.Curious || mood == Mood.Working) 1f - vigor else 0f
-            val f = Face(maxOf(open * lid.value * (1f - 0.5f * slump), fast), bend * (1f - fast), gx + lookX.value + turned.eyeX * 0.8f * heed + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + 0.55f * slump + turned.eyeY * 0.8f * heed + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
+            val f = Face(maxOf(open * lid.value * (1f - 0.5f * slump), fast), bend * (1f - fast), gx + lookX.value + turned.eyeX * 0.6f * heed + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + 0.55f * slump + turned.eyeY * 0.6f * heed + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
                 size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile - 0.65f * slump, maxOf(mouth, fast, yawn.value), cross = to.cross)
             rotate(tilt + sway.value, c) { face(look, d, c, f, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f)) }
         }

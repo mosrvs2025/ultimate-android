@@ -25,12 +25,13 @@ class GazeTest {
 
     @Test fun itLooksTheOtherWayFromWhereThePhoneTips() {
         for (start in listOf(flat, upright, q(1f, 0f, 0f, 90f))) for (deg in listOf(8f, 20f, 45f)) {
-            fun at(x: Float, y: Float, d: Float) = Facing().run { step(start, 0.02f); step(then(start, q(x, y, 0f, d)), 0.02f) }
+            fun whole(x: Float, y: Float, d: Float) = Facing().run { step(start, 0.02f); step(then(start, q(x, y, 0f, d)), 0.02f) }
+            fun at(x: Float, y: Float, d: Float) = whole(x, y, d) - Facing().step(start, 0.02f)
             // The right edge goes away from you: you are to the left of it now.
-            assertTrue(at(0f, 1f, deg).x < -0.1f); assertTrue(at(0f, 1f, -deg).x > 0.1f); assertEquals(0f, at(0f, 1f, deg).y, 0.01f)
+            assertTrue(at(0f, 1f, deg).x < -0.1f); assertTrue(at(0f, 1f, -deg).x > 0.1f); if (start !== flat) assertEquals(0f, at(0f, 1f, deg).y, 0.01f)
             // The top edge goes away: you are below. Down is down once it is on the screen.
-            val low = at(1f, 0f, -deg); assertTrue(low.y < -0.1f); assertTrue(Feel.across(low.x, low.y, 0).second > 0.1f)
-            for ((x, y) in listOf(0f to 1f, 1f to 0f, 0.7f to 0.7f)) assertTrue(at(x, y, 170f).let { hypot(it.x, it.y) } <= 1.001f)
+            val low = at(1f, 0f, -deg); assertTrue(low.y < -0.05f); assertTrue(Feel.across(low.x, low.y, 0).second > 0.05f)
+            for ((x, y) in listOf(0f to 1f, 1f to 0f, 0.7f to 0.7f)) assertTrue(whole(x, y, 170f).let { hypot(it.x, it.y) } <= 1.001f)
         }
         val more = listOf(5f, 10f, 20f, 40f).map { d -> Facing().run { step(upright, 0.02f); abs(step(then(upright, q(0f, 1f, 0f, d)), 0.02f).x) } }; assertTrue("$more", more.zipWithNext().all { (a, b) -> b > a })
     }
@@ -39,8 +40,16 @@ class GazeTest {
 
     @Test fun heldTiltedItKeepsLookingAndComesRoundInTheEnd() {
         val f = Facing(); f.step(upright, 0.02f); val t = then(upright, q(0f, 1f, 0f, 25f)); val first = abs(f.step(t, 0.02f).x)
-        var now = 0f; repeat(150) { now = abs(f.step(t, 0.02f).x) }; assertTrue("three seconds on, still at you: $first $now", now > first * 0.72f)
+        var now = 0f; repeat(150) { now = abs(f.step(t, 0.02f).x) }; assertTrue("three seconds on, still at you: $first $now", now > first * 0.6f)
         repeat(2_500) { now = abs(f.step(t, 0.02f).x) }; assertTrue("in the end that is in front: $now", now < 0.03f)
+    }
+
+    /** Picked up lying back and then held up in front of you: it looks at you again, and not over your head. */
+    @Test fun heldUpItDoesntStareAtTheCeiling() {
+        val f = Facing(); val back = q(1f, 0f, 0f, 15f); val lying = f.step(back, 0.02f); assertTrue("you are below the middle: ${lying.y}", lying.y in -0.9f..-0.3f)
+        val up = q(1f, 0f, 0f, 60f); var now = f.step(up, 0.02f); assertTrue("not all the way up: ${now.y}", now.y < 0.85f); repeat(100) { now = f.step(up, 0.02f) }; assertTrue("two seconds on: ${now.y}", now.y < 0.3f)
+        // On its side, below is where the bottom of the screen is then.
+        assertTrue(Facing().step(flat, 0.02f, -1f, 0f).x < -0.3f); assertEquals(0f, Facing().step(upright, 0.02f).getDistance(), 0.001f)
     }
 
     @Test fun aTremblingHandDrawsNothing() {

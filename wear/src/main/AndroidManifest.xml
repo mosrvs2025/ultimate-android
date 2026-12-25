@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Updates sent from Ultimate+ on the phone; Android still asks for a tap on every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Android lets an app update itself without another tap, once installing was allowed. Only Ultimate+ from the phone, same key. -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Heart rate, only after "Share heart rate" is turned on; it goes to Ultimate+ on the phone and nowhere else. -->
     <uses-permission android:name="android.permission.BODY_SENSORS" android:maxSdkVersion="35" />
     <!-- The step counter, for telling the phone when you start walking (only while "Share walking" is on). -->
@@ -74,6 +76,9 @@
             </intent-filter>
         </service>
         <receiver android:name=".UpdateResult" android:exported="false" />
+        <!-- Says "I'm the new version" to the phone, which the old one can't: it is closed while it is replaced. -->
+        <receiver android:name=".UpdatedReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
+        <activity android:name=".UpdateActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" />
         <service android:name=".BeaconService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".HeartService" android:exported="false" android:foregroundServiceType="health" />
     </application>

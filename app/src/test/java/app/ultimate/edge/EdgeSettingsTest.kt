@@ -14,7 +14,8 @@ class EdgeSettingsTest {
         assertEquals(EdgeAction.Recents, a(Edge.RIGHT, Direction.STRAIGHT, Variant.HOLD))
         assertEquals(EdgeAction.Flashlight, a(Edge.RIGHT, Direction.DIAGONAL_UP, Variant.SHORT))
         assertEquals(EdgeAction.AppDrawer, a(Edge.RIGHT, Direction.DIAGONAL_UP, Variant.HOLD))
-        assertEquals(EdgeAction.QuickTools, a(Edge.RIGHT, Direction.DIAGONAL_DOWN, Variant.HOLD))
+        assertEquals(EdgeAction.RecentList, a(Edge.RIGHT, Direction.DIAGONAL_DOWN, Variant.HOLD))
+        assertEquals(EdgeAction.RecordScreen, a(Edge.RIGHT, Direction.DIAGONAL_DOWN, Variant.SHORT))
         assertEquals(EdgeAction.Back, a(Edge.LEFT, Direction.STRAIGHT, Variant.SHORT))
         assertEquals(EdgeAction.Paste, a(Edge.LEFT, Direction.DIAGONAL_UP, Variant.SHORT))
         // Every slot has something by default, and every one of the 36 is reachable.
@@ -39,6 +40,14 @@ class EdgeSettingsTest {
         val bad = EdgeSettings.decode(mapOf("width" to "999", "sens" to "x", "hold" to "1", "colour" to "PLAID", "slot.RIGHT.MIDDLE.STRAIGHT.SHORT" to "Teleport", "zones" to "TOP,NOPE"))
         assertEquals(EdgeSettings.WIDTH_MAX, bad.handleWidthDp); assertEquals(1f, bad.sensitivity); assertEquals(EdgeSettings.HOLD_MIN, bad.holdMs)
         assertEquals(GooColour.ICE, bad.colour); assertTrue(bad.map.isEmpty()); assertEquals(setOf(Zone.TOP), bad.zonesOn)
+    }
+
+    @Test fun lastAppsArePinnedOnesFirstThenTheLastUsed() {
+        val used = mapOf("a" to 10L, "b" to 30L, "c" to 20L, "never" to 0L, "home" to 99L)
+        assertEquals(listOf("b", "c", "a"), RecentApps.order(used, emptyList(), setOf("home")))
+        assertEquals("pinned stays on top, also when it wasn't used", listOf("z", "a", "b", "c"), RecentApps.order(used, listOf("z", "a"), setOf("home")))
+        assertEquals(listOf("a", "b"), RecentApps.order(used, listOf("a", "home"), setOf("home"), most = 2))
+        assertEquals(emptyList<String>(), RecentApps.order(emptyMap(), emptyList(), emptySet()))
     }
 
     @Test fun launchAppLabelsNameTheApp() {
@@ -71,6 +80,7 @@ class EdgeSettingsTest {
         assertTrue(on.any { it.text.contains("wakelocks") })
         assertTrue(on.all { it.ok })
         assertFalse(EdgeBatteryCheck.facts(EdgeSettings(handleWidthDp = 30), true, 2).all { it.ok })
+        assertFalse(EdgeBatteryCheck.facts(EdgeSettings(), true, 2, oneHand = true).all { it.ok })
     }
 
     @Test fun everyActionIsInAGroupAndHasALabel() {

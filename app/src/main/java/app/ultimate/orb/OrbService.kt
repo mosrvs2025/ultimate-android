@@ -202,7 +202,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchMoves(); watchVibes() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchMoves(); watchVibes(); watchTravel() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -210,7 +210,7 @@ class OrbService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
-        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news() }
+        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
         // One you keep around comes back when Android has closed the app to make room.
@@ -258,12 +258,12 @@ class OrbService : Service() {
     }
 
     /** Whether it may be moved around right now: it is there, awake, not in your hand, and nothing more important is going on. */
-    private fun loose() = orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
+    private fun loose() = Travel.away.value == null && leaving == null && orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
         Buddy.voice.value == null && !DayReader.hushed(this)
     private val waver = Waver()
     /** You waved: it waves back, and says hi unless it is told to be quiet. */
     internal fun wave() {
-        if (going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
+        if (Travel.away.value != null || going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
         orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
         say(Play.Waved)
         if (thought.value == null) { feels.value = Mood.Waving; scope.launch { delay(1_900); if (feels.value == Mood.Waving) feels.value = null } }
@@ -339,7 +339,8 @@ class OrbService : Service() {
         orbParams = overlayParams(orbPx, orbPx).apply {
             x = prefs.getInt("x", sw - orbPx - (6 * density).toInt()); y = prefs.getInt("y", (sh * 0.35f).toInt())
         }
-        val content = compose { OrbFace(progress, busy, nearTarget, dropHover, Buddy.news, workIcon, look, mood, move) }
+        Travel.load(this)
+        val content = compose { val gone by Travel.away.collectAsState(); gone?.let { HoleFace(Modifier.fillMaxSize(), it.name) } ?: OrbFace(progress, busy, nearTarget, dropHover, Buddy.news, workIcon, look, mood, move) }
         // A frame takes every touch itself (Compose would measure drags against a window that moves with the finger).
         val frame = object : FrameLayout(this) { override fun onInterceptTouchEvent(ev: MotionEvent?) = true }
         // Compose looks for its lifecycle from the window's root view, so the frame carries it too, not just the ComposeView.
@@ -353,7 +354,7 @@ class OrbService : Service() {
         androidx.core.view.ViewCompat.addAccessibilityAction(frame, "Open tools") { _, _ -> bloom(); true }
         // What it leaves behind has a window under its own, over the whole screen and hidden while nothing moves. Under it, because a window can't be
         // moved below another later. Android lets touches through to the app below only when a window over it is a bit see-through.
-        tailView = compose { val words = androidx.compose.ui.text.rememberTextMeasurer(); Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) { val o = orbPx.toFloat(); if (going != Going.Stuck) tail(tail.beads(), o); goo.draw(this, Offset(body.x + o / 2, body.y + o / 2)); smash.draw(this); meter.draw(this, words, statusBar() + 18 * density) } } }.also { t ->
+        tailView = compose { val words = androidx.compose.ui.text.rememberTextMeasurer(); Canvas(Modifier.fillMaxSize()) { if (tick.floatValue >= 0f) { val o = orbPx.toFloat(); if (going != Going.Stuck) tail(tail.beads(), o); goo.draw(this, Offset(body.x + o / 2, body.y + o / 2)); smash.draw(this); meter.draw(this, words, Offset(orbParams.x + o / 2, orbParams.y + o / 2), o / 2) } } }.also { t ->
             t.tag = "tail"; t.visibility = View.GONE; if (runCatching { wm.addView(t, overlayParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, touchable = false).apply { alpha = 0.8f }) }.isFailure) tailView = null
         }
         wm.addView(frame, orbParams)
@@ -361,7 +362,7 @@ class OrbService : Service() {
         val (sx, sy) = OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())
         orbParams.x = sx; orbParams.y = sy
         if (tucked.value) orbParams.x = if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100
-        wm.updateViewLayout(frame, orbParams)
+        wm.updateViewLayout(frame, orbParams); placeHole()
     }
 
     private fun statusBar() = resources.getIdentifier("status_bar_height", "dimen", "android").takeIf { it > 0 }?.let { resources.getDimensionPixelSize(it) } ?: (24 * density).toInt()
@@ -385,13 +386,15 @@ class OrbService : Service() {
                     floatT = (floatT - dt).coerceAtLeast(0f)
                     val still = body.fly(room(), dt, feel.down, if (floatT > 0f) 0f else 1f)
                     if (jolted) spin.free(dt) else spin.upright(dt, feel.down, 45f, 7f)
-                    if (body.knock > 0f && threw > 0f && thrown && Power.breaks(threw, wound, meter.wall)) { breakOut(v) } else if (body.knock > 0f) { count()
+                    // A jerk of the phone that is hard enough sticks him too; thrown, he has to be wound up or thrown really hard.
+                    val sticks = thrown && if (jolted) body.knock > Body.SPLAT else Power.sticks(threw, wound, body.knock, meter.wall)
+                    if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count()
                         if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-                        if (body.knock > 420f && !(thrown && body.knock > Body.SPLAT)) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
+                        if (body.knock > 420f && !sticks) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
                     }
-                    if (going == Going.Gone) Unit else if (thrown && body.knock > Body.SPLAT) stick(v)
+                    if (going == Going.Gone) Unit else if (sticks) stick(v)
                     else if (still) { if (feels.value == Mood.Whoa) feels.value = null; body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (thrown) after = if (dizzy) Play.Wild else if (jolted) Play.Jolted else Play.Threw; thrown = false; jolted = false; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
                 }
                 Going.Hanging -> { hangT += dt; spin.angle = Spin.hang(quartersOff, hangT); if (hangT > Spin.HANG) { thrown = false; jolted = false; after = Play.Turned; run(Going.Flying) } }
@@ -406,7 +409,8 @@ class OrbService : Service() {
                     for (k in SplatMath.let(s, splat.t)) SplatMath.root(splat.wall, k)?.let { (x, y) -> val p = splatParams ?: return@let; val o = orbPx.toFloat(); goo.fall(Offset(p.x + p.width / 2f + x * o, p.y + p.height / 2f + (y + SplatMath.hang(k, s)) * o), o * SplatMath.drips[k].wide * 0.6f) }
                     splatPlace(); if (s > SplatMath.HOLD) { after = Play.Slipped; peel() }
                 }
-                Going.Gone -> onGone(v, dt)
+                // Gone to another phone: the hole has its place now, and nothing here may move it.
+                Going.Gone -> { onGone(v, dt); if (going == Going.Nowhere) return }
                 Going.Nowhere -> Unit
             }
             when (going) { Going.Lying -> spin.upright(dt, feel.down); Going.Resting, Going.Finger -> spin.upright(dt); else -> Unit }
@@ -417,7 +421,7 @@ class OrbService : Service() {
             orbParams.x = body.x.roundToInt(); orbParams.y = body.y.roundToInt()
             move.vx = body.vx / density / 2_600f; move.vy = body.vy / density / 2_600f; move.hit = (move.hit * kotlin.math.exp(-11f * dt)).let { if (it < 0.01f) 0f else it }
             wm.updateViewLayout(v, orbParams)
-            if (going == Going.Nowhere) { val p = after; halt(); p?.let(::say) } else android.view.Choreographer.getInstance().let { it.removeFrameCallback(this); it.postFrameCallback(this) }
+            if (going == Going.Nowhere) { val p = after; val l = landed; landed = null; halt(); if (l != null) l() else p?.let(::say) } else android.view.Choreographer.getInstance().let { it.removeFrameCallback(this); it.postFrameCallback(this) }
         }
     }
 
@@ -494,7 +498,8 @@ class OrbService : Service() {
     }
     /** Through the edge, and away. */
     private fun breakOut(v: View) {
-        outAt = body.wall; val at = atWall(outAt); count(through = true); thrown = false; goneT = 0f; going = Going.Gone; after = null; tail.clear()
+        outAt = body.wall; val at = atWall(outAt); outY = (body.y + orbPx / 2f) / screen().second; crossed = leaving; asking = false; held = 0f
+        if (leaving == null) { count(through = true); cross() }; leaving = null; thrown = false; goneT = 0f; going = Going.Gone; after = null; tail.clear()
         body.halt(); smash.burst(outAt, at, (0..999).random()); bump(at.x, at.y, 2f)
         v.alpha = 0f; v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
     }
@@ -502,11 +507,95 @@ class OrbService : Service() {
     private fun onGone(v: View, dt: Float) {
         val was = goneT; goneT += dt; val into = Smash.back(outAt); val (sw, _) = screen(); val o = orbPx / 2f
         if (was == 0f) { val r = room(); body.x = (sw * (0.25f + 0.5f * kotlin.random.Random.nextFloat()) - o).coerceIn(r.left, maxOf(r.left, r.right)); body.y = if (into == Wall.Floor) r.bottom else r.top }
+        // On another phone: only the hole stays. Not known yet: quiet until it is.
+        crossed?.let { if (goneT > 0.7f) settleAway(it); return }
+        if (asking) { held += dt; if (held < 3f) { goneT = goneT.coerceAtMost(0.9f); return }; asking = false }
         for ((k, at) in Smash.KNOCKS.withIndex()) if (was < at && goneT >= at) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.16f + 0.1f * k, 3 + 2 * k) }
         if (goneT < Smash.AWAY) return
-        smash.holes.removeAll { it.size < 1f }; smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
-        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; after = Play.Broke; going = Going.Flying; jolted = true; spin.v = 420f
-        body.throwIt((-260..260).random() * density, if (into == Wall.Floor) -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density else 300 * density)
+        smash.holes.removeAll { it.size < 1f }; after = Play.Broke; burstIn(v, into)
+    }
+    /** In through [into], pieces flying. */
+    private fun burstIn(v: View, into: Wall) {
+        smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
+        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; going = Going.Flying; jolted = true; spin.v = 420f
+        when (into) { Wall.Left -> body.throwIt(1_300 * density, -700 * density); Wall.Right -> body.throwIt(-1_300 * density, -700 * density)
+            Wall.Ceiling -> body.throwIt((-260..260).random() * density, 300 * density); Wall.Floor -> body.throwIt((-260..260).random() * density, -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density) }
+    }
+
+    // ---- To your other phone, and back ----
+
+    /** Where he is flying off to. */ private var leaving: Pair<String, String>? = null
+    /** He got through to this phone. */ private var crossed: Pair<String, String>? = null
+    /** Still finding out whether he can. */ private var asking = false
+    private var held = 0f; private var outY = 0.4f
+    /** What to do once he lies still. */ private var landed: (() -> Unit)? = null
+    private var parcel: android.app.PendingIntent? = null
+
+    private fun watchTravel() {
+        scope.launch { Travel.events.collect { e -> when (e) {
+            is Travel.Event.Come -> { delay(e.trip.wait); arrive(e.trip.wall, e.trip.y, e.from, e.fromId) }
+            is Travel.Event.Go -> leave(e.toId, e.to)
+            is Travel.Event.Parcel -> if (orbView?.visibility == View.VISIBLE && !DayReader.busy(this@OrbService, wide()) && thought.value?.let { it.kind != ThoughtKind.Play && it.kind != ThoughtKind.Vibe } != true) { parcel = e.open
+                think(Thought(ThoughtKind.Play, "away:parcel:${SystemClock.elapsedRealtime()}", e.text, listOf(Choice("Open", ThoughtDo.Open), Choice("Later", ThoughtDo.Close)), Mood.Happy), 12_000) }
+        } } }
+        Travel.waiting()?.let { e -> scope.launch { delay(e.trip.wait + 300); arrive(e.trip.wall, e.trip.y, e.from, e.fromId) } }
+    }
+    /** Thrown through the edge: out on the nearest of your phones that is awake. */
+    private fun cross() {
+        if (!Travel.on(this) || DayReader.hushed(this)) return
+        val all = Travel.phones().take(3); if (all.isEmpty()) return
+        asking = true; val trip = Trip(Trip.through(outAt), outY, awake = true).encode()
+        scope.launch { for (p in all) if (Travel.ask(p.id, trip) == null) {
+            // Too late, he is back here already.
+            if (going == Going.Gone && asking) { crossed = p.id to p.name; asking = false } else Travel.ask(p.id, mapOf("do" to Travel.CALL)); return@launch }
+            asking = false }
+    }
+    /** Off to another phone because you said so. */
+    private fun sendTo(id: String, name: String) {
+        if (id.isEmpty() || Travel.away.value != null || leaving != null) return
+        scope.launch { val no = Travel.ask(id, Trip(Trip.through(farSide()), 0.4f, 450).encode())
+            if (no == null) leave(id, name) else think(Thought(ThoughtKind.Play, "away:no:${SystemClock.elapsedRealtime()}", "I can't get to your $name: $no", mood = Mood.Calm), 6_000) }
+    }
+    private fun farSide() = if (orbParams.x + orbPx / 2 < screen().first / 2) Wall.Right else Wall.Left
+    private fun leave(id: String, name: String) {
+        val v = orbView ?: return; if (Travel.away.value != null) return
+        if (thoughtView != null) goAway(); val far = farSide(); halt(); outY = 0.4f; outAt = far
+        if (v.visibility != View.VISIBLE || !ValueAnimator.areAnimatorsEnabled()) { settleAway(id to name); return }
+        tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); leaving = id to name; threw = 0f
+        run(Going.Flying); body.throwIt((if (far == Wall.Left) -3_400 else 3_400) * density, -520 * density)
+    }
+    /** He is there now. Here is only the hole, or nothing where he was just visiting. */
+    private fun settleAway(p: Pair<String, String>) {
+        val wall = if (outAt.side) outAt else if (body.x + orbPx / 2f < screen().first / 2f) Wall.Left else Wall.Right
+        crossed = null; asking = false; halt()
+        if (!on(this)) { stopSelf(); return }
+        Travel.gone(this, Away(p.first, p.second, System.currentTimeMillis(), wall, outY.coerceIn(0.12f, 0.8f))); placeHole()
+        if (orbView?.visibility == View.VISIBLE) think(Thought(ThoughtKind.Play, "away:here", "I'm on your ${p.second}! Tap the hole and I'll come back", mood = Mood.Happy), 6_000)
+    }
+    private fun placeHole() {
+        val a = Travel.away.value ?: return; val (sw, sh) = screen(); tucked.value = false
+        orbParams.x = if (a.wall == Wall.Left) -orbPx / 2 else sw - orbPx / 2; orbParams.y = (a.y * sh - orbPx / 2f).roundToInt().coerceIn(statusBar(), maxOf(statusBar(), sh - navBar() - orbPx))
+        orbView?.let { it.rotation = 0f; it.alpha = 1f; if (it.isAttachedToWindow) wm.updateViewLayout(it, orbParams) }
+    }
+    /** Back through the hole. He comes whether or not the other phone answers. */
+    private fun callBack() {
+        val a = Travel.away.value ?: return
+        orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); scope.launch { Travel.ask(a.id, mapOf("do" to Travel.CALL)) }
+        scope.launch { delay(380); arrive(a.wall, a.y, a.name, null) }
+    }
+    /** Bursts in through [wall]. [fromId] is null when he only comes home. */
+    private fun arrive(wall: Wall, y: Float, from: String, fromId: String?) {
+        val v = orbView ?: return; val was = Travel.away.value; if (fromId == null && was == null) return
+        Travel.gone(this, null); leaving = null; crossed = null; asking = false; landed = null; if (away) { goodbyeDone(); away = false; prefs.edit().putBoolean("on", true).apply() }
+        if (thoughtView != null) goAway(); tucked.value = false; prefs.edit().putBoolean("tucked", false).apply(); halt(); show()
+        val hello = { think(if (fromId == null) Thought(ThoughtKind.Play, "away:home", TravelTalk.home.random(), mood = Mood.Happy)
+            else Thought(ThoughtKind.Play, "away:came", TravelTalk.came(from), listOf(Choice("Send me back", ThoughtDo.Travel, "$fromId\t$from"), Choice("Stay here", ThoughtDo.Close)), Mood.Happy), if (fromId == null) 3_000 else 9_000) }
+        val r = room(); val o = orbPx / 2f; val (sw, sh) = screen()
+        orbParams.x = when (wall) { Wall.Left -> r.left; Wall.Right -> r.right; else -> sw / 2f - o }.roundToInt(); orbParams.y = when (wall) { Wall.Ceiling -> r.top; Wall.Floor -> r.bottom; else -> (y * sh - o).coerceIn(r.top, maxOf(r.top, r.bottom)) }.roundToInt()
+        throwY = (sh * 0.4f).toInt()
+        // Behind another screen of Ultimate, or with animations off, he is simply there.
+        if (v.visibility != View.VISIBLE || !ValueAnimator.areAnimatorsEnabled()) { val (x, y2) = resting(); goTo(x, y2); if (v.visibility == View.VISIBLE) hello(); return }
+        landed = hello; run(Going.Flying); burstIn(v, wall)
     }
     private fun removeSplat() { splatView?.let { runCatching { wm.removeView(it) } }; splatView = null; splatParams = null }
     private fun dropTail() { tailView?.visibility = View.GONE; tail.clear(); goo.clear(); smash.clear(); meter.clear(); threw = 0f }
@@ -527,6 +616,7 @@ class OrbService : Service() {
 
     /** A few words about what you just did, in a bubble, and out loud when that is on and the phone isn't silenced or playing something. */
     private fun say(p: Play) {
+        if (Travel.away.value != null) return
         if (offerGame(p)) return
         // Turning the phone is something you do all day: it says so now and then. A jerk gets a word every other time.
         if (p == Play.Turned || p == Play.Tipped) { val t = SystemClock.elapsedRealtime(); if (saidTurn > 0 && t - saidTurn < 180_000) return; saidTurn = t }
@@ -549,7 +639,7 @@ class OrbService : Service() {
     private suspend fun react(m: Moment) {
         // In the air or stuck somewhere: first it comes down.
         for (i in 0 until 20) if (going != Going.Nowhere) delay(250)
-        if (going != Going.Nowhere || !VibeTalk.wanted(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive || app?.inApp?.value == true || bloomView != null || peekView != null || Buddy.voice.value != null) return
+        if (Travel.away.value != null || going != Going.Nowhere || !VibeTalk.wanted(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive || app?.inApp?.value == true || bloomView != null || peekView != null || Buddy.voice.value != null) return
         if (thought.value?.let { it.kind != ThoughtKind.Play && it.kind != ThoughtKind.Vibe } == true || DayReader.busy(this, wide())) return
         val plugged = GlowShow.plugged.value; if (m is Moment.Plug && !plugged || m == Moment.Unplug && plugged) return
         val level = PlugFacts.read(this).level; val on = VibeTalk.of(m, level, java.time.LocalTime.now().hour, plugs.size > 3) ?: return
@@ -570,6 +660,7 @@ class OrbService : Service() {
     /** Where it comes to rest from here, by your setting. */
     private fun resting(): Pair<Int, Int> { val (sw, sh) = screen(); return OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt()) }
     private fun goTo(x: Int, y: Int) {
+        if (Travel.away.value != null) { placeHole(); return }
         if (going == Going.Stuck || going == Going.Gone) halt()
         prefs.edit().putInt("x", x).putInt("y", y).apply()
         if (ValueAnimator.areAnimatorsEnabled()) { goalX = x.toFloat(); goalY = y.toFloat(); run(Going.Resting) }
@@ -593,6 +684,9 @@ class OrbService : Service() {
             val (tx, ty) = targetCenter(); goalX = tx - orbPx / 2; goalY = ty - orbPx / 2; if (ValueAnimator.areAnimatorsEnabled()) run(Going.Finger) }
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
+            // Only the hole is here: a tap calls him back. On his way out there is nothing to hold.
+            if (Travel.away.value != null) { if (e.actionMasked == MotionEvent.ACTION_UP && e.eventTime - e.downTime < 800) callBack(); return true }
+            if (leaving != null || going == Going.Gone && (asking || crossed != null)) return true
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
@@ -674,12 +768,13 @@ class OrbService : Service() {
     /** Nothing leaves it halfway: whatever stopped it, it finishes the way to its place. */
     private val settle = Runnable {
         val v = orbView
-        if (v != null && v.visibility == View.VISIBLE && going == Going.Nowhere && !touching && !tucked.value && bloomView == null) {
+        if (v != null && Travel.away.value == null && v.visibility == View.VISIBLE && going == Going.Nowhere && !touching && !tucked.value && bloomView == null) {
             val (x, y) = bound ?: resting(); bound = null; if (x != orbParams.x || y != orbParams.y) goTo(x, y)
         }
     }
     private fun settleSoon(ms: Long) { orbView?.let { it.removeCallbacks(settle); it.postDelayed(settle, ms) } }
     private fun snapToEdge(v: View) {
+        if (Travel.away.value != null) { placeHole(); return }
         val (sw, sh) = screen()
         if (tucked.value) { tuck(v, if (prefs.getInt("tuckX", 0) < 0) -orbPx * 45 / 100 else sw - orbPx * 55 / 100); return }
         val (sx, sy) = resting(); goTo(sx, sy)
@@ -765,6 +860,8 @@ class OrbService : Service() {
     }
 
     private fun think(t: Thought, forMs: Long) {
+        // While he is away only what matters is said here.
+        if (Travel.away.value != null && (t.kind == ThoughtKind.Play || t.kind == ThoughtKind.Vibe) && !t.key.startsWith("away:")) return
         thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
         if (thoughtView == null) {
             val (sw, sh) = screen()
@@ -794,6 +891,8 @@ class OrbService : Service() {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()
+            ThoughtDo.Travel -> { goAway(); sendTo(c.arg.substringBefore('\t'), c.arg.substringAfter('\t')) }
+            ThoughtDo.Open -> { goAway(); parcel?.let(::sendIntent); parcel = null }
             ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }
             ThoughtDo.NoGame -> { goAway(); noGame = SystemClock.elapsedRealtime() }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
@@ -856,7 +955,7 @@ class OrbService : Service() {
         }
     }
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
-    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y }
+    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
         if (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
         orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
@@ -890,14 +989,15 @@ class OrbService : Service() {
         return OrbGlance(if (BuildConfig.HAS_INBOX) today.size else null, senders, copied, focus, latest)
     }
 
-    /** Opens a notification the way tapping it in the shade would; if it is gone from the shade, opens its app. */
-    private fun openNote(n: GlanceNote) {
-        val sent = LiveNotifications.intent(n.key)?.let { pi ->
-            runCatching {
+    private fun sendIntent(pi: android.app.PendingIntent): Boolean =
+        runCatching {
                 val opts = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
                 pi.send(this, 0, null, null, null, null, opts); true
             }.getOrDefault(false)
-        } ?: false
+
+    /** Opens a notification the way tapping it in the shade would; if it is gone from the shade, opens its app. */
+    private fun openNote(n: GlanceNote) {
+        val sent = LiveNotifications.intent(n.key)?.let(::sendIntent) ?: false
         if (!sent) packageManager.getLaunchIntentForPackage(n.pkg)?.let { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
     }
 
@@ -915,6 +1015,7 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
+            OrbAction("capture", "Capture", tools.firstOrNull { it.id == "capture" }?.icon ?: Icons.Rounded.AutoAwesome, "capture"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
             chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),
@@ -1049,7 +1150,14 @@ class OrbService : Service() {
     companion object {
         const val EXTRA_PEEK = "peek"
         /** The orb is up in this process: a second start is not a crash. */
-        @Volatile private var running = false
+        @Volatile internal var running = false; private set
+        private const val HOME = "app.ultimate.orb.HOME"; private const val GO = "app.ultimate.orb.GO"
+        /** Calls him back from your other phone. */
+        fun home(c: Context) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(HOME)) } }
+        /** Sends him to your other phone. */
+        fun go(c: Context, id: String, name: String) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(GO).putExtra("id", id).putExtra("name", name)) } }
+        /** Starts it only for as long as he is here on a visit. */
+        internal fun visit(c: Context) = runCatching { c.startService(Intent(c, OrbService::class.java)) != null }.getOrDefault(false)
         const val BLOOM = "app.ultimate.orb.BLOOM"
         const val CLOSE = "app.ultimate.orb.CLOSE"
         const val NEWS = "app.ultimate.orb.NEWS"
@@ -1057,7 +1165,7 @@ class OrbService : Service() {
         fun news(c: Context) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(NEWS)) } }
         fun on(context: Context) = context.getSharedPreferences("orb", Context.MODE_PRIVATE).getBoolean("on", false)
         fun set(context: Context, on: Boolean) {
-            context.getSharedPreferences("orb", Context.MODE_PRIVATE).edit().putBoolean("on", on).remove("backAt").apply()
+            context.getSharedPreferences("orb", Context.MODE_PRIVATE).edit().putBoolean("on", on).remove("backAt").apply(); if (!on) Travel.gone(context, null)
             val i = Intent(context, OrbService::class.java)
             if (on) runCatching { context.startService(i) } else context.stopService(i)
         }

@@ -152,7 +152,7 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
         }
 
         GlassCard(title = "Battery check", accent = Liquid.green) {
-            EdgeBatteryCheck.facts(s, on, if (running) windows else -1).forEach { f ->
+            EdgeBatteryCheck.facts(s, on, if (running) windows else -1, remember { EdgeBatteryCheck.oneHand(ctx) }).forEach { f ->
                 Row(verticalAlignment = Alignment.Top) {
                     Text(if (f.ok) "✓" else "!", color = if (f.ok) Liquid.green else Liquid.amber, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.width(18.dp))
                     Text(f.text, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, lineHeight = 16.sp)

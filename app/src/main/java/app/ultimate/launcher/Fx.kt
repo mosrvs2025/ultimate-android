@@ -174,7 +174,8 @@ internal class Leaving(private val scope: CoroutineScope) {
     /** Where the icons in the dock are, so that an app can go back into its own. */
     val icons = HashMap<String, Rect>()
 
-    private fun pick(how: Goodbye) = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
+    /** What it will be this time, for "surprise me". */
+    fun pick(how: Goodbye) = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
     private suspend fun play(g: Ghost) { ghosts += g; try { animate(0f, 1f, animationSpec = tween(if (g.how == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g } }
 
     /** Plays [picture] leaving from [box], for something that was never on home itself. One at a time: coming home again starts over. */
@@ -249,7 +250,7 @@ private fun DrawScope.ghost(g: Ghost, box: Rect, into: Rect, paint: Paint) = dra
         }
         Goodbye.Burn -> if (Build.VERSION.SDK_INT >= 33) {
             val up = 34.dp.toPx()
-            c.save(); c.translate(box.left, box.top); burn(b, box, g.t)?.let { paint.shader = it; c.drawRect(-up, -up, box.width + up, box.height + up, paint) }; c.restore()
+            c.save(); c.translate(box.left, box.top); burn(b, box, g.t, b === AppLeaving.nothing)?.let { paint.shader = it; c.drawRect(-up, -up, box.width + up, box.height + up, paint) }; c.restore()
         }
     }
     paint.shader = null
@@ -267,14 +268,14 @@ internal fun fitted(b: android.graphics.Bitmap, w: Float, h: Float) = BitmapShad
     .apply { setLocalMatrix(android.graphics.Matrix().apply { setScale(w / b.width, h / b.height) }) }
 
 @RequiresApi(33)
-private fun burn(b: android.graphics.Bitmap, box: Rect, t: Float) = fxShader(BURN)?.apply {
+private fun burn(b: android.graphics.Bitmap, box: Rect, t: Float, bare: Boolean) = fxShader(BURN)?.apply {
     setInputShader("img", fitted(b, box.width, box.height).apply { filterMode = BitmapShader.FILTER_MODE_LINEAR })
-    setFloatUniform("size", box.width, box.height); setFloatUniform("t", t)
+    setFloatUniform("size", box.width, box.height); setFloatUniform("t", t); setFloatUniform("bare", if (bare) 1f else 0f)
 }
 
-/** Fire eats upwards along a ragged line: past it nothing is left, at it embers, and just ahead of it the paper browns. */
+/** Fire eats upwards along a ragged line: past it nothing is left, at it embers, and just ahead of it the paper browns. With nothing to burn, [bare], it is flames alone, taller and with sparks. */
 internal const val BURN = """
-uniform shader img; uniform float2 size; uniform float t;
+uniform shader img; uniform float2 size; uniform float t; uniform float bare;
 float h(float2 p) { return fract(sin(dot(p, float2(127.1, 311.7))) * 43758.5453); }
 float n(float2 p) { float2 i = floor(p); float2 f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(h(i), h(i + float2(1, 0)), f.x), mix(h(i + float2(0, 1)), h(i + float2(1, 1)), f.x), f.y); }
@@ -287,6 +288,20 @@ half4 main(float2 p) {
   c.rgb = mix(half3(0.05, 0.02, 0.01) * c.a, c.rgb, half(smoothstep(0.0, 0.16, d)));
   float inside = step(0.0, p.x) * step(p.x, size.x) * step(p.y, size.y);
   float fire = smoothstep(0.075, 0.0, abs(d + 0.012)) * (0.45 + 0.8 * lick) * inside * smoothstep(1.0, 0.86, t);
+  if (bare > 0.5) {
+    float u = p.x / size.x; float v = p.y / size.x;
+    float2 q = float2(u * 7.0, v * 3.4 + t * 9.0); q.x += (fbm(q * 0.8 + 3.0) - 0.5) * 2.2;
+    float body = fbm(q) * 0.62 + fbm(q * 2.3 + float2(0.0, t * 7.0)) * 0.38;
+    float up = (1.0 - p.y / size.y) - (t * 1.62 - 0.30) - (n(float2(u * 3.0, t * 2.5)) - 0.5) * 0.14;
+    float high = up > 0.0 ? 1.0 - smoothstep(0.0, 0.42, up) : 1.0 - smoothstep(0.0, 0.17, -up);
+    float heat = clamp((high * 1.15 + body * 1.5 - 1.28) * 1.55, 0.0, 1.0) * smoothstep(0.0, 0.25, high) * smoothstep(1.0, 0.82, t);
+    float2 g = float2(p.x / 46.0, p.y / 46.0 + t * 22.0); float2 k = floor(g); float2 o = fract(g) - 0.5 - (float2(h(k), h(k + 7.0)) - 0.5) * 0.6;
+    float spark = step(0.90, h(k + 3.0)) * smoothstep(0.11, 0.03, length(o)) * smoothstep(0.55, 0.15, up) * smoothstep(0.0, 0.10, up) * smoothstep(1.0, 0.85, t);
+    half3 f = half3(mix(float3(0.55, 0.04, 0.0), float3(1.0, 0.36, 0.03), smoothstep(0.05, 0.42, heat)));
+    f = mix(f, half3(1.0, 0.78, 0.25), half(smoothstep(0.38, 0.78, heat))); f = mix(f, half3(1.0, 0.97, 0.82), half(smoothstep(0.76, 1.0, heat)));
+    half m = half(max(smoothstep(0.0, 0.34, heat), spark)); f = mix(f, half3(1.0, 0.85, 0.5), half(spark));
+    return half4(f * m, m);
+  }
   half3 hot = mix(half3(0.95, 0.22, 0.03), half3(1.0, 0.86, 0.42), half(clamp(fire * 1.3 - 0.35, 0.0, 1.0)));
   half a = half(clamp(fire, 0.0, 1.0));
   return half4(c.rgb * (1.0 - a) + hot * a, max(c.a, a));
