@@ -6,6 +6,8 @@ The newest version is first. The watch app has its own version (see `wear/build.
 ## 3.54.0
 - Throw me through the right side of your screen and I come back in from the left. You can see me go by behind the glass, still going the way you threw me. It works from every side.
 - The glass breaks better: everything slows down for a moment, light runs out along the cracks, the pieces tumble and bounce, and then your screen mends itself.
+- Teaching Echo works now. It used to lose nearly every example the camera saw. You also see what it hears while you do it: how far your hand is, how clearly it hears you, and the sound it keeps from each one.
+- Echo guesses each gesture by sound before it learns it, so you can see whether it's really getting better. New examples add to what it knows instead of replacing it.
 - Tap the version number in Settings and everything new is right there. Each new thing has its own Try it, which takes you to it and says what to do.
 - Every version so far is on the same page. Tap one to open it, or search them all.
 - No more pop-up after an update. The version number says New until you've had a look.

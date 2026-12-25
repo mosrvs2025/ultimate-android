@@ -160,7 +160,8 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
                 val room = launch { while (true) { delay(700); val now = System.currentTimeMillis()
                     // Moments with no gesture and no moving hand teach it what nothing sounds like.
                     if (now - lastDid > 1_500 && now - moved > 900) teach.rest(now, PER_GESTURE * chosen.size)
-                    if (now - tip > 7_000 && !full()) { tip = now; note = when { pose.value == null -> "Bring your hand into the picture"; echo.sonar.state.value !is SonarState.Running -> null; else -> if (want == "hold") "Hold it still a bit longer" else "Make it one clear, wide movement" } to false } } }
+                    if (now - tip > 7_000 && !full() && echo.sonar.state.value is SonarState.Running) { tip = now
+                        note = (if (pose.value == null) "Bring your hand into the picture" else if (want == "hold") "Hold it still a bit longer" else "Make it one clear, wide movement") to false } } }
                 pose.collect { p ->
                     val now = System.currentTimeMillis(); if (p != null) { val q = p.palm; palm?.let { if (kotlin.math.hypot(it.first - q.first, it.second - q.second) > 0.015f) moved = now }; palm = q }
                     if (full() || detector.feed(p, now) == null) return@collect

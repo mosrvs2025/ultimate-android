@@ -205,7 +205,9 @@ and `CameraRange` (camera-assisted calibration), `LearnedGestures.kt` and `Neura
 matching on held-back examples; trained on the phone from examples the camera labels), `VoiceGate` (ignores your voice on
 phones whose microphone is always processed), `EchoService` (foreground service), `EchoBench` (hardware probe).
 UI: Reach, Echogram, Space, Spectrum tabs; "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo"
-(`vision/TeachEchoTool`) are separate tools. Research notes: `docs/ECHO_RESEARCH.md`.
+(`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
+camera says when the gesture was done, the 0.6 s of sound before that is kept, and only if a hand was heard in it. Echo guesses each
+one from what it knew before it is told, which is the score on the screen. New examples are added to the old ones (150 each at most). Research notes: `docs/ECHO_RESEARCH.md`.
 
 ### 6.3 Air control (camera)
 `vision/AirTool.kt` (screen: Hand, Face and Both modes, the gesture-to-action list, practice, watch strip, Record for
