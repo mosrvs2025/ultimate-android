@@ -3,6 +3,17 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.41.0
+- Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.
+- Pause and go on, put your face in a bubble you can drag around, and the moment you pull down to press Stop is cut out for you.
+- Film with the screen off or while you use other apps. A notification always shows while it films, with Pause and Stop on it.
+- The globe of tools turns any way you push it, up and down too, and is a bit bigger.
+- Places (it was called Identities): say where you are with one tap, and pick what your phone does when you get there.
+- Side swipes: swipe down from the right edge to record, or hold for your last apps by your thumb. Slide to one and let go to open it.
+- Start either from the pull-down with one tap, or say \u201crecord my screen\u201d or \u201crecord a video in the background\u201d.
+- Watch updates: one button that shows how far it is, a notice when there is a new version, and it goes on when you leave the page.
+- From this watch version on, updates install without a tap on the watch, once you have allowed it there. It can also do it by itself.
+
 ## 3.40.0
 - Your helper can go to your other phone. Swing him until he is wound up, throw him through the edge, and he bursts out of the other screen.
 - He leaves a glowing hole behind. Tap it and he comes back. Or say \u201cgo to my Flip\u201d and \u201ccome back\u201d. Both phones need this version and Octopus Mesh on, with the same code.

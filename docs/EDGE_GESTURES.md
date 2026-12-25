@@ -23,15 +23,19 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | --- | --- | --- | --- |
 | Right | Straight | Screenshot | Recent apps |
 | Right | Diagonal up (middle → top-left) | **Flashlight** | Floating app drawer (4×4) |
-| Right | Diagonal down | Notifications | Quick tools panel |
+| Right | Diagonal down | Record the screen | Last apps by your thumb |
 | Left | Straight | Back | Previous app |
 | Left | Diagonal up | Paste (with a "Paste" pill) | Quick note |
 | Left | Diagonal down | Reach down | Play / pause |
+
+![The last apps by your thumb](screenshots/edge-recent-list.png) ![The record card](screenshots/edge-record.png)
 
 ## Actions and their limits
 
 | Action | Works / limits |
 | --- | --- |
+| Last apps by your thumb | Opens while you hold: slide the same finger to an app and let go, or let go and tap. Pin the ones you always want. Which apps you used is read once, when it opens (Usage access). Closing apps is left to Android's own Recent apps screen (*All open apps*): no other app may do that. |
+| Record the screen | A card with what it hears and your face; the same swipe stops it. Android asks before every recording. |
 | Back, Home, Recent apps, Notifications, Quick settings, Power menu | Global accessibility actions. Work on One UI. |
 | Screenshot | Android 9+. The goo is removed before the capture so it isn't in the picture. |
 | Lock / screen off | Android 9+. Fingerprint unlock is expected to keep working; Smart Lock may ask for the PIN once (not yet checked on One UI). |

@@ -42,6 +42,7 @@ import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import app.ultimate.capture.Capture
 import app.ultimate.core.UltimateTheme
 import app.ultimate.orb.OverlayOwner
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -190,6 +191,9 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         private var rest = EdgePoint(0f, 0f)
         private var passed = false
         private var held = false
+        /** The list is open and the finger that opened it is still down. */
+        private var sliding = false
+        private var slidFrom = EdgePoint(0f, 0f)
         private var lastDir: Direction? = null
         private val arm = Runnable { armHold() }
 
@@ -219,8 +223,11 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         private fun armHold() {
             if (held || !passed) return
             held = true; tick(true)
+            val action = settings.actionFor(Slot(edge, zoneOf(start), lastDir ?: Direction.STRAIGHT, Variant.HOLD))
+            // The list opens while you hold, so the same finger can slide to an app.
+            if (action.action == EdgeAction.RecentList) { cancelGesture(); lastPoint = rest; lastEdge = edge; recentList(); sliding = true; slidFrom = rest; return }
             if (goo?.frame == null) return
-            val label = settings.actionFor(Slot(edge, zoneOf(start), lastDir ?: Direction.STRAIGHT, Variant.HOLD)).label(::appLabel)
+            val label = action.label(::appLabel)
             releaseAnim?.cancel()
             releaseAnim = ValueAnimator.ofFloat(0f, 1f).setDuration(140).apply {
                 addUpdateListener { a -> goo?.frame = goo?.frame?.copy(hold = a.animatedValue as Float, label = label) }
@@ -237,9 +244,14 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 MotionEvent.ACTION_DOWN -> {
                     removeCallbacks(arm) // a gesture that ended without UP/CANCEL must not arm this one early
                     closePanel()
-                    start = now; rest = now; passed = false; held = false; lastDir = null
+                    start = now; rest = now; passed = false; held = false; lastDir = null; sliding = false
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (sliding) {
+                        if (slide.over == null && EdgeClassifier.stillHolding(slidFrom, now, SLIDE_DP * density)) return true
+                        if (slide.move(androidx.compose.ui.geometry.Offset(now.x, now.y)) && settings.haptics) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                        return true
+                    }
                     val dir = EdgeClassifier.liveDirection(edge, start, now, 8f * density)
                     if (dir != null) lastDir = dir
                     if (!passed && EdgeClassifier.passed(edge, start, now, threshold, settings.sensitivity)) { passed = true; rest = now; tick(false); rearm() }
@@ -248,13 +260,15 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 }
                 MotionEvent.ACTION_UP -> {
                     removeCallbacks(arm)
+                    // Not on an app: the list stays, to scroll and tap.
+                    if (sliding) { sliding = false; slide.over?.let(::openApp); return true }
                     val g = EdgeClassifier.classify(edge, start, now, screen().second.toFloat(), held, threshold, settings.sensitivity, settings.split)
                     val action = g?.let { settings.actionFor(Slot(it.edge, it.zone, it.direction, it.variant)) }
                     if (action?.action == EdgeAction.Home && picturesHome()) { lastPoint = now; cancelGesture(); main.postDelayed({ homeWithPicture() }, 34); return true }
                     releaseGoo(edge, start, now, then = if (action?.action == EdgeAction.Screenshot) ({ run(action) }) else null)
-                    if (action != null && action.action != EdgeAction.Screenshot) { lastPoint = now; run(action) }
+                    if (action != null && action.action != EdgeAction.Screenshot) { lastPoint = now; lastEdge = edge; run(action) }
                 }
-                MotionEvent.ACTION_CANCEL -> { removeCallbacks(arm); cancelGesture() }
+                MotionEvent.ACTION_CANCEL -> { removeCallbacks(arm); cancelGesture(); if (sliding) { sliding = false; slide.move(null) } }
             }
             return true
         }
@@ -263,6 +277,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     }
 
     private var lastPoint = EdgePoint(0f, 0f)
+    private var lastEdge = Edge.RIGHT
+    private var slide = RecentSlide()
 
     private fun run(a: SlotAction) { runCatching { EdgeActions.run(this, a, torch, this) } }
 
@@ -335,14 +351,14 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
     private val scrimTouch = MutableInteractionSource()
 
-    private fun openPanel(focusable: Boolean, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
+    private fun openPanel(focusable: Boolean, whole: Boolean = false, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
         closePanel()
         val owner = OverlayOwner().also { it.start() }
         val compose = ComposeView(this).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
             setContent {
                 UltimateTheme {
-                    Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(scrimTouch, null) { closePanel() }.padding(horizontal = 18.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(Color(if (whole) 0x33000000 else 0x66000000)).clickable(scrimTouch, null) { closePanel() }.padding(horizontal = if (whole) 0.dp else 18.dp), contentAlignment = Alignment.Center) {
                         content { closePanel() }
                     }
                 }
@@ -400,7 +416,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                         QuickTool.Lock -> { close(); run(SlotAction(EdgeAction.LockScreen)) }
                         QuickTool.Split -> { close(); run(SlotAction(EdgeAction.SplitScreen)) }
                         QuickTool.Notifications -> { close(); run(SlotAction(EdgeAction.Notifications)) }
-                        QuickTool.Settings, QuickTool.Record -> { close(); run(SlotAction(EdgeAction.QuickSettings)) }
+                        QuickTool.Record -> record()
+                        QuickTool.Settings -> { close(); run(SlotAction(EdgeAction.QuickSettings)) }
                         QuickTool.Power -> { close(); run(SlotAction(EdgeAction.PowerMenu)) }
                     }
                 })
@@ -411,6 +428,25 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         brightness = EdgeControls.brightness(this), volume = EdgeControls.volume(this), sliderIsBrightness = brightness,
         canWriteSettings = EdgeControls.canWriteSettings(this), torch = torch?.on == true, muted = EdgeControls.muted(this), rotationLocked = EdgeControls.rotationLocked(this),
     )
+
+    private fun openApp(pkg: String) { closePanel(); packageManager.getLaunchIntentForPackage(pkg)?.let { EdgeControls.open(this, it) } }
+
+    /** Which apps you used is looked up now, off the main thread, and only while the list is open. */
+    override fun recentList() {
+        val allowed = RecentApps.allowed(this); val now = RecentSlide(); slide = now
+        var apps by mutableStateOf<List<DrawerApp>?>(null); var pinned by mutableStateOf(RecentApps.pinned(this))
+        val edge = lastEdge; val y = lastPoint.y; val moving = ValueAnimator.areAnimatorsEnabled()
+        openPanel(false, whole = true) { close ->
+            RecentListPanel(apps, pinned, allowed, edge, y, Color(colourInt), now, moving, onOpen = ::openApp, onPin = { pinned = RecentApps.pin(this@EdgeGestureService, it) },
+                onAllow = { close(); EdgeControls.open(this, Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS)) }, onAll = { close(); run(SlotAction(EdgeAction.Recents)) })
+        }
+        if (allowed) { val front = runCatching { rootInActiveWindow?.packageName?.toString() }.getOrNull(); Thread { val found = drawn(RecentApps.read(this, front)); main.post { apps = found } }.start() }
+    }
+
+    override fun record() {
+        if (Capture.state.value.busy) { Capture.stop(this, tidy = true); pill("Saving…"); return }
+        openPanel(false) { close -> RecordPanel(Capture.look(this), Color(colourInt), onLook = { Capture.keep(this, it) }, onBegin = { m -> close(); EdgeControls.open(this, Capture.begin(m, this)) }) }
+    }
 
     override fun quickNote() {
         val colour = Color(colourInt)
@@ -445,6 +481,10 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     /** The drawer's apps: the ones picked in settings, or the first 16 launchable apps by name. Icons load only when it opens. */
     private fun drawerApps(): List<DrawerApp> {
         val pkgs = settings.drawerApps.ifEmpty { EdgeApps.launchable(this).map { it.first }.take(16) }
+        return drawn(pkgs)
+    }
+
+    private fun drawn(pkgs: List<String>): List<DrawerApp> {
         val size = (48 * density).roundToInt()
         return pkgs.mapNotNull { p ->
             runCatching {
@@ -458,6 +498,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         /** How far in (dp) a swipe must go at normal sensitivity. */
         const val THRESHOLD_DP = 36f
         const val HOLD_SLOP_DP = 12f
+        /** The finger has to go this far (dp) before the list takes it for picking. */
+        const val SLIDE_DP = 22f
         const val RELEASE_MS = 200L
         private const val PICTURE_MS = 220L
         const val EXTRA_OPEN = "app.ultimate.edge.OPEN_SETTINGS"

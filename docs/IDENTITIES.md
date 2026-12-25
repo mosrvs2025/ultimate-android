@@ -1,4 +1,6 @@
-# Identities — on-device environment sensing
+# Places — knows where you are, on this phone
+
+Up to 3.40.0 this was called *Identities*, and the code still calls it that. *Now* asks one thing: is this right, or where are you? One tap teaches it. Below that are three switches for what the phone does when you get there (`identities/HereCard.kt`); they are ordinary rules, so they also show in *Rules*, and they put things back when you leave.
 
 Added in **2.44.0** (Phase 3 of the Ultimate expansion plan).
 

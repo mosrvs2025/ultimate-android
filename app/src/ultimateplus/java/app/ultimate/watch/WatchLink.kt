@@ -53,9 +53,10 @@ object WatchLink {
         val now = System.currentTimeMillis()
         if (text.startsWith("hello:")) {
             val p = text.split(':', limit = 3)
-            p.getOrNull(1)?.toLongOrNull()?.let { watchVersion.value = it to (p.getOrNull(2) ?: "?") }
+            p.getOrNull(1)?.toLongOrNull()?.let { watchVersion.value = it to (p.getOrNull(2) ?: "?"); Thread { runCatching { WatchUpdater.met(app, it) } }.start() }
             return
         }
+        if (text == "update:please") { WatchUpdater.start(app); return }
         if (text.startsWith("update:")) { updateStatus.value = text.removePrefix("update:"); if (text == "update:installed") watchVersion.value = null; return }
         // Cameras on the watch: read-only, so not behind "Watch controls the phone".
         if (WatchCamFeed.receive(app, text)) return

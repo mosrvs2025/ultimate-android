@@ -271,7 +271,7 @@ internal fun SensorsHudContent(
                         val idTool = remember(ctx) { (ctx.applicationContext as? app.ultimate.UltimateApp)?.tools?.firstOrNull { it.id == "identities" } }
                         if (idTool != null) {
                             TextButton(onClick = { lightTick(); (ctx.applicationContext as? app.ultimate.UltimateApp)?.shell?.open(idTool) }) {
-                                Text("Identities", color = look.pulse, fontFamily = look.face)
+                                Text("Places", color = look.pulse, fontFamily = look.face)
                             }
                         }
                     }

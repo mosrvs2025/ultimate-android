@@ -28,6 +28,8 @@ import app.ultimate.ask.AskRow
 import app.ultimate.ask.PhoneControl
 import app.ultimate.ask.Quick
 import app.ultimate.drive.DriveNav
+import app.ultimate.capture.Capture
+import app.ultimate.capture.Mode
 import app.ultimate.drive.DriveSignal
 import app.ultimate.drive.MusicApp
 import app.ultimate.drive.NavApp
@@ -92,6 +94,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Tell -> tell(s.what)
         is Say.Buddy -> buddy(s.show)
         is Say.Hop -> hop(s.to)
+        is Say.Film -> film(s.what)
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
@@ -207,7 +210,19 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
+    private fun film(what: Mode?): VoiceReply {
+        if (!has("capture")) return VoiceReply("Recording the screen isn't part of this app")
+        val busy = Capture.state.value.busy
+        return when {
+            what == null -> if (!busy) VoiceReply("Nothing is recording") else { Capture.stop(app, tidy = true); VoiceReply("Saved", spoken = "", done = true) }
+            busy -> VoiceReply("It's already recording", "Say stop filming to end it")
+            else -> VoiceReply(if (what == Mode.Screen) "Recording your screen" else "Filming", spoken = "", done = true) { open(Capture.begin(what, app)) }
+        }
+    }
+
     private fun dash(d: DashDo): VoiceReply {
+        // "Stop recording" means whatever is recording.
+        if (d == DashDo.Stop && !DriveSignal.dashLive && Capture.state.value.busy) return film(null)
         if (!has("drive")) return VoiceReply("Drive isn't part of this app")
         fun tell(action: String) = runCatching { app.startService(Intent(action).setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return when (d) {
