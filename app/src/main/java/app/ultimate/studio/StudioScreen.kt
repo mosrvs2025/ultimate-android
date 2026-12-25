@@ -452,7 +452,7 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
 
         if (showExport) ExportSheet(project, manager, onDismiss = { showExport = false })
         typing?.let { entry ->
-            TextEntryDialog(entry, onDismiss = { typing = null }) { text ->
+            TextEntryBar(entry, onDismiss = { typing = null }) { text ->
                 if (entry.id == null) manager.addLayer(LayerKind.Text, text, playhead)?.let { layerSel = it; panel = Panel.Text } else manager.updateLayer(entry.id) { it.copy(text = text) }
                 typing = null
             }

@@ -182,16 +182,18 @@ private fun Swatches(chosen: Int, onPick: (Int) -> Unit) = Row(horizontalArrange
 data class TextEntry(val id: String?, val text: String)
 
 @Composable
-internal fun TextEntryDialog(entry: TextEntry, onDismiss: () -> Unit, onDone: (String) -> Unit) {
-    var text by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(entry.text, androidx.compose.ui.text.TextRange(entry.text.length))) }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { delay(80); runCatching { focus.requestFocus() } }
-    AlertDialog(
-        onDismissRequest = onDismiss, title = { Text(if (entry.id == null) "Add text" else "Change the text") },
-        text = { OutlinedTextField(text, { text = it.copy(text = it.text.take(200)) }, Modifier.fillMaxWidth().focusRequester(focus), label = { Text("What should it say?") }, maxLines = 4) },
-        confirmButton = { TextButton({ onDone(text.text.trim()) }, enabled = text.text.isNotBlank()) { Text(if (entry.id == null) "Add" else "Save") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
+internal fun TextEntryBar(entry: TextEntry, onDismiss: () -> Unit, onDone: (String) -> Unit) {
+    // Typed right over the film, just above the keyboard, so the picture the words are for stays in sight.
+    var text by remember(entry) { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(entry.text, androidx.compose.ui.text.TextRange(entry.text.length))) }
+    val focus = remember { FocusRequester() }; val done = { if (text.text.isNotBlank()) onDone(text.text.trim()) }
+    LaunchedEffect(entry) { runCatching { focus.requestFocus() } }
+    androidx.activity.compose.BackHandler(onBack = onDismiss)
+    Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f)).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null, onClickLabel = "Cancel", onClick = onDismiss), contentAlignment = Alignment.BottomCenter) {
+        Row(Modifier.fillMaxWidth().imePadding().background(MaterialTheme.colorScheme.surfaceContainerHigh, RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp)).pointerInput(Unit) { detectTapGestures {} }.padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(text, { v -> if (v.text.length <= 200) text = v }, Modifier.weight(1f).focusRequester(focus), placeholder = { Text("What should it say?") }, maxLines = 4, shape = RoundedCornerShape(16.dp))
+            Button(done, enabled = text.text.isNotBlank()) { Text(if (entry.id == null) "Add" else "Save") }
+        }
+    }
 }
 
 /** Add, choose and style text or stickers. Where they sit is changed on the picture, and when they show on the timeline. */

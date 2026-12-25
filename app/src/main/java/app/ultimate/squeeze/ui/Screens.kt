@@ -541,8 +541,12 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
                 Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = if (compact) 6.dp else 16.dp)) {
                     if (queue.active) {
                         // Quiet, so it is not pressed by accident, and plainly a stop.
-                        androidx.compose.material3.FilledTonalButton(onCancel, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp),
-                            colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("Cancel entire queue") }
+                        // Adding more is the likely thing to do while it works, so it has the bigger share, by the thumb.
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            androidx.compose.material3.FilledTonalButton(onCancel, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(26.dp),
+                                colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("Stop all", maxLines = 1) }
+                            Button(onAdd, Modifier.weight(1.6f).height(52.dp), shape = RoundedCornerShape(26.dp)) { Text("Add videos", maxLines = 1) }
+                        }
                     } else {
                         Button(onDone, Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp), shape = RoundedCornerShape(18.dp)) { Text("Done", style = MaterialTheme.typography.titleMedium) }
                     }
@@ -552,9 +556,6 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             LazyColumn(contentPadding = androidx.compose.foundation.layout.PaddingValues(if (compact) 10.dp else 16.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 14.dp)) {
-                if (queue.active) item {
-                    Button(onAdd, Modifier.fillMaxWidth()) { Text("Add videos to queue") }
-                }
                 if (!queue.active && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) item {
                     Button(vm::retry, Modifier.fillMaxWidth()) { Text("Retry failed or cancelled videos") }
                 }

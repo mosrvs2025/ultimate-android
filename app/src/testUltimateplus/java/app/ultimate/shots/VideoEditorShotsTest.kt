@@ -35,7 +35,7 @@ class VideoEditorShotsTest {
     private fun manager(vararg films: StudioProject): StudioManager {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
         File(app.filesDir, "studio").apply { mkdirs() }.let { d -> d.listFiles()?.forEach { it.deleteRecursively() }; films.forEach { File(d, "${it.id}.project").writeText(StudioJson.encode(it)) } }
-        return StudioManager(app, app.work).also { m -> compose.waitUntil(5_000) { !m.loading.value } }
+        return StudioManager(app, app.work).also { m -> compose.waitUntil(5_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); !m.loading.value } }
     }
     private fun open(m: StudioManager) { compose.setContent { UltimateTheme { StudioScreen(m, {}) } } }
 
@@ -50,7 +50,7 @@ class VideoEditorShotsTest {
         val m = manager(film); open(m); compose.onNodeWithText("Beach day").performClick()
         shot("video-editor")
         compose.onNodeWithText("Text").performClick()
-        compose.onNode(hasSetTextAction()).performTextInput("Golden hour"); compose.onAllNodesWithText("Add").onLast().performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("Golden hour"); shot("video-typing"); compose.onAllNodesWithText("Add").onLast().performClick()
         assertEquals("Golden hour", m.project.value.layers.single().text)
         compose.onNodeWithText("Label").performClick(); shot("video-text")
         compose.onNodeWithText("Change words").performClick(); compose.onNode(hasSetTextAction()).performTextReplacement("Sunset"); compose.onNodeWithText("Save").performClick()

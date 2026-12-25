@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -101,6 +102,7 @@ import kotlin.math.roundToInt
 
 enum class IdentitiesTab(val label: String) {
     Overview("Now"),
+    Scan("Scan"),
     Places("My places"),
     Signals("How it knows"),
     Privacy("Privacy"),
@@ -133,6 +135,11 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
         if (granted) manager.refreshNow()
     }
 
+    val scan by manager.scan.collectAsStateWithLifecycle()
+    var asked by rememberSaveable { mutableStateOf(false) }
+    val scanPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked = true; manager.scanNow() }
+    val startScan = { val need = manager.scanner.needed(); if (need.isEmpty() || asked) manager.scanNow() else scanPerms.launch(need.toTypedArray()) }
+    androidx.compose.runtime.DisposableEffect(tab) { onDispose { if (tab == IdentitiesTab.Scan) manager.stopScan() } }
     val context = LocalContext.current; val app = remember { context.applicationContext as? UltimateApp }
     val rules = app?.rules?.rules?.collectAsStateWithLifecycle()?.value.orEmpty(); val here = state.decision.identity
     // Pulse is the default HUD surface for Identities when no outer look overrides LocalLook.
@@ -196,6 +203,9 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
                 app?.rules?.let { engine -> if (!on) engine.delete(d.id(here)) else if (rules.any { it.id == d.id(here) }) engine.update(d.rule(here)) else engine.add(d.rule(here)) }
                 if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
             },
+            scan = scan,
+            scanActions = ScanActions(startScan, manager::saveBlueprint, manager::forgetBlueprint, manager::keepBlueprintFresh,
+                if (manager.scanner.needed().isEmpty()) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } } }),
             onMoreRules = { app?.let { a -> a.tools.firstOrNull { it.id == "rules" }?.let { a.shell.open(it) } } },
         )
     }
@@ -236,7 +246,15 @@ internal fun IdentitiesHudContent(
     hereDoes: Set<HereDo> = emptySet(),
     onHereDo: (HereDo, Boolean) -> Unit = { _, _ -> },
     onMoreRules: () -> Unit = {},
+    scan: ScanState = ScanState(),
+    scanActions: ScanActions = ScanActions(),
 ) {
+    // Places with a name come first. Ones it only noticed on its own can pile up (a week of errands), so just the few seen most are shown until asked.
+    var allPlaces by rememberSaveable { mutableStateOf(false) }
+    val sorted = state.places.sortedWith(compareByDescending<LearnedPlace> { it.confirmed || it.id == state.decision.identity.placeId }.thenByDescending { it.sampleCount })
+    val shownPlaces = if (allPlaces) sorted else { val named = sorted.filter { it.confirmed || it.id == state.decision.identity.placeId }; named + (sorted - named.toSet()).take(3) }
+    var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var only by rememberSaveable { mutableStateOf<RadioKind?>(null) }
     val look = LocalLook.current
     val motion = motionOn()
     val lightTick = rememberLightTick()
@@ -358,6 +376,8 @@ internal fun IdentitiesHudContent(
                         }
                     }
 
+                    IdentitiesTab.Scan -> scanPage(scan, scanActions, motion, chosen, only, { lightTick(); chosen = it }, { lightTick(); only = it })
+
                     IdentitiesTab.Places -> {
                         item("correction-card") {
                             CorrectionCard(
@@ -385,7 +405,7 @@ internal fun IdentitiesHudContent(
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                             Text("No places yet", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                                             Text(
-                                                "Tell it where you are above. Names of networks and addresses are never kept, only codes that can't be read back.",
+                                                "Tell it where you are above. It remembers networks as codes that can't be read back.",
                                                 color = look.dim,
                                                 fontSize = 12.sp,
                                                 fontFamily = look.face,
@@ -395,7 +415,7 @@ internal fun IdentitiesHudContent(
                                 }
                             }
                         } else {
-                            items(state.places, key = { it.id }) { place ->
+                            items(shownPlaces, key = { it.id }) { place ->
                                 LearnedPlaceCard(
                                     place = place,
                                     isCurrent = state.decision.identity.placeId == place.id,
@@ -404,6 +424,8 @@ internal fun IdentitiesHudContent(
                                     onForget = { lightTick(); onForgetPlace(place.id) },
                                 )
                             }
+                            val more = sorted.size - shownPlaces.size
+                            if (more > 0) item("more-places") { HudSecondaryButton("Show $more more it noticed in passing", onClick = { lightTick(); allPlaces = true }) }
                         }
                     }
 
@@ -432,6 +454,13 @@ internal fun IdentitiesHudContent(
                                 title = "SIGNAL STATUS",
                                 trailing = "$active on · $denied denied",
                             )
+                        }
+                        item("see-around") {
+                            HudCard(borderColor = look.pulse.copy(alpha = 0.45f)) {
+                                Text("See everything around you", color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+                                Text("Every Wi-Fi network, cell tower and Bluetooth device this phone can hear, live. Save it as the place's blueprint.", Modifier.padding(vertical = 6.dp), color = look.dim, fontSize = 12.sp, fontFamily = look.face)
+                                HudActionButton("Open the scan", Icons.Rounded.Radar, onClick = { lightTick(); onSelectTab(IdentitiesTab.Scan) })
+                            }
                         }
                         item("signals-table") {
                             SignalStatusTableCard(statuses = state.signalStatuses)
@@ -965,14 +994,14 @@ private fun OptionalSignalsToggleCard(
 ) {
     val look = LocalLook.current
     HudCard {
-        Text("OPTIONAL EXTRA SIGNALS (DEFAULT OFF)", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+        Text("MORE WAYS TO TELL (YOU CHOOSE)", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Mic, null, tint = if (micEnabled) look.pulse else look.dim, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("Mic spectrum bands", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
-                Text("4 coarse frequency bands during screen-on bursts only. Raw audio is scrubbed immediately and never saved.", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+                Text("How the place sounds", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                Text("Listens for a moment and keeps four numbers: how much low, middle, high and very high sound there is, like a fridge hum or a busy shop floor. The sound itself is thrown away at once so no one's voice is ever kept.", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
             }
             Spacer(Modifier.width(8.dp))
             Switch(
@@ -988,8 +1017,8 @@ private fun OptionalSignalsToggleCard(
             Icon(Icons.Rounded.Place, null, tint = if (gpsEnabled) look.pulse else look.dim, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-                Text("Coarse GPS fallback", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
-                Text("Never required for Home/Work. Uses ~550 m hashed cells and coarse speed (5 min cooldown).", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
+                Text("Roughly where you are", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+                Text("For places with no Wi-Fi it knows. Only which square of about 550 m you're in, never the exact spot, and at most every five minutes.", color = look.dim, fontSize = 11.sp, fontFamily = look.face)
             }
             Spacer(Modifier.width(8.dp))
             Switch(
@@ -1050,7 +1079,7 @@ internal fun PrivacyPromiseCard() {
             fontFamily = look.face,
         )
         Spacer(Modifier.height(8.dp))
-        FactRow("Wi-Fi & Bluetooth IDs", "Salted SHA-256 hashes only (never raw SSID/MAC)")
+        FactRow("Wi-Fi & Bluetooth IDs", "Salted codes only. Names are kept only in a blueprint you save on the Scan page, on this phone")
         FactRow("Microphone", "Off by default · 4 bands only, PCM zeroed immediately")
         FactRow("Location / GPS", "Off by default · coarse ~550 m hashed cell only")
         FactRow("Health Connect", "Read only if already granted in Health (never prompted)")
@@ -1165,11 +1194,11 @@ private fun StatusDot(color: Color, filled: Boolean) {
 }
 
 @Composable
-private fun cardSurface(look: LookTokens): Color =
+internal fun cardSurface(look: LookTokens): Color =
     if (look.light) look.fg.copy(alpha = 0.04f) else look.sheet.copy(alpha = 0.86f)
 
 @Composable
-private fun HudCard(
+internal fun HudCard(
     modifier: Modifier = Modifier,
     borderColor: Color? = null,
     content: @Composable () -> Unit,
@@ -1189,7 +1218,7 @@ private fun HudCard(
 }
 
 @Composable
-private fun SectionHeader(title: String, trailing: String) {
+internal fun SectionHeader(title: String, trailing: String) {
     val look = LocalLook.current
     Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text(title, color = look.dim, fontSize = 11.sp, letterSpacing = 1.4.sp, fontFamily = look.face)
@@ -1198,7 +1227,7 @@ private fun SectionHeader(title: String, trailing: String) {
 }
 
 @Composable
-private fun HudTag(label: String, color: Color) {
+internal fun HudTag(label: String, color: Color) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(50)
     Box(
@@ -1243,7 +1272,7 @@ private fun FactRow(label: String, value: String) {
 }
 
 @Composable
-private fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
+internal fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     val look = LocalLook.current
     val shape = RoundedCornerShape(14.dp)
     Row(
@@ -1262,7 +1291,7 @@ private fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Uni
 }
 
 @Composable
-private fun HudSecondaryButton(label: String, onClick: () -> Unit, tint: Color? = null) {
+internal fun HudSecondaryButton(label: String, onClick: () -> Unit, tint: Color? = null) {
     val look = LocalLook.current
     val color = tint ?: look.fg
     val shape = RoundedCornerShape(12.dp)

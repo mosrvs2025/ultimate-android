@@ -160,7 +160,7 @@ object Follow {
                 l.startMs <= 0 && l.endMs >= was -> l.copy(startMs = 0, endMs = now)                // over the whole film stays over the whole film
                 else -> {
                     val start = map(before, after, l.startMs) ?: return@map l
-                    val end = map(before, after, l.endMs - 1)?.plus(1) ?: (start + l.durationMs)
+                    val end = map(before, after, l.endMs - 1, end = true) ?: (start + l.durationMs)
                     // Clips that swapped places can leave the end before the start: then only the start is followed.
                     l.copy(startMs = start, endMs = if (end - start >= Layers.MIN_MS) end else start + l.durationMs)
                 }
@@ -168,14 +168,14 @@ object Follow {
         }
     }
 
-    /** Where the frame that was at [ms] is now; the nearest one left if it was trimmed away; null if its clip is gone. */
-    private fun map(before: StudioProject, after: StudioProject, ms: Long): Long? {
+    /** Where the frame that was at [ms] is now; the nearest one left if it was trimmed away ([end]: the moment that frame is over); null if its clip is gone. */
+    private fun map(before: StudioProject, after: StudioProject, ms: Long, end: Boolean = false): Long? {
         val (clip, into) = Timeline.locate(before, ms) ?: return null
         val src = clip.startMs + (into * clip.speed).roundToLong()
         val known = before.clips.mapTo(HashSet()) { it.id }
         fun has(c: StudioClip) = src >= c.startMs && src < c.endMs
         val same = after.clips.firstOrNull { it.id == clip.id }
         val home = same?.takeIf(::has) ?: after.clips.firstOrNull { it.id !in known && it.uri == clip.uri && has(it) } ?: same ?: return null
-        return Timeline.offset(after, home.id) + ((src.coerceIn(home.startMs, home.endMs) - home.startMs) / home.speed).roundToLong()
+        return Timeline.offset(after, home.id) + (((src + if (end) clip.speed else 0f).coerceIn(home.startMs.toFloat(), home.endMs.toFloat()) - home.startMs) / home.speed).roundToLong()
     }
 }
