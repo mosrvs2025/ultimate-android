@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.54.0
+- Tap the version number in Settings and everything new is right there. Each new thing has its own Try it, which takes you to it and says what to do.
+- Every version so far is on the same page. Tap one to open it, or search them all.
+- No more pop-up after an update. The version number says New until you've had a look.
+
 ## 3.53.0
 - Slide the clock, then pull down, and home goes back through the last four weeks, a day at a time. Up looks a week ahead. Your photos and the moments you kept are in there too.
 - Pull any line sideways to follow it: a song to every time you played it, a person to everything they wrote, a dinner to the last one. Dots show each time, and you can slide along them.

@@ -147,6 +147,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val tileMin by androidx.compose.animation.core.animateDpAsState(morph.tileMinDp.dp, label = "tile-min")
     val pending = remember(revision) { app.insights.pendingTools() }
     // New tools you haven't opened yet: a card near the top and a badge on their tiles, until you try them or hide it.
+    var unread by remember(revision) { mutableStateOf(NewsSeen.waiting(app)) }
     var fresh by remember(revision) { mutableStateOf(NewFeatures.pending(app, BuildConfig.VERSION_NAME)) }
     val freshIds = fresh.map { it.id }.toSet()
     val prefs = remember { app.getSharedPreferences("home", android.content.Context.MODE_PRIVATE) }
@@ -247,11 +248,11 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
             item(key = "glances", span = { GridItemSpan(maxLineSpan) }) { TodayGlances(app, facts) }
         }
         val offerLink = hasSend && !link.running
-        if (fresh.isNotEmpty() || offerLink || hasForYou(app, facts)) {
+        if (fresh.isNotEmpty() || unread || offerLink || hasForYou(app, facts)) {
             item(key = "for-you-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("Worth a look", facts?.finding.orEmpty(), "Worth a look" in shut) { fold("Worth a look") } }
             if ("Worth a look" !in shut) {
-                if (fresh.isNotEmpty()) item(key = "new-for-you", span = { GridItemSpan(maxLineSpan) }) {
-                    NewForYou(fresh, onTry = { shell.open(it) }, onHide = { NewFeatures.hide(app, fresh.map { it.id }); fresh = emptyList() })
+                if (fresh.isNotEmpty() || unread) item(key = "new-for-you", span = { GridItemSpan(maxLineSpan) }) {
+                    NewForYou(fresh, onTry = { shell.open(it) }, onAll = { unread = false; shell.showAbout() }, onHide = { NewFeatures.hide(app, fresh.map { it.id }); NewsSeen.saw(app); fresh = emptyList(); unread = false })
                 }
                 item(key = "for-you", span = { GridItemSpan(maxLineSpan) }) { ForYou(app, facts) }
                 if (offerLink) item(key = "computer", span = { GridItemSpan(maxLineSpan) }) { ComputerCard(app) }
@@ -734,7 +735,7 @@ internal fun NewBadge(modifier: Modifier = Modifier) {
 
 /** "New for you": each new tool with what it does and one button to try it. Gone once tried, or when hidden. */
 @Composable
-private fun NewForYou(tools: List<Tool>, onTry: (Tool) -> Unit, onHide: () -> Unit) {
+private fun NewForYou(tools: List<Tool>, onTry: (Tool) -> Unit, onAll: () -> Unit, onHide: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer), shape = RoundedCornerShape(24.dp)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -753,6 +754,7 @@ private fun NewForYou(tools: List<Tool>, onTry: (Tool) -> Unit, onHide: () -> Un
                     androidx.compose.material3.FilledTonalButton({ onTry(tool) }) { Text("Try") }
                 }
             }
+            TextButton(onAll) { Text("Everything new in ${BuildConfig.VERSION_NAME}") }
         }
     }
 }

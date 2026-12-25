@@ -96,8 +96,8 @@ class SettingsUnifiedTest {
     /** From the list, find About by typing and open it: its version line is there. */
     private fun openAboutBySearching() {
         searchBox().performTextClearance(); searchBox().performTextInput("version"); frames(10)
-        compose.onNode(inSettings("About")).performClick(); settle()
-        title().assertTextEquals("About")
+        compose.onNode(inSettings("What's new & version")).performClick(); settle()
+        title().assertTextEquals("What's new & version")
         compose.onNode(inSettings(version)).assertExists()
     }
 
@@ -130,7 +130,7 @@ class SettingsUnifiedTest {
             compose.onNodeWithTag(SettingsTags.ROOT).assertDoesNotExist()
             compose.onNodeWithContentDescription("About and settings").performClick(); settle()
             compose.onNodeWithTag(SettingsTags.ROOT).assertExists()
-            title().assertTextEquals("About")
+            title().assertTextEquals("What's new & version")
             compose.onNode(inSettings(version)).assertExists()
             s.onActivity { pressBack(it) }
             title().assertTextEquals("Settings")
@@ -146,7 +146,7 @@ class SettingsUnifiedTest {
             s.onActivity { it.setContent { UltimateTheme { UltimateRoot(app) } } }
             compose.mainClock.advanceTimeBy(1_500); frames(10)
             compose.onNodeWithContentDescription("About and settings").performClick(); settle()
-            title().assertTextEquals("About")
+            title().assertTextEquals("What's new & version")
 
             // Back: About -> the list of pages.
             s.onActivity { pressBack(it); assertFalse("Back from a settings page must not finish the app", it.isFinishing) }
@@ -182,19 +182,19 @@ class SettingsUnifiedTest {
                 compose.onNode(inSettings(finds)).assertExists()
                 notFound.forEach { compose.onNode(inSettings(it)).assertDoesNotExist() }
             }
-            typed("version", "About", listOf("What's new", "Themes", "Crashes & reports"))
-            typed("changelog", "What's new", listOf("About", "Themes"))
-            typed("crash", "Crashes & reports", listOf("About", "What's new"))
-            typed("licence", "Open-source notices", listOf("About"))
-            typed("license", "Open-source notices", listOf("About"))
-            typed("permissions", "Permissions & setup", listOf("About", "Gestures"))
+            typed("version", "What's new & version", listOf("Themes", "Crashes & reports"))
+            typed("changelog", "What's new & version", listOf("Themes"))
+            typed("crash", "Crashes & reports", listOf("What's new & version"))
+            typed("licence", "Open-source notices", listOf("What's new & version"))
+            typed("license", "Open-source notices", listOf("What's new & version"))
+            typed("permissions", "Permissions & setup", listOf("What's new & version", "Gestures"))
             // The home screen's pages are still found the same way where the edition has them.
-            if (hasLauncher()) typed("wallp", "Wallpaper", listOf("About"))
+            if (hasLauncher()) typed("wallp", "Wallpaper", listOf("What's new & version"))
             // Enter opens the first match.
             search.performTextClearance(); search.performTextInput("changelog"); frames(5)
             compose.onNode(hasContentDescription("Open") and hasAnyAncestor(hasTestTag(SettingsTags.SEARCH))).performClick(); settle()
-            title().assertTextEquals("What's new")
-            compose.onNode(inSettings(BuildConfig.VERSION_NAME + "  ·  this one")).assertExists()
+            title().assertTextEquals("What's new & version")
+            compose.onNode(inSettings("New in " + BuildConfig.VERSION_NAME)).assertExists()
         }
     }
 
@@ -208,7 +208,7 @@ class SettingsUnifiedTest {
             compose.mainClock.advanceTimeBy(1_500); frames(10)
             compose.runOnUiThread { app.shell.showAbout() } // what the settings button, and a single-tool edition's info button, do
             settle()
-            title().assertTextEquals("About")
+            title().assertTextEquals("What's new & version")
             compose.onNode(inSettings(version)).assertExists()
             s.onActivity { pressBack(it) }
             title().assertTextEquals("Settings")

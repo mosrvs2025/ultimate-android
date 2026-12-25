@@ -94,7 +94,7 @@ class SettingsFollowupTest {
             settle()
 
             // In-app entry lands on About with the structured hero and Privacy directly underneath.
-            compose.onNodeWithTag(SettingsTags.TITLE).assertTextEquals("About")
+            compose.onNodeWithTag(SettingsTags.TITLE).assertTextEquals("What's new & version")
             compose.onNode(inSettings("Version ${BuildConfig.VERSION_NAME}")).assertExists()
             compose.onNode(inSettings("Device")).assertExists()
             compose.onNode(inSettings(expectedDevice)).assertExists()
@@ -125,13 +125,12 @@ class SettingsFollowupTest {
 
             // About live status line containing edition name, VERSION_NAME, and "device and privacy".
             search.performTextClearance(); search.performTextInput("about"); frames(10)
-            compose.onNode(inSettings("About")).assertExists()
-            compose.onNode(inSettings("$edition ${BuildConfig.VERSION_NAME} · device and privacy")).assertExists()
+            compose.onNode(inSettings("What's new & version")).assertExists()
+            compose.onNode(inSettings("$edition ${BuildConfig.VERSION_NAME} · try new things, history")).assertExists()
 
             // What's new live status line.
             search.performTextClearance(); search.performTextInput("changelog"); frames(10)
-            compose.onNode(inSettings("What's new")).assertExists()
-            compose.onNode(inSettings("Recent updates · v${BuildConfig.VERSION_NAME}")).assertExists()
+            compose.onNode(inSettings("What's new & version")).assertExists()
 
             // App and AI live status line.
             search.performTextClearance(); search.performTextInput("habits"); frames(10)
@@ -156,8 +155,8 @@ class SettingsFollowupTest {
             settle()
 
             val list = compose.onNode(hasScrollAction() and hasAnyAncestor(hasTestTag(SettingsTags.ROOT)))
-            list.performScrollToNode(hasText("About")); frames(5)
-            compose.onNode(inSettings("$edition ${BuildConfig.VERSION_NAME} · device and privacy")).assertExists()
+            list.performScrollToNode(hasText("What's new & version")); frames(5)
+            compose.onNode(inSettings("$edition ${BuildConfig.VERSION_NAME} · try new things, history")).assertExists()
 
             list.performScrollToNode(hasText("Permissions & setup")); frames(5)
             compose.onNode(hasTextMatching(Regex("\\d+ of \\d+ allowed on this phone")) and hasAnyAncestor(hasTestTag(SettingsTags.ROOT))).assertExists()
@@ -166,8 +165,8 @@ class SettingsFollowupTest {
             compose.onNode(inSettings("2 recent · usage report")).assertExists()
 
             // Open About from the hub and tap Usage report to verify the report dialog opens.
-            list.performScrollToNode(hasText("About")); frames(5)
-            compose.onNode(inSettings("About")).performClick(); settle()
+            list.performScrollToNode(hasText("What's new & version")); frames(5)
+            compose.onNode(inSettings("What's new & version")).performClick(); settle()
             compose.onNode(inSettings("Usage report")).performClick(); settle()
             compose.onNode(hasText("Help shape Ultimate")).assertExists()
         }

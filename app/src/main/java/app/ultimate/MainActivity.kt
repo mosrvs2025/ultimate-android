@@ -17,7 +17,7 @@ import app.ultimate.home.EntryOrigin
 import app.ultimate.home.YouTarget
 
 class MainActivity : FragmentActivity() {
-    companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES"; const val EXTRA_ITEM = "app.ultimate.ITEM"; const val EXTRA_QUERY = "app.ultimate.QUERY" }
+    companion object { const val EXTRA_TOOL = "app.ultimate.TOOL"; /** Straight to what's new, behind the version number. */ const val EXTRA_NEWS = "app.ultimate.NEWS"; const val EXTRA_SOURCE = "app.ultimate.SOURCE"; const val EXTRA_FILES = "app.ultimate.FILES"; const val EXTRA_ITEM = "app.ultimate.ITEM"; const val EXTRA_QUERY = "app.ultimate.QUERY" }
 
     private val ultimate get() = application as UltimateApp
 
@@ -88,6 +88,7 @@ class MainActivity : FragmentActivity() {
     @Suppress("DEPRECATION")
     private fun handleShare(intent: Intent?) {
         if (intent?.getBooleanExtra(app.ultimate.send.PhoneActions.EXTRA_STOP_RING, false) == true && BuildConfig.HAS_SEND) { ultimate.sendServer.actions.stopRing(); return }
+        if (intent?.getBooleanExtra(EXTRA_NEWS, false) == true) { ultimate.shell.showAbout(); return }
         // A finished-work notification names its tool, so tapping it lands there instead of on Home.
         intent?.getStringExtra(EXTRA_TOOL)?.let { id ->
             val files = (if (Build.VERSION.SDK_INT >= 33) intent.getParcelableArrayListExtra(EXTRA_FILES, Uri::class.java) else intent.getParcelableArrayListExtra<Uri>(EXTRA_FILES)).orEmpty()

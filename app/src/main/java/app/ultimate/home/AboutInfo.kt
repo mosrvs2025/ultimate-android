@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.54.0", listOf(
+            "Tap the version number in Settings and everything new is right there. Each new thing has its own Try it, which takes you to it and says what to do.",
+            "Every version so far is on the same page. Tap one to open it, or search them all.",
+            "No more pop-up after an update. The version number says New until you've had a look.",
+        ), tries = listOf("orb")),
         Entry("3.53.0", listOf(
             "Slide the clock, then pull down, and home goes back through the last four weeks, a day at a time. Up looks a week ahead. Your photos and the moments you kept are in there too.",
             "Pull any line sideways to follow it: a song to every time you played it, a person to everything they wrote, a dinner to the last one. Dots show each time, and you can slide along them.",

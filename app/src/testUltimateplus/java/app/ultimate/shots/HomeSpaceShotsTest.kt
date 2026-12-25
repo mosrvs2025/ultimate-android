@@ -184,7 +184,7 @@ class HomeSpaceShotsTest {
         compose.onNodeWithText("v${app.ultimate.BuildConfig.VERSION_NAME}").assertIsDisplayed()
         save("settings-hub")
         compose.onNodeWithContentDescription("Go to Ultimate+ settings").performTouchInput { click() }; settle(2_500)
-        compose.onNodeWithText("What's new").assertIsDisplayed()
+        compose.onNodeWithText("What's new & version").assertIsDisplayed()
         save("settings-hub-app")
         compose.onNodeWithText("v${app.ultimate.BuildConfig.VERSION_NAME}").performTouchInput { click() }; settle()
         compose.onNodeWithTag(SettingsTags.TITLE).assertIsDisplayed()

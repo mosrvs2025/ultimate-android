@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * The one Settings screen on a Fold's outer screen: the list of pages (in the Pulse and Paper looks), the About and What's new pages,
+ * The one Settings screen on a Fold's outer screen: the list of pages (in the Pulse and Paper looks), the version page,
  * the search box finding the app's pages, and the list as an edition without the launcher has it. Renderings, not photos.
  * Skips itself unless `-Pscreenshots` is passed (`screenshots.dir`).
  */
@@ -56,7 +56,6 @@ class SettingsUnifiedShotsTest {
 
     @Test fun hubPulse() = shot("settings-unified-hub-pulse", Looks.pulse, null)
     @Test fun aboutPulse() = shot("settings-unified-about-pulse", Looks.pulse, SettingsPage.About)
-    @Test fun whatsNewPulse() = shot("settings-unified-whatsnew-pulse", Looks.pulse, SettingsPage.WhatsNew)
     @Test fun searchPulse() = shot("settings-unified-search-pulse", Looks.pulse, null, typed = "update")
     @Test fun hubPaper() = shot("settings-unified-hub-paper", Looks.paper, null)
     @Test fun noLauncherPulse() = shot("settings-unified-no-launcher-pulse", Looks.pulse, null, launcher = false)

@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -61,6 +62,18 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import app.ultimate.core.LiquidInput
+import app.ultimate.launcher.HomeActivity
+import app.ultimate.orb.Fresh
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.health.YouExportScreen
@@ -85,25 +98,26 @@ import kotlinx.coroutines.withContext
 /*
  * The app's own pages of the one Settings screen (see app.ultimate.launcher.LauncherSettingsSheet): everything the old "About and
  * settings" screen held, split into pages and drawn in the same look as the home screen's pages (dark glass cards, the look's ink).
- * About: edition, version, build, install dates, this phone, internet yes or no, Copy details, what the app is, privacy, its tools.
- * What's new: the recent changelog. Permissions & setup: what the edition may do and where to allow it. Updates: a downloaded build to
+ * About: edition, version, build and install dates; under it what's new, each thing with its own Try it, and every version before; then this
+ * phone, internet yes or no, what the app is, privacy, its tools. Permissions & setup: what the edition may do and where to allow it. Updates: a downloaded build to
  * install (editions with Files). App and AI: the bottom bar, habit learning and local AI. Crashes & reports: recent crashes to read, copy
  * or clear, Copy details and the usage report. Open-source notices: the parts inside and their licences.
  */
 
 /** The cards of one of the app's pages, added to the settings page's list. [ink] and [inkB] are the look's two colours, made readable on the dark sheet. */
-internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp, ink: Color, inkB: Color) {
+internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp, ink: Color, inkB: Color, news: NewsState, onPage: (SettingsPage) -> Unit) {
     when (page) {
         SettingsPage.About -> {
-            item { AboutHero(app, ink) }
+            item(key = "version") { AboutHero(app, ink) }
+            // What's new, right under the version it is about; then every version before it.
+            news.news.forEach { e -> item(key = "new" + e.version) { NewsCard(app, e, ink, onPage) } }
+            item(key = "history") { HistoryHead(news, ink) }
+            items(news.shown(), key = { "v" + it.version }) { e -> HistoryRow(app, e, e.version in news.open || news.words.isNotBlank(), ink, onPage) { news.toggle(e.version) } }
+            item(key = "history-end") { HistoryEnd(news, ink) }
+            item(key = "this-phone") { ThisPhoneCard(app, ink) }
             item { PrivacyCard(ink) }
             item { WhatItIsCard(app, inkB) }
             item { ToolsCard(app, ink) }
-        }
-        SettingsPage.WhatsNew -> {
-            val recent = Changelog.recent(BuildConfig.VERSION_NAME)
-            recent.forEachIndexed { i, e -> item(key = "v" + e.version) { ChangelogCard(e, if (i % 2 == 0) ink else inkB) } }
-            item { Text("The full list of every version is in CHANGELOG.md with the source.", color = Liquid.dim, fontSize = 12.sp) }
         }
         SettingsPage.Setup -> item { SetupCard(ink) }
         SettingsPage.Updates -> item { UpdatesCard(ink) }
@@ -155,7 +169,7 @@ private fun copyDetails(context: Context, details: String) {
     Toast.makeText(context, "Copied. Paste it into a message.", Toast.LENGTH_SHORT).show()
 }
 
-/** The edition, version and build, install dates, compact device/system/internet table, and quick actions. */
+/** The edition, version and build, install dates, and quick actions. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AboutHero(app: UltimateApp, ink: Color) {
@@ -179,10 +193,6 @@ private fun AboutHero(app: UltimateApp, ink: Color) {
                 color = Liquid.dim, fontSize = 12.sp,
             )
         }
-        Spacer(Modifier.height(2.dp))
-        AboutFactRow("Device", f.device)
-        AboutFactRow("System", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
-        AboutFactRow("Internet permission", if (f.internet) "Yes" else "No (offline)", valueColor = if (f.internet) Color.White else ink)
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Copy details", true, ink) { copyDetails(context, f.details) }
@@ -190,6 +200,16 @@ private fun AboutHero(app: UltimateApp, ink: Color) {
         }
     }
     if (showReport) InsightsSheet(app) { showReport = false }
+}
+
+@Composable
+private fun ThisPhoneCard(app: UltimateApp, ink: Color) {
+    val f = rememberBuildFacts(app)
+    GlassCard(title = "This phone", accent = ink) {
+        AboutFactRow("Device", f.device)
+        AboutFactRow("System", "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+        AboutFactRow("Internet permission", if (f.internet) "Yes" else "No (offline)", valueColor = if (f.internet) Color.White else ink)
+    }
 }
 
 @Composable
@@ -231,12 +251,72 @@ private fun ToolsCard(app: UltimateApp, accent: Color) {
     }
 }
 
-/** One version's notes. */
+/** What one version brought. */
 @Composable
-private fun ChangelogCard(e: Changelog.Entry, accent: Color) {
-    GlassCard(title = e.version + if (e.version == BuildConfig.VERSION_NAME) "  ·  this one" else "", accent = accent) {
-        e.notes.forEach { Text("•  $it", color = Color.White.copy(alpha = 0.86f), fontSize = 13.sp) }
+private fun NewsCard(app: UltimateApp, e: Changelog.Entry, ink: Color, onPage: (SettingsPage) -> Unit) = GlassCard(title = "New in ${e.version}", accent = ink) { Notes(app, e, ink, onPage) }
+
+/** Each note, with a button that takes you to it where there is something to try. Older versions only know which tools they were about. */
+@Composable
+private fun Notes(app: UltimateApp, e: Changelog.Entry, ink: Color, onPage: (SettingsPage) -> Unit) {
+    val context = LocalContext.current; val tools = remember { app.tools.mapTo(HashSet()) { it.id } }; val home = remember { HomeActivity.inThisEdition(context) }
+    val pages = remember { SettingsPage.available(home, BuildConfig.HAS_FILES, BuildConfig.HAS_EDGE_GESTURES, BuildConfig.HAS_ORB) }
+    var tick by remember { mutableIntStateOf(0) }; LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
+    val done = remember(tick) { if (BuildConfig.HAS_ORB) Fresh.memory(context).done else emptySet() }
+    val links = remember(e) { TryIt.of(e) }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        e.notes.forEachIndexed { i, note ->
+            val go = links.getOrNull(i)?.takeIf { TryIt.can(it, tools, pages, home) }
+            Column {
+                Text(note, color = Color.White.copy(alpha = 0.88f), fontSize = 14.sp, lineHeight = 20.sp)
+                if (go != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                    TryPill("Try it", note, ink) { app.insights.count("news.try"); TryIt.open(context, app, go, onPage) }
+                    if (go.fresh != null && go.fresh in done) { Spacer(Modifier.width(10.dp)); Icon(Icons.Rounded.CheckCircle, null, tint = ink, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(5.dp)); Text("You've done this", color = Liquid.dim, fontSize = 12.sp) }
+                }
+            }
+        }
+        if (links.isEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            e.tries.mapNotNull { id -> app.tools.firstOrNull { it.id == id } }.forEach { t -> TryPill("Try ${t.title}", null, ink) { TryIt.open(context, app, TryIt.Go(t.id), onPage) } }
+        }
     }
+}
+
+@Composable
+private fun TryPill(text: String, about: String?, ink: Color, onClick: () -> Unit) {
+    // A bigger touch than it looks, so a list of them stays light.
+    Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick).semantics { if (about != null) contentDescription = "$text: ${about.substringBefore(". ").trimEnd('.')}" }, contentAlignment = Alignment.Center) {
+        Text(text, color = ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.clip(RoundedCornerShape(50)).background(ink.copy(alpha = 0.16f)).padding(horizontal = 14.dp, vertical = 7.dp))
+    }
+}
+
+@Composable
+private fun HistoryHead(news: NewsState, ink: Color) {
+    Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Before this", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+        if (news.all) LiquidInput(news.words, { news.words = it }, "Search every version", {}, Modifier.fillMaxWidth(), sendLabel = "Search")
+        if (news.all && news.shown().isEmpty()) Text("No version mentions that.", color = Liquid.dim, fontSize = 13.sp)
+    }
+}
+
+/** One older version: its number and what it was mostly about. A tap opens all of it. */
+@Composable
+private fun HistoryRow(app: UltimateApp, e: Changelog.Entry, open: Boolean, ink: Color, onPage: (SettingsPage) -> Unit, onTap: () -> Unit) {
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "open")
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.05f)).animateContentSize()) {
+        Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = if (open) "Close" else "Open", onClick = onTap).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(e.version, color = ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                if (!open) Text(e.notes.first().substringBefore(". "), color = Liquid.dim, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = Liquid.dim, modifier = Modifier.padding(start = 8.dp).rotate(turn))
+        }
+        if (open) Box(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) { Notes(app, e, ink, onPage) }
+    }
+}
+
+@Composable
+private fun HistoryEnd(news: NewsState, ink: Color) {
+    if (!news.all && news.older.size > NewsState.FEW) Chip("All ${news.older.size} earlier versions", false, ink) { news.all = true }
+    else if (news.all) Chip("Show fewer", false, ink) { news.all = false; news.words = "" }
 }
 
 private class Setup(val title: String, val why: String, val granted: Boolean, val open: Intent)
