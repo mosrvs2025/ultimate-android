@@ -104,3 +104,7 @@ Tap a place under **My places** to open it: where it is, what was picked up ther
 * It is stored in the app's own files, never sent anywhere, and forgotten with the place. Devices that hide their name aren't kept.
 * **Confirming** a place only teaches it the current surroundings when they fit that place. Before 3.51.0 it always did, which could mix two places.
 * **Joining** makes an unnamed place part of a named one. Visits, hours and networks are added together.
+
+## Your usual day (3.53.0)
+
+Under My places: 24 hours, a colour for each named place. Slide along it. It uses the hour counts each place already had.

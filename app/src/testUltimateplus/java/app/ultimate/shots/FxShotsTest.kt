@@ -128,7 +128,7 @@ class FxShotsTest {
             assertTrue(differ("fx-app-before", name) > 300); assertTrue(differ("fx-app-before", "fx-app-after") < 60)
         } finally { app.ultimate.launcher.AppLeaving.forTests = null; for (x in listOf("before", "after")) dir?.resolve("fx-app-$x.png")?.delete() }
     }
-    @Test fun leavingAnAppPoursItIntoItsIcon() = leaveMaps(Goodbye.Lamp, "fx-app-lamp", 230)
+    @Test fun leavingAnAppPoursItIntoItsIcon() = leaveMaps(Goodbye.Lamp, "fx-app-lamp", 430)
     /** The fire itself can't be drawn on a computer, but what it eats can: the whole card, not a small one in the corner. */
     @Test fun whatBurnsFillsItsPlace() {
         val small = android.graphics.Bitmap.createBitmap(10, 20, android.graphics.Bitmap.Config.ARGB_8888); small.eraseColor(-0x10000)

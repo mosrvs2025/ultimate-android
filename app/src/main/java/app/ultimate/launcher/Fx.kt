@@ -71,17 +71,19 @@ data class Effects(val water: Boolean = true, val wobble: Boolean = true, val pa
     /** The main switch. Off keeps the choices for when they are switched on again. */
     val on: Boolean = true,
     /** Whether an app you leave goes away the same way. */
-    val apps: Boolean = true) {
+    val apps: Boolean = true,
+    /** Stars and fireflies when the room is dark. */
+    val night: Boolean = true) {
     /** What home does: nothing showy while they are off. */
     val now get() = if (on) this else Calm
-    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on,$apps"
+    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on,$apps,$night"
     companion object {
-        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade, apps = false)
+        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade, apps = false, night = false)
         val Fun = Effects()
         val Wild = Effects(goodbye = Goodbye.Burn)
-        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..6 }?.let { p ->
+        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..7 }?.let { p ->
             Effects(p[0].toBooleanStrictOrNull() ?: return null, p[1].toBooleanStrictOrNull() ?: return null, PageTurn.entries.firstOrNull { it.name == p[2] } ?: return null, Goodbye.entries.firstOrNull { it.name == p[3] } ?: return null,
-                if (p.size >= 5) p[4].toBooleanStrictOrNull() ?: return null else true, if (p.size == 6) p[5].toBooleanStrictOrNull() ?: return null else true)
+                if (p.size >= 5) p[4].toBooleanStrictOrNull() ?: return null else true, if (p.size >= 6) p[5].toBooleanStrictOrNull() ?: return null else true, if (p.size == 7) p[6].toBooleanStrictOrNull() ?: return null else true)
         }
     }
 }
@@ -121,6 +123,18 @@ internal object FxMath {
             middle.x + (dx * cos(a) - dy * sin(a)) * z + out.x * t * (0.5f + rnd(2)) + (rnd(3) - 0.5f) * s * 0.25f * t,
             middle.y + (dx * sin(a) + dy * cos(a)) * z + out.y * t * 0.6f - s * 0.25f * t * rnd(4) + s * 1.3f * t * t)
     }
+
+    class Flight(val at: Offset, val size: Float, /** Degrees it leans into the bow. */ val lean: Float, val alpha: Float)
+    /** An icon going home: it comes up whole in the middle while home still settles, then swings over in one bow, leaning into it. Never stretched: an icon out of shape looks broken. */
+    fun flight(box: Rect, into: Rect, t: Float): Flight {
+        val from = box.center; val to = into.center; val rise = Offset(from.x + (to.x - from.x) * 0.15f, from.y - box.height * 0.45f)
+        fun way(q: Float) = Offset((1 - q) * (1 - q) * from.x + 2 * (1 - q) * q * rise.x + q * q * to.x, (1 - q) * (1 - q) * from.y + 2 * (1 - q) * q * rise.y + q * q * to.y)
+        if (t < HOLD) { val u = t / HOLD; val out = 1 - (1 - u) * (1 - u) * (1 - u); return Flight(from, box.width * (0.6f + 0.4f * out), 0f, (u * 2f).coerceAtMost(1f)) }
+        val p = ((t - HOLD) / (1 - HOLD)).coerceIn(0f, 1f); val q = smooth(p); val a = way(q)
+        return Flight(a, box.width + (into.width - box.width) * q, 16f * sin(p * 3.1416f) * ((to.x - from.x) / (box.width * 1.5f)).coerceIn(-1f, 1f), 1f)
+    }
+    /** The part of the way it stays in the middle. */
+    const val HOLD = 0.3f
 
     /** The turn of a page [at] pages away from the front (1 is the next one), as the face of a cube: degrees, and which edge it turns on. */
     fun cube(at: Float): Pair<Float, Float> = at.coerceIn(-1f, 1f) * 90f to if (at > 0) 0f else 1f
@@ -163,7 +177,15 @@ internal object FxPicture {
 }
 
 /** Something on its way out: a picture of it, where it was, and where it goes. */
-internal class Ghost(val picture: android.graphics.Bitmap, val box: Rect, val into: Rect, val how: Goodbye) { var t by mutableFloatStateOf(0f) }
+internal class Ghost(val picture: android.graphics.Bitmap, val box: Rect, val into: Rect, val how: Goodbye,
+    /** An app's icon on its way home: it stays whole, and lands. [aim] is where its place is by now, or null when it has none on the screen. */
+    val drop: Boolean = false, val aim: () -> Rect? = { null }) {
+    var t by mutableFloatStateOf(0f)
+    private var at: Rect? = null
+    /** Where it is heading. The dock may sort itself while it is on its way, so it is asked again each time, and turns there smoothly. */
+    fun heading(): Rect { val to = aim() ?: at ?: into; val was = at; val now = if (was == null || t < 0.3f) to else androidx.compose.ui.geometry.lerp(was, to, 0.3f); at = now; return now }
+    val lands get() = aim() != null
+}
 
 /** Lets things leave with an effect. The real thing is gone at once, so nothing waits for the show; only a picture of it is drawn, above home. */
 internal class Leaving(private val scope: CoroutineScope) {
@@ -176,10 +198,19 @@ internal class Leaving(private val scope: CoroutineScope) {
 
     /** What it will be this time, for "surprise me". */
     fun pick(how: Goodbye) = (if (how == Goodbye.Surprise) listOf(Goodbye.Lamp, Goodbye.Burn, Goodbye.Shatter).random() else how).possible()
-    private suspend fun play(g: Ghost) { ghosts += g; try { animate(0f, 1f, animationSpec = tween(if (g.how == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g } }
+    private suspend fun play(g: Ghost) { ghosts += g; try { animate(0f, 1f, animationSpec = tween(if (g.drop) 640 else if (g.how == Goodbye.Lamp) 460 else 900, easing = LinearEasing)) { v, _ -> g.t = v } } finally { ghosts -= g } }
 
     /** Plays [picture] leaving from [box], for something that was never on home itself. One at a time: coming home again starts over. */
     suspend fun away(picture: android.graphics.Bitmap, box: Rect, into: Rect, how: Goodbye) { val kind = pick(how); if (kind != Goodbye.Fade) play(Ghost(picture, box, into, kind)) }
+    /** An app whose icon is in the air: its place is empty until it lands. */
+    var flying by mutableStateOf<String?>(null); private set
+    /** The one that landed last, and how many did. */
+    var caught by mutableStateOf("" to 0); private set
+    /** [pkg]'s icon goes from the middle of the screen into its place in the dock, or down off the screen into [floor] when it has none to be seen. */
+    suspend fun home(pkg: String, picture: android.graphics.Bitmap, box: Rect, floor: Rect, landed: (Offset) -> Unit) {
+        val g = Ghost(picture, box, floor, Goodbye.Lamp, drop = true) { icons[pkg] }; flying = pkg
+        try { play(g); icons[pkg]?.let { caught = pkg to caught.second + 1; landed(it.center) } } finally { if (flying == pkg) flying = null }
+    }
     fun watch(name: String, layer: GraphicsLayer) { seen[name] = Seen(layer) }
     fun forget(name: String, layer: GraphicsLayer) { if (seen[name]?.layer === layer) seen.remove(name) }
     fun placed(name: String, box: Rect) { seen[name]?.box = box }
@@ -219,7 +250,18 @@ internal fun LeavingLayer(l: Leaving, modifier: Modifier = Modifier) {
     if (l.ghosts.isEmpty()) return
     var at by remember { mutableStateOf(Offset.Zero) }
     val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG) }
-    Canvas(modifier.onGloballyPositioned { at = it.positionInRoot() }) { l.ghosts.forEach { g -> ghost(g, g.box.translate(-at), g.into.translate(-at), paint) } }
+    Canvas(modifier.onGloballyPositioned { at = it.positionInRoot() }) { l.ghosts.forEach { g -> if (g.drop) drop(g, g.box.translate(-at), g.heading().translate(-at), paint) else ghost(g, g.box.translate(-at), g.into.translate(-at), paint) } }
+}
+
+/** An icon in the air, with a soft trail of light behind it. */
+private fun DrawScope.drop(g: Ghost, box: Rect, into: Rect, paint: Paint) {
+    val f = FxMath.flight(box, into, g.t)
+    if (g.t > FxMath.HOLD) for (k in 1..6) { val b = FxMath.flight(box, into, (g.t - k * 0.028f).coerceAtLeast(FxMath.HOLD)); val r = b.size * (0.52f - 0.05f * k)
+        drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color.White.copy(alpha = 0.16f * (1f - k / 7f)), Color.Transparent), b.at, r), r, b.at) }
+    // Nowhere to land: it goes off the bottom and is gone.
+    val a = f.alpha * if (g.lands) 1f else ((1f - g.t) / 0.25f).coerceIn(0f, 1f)
+    drawIntoCanvas { cv -> val c = cv.nativeCanvas; paint.shader = null; paint.alpha = (255 * a).toInt(); val h = f.size / 2
+        c.save(); c.translate(f.at.x, f.at.y); c.rotate(f.lean); c.drawBitmap(g.picture, null, android.graphics.RectF(-h, -h, h, h), paint); c.restore() }
 }
 
 private const val LAMP_COLS = 8

@@ -73,13 +73,13 @@ class DayRideShotsTest {
         roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     private fun settle(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
 
-    private fun home(day: DayFacts?, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min")): LauncherRepo {
+    private fun home(day: DayFacts?, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min"), dark: Boolean = false): LauncherRepo {
         assumeTrue(dir != null)
         val now = System.currentTimeMillis()
         ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().putString("dockLog", DockRank.encodeLog(apps.drop(5).flatMap { a -> List(4) { a.pkg to now - it * 5_400_000L } }.sortedBy { it.second }))
             .putString("dockPinned", "demo.maps,demo.camera").putBoolean("dockOpen", true).commit()
         val repo = LauncherRepo(ctx)
-        repo.sideFixed = facts; repo.dayFixed = day
+        repo.sideFixed = facts; repo.dayFixed = day; repo.darkFixed = dark
         repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
         repo.update { it.copy(clockLayout = ClockLayout.Digital) }
         compose.mainClock.autoAdvance = false
@@ -141,5 +141,28 @@ class DayRideShotsTest {
     @Test fun aSwipeUpOnTheClockIsNotASlide() {
         home(day); root.performTouchInput { down(Offset(220f, 260f)) }; repeat(6) { root.performTouchInput { moveBy(Offset(3f, 14f)) }; compose.mainClock.advanceTimeByFrame() }; lift(); settle()
         compose.onNodeWithText("Dinner with friends").assertDoesNotExist(); compose.onNodeWithText("Back to now").assertDoesNotExist()
+    }
+
+    private val weeks get() = day.copy(battery = listOf(app.ultimate.tune.BatterySample(at(15), 70, false), app.ultimate.tune.BatterySample(at(13, 0, -4), 64, false)), drain = 8f, places = listOf(app.ultimate.launcher.UsualPlace("Home", List(24) { if (it in 17..23) 9 else 0 })),
+        keeps = listOf(app.ultimate.keeps.Keepsake(at(12, 40, -4), "First snow", "the park")), notices = listOf(Rec("demo.messages", "Messages", at(13, 40), "Ana", "Are you coming tonight?"), Rec("demo.messages", "Messages", at(13, 10, -4), "Ana", "Look outside! It's snowing"), Rec("demo.messages", "Messages", at(19, 0, -11), "Ana", "Tickets booked")))
+
+    @Test fun pullingDownGoesBackDays() {
+        val repo = home(weeks); slide(-75f); repeat(12) { root.performTouchInput { moveBy(Offset(0f, 33f)) }; compose.mainClock.advanceTimeByFrame() }; settle(700); save("day-dig")
+        compose.onNodeWithText("1:10 pm \u00b7 Ana").assertIsDisplayed(); compose.onNodeWithText("64% battery").assertIsDisplayed(); assertTrue(HomeHint.Dig in repo.hints.memory.value.done); lift(); compose.onNodeWithText("Back to now").performClick(); repeat(3) { settle() }; compose.onNodeWithText("64% battery").assertDoesNotExist()
+    }
+    @Test fun aheadSaysTheBatteryAndWhere() { home(weeks); slide(262f); save("day-ahead"); compose.onNodeWithText("battery left \u00b7 usually at Home", substring = true).assertIsDisplayed(); lift() }
+    @Test fun aPulledLineIsFollowed() {
+        home(weeks); slide(-75f); lift(); settle(300); val line = compose.onNodeWithText("Messages"); line.assertIsDisplayed()
+        line.performTouchInput { down(center) }; repeat(10) { line.performTouchInput { moveBy(Offset(-40f, 0f)) }; compose.mainClock.advanceTimeByFrame() }; line.performTouchInput { up() }; repeat(2) { settle(700) }; save("day-thread")
+        compose.onNodeWithText("Ana, Messages").assertIsDisplayed(); compose.onNodeWithText("Look outside! It's snowing").assertIsDisplayed(); compose.onNodeWithText("2 of 3", substring = true).assertIsDisplayed()
+    }
+    @Test fun anAppHasItsWeek() {
+        val now = at(15); val r = java.util.Random(4); val week = app.ultimate.launcher.AppWeekMath.build(now, zone, (0..60).map { at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()) to listOf("Ana", "Sam", "Work")[r.nextInt(3)] }.filter { it.first < now }, (0..30).map { val a = at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()); a..a + r.nextInt(40) * 60_000L }.filter { it.last < now })
+        compose.setContent { UltimateTheme { androidx.compose.material3.Surface { app.ultimate.launcher.AppWeekStrip(week, zone, true) } } }; compose.waitForIdle()
+        compose.onNodeWithText("Its week").assertIsDisplayed(); root.performTouchInput { down(Offset(width * 0.3f, height * 0.7f)); moveBy(Offset(60f, 0f)); moveBy(Offset(60f, 0f)); up() }; compose.waitForIdle(); compose.onNodeWithText("Its week").assertDoesNotExist(); if (dir != null) save("app-week")
+    }
+    @Test fun lightsOffHomeIsANightSky() {
+        home(null, dark = true); compose.mainClock.advanceTimeBy(100)
+        root.performTouchInput { down(Offset(width * 0.6f, height * 0.62f)) }; repeat(150) { root.performTouchInput { moveBy(Offset(if (it % 2 == 0) 6f else -6f, if (it < 20) 3f else 0f)) }; compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }; save("night-home"); lift(); settle()
     }
 }

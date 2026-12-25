@@ -11,6 +11,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.graphics.toArgb
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.orb.OrbService
@@ -30,6 +31,8 @@ class HomeActivity : FragmentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         repo = LauncherRepo.shared(this)
+        // Android fades home in over whatever is behind it. With a background of its own the wallpaper is never meant to be seen, so it isn't behind it.
+        behind(repo.settings.value.backdrop); lifecycleScope.launch { repo.settings.collect { behind(it.backdrop) } }
         // Home has nowhere to go back to, so Back on the bare home screen does nothing instead of leaving it. This is added before the screen
         // is composed, so every Back handler the screen adds later (closing search, a settings page, the edit panel) is asked first.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) { override fun handleOnBackPressed() = Unit })
@@ -49,6 +52,13 @@ class HomeActivity : FragmentActivity() {
                 }
             }
         }
+    }
+
+    private var backdrop: Backdrop? = null
+    private fun behind(b: Backdrop) {
+        if (b == backdrop) return; backdrop = b; val show = android.view.WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER
+        if (b == Backdrop.Wallpaper) { window.addFlags(show); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT)) }
+        else { window.clearFlags(show); window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(b.colors.first().toArgb())) }
     }
 
     private var platformBack: OnBackInvokedCallback? = null

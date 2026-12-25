@@ -73,6 +73,18 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.53.0", listOf(
+            "Slide the clock, then pull down, and home goes back through the last four weeks, a day at a time. Up looks a week ahead. Your photos and the moments you kept are in there too.",
+            "Pull any line sideways to follow it: a song to every time you played it, a person to everything they wrote, a dinner to the last one. Dots show each time, and you can slide along them.",
+            "Every moment says how much battery you had. Ahead of now it says about how much will be left, and where you usually are.",
+            "Hold an app to see its week, and slide through it: when you had it open, and when it wanted you.",
+            "I play peekaboo now. Cover the top of the phone, wait a second, and take your hand away. I glow when the lights go out and wear shades in the sun.",
+            "Rub me back and forth and I purr. I notice a lift going up, the phone opening and closing, and I sit on the fold when it's half open. And I have a hat for Christmas.",
+            "Tap two of your phones together for a high five, and I jump over from the one you tapped with. Leave me alone for hours and I fall asleep, and I'm happy when you're back.",
+            "Turn the lights off and home becomes a night sky. Fireflies come to your finger.",
+            "An app you leave flies home whole and lands in its place in the dock, with a little bounce. It never goes off to the side any more, and your wallpaper no longer flashes behind home.",
+            "Places shows your usual day as one bar. Slide along it to see where you usually are, hour by hour.",
+        ), tries = listOf("launcher", "orb", "identities")),
         Entry("3.52.0", listOf(
             "Say goodnight to Alfie. He shows you the best bit of your day and what's first in the morning, sets an alarm with one tap, and keeps the phone quiet until then.",
             "Alfie sleeps on the screen through the night, with a dim clock. On a charger he stays there. Tap I'm up and he wakes with you.",

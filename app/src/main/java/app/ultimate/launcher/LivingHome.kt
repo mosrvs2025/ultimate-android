@@ -51,6 +51,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -352,6 +353,10 @@ private fun DockSlot(
     val look = LocalLook.current
     var icon by remember(pkg) { mutableStateOf(repo.icon(pkg)) }
     LaunchedEffect(pkg) { if (icon == null) icon = repo.loadIcon(pkg) }
+    val inPx = androidx.compose.ui.platform.LocalDensity.current
+    // It landed here: the place gives a bit.
+    val bounce = remember { Animatable(1f) }; val landings = leaving?.caught?.takeIf { it.first == pkg }?.second ?: 0; val atFirst = remember { landings }
+    LaunchedEffect(landings) { if (landings != 0 && landings != atFirst) { bounce.snapTo(0.78f); bounce.animateTo(1f, spring(0.38f, 420f)) } }
     var menu by remember { mutableStateOf(false) }
     var down by remember { mutableStateOf(false) }
     val press = remember { Animatable(1f) }
@@ -390,7 +395,10 @@ private fun DockSlot(
             }
             .semantics { contentDescription = label + (if (glowing) ", usual for now" else "") + (if (mine) ", in your dock" else "") }
             .padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(iconSize + 8.dp).onGloballyPositioned { leaving?.icons?.set(pkg, androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat()))) }, contentAlignment = Alignment.Center) {
+            Box(Modifier.size(iconSize + 8.dp).onGloballyPositioned {
+                // Only a place that can be seen is one to land in: the rest of the row is out of sight past the side.
+                val seen = it.boundsInRoot(); if (seen.width >= it.size.width * 0.7f && seen.height >= it.size.height * 0.7f) leaving?.icons?.set(pkg, seen.deflate(with(inPx) { 4.dp.toPx() })) else leaving?.icons?.remove(pkg)
+            }.graphicsLayer { alpha = if (leaving?.flying == pkg && leaving.icons[pkg] != null) 0f else 1f; scaleX = bounce.value; scaleY = bounce.value }, contentAlignment = Alignment.Center) {
                 // The app for this hour: a still ring in the accent colours (no endless animation, so no battery spent on it).
                 if (glowing) Box(Modifier.size(iconSize + 8.dp).clip(CircleShape).border(2.dp, Brush.sweepGradient(listOf(th.a, th.b, th.a)), CircleShape)
                     .background(Brush.radialGradient(listOf(th.a.copy(alpha = 0.28f), th.a.copy(alpha = 0f)))))

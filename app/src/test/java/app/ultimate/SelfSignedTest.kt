@@ -31,7 +31,8 @@ class SecureSocketTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val secure = app.ultimate.send.SecureSocket(dir, "pw".toCharArray())
         val server = secure.open("127.0.0.1", 0)
-        val t = Thread { server.accept().use { s -> s.getInputStream().read(); s.getOutputStream().write("ok".toByteArray()) } }.apply { start() }
+        var wrong: Throwable? = null
+        val t = Thread { runCatching { server.accept().use { s -> s.getInputStream().read(); s.getOutputStream().write("ok".toByteArray()) } }.onFailure { wrong = it } }.apply { start() }
         // Trust exactly this certificate, as a browser does after "proceed anyway".
         val cert = java.security.KeyStore.getInstance("PKCS12").apply { java.io.File(dir, "secure.p12").inputStream().use { load(it, "pw".toCharArray()) } }.getCertificate("ultimate")
         val trust = java.security.KeyStore.getInstance("PKCS12").apply { load(null, null); setCertificateEntry("c", cert) }
@@ -39,7 +40,8 @@ class SecureSocketTest {
         val ctx = javax.net.ssl.SSLContext.getInstance("TLS").apply { init(null, tmf.trustManagers, null) }
         ctx.socketFactory.createSocket("127.0.0.1", server.localPort).use { c ->
             c.getOutputStream().write(1)
-            org.junit.Assert.assertEquals("ok", String(c.getInputStream().readNBytes(2)))
+            val said = String(c.getInputStream().readNBytes(2)); t.join(3_000)
+            wrong?.let { throw AssertionError("the phone's side failed", it) }; org.junit.Assert.assertEquals("ok", said)
         }
         t.join(3000); server.close()
         org.junit.Assert.assertTrue(secure.fingerprint()!!.count { it == ':' } == 7)

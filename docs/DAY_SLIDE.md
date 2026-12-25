@@ -14,6 +14,16 @@ Only what is already on the phone, read when you start sliding: the calendar if 
 
 The sky follows the hour, not the real sunrise where you are.
 
+## Anything with a past can be slid (3.53.0)
+
+* **Other days.** While the clock is slid, down digs into the days before (28), up looks ahead (7), at the same time of day. The first day takes 60 dp, each one after it 22 dp (`DayDig.days`). Arrows in the panel do the same. Away from today it waits 12 seconds after you let go.
+* **Threads.** A line pulled sideways goes to the same thing at another time: right for the next, left for the one before (`Threads`, `traceDay`). The same song by title, the same person in the same app, an event of the same name, drives, moments, photos. What was said shows only then. Alarms and usual leaving times can't be followed.
+* **What it was like.** Battery comes from the readings Tune keeps (7 days, within 40 minutes). Ahead of now it is an estimate from the measured drain, to the nearest 5%, for 12 hours at most, and never while charging or when no rate was measured. "Usually at" needs five sightings at that hour, six in ten of them at one named place.
+* **Hold an app** for its week in pieces of three hours: time open (with usage access) and notifications. Nothing kept means nothing shown.
+* **Places** has the usual day as one bar.
+
+Photos show only with photo access. Nothing new is stored and nothing is asked for.
+
 ## Tips
 `HomeHints`: one at a time, at most one a day, over for good once you do it or close it.
 

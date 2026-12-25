@@ -49,7 +49,7 @@ object TimelineReader {
     }.sortedBy { it.at }
 
     /** Photos and screenshots from the gallery: when each was taken, and which folder it is in. Only with photo access. */
-    private fun photos(app: UltimateApp, from: Long): List<Moment> {
+    internal fun photos(app: UltimateApp, from: Long): List<Moment> {
         val perm = if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.READ_MEDIA_IMAGES else android.Manifest.permission.READ_EXTERNAL_STORAGE
         if (app.checkSelfPermission(perm) != android.content.pm.PackageManager.PERMISSION_GRANTED) return emptyList()
         val uri = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI

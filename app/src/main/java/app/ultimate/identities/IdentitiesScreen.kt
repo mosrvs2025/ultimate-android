@@ -401,6 +401,7 @@ internal fun IdentitiesHudContent(
                             )
                         }
                         item("details") { DetailsCard(state.config.keepDetails) { lightTick(); onKeepDetails(it) } }
+                        item("usual-day") { UsualDay(state.places.usual(), java.time.LocalTime.now().hour) }
                         item("places-header") {
                             SectionHeader(
                                 title = "MY PLACES",

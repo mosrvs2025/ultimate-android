@@ -207,7 +207,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = clockOpen && !settingsOpen && !searching) { closeMonth() }
     // Slid sideways, the clock takes home through the day and back.
     val dayScope = androidx.compose.runtime.rememberCoroutineScope()
-    val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }) { now -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now) } }
+    val travel = remember { DayTravel(dayScope, { repo.dayFixed?.now ?: System.currentTimeMillis() }, { m, now -> repo.dayFixed?.let { f -> DayRide.marks(f, DayDig.span(now, f.zone, DayDig.PAST).first..now).filter { it.kind == m.kind } } ?: traceDay(view.context, repo.apps.value.associate { it.pkg to it.label }, m, now) }) { now, span -> repo.dayFixed ?: readDay(view.context, repo.apps.value.associate { it.pkg to it.label }, now, span) } }
     travel.motion = motion
     val hintMemory by repo.hints.memory.collectAsState()
     BackHandler(enabled = travel.on && !settingsOpen && !searching) { travel.goHome() }
@@ -325,9 +325,13 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (how == Goodbye.Burn) { leaving.away(AppLeaving.nothing, androidx.compose.ui.geometry.Rect(0f, 0f, w, h), into, how); return@LaunchedEffect }
         val side = minOf(w * 0.42f, h * 0.24f); val box = androidx.compose.ui.geometry.Rect(Offset((w - side) / 2, (h - side) / 2), androidx.compose.ui.geometry.Size(side, side))
         val pic = AppLeaving.icon(view.context, pkg) ?: return@LaunchedEffect
+        // Poured, an icon only smears. It goes home whole, and lands.
+        if (how == Goodbye.Lamp) { val s = side * 0.68f; leaving.home(pkg, pic, androidx.compose.ui.geometry.Rect(Offset((w - s) / 2, (h - s) / 2), androidx.compose.ui.geometry.Size(s, s)), floor.translate(0f, s)) { if (still) water.drop(it, 0.5f) }; return@LaunchedEffect }
         leaving.away(pic, box, into, how)
     }
+    val dark = repo.darkFixed ?: rememberDark(fxNow.night && !settingsOpen); val nightTouch = remember { NightTouch() }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
+        .nightTouch(nightTouch, dark)
         .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
         .then(if (motion) Modifier.rememberTouch(repo.touched, rootView) else Modifier)
@@ -397,6 +401,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             )
         })
 
+        if (fxNow.night) NightHome(dark, nightTouch, look.fg, motion)
         val sky by animateFloatAsState(if (travel.on) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 350 else 0), label = "sky")
         val zone = remember { java.time.ZoneId.systemDefault() }
         Box(Modifier.fillMaxSize().daySky(travel, zone) { sky })
@@ -496,7 +501,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                             // What fills the width under the clock doesn't move it: the clock keeps the place it was dragged to.
                             val side = androidx.compose.ui.BiasAlignment.Horizontal((arrange.spot(HomePart.Clock).x ?: if (centred) 0.5f else 0f) * 2 - 1)
                             Column(horizontalAlignment = side) {
-                                Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
+                                Column(Modifier.fitWidth().slideDay(travel, !clockOpen && !place.on && !styled, { view.width.toFloat() }, tick = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }, onDug = { repo.hints.finish(HomeHint.Dig); app.ultimate.orb.Fresh.did(view.context, "dig") }, onUsed = { travel.patient = talkBack(view.context); repo.hints.finish(HomeHint.Slide) })
                                     .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { if (clockOpen) closeMonth() else clockOpen = true; repo.hints.finish(HomeHint.Month) } },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
@@ -1075,6 +1080,7 @@ internal fun AppRow(
             }
         }
         DropdownMenu(menu, { menu = false }) {
+            AppWeek(a.pkg) { repo.hints.finish(HomeHint.Week) }
             val dockOn by repo.settings.collectAsState()
             val inDock by repo.dockPinned.collectAsState()
             DropdownMenuItem({ Text(if (a.pkg in favs) "Remove from favourites" else "Add to favourites") }, { repo.toggleFavourite(a.pkg); menu = false })

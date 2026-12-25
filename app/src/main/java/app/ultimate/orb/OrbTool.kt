@@ -150,9 +150,14 @@ private fun OrbScreen(onExit: () -> Unit) {
             }
             var senses by remember { mutableStateOf(Buddy.senses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Turn it and it hangs there for a moment. Not while driving", style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("Feels the phone move", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Jerk the phone and it flies. Cover the phone for a game of peekaboo. It glows in the dark, wears shades in the sun, and notices lifts and the fold. Not while driving", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(senses, { senses = it; Buddy.setSenses(context, it) })
             }
+            if (look != BuddyLook.Plain) { var dresses by remember { mutableStateOf(Buddy.dresses(context)) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Dresses up", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("A hat around Christmas, New Year and Halloween", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(dresses, { dresses = it; Buddy.setDresses(context, it) })
+                } }
             if (look != BuddyLook.Plain) { var watches by remember { mutableStateOf(Buddy.watches(context)) }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Always looks at you", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Tilt the phone and it turns its head to you. It feels the tilt; the camera stays off", style = MaterialTheme.typography.bodySmall) }
