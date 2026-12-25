@@ -8,6 +8,10 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - The glass breaks better: everything slows down for a moment, light runs out along the cracks, the pieces tumble and bounce, and then your screen mends itself.
 - Teaching Echo works now. It used to lose nearly every example the camera saw. You also see what it hears while you do it: how far your hand is, how clearly it hears you, and the sound it keeps from each one.
 - Echo guesses each gesture by sound before it learns it, so you can see whether it's really getting better. New examples add to what it knows instead of replacing it.
+- Your own notification shade, in your home screen's colours: the torch, sound, brightness and volume, what's playing, and everything that's waiting. It follows your finger down and back up.
+- Pull it down from the top of any app, too. Give it the left half of the top edge and Android's own stays on the right, or give it the whole edge.
+- Push a notification aside to clear it, answer a message right there, or have it come back in 15 minutes.
+- Tap my face on the globe and I come back, wherever I'd got to.
 - Tap the version number in Settings and everything new is right there. Each new thing has its own Try it, which takes you to it and says what to do.
 - Every version so far is on the same page. Tap one to open it, or search them all.
 - No more pop-up after an update. The version number says New until you've had a look.

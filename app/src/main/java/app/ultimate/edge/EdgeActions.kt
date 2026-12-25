@@ -91,6 +91,7 @@ object EdgeActions {
         fun appDrawer()
         fun quickTools(brightness: Boolean)
         fun quickNote()
+        fun shade()
         fun recentList()
         fun record()
     }
@@ -127,6 +128,7 @@ object EdgeActions {
             EdgeAction.AppDrawer -> ui.appDrawer()
             EdgeAction.QuickTools -> ui.quickTools(brightness = false)
             EdgeAction.QuickNote -> ui.quickNote()
+            EdgeAction.Shade -> ui.shade()
             EdgeAction.RecentList -> ui.recentList()
             EdgeAction.RecordScreen -> ui.record()
             EdgeAction.Chakra -> EdgeControls.open(s, Intent(s, MainActivity::class.java)

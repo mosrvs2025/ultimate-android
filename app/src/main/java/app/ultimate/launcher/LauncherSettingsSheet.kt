@@ -158,7 +158,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Home -> homeItems(repo, shown, edit)
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
-                SettingsPage.Gestures -> gestureItems(shown, edit)
+                SettingsPage.Gestures -> gestureItems(onPage, shown, edit)
                 SettingsPage.Effects -> effectItems(shown, setEffects) { onPage(SettingsPage.EdgeGestures) }
                 SettingsPage.Charging -> item { androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { app.ultimate.glow.GlowControls() } } }
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
@@ -676,7 +676,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.drawerItems(allApps: 
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(onPage: (SettingsPage) -> Unit, s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     item {
         GlassCard(title = "On an empty part of the home screen", accent = s.ink) {
             GesturePicker("Swipe up", s.swipeUp, s.ink) { g -> edit { it.copy(swipeUp = g) } }
@@ -684,6 +684,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: Launc
             GesturePicker("Double tap", s.doubleTap, s.ink) { g -> edit { it.copy(doubleTap = g) } }
             GesturePicker("Press and hold", s.longPress, s.ink) { g -> edit { it.copy(longPress = g) } }
             Text("The letter rail, the apps and the buttons keep their own touches.", color = Liquid.dim, fontSize = 12.sp)
+        }
+    }
+    item {
+        GlassCard(title = "Ultimate's shade", live = s.swipeDown == GestureAction.Shade, accent = s.ink) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Swipe down on home for your controls, music and notifications, in home's colours", color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                GooeySwitch(s.swipeDown == GestureAction.Shade, { v -> edit { it.copy(swipeDown = if (v) GestureAction.Shade else GestureAction.None) } })
+            }
+            if (app.ultimate.BuildConfig.HAS_ORB) Text("In any app: pull from the top", color = s.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onPage(SettingsPage.EdgeGestures) }.padding(vertical = 10.dp))
         }
     }
 }

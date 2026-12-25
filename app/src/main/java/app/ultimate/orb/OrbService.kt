@@ -224,7 +224,10 @@ class OrbService : Service() {
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
 
+    /** Called back from inside Ultimate, he stays there until you leave it. */
     private var recalledInside = false
+    /** Ultimate is in front and he is keeping out of its way. */
+    private val inside get() = app?.inApp?.value == true && !recalledInside
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
@@ -1157,9 +1160,9 @@ class OrbService : Service() {
         }
     }
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
-    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
-        if (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
-        orbView?.visibility = if (away || (app?.inApp?.value == true && !recalledInside) || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
+        if (inside || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
+        orbView?.visibility = if (away || inside || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 

@@ -19,6 +19,9 @@ enum class GooColour(val label: String, val argb: Long) {
     ICE("Ice", 0xFF7FD4FF), MINT("Mint", 0xFF6CE5C2), VIOLET("Violet", 0xFFA996FF), EMBER("Ember", 0xFFFF9A6B), ROSE("Rose", 0xFFFF7FB0), LIME("Lime", 0xFFC8F25A),
 }
 
+/** Where a pull from the very top brings Ultimate's shade down instead of Android's. Android's own stays on the rest of the edge. */
+enum class TopPull(val label: String) { OFF("Off"), LEFT("Left half"), WHOLE("Whole edge") }
+
 /**
  * Edge gestures' settings. Kept in their own small preferences file so the service reads them without loading the launcher.
  * Everything is on the phone; nothing here is ever sent anywhere.
@@ -39,6 +42,7 @@ data class EdgeSettings(
     val drawerApps: List<String> = emptyList(),
     /** Going Home takes one picture of the screen, so home can burn or pour away the real thing. Off until you turn it on. */
     val realScreen: Boolean = false,
+    val top: TopPull = TopPull.OFF,
 ) {
     /** Whether any swipe that is on goes Home. */
     val goesHome get() = Edge.entries.filter { edgeOn(it) }.any { e -> zonesOn.any { z -> Direction.entries.any { d -> Variant.entries.any { v -> actionFor(Slot(e, z, d, v)).action == EdgeAction.Home } } } }
@@ -82,7 +86,7 @@ data class EdgeSettings(
             put("split", listOf(s.split.start, s.split.topEnd, s.split.bottomStart, s.split.end).joinToString(","))
             put("width", s.handleWidthDp.toString()); put("sens", s.sensitivity.toString()); put("hold", s.holdMs.toString())
             put("haptics", s.haptics.toString()); put("showHandle", s.showHandle.toString()); put("colour", s.colour.name)
-            put("allZones", s.allZonesSame.toString()); put("realScreen", s.realScreen.toString())
+            put("allZones", s.allZonesSame.toString()); put("realScreen", s.realScreen.toString()); put("top", s.top.name)
             put("drawer", s.drawerApps.joinToString(","))
             s.map.forEach { (k, v) -> put("slot.$k", v.action.name + (v.pkg?.let { "|$it" } ?: "")) }
         }
@@ -108,7 +112,7 @@ data class EdgeSettings(
                 allZonesSame = b("allZones", d.allZonesSame),
                 map = slots,
                 drawerApps = m["drawer"]?.split(',')?.filter { it.isNotBlank() }?.take(16) ?: d.drawerApps,
-                realScreen = b("realScreen", false),
+                realScreen = b("realScreen", false), top = TopPull.entries.firstOrNull { it.name == m["top"] } ?: d.top,
             )
         }
     }

@@ -44,7 +44,16 @@ import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.ultimate.capture.Capture
 import app.ultimate.core.UltimateTheme
+import app.ultimate.launcher.LauncherRepo
+import app.ultimate.launcher.ShadeHost
+import app.ultimate.launcher.ShadeMath
+import app.ultimate.launcher.ShadePull
+import app.ultimate.launcher.UltimateShade
 import app.ultimate.orb.OverlayOwner
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.roundToInt
@@ -135,7 +144,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         val old = settings
         settings = EdgeStore.load(this)
         val relayout = old.leftOn != settings.leftOn || old.rightOn != settings.rightOn || old.zonesOn != settings.zonesOn ||
-            old.split != settings.split || old.handleWidthDp != settings.handleWidthDp
+            old.split != settings.split || old.handleWidthDp != settings.handleWidthDp || old.top != settings.top
         // Only re-add the windows when where they go changed; a new colour or "Show handles" just redraws them.
         if (relayout) { cancelGesture(); if (screenOn) addStrips() } else strips.forEach { it.invalidate() }
     }
@@ -172,8 +181,14 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 if (runCatching { wm.addView(v, p) }.isSuccess) strips.add(v)
             }
         }
+        EdgeLayout.top(settings.top, sw, sh, density)?.let { wide ->
+            val v = TopStrip(this)
+            if (runCatching { wm.addView(v, overlay(wide, barHeight(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)) }.isSuccess) strips.add(v)
+        }
         handleWindows.value = strips.size
     }
+
+    private fun barHeight(): Int = (if (Build.VERSION.SDK_INT >= 30) wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(android.view.WindowInsets.Type.statusBars()).top else 0).coerceIn((24 * density).roundToInt(), (56 * density).roundToInt())
 
     private fun removeStrips() {
         strips.forEach { v -> runCatching { wm.removeViewImmediate(v) } }
@@ -274,6 +289,29 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         }
         /** Starts the hold timer again from now: one delayed callback, replaced on every real move (no polling). */
         private fun rearm() { removeCallbacks(arm); postDelayed(arm, settings.holdMs.toLong()) }
+    }
+
+    /** Lies over the status bar, so a pull from there brings our shade down under the finger instead of Android's. */
+    @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
+    private inner class TopStrip(c: Context) : View(c) {
+        private var from = 0f; private var last = 0f; private var pulling = false; private var speed: android.view.VelocityTracker? = null
+        init { contentDescription = "Pull down for Ultimate's shade" }
+        override fun onTouchEvent(e: MotionEvent): Boolean {
+            when (e.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { closePanel(); from = e.rawY; last = e.rawY; pulling = false; speed?.recycle(); speed = android.view.VelocityTracker.obtain() }
+                MotionEvent.ACTION_MOVE -> {
+                    speed?.addMovement(e)
+                    if (!pulling && e.rawY - from > 8 * density) { pulling = true; if (settings.haptics) performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); shadeWindow()?.grab(screen().second.toFloat()) }
+                    if (pulling) shadePull?.by(e.rawY - last)
+                    last = e.rawY
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    speed?.computeCurrentVelocity(1000); val v = speed?.yVelocity ?: 0f; speed?.recycle(); speed = null
+                    if (pulling) { pulling = false; shadePull?.release(if (e.actionMasked == MotionEvent.ACTION_UP) v else -9_999f) }
+                }
+            }
+            return true
+        }
     }
 
     private var lastPoint = EdgePoint(0f, 0f)
@@ -381,7 +419,52 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         if (runCatching { wm.addView(view, p) }.isSuccess) { panel = view; panelOwner = owner } else owner.stop()
     }
 
+    private var shadePull: ShadePull? = null
+    private var shadeScope: kotlinx.coroutines.CoroutineScope? = null
+
+    override fun shade() { shadeWindow()?.let { it.grab(screen().second.toFloat()); it.open() } }
+
+    /** Home's own shade over whatever is open. Its window exists only while it is out. */
+    private fun shadeWindow(): ShadePull? {
+        closePanel()
+        if (tornDown) return null
+        val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + androidx.compose.ui.platform.AndroidUiDispatcher.Main)
+        val pull = ShadePull(scope, ValueAnimator.areAnimatorsEnabled()) { closePanel() }
+        val repo = LauncherRepo.shared(this); repo.tick()
+        val blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
+        val host = ShadeHost(
+            tool = { id -> EdgeControls.open(this, Intent(this, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, id)) },
+            android = { later { run(SlotAction(EdgeAction.QuickSettings)) } }, record = { closePanel(); record() },
+            screenshot = { later { run(SlotAction(EdgeAction.Screenshot)) } }, lock = { closePanel(); run(SlotAction(EdgeAction.LockScreen)) }, blurred = blur)
+        val owner = OverlayOwner().also { it.start() }
+        val view = object : android.widget.FrameLayout(this) {
+            override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) { if (event.action == android.view.KeyEvent.ACTION_UP) pull.close(); return true }
+                return super.dispatchKeyEvent(event)
+            }
+        }
+        val p = overlay(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, 0).apply {
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            if (blur && Build.VERSION.SDK_INT >= 31) { this.flags = this.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND; blurBehindRadius = 0 }
+        }
+        view.setViewTreeLifecycleOwner(owner); view.setViewTreeSavedStateRegistryOwner(owner); view.setViewTreeViewModelStoreOwner(owner)
+        view.addView(ComposeView(this).apply {
+            setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
+            setContent { UltimateTheme { UltimateShade(repo, pull, host) } }
+        })
+        if (runCatching { wm.addView(view, p) }.isFailure) { owner.stop(); scope.cancel(); return null }
+        panel = view; panelOwner = owner; shadePull = pull; shadeScope = scope
+        if (blur && Build.VERSION.SDK_INT >= 31) scope.launch {
+            snapshotFlow { ShadeMath.blur(pull.at) }.distinctUntilChanged().collect { r -> if (p.blurBehindRadius != r) { p.blurBehindRadius = r; runCatching { wm.updateViewLayout(view, p) } } }
+        }
+        return pull
+    }
+
+    /** After the shade is off the screen, so it isn't in the picture or in the way. */
+    private fun later(then: () -> Unit) { closePanel(); main.postDelayed(then, 250) }
+
     private fun closePanel() {
+        shadePull = null; shadeScope?.cancel(); shadeScope = null
         panel?.let { runCatching { wm.removeViewImmediate(it) } }; panel = null
         panelOwner?.stop(); panelOwner = null
         torch?.onChange = null

@@ -116,5 +116,36 @@ class NotificationCatcher : NotificationListenerService() {
             else service.cancelNotification(item.key)
             true
         }.getOrDefault(false)
+
+        /** Opens what tapping it in Android's shade would open, and takes it away when its app asked for that. */
+        fun open(c: android.content.Context, item: Waiting): Boolean {
+            val to = LiveNotifications.intent(item.key) ?: return false
+            if (!go(c, to, null)) return false
+            runCatching { current?.get()?.let { s -> s.getActiveNotifications(arrayOf(item.key))?.singleOrNull()?.takeIf { it.isClearable && it.notification.flags and Notification.FLAG_AUTO_CANCEL != 0 }?.let { s.cancelNotification(it.key) } } }
+            return true
+        }
+
+        /** What its own app offers for it right now, such as Reply or Mark as read. Nothing when it has changed or gone. */
+        fun offers(item: Waiting): List<Offer> = runCatching {
+            val service = current?.get() ?: return emptyList()
+            val live = service.getActiveNotifications(arrayOf(item.key))?.singleOrNull() ?: return emptyList()
+            if (service.waiting(live) != item) return emptyList()
+            live.notification.actions.orEmpty().filter { it.actionIntent != null && !it.title.isNullOrBlank() }.map { Offer(it.title.toString(), it.actionIntent, it.remoteInputs?.filter { r -> r.allowFreeFormInput }?.toTypedArray().orEmpty()) }
+        }.getOrDefault(emptyList())
+
+        private fun go(c: android.content.Context, to: android.app.PendingIntent, fill: android.content.Intent?): Boolean = runCatching {
+            val o = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+            to.send(c, 0, fill, null, null, null, o); true
+        }.getOrDefault(false)
+    }
+
+    /** One of a notification's own buttons. [replies]: it takes words, which go straight to its app and are kept nowhere here. */
+    class Offer(val title: String, private val to: android.app.PendingIntent, private val inputs: Array<android.app.RemoteInput>) {
+        val replies get() = inputs.isNotEmpty()
+        fun send(c: android.content.Context, words: String?): Boolean {
+            if (words == null) return go(c, to, null)
+            val fill = android.content.Intent(); android.app.RemoteInput.addResultsToIntent(inputs, fill, android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, words) } })
+            return go(c, to, fill)
+        }
     }
 }

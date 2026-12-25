@@ -18,6 +18,7 @@ object EdgeBatteryCheck {
         return buildList {
             if (!serviceOn) add(Fact("Off: no windows, nothing running, zero battery.", true))
             else add(Fact("At rest: $strips thin strip${if (strips == 1) "" else "s"}, ${s.handleWidthDp} dp wide, covering $span% of the edge. Touches beside them go straight to your app."))
+            if (s.top != TopPull.OFF) add(Fact("One more strip lies over the status bar for the pull from the top. It draws nothing."))
             add(Fact("Draws only while your finger is down: the goo window is added on the first move and removed ~0.2 s after you let go."))
             add(Fact("No polling, no timers left running, no wakelocks, no location, no sensors, no network."))
             add(Fact("Listens to no screen events (other accessibility apps often process every scroll and tap)."))

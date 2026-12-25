@@ -85,7 +85,7 @@ fun EchoPast(sight: Sight, modifier: Modifier) {
     val tick = sight.tick
     Box(modifier.clip(RoundedCornerShape(14.dp)).background(Color(0xFF05070D))) {
         Canvas(Modifier.matchParentSize()) { if (tick >= 0) drawImage(sight.past.bitmap.asImageBitmap(), IntOffset.Zero, IntSize(sight.past.width, sight.past.height), IntOffset.Zero, IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.Low) }
-        Text("1 m", Modifier.align(Alignment.TopStart).padding(6.dp, 3.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp); Text("the phone", Modifier.align(Alignment.BottomStart).padding(6.dp, 3.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp); Text("now", Modifier.align(Alignment.BottomEnd).padding(6.dp, 3.dp), color = Color.White.copy(alpha = 0.6f), fontSize = 10.sp)
+        Text("1 m", Modifier.align(Alignment.TopStart).padding(5.dp).background(Color(0xB305070D), RoundedCornerShape(6.dp)).padding(5.dp, 1.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp); Text("the phone", Modifier.align(Alignment.BottomStart).padding(5.dp).background(Color(0xB305070D), RoundedCornerShape(6.dp)).padding(5.dp, 1.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp); Text("now", Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color(0xB305070D), RoundedCornerShape(6.dp)).padding(5.dp, 1.dp), color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
     }
 }
 

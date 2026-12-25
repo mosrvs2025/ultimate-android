@@ -125,6 +125,17 @@ class LauncherSettingsBehaviourTest {
         compose.onNodeWithText("App 120").assertIsDisplayed()
     }
 
+    @Test fun swipingDownBringsTheShadeAndAPushUpTakesItAway() {
+        val repo = show(listOf("Mail", "Maps"))
+        drag(compose.onRoot(), Offset(300f, 500f), Offset(300f, 1_700f), steps = 10); frames(40)
+        compose.onAllNodes(hasText("Bluetooth")).assertCountEquals(0)
+        repo.update { it.copy(swipeDown = GestureAction.Shade) }; frames(4)
+        drag(compose.onRoot(), Offset(300f, 500f), Offset(300f, 1_700f), steps = 10); frames(60)
+        compose.onNodeWithText("Bluetooth").assertIsDisplayed()
+        drag(compose.onRoot(), Offset(300f, 1_700f), Offset(300f, 300f), steps = 10); frames(60)
+        compose.onAllNodes(hasText("Bluetooth")).assertCountEquals(0)
+    }
+
     @Test fun holdingAnAppOpensTheMenuWithFavourites() {
         DeviceFling.provider = object : DeviceFling.Provider {
             override fun targets() = listOf(DeviceFling.Target("a", "Galaxy Z Flip6", "fold", near = true))
