@@ -185,6 +185,15 @@ class VoiceShotsTest {
         listOf("Yes please", "Update", "What's new", "Did it").forEach { compose.onNodeWithText(it).performClick() }; assertEquals(listOf("Yes please", "Update", "What's new", "Did it"), tapped)
     }
 
+    @Test fun walks() {
+        val tapped = mutableListOf<String>(); compose.mainClock.autoAdvance = false
+        val list = listOf(WalkAsk.ask("walking", 1), WalkAsk.started(), WalkAsk.failed("Location permission must be granted before recording"), WalkAsk.saved())
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) { list.forEach { t ->
+            androidx.compose.foundation.layout.Row { BuddyFace(BuddyLook.Dots, t.mood, Modifier.size(60.dp)); androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { ThoughtBubble(t, true, true, { tapped += it.arg }) { tapped += "close" } } } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_500); save("buddy-walk")
+        listOf("Record it", "Not now", "Stop", "Open Movement").forEach { compose.onNodeWithText(it).performClick() }; assertEquals(listOf("go", "no", "stop", "open"), tapped)
+    }
+
     @Test fun whatTheNumberMeans() {
         val now = 10_000_000L; fun w(k: String, p: String, a: String, t: String, x: String, m: Int) = Waiting(k, p, a, t, x, now - m * 60_000L)
         val all = listOf(w("1", "a.chat", "Messages", "Sam", "Are we still on for tonight?", 2), w("2", "a.chat", "Messages", "Ana", "Sent you the photos", 9), w("3", "a.mail", "Mail", "Your order has shipped", "It arrives on Friday", 31), w("4", "a.cal", "Calendar", "Team lunch", "Tomorrow at noon", 300))

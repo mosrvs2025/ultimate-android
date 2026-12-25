@@ -16,6 +16,11 @@ class NowSuggestTest {
         assertEquals("Record this run", (NowSuggest.suggest(ctx(moving = "running"), labels::get).first() as Now.Action).label)
     }
 
+    @Test fun whenTheHelperAsksHomeDoesNotButStillShowsTheRecording() {
+        assertTrue(NowSuggest.suggest(ctx(moving = "walking").copy(helperAsks = true), labels::get).isEmpty())
+        assertEquals("movement.open", (NowSuggest.suggest(ctx(moving = "walking", recording = true).copy(helperAsks = true), labels::get).first() as Now.Action).id)
+    }
+
     @Test fun aRecordingInProgressIsOfferedInsteadOfANewOne() {
         val s = NowSuggest.suggest(ctx(moving = "walking", recording = true), labels::get)
         assertEquals("movement.open", (s.first() as Now.Action).id)

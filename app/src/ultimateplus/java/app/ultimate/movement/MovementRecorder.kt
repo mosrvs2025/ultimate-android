@@ -173,6 +173,7 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
             store.finish(rid, name, startedAt, dur); saved = rid
         } else if (rid != null) cleanup(rid)
         _live.value = Live(savedId = saved, report = null)
+        if (rid != null) app.senses.publish(if (saved != null) Signal("movement", "saved", "Recording saved") else Signal("movement", "short", "Too short to keep"))
         return saved
     }
 

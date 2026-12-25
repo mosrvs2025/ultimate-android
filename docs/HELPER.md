@@ -77,6 +77,14 @@ It doesn't listen by itself: the microphone is on only while the voice card is o
 - **New things** (`Fresh`): up to once a day he brings up something a recent version added. Each marks itself done where it is really used. *Did it* ends it too. The same thing comes back after three days at the earliest.
 - *Check in on me* set to *Never* stops all of this; the notification about an update stays.
 
+## Walks and runs
+
+![Asking to record a walk](screenshots/buddy-walk.png)
+
+When your watch notices a walk or a run (Ultimate+, with location allowed), he asks if you want it recorded, instead of the card on home and the watch's notification. At most every two hours, and not for six after *Not now*. On home he also asks
+in Do Not Disturb, silently, because the card would have been there anyway. He says when it is recording, when it is saved, and why if it couldn't start. The switch in Movement for the watch's offer turns this off too. When he isn't out, home shows
+the card as before.
+
 ## Chatting offline
 
 "Chat with Alfie" opens a chat that runs on the phone, once you have added Gemma 3 1B (`gemma3-1b-it-int4.task`, 555 MB) from its publisher yourself. It only chats: it can't open, read or change anything. After five minutes idle the next
