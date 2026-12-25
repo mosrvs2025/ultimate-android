@@ -182,7 +182,6 @@ internal fun TuneHudContent(
     val motion = motionOn()
     val lightTick = rememberLightTick()
     val frameMs by rememberHudFrameClock(active = state.report != null, motion = motion)
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
 
     Scaffold(
         containerColor = houseContainer(),

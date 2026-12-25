@@ -85,7 +85,7 @@ internal fun PlaceCard(p: LearnedPlace, b: Blueprint?, here: Boolean, named: Lis
             Box(Modifier.size(40.dp).clip(CircleShape).background(look.pulse.copy(alpha = if (nameless) 0.08f else 0.18f)), Alignment.Center) { Icon(icon(p.identityKind), null, Modifier.size(22.dp), if (nameless) look.dim else look.pulse) }
             Column(Modifier.weight(1f)) {
                 Text(title, color = look.fg, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(if (here) "You're here" else "last ${relativeTime(p.lastSeenMs)}", if (p.sampleCount == 1) "seen once" else "seen ${p.sampleCount} times", PlaceWords.usual(p.hourHistogram)).joinToString(" \u00b7 "), color = if (here) look.ok else look.dim, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = look.face)
+                Text(listOfNotNull(if (here) "You're here" else relativeTime(p.lastSeenMs).toString().replaceFirstChar { it.uppercase() }, if (p.sampleCount == 1) "seen once" else "seen ${p.sampleCount} times", PlaceWords.usual(p.hourHistogram)).joinToString(" \u00b7 "), color = if (here) look.ok else look.dim, fontSize = 12.sp, lineHeight = 16.sp, fontFamily = look.face)
             }
             Icon(Icons.Rounded.ExpandMore, null, Modifier.rotate(turn), look.dim)
         }
@@ -106,7 +106,7 @@ private fun Where(p: LearnedPlace, b: Blueprint?, title: String, keeping: Boolea
     val c = LocalContext.current; val s = b?.spot
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Head("Where it is")
-        if (s == null) Small(if (keeping) "The phone hasn't had a good fix here yet. It fills in the next time you're there." else "The spot wasn't kept, so I can't show it. Turn on the details below and it fills in the next time you're there.")
+        if (s == null) Small(if (keeping) "The phone hasn't had a good fix here yet. It fills in the next time you're there." else "The spot wasn't kept, so I can't show it. Turn on the names below and it fills in the next time you're there.")
         else {
             Small(String.format(Locale.US, "%.5f, %.5f \u00b7 within about %d m \u00b7 %s", s.lat, s.lon, s.within, relativeTime(s.at)))
             HudSecondaryButton("Open in Maps", { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(String.format(Locale.US, "geo:%.6f,%.6f?q=%.6f,%.6f(%s)", s.lat, s.lon, s.lat, s.lon, Uri.encode(title)))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c) }, icon = Icons.Rounded.Map)

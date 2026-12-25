@@ -269,7 +269,6 @@ internal fun IdentitiesHudContent(
     val motion = motionOn()
     val lightTick = rememberLightTick()
     val frameMs by rememberHudFrameClock(active = state.config.enabled, motion = motion)
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
     var showCorrectionPanel by rememberSaveable(initiallyShowCorrection) { mutableStateOf(initiallyShowCorrection) }
 
     Scaffold(
@@ -842,7 +841,8 @@ internal fun CorrectionCard(
                 Text(
                     "${HereTalk.title(currentDecision)}. Name it and I'll know it next time.",
                     color = look.dim,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
                     fontFamily = look.face,
                 )
             }
@@ -1220,13 +1220,14 @@ internal fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Un
 @Composable
 internal fun HudSecondaryButton(label: String, onClick: () -> Unit, tint: Color? = null, icon: ImageVector? = null) {
     val look = LocalLook.current
+    val alive = app.ultimate.core.LocalAlive.current != null
     val color = tint ?: look.fg
     val shape = RoundedCornerShape(50)
     Row(
         Modifier
             .clip(shape)
-            .background(if (look.light) look.fg.copy(alpha = 0.05f) else look.grid.copy(alpha = 0.45f))
-            .border(1.dp, if (tint != null) tint.copy(alpha = 0.45f) else look.grid, shape)
+            .background(when { alive -> (tint ?: look.pulse).copy(alpha = 0.12f); look.light -> look.fg.copy(alpha = 0.05f); else -> look.grid.copy(alpha = 0.45f) })
+            .border(1.dp, if (tint != null) tint.copy(alpha = 0.45f) else if (alive) look.pulse.copy(alpha = 0.5f) else look.grid, shape)
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 9.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,

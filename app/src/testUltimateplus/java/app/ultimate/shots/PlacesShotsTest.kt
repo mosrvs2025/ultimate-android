@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
 import app.ultimate.core.UltimateTheme
+import app.ultimate.core.alive.Scaffold
 import app.ultimate.core.alive.houseLook
 import app.ultimate.identities.*
 import app.ultimate.launcher.LocalLook
@@ -52,9 +53,9 @@ class PlacesShotsTest {
     private fun heard() = listOf("Corner Cafe" to -46, "Corner Cafe 5G" to -55, "Bookshop" to -63, "Upstairs" to -71, "Hidden network" to -76, "Print shop" to -80).map { (n, d) -> Heard(RadioKind.Wifi, "w:$n", n, d) } +
         listOf(Heard(RadioKind.Tower, "t:1", "Example Mobile 4G", -88), Heard(RadioKind.Bluetooth, "b:1", "Till printer", -66))
 
-    private fun show(details: Map<String, Blueprint>, keep: Boolean, open: String? = null, onJoin: (String, String) -> Unit = { _, _ -> }, onKeep: (Boolean) -> Unit = {}, onForget: (String) -> Unit = {}) = compose.setContent { UltimateTheme { CompositionLocalProvider(LocalLook provides houseLook()) {
+    private fun show(details: Map<String, Blueprint>, keep: Boolean, open: String? = null, onJoin: (String, String) -> Unit = { _, _ -> }, onKeep: (Boolean) -> Unit = {}, onForget: (String) -> Unit = {}) { android.provider.Settings.Global.putFloat(app.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f); compose.setContent { UltimateTheme { CompositionLocalProvider(LocalLook provides houseLook()) {
         IdentitiesHudContent(IdentitiesUiState(config = IdentityConfig(enabled = true, keepDetails = keep), places = places, details = details), IdentitiesTab.Places, false, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, { _, _ -> }, {}, { _, _ -> }, onForget, {}, {}, {}, {}, {}, showShellActions = false, onJoinPlaces = onJoin, onKeepDetails = onKeep, initiallyOpen = open)
-    } } }
+    } } } }
 
     @Test fun aPlaceOpensToEverythingPickedUpThere() {
         var joined = ""; var forgot = ""; show(mapOf("c" to cafe), true, onJoin = { a, b -> joined = "$a>$b" }, onForget = { forgot = it }); compose.onNodeWithText("Bookshop").assertDoesNotExist()
@@ -66,13 +67,14 @@ class PlacesShotsTest {
     @Test fun theListIsTidy() { show(mapOf("c" to cafe), true); compose.waitForIdle(); save("places-list") }
 
     @Test fun teachingItYourSteps() {
-        val tool = MovementTool(app); compose.setContent { UltimateTheme { app.ultimate.core.alive.Scaffold { p -> androidx.compose.foundation.layout.Box(Modifier.padding(p)) { tool.CalibrateScreen({}, {}) } } } }
+        val tool = MovementTool(app); compose.setContent { UltimateTheme { Scaffold { p -> androidx.compose.foundation.layout.Box(Modifier.padding(p)) { tool.CalibrateScreen({}, {}) } } } }
         compose.waitForIdle(); save("movement-teach"); compose.onNodeWithText("Start my 400 m").assertIsEnabled()
         compose.onNode(hasSetTextAction()).performTextReplacement("20"); compose.onNodeWithText("At least 50 metres").assertIsDisplayed(); compose.onNodeWithText("Pick a length first").assertIsNotEnabled()
     }
     @Test fun recordingsAreTidy() {
-        fun e(i: Int, s: Double, o: MovementStore.Origin = MovementStore.Origin.Recorded, n: String = "Movement \u00b7 x$i") = MovementStore.Entry("r$i", n, 1_760_000_000_000 + i * 86_400_000L, s, o, "", File("x")); var opened = ""
-        val tool = MovementTool(app); compose.setContent { UltimateTheme { app.ultimate.core.alive.Scaffold { p -> Column(Modifier.padding(p).padding(16.dp), Arrangement.spacedBy(12.dp)) { tool.CalibrationSummary {}; tool.Recordings("Your recordings", (1..7).map { e(it, 300.0 + it) }, 5, { opened = it }, {}); tool.Recordings("Under a minute", listOf(e(8, 9.0, MovementStore.Origin.Mesh, "Other phone \u00b7 y")), 0, { opened = it }, {}) } } } }
+        fun e(i: Int, s: Double, o: MovementStore.Origin = MovementStore.Origin.Recorded, n: String = "Movement \u00b7 x$i") = MovementStore.Entry("r$i", n, 1_760_000_000_000 + i * 86_400_000L, s, o, "", File("x"))
+        var opened = ""
+        val tool = MovementTool(app); compose.setContent { UltimateTheme { Scaffold { p -> Column(Modifier.padding(p).padding(16.dp), Arrangement.spacedBy(12.dp)) { tool.CalibrationSummary {}; tool.Recordings("Your recordings", (1..7).map { e(it, 300.0 + it) }, 5, { opened = it }, {}); tool.Recordings("Under a minute", listOf(e(8, 9.0, MovementStore.Origin.Mesh, "Other phone \u00b7 y")), 0, { opened = it }, {}) } } } }
         compose.waitForIdle(); save("movement-list"); compose.onNodeWithText("Other phone \u00b7 y").assertDoesNotExist(); compose.onNodeWithText("Show all 1").performClick(); compose.onNodeWithText("Other phone \u00b7 y").performClick(); assertEquals("r8", opened)
     }
 }

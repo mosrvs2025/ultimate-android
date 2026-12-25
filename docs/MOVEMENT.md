@@ -54,3 +54,7 @@ Prerecorded **video** analysis (the pose models in Workouts could feed `Trace` a
 * **Phone to watch.** `movement:start`, `movement:status:<m>:<s>` on every live refresh, `movement:stop`. The watch shows the recording and measures heart rate every 15 s while it lasts.
 * **In the recording.** Watch heart rate (`hr` lines) and step count (`wsteps` lines, stamped on the phone's clock when they arrive, so up to about 30 s late) are written into the raw log. `MovementAnalyzer.stepCheckOf` compares the watch's count with the phone's over the same span (watch Observed, 2%; phone Derived, 4%; 3 combined sigmas) and explains a disagreement (doubled or missed steps). Tests: agreement, a doubled phone count caught, no watch no check.
 * **Not used**: Samsung Health's live auto-detection (not exposed to other apps), Health Services' passive user-activity state (would need a new dependency and its behaviour with Samsung's detector is unknown). **Not verified on a watch.**
+
+## Teaching it your steps (3.51.0)
+
+Movement → **Teach it your steps** → **Show me how**. Pick a length you know (a 400 m track lap, or your own from 50 m), press Start, walk it, press Stop, and say whether you really walked it. Nothing is learned until you say yes, and nothing is applied until two walks agree. Running and World Scan's camera are taught the same way. An old recording of a known length can be used too.

@@ -253,7 +253,6 @@ internal fun SensorsHudContent(
     // One shared frame clock (~30 fps max) for every live visualiser on the screen; frozen when backgrounded or reduced motion is on.
     val frameMs by rememberHudFrameClock(active = hasActive, motion = motion)
     val recScale by animateFloatAsState(if (recording) 1.04f else 1f, HudMotion.overshootSpring(motion), label = "rec")
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
     fun of(type: Int) = feeds.firstOrNull { it.type == type }
 
     Scaffold(
