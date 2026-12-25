@@ -73,6 +73,9 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.42.0", listOf(
+            "Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.",
+        )),
         Entry("3.41.0", listOf(
             "Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.",
             "Pause and go on, put your face in a bubble you can drag around, and the moment you pull down to press Stop is cut out for you.",
