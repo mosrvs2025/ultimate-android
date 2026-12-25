@@ -41,12 +41,13 @@ import kotlin.math.exp
 
 /** How saving is going, and what your heart is doing meanwhile. */
 data class KeepState(val step: Step = Step.Sending, val bpm: Int? = null) {
-    enum class Step(val says: String) { Sending("Keeping this moment"), Kept("Kept"), Lost("Your phone didn't answer, so nothing was saved") }
+    enum class Step(val says: String) { Sending("Keeping this moment"), Kept("Kept"), Lost("Your phone didn't answer, so nothing was saved"), Full("Your phone couldn't save it. It may be out of space"); val over get() = this == Lost || this == Full }
     companion object {
         /** The middle of the readings once the sensor has settled; null until there are enough. */
         fun steady(all: List<Int>): Int? = all.filter { it in 25..240 }.takeIf { it.size >= 5 }?.drop(2)?.sorted()?.let { it[it.size / 2] }
         /** One heartbeat over its own length: the two thumps. */
-        fun beat(p: Float): Float { fun hump(c: Float, w: Float) = exp(-((p - c) / w) * ((p - c) / w)); return hump(0.10f, 0.05f) + 0.55f * hump(0.32f, 0.07f) }
+        fun beat(p: Float): Float { fun hump(c: Float, w: Float) = exp(-((p - c) / w) * ((p - c) / w))
+            return hump(0.10f, 0.05f) + 0.55f * hump(0.32f, 0.07f) }
     }
 }
 
@@ -60,7 +61,7 @@ class KeepActivity : ComponentActivity(), SensorEventListener {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b); val link = PhoneLink(this)
-        stop = link.listen { if (it == "moment:kept" && state.value.step == KeepState.Step.Sending) kept() }
+        stop = link.listen { if (it == "moment:kept" && state.value.step == KeepState.Step.Sending) kept() else if (it == "moment:lost") lost(KeepState.Step.Full) }
         // A turn of the wrist isn't a second moment.
         if (b == null) link.send("moment:save") { ok -> if (!ok) lost() }
         main.postDelayed({ lost() }, 9_000)
@@ -69,7 +70,7 @@ class KeepActivity : ComponentActivity(), SensorEventListener {
         setContent { MaterialTheme { KeepFace(state.value) } }
     }
     private fun kept() { state.value = state.value.copy(step = KeepState.Step.Kept); buzz(longArrayOf(0, 40, 110, 28)); heart(); main.postDelayed({ finish() }, 9_000) }
-    private fun lost() { if (state.value.step == KeepState.Step.Sending && !isFinishing) { state.value = state.value.copy(step = KeepState.Step.Lost); buzz(longArrayOf(0, 160)); main.postDelayed({ finish() }, 5_000) } }
+    private fun lost(why: KeepState.Step = KeepState.Step.Lost) { if (state.value.step == KeepState.Step.Sending && !isFinishing) { state.value = state.value.copy(step = why); buzz(longArrayOf(0, 160)); main.postDelayed({ finish() }, 5_000) } }
     private fun heart() { val v = state.value; if (!told && v.step == KeepState.Step.Kept && v.bpm != null) { told = true; PhoneLink(this).send("moment:heart:${v.bpm}") } }
     override fun onSensorChanged(e: SensorEvent) { heard += e.values.firstOrNull()?.toInt() ?: return; if (told) return; KeepState.steady(heard)?.let { state.value = state.value.copy(bpm = it); heart() } }
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
@@ -89,13 +90,13 @@ internal fun KeepFace(k: KeepState) {
     Box(Modifier.fillMaxSize(), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val p = s * (k.bpm ?: 40) / 60f; val now = p - kotlin.math.floor(p); val beat = KeepState.beat(now); val c = if (k.bpm != null) heart else calm; val mid = Offset(size.width / 2, size.height * 0.36f); val r = size.minDimension * 0.14f * (1 + 0.1f * beat)
-            if (k.step != KeepState.Step.Lost) repeat(3) { i -> val g = (now + i) / 3f; val q = if (k.step == KeepState.Step.Sending) 1f - g else g; drawCircle(c.copy(alpha = (1 - q) * 0.55f), r * (1.1f + 2.4f * q), mid, style = Stroke(5f * (1.2f - q))) }
+            if (!k.step.over) repeat(3) { i -> val g = (now + i) / 3f; val q = if (k.step == KeepState.Step.Sending) 1f - g else g; drawCircle(c.copy(alpha = (1 - q) * 0.55f), r * (1.1f + 2.4f * q), mid, style = Stroke(5f * (1.2f - q))) }
             drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.55f), c.copy(alpha = 0f)), mid, r * 2.2f), r * 2.2f, mid)
             drawCircle(Brush.radialGradient(listOf(Color.White, c, Color(0xFF3A1230)), mid - Offset(r * 0.3f, r * 0.35f), r * 1.6f), r, mid)
         }
         Column(Modifier.align(Alignment.BottomCenter).padding(26.dp, 0.dp, 26.dp, 30.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(k.step.says, fontSize = if (k.step == KeepState.Step.Kept) 22.sp else 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            if (k.bpm != null && k.step != KeepState.Step.Lost) Text("\u2665 ${k.bpm}", color = heart, fontSize = 16.sp)
+            if (k.bpm != null && !k.step.over) Text("\u2665 ${k.bpm}", color = heart, fontSize = 16.sp)
         }
     }
 }

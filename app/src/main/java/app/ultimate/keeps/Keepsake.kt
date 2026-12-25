@@ -51,10 +51,11 @@ object SkyMath {
 
     /** The moon's age as a share of its month: 0 new, 0.5 full. */
     fun moon(at: Long): Float { val m = (at / 86_400_000.0 - 10962.7597) / 29.530588861; return (m - kotlin.math.floor(m)).toFloat() }
-    fun moonName(p: Float) = when { p < 0.03f || p > 0.97f -> "new moon"; p < 0.22f -> "crescent moon"; p < 0.28f -> "half moon"; p < 0.47f -> "nearly full moon"; p <= 0.53f -> "full moon"; p < 0.72f -> "waning moon"; p < 0.78f -> "half moon"; else -> "thin moon" }
+    fun moonName(p: Float) = when { p < 0.03f || p > 0.97f -> "new moon"; p < 0.22f -> "crescent moon"; p < 0.28f -> "half moon"; p < 0.45f -> "nearly full moon"; p <= 0.55f -> "full moon"; p < 0.72f -> "waning moon"; p < 0.78f -> "half moon"; else -> "thin moon" }
 
     /** One heartbeat over its own length, [p] from 0 to 1: the two thumps you hear. */
-    fun beat(p: Float): Float { fun hump(c: Float, w: Float) = exp(-((p - c) / w) * ((p - c) / w)); return hump(0.10f, 0.05f) + 0.55f * hump(0.32f, 0.07f) }
+    fun beat(p: Float): Float { fun hump(c: Float, w: Float) = exp(-((p - c) / w) * ((p - c) / w))
+        return hump(0.10f, 0.05f) + 0.55f * hump(0.32f, 0.07f) }
 }
 
 /** A moment whose day has come round again. */

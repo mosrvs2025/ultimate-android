@@ -60,7 +60,7 @@ object WatchLink {
         if (text == "update:please") { WatchUpdater.start(app); return }
         if (text.startsWith("update:")) { updateStatus.value = text.removePrefix("update:"); if (text == "update:installed") watchVersion.value = null; return }
         // "Save this moment" is pressed on the watch each time, so it isn't behind that switch either.
-        if (text == "moment:save") { android.os.Handler(android.os.Looper.getMainLooper()).post { Keeps.get(app).saveSeen(); sendToWatch(app, "moment:kept") }; return }
+        if (text == "moment:save") { android.os.Handler(android.os.Looper.getMainLooper()).post { sendToWatch(app, if (Keeps.get(app).saveSeen() != null) "moment:kept" else "moment:lost") }; return }
         if (text.startsWith("moment:heart:")) { text.removePrefix("moment:heart:").toIntOrNull()?.let { Keeps.get(app).heart(it) }; return }
         // Cameras on the watch: read-only, so not behind "Watch controls the phone".
         if (WatchCamFeed.receive(app, text)) return

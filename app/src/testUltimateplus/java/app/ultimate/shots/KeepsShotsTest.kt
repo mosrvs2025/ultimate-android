@@ -31,6 +31,7 @@ import app.ultimate.keeps.Pulse
 import app.ultimate.keeps.SkyColors
 import app.ultimate.keeps.facts
 import app.ultimate.keeps.gather
+import app.ultimate.watch.WatchLink
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -100,15 +101,22 @@ class KeepsShotsTest {
     @Test fun thePictureToSend() { val b = KeepCard.draw(snow, "Thursday 24 December 2026, 9:40 PM", listOf("Home") + facts(snow)); assertEquals(KeepCard.W, b.width); dir?.let { d -> d.mkdirs(); File(d, "keeps-card.png").outputStream().use { android.graphics.Bitmap.createScaledBitmap(b, 540, 675, true).compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }
 
     @Test fun keepingTakesWhatIsThereAndTwoTapsAreOne() {
-        val k = keeps(); LiveHeart.bpm.value = 93 to clock - 60_000; val a = k.save(); assertEquals(93, a.bpm); clock += 1_000; assertEquals(a.at, k.save("said late").at); assertEquals(1, k.all.value.size); assertEquals("said late", k.all.value[0].note)
+        val k = keeps(); LiveHeart.bpm.value = 93 to clock - 60_000; val a = k.save()!!; assertEquals(93, a.bpm); clock += 1_000; assertEquals(a.at, k.save("said late")!!.at); assertEquals(1, k.all.value.size); assertEquals("said late", k.all.value[0].note)
         // An old reading isn't this moment's; one the watch measures for it is.
-        clock += 60_000; LiveHeart.bpm.value = 93 to clock - 7 * 60_000; val b = k.save(); assertNull(b.bpm); clock += 6_000; k.heart(77); assertEquals(77, k.all.value[0].bpm); assertEquals(93, k.all.value[1].bpm); LiveHeart.bpm.value = null
+        clock += 60_000; LiveHeart.bpm.value = 93 to clock - 7 * 60_000; val b = k.save()!!; assertNull(b.bpm); clock += 6_000; k.heart(77); assertEquals(77, k.all.value[0].bpm); assertEquals(93, k.all.value[1].bpm); LiveHeart.bpm.value = null
         // Written down: a new start reads the same.
         assertEquals(k.all.value, Keeps(app, File(app.filesDir, "test-keeps.json")).all.value)
         k.sound(b.at).writeText("x"); k.remove(b.at); assertTrue(k.sound(b.at).exists()); k.forget(b.at); assertFalse(k.sound(b.at).exists())
     }
 
     @Test fun oneThatCannotBeReadIsSetAside() { val f = File(app.filesDir, "bad-keeps.json"); f.writeText("{oops"); assertTrue(Keeps(app, f).all.value.isEmpty()); assertEquals("{oops", File(f.path + ".unreadable").readText()) }
+
+    @Test fun whatCannotBeWrittenIsNotCalledKept() { val k = Keeps(app, File(app.filesDir, "nowhere/keeps.json")) { clock }; assertNull(k.save("lost")); assertTrue(k.all.value.isEmpty()) }
+
+    @Test fun theWatchAsksAndItIsKept() {
+        val all = Keeps.get(app); all.all.value.forEach { all.remove(it.at) }; WatchLink.receive(app, "moment:save"); org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); assertEquals(1, all.all.value.size)
+        WatchLink.receive(app, "moment:heart:84"); assertEquals(84, all.all.value[0].bpm); WatchLink.receive(app, "moment:heart:999"); assertEquals(84, all.all.value[0].bpm); all.remove(all.all.value[0].at)
+    }
 
     @Test fun theBeatLastsAsLongAsYours() { for (bpm in listOf(45, 72, 180)) { val (t, a) = Pulse.pattern(bpm); assertEquals(60_000f / bpm, t.sum().toFloat(), 1f); assertEquals(t.size, a.size) }; assertArrayEquals(intArrayOf(0, 220, 0, 120, 0), Pulse.pattern(60).second) }
 }

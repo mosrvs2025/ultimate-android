@@ -8,7 +8,7 @@
 
 - Say "save this moment", with words after it if you like: "save this moment, first snow". "Show my moments" opens them.
 - The helper's fan: *Save moment*.
-- The watch: *Save this moment* in Ultimate+, or its own icon *Save moment*, which can be put on a watch button. It says *Kept* only after the phone answered.
+- The watch: *Save this moment* in Ultimate+, or its own icon *Save moment*, which can be put on a watch button. It says *Kept* only after the phone wrote it down.
 - The *Save moment* quick settings tile.
 - Any wrist or Air control gesture: choose *Save this moment* for it. None has it to begin with.
 

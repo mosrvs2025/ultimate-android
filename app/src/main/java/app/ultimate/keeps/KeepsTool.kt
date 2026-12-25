@@ -147,10 +147,11 @@ internal fun KeepsScreen(keeps: Keeps, onExit: () -> Unit, first: Long? = null, 
     val c = LocalContext.current; val all by keeps.all.collectAsStateWithLifecycle(); var open by rememberSaveable { mutableStateOf(first?.takeIf { f -> keeps.all.value.any { it.at == f } }) }
     val snack = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val zone = remember { ZoneId.systemDefault() }
     var now by remember { mutableLongStateOf(fixed ?: System.currentTimeMillis()) }; if (fixed == null) LaunchedEffect(Unit) { while (true) { delay(30_000); now = System.currentTimeMillis() } }
+    fun take() { val k = keeps.save(); if (k != null) open = k.at else scope.launch { snack.showSnackbar(Keeps.LOST) } }
     // A place is only ever asked for here, when you tap.
-    val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { open = keeps.save().at }
+    val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { take() }
     fun save() { val p = c.getSharedPreferences("keeps", Context.MODE_PRIVATE)
-        if (c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && !p.getBoolean("askedPlace", false)) { p.edit().putBoolean("askedPlace", true).apply(); askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) } else open = keeps.save().at }
+        if (c.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED && !p.getBoolean("askedPlace", false)) { p.edit().putBoolean("askedPlace", true).apply(); askPlace.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) } else take() }
     fun remove(k: Keepsake) { open = null; keeps.remove(k.at); scope.launch { if (snack.showSnackbar("Moment deleted", "Undo", duration = androidx.compose.material3.SnackbarDuration.Short) == SnackbarResult.ActionPerformed) keeps.restore(k) else keeps.forget(k.at) } }
 
     val at = open
@@ -169,7 +170,7 @@ internal fun KeepsScreen(keeps: Keeps, onExit: () -> Unit, first: Long? = null, 
                 }
             }
             if (all.isEmpty()) item(span = { GridItemSpan(maxLineSpan) }) {
-                Text("Each one keeps the time, the place, what was playing and your heart rate from your watch, whatever your phone knows right then. Say \u201csave this moment\u201d to your helper, tap Save on your watch, or add the Save moment tile to your quick settings. They stay on this phone.",
+                Text("Each one keeps the time, the place, what was playing and your heart rate from your watch, whatever your phone knows right then. Say \u201csave this moment\u201d to your helper, tap Save this moment on your watch, or add the Save moment tile to your quick settings. They stay on this phone.",
                     Modifier.padding(horizontal = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             items(all, key = { it.at }) { k ->

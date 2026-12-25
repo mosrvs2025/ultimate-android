@@ -235,7 +235,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     private fun keep(s: Say.Keep): VoiceReply {
         if (!has("keeps")) return VoiceReply("Moments aren't in this app")
         if (s.show) return VoiceReply("Your keepsakes", done = true) { tool("keeps") }
-        val k = Keeps.get(app).save(s.note)
+        val k = Keeps.get(app).save(s.note) ?: return VoiceReply(Keeps.LOST)
         // On the road the clip of it is kept as well.
         val clip = DriveSignal.dashLive && has("drive") && runCatching { app.startService(Intent("app.ultimate.drive.DASH_KEEP").setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return VoiceReply(KeepTalk.kept(k), listOfNotNull(k.note.takeIf { it.isNotBlank() }, if (clip) "The dash cam is keeping its clip too" else null).joinToString(". "),

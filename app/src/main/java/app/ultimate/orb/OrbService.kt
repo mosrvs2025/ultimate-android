@@ -839,7 +839,7 @@ class OrbService : Service() {
     // ---- What it has on its mind ----
 
     private var thoughtView: View? = null
-    private val thought = MutableStateFlow<Thought?>(null)
+    internal val thought = MutableStateFlow<Thought?>(null)
     private val thoughtShown = MutableStateFlow(false)
     private var thoughtJob: kotlinx.coroutines.Job? = null
     /** The face that goes with what it is saying. */
@@ -945,7 +945,7 @@ class OrbService : Service() {
     private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
     private fun closed(t: Thought) { if (t.kind != ThoughtKind.Work && t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
 
-    private fun choose(t: Thought, c: Choice) {
+    internal fun choose(t: Thought, c: Choice) {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()
@@ -1139,7 +1139,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record starts recording at once: one tap from anywhere.
-                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).save() else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE

@@ -30,6 +30,8 @@ class KeepsakeTest {
     }
     @Test fun `the moon has its real shape`() {
         assertEquals(0.5f, SkyMath.moon(utc("2026-12-24T01:28:00")), 0.02f); assertEquals("full moon", SkyMath.moonName(SkyMath.moon(utc("2026-12-24T01:28:00"))))
+        // A day either side it still looks full; four days on it doesn't.
+        assertEquals("full moon", SkyMath.moonName(SkyMath.moon(utc("2026-12-25T04:40:00")))); assertEquals("waning moon", SkyMath.moonName(SkyMath.moon(utc("2026-12-28T04:40:00"))))
         // The total eclipse of 12 August 2026 was at new moon.
         val p = SkyMath.moon(utc("2026-08-12T17:37:00")); assertTrue("$p", p < 0.025f || p > 0.975f)
     }
