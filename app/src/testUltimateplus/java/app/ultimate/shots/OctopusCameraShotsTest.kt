@@ -1,11 +1,9 @@
 package app.ultimate.shots
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
@@ -47,7 +45,7 @@ class OctopusCameraShotsTest {
     private fun shoot(file: String, content: @androidx.compose.runtime.Composable () -> Unit) {
         assumeTrue(dir != null)
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFFFAFAFC)).padding(8.dp)) { content() } } }
+        compose.setContent { UltimateTheme { androidx.compose.material3.Surface(Modifier.fillMaxSize()) { Box(Modifier.padding(8.dp)) { content() } } } }
         compose.mainClock.advanceTimeBy(1_000)
         val out = dir!!.apply { mkdirs() }.resolve(file)
         compose.onRoot().captureRoboImage(out.path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))

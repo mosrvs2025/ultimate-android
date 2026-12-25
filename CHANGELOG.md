@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.43.0
+- Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.
+- Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.
+
 ## 3.42.0
 - Your helper has a real voice, and you choose it. Five to pick from: tap one and he says hello in it. In the helper's settings, or behind the gear when you talk to him.
 - What he says most is recorded, so it comes at once with nothing to download. For everything else, one download (92 MB) lets him say any sentence in his own voice, made on your phone. It times itself first and tells you how quick your phone is with it.
@@ -17,13 +21,13 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - The globe of tools turns any way you push it, up and down too, and is a bit bigger.
 - Places (it was called Identities): say where you are with one tap, and pick what your phone does when you get there.
 - Side swipes: swipe down from the right edge to record, or hold for your last apps by your thumb. Slide to one and let go to open it.
-- Start either from the pull-down with one tap, or say \u201crecord my screen\u201d or \u201crecord a video in the background\u201d.
+- Start either from the pull-down with one tap, or say “record my screen” or “record a video in the background”.
 - Watch updates: one button that shows how far it is, a notice when there is a new version, and it goes on when you leave the page.
 - From this watch version on, updates install without a tap on the watch, once you have allowed it there. It can also do it by itself.
 
 ## 3.40.0
 - Your helper can go to your other phone. Swing him until he is wound up, throw him through the edge, and he bursts out of the other screen.
-- He leaves a glowing hole behind. Tap it and he comes back. Or say \u201cgo to my Flip\u201d and \u201ccome back\u201d. Both phones need this version and Octopus Mesh on, with the same code.
+- He leaves a glowing hole behind. Tap it and he comes back. Or say “go to my Flip” and “come back”. Both phones need this version and Octopus Mesh on, with the same code.
 - Send a photo or a link to your other phone, and your helper there holds it up for you to open.
 - A quick flick doesn't splat him any more, he bounces. Swing him first, or throw really hard.
 - No more meter over the top of the screen: a thin ring round your helper closes as you wind him up, and the points rise small from where he lands.
@@ -34,10 +38,10 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.
 - After a minute it dims to just the clock and the battery. Tap to brighten it, tap again to put it away, or swipe up to unlock.
 - Liked it short? Charging glow, Stay on the lock screen, off.
-- My shift: your steps, hours and jobs at work. Say \u201cstart my shift\u201d, \u201cI'm on carts\u201d, \u201cI'm on break\u201d, or tap them.
-- At the top of every hour of a shift it asks, gently: carts, sweeps or nothing? One tap. Or fill in your hours ahead, or say \u201cI have sweeps from 7 to 8\u201d.
+- My shift: your steps, hours and jobs at work. Say “start my shift”, “I'm on carts”, “I'm on break”, or tap them.
+- At the top of every hour of a shift it asks, gently: carts, sweeps or nothing? One tap. Or fill in your hours ahead, or say “I have sweeps from 7 to 8”.
 - Moving a lot more, or gone quiet? Your helper asks what you're on, in your pocket too, with buttons to answer. It learns your own pace for each job.
-- Switch on \u201cNotice when I'm at work\u201d and mark the place, and your shift starts and ends by itself.
+- Switch on “Notice when I'm at work” and mark the place, and your shift starts and ends by itself.
 
 ## 3.38.0
 - The whole app has a new look, called Alive: deep night colours, slow light moving behind every screen, glass cards and buttons that glow. Every tool has it.
@@ -129,7 +133,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - The helper has weight now. It trails your finger, looks where it goes, and thrown, it falls and bounces around. Touch it in the air to catch it. A switch in Floating helper turns throwing off.
 - The number on the helper now counts only what is waiting in your notifications and new to you, without the silent ones. Tap the number to see them by app, and tap one to open it.
 - The helper gets out of the way: it no longer covers its own answers, or the tools under More. Today's notifications in its menu scroll.
-- It answers when you just talk to it, like \u201ccan you hear me\u201d or \u201cwhat can you do\u201d. Its name is Alfie.
+- It answers when you just talk to it, like “can you hear me” or “what can you do”. Its name is Alfie.
 - Chakras: the check-in is at the top and asks about one center after another, so there is no scrolling. Tap a center to rate that one.
 - Watch face: a new style, Info. Heart rate top left, battery top right, date and weather bottom left, steps bottom right, and two places you can fill yourself. Send the update to your watch, then open Alfie watch face there.
 
@@ -144,8 +148,8 @@ The newest version is first. The watch app has its own version (see `wear/build.
 ## 3.24.0
 - New: the floating orb is now a helper with a face. Pick Dots, Bot or Drop. It listens with big eyes, wears headphones when music plays, and gets sleepy late at night.
 - Tap it to talk, hold it for your tools. It listens only after you tap it.
-- It stays on your screen if you want it to, on home too. Push it into the side and it peeks, or say \u201chide\u201d and \u201ccome back\u201d.
-- Reminders by voice: \u201cremind me to call Mom at 5\u201d, \u201cevery morning to stretch\u201d. They come as a notification and as a thought bubble, and it asks again if you didn't get to it.
+- It stays on your screen if you want it to, on home too. Push it into the side and it peeks, or say “hide” and “come back”.
+- Reminders by voice: “remind me to call Mom at 5”, “every morning to stretch”. They come as a notification and as a thought bubble, and it asks again if you didn't get to it.
 - It checks in on you: something about to start, no alarm before an early morning, a low battery, a long stretch without a break, or how your day is going. Choose Never, Now and then, or Often.
 - It keeps quiet while you drive, in a call, sideways and in Do Not Disturb. Everything it knows stays on this phone.
 
@@ -293,13 +297,13 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Home has a smart dock: a scrollable row of glass app icons at the bottom, picked from the apps you open most, weighted toward this time of day. Favourites aren't repeated there. Long-press an icon to pin it, hide it from the dock or open App info.
 - The dock learns from apps you open from Home. Give it Usage access in Home settings and it also counts apps you open from elsewhere. Nothing leaves the phone.
 - A live line under the clock shows what's playing (tap to pause or play), charging with a full-by time, or tonight's alarm. It only updates while Home is on screen, so it doesn't drain the battery.
-- Turn either off under Home settings \u2192 Home. "Bring back hidden" returns apps you removed from the dock.
+- Turn either off under Home settings → Home. "Bring back hidden" returns apps you removed from the dock.
 
 ## 3.5.0
 - Dash cam: each clip now hands over to the next more carefully. The finished clip is closed before the next one opens. A problem while saving a kept clip to the gallery can no longer stop recording. The live picture isn't made while nothing on screen shows it.
 - When the phone gets very hot, road watch rests and recording carries on. When moderately warm, the live view and road watch slow down to ease the load.
 - If Drive is interrupted, the note under Drive now says why: the crash and where it happened, or how much memory was in use. It also shows the last clip, temperature and memory check from just before. All of this stays on the phone.
-- Drive shows "Low light · Near" with the street when nearby street is on, and says when road watch's analysis is delayed rather than showing old boxes. Open Suno appears when it's installed; turn it off under Drive settings \u2192 Music.
+- Drive shows "Low light · Near" with the street when nearby street is on, and says when road watch's analysis is delayed rather than showing old boxes. Open Suno appears when it's installed; turn it off under Drive settings → Music.
 
 ## 3.4.0
 - The You tab comes first by default. If you already picked your tabs, they stay as you left them.
@@ -331,7 +335,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - GPS and Bluetooth stay optional. Export the original readings and audio together in a private Blueprint archive. Exported files are unencrypted.
 
 ## 2.75.0
-- New: a Schedule card for the home screen. It shows when work starts and ends today ("Work 9 am \u2013 5:30 pm \u00b7 starts in 2 h 10 min", then "At work until 5:30 pm"), the next couple of things on your calendar, and tomorrow's hours once you're done. Switch it on in the launcher settings under Cards.
+- New: a Schedule card for the home screen. It shows when work starts and ends today ("Work 9 am – 5:30 pm · starts in 2 h 10 min", then "At work until 5:30 pm"), the next couple of things on your calendar, and tomorrow's hours once you're done. Switch it on in the launcher settings under Cards.
 - New: Schedule, a page with today and tomorrow from your phone's calendar (Samsung Calendar, Google Calendar, Outlook, or a shift app that syncs to it). Events with "work" or "shift" in the title count as work; change the words, or pick a whole calendar. Tap an event to open it in your calendar app. The calendar is read on the phone only, never saved or sent anywhere, and Ultimate asks for it only when you tap "Show my schedule".
 
 ## 2.74.0

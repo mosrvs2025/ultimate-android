@@ -133,7 +133,7 @@ because only `src/ultimateplus` references it):
 | `CameraController.kt` | Runs effects against `CaptureSource` / `CameraTransport` / `PowerLock` / `Scheduler` / `HealthSource`; events are queued and handled one at a time on an injected executor. |
 | `CameraConfig.kt` | Settings, `ArmMarker` (restore notice only), `RestoreNotice`. No "auto start" field exists. |
 | `CameraHealth.kt` | `CameraHealth` (+ wire form), `ThermalGovernor`, `LinkQualityTracker`. |
-| `NetworkPolicy.kt` | `LOCAL_ONLY`, reserved `PRIVATE_NETWORK`; `SdpPolicy` strips non-local candidates. |
+| `NetworkPolicy.kt` | `LOCAL_ONLY` (default) and `PRIVATE_NETWORK` ("Away from home too"); `SdpPolicy` strips non-local candidates. |
 | `ViewerIdentity.kt`, `ViewerGrants.kt` | Per-viewer keys, signed requests, the approval list, and `ViewerGate` (the one door for camera requests). |
 | `CameraUiLogic.kt` | Arm preconditions, viewer activity, notification wording. |
 | `CameraSeams.kt` | Interfaces: the device seams above plus `HubRouter`, `EventDetector`, `ClipRecorder` (not implemented). |
@@ -152,7 +152,11 @@ Under Local Only (default ON) a camera: answers only peers whose address is priv
 (Tailscale's 100.64/10 and `fd7a:115c:a1e0::/48` are *not* local); never contacts a STUN/TURN server (the old "live video across different
 networks" switch is gone); and removes every public, server-reflexive, relayed or overlay address from both call descriptions. The mesh's own
 discovery/gossip (2.42.0 address book, Tailscale seeds) is unchanged: Local Only governs the **camera**, not the rest of the mesh.
-`NetworkPolicy.PRIVATE_NETWORK` already defines the extra ranges step 2 will admit; nothing lets the owner select it yet.
+
+**Away from home too** (3.43.0, `NetworkPolicy.PRIVATE_NETWORK`) is a switch on the camera phone, off by default and only changeable while the camera
+is off. It also admits Tailscale's addresses, and nothing else: no STUN, no relay of ours, no port forwarding, no public address in a call. The
+viewer must still be approved and sign every request. The watching phone puts its own Tailscale address into a call only when it reaches the
+camera that way (`NetworkPolicy.toWatch`). Tailscale itself may relay its encrypted traffic when two devices can't connect directly.
 
 ## Security notes
 
@@ -196,8 +200,8 @@ reboot or process death; no public endpoint (Local Only).
   behaviour with the screen off, vendor battery savers, thermal readings, and recovery timing are tested only through simulation.
 * Aggressive vendor battery managers (Samsung, Xiaomi) can still kill a foreground service; exempt Ultimate+ from battery optimisation on
   the camera phone.
-* Local Only means the camera is **not** viewable off the home Wi-Fi in 2.48.0, including over Tailscale (a deliberate change from 2.42.0's
-  mesh-over-Tailscale for *cameras*). Step 2 re-enables it through the private-network policy.
+* From 2.48.0 to 3.41.0 the camera was **not** viewable off the home Wi-Fi, including over Tailscale (a deliberate change from 2.42.0's
+  mesh-over-Tailscale for *cameras*). Since 3.43.0 *Away from home too* allows it.
 * Viewers on 2.47.x cannot watch a 2.48.0 camera (no signature): update both.
 * First request from a new viewer is refused until approved on the camera phone; the viewer is told to approve it there.
 * No recording, motion detection or hub routing (interfaces only). Back camera only. One quality/size for all viewers.
@@ -228,7 +232,7 @@ Needs: a camera phone (old phone, Ultimate+ 2.48.0, on the home Wi-Fi, ideally o
 
 ## What steps 2 and 3 will add (not built)
 
-* **Step 2, remote viewing.** Admit `NetworkPolicy.PRIVATE_NETWORK` (Tailscale/WireGuard addresses only, already modelled in `NetworkPolicy`
+* **Step 2, remote viewing (built in 3.43.0).** Admit `NetworkPolicy.PRIVATE_NETWORK` (Tailscale/WireGuard addresses only, already modelled in `NetworkPolicy`
   and `SdpPolicy`); a selector next to the Local-only row; the viewer's ICE candidates and the gate's `allowsPeer` already take the policy.
   No STUN, no port forwarding, no public endpoint, no relay.
 * **Step 3, grid and registry.** Many cameras on the viewing phone, a registry of cameras by stable id (`MeshStore.nodeId` and the viewer

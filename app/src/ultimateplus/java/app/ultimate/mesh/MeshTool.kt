@@ -1,4 +1,5 @@
 package app.ultimate.mesh
+import app.ultimate.mesh.home.NetworkPolicy
 import app.ultimate.drive.SceneLink
 
 import android.Manifest
@@ -120,6 +121,7 @@ class MeshTool(context: Context) : Tool {
             onName = { n -> camNode.controller.updateConfig { it.copy(name = n) } },
             onQuality = { q -> camNode.controller.updateConfig { it.copy(quality = q) } },
             onAudio = { a -> camNode.controller.updateConfig { it.copy(audio = a) } },
+            onAway = { a -> camNode.controller.updateConfig { it.copy(policy = if (a) NetworkPolicy.PRIVATE_NETWORK else NetworkPolicy.LOCAL_ONLY) } },
             onApprove = { camNode.grants.approve(it) }, onRevoke = { camNode.grants.revoke(it) }, onForget = { camNode.grants.forget(it) },
             onOpenSettings = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
             starters = camStarters, onMayStart = { fp, on -> camNode.setMayStart(fp, on) },
@@ -626,7 +628,7 @@ class MeshTool(context: Context) : Tool {
         Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("Away from home (optional)", style = MaterialTheme.typography.titleSmall)
-                Text(if (onPrivate) "This phone is on a private network of yours, so your other devices on it can reach it from anywhere: cameras, live video and sound, recording and sending all work away from home. Each device remembers the others' addresses and keeps looking for them."
+                Text(if (onPrivate) "This phone is on a private network of yours, so your other devices on it can reach it from anywhere: sending, and your helper's visits. To watch a camera from anywhere too, open Camera settings on that phone and switch on Away from home too."
                     else "Not needed at home: on the same Wi-Fi your phones find each other by themselves, with nothing else to install. Only to watch a camera from somewhere else (work, a trip), put them on a private network of your own: install Tailscale (free) on each device and sign in to the same account. Ultimate then finds them on it, with no server of ours in between; everything stays sealed with your pairing code.",
                     style = MaterialTheme.typography.bodySmall)
                 if (own.isNotEmpty()) Text("This phone: " + own.joinToString(" · ") { (a, v) -> "$a (${v.label})" }, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
@@ -634,7 +636,7 @@ class MeshTool(context: Context) : Tool {
                     if (tailscale != null) FilledTonalButton({ context.startActivity(tailscale) }) { Text("Open Tailscale") }
                     else FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Get Tailscale") }
                 }
-                Text("Live video uses the private network address directly. Cameras are only ever shown from devices whose owner turned sharing on there, and that device shows that it is being watched.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Cameras are only ever shown from devices whose owner turned sharing on there, and that device shows that it is being watched.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }

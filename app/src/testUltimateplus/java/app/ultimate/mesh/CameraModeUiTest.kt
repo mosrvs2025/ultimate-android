@@ -8,6 +8,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
@@ -22,6 +23,7 @@ import app.ultimate.mesh.home.CameraStatus
 import app.ultimate.mesh.home.CaptureProfile
 import app.ultimate.mesh.home.ErrorKind
 import app.ultimate.mesh.home.LinkQuality
+import app.ultimate.mesh.home.NetworkPolicy
 import app.ultimate.mesh.home.RestoreNotice
 import app.ultimate.mesh.home.ThermalLevel
 import app.ultimate.mesh.home.ViewerGrants
@@ -58,6 +60,17 @@ class CameraModeUiTest {
         assertEquals("nothing arms until the tap", 0, armed)
         compose.onNodeWithText("Arm camera").performClick()
         assertEquals(1, armed)
+    }
+
+    @Test fun awayFromHomeIsOffUntilTheOwnerSwitchesItOnHere() {
+        val asked = mutableListOf<Boolean>(); show(CameraStatus(), actions = CameraModeActions(onAway = { asked += it }))
+        compose.onNodeWithText("Off (default): only devices on this Wi-Fi can watch.", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Away from home too").performClick(); assertEquals(listOf(true), asked)
+    }
+
+    @Test fun awayFromHomeCannotChangeWhileTheCameraIsOn() {
+        show(CameraStatus(CameraState.Live(), CameraConfig(policy = NetworkPolicy.PRIVATE_NETWORK)))
+        compose.onNodeWithText("can also watch over your Tailscale", substring = true).assertExists(); compose.onNodeWithContentDescription("Away from home too").assertIsNotEnabled()
     }
 
     @Test fun deniedPermissionsAreExplainedAndNothingLooksArmed() {

@@ -3,15 +3,15 @@ package app.ultimate.mesh.home
 /**
  * Which network paths a camera may use. Pure (no Android, no DNS), so it is tested exactly.
  *
- * [LOCAL_ONLY] is the default and the only choice offered in 2.48.0: the camera answers only devices on the same LAN (private IPv4,
+ * [LOCAL_ONLY] is the default: the camera answers only devices on the same LAN (private IPv4,
  * link-local, unique-local IPv6, loopback), never asks a public STUN server for its outside address, and never puts a public or
- * relayed address into a call. [PRIVATE_NETWORK] is reserved for the next step (Tailscale / WireGuard): it already says which extra
- * addresses it would admit, but nothing in the app lets the owner select it yet.
+ * relayed address into a call. [PRIVATE_NETWORK] is the owner's choice per camera phone ("Away from home too"): it also
+ * admits the addresses Tailscale gives the owner's own devices, and nothing else. The other rules stay: an approved viewer, no public address.
  */
 enum class NetworkPolicy(val label: String) {
-    LOCAL_ONLY("Local only (this Wi-Fi / LAN)"),
-    /** Not selectable yet (step 2). Admits the CGNAT range Tailscale uses (100.64.0.0/10) and Tailscale's IPv6 range as well. */
-    PRIVATE_NETWORK("Private network (Tailscale / WireGuard)");
+    LOCAL_ONLY("Only on this Wi-Fi"),
+    /** Admits the CGNAT range Tailscale uses (100.64.0.0/10) and Tailscale's IPv6 range as well. */
+    PRIVATE_NETWORK("This Wi-Fi and your Tailscale");
 
     /** Whether a public STUN server may be asked for this device's outside address. Never, under either policy: STUN reveals a public address. */
     val stunAllowed: Boolean get() = false
@@ -27,6 +27,8 @@ enum class NetworkPolicy(val label: String) {
 
     companion object {
         val DEFAULT = LOCAL_ONLY
+        /** What the watching phone uses: its Tailscale address goes into the call only when the camera ([host]) is reached that way. */
+        fun toWatch(host: String?) = if (LOCAL_ONLY.allowsPeer(host) || !PRIVATE_NETWORK.allowsPeer(host)) LOCAL_ONLY else PRIVATE_NETWORK
         fun of(name: String?) = entries.firstOrNull { it.name == name } ?: DEFAULT
     }
 

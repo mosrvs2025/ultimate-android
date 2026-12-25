@@ -133,7 +133,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                     Column(Modifier.weight(1f)) { Text("Power ring and points", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (best == 0) "The harder you throw it, the more points" else "Your best is $best points" + if (through > 0) ". Through the wall ${if (through == 1) "once" else "$through times"}" else "", style = MaterialTheme.typography.bodySmall) }
                     GooeySwitch(meter, { meter = it; Power.set(context, it) })
                 }
-                Text("Breaking through the screen. A flick only makes him bounce. Swing him round first and a hard throw splats him on the edge. Wound up all the way, he goes right through it.", style = MaterialTheme.typography.bodyMedium)
+                Text("Breaking through the screen. A flick only makes him bounce. Swing him a little first, until you feel a click, and a hard throw splats him on the edge. Wound up all the way, he goes right through it.", style = MaterialTheme.typography.bodyMedium)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
                 if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }
@@ -198,7 +198,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                 (if (tapTalks) "Tap" else "Hold") to "Talk to it. It listens only while its card is open.",
                 (if (tapTalks) "Hold" else "Tap") to "Your tools bloom out around it. The ones you use most come first.",
                 "Drag" to "Put it anywhere. Where it rests is your choice above.",
-                "Throw it" to "It falls, bounces and settles on the side it landed on. Touch it in the air to catch it. Throw it really hard and it sticks to the wall; tap it to get it off.",
+                "Throw it" to "It falls, bounces and settles on the side it landed on. Touch it in the air to catch it. Swing it a little first, throw it hard, and it sticks to the wall; tap it to get it off.",
                 "The number" to "Notifications waiting that you haven't looked at. Tap the number to see them.",
                 "Into the side" to "Push it half off the screen and it stays there, peeking. Tap to bring it out.",
                 "Say \u201chide\u201d" to "It goes away. Open the microphone on home and say \u201ccome back\u201d.",

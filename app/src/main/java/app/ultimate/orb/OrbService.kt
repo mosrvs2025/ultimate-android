@@ -701,8 +701,8 @@ class OrbService : Service() {
                     if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; tosses = Buddy.tosses(this@OrbService) && !DayReader.hushed(this@OrbService); playing = tosses && Power.on(this@OrbService); windup.clear(); wound = 0f; if (tosses) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     if (dragging) {
                         if (tosses) { val was = wound; wound = windup.move(e.eventTime, e.rawX, e.rawY, meter.wall.swing)
-                            // You feel him getting wound up: a tick for every fifth of it, and a thump when he is ready.
-                            if (wound >= 1f && was < 1f) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); feels.value = Mood.Dizzy } else if ((wound * 5).toInt() > (was * 5).toInt()) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                            // You feel him getting wound up: a click once he will stick, a tick for every fifth of it, and a thump when he can go right through.
+                            if (wound >= 1f && was < 1f) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); feels.value = Mood.Dizzy } else if (wound >= meter.wall.part && was < meter.wall.part) v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) else if ((wound * 5).toInt() > (was * 5).toInt()) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             else if (wound < 1f && was >= 1f && feels.value == Mood.Dizzy) feels.value = null }
                         if (playing) meter.pull((if (wound >= 1f) Body.flick(path, Body.SNAP) else Body.flick(path)).let { (px, py) -> kotlin.math.hypot(px, py) / density }, wound)
                         val (tx, ty) = targetCenter()

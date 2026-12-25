@@ -16,7 +16,7 @@ out = ["# Changelog", "",
 for i, m in enumerate(heads):
     block = body[m.end(): heads[i + 1].start() if i + 1 < len(heads) else len(body)]
     block = block.split("tries =")[0]
-    notes = [n.replace('\\"', '"') for n in re.findall(r'"((?:[^"\\]|\\.)*)"', block)]
+    notes = [re.sub(r"\\u([0-9a-fA-F]{4})", lambda u: chr(int(u.group(1), 16)), n).replace('\\"', '"') for n in re.findall(r'"((?:[^"\\]|\\.)*)"', block)]
     out.append(f"## {m.group(1)}")
     out += [f"- {n}" for n in notes] or ["- (no notes)"]
     out.append("")

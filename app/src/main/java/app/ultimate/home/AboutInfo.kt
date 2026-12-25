@@ -73,6 +73,10 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.43.0", listOf(
+            "Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.",
+            "Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.",
+        )),
         Entry("3.42.0", listOf(
             "Your helper has a real voice, and you choose it. Five to pick from: tap one and he says hello in it. In the helper's settings, or behind the gear when you talk to him.",
             "What he says most is recorded, so it comes at once with nothing to download. For everything else, one download (92 MB) lets him say any sentence in his own voice, made on your phone. It times itself first and tells you how quick your phone is with it.",
