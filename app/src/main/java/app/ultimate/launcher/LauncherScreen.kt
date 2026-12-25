@@ -224,11 +224,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     LaunchedEffect(noteAsked) { noteAsked?.let { noteUntil[0] = android.os.SystemClock.elapsedRealtime() + 1_500; noteFirst = it; searching = false; settingsOpen = false; notesOpen = true; HomeNotes.open.value = null } }
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
+    var shadeOpen by remember(homePresses) { mutableStateOf(false) }
+    if (shadeOpen) UltimateShade(repo, onOpenTool) { shadeOpen = false }
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
         GestureAction.Apps -> { searching = false; drawer.openAt(null) }
         GestureAction.Search -> { drawer.hide(); searching = true }
+        GestureAction.Shade -> { drawer.hide(); searching = false; shadeOpen = true }
         GestureAction.Notifications -> repo.pullShade(false)
         GestureAction.QuickSettings -> repo.pullShade(true)
         GestureAction.Ultimate -> onOpenUltimate()
