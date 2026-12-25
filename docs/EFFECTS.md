@@ -7,6 +7,7 @@ Settings, Effects has a main switch (off keeps your choices), a choice for each 
 | Water | Ripples from a tap, and softly when you come home | Home |
 | Wobble | What you carry bends like jelly | Arranging home |
 | Cube, Cards | How pages turn | Months; Grid and Desktop pages |
+| Night sky | With the room dark for five seconds (light sensor, only while home is in front): stars, and fireflies that come to your finger and go to rest after 20 seconds. Homes with dark writing get only the fireflies | Home |
 | Magic lamp, Burn, Shatter | How things close | Month, notes, settings, an undone card, and apps you leave |
 
 - A launcher can only animate its own screen. Android doesn't let it touch other apps' windows, or see them. For an app you leave, home plays only the effect: flames run up the screen, or the app's icon breaks or pours into its place in the dock, or off the bottom. It needs Usage access to know which app it was, and doesn't play after unlocking. **The real screen** (off until you turn it on) plays the app's real screen, only for your own edge swipe Home; see [Edge gestures](EDGE_GESTURES.md).

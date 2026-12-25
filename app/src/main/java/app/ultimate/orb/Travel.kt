@@ -39,13 +39,14 @@ data class Trip(val wall: Wall, val y: Float, val wait: Long = 0, val awake: Boo
  * over the connection your own phones already have (see [DeviceFling]), so only between phones you paired yourself. Only who and where is sent.
  */
 object Travel {
-    const val COME = "come"; const val CALL = "call"
+    const val COME = "come"; const val CALL = "call"; /** Tapped against something just now, this hard. */ const val FIVE = "five"
     /** After this long he has found his own way home. */
     const val HOME_MS = 12 * 3_600_000L
 
     sealed interface Event {
         /** He comes in here, from [from]. */ data class Come(val trip: Trip, val from: String, val fromId: String) : Event
         /** The other phone calls him: he goes. */ data class Go(val to: String, val toId: String) : Event
+        /** The other phone felt a tap, [hard] in m/s². */ data class Five(val id: String, val name: String, val hard: Float) : Event
         /** Something arrived from another phone. */ data class Parcel(val text: String, val open: PendingIntent) : Event
     }
     val events = MutableSharedFlow<Event>(extraBufferCapacity = 4)
@@ -95,6 +96,8 @@ object Travel {
                 else { waiting = e; check(OrbService.visit(c)) { waiting = null; "he couldn't get in" } }
             }
             CALL -> if (OrbService.running && away.value == null) events.tryEmit(Event.Go(name, fromId))
+            // Said on every tap it feels, so mostly it is about something else; OrbService knows whether this phone felt it too.
+            FIVE -> if (OrbService.running && on(c)) args["hard"]?.toFloatOrNull()?.takeIf { it.isFinite() }?.let { events.tryEmit(Event.Five(fromId, name, it.coerceIn(0f, 100f))) }
             else -> throw IllegalStateException("unknown command")
         }
         return mapOf("ok" to "1")

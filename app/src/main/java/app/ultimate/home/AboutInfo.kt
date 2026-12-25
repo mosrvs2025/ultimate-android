@@ -80,6 +80,8 @@ object Changelog {
             "Hold an app to see its week, and slide through it: when you had it open, and when it wanted you.",
             "I play peekaboo now. Cover the top of the phone, wait a second, and take your hand away. I glow when the lights go out and wear shades in the sun.",
             "Rub me back and forth and I purr. I notice a lift going up, the phone opening and closing, and I sit on the fold when it's half open. And I have a hat for Christmas.",
+            "Tap two of your phones together for a high five, and I jump over from the one you tapped with. Leave me alone for hours and I fall asleep, and I'm happy when you're back.",
+            "Turn the lights off and home becomes a night sky. Fireflies come to your finger.",
             "Places shows your usual day as one bar. Slide along it to see where you usually are, hour by hour.",
         ), tries = listOf("launcher", "orb", "identities")),
         Entry("3.52.0", listOf(

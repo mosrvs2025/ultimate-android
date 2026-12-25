@@ -18,6 +18,7 @@ object Fresh {
     val all = listOf(
         FreshThing("dig", "3.53.0", "Slide the clock on home, then pull down. You can go back through your last four weeks.", "launcher"),
         FreshThing("peek", "3.53.0", "Cover the top of your phone for a second, then take your hand away.", "orb"),
+        FreshThing("five", "3.53.0", "Tap your two phones together, gently. High five!", "orb"),
         FreshThing("night", "3.52.0", "Tell me goodnight later. I'll get your alarm and tomorrow sorted, then fall asleep on your screen.", "orb"),
         FreshThing("details", "3.51.0", "Open one of your places. I can show you every network I heard there, and where it is.", "identities"),
         FreshThing("backup", "3.49.0", "Lock everything you'd miss into one file, so a new phone starts where this one was.", "backup"),

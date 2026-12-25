@@ -152,6 +152,7 @@ class LauncherRepo(context: Context) {
     internal var sideFixed: SideFacts? = null
     /** For previews and tests: the day the clock slides through. */
     internal var dayFixed: DayFacts? = null
+    /** Dark or light for pictures, whatever the room is. */ var darkFixed: Boolean? = null
     internal val hints = HomeHints(app)
     /** For previews and tests: what the home that adapts sees. */
     internal var sceneFixed: SceneFacts? = null

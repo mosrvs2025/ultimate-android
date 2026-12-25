@@ -266,16 +266,16 @@ class OrbService : Service() {
             sense(ax, ay, e.values[2], gx, gy, -gravity[2], e.timestamp)
         }
     }
-    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { Buddy.awake.value = i?.action != Intent.ACTION_SCREEN_OFF; sensing() } }
+    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { left(i?.action); if (i?.action == Intent.ACTION_USER_PRESENT) return; Buddy.awake.value = i?.action != Intent.ACTION_SCREEN_OFF; sensing() } }
 
     /** Only while the screen is on: a dark phone has nobody to play with. */
     private fun watchMoves() {
         lastTurn = turnOf(); lastScreen = screen()
-        androidx.core.content.ContextCompat.registerReceiver(this, screenOnOff, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        androidx.core.content.ContextCompat.registerReceiver(this, screenOnOff, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch { Buddy.sensing.collect { sensing() } }
     }
     private fun sensing() {
-        sensors.unregisterListener(moves); feel.rest(); around.forget(); lift.forget(); hinge.forget(); perched = false; if (feels.value == Mood.Hiding) feels.value = null
+        sensors.unregisterListener(moves); feel.rest(); around.forget(); knock.forget(); lift.forget(); hinge.forget(); perched = false; if (feels.value == Mood.Hiding) feels.value = null
         Buddy.outfit.value = Buddy.outfit.value.copy(lamp = false, shades = false); Buddy.dress(this)
         if (!Buddy.senses(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive) return
         for (t in listOf(android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_GAME) }
@@ -307,6 +307,44 @@ class OrbService : Service() {
             Noticed.Pinched -> seldom(Play.Pinched, 10 * 60_000L)
             Noticed.Bent -> { val (w, h) = screen(); if (Hinge.shelf(w, h, turnOf())) { throwY = orbParams.y; perched = true; if (thought.value?.kind == ThoughtKind.Play) goAway(); goTo(orbParams.x, h / 2 - orbPx); saidAt[Play.Perched].let { t -> val now = SystemClock.elapsedRealtime(); if (t == null || now - t > 10 * 60_000L) { saidAt[Play.Perched] = now; after = Play.Perched } } } }
             else -> Unit
+        }
+    }
+
+    // ---- Two phones tapped together ----
+
+    private val knock = Knock(); private val fives = HighFive(); private var askedFive = 0L
+    /** This phone was tapped against something. Your other phones are asked whether that was them. */
+    internal fun knocked(hard: Float) {
+        val now = SystemClock.elapsedRealtime(); if (!Travel.on(this) || DayReader.hushed(this) || now - askedFive < 1_200) return
+        val all = Travel.phones().take(3); if (all.isEmpty()) return
+        askedFive = now; val m = fives.felt(now, hard)
+        scope.launch { all.forEach { p -> launch { Travel.ask(p.id, mapOf("do" to Travel.FIVE, "hard" to "%.2f".format(java.util.Locale.ROOT, hard))) } } }
+        m?.let(::highFive)
+    }
+    /** A high five; and he jumps over from the phone you tapped with, or comes home through it. */
+    private fun highFive(m: HighFive.Match) {
+        orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        Travel.away.value?.let { if (it.id == m.id) callBack(); return }
+        scope.launch {
+            // The tap may have thrown him about a bit.
+            for (i in 0 until 10) if (going != Going.Nowhere) delay(200)
+            if (!loose() || going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return@launch
+            Fresh.did(this@OrbService, "five"); bits { stars(it) }; say(Play.HighFive); feels.value = Mood.Waving; delay(1_100); if (feels.value == Mood.Waving) feels.value = null
+            if (m.go) sendTo(m.id, m.name)
+        }
+    }
+
+    // ---- You were away ----
+
+    /** Asleep when the screen comes on after hours, and awake once you are in. */
+    private fun left(action: String?) {
+        val now = System.currentTimeMillis()
+        when (action) {
+            Intent.ACTION_SCREEN_OFF -> { if (feels.value == Mood.Sleepy) feels.value = null; if (prefs.getLong("leftAt", 0L) == 0L) prefs.edit().putLong("leftAt", now).apply() }
+            Intent.ACTION_SCREEN_ON -> if (Missed.of(now - prefs.getLong("leftAt", now), 12) != null && going == Going.Nowhere) feels.value = Mood.Sleepy
+            Intent.ACTION_USER_PRESENT -> { val gone = now - prefs.getLong("leftAt", now); prefs.edit().remove("leftAt").apply()
+                val p = Missed.of(gone, java.time.LocalTime.now().hour)
+                scope.launch { delay(1_100); val slept = feels.value == Mood.Sleepy; if (slept) feels.value = null; if (p != null && loose() && going == Going.Nowhere && !tucked.value && thought.value == null) { bits { hearts(it) }; hop(p) } } }
         }
     }
 
@@ -343,6 +381,7 @@ class OrbService : Service() {
         feltAt = SystemClock.elapsedRealtime()
         if (feltAt - lookedAt > 90) { lookedAt = feltAt; around.step(feltAt)?.let(::notice); hinge.step(feltAt)?.let(::notice) }
         val did = feel.step(ax, ay, az, gx, gy, gz, at)
+        knock.step(kotlin.math.sqrt(ax * ax + ay * ay + az * az), at / 1_000_000)?.let(::knocked)
         if (did.isNotEmpty()) waver.hush(at) else if (waver.step(ax, ay, at) && loose()) wave()
         for (f in did) if (loose()) when (f) {
             is Felt.Jolt -> when {
@@ -604,6 +643,7 @@ class OrbService : Service() {
         scope.launch { Travel.events.collect { e -> when (e) {
             is Travel.Event.Come -> { delay(e.trip.wait); arrive(e.trip.wall, e.trip.y, e.from, e.fromId) }
             is Travel.Event.Go -> leave(e.toId, e.to)
+            is Travel.Event.Five -> fives.heard(SystemClock.elapsedRealtime(), e.id, e.name, e.hard)?.let(::highFive)
             is Travel.Event.Parcel -> if (orbView?.visibility == View.VISIBLE && !DayReader.busy(this@OrbService, wide()) && thought.value?.let { it.kind != ThoughtKind.Play && it.kind != ThoughtKind.Vibe } != true) { parcel = e.open
                 think(Thought(ThoughtKind.Play, "away:parcel:${SystemClock.elapsedRealtime()}", e.text, listOf(Choice("Open", ThoughtDo.Open), Choice("Later", ThoughtDo.Close)), Mood.Happy), 12_000) }
         } } }

@@ -73,13 +73,13 @@ class DayRideShotsTest {
         roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     private fun settle(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
 
-    private fun home(day: DayFacts?, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min")): LauncherRepo {
+    private fun home(day: DayFacts?, facts: SideFacts = SideFacts(note = "Pick up the parcel", calendar = true, next = "Dentist" to "3:30 pm", battery = 82, torch = false, drive = "12 mi" to "Last drive, 24 min"), dark: Boolean = false): LauncherRepo {
         assumeTrue(dir != null)
         val now = System.currentTimeMillis()
         ctx.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().clear().putString("dockLog", DockRank.encodeLog(apps.drop(5).flatMap { a -> List(4) { a.pkg to now - it * 5_400_000L } }.sortedBy { it.second }))
             .putString("dockPinned", "demo.maps,demo.camera").putBoolean("dockOpen", true).commit()
         val repo = LauncherRepo(ctx)
-        repo.sideFixed = facts; repo.dayFixed = day
+        repo.sideFixed = facts; repo.dayFixed = day; repo.darkFixed = dark
         repo.seed(apps, apps.take(4).map { it.pkg }); repo.usageForTests = false
         repo.update { it.copy(clockLayout = ClockLayout.Digital) }
         compose.mainClock.autoAdvance = false
@@ -160,5 +160,9 @@ class DayRideShotsTest {
         val now = at(15); val r = java.util.Random(4); val week = app.ultimate.launcher.AppWeekMath.build(now, zone, (0..60).map { at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()) to listOf("Ana", "Sam", "Work")[r.nextInt(3)] }.filter { it.first < now }, (0..30).map { val a = at(8 + r.nextInt(14), r.nextInt(60), -r.nextInt(7).toLong()); a..a + r.nextInt(40) * 60_000L }.filter { it.last < now })
         compose.setContent { UltimateTheme { androidx.compose.material3.Surface { app.ultimate.launcher.AppWeekStrip(week, zone, true) } } }; compose.waitForIdle()
         compose.onNodeWithText("Its week").assertIsDisplayed(); root.performTouchInput { down(Offset(width * 0.3f, height * 0.7f)); moveBy(Offset(60f, 0f)); moveBy(Offset(60f, 0f)); up() }; compose.waitForIdle(); compose.onNodeWithText("Its week").assertDoesNotExist(); if (dir != null) save("app-week")
+    }
+    @Test fun lightsOffHomeIsANightSky() {
+        home(null, dark = true); compose.mainClock.advanceTimeBy(100)
+        root.performTouchInput { down(Offset(width * 0.6f, height * 0.62f)) }; repeat(120) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }; save("night-home"); lift(); settle()
     }
 }

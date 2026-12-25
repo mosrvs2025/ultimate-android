@@ -327,7 +327,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val pic = AppLeaving.icon(view.context, pkg) ?: return@LaunchedEffect
         leaving.away(pic, box, into, how)
     }
+    val dark = repo.darkFixed ?: rememberDark(fxNow.night && !settingsOpen); val nightTouch = remember { NightTouch() }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
+        .nightTouch(nightTouch, dark)
         .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
         .then(if (motion) Modifier.rememberTouch(repo.touched, rootView) else Modifier)
@@ -397,6 +399,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             )
         })
 
+        if (fxNow.night) NightHome(dark, nightTouch, look.fg, motion)
         val sky by animateFloatAsState(if (travel.on) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 350 else 0), label = "sky")
         val zone = remember { java.time.ZoneId.systemDefault() }
         Box(Modifier.fillMaxSize().daySky(travel, zone) { sky })

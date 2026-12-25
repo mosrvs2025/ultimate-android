@@ -71,17 +71,19 @@ data class Effects(val water: Boolean = true, val wobble: Boolean = true, val pa
     /** The main switch. Off keeps the choices for when they are switched on again. */
     val on: Boolean = true,
     /** Whether an app you leave goes away the same way. */
-    val apps: Boolean = true) {
+    val apps: Boolean = true,
+    /** Stars and fireflies when the room is dark. */
+    val night: Boolean = true) {
     /** What home does: nothing showy while they are off. */
     val now get() = if (on) this else Calm
-    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on,$apps"
+    fun encode() = "$water,$wobble,${pages.name},${goodbye.name},$on,$apps,$night"
     companion object {
-        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade, apps = false)
+        val Calm = Effects(false, false, PageTurn.Slide, Goodbye.Fade, apps = false, night = false)
         val Fun = Effects()
         val Wild = Effects(goodbye = Goodbye.Burn)
-        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..6 }?.let { p ->
+        fun decode(s: String): Effects? = s.split(',').takeIf { it.size in 4..7 }?.let { p ->
             Effects(p[0].toBooleanStrictOrNull() ?: return null, p[1].toBooleanStrictOrNull() ?: return null, PageTurn.entries.firstOrNull { it.name == p[2] } ?: return null, Goodbye.entries.firstOrNull { it.name == p[3] } ?: return null,
-                if (p.size >= 5) p[4].toBooleanStrictOrNull() ?: return null else true, if (p.size == 6) p[5].toBooleanStrictOrNull() ?: return null else true)
+                if (p.size >= 5) p[4].toBooleanStrictOrNull() ?: return null else true, if (p.size >= 6) p[5].toBooleanStrictOrNull() ?: return null else true, if (p.size == 7) p[6].toBooleanStrictOrNull() ?: return null else true)
         }
     }
 }

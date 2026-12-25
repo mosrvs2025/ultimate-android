@@ -721,6 +721,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
         GlassCard(title = "When you touch home", accent = s.ink) {
             Toggle("Water", "Ripples where you tap, and softly when you come home", e.water) { on -> set(e.copy(water = on)) }
             Toggle("Wobble", "Things bend like jelly when you move them around", e.wobble) { on -> set(e.copy(wobble = on)) }
+            Toggle("Night sky", "With the lights off, home turns to stars and fireflies come to your finger", e.night) { on -> set(e.copy(night = on)) }
         }
     }
     item {

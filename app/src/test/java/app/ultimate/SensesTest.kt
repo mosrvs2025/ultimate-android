@@ -37,4 +37,13 @@ class SensesTest {
 
     @Test fun `it dresses for the day`() { assertEquals(Hat.Santa, Hat.of(LocalDate.of(2026, 12, 25))); assertEquals(Hat.None, Hat.of(LocalDate.of(2026, 12, 27))); assertEquals(Hat.Party, Hat.of(LocalDate.of(2027, 1, 1))); assertEquals(Hat.Witch, Hat.of(LocalDate.of(2027, 10, 31))) }
     @Test fun `hearts and light are over soon`() { val b = Bits(2f); b.hearts(Offset(10f, 10f)); b.stars(Offset(10f, 10f)); b.shine(); assertEquals(18, b.size); repeat(100) { b.hearts(Offset.Zero) }; assertEquals(60, b.size); repeat(60) { b.step(0.05f) }; assertTrue(b.done) }
+
+    private fun knocks(vararg a: Pair<Float, Int>): List<Float> { val k = Knock(); var t = 1_000L; val out = ArrayList<Float>(); for ((v, ms) in a) repeat(ms / 20) { t += 20; k.step(v, t)?.let { out += it } }; return out }
+    @Test fun `a tap is short and out of nothing`() { assertEquals(listOf(12f), knocks(0.3f to 600, 12f to 40, 0.4f to 300)); assertEquals("a shake", emptyList<Float>(), knocks(0.3f to 600, 12f to 400, 0.4f to 300)); assertEquals("already moving", emptyList<Float>(), knocks(4f to 600, 12f to 40, 0.4f to 300)) }
+    @Test fun `both felt it, and he leaves the one you tapped with`() {
+        val a = HighFive(); val b = HighFive(); assertNull(a.felt(1_000, 14f)); assertNull(b.felt(1_010, 9f)); assertEquals(HighFive.Match("b", "Flip", true), a.heard(1_090, "b", "Flip", 9f)); assertEquals(HighFive.Match("a", "Fold", false), b.heard(1_100, "a", "Fold", 14f))
+        assertNull("once", a.heard(1_200, "b", "Flip", 9f)); val c = HighFive(); c.felt(1_000, 9f); assertNull("much later is something else", c.heard(3_000, "b", "Flip", 9f)); assertNull(c.felt(3_900, 9f))
+        val d = HighFive(); assertNull(d.heard(500, "b", "Flip", 9f)); assertNotNull("theirs got here first", d.felt(620, 8f))
+    }
+    @Test fun `it misses you after hours, not minutes`() { val h = 3_600_000L; assertNull(Missed.of(h, 15)); assertEquals(Play.Missed, Missed.of(3 * h, 15)); assertEquals(Play.Morning, Missed.of(7 * h, 7)); assertEquals(Play.Missed, Missed.of(3 * h, 7)) }
 }
