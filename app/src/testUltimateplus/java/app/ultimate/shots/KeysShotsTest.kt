@@ -42,7 +42,7 @@ import java.io.File
 class KeysShotsTest {
     @get:Rule val compose = createAndroidComposeRule<androidx.activity.ComponentActivity>()
     private val c: Context get() = ApplicationProvider.getApplicationContext()
-    private fun file(n: String) = File(System.getProperty("shots.dir") ?: System.getProperty("screenshots.dir") ?: "build/keys-shots", "$n.png")
+    private fun file(n: String) = File(System.getProperty("shots.dir") ?: System.getProperty("screenshots.dir") ?: "build/keys-shots", "$n.png").apply { parentFile?.mkdirs() }
     private fun save(n: String) = compose.onRoot().captureRoboImage(file(n), RoborazziOptions(taskType = RoborazziTaskType.Record))
 
     private fun board(s: KeySettings, w: Int = 768, f: KeysView.() -> Unit = {}): KeysView = KeysView(c).apply { still = true; wear(s); fit(this, w); f() }
