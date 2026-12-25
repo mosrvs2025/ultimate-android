@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -150,6 +151,24 @@ class VoiceShotsTest {
             androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(4.6f)) { val u = 1.dp.toPx(); clipRect { Smash(u).apply { burst(Wall.Right, androidx.compose.ui.geometry.Offset(size.width, 130 * u), 4); repeat(12) { step(1 / 60f) }; burst(Wall.Floor, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height), 9); repeat(7) { step(1 / 60f) }; draw(this@Canvas) } } }
         } }
         compose.waitForIdle(); save("helper-game")
+    }
+
+    /** Out through the right side, behind the glass, in on the left, and the glass mending: six moments. */
+    @Test fun roundTheBackOfTheGlass() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF0D1420))) { for (row in 0..1) androidx.compose.foundation.layout.Row(Modifier.weight(1f)) { for (col in 0..2) {
+            androidx.compose.foundation.Canvas(Modifier.weight(1f).fillMaxHeight().padding(2.dp).background(Color(0xFF2B4560))) { val u = 1.dp.toPx() * 0.42f; val w = size.width; val h = size.height
+                val out = androidx.compose.ui.geometry.Offset(w, h * 0.42f); val way = Smash.behind(Wall.Right, out, -0.3f, w, h)
+                clipRect { Smash(u).apply { floor = h; fun go(n: Int) = repeat(n) { step(1 / 60f) }
+                    when (row * 3 + col) {
+                        0 -> { burst(Wall.Right, out, 4); go(5) }
+                        1 -> { burst(Wall.Right, out, 4); go(20) }
+                        2 -> { burst(Wall.Right, out, 4); go(30); close(); go(12); behind = way; along = 0.34f }
+                        3 -> { behind = way; along = 0.5f; bumped(way.at(0.5f), 60); go(5); along = 0.74f }
+                        4 -> { burst(Wall.Left, way.to, 9); go(13) }
+                        else -> { burst(Wall.Left, way.to, 9); go(55); close(); go(26) }
+                    }; draw(this@Canvas) } } } } } } }
+        compose.waitForIdle(); save("helper-through")
     }
 
     /** Pulled off: strings, what stays on the wall, and drops on their way down. */

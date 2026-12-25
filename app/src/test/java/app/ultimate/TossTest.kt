@@ -63,6 +63,16 @@ class TossTest {
             repeat(100) { s.step(1 / 60f) }; assertTrue(s.shards.isEmpty()); assertEquals("open until told", 1, s.holes.size); s.close(); repeat(60) { s.step(1 / 60f) }; assertTrue(s.empty); assertTrue(app.ultimate.orb.Smash.back(w) != w) }
     }
 
+    /** Thrown out on the right he is behind the glass, and comes in on the left, further on the way he was going. */
+    @Test fun outOnOneSideIsInOnTheOther() {
+        val w = 1080f; val h = 2400f; fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x, y)
+        val right = app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Right, at(w, 900f), 0f, w, h); assertEquals(at(0f, 900f), right.to); assertEquals(at(w, 900f), right.at(0f)); assertEquals(right.to, right.at(1f))
+        assertEquals(w, app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Left, at(0f, 900f), 0f, w, h).to.x, 0f); assertEquals(0f, app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Floor, at(500f, h), 0f, w, h).to.y, 0f); assertEquals(h, app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Ceiling, at(500f, 0f), 0f, w, h).to.y, 0f)
+        assertTrue("thrown up, in higher", app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Right, at(w, 900f), -0.6f, w, h).to.y < 800f); assertTrue("thrown down, in lower", app.ultimate.orb.Smash.behind(app.ultimate.orb.Wall.Right, at(w, 900f), 0.6f, w, h).to.y > 1_000f)
+        for (o in app.ultimate.orb.Wall.entries) for (sl in listOf(Float.NaN, -9f, 0f, 9f)) for (i in 0..20) { val p = app.ultimate.orb.Smash.behind(o, at(w / 2, h / 2), sl, w, h).at(i / 20f); assertTrue("$o $sl $p", p.x in 0f..w && p.y in 0f..h) }
+        assertEquals("the same as between two phones", app.ultimate.orb.Trip.through(app.ultimate.orb.Wall.Right), app.ultimate.orb.Smash.back(app.ultimate.orb.Wall.Right))
+    }
+
     @Test fun whatFliesOffIsGoneSoon() {
         val g = app.ultimate.orb.Goo(180f, 3f); val at = androidx.compose.ui.geometry.Offset(0f, 400f)
         g.stick(app.ultimate.orb.Wall.Left, at, 3); g.spray(at, app.ultimate.orb.Wall.Left, 3); assertEquals(26, g.bits.size); assertTrue("away from the wall", g.bits.count { it.vx > 0 } > 22)

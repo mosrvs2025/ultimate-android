@@ -608,23 +608,32 @@ class OrbService : Service() {
     private fun breakOut(v: View) {
         outAt = body.wall; val at = atWall(outAt); outY = (body.y + orbPx / 2f) / screen().second; crossed = leaving; asking = false; held = 0f
         if (leaving == null) { count(through = true); cross() }; leaving = null; thrown = false; goneT = 0f; going = Going.Gone; after = null; tail.clear()
+        val hard = (body.knock * density).coerceAtLeast(1f); val (sw, sh) = screen(); smash.behind = null; smash.along = 0f; smash.floor = (sh - navBar()).toFloat()
+        route = Smash.behind(outAt, at, (if (outAt.side) body.vy else body.vx) / hard, sw.toFloat(), sh.toFloat())
         body.halt(); smash.burst(outAt, at, (0..999).random()); bump(at.x, at.y, 2f)
         v.alpha = 0f; v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
     }
-    /** Behind the screen: quiet, a few knocks, and up through the bottom. */
+    /** Which way he goes behind the glass, this time. */
+    private var route = Smash.Behind(Offset.Zero, Offset.Zero, Offset.Zero)
+    /** Behind the screen: quiet, his light goes by under the glass, a few knocks, and in on the other side. */
     private fun onGone(v: View, dt: Float) {
-        val was = goneT; goneT += dt; val into = Smash.back(outAt); val (sw, _) = screen(); val o = orbPx / 2f
-        if (was == 0f) { val r = room(); body.x = (sw * (0.25f + 0.5f * kotlin.random.Random.nextFloat()) - o).coerceIn(r.left, maxOf(r.left, r.right)); body.y = if (into == Wall.Floor) r.bottom else r.top }
+        val was = goneT; goneT += dt; val into = Smash.back(outAt); val o = orbPx / 2f
+        if (was == 0f) { val r = room(); body.x = when (into) { Wall.Left -> r.left; Wall.Right -> r.right; else -> (route.to.x - o).coerceIn(r.left, maxOf(r.left, r.right)) }
+            body.y = when (into) { Wall.Ceiling -> r.top; Wall.Floor -> r.bottom; else -> (route.to.y - o).coerceIn(r.top, maxOf(r.top, r.bottom)) } }
         // On another phone: only the hole stays. Not known yet: quiet until it is.
-        crossed?.let { if (goneT > 0.7f) settleAway(it); return }
-        if (asking) { held += dt; if (held < 3f) { goneT = goneT.coerceAtMost(0.9f); return }; asking = false }
-        for ((k, at) in Smash.KNOCKS.withIndex()) if (was < at && goneT >= at) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.16f + 0.1f * k, 3 + 2 * k) }
+        crossed?.let { smash.behind = null; if (goneT + held > 0.7f) settleAway(it); return }
+        if (asking) { held += dt; if (held < 3f) { goneT = goneT.coerceAtMost(Smash.QUIET - 0.01f); return }; asking = false }
+        fun past(at: Float) = was < at && goneT >= at
+        if (past(Smash.QUIET)) { smash.behind = route; smash.close() }
+        val q = ((goneT - Smash.QUIET) / (Smash.THERE - Smash.QUIET)).coerceIn(0f, 1f); smash.along = q * q * (3 - 2 * q)
+        for ((k, at) in Smash.BUMPS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); route.at(smash.along).let { smash.bumped(it, 60 + k); bump(it.x, it.y, 0.35f) } }
+        for ((k, at) in Smash.KNOCKS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.2f + 0.16f * k, 4 + 3 * k); bump(atWall(into).x, atWall(into).y, 0.5f) }
         if (goneT < Smash.AWAY) return
-        smash.holes.removeAll { it.size < 1f }; after = Play.Broke; burstIn(v, into)
+        smash.behind = null; smash.holes.removeAll { it.size < 1f && !it.star }; after = Play.Broke; burstIn(v, into)
     }
     /** In through [into], pieces flying. */
     private fun burstIn(v: View, into: Wall) {
-        smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
+        smash.floor = (screen().second - navBar()).toFloat(); smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; going = Going.Flying; jolted = true; spin.v = 420f
         when (into) { Wall.Left -> body.throwIt(1_300 * density, -700 * density); Wall.Right -> body.throwIt(-1_300 * density, -700 * density)
             Wall.Ceiling -> body.throwIt((-260..260).random() * density, 300 * density); Wall.Floor -> body.throwIt((-260..260).random() * density, -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density) }
