@@ -1,5 +1,6 @@
 package app.ultimate.shots
 
+import app.ultimate.home.Changelog
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.Context
@@ -173,6 +174,15 @@ class VoiceShotsTest {
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(600); save("buddy-thinking")
         compose.mainClock.advanceTimeBy(2_500); save("buddy-thoughts")
         compose.onNodeWithText("Rough").performClick(); assertEquals(listOf("Rough"), tapped)
+    }
+
+    @Test fun updates() {
+        val tapped = mutableListOf<String>(); compose.mainClock.autoAdvance = false; val new = Changelog.entries.first()
+        val list = listOf(UpdateTalk.ask() to true, UpdateTalk.found("3.47.0", "d") to false, UpdateTalk.installed(new.version, new.notes) to true, UpdateTalk.fresh(Fresh.all.first { it.id == "scan" }, "3.44.0", "d") to false)
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(24.dp)) { list.forEach { (t, left) ->
+            androidx.compose.foundation.layout.Row { if (left) BuddyFace(BuddyLook.Dots, t.mood, Modifier.size(60.dp)); androidx.compose.foundation.layout.Box(Modifier.weight(1f)) { ThoughtBubble(t, true, left, { tapped += it.label }) { tapped += "close" } }; if (!left) BuddyFace(BuddyLook.Dots, t.mood, Modifier.size(60.dp)) } } } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_500); save("buddy-updates")
+        listOf("Yes please", "Update", "What's new", "Did it").forEach { compose.onNodeWithText(it).performClick() }; assertEquals(listOf("Yes please", "Update", "What's new", "Did it"), tapped)
     }
 
     @Test fun whatTheNumberMeans() {

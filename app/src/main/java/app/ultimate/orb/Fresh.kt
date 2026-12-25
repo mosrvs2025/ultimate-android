@@ -1,0 +1,76 @@
+package app.ultimate.orb
+
+import android.content.Context
+import app.ultimate.BuildConfig
+import app.ultimate.UltimateApp
+import app.ultimate.home.Changelog
+import app.ultimate.insights.KnownFixes
+
+/** Something a version brought that is worth trying. [id] is marked done the first time you use it, by [Fresh.did]. */
+data class FreshThing(val id: String, val version: String, val say: String, val tool: String, /** Only once this one is done. */ val after: String? = null, /** Only for people who have opened this tool. */ val uses: String? = null)
+
+/** What is known about each thing: when it was last brought up, and whether it is done. */
+data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String, Long> = emptyMap())
+
+/** The new things he brings up now and then until you have tried them. Kept on the phone. */
+object Fresh {
+    /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
+    val all = listOf(
+        FreshThing("wave", "3.45.0", "Wave at me with your watch hand and I wave back. You turn it on in Ultimate+ on your watch.", "watch", uses = "watch"),
+        FreshThing("scan", "3.44.0", "I can show you every Wi-Fi network, cell tower and Bluetooth thing around you. Want to look?", "identities"),
+        FreshThing("blueprint", "3.44.0", "Save a scan as a place's blueprint, and next time I can say what's new there.", "identities", after = "scan"),
+        FreshThing("film", "3.44.0", "Pick a few videos and photos and make a film out of them.", "studio"),
+        FreshThing("transition", "3.44.0", "In a film, tap the little square between two clips. That's where the transitions are.", "studio", after = "film"),
+        FreshThing("voice", "3.42.0", "I have five voices. Want to pick the one that's me?", "orb"),
+        FreshThing("capture", "3.41.0", "I can record your screen with your voice and the phone's sound together.", "capture"),
+    )
+
+    const val REST = 3 * 86_400_000L
+
+    /** The next one to bring up: not done, not in the last three days, the one you heard about longest ago first, then the newest. */
+    fun next(now: Long, current: String, tools: Set<String>, opened: Set<String>, m: FreshMemory, things: List<FreshThing> = all): FreshThing? = things
+        .filter { it.id !in m.done && it.tool in tools && KnownFixes.compare(it.version, current) <= 0 && (it.after == null || it.after in m.done) && (it.uses == null || it.uses in opened) && now - (m.told[it.id] ?: 0L) >= REST }
+        .minByOrNull { m.told[it.id] ?: 0L }
+
+    fun line(t: FreshThing, current: String) = (if (t.version == current) "From the newest update: " else "New since ${t.version}: ") + t.say
+
+    private fun prefs(c: Context) = c.getSharedPreferences("fresh", Context.MODE_PRIVATE)
+    fun memory(c: Context) = prefs(c).let { p -> FreshMemory(p.getStringSet("done", emptySet()).orEmpty().toSet(), p.all.mapNotNull { (k, v) -> if (k.startsWith("told.") && v is Long) k.removePrefix("told.") to v else null }.toMap()) }
+    @Synchronized fun did(c: Context, id: String) { val d = memory(c).done; if (id !in d) prefs(c).edit().putStringSet("done", d + id).apply() }
+    fun told(c: Context, id: String, now: Long) = prefs(c).edit().putLong("told.$id", now).apply()
+    fun next(c: Context, now: Long): FreshThing? {
+        val app = c.applicationContext as? UltimateApp ?: return null; val ids = app.tools.mapTo(HashSet()) { it.id }
+        return next(now, BuildConfig.VERSION_NAME, ids, ids.filterTo(HashSet()) { app.insights.opens(it) > 0 }, memory(c))
+    }
+}
+
+/** What he says about new versions. Pure, so it is tested. */
+object UpdateTalk {
+    private val hey = listOf("Hey, there's a new me! %s is ready. Want it?", "Ooh, a new version: %s. Shall we?", "I've got an upgrade waiting: %s. Ready when you are.")
+    private val thanks = listOf("Whoa, thanks! I'm on %s now.", "Ooh, new me! This is %s.", "That feels good. %s, all yours.")
+    fun ready(version: String) = hey[pick(version, hey.size)].format(version)
+    /** The first note of this version, up to its first full stop, so it fits his bubble. */
+    fun thanks(version: String, notes: List<String>): String = thanks[pick(version, thanks.size)].format(version) + (notes.firstOrNull()?.substringBefore(". ")?.trimEnd('.')?.takeIf { it.length <= 150 }?.let { " $it." } ?: "")
+    const val ASK = "Want me to look for new versions myself? I'd check GitHub over Wi-Fi and download them. Nothing installs until you say yes."
+    private fun pick(s: String, n: Int) = Math.floorMod(s.hashCode(), n)
+
+    fun found(version: String, date: String) = Thought(ThoughtKind.Update, "update:$version:$date", ready(version), listOf(Choice("Update", ThoughtDo.Update), Choice("Later", ThoughtDo.Close)), Mood.Happy)
+    fun installed(version: String, notes: List<String>) = Thought(ThoughtKind.Update, "updated:$version", thanks(version, notes), listOf(Choice("What's new", ThoughtDo.WhatsNew), Choice("Nice!", ThoughtDo.Close)), Mood.Happy)
+    fun ask() = Thought(ThoughtKind.Update, "update:ask", ASK, listOf(Choice("Yes please", ThoughtDo.Watch, "yes"), Choice("No thanks", ThoughtDo.Watch, "no")))
+    fun fresh(t: FreshThing, current: String, date: String) = Thought(ThoughtKind.Fresh, "fresh:$date", Fresh.line(t, current), listOf(Choice("Show me", ThoughtDo.Try, t.tool), Choice("Did it", ThoughtDo.Tried, t.id)), Mood.Curious)
+}
+
+/** Remembers the last version he ran as, so the first look after an update can say so once. */
+object VersionSeen {
+    private fun prefs(c: Context) = c.getSharedPreferences("fresh", Context.MODE_PRIVATE)
+    /** The version he woke up on after an update, once. Null on a first install. */
+    fun arrived(c: Context): String? {
+        val now = BuildConfig.VERSION_NAME; val was = prefs(c).getString("version", null)
+        if (was == now) return null
+        val upgraded = was != null || runCatching { c.packageManager.getPackageInfo(c.packageName, 0).let { it.lastUpdateTime > it.firstInstallTime } }.getOrDefault(false)
+        if (!upgraded) seen(c)
+        return now.takeIf { upgraded }
+    }
+    fun seen(c: Context) = prefs(c).edit().putString("version", BuildConfig.VERSION_NAME).apply()
+    fun notes() = Changelog.entries.firstOrNull { it.version == BuildConfig.VERSION_NAME }?.notes.orEmpty()
+}

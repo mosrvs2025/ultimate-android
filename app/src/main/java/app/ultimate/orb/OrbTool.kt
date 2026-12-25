@@ -224,6 +224,16 @@ private fun CheckIns() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chatty.entries.forEach { c -> androidx.compose.material3.FilterChip(c == chatty, { chatty = c; ThoughtStore.setChatty(context, c) }, { Text(c.label, maxLines = 1) }) } }
         Text(chatty.blurb + ". Never while you drive, in a call or in Do Not Disturb. Close the same kind three times and it stops for a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    if (app.ultimate.files.UpdateLook.able) {
+        var look by remember { mutableStateOf(app.ultimate.files.UpdateLook.on(context)) }
+        Row(card, verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Look for new versions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("Checks GitHub over Wi-Fi and downloads them. Nothing installs until you say yes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            androidx.compose.material3.Switch(look, { look = it; app.ultimate.files.UpdateLook.set(context, it) })
+        }
+    }
     val store = remember { Reminders.get(context) }; val all by store.all.collectAsState()
     var gone by remember { mutableStateOf<Reminder?>(null) }
     Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {

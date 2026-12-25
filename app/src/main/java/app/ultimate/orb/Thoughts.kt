@@ -9,8 +9,8 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer }
-enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** A new version. */ Update, /** Something new to try. */ Fresh }
+enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
 data class Thought(val kind: ThoughtKind, val key: String, val text: String, val choices: List<Choice> = emptyList(), val mood: Mood = Mood.Curious)
@@ -22,6 +22,9 @@ data class DayFacts(
     val alarmAt: Long? = null, val battery: Int? = null, val charging: Boolean = false,
     val waiting: Reminder? = null, val remindersToday: Int = 0, val onForMin: Int = 0,
     /** What people did with your posts since it last told you. */ val cheer: String? = null,
+    /** A newer version that is here and checked. */ val update: String? = null, /** He was just updated to this. */ val arrived: String? = null, val notes: List<String> = emptyList(),
+    /** He may be asked to look for versions himself. */ val mayAsk: Boolean = false,
+    /** Something new you haven't tried, and the version you are on. */ val fresh: FreshThing? = null, val version: String = "",
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -45,13 +48,20 @@ object Thoughts {
         f.event?.takeIf { it.at - f.now in 3 * 60_000L..30 * 60_000L }?.let { e ->
             ok(Thought(ThoughtKind.Event, "event:${e.id}:${e.at}", "${e.title} in ${(e.at - f.now + 30_000) / 60_000} minutes", buildList { if (e.place.isNotBlank()) add(Choice("Directions", ThoughtDo.Directions, e.place)); add(Choice("Got it", ThoughtDo.Close)) }))?.let { return it }
         }
+        // You just updated him: said once, whatever the hour, because you are there.
+        f.arrived?.let { v -> ok(UpdateTalk.installed(v, f.notes))?.let { return it } }
         if (f.hour >= 23 || f.hour < 6) return null
+        // Once a day until it is on.
+        f.update?.let { v -> ok(UpdateTalk.found(v, f.date))?.let { return it } }
         if (m.day == f.date && m.today >= c.perDay || f.now - m.lastAt < c.gapMin * 60_000L) return null
         return listOfNotNull(
             f.battery?.takeIf { it <= 20 && !f.charging }?.let { Thought(ThoughtKind.Battery, "battery:${f.date}", "I'm down to $it%. Plug me in soon?", listOf(Choice("Will do", ThoughtDo.Close)), Mood.Tired) },
             f.cheer?.let { Thought(ThoughtKind.Cheer, "cheer:${f.date}:${it.hashCode()}", it, listOf(Choice("Nice!", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 6..10) morning(f) else null,
             if (f.hour in 20..22) evening(f) else null,
+            if (f.mayAsk) UpdateTalk.ask() else null,
+            // Once a day, at an hour that changes from day to day.
+            f.fresh?.takeIf { f.hour >= 10 + Math.floorMod(f.date.hashCode(), 9) }?.let { UpdateTalk.fresh(it, f.version, f.date) },
             if (f.onForMin >= 60 && f.hour < 23) Thought(ThoughtKind.Break, "break:${f.date}:${f.hour / 4}", "That's ${if (f.onForMin >= 120) "${f.onForMin / 60} hours" else "an hour"} without a break. Stretch a bit?", listOf(Choice("Good idea", ThoughtDo.Close)), Mood.Sleepy) else null,
             if (f.hour in 13..18) Thought(ThoughtKind.HowAreYou, "how:${f.date}", "How's your day going?", Feeling.entries.map { Choice(it.label, ThoughtDo.Feel, it.name) }, Mood.Happy) else null,
         ).firstNotNullOfOrNull { ok(it) }
@@ -116,6 +126,9 @@ object DayReader {
             // An all-day event is on the calendar too, so the day isn't called empty.
             calendar = events != null && events.none { it.allDay && it.startMs < end + 86_400_000L && it.endMs > now },
             alarmAt = runCatching { c.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.triggerTime }.getOrNull(), battery = battery, charging = charging,
-            waiting = r.open(now).maxByOrNull { it.rang }, remindersToday = r.all.value.count { it.at in now until end && it.rang == 0L }, onForMin = onForMin, cheer = runCatching { CheerNews.fresh(c, now, zone) }.getOrNull())
+            waiting = r.open(now).maxByOrNull { it.rang }, remindersToday = r.all.value.count { it.at in now until end && it.rang == 0L }, onForMin = onForMin, cheer = runCatching { CheerNews.fresh(c, now, zone) }.getOrNull(),
+            update = if (app.ultimate.BuildConfig.HAS_FILES) runCatching { app.ultimate.files.UpdateWatcher.find(c)?.versionName }.getOrNull() else null,
+            arrived = VersionSeen.arrived(c), notes = VersionSeen.notes(), mayAsk = app.ultimate.files.UpdateLook.able && !app.ultimate.files.UpdateLook.asked(c),
+            fresh = runCatching { Fresh.next(c, now) }.getOrNull(), version = app.ultimate.BuildConfig.VERSION_NAME)
     }
 }

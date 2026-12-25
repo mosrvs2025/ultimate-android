@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import app.ultimate.orb.Fresh
 import app.ultimate.UltimateApp
 import app.ultimate.core.glassFill
 import app.ultimate.orb.Buddy
@@ -51,7 +52,7 @@ object WatchWave {
     fun receive(app: UltimateApp, text: String): Boolean {
         when (text) {
             "wave:on", "wave:off" -> { on.value = text == "wave:on"; app.getSharedPreferences("watch_link", Context.MODE_PRIVATE).edit().putBoolean("wave", on.value).apply() }
-            "wave:hi" -> { hiAt = System.currentTimeMillis(); OrbService.waved(app) }
+            "wave:hi" -> { Fresh.did(app, "wave"); hiAt = System.currentTimeMillis(); OrbService.waved(app) }
             else -> return false
         }
         return true

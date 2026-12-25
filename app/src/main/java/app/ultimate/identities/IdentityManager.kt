@@ -2,6 +2,7 @@ package app.ultimate.identities
 
 import android.os.SystemClock
 import app.ultimate.UltimateApp
+import app.ultimate.orb.Fresh
 import app.ultimate.tune.IdentitiesBudgetSnapshot
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -96,6 +97,7 @@ class IdentityManager(private val app: UltimateApp) {
 
     fun scanNow() {
         if (scanJob?.isActive == true) return
+        Fresh.did(app, "scan")
         scanJob = scope.launch {
             scanned.value = ScanState(scanning = true, note = scanner.missing())
             try { val all = scanner.scan { h -> scanned.update { it.copy(heard = h) } }; scanned.update { it.copy(heard = all, at = System.currentTimeMillis()) } }
@@ -108,7 +110,7 @@ class IdentityManager(private val app: UltimateApp) {
 
     fun saveBlueprint() {
         val heard = scanned.value.heard; val (place, label) = here(_state.value.decision) ?: return
-        if (heard.isNotEmpty()) keep(place, Blueprints.merge(blueprints.value[place], place, label, heard, System.currentTimeMillis()))
+        if (heard.isNotEmpty()) { Fresh.did(app, "blueprint"); keep(place, Blueprints.merge(blueprints.value[place], place, label, heard, System.currentTimeMillis())) }
     }
     fun forgetBlueprint() { here(_state.value.decision)?.let { keep(it.first, null) } }
     fun keepBlueprintFresh(on: Boolean) { here(_state.value.decision)?.first?.let { p -> blueprints.value[p]?.let { keep(p, it.copy(fresh = on)) } } }

@@ -1,5 +1,7 @@
 package app.ultimate.orb
 
+import app.ultimate.files.UpdateInstallActivity
+import app.ultimate.files.UpdateLook
 import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
 import app.ultimate.play.GameKind
@@ -840,8 +842,10 @@ class OrbService : Service() {
         scope.launch {
             val power = getSystemService(android.os.PowerManager::class.java)
             var since = SystemClock.elapsedRealtime(); var last = since
+            // Fresh from an update he says so soon, not a minute later.
+            var first = VersionSeen.arrived(this@OrbService) != null
             while (true) {
-                delay(60_000)
+                delay(if (first) 4_000 else 60_000); first = false
                 val t = SystemClock.elapsedRealtime()
                 // Slept or dark in between: the stretch of looking at the screen starts over.
                 if (!power.isInteractive || t - last > 150_000) since = t
@@ -852,9 +856,9 @@ class OrbService : Service() {
                     val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
                     val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt())
                     val m = ThoughtStore.memory(this@OrbService)
-                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); if (it.kind == ThoughtKind.Cheer) CheerNews.told(this@OrbService, f.now); f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
+                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); if (it.kind == ThoughtKind.Cheer) CheerNews.told(this@OrbService, f.now); if (it.key.startsWith("updated:")) VersionSeen.seen(this@OrbService); if (it.kind == ThoughtKind.Fresh) f.fresh?.let { x -> Fresh.told(this@OrbService, x.id, f.now) }; f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
                 }.getOrNull() } ?: continue
-                think(said, 15_000); if (said.kind == ThoughtKind.Cheer) speak(said.text)
+                think(said, if (said.kind == ThoughtKind.Update) 25_000 else 15_000); if (said.kind == ThoughtKind.Cheer || said.kind == ThoughtKind.Update) speak(said.text)
             }
         }
     }
@@ -895,6 +899,11 @@ class OrbService : Service() {
             ThoughtDo.Open -> { goAway(); parcel?.let(::sendIntent); parcel = null }
             ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }
             ThoughtDo.NoGame -> { goAway(); noGame = SystemClock.elapsedRealtime() }
+            ThoughtDo.Update -> { goAway(); runCatching { startActivity(Intent(this, UpdateInstallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            ThoughtDo.WhatsNew -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
+            ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Tried -> { Fresh.did(this, c.arg); think(Thought(t.kind, t.key + ":ok", "Nice! I won't bring it up again.", mood = Mood.Happy), 3_200) }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
             ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }

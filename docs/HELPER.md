@@ -65,3 +65,19 @@ Android's alarm clock sets them off, so nothing runs in between. They come back 
 ## What it doesn't do
 
 It doesn't listen by itself: the microphone is on only while the voice card is open.
+
+## His own updates
+
+![New versions and new things](screenshots/buddy-updates.png)
+
+- **A new version**: once a day, in the daytime, he says one is ready. *Update* opens Android's installer, which asks you once more. On the new version he says so, once.
+- **Where it comes from**: a file you put in Downloads, or, in Ultimate+ and only after you say yes, GitHub. He asks GitHub which release is newest, about every six hours on Wi-Fi with a
+  battery that isn't low, and sends nothing about you or the phone (GitHub sees a request from your internet address, as with any website). A download is kept only when its size and fingerprint are the published ones and it is a newer
+  version of this app signed with the same key. Plain Ultimate has no internet permission and never looks.
+- **New things** (`Fresh`): up to once a day he brings up something a recent version added. Each marks itself done where it is really used. *Did it* ends it too. The same thing comes back after three days at the earliest.
+- *Check in on me* set to *Never* stops all of this; the notification about an update stays.
+
+## Chatting offline
+
+"Chat with Alfie" opens a chat that runs on the phone, once you have added Gemma 3 1B (`gemma3-1b-it-int4.task`, 555 MB) from its publisher yourself. It only chats: it can't open, read or change anything. After five minutes idle the next
+answer starts fresh. Without the model nothing changes: questions the phone can't answer are passed on with a tap, as before.
