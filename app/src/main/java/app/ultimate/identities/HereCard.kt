@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.QuestionMark
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -108,7 +109,7 @@ internal fun HereDoCard(where: IdentityId, on: Set<HereDo>, onSet: (HereDo, Bool
         Text("From the next time on. It goes back to how it was when that ends.", Modifier.padding(top = 2.dp, bottom = 4.dp), color = look.dim, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = look.face)
         HereDo.entries.forEach { d ->
             Row(Modifier.fillMaxWidth().toggleable(d in on, role = Role.Switch) { onSet(d, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(d.label, Modifier.weight(1f), color = look.fg, fontSize = 16.sp, fontFamily = look.face); Switch(d in on, null)
+                Text(d.label, Modifier.weight(1f), color = look.fg, fontSize = 16.sp, fontFamily = look.face); Switch(d in on, null, colors = SwitchDefaults.colors(checkedThumbColor = if (look.light) Color.White else look.sheet, checkedTrackColor = look.pulse, uncheckedThumbColor = look.dim, uncheckedTrackColor = look.grid, uncheckedBorderColor = look.dim))
             }
         }
         Text("Something else", Modifier.clip(RoundedCornerShape(50)).clickable(onClick = onMore).padding(vertical = 13.dp), color = look.pulse, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)

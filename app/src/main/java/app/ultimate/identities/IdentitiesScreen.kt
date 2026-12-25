@@ -374,7 +374,7 @@ internal fun IdentitiesHudContent(
                         item("places-header") {
                             SectionHeader(
                                 title = "MY PLACES",
-                                trailing = "${state.places.size} saved · ${state.exampleCount} label${if (state.exampleCount == 1) "" else "s"}",
+                                trailing = "${state.places.size} saved",
                             )
                         }
                         if (state.places.isEmpty()) {
@@ -904,7 +904,7 @@ private fun LearnedPlaceCard(
                 )
             }
             Text(
-                "${place.sampleCount} obs",
+                if (place.sampleCount == 1) "seen once" else "seen ${place.sampleCount} times",
                 color = look.dim,
                 fontSize = 11.sp,
                 fontFamily = look.face,
@@ -913,7 +913,7 @@ private fun LearnedPlaceCard(
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            "$wifiCount hashed Wi-Fi AP${if (wifiCount == 1) "" else "s"} · $btCount BT hash${if (btCount == 1) "" else "es"} · Key: ${place.identityId.enterKey}",
+            "Knows it by $wifiCount Wi-Fi network${if (wifiCount == 1) "" else "s"}" + if (btCount == 0) "" else " and $btCount Bluetooth device${if (btCount == 1) "" else "s"}",
             color = look.dim,
             fontSize = 11.sp,
             fontFamily = look.face,
