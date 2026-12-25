@@ -10,7 +10,7 @@ import app.ultimate.rules.Event as RuleEvent
 
 /**
  * Android hands every posted notification to this service once the user turns on notification access for Ultimate. It keeps
- * the words, never acts on notifications, and stores nothing outside the phone.
+ * the words, only snoozes or dismisses on explicit user action, and stores nothing outside the phone.
  */
 class NotificationCatcher : NotificationListenerService() {
     private val log get() = (application as UltimateApp).notificationLog
@@ -19,6 +19,7 @@ class NotificationCatcher : NotificationListenerService() {
     // When Android (re)connects the listener, whatever is already in the shade is kept too, so nothing shown while it was
     // paused is lost.
     override fun onListenerConnected() {
+        current = java.lang.ref.WeakReference(this)
         log.connected(true)
         // What is playing (video titles, songs) is kept only if the person switched that on in Footprint.
         if (BuildConfig.HAS_FOOTPRINT) runCatching { app.ultimate.footprint.MediaWatcher.start(applicationContext, android.content.ComponentName(this, NotificationCatcher::class.java)) }
@@ -27,6 +28,7 @@ class NotificationCatcher : NotificationListenerService() {
 
     // Samsung and Android can drop the listener to save battery; asking to be bound again brings it back without the user.
     override fun onListenerDisconnected() {
+        if (current?.get() === this) current = null
         log.connected(false)
         LiveNotifications.waiting.value = emptyMap()
         if (BuildConfig.HAS_FOOTPRINT) runCatching { app.ultimate.footprint.MediaWatcher.stop() }
@@ -95,5 +97,24 @@ class NotificationCatcher : NotificationListenerService() {
         LiveNotifications.remove(sbn.key)
         runCatching { app.ultimate.drive.DriveSignal.onRemoved(sbn.packageName) }
         runCatching { if (!log.paused) log.markFate(sbn.key, Fate.fromReason(reason), System.currentTimeMillis()) }
+    }
+
+    override fun onDestroy() {
+        if (current?.get() === this) current = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private var current: java.lang.ref.WeakReference<NotificationCatcher>? = null
+
+        // Only act on the precise live version that was shown, never a replacement or history row.
+        fun actOnAlert(item: Waiting, snooze: Boolean): Boolean = runCatching {
+            val service = current?.get() ?: return false
+            val live = service.getActiveNotifications(arrayOf(item.key))?.singleOrNull() ?: return false
+            if (!live.isClearable || service.waiting(live) != item) return false
+            if (snooze) service.snoozeNotification(item.key, 900_000L)
+            else service.cancelNotification(item.key)
+            true
+        }.getOrDefault(false)
     }
 }
