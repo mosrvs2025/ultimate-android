@@ -1,5 +1,9 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.app.Activity
 import android.content.Context
@@ -467,12 +471,12 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initial
         onCallHelpline = {
             runCatching {
                 c.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(SupportCardEngine.HELPLINE_TEL_URI)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            }.orSay(c)
         },
         onOpenHelplineWeb = {
             runCatching {
                 c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupportCardEngine.HELPLINE_WEB_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            }.orSay(c)
         },
         onOpenHealth = openHealth,
     )
@@ -564,7 +568,7 @@ fun YouTodayContent(
     onOpenHealth: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     val motion = motionOn()
     CompositionLocalProvider(LocalLook provides look) {
         val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors

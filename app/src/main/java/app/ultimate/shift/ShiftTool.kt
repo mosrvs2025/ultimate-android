@@ -1,5 +1,6 @@
 package app.ultimate.shift
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.content.Intent
 import android.provider.Settings
@@ -245,7 +246,7 @@ private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCur
         }
         var hourly by remember { mutableStateOf(shifts.hourly) }
         Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Ask me every hour", fontWeight = FontWeight.SemiBold); Text("At the top of each hour of a shift: which job, or nothing", style = MaterialTheme.typography.bodySmall) }; GooeySwitch(hourly, { hourly = it; shifts.hourly = it; ShiftKeeper.wake() }) }
-        if (!app.ultimate.orb.Reminders.canNotify(c)) TextButton({ runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) } }) { Text("Allow notifications, for questions in your pocket") }
+        if (!app.ultimate.orb.Reminders.canNotify(c)) TextButton({ runCatching { c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, c.packageName)) }.orSay(c) }) { Text("Allow notifications, for questions in your pocket") }
     }
     Panel {
         Text("Your jobs", fontWeight = FontWeight.SemiBold)

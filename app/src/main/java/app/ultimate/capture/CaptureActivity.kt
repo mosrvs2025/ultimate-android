@@ -1,5 +1,6 @@
 package app.ultimate.capture
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -81,7 +82,7 @@ class CaptureActivity : ComponentActivity() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
             say("Allow the camera to film")
             // Refused for good: Android won't ask again, so show where it is switched on.
-            if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+            if (!shouldShowRequestPermissionRationale(Manifest.permission.CAMERA)) runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }.orSay(this)
             finish(); return
         }
         start(Intent(this, CaptureService::class.java).setAction(CaptureService.FILM))

@@ -1,5 +1,6 @@
 package app.ultimate.voice
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -116,7 +117,7 @@ class VoiceActivity : ComponentActivity() {
     /** Whether the helper floats on screen when this card is closed. */
     private var stays by mutableStateOf(false)
     private fun stay(on: Boolean) {
-        if (on && !Settings.canDrawOverlays(this)) { getSharedPreferences("orb", MODE_PRIVATE).edit().putBoolean("on", true).apply(); runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }; return }
+        if (on && !Settings.canDrawOverlays(this)) { getSharedPreferences("orb", MODE_PRIVATE).edit().putBoolean("on", true).apply(); runCatching { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.parse("package:$packageName"))) }.orSay(this); return }
         OrbService.set(this, on); stays = on
     }
     override fun onResume() {
@@ -134,11 +135,11 @@ class VoiceActivity : ComponentActivity() {
             VoiceCard(screen, { level }, prefs.getBoolean("talk", true), prefs.getBoolean("typing", false), carButton(this),
                 onMic = { when (screen.mode) { VoiceMode.Listening -> ear?.done(); else -> { again = 0; start() } } }, onClose = ::finish,
                 onSay = { hear(listOf(it)) }, onRow = { finish(); it.run() },
-                onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) } } },
+                onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
                 onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) },
-                ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) } } })
+                ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         if (savedInstanceState == null) start()
     }
@@ -206,7 +207,7 @@ class VoiceActivity : ComponentActivity() {
         fun intent(c: Context) = Intent(c, VoiceActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         /** The helper is only in the editions that have the launcher. */
         fun here(c: Context) = runCatching { c.packageManager.getActivityInfo(ComponentName(c, VoiceActivity::class.java), 0) }.isSuccess
-        fun open(c: Context) { runCatching { c.startActivity(intent(c)) } }
+        fun open(c: Context) { runCatching { c.startActivity(intent(c)) }.orSay(c) }
 
         private fun alias(c: Context) = ComponentName(c, "app.ultimate.voice.CarButton")
         fun carButton(c: Context) = runCatching { c.packageManager.getComponentEnabledSetting(alias(c)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED }.getOrDefault(false)

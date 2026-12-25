@@ -1,5 +1,6 @@
 package app.ultimate.search
 
+import app.ultimate.core.orSay
 import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -56,7 +57,7 @@ class PaletteSources(
         }
     }
 
-    private fun start(i: Intent) { runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    private fun start(i: Intent) { runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
     private fun tool(id: String, query: String? = null) = show(id, ToolLaunch(query = query))
 
     private fun apps(q: String): List<Hit> {

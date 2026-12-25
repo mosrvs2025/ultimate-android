@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import app.ultimate.moments.DriveFacts
 import app.ultimate.moments.MomentFacts
 import app.ultimate.moments.MomentReader
@@ -290,7 +291,7 @@ class LauncherRepo(context: Context) {
         true
     }.getOrDefault(false)
 
-    fun appInfo(pkg: String) { runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun appInfo(pkg: String) { runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
 
     /** Minutes of use over the last 14 days, when Usage access is allowed; empty otherwise (it is never asked for here). */
     private fun usage(): List<Pair<String, Long>> = runCatching {

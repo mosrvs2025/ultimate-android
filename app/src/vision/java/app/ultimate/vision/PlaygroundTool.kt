@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.gestures.detectTapGestures
 import app.ultimate.air.direction
@@ -307,7 +308,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
             if (calling?.first != who) return@LaunchedEffect
             calling = null
             val direct = context.checkSelfPermission(Manifest.permission.CALL_PHONE) == android.content.pm.PackageManager.PERMISSION_GRANTED
-            runCatching { context.startActivity(android.content.Intent(if (direct) android.content.Intent.ACTION_CALL else android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(who.number))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching { context.startActivity(android.content.Intent(if (direct) android.content.Intent.ACTION_CALL else android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:" + android.net.Uri.encode(who.number))).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
         }
         // A live view of your face with its mesh, and a meter for each move, so you can see what the camera reads.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {

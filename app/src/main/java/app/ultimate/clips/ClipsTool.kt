@@ -1,5 +1,6 @@
 package app.ultimate.clips
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
@@ -132,7 +133,7 @@ private fun ClipsScreen(store: ClipStore, onExit: () -> Unit) {
                             ClipKind.Email -> "Email" to Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:${c.text.trim()}"))
                             else -> null
                         }
-                        action?.let { (label, intent) -> FilledTonalButton({ runCatching { context.startActivity(intent) } }) { Text(label) } }
+                        action?.let { (label, intent) -> FilledTonalButton({ runCatching { context.startActivity(intent) }.orSay(context) }) { Text(label) } }
                         TextButton({ context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, c.text), "Share")) }) { Text("Share") }
                         TextButton({ store.pin(c.id, !c.pinned) }) { Text(if (c.pinned) "Unpin" else "Pin") }
                         TextButton({ store.delete(c.id) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }

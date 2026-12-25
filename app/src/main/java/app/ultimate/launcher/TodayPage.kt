@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -208,7 +209,7 @@ internal fun SearchBarItem(enabled: Boolean) {
         verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Rounded.Search, null, tint = look.dim)
         Text("Search or ask", color = look.dim, fontSize = 16.sp, fontFamily = look.face, modifier = Modifier.weight(1f).padding(start = 12.dp))
-        if (canSpeak) Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = "Say an app") { runCatching { listen.launch(speech) } }
+        if (canSpeak) Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = enabled, onClickLabel = "Say an app") { runCatching { listen.launch(speech) }.orSay(context) }
             .semantics { contentDescription = "Search by voice" }, contentAlignment = Alignment.Center) {
             Icon(Icons.Rounded.Mic, null, tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(22.dp))
         }

@@ -1,5 +1,6 @@
 package app.ultimate.footprint
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.app.SearchManager
 import android.content.Intent
@@ -179,7 +180,7 @@ private fun PlayedRow(p: Played, app: String, open: Boolean, onToggle: () -> Uni
         }
         if (open) Row(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             TextButton({ context.packageManager.getLaunchIntentForPackage(p.pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Open $app") }
-            TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, listOf(p.title, p.artist).filter { it.isNotBlank() }.joinToString(" ")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Look it up") }
+            TextButton({ runCatching { context.startActivity(Intent(Intent.ACTION_WEB_SEARCH).putExtra(SearchManager.QUERY, listOf(p.title, p.artist).filter { it.isNotBlank() }.joinToString(" ")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }) { Text("Look it up") }
             TextButton(onDelete) { Text("Forget", color = MaterialTheme.colorScheme.error) }
         }
     }

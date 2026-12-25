@@ -1,5 +1,9 @@
 package app.ultimate.identities
 
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
+import app.ultimate.core.orSay
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -143,7 +147,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
     val context = LocalContext.current; val app = remember { context.applicationContext as? UltimateApp }
     val rules = app?.rules?.rules?.collectAsStateWithLifecycle()?.value.orEmpty(); val here = state.decision.identity
     // Pulse is the default HUD surface for Identities when no outer look overrides LocalLook.
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     CompositionLocalProvider(LocalLook provides look) {
         IdentitiesHudContent(
             state = state,
@@ -190,6 +194,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             onConfirmPlace = { manager.confirmPlace(it) },
             onRenamePlace = { id, newName -> manager.renamePlace(id, newName) },
             onForgetPlace = { manager.forgetPlace(it) },
+            onJoinPlaces = manager::joinPlaces, onForgetDetails = manager::forgetDetails, onKeepDetails = manager::setKeepDetails,
             onExport = {
                 val json = manager.exportData()
                 clipboard.setText(AnnotatedString(json))
@@ -201,11 +206,11 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             hereDoes = HereDo.entries.filter { d -> rules.any { it.id == d.id(here) && it.enabled } }.toSet(),
             onHereDo = { d, on ->
                 app?.rules?.let { engine -> if (!on) engine.delete(d.id(here)) else if (rules.any { it.id == d.id(here) }) engine.update(d.rule(here)) else engine.add(d.rule(here)) }
-                if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }.orSay(context)
             },
             scan = scan,
             scanActions = ScanActions(startScan, manager::saveBlueprint, manager::forgetBlueprint, manager::keepBlueprintFresh,
-                if (remember(scan.scanning) { manager.scanner.needed().isEmpty() }) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } } }),
+                if (remember(scan.scanning) { manager.scanner.needed().isEmpty() }) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) }.orSay(context) } }),
             onMoreRules = { app?.let { a -> a.tools.firstOrNull { it.id == "rules" }?.let { a.shell.open(it) } } },
         )
     }
@@ -248,22 +253,26 @@ internal fun IdentitiesHudContent(
     onMoreRules: () -> Unit = {},
     scan: ScanState = ScanState(),
     scanActions: ScanActions = ScanActions(),
+    onJoinPlaces: (String, String) -> Unit = { _, _ -> },
+    onForgetDetails: (String) -> Unit = {},
+    onKeepDetails: (Boolean) -> Unit = {},
+    initiallyOpen: String? = null,
 ) {
     // Places with a name come first. Ones it only noticed on its own can pile up (a week of errands), so just the few seen most are shown until asked.
     var allPlaces by rememberSaveable { mutableStateOf(false) }
     val sorted = state.places.sortedWith(compareByDescending<LearnedPlace> { it.confirmed || it.id == state.decision.identity.placeId }.thenByDescending { it.sampleCount })
     val shownPlaces = if (allPlaces) sorted else { val named = sorted.filter { it.confirmed || it.id == state.decision.identity.placeId }; named + (sorted - named.toSet()).take(3) }
     var chosen by rememberSaveable { mutableStateOf<String?>(null) }
+    var openPlace by rememberSaveable(initiallyOpen) { mutableStateOf(initiallyOpen) }
     var only by rememberSaveable { mutableStateOf<RadioKind?>(null) }
     val look = LocalLook.current
     val motion = motionOn()
     val lightTick = rememberLightTick()
     val frameMs by rememberHudFrameClock(active = state.config.enabled, motion = motion)
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
     var showCorrectionPanel by rememberSaveable(initiallyShowCorrection) { mutableStateOf(initiallyShowCorrection) }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = houseContainer(),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -274,7 +283,7 @@ internal fun IdentitiesHudContent(
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Places", color = look.fg, fontFamily = look.face, fontWeight = FontWeight.Medium)
+                        Text("Places")
                         HudTag(
                             label = if (state.config.enabled) "ON" else "OFF",
                             color = if (state.config.enabled) look.pulse else look.dim,
@@ -295,7 +304,7 @@ internal fun IdentitiesHudContent(
                 },
             )
         },
-        modifier = Modifier.background(Brush.verticalGradient(bgColors)),
+        modifier = Modifier.houseBackdrop(look),
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             Row(
@@ -391,6 +400,7 @@ internal fun IdentitiesHudContent(
                                 },
                             )
                         }
+                        item("details") { DetailsCard(state.config.keepDetails) { lightTick(); onKeepDetails(it) } }
                         item("places-header") {
                             SectionHeader(
                                 title = "MY PLACES",
@@ -416,13 +426,8 @@ internal fun IdentitiesHudContent(
                             }
                         } else {
                             items(shownPlaces, key = { it.id }) { place ->
-                                LearnedPlaceCard(
-                                    place = place,
-                                    isCurrent = state.decision.identity.placeId == place.id,
-                                    onConfirm = { lightTick(); onConfirmPlace(place.id) },
-                                    onRename = { newName -> lightTick(); onRenamePlace(place.id, newName) },
-                                    onForget = { lightTick(); onForgetPlace(place.id) },
-                                )
+                                PlaceCard(place, state.details[place.id], state.decision.identity.placeId == place.id, sorted.filter { it.confirmed && !PlaceWords.unnamed(it) }, state.config.keepDetails, openPlace == place.id, { lightTick(); openPlace = if (openPlace == place.id) null else place.id },
+                                    PlaceActs({ lightTick(); onRenamePlace(place.id, it) }, { lightTick(); onJoinPlaces(place.id, it) }, { lightTick(); onConfirmPlace(place.id) }, { lightTick(); onForgetPlace(place.id) }, { lightTick(); onForgetDetails(place.id) }, { lightTick(); onKeepDetails(true) }))
                             }
                             val more = sorted.size - shownPlaces.size
                             if (more > 0) item("more-places") { HudSecondaryButton("Show $more more it noticed in passing", onClick = { lightTick(); allPlaces = true }) }
@@ -836,7 +841,8 @@ internal fun CorrectionCard(
                 Text(
                     "${HereTalk.title(currentDecision)}. Name it and I'll know it next time.",
                     color = look.dim,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
                     fontFamily = look.face,
                 )
             }
@@ -897,90 +903,6 @@ internal fun CorrectionCard(
                     }
                 },
             )
-        }
-    }
-}
-
-@Composable
-private fun LearnedPlaceCard(
-    place: LearnedPlace,
-    isCurrent: Boolean,
-    onConfirm: () -> Unit,
-    onRename: (String) -> Unit,
-    onForget: () -> Unit,
-) {
-    val look = LocalLook.current
-    var renaming by remember { mutableStateOf(false) }
-    var draftName by remember(place.label) { mutableStateOf(place.label) }
-    val wifiCount = (place.wifiCentroid.keys + place.connectedWifiHashes).size
-    val btCount = place.bluetoothHashes.size
-
-    HudCard(borderColor = if (isCurrent) look.ok.copy(alpha = 0.55f) else look.grid) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(place.label, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                HudTag(
-                    label = when {
-                        isCurrent -> "HERE NOW"
-                        place.confirmed -> "NAMED"
-                        else -> "NOTICED"
-                    },
-                    color = when {
-                        isCurrent -> look.ok
-                        place.confirmed -> look.pulse
-                        else -> look.dim
-                    },
-                )
-            }
-            Text(
-                if (place.sampleCount == 1) "seen once" else "seen ${place.sampleCount} times",
-                color = look.dim,
-                fontSize = 11.sp,
-                fontFamily = look.face,
-                style = TextStyle(fontFeatureSettings = "tnum"),
-            )
-        }
-        Spacer(Modifier.height(4.dp))
-        Text(
-            "Knows it by $wifiCount Wi-Fi network${if (wifiCount == 1) "" else "s"}" + if (btCount == 0) "" else " and $btCount Bluetooth device${if (btCount == 1) "" else "s"}",
-            color = look.dim,
-            fontSize = 11.sp,
-            fontFamily = look.face,
-        )
-        if (renaming) {
-            Spacer(Modifier.height(8.dp))
-            OutlinedTextField(
-                value = draftName,
-                onValueChange = { draftName = it },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                label = { Text("Place name", color = look.dim, fontSize = 11.sp) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = look.fg,
-                    unfocusedTextColor = look.fg,
-                    focusedBorderColor = look.pulse,
-                    unfocusedBorderColor = look.grid,
-                ),
-            )
-            Spacer(Modifier.height(6.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HudActionButton("Save name", Icons.Rounded.Check, onClick = {
-                    if (draftName.isNotBlank()) {
-                        onRename(draftName.trim())
-                        renaming = false
-                    }
-                })
-                HudSecondaryButton("Cancel", onClick = { renaming = false; draftName = place.label })
-            }
-        } else {
-            Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!place.confirmed || isCurrent) {
-                    HudSecondaryButton("Confirm", onClick = onConfirm)
-                }
-                HudSecondaryButton("Rename", onClick = { renaming = true })
-                HudSecondaryButton("Forget", onClick = onForget, tint = look.hazard)
-            }
         }
     }
 }
@@ -1079,9 +1001,9 @@ internal fun PrivacyPromiseCard() {
             fontFamily = look.face,
         )
         Spacer(Modifier.height(8.dp))
-        FactRow("Wi-Fi & Bluetooth IDs", "Salted codes only. Names are kept only in a blueprint you save on the Scan page, on this phone")
+        FactRow("Wi-Fi & Bluetooth IDs", "Salted codes only. Names only if you switch on Keep what it picks up, or save a blueprint. On this phone")
         FactRow("Microphone", "Off by default · 4 bands only, PCM zeroed immediately")
-        FactRow("Location / GPS", "Off by default · coarse ~550 m hashed cell only")
+        FactRow("Location / GPS", "A coded ~550 m cell if you allow it. The spot itself only with Keep what it picks up")
         FactRow("Health Connect", "Read only if already granted in Health (never prompted)")
     }
 }
@@ -1204,6 +1126,10 @@ internal fun HudCard(
     content: @Composable () -> Unit,
 ) {
     val look = LocalLook.current
+    if (app.ultimate.core.LocalAlive.current != null) {
+        app.ultimate.core.GlassCard(if (borderColor == null) modifier else modifier.border(1.5.dp, borderColor, RoundedCornerShape(22.dp))) { Column { content() } }
+        return
+    }
     val shape = RoundedCornerShape(20.dp)
     Column(
         modifier
@@ -1274,6 +1200,7 @@ private fun FactRow(label: String, value: String) {
 @Composable
 internal fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Unit) {
     val look = LocalLook.current
+    if (app.ultimate.core.LocalAlive.current != null) { app.ultimate.core.alive.Button(onClick) { Icon(icon, null, Modifier.size(18.dp)); Text(label, Modifier.padding(start = 8.dp)) }; return }
     val shape = RoundedCornerShape(14.dp)
     Row(
         Modifier
@@ -1291,18 +1218,21 @@ internal fun HudActionButton(label: String, icon: ImageVector, onClick: () -> Un
 }
 
 @Composable
-internal fun HudSecondaryButton(label: String, onClick: () -> Unit, tint: Color? = null) {
+internal fun HudSecondaryButton(label: String, onClick: () -> Unit, tint: Color? = null, icon: ImageVector? = null) {
     val look = LocalLook.current
+    val alive = app.ultimate.core.LocalAlive.current != null
     val color = tint ?: look.fg
-    val shape = RoundedCornerShape(12.dp)
-    Box(
+    val shape = RoundedCornerShape(50)
+    Row(
         Modifier
             .clip(shape)
-            .background(if (look.light) look.fg.copy(alpha = 0.05f) else look.grid.copy(alpha = 0.45f))
-            .border(1.dp, if (tint != null) tint.copy(alpha = 0.45f) else look.grid, shape)
+            .background(when { alive -> (tint ?: look.pulse).copy(alpha = 0.12f); look.light -> look.fg.copy(alpha = 0.05f); else -> look.grid.copy(alpha = 0.45f) })
+            .border(1.dp, if (tint != null) tint.copy(alpha = 0.45f) else if (alive) look.pulse.copy(alpha = 0.5f) else look.grid, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
+        icon?.let { Icon(it, null, Modifier.size(16.dp), color) }
         Text(label, color = color, fontSize = 12.sp, fontFamily = look.face)
     }
 }

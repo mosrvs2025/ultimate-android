@@ -1,5 +1,6 @@
 package app.ultimate.keys
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Context
 import android.content.Intent
@@ -157,7 +158,7 @@ internal fun KeysPage(onExit: () -> Unit, ready: KeysReady? = null, first: Int =
         if (state == KeysReady.Off) {
             Text("1 of 2: switch it on", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("Android warns that a keyboard could collect what you type. It says so for every one. This one keeps only the words you use, on this phone, and never in password fields.", color = ink)
-            Button({ runCatching { c.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) } }) { Text("Switch it on") }
+            Button({ runCatching { c.startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) }.orSay(c) }) { Text("Switch it on") }
         } else {
             Text("2 of 2: pick it", color = ink, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text("Your old keyboard stays. The globe on this one takes you back to it.", color = ink)

@@ -11,6 +11,7 @@ import app.ultimate.UltimateApp
 import app.ultimate.audio.model.AudioSettings
 import app.ultimate.audio.model.OutFormat
 import app.ultimate.capture.Capture
+import app.ultimate.orb.Fresh
 import app.ultimate.orb.OrbService
 import app.ultimate.photos.PhotoSettings
 import app.ultimate.photos.PhotoSize
@@ -66,6 +67,7 @@ object Maker {
     fun start(app: UltimateApp, m: Make, f: Found): Boolean {
         if (working != null) return false
         working = m
+        Fresh.did(app, "make")
         scope.launch {
             val r = try { make(app, m, f) } catch (e: CancellationException) { throw e } catch (e: Exception) { Made(f.at, "I couldn't do that with your ${m.of.says}: ${e.message ?: "something went wrong"}.", false) } finally { working = null }
             bring(r)

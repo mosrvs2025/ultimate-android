@@ -1,5 +1,6 @@
 package app.ultimate.social
 
+import app.ultimate.core.orSay
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
@@ -177,7 +178,7 @@ class FriendsTool(context: Context) : Tool {
             } else {
                 Text(url.removePrefix("http://"), color = Color.White, fontSize = 15.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Open here", color = Liquid.teal, fontSize = 14.sp, modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+                    Text("Open here", color = Liquid.teal, fontSize = 14.sp, modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(ctx) })
                     Text("Share link", color = Liquid.teal, fontSize = 14.sp, modifier = Modifier.clickable {
                         ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url), "Share").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
                 }

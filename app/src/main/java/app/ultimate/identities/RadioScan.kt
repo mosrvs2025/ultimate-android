@@ -49,8 +49,11 @@ object Nearness {
 /** One thing in a saved blueprint: how it was heard, and in how many of the scans, the last being number [last]. */
 data class Mark(val kind: RadioKind, val key: String, val name: String, val dbm: Int, val seen: Int, val last: Int)
 
+/** Where a place is, as well as the phone knew: [within] metres. */
+data class Spot(val lat: Double, val lon: Double, val within: Int, val at: Long)
+
 /** What a place sounds like to the phone's radios, gathered over [scans] scans. Kept only when asked for, only on this phone. */
-data class Blueprint(val place: String, val label: String, val firstMs: Long, val lastMs: Long, val scans: Int, val marks: List<Mark>, val fresh: Boolean = true) {
+data class Blueprint(val place: String, val label: String, val firstMs: Long, val lastMs: Long, val scans: Int, val marks: List<Mark>, val fresh: Boolean = true, val spot: Spot? = null) {
     /** Things that are part of the place, not passing by: heard in at least half the scans. */
     val regulars get() = marks.filter { it.seen * 2 >= scans }
 }
@@ -63,7 +66,7 @@ object Blueprints {
     /** Something not heard for this many scans in a row was only passing by. */
     private const val GONE_AFTER = 6
 
-    fun merge(old: Blueprint?, place: String, label: String, heard: List<Heard>, now: Long): Blueprint {
+    fun merge(old: Blueprint?, place: String, label: String, heard: List<Heard>, now: Long, spot: Spot? = null): Blueprint {
         val n = (old?.scans ?: 0) + 1
         val before = old?.marks.orEmpty().associateBy { it.key }
         // A device that hides its name also changes its address every few minutes, so it can't belong to a place.
@@ -73,8 +76,22 @@ object Blueprints {
         }
         val keys = here.mapTo(HashSet()) { it.key }
         val away = before.values.filter { it.key !in keys && n - it.last < GONE_AFTER }
-        return Blueprint(place, label, old?.firstMs ?: now, now, n, (here + away).sortedWith(compareByDescending<Mark> { it.seen }.thenByDescending { it.dbm }).take(MOST), old?.fresh ?: true)
+        return Blueprint(place, label, old?.firstMs ?: now, now, n, (here + away).sortedWith(compareByDescending<Mark> { it.seen }.thenByDescending { it.dbm }).take(MOST), old?.fresh ?: true, better(old?.spot, spot))
     }
+
+    /** The sharper of two, unless it is so old that the place may have been drawn wrong. */
+    fun better(old: Spot?, new: Spot?): Spot? = if (old == null || new != null && new.within <= old.within) new ?: old else old
+
+    /** The blueprints of two entries that are one place. */
+    fun join(a: Blueprint?, b: Blueprint?, place: String, label: String): Blueprint? {
+        if (a == null || b == null) return (a ?: b)?.copy(place = place, label = label)
+        val n = a.scans + b.scans; val here = b.marks.associateBy { it.key }; val also = a.marks.associateBy { it.key }
+        val marks = (here.keys + also.keys).map { k -> val x = also[k]; val y = here[k]; if (x != null && y != null) y.copy(dbm = (x.dbm + y.dbm) / 2, seen = x.seen + y.seen, last = n) else (x ?: y!!).copy(last = n) }
+        return Blueprint(place, label, minOf(a.firstMs, b.firstMs), maxOf(a.lastMs, b.lastMs), n, marks.sortedWith(compareByDescending<Mark> { it.seen }.thenByDescending { it.dbm }).take(MOST), b.fresh, better(b.spot, a.spot))
+    }
+
+    /** With the details kept for every place: soon after the first look, then as often as any other. */
+    fun wanted(b: Blueprint?, now: Long) = b == null || now - b.lastMs >= if (b.scans < 3 || b.spot == null && b.scans < 8) 20 * 60_000L else REFRESH_MS
 
     fun compare(b: Blueprint, heard: List<Heard>): Compared {
         val here = heard.mapTo(HashSet()) { it.key }; val known = b.marks.mapTo(HashSet()) { it.key }
@@ -95,11 +112,12 @@ object Blueprints {
     /** Whether to quietly scan again: the person wants it kept fresh, they are there now for sure, and it has been a while. */
     fun due(b: Blueprint?, sureness: Double, now: Long) = b != null && b.fresh && sureness >= 0.5 && now - b.lastMs >= REFRESH_MS
 
-    fun encode(all: Collection<Blueprint>): String = JSONArray().apply { all.forEach { b -> put(JSONObject().put("place", b.place).put("label", b.label).put("first", b.firstMs).put("last", b.lastMs).put("scans", b.scans).put("fresh", b.fresh)
+    fun encode(all: Collection<Blueprint>): String = JSONArray().apply { all.forEach { b -> put(JSONObject().put("place", b.place).put("label", b.label).put("first", b.firstMs).put("last", b.lastMs).put("scans", b.scans).put("fresh", b.fresh).apply { b.spot?.let { put("spot", JSONArray().put(it.lat).put(it.lon).put(it.within).put(it.at)) } }
         .put("marks", JSONArray().apply { b.marks.forEach { put(JSONObject().put("k", it.kind.name).put("id", it.key).put("n", it.name).put("d", it.dbm).put("s", it.seen).put("l", it.last)) } })) } }.toString()
     fun decode(text: String): List<Blueprint> = JSONArray(text).let { a -> List(a.length()) { i -> a.getJSONObject(i).let { o ->
         Blueprint(o.getString("place"), o.getString("label"), o.getLong("first"), o.getLong("last"), o.getInt("scans"),
-            o.getJSONArray("marks").let { m -> List(m.length()) { k -> m.getJSONObject(k).let { Mark(RadioKind.valueOf(it.getString("k")), it.getString("id"), it.getString("n"), it.getInt("d"), it.getInt("s"), it.getInt("l")) } } }, o.optBoolean("fresh", true))
+            o.getJSONArray("marks").let { m -> List(m.length()) { k -> m.getJSONObject(k).let { Mark(RadioKind.valueOf(it.getString("k")), it.getString("id"), it.getString("n"), it.getInt("d"), it.getInt("s"), it.getInt("l")) } } }, o.optBoolean("fresh", true),
+            o.optJSONArray("spot")?.let { Spot(it.getDouble(0), it.getDouble(1), it.getInt(2), it.getLong(3)) })
     } } }
 }
 
@@ -134,6 +152,15 @@ class RadioScanner(context: Context, private val hasher: () -> RadioHasher) {
         Build.VERSION.SDK_INT >= 31 && !ok(Manifest.permission.BLUETOOTH_SCAN) -> "Bluetooth devices need the Nearby devices permission."
         app.getSystemService(BluetoothManager::class.java)?.adapter?.isEnabled != true -> "Bluetooth is off, so its devices won't show."
         else -> null
+    }
+
+    /** Where the phone already knows it is, from the last few minutes. Nothing new is switched on for it. */
+    fun spot(now: Long = System.currentTimeMillis()): Spot? {
+        if (!ok(Manifest.permission.ACCESS_FINE_LOCATION)) return null
+        val m = app.getSystemService(LocationManager::class.java) ?: return null
+        return runCatching { m.getProviders(true) }.getOrDefault(emptyList()).mapNotNull { p -> runCatching { m.getLastKnownLocation(p) }.getOrNull() }
+            .filter { it.hasAccuracy() && it.accuracy <= 250f && SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 5 * 60_000_000_000L }.minByOrNull { it.accuracy }
+            ?.let { Spot(it.latitude, it.longitude, it.accuracy.roundToInt().coerceAtLeast(1), now) }
     }
 
     /** Listens for [seconds], giving [onHeard] everything so far about twice a second. */

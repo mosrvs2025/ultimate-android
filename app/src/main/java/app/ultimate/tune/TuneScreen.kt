@@ -45,6 +45,9 @@ import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
@@ -129,7 +132,7 @@ fun TuneScreen(manager: TuneManager, onExit: () -> Unit) {
     // Pulse is the default HUD surface for Tune when no outer look overrides LocalLook.
     val nav = LocalShellNav.current
     val declutterTool = nav?.tools?.firstOrNull { it.id == "declutter" }
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     CompositionLocalProvider(LocalLook provides look) {
         TuneHudContent(
             state = state,
@@ -179,10 +182,9 @@ internal fun TuneHudContent(
     val motion = motionOn()
     val lightTick = rememberLightTick()
     val frameMs by rememberHudFrameClock(active = state.report != null, motion = motion)
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = houseContainer(),
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -206,7 +208,7 @@ internal fun TuneHudContent(
                 },
             )
         },
-        modifier = Modifier.background(Brush.verticalGradient(bgColors)),
+        modifier = Modifier.houseBackdrop(look),
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad)) {
             // Section tabs — sized so all 4 tabs stay visible without clipping on a 352 dp screen.

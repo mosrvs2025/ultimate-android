@@ -1,5 +1,6 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.orSay
 import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import android.content.Intent
@@ -464,5 +465,5 @@ private fun shareRecording(context: android.content.Context, r: Recording) {
     val uri = Uri.parse(r.uri)
     val send = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri).putExtra(Intent.EXTRA_SUBJECT, r.name)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = android.content.ClipData.newRawUri(r.name, uri) }
-    runCatching { context.startActivity(Intent.createChooser(send, "Share recording")) }
+    runCatching { context.startActivity(Intent.createChooser(send, "Share recording")) }.orSay(context)
 }

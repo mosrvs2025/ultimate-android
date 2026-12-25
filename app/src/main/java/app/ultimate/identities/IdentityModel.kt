@@ -319,6 +319,8 @@ data class IdentityConfig(
     val enabled: Boolean = false,
     val micBandsEnabled: Boolean = false,
     val coarseGpsEnabled: Boolean = false,
+    /** Keep the names of what is heard at each place, and where it is, on this phone, so the place can be opened and looked at. */
+    val keepDetails: Boolean = false,
 ) {
     companion object {
         val DEFAULT = IdentityConfig(

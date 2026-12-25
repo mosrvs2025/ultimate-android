@@ -1,5 +1,6 @@
 package app.ultimate.studio
 
+import app.ultimate.core.orSay
 import app.ultimate.orb.Fresh
 import app.ultimate.core.glassFill
 import androidx.compose.material.icons.rounded.AutoFixHigh
@@ -256,9 +257,9 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
             icon = { Icon(Icons.Rounded.Movie, null) },
             title = { Text("Export finished") },
             text = { Text("${e.name}\n${formatBytes(e.bytes)} · ${e.width}×${e.height} · ${clock(e.durationMs)}\nSaved in Movies/Ultimate Studio.") },
-            confirmButton = { TextButton({ finished = null; runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }) { Text("Play") } },
+            confirmButton = { TextButton({ finished = null; runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.orSay(ctx) }) { Text("Play") } },
             dismissButton = { Row {
-                TextButton({ runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, Uri.parse(e.uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share video")) } }) { Text("Share") }
+                TextButton({ runCatching { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("video/mp4").putExtra(Intent.EXTRA_STREAM, Uri.parse(e.uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Share video")) }.orSay(ctx) }) { Text("Share") }
                 TextButton({ finished = null }) { Text("Done") }
             } },
         )

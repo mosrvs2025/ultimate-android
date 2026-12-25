@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.core.orSay
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -50,7 +51,7 @@ class MomentActions(private val app: UltimateApp, private val context: Context) 
         val text = m.detail.ifBlank { m.title }
         return when (ClipSmart.kind(text)) {
             ClipSmart.Kind.Json -> listOf(MomentAction("Copy as pretty JSON") { ClipSmart.pretty(text)?.let { copy("JSON", it) } })
-            ClipSmart.Kind.Url -> listOf(MomentAction("Open link") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (text.trim().startsWith("www.")) "https://${text.trim()}" else text.trim())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+            ClipSmart.Kind.Url -> listOf(MomentAction("Open link") { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(if (text.trim().startsWith("www.")) "https://${text.trim()}" else text.trim())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) })
             ClipSmart.Kind.Command -> if (BuildConfig.HAS_TERMINAL && hasTool("terminal")) listOf(MomentAction("Run in Terminal") { app.terminal.type(ClipSmart.command(text), run = false); tool("terminal") }) else emptyList()
             ClipSmart.Kind.Path -> if (hasTool("files")) listOf(MomentAction("Show in Files") { tool("files") }) else emptyList()
             ClipSmart.Kind.Color -> listOf(MomentAction("Copy colour") { copy("Colour", "#" + text.trim().removePrefix("#").uppercase()) })
@@ -65,7 +66,7 @@ class MomentActions(private val app: UltimateApp, private val context: Context) 
         val text = listOf(m.title, m.detail).filter { it.isNotBlank() }.distinct().joinToString("\n")
         if (text.isNotBlank()) add(MomentAction("Copy text") { copy(m.source.label, text) })
         if (m.pkg != null && hasTool("pluck")) add(MomentAction("Inspect in Pluck") { tool("pluck") })
-        if (m.pkg != null) add(MomentAction("App settings") { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${m.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+        if (m.pkg != null) add(MomentAction("App settings") { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${m.pkg}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) })
         if (hasTool("rules")) when (m.source) {
             Source.Notification -> add(MomentAction("Make a rule from this") { tool("rules", "When I get a notification from ${m.app}, ") })
             Source.Clip -> add(MomentAction("Make a rule from this") { tool("rules", "When I copy something, ") })

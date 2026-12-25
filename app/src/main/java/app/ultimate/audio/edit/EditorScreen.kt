@@ -1,5 +1,6 @@
 package app.ultimate.audio.edit
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
@@ -763,12 +764,12 @@ private fun SaveSheet(c: EditorController, s: EditorState, onDismiss: () -> Unit
                     Text("In Music/Ultimate, and in your Library.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(16.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.uri), e.format.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }) {
+                        FilledTonalButton({ runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(e.uri), e.format.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.orSay(context) }) {
                             Icon(Icons.Rounded.PlayArrow, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Play")
                         }
                         FilledTonalButton({
                             val send = Intent(Intent.ACTION_SEND).setType(e.format.mime).putExtra(Intent.EXTRA_STREAM, Uri.parse(e.uri)).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            runCatching { context.startActivity(Intent.createChooser(send, "Share")) }
+                            runCatching { context.startActivity(Intent.createChooser(send, "Share")) }.orSay(context)
                         }) { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Share") }
                     }
                     Spacer(Modifier.height(8.dp))

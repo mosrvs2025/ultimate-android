@@ -1,5 +1,6 @@
 package app.ultimate.edge
 
+import app.ultimate.core.orSay
 import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
@@ -72,7 +73,7 @@ object EdgeControls {
         runCatching { Settings.System.putInt(c.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (rotationLocked(c)) 1 else 0) }
     }
 
-    fun open(c: Context, i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun open(c: Context, i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c) }
     fun wifiPanel(c: Context) = open(c, if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS))
     fun bluetooth(c: Context) = open(c, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
 

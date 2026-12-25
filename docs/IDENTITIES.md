@@ -95,3 +95,12 @@ Verified locally on Linux (JVM + Robolectric + Roborazzi):
 - Real Android Wi-Fi scan throttling, vendor Bluetooth `BluetoothClass` reporting for specific car head units, and bonded-device connection checks across Samsung/Pixel ROMs.
 - Live `Sensor.getPower()` and `BATTERY_PROPERTY_CHARGE_COUNTER` readings over a 24-hour day to calibrate the measured mAh/day budget against Android's own battery stats.
 - Long-running process survival when Android Doze puts the app to sleep (Phase 3 runs in-process while Ultimate is alive; persistent background scheduling and Phase 4 launcher card / Blueprint identity map / rule recipes are deferred).
+
+## Opening a place (3.51.0)
+
+Tap a place under **My places** to open it: where it is, what was picked up there, when you're usually there, and naming.
+
+* **Codes or names.** The learner only ever needed salted codes, so that is all it kept. Codes can't be turned back into names. **Keep what it picks up** (off until it is switched on) also keeps each place's network, tower and Bluetooth names, their usual strength, and one spot on the map (last known location, at most 5 minutes old and good to 250 m). It fills in on the next visit: a look every 20 minutes until there are three, then every 6 hours, only while the screen is on.
+* It is stored in the app's own files, never sent anywhere, and forgotten with the place. Devices that hide their name aren't kept.
+* **Confirming** a place only teaches it the current surroundings when they fit that place. Before 3.51.0 it always did, which could mix two places.
+* **Joining** makes an unnamed place part of a named one. Visits, hours and networks are added together.

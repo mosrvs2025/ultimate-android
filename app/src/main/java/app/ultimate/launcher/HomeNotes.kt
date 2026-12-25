@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -194,7 +195,7 @@ internal fun NotesPanel(notes: HomeNotes, first: Long?, onClose: () -> Unit) {
                             color = Color(0xFF8B98A8), fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     }
                     Key(Icons.Rounded.Share, "Share this note") {
-                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, n.text), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, n.text), null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
                     }
                     Key(Icons.Rounded.Delete, "Delete this note") { gone = notes.remove(n.id) }
                 }

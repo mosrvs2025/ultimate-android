@@ -1,5 +1,6 @@
 package app.ultimate.drive
 
+import app.ultimate.core.orSay
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -125,7 +126,7 @@ internal fun NextTurnCard(onOpenNav: () -> Unit) {
         }
     } else if (!NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)) {
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PartCard).clickable {
-            runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
         }.padding(16.dp)) {
             Text("Show your next turn here: allow Ultimate to read notifications, and Google Maps or Waze turns appear big while you navigate.", color = PartDim, fontSize = 14.sp)
         }
@@ -154,7 +155,7 @@ internal fun TalkRow() {
     if (apps.isEmpty()) return
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(PartCard).padding(vertical = 14.dp, horizontal = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         apps.take(5).forEach { a ->
-            Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable { runCatching { context.startActivity(a.intent) } }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clip(RoundedCornerShape(16.dp)).clickable { runCatching { context.startActivity(a.intent) }.orSay(context) }.padding(6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Image(a.icon.asImageBitmap(), a.label, Modifier.size(52.dp))
                 Text(a.label, color = PartDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
             }
@@ -194,7 +195,7 @@ internal fun MusicAppTile() {
             }.getOrNull()
         }
     } ?: return
-    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(24.dp)).background(PartCard).clickable { runCatching { context.startActivity(app.intent) } }.padding(horizontal = 18.dp),
+    Row(Modifier.fillMaxWidth().height(72.dp).clip(RoundedCornerShape(24.dp)).background(PartCard).clickable { runCatching { context.startActivity(app.intent) }.orSay(context) }.padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Image(app.icon.asImageBitmap(), null, Modifier.size(44.dp))
         Text("Open ${app.label}", color = Color.White, fontSize = 18.sp, modifier = Modifier.padding(start = 14.dp))

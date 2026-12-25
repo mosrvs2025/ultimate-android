@@ -35,6 +35,9 @@ import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.alive.houseContainer
+import app.ultimate.core.alive.houseLook
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -299,7 +302,7 @@ fun YouExportContent(
     onDismissWarning: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
+    val look = houseLook()
     CompositionLocalProvider(LocalLook provides look) {
         val body: @Composable (Modifier) -> Unit = { bodyMod ->
             YouExportBody(
@@ -756,7 +759,7 @@ internal fun YouExportWarningCard(
 @Composable
 fun YouExportWarningDialog(
     pendingLabel: String?,
-    look: LookTokens = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it },
+    look: LookTokens = houseLook(),
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {

@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.content.IntentFilter
@@ -224,7 +225,7 @@ internal fun TodayGlances(app: UltimateApp, facts: Facts?) {
                 // corner button; otherwise Android's battery usage) and the storage (opens the storage map).
                 item("battery") {
                     val tune = TodayBattery.opensTune(ids)
-                    val systemBattery = { runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit }
+                    val systemBattery = { runCatching { context.startActivity(Intent(Intent.ACTION_POWER_USAGE_SUMMARY).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context); Unit }
                     Glance(Modifier.appear("g-bat", seen, 0), if (f.charging) Icons.Rounded.BatteryChargingFull else Icons.Rounded.BatteryStd, "Battery",
                         (f.battery?.let { "$it%" } ?: "–"), TodayBattery.detail(tune, f.charging), ring = f.battery?.let { it / 100f },
                         cornerIcon = if (tune) Icons.AutoMirrored.Rounded.OpenInNew else null, cornerLabel = "Android battery usage", onCorner = systemBattery,

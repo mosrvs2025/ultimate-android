@@ -77,9 +77,9 @@ internal fun problem(a: String, b: String): String? = when { a.length < 8 -> "At
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun BackupScreen(backup: Backup, onExit: () -> Unit, again: (Context) -> Unit = ::restart, locked: () -> Boolean = { false }, unlock: (Context) -> Unit = {}) {
+internal fun BackupScreen(backup: Backup, onExit: () -> Unit, again: (Context) -> Unit = ::restart, work: kotlin.coroutines.CoroutineContext = Dispatchers.IO, locked: () -> Boolean = { false }, unlock: (Context) -> Unit = {}) {
     val c = LocalContext.current; val scope = rememberCoroutineScope()
-    var has by remember { mutableStateOf<Pair<List<Part>, Long>?>(null) }; LaunchedEffect(Unit) { has = withContext(Dispatchers.IO) { backup.look() } }
+    var has by remember { mutableStateOf<Pair<List<Part>, Long>?>(null) }; LaunchedEffect(Unit) { has = withContext(work) { backup.look() } }
     var busy by remember { mutableStateOf<String?>(null) }; var said by remember { mutableStateOf<String?>(null) }
     var one by remember { mutableStateOf("") }; var two by remember { mutableStateOf("") }; var show by remember { mutableStateOf(false) }
     var from by remember { mutableStateOf<Uri?>(null) }; var key by remember { mutableStateOf("") }; var found by remember { mutableStateOf<BackupInfo?>(null) }; var wrong by remember { mutableStateOf<String?>(null) }
@@ -87,7 +87,7 @@ internal fun BackupScreen(backup: Backup, onExit: () -> Unit, again: (Context) -
 
     val make = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { u -> if (u != null) scope.launch {
         busy = "Locking it up\u2026"; said = null; found = null; from = null
-        val r = withContext(Dispatchers.IO) { runCatching { val f = java.io.File(c.cacheDir, "backup.tmp")
+        val r = withContext(work) { runCatching { val f = java.io.File(c.cacheDir, "backup.tmp")
             try {
                 backup.write(f.outputStream(), one.toCharArray())
                 // It only leaves the app once it has been opened again with the same password.
@@ -95,11 +95,11 @@ internal fun BackupScreen(backup: Backup, onExit: () -> Unit, again: (Context) -
                 val sent = (c.contentResolver.openOutputStream(u, "w") ?: error("that place can't be written to")).use { o -> f.inputStream().use { it.copyTo(o) } }
                 check(sent == f.length()) { "only part of it was written" }; i
             } finally { f.delete() } }.onFailure { runCatching { android.provider.DocumentsContract.deleteDocument(c.contentResolver, u) } } }
-        busy = null; r.onSuccess { said = "Saved, after I opened it once to be sure it works. ${it.files} files, ${formatBytes(it.bytes)}. Keep the password: without it nobody can open this, and I can't either."; one = ""; two = "" }.onFailure { said = "It couldn't be saved: ${it.message ?: "something went wrong"}." }
+        busy = null; r.onSuccess { app.ultimate.orb.Fresh.did(c, "backup"); said = "Saved, after I opened it once to be sure it works. ${it.files} files, ${formatBytes(it.bytes)}. Keep the password: without it nobody can open this, and I can't either."; one = ""; two = "" }.onFailure { said = "It couldn't be saved: ${it.message ?: "something went wrong"}." }
     } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { from = u; found = null; wrong = null; key = "" } }
     fun open() { val u = from ?: return; scope.launch { busy = "Opening it\u2026"; wrong = null
-        val r = withContext(Dispatchers.IO) { runCatching { (c.contentResolver.openInputStream(u) ?: error("That file can't be read.")).use { backup.check(it, key.toCharArray()) } } }
+        val r = withContext(work) { runCatching { (c.contentResolver.openInputStream(u) ?: error("That file can't be read.")).use { backup.check(it, key.toCharArray()) } } }
         busy = null; r.onSuccess { found = it; key = "" }.onFailure { wrong = it.message ?: "That file can't be read." } } }
     fun leave() { if (busy == null) { if (found != null) backup.decline(); onExit() } }
     BackHandler { leave() }
