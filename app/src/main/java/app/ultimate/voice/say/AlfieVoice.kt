@@ -71,6 +71,8 @@ class VoiceModel private constructor(private val app: Context) {
     private var maker: VoiceMaker? = null
     private val sounds by lazy { SpeechSounds(SoundList(app.assets.open("voice/sounds.txt").use { it.readBytes() })) }
     private val styles = HashMap<String, FloatArray>()
+    // The files hold half-size numbers and Half.toFloat reads them, which is what the check asks for; it doesn't see that through the lambda.
+    @android.annotation.SuppressLint("HalfFloat")
     private fun style(v: AlfieVoice, length: Int): FloatArray {
         val all = styles.getOrPut(v.id) { val b = java.nio.ByteBuffer.wrap(app.assets.open("voice/${v.id}.voice").use { it.readBytes() }).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer(); FloatArray(b.remaining()) { android.util.Half.toFloat(b.get(it)) } }
         val row = length.coerceIn(0, all.size / 256 - 1); return all.copyOfRange(row * 256, row * 256 + 256)
