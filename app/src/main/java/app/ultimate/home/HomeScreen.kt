@@ -558,8 +558,13 @@ private fun LiveSenses(app: UltimateApp) {
             Text("Live now", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
             sessions.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(s.label, Modifier.weight(1f).clickable { app.tools.firstOrNull { it.id == s.module }?.let { app.shell.open(it) } }, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                    androidx.compose.material3.TextButton({ app.senses.stop(s.id) }) { Text("Stop") }
+                    val place = s.id == app.ultimate.identities.IdentityManager.SESSION_ID
+                    val tool = app.tools.firstOrNull { it.id == s.module || place && it.id == "identities" }
+                    androidx.compose.foundation.layout.Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp)).clickable(enabled = tool != null) { tool?.let { app.shell.open(it) } }.padding(vertical = 6.dp)) {
+                        if (place) { val at by app.identitiesManager.state.collectAsStateWithLifecycle(); Text(app.ultimate.identities.HereTalk.short(at.decision), color = MaterialTheme.colorScheme.onTertiaryContainer) }
+                        else Text(s.label, color = MaterialTheme.colorScheme.onTertiaryContainer)
+                    }
+                    androidx.compose.material3.TextButton({ app.senses.stop(s.id) }) { Text(if (place) "Turn off" else "Stop") }
                 }
             }
             if (sessions.size > 1) androidx.compose.material3.TextButton({ app.senses.stopAll() }) { Text("Stop everything") }

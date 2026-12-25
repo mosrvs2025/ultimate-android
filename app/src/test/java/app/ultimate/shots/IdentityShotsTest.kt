@@ -276,6 +276,7 @@ class IdentityShotsTest {
                             onExit = {},
                             showShellActions = false,
                             initiallyShowCorrection = showCorrection,
+                            hereDoes = setOf(app.ultimate.identities.HereDo.Vibrate),
                         )
                     }
                 }

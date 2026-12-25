@@ -4,6 +4,11 @@ import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import android.app.NotificationManager
+import android.content.Intent
+import android.provider.Settings
+import app.ultimate.UltimateApp
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -95,9 +100,9 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 enum class IdentitiesTab(val label: String) {
-    Overview("Overview"),
-    Places("Places"),
-    Signals("Signals"),
+    Overview("Now"),
+    Places("My places"),
+    Signals("How it knows"),
     Privacy("Privacy"),
 }
 
@@ -128,6 +133,8 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
         if (granted) manager.refreshNow()
     }
 
+    val context = LocalContext.current; val app = remember { context.applicationContext as? UltimateApp }
+    val rules = app?.rules?.rules?.collectAsStateWithLifecycle()?.value.orEmpty(); val here = state.decision.identity
     // Pulse is the default HUD surface for Identities when no outer look overrides LocalLook.
     val look = LocalLook.current.let { if (it == LookTokens.Default) LookTokens.Pulse else it }
     CompositionLocalProvider(LocalLook provides look) {
@@ -184,6 +191,12 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             onDeleteAll = { manager.deleteAllData() },
             onDismissBanner = { manager.dismissBanner() },
             onExit = onExit,
+            hereDoes = HereDo.entries.filter { d -> rules.any { it.id == d.id(here) && it.enabled } }.toSet(),
+            onHereDo = { d, on ->
+                app?.rules?.let { engine -> if (!on) engine.delete(d.id(here)) else if (rules.any { it.id == d.id(here) }) engine.update(d.rule(here)) else engine.add(d.rule(here)) }
+                if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+            },
+            onMoreRules = { app?.let { a -> a.tools.firstOrNull { it.id == "rules" }?.let { a.shell.open(it) } } },
         )
     }
 }
@@ -220,6 +233,9 @@ internal fun IdentitiesHudContent(
     onExit: () -> Unit,
     showShellActions: Boolean = true,
     initiallyShowCorrection: Boolean = false,
+    hereDoes: Set<HereDo> = emptySet(),
+    onHereDo: (HereDo, Boolean) -> Unit = { _, _ -> },
+    onMoreRules: () -> Unit = {},
 ) {
     val look = LocalLook.current
     val motion = motionOn()
@@ -240,9 +256,9 @@ internal fun IdentitiesHudContent(
                 ),
                 title = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Identities", color = look.fg, fontFamily = look.face, fontWeight = FontWeight.Medium)
+                        Text("Places", color = look.fg, fontFamily = look.face, fontWeight = FontWeight.Medium)
                         HudTag(
-                            label = if (state.config.enabled) "ON-DEVICE" else "OFF",
+                            label = if (state.config.enabled) "ON" else "OFF",
                             color = if (state.config.enabled) look.pulse else look.dim,
                         )
                         if (state.micSamplingActive) {
@@ -333,28 +349,12 @@ internal fun IdentitiesHudContent(
                                 )
                             }
                         }
-                        item("hero") {
-                            IdentityHeroCard(
-                                enabled = state.config.enabled,
-                                decision = state.decision,
-                                frameMs = frameMs,
-                                motion = motion,
-                                onConfirm = { lightTick(); onConfirmCurrent() },
-                                onOpenCorrection = {
-                                    lightTick()
-                                    showCorrectionPanel = true
-                                    onSelectTab(IdentitiesTab.Places)
-                                },
-                            )
-                        }
-                        item("evidence") {
-                            EvidenceDetailCard(decision = state.decision)
-                        }
-                        item("signal-summary") {
-                            SignalSummaryStripCard(
-                                statuses = state.signalStatuses,
-                                onViewAll = { lightTick(); onSelectTab(IdentitiesTab.Signals) },
-                            )
+                        if (state.config.enabled) {
+                            item("here") {
+                                HereCard(state.decision, onRight = { lightTick(); onConfirmCurrent() }, onPlace = { lightTick(); onCorrectCurrent(it, it.defaultLabel) },
+                                    onOther = { lightTick(); showCorrectionPanel = true; onSelectTab(IdentitiesTab.Places) })
+                            }
+                            if (state.decision.identity.kind != IdentityKind.Unknown) item("here-does") { HereDoCard(state.decision.identity, hereDoes, { d, on -> lightTick(); onHereDo(d, on) }, onMoreRules) }
                         }
                     }
 
@@ -373,7 +373,7 @@ internal fun IdentitiesHudContent(
                         }
                         item("places-header") {
                             SectionHeader(
-                                title = "LEARNED PLACES (HASHED)",
+                                title = "MY PLACES",
                                 trailing = "${state.places.size} saved · ${state.exampleCount} label${if (state.exampleCount == 1) "" else "s"}",
                             )
                         }
@@ -383,9 +383,9 @@ internal fun IdentitiesHudContent(
                                     Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Icon(Icons.Rounded.Place, null, tint = look.dim, modifier = Modifier.size(20.dp))
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                            Text("No learned places yet", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+                                            Text("No places yet", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                                             Text(
-                                                "Tap \"Correct or label current place\" above to teach Home, Work, Car, Gym, or a custom place. Only salted radio hashes and light/time stats are stored.",
+                                                "Tell it where you are above. Names of networks and addresses are never kept, only codes that can't be read back.",
                                                 color = look.dim,
                                                 fontSize = 12.sp,
                                                 fontFamily = look.face,
@@ -408,6 +408,23 @@ internal fun IdentitiesHudContent(
                     }
 
                     IdentitiesTab.Signals -> {
+                        item("hero") {
+                            IdentityHeroCard(
+                                enabled = state.config.enabled,
+                                decision = state.decision,
+                                frameMs = frameMs,
+                                motion = motion,
+                                onConfirm = { lightTick(); onConfirmCurrent() },
+                                onOpenCorrection = {
+                                    lightTick()
+                                    showCorrectionPanel = true
+                                    onSelectTab(IdentitiesTab.Places)
+                                },
+                            )
+                        }
+                        item("evidence") {
+                            EvidenceDetailCard(decision = state.decision)
+                        }
                         item("signals-header") {
                             val active = state.signalStatuses.values.count { it.availability == SignalAvailability.Active }
                             val denied = state.signalStatuses.values.count { it.availability == SignalAvailability.PermissionDenied }
@@ -492,9 +509,9 @@ private fun OptInToggleCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Environment sensing", color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+                Text("Know where I am", color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                 Text(
-                    if (enabled) "Active · $modeLabel · publishes identity:* on senses bus" else "Off by default · opt-in, runs strictly on-device",
+                    if (enabled) "It checks for a moment now and then, to save battery" else "It learns your places from Wi-Fi, Bluetooth and how you move, and can do things when you get there. It all stays on this phone.",
                     color = look.dim,
                     fontSize = 12.sp,
                     fontFamily = look.face,
@@ -525,25 +542,25 @@ internal fun PermissionRationaleCard(
     HudCard(borderColor = look.pulse.copy(alpha = 0.6f)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Icon(Icons.Rounded.Lock, null, tint = look.pulse, modifier = Modifier.size(18.dp))
-            Text("OPTIONAL PERMISSIONS & PRIVACY", color = look.pulse, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+            Text("WHAT IT USES", color = look.pulse, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Every signal is optional and stays on this phone. Denial is graceful — Identities degrades to Unknown instead of guessing.",
+            "All of it is optional and stays on this phone. Without one of these it just knows a bit less.",
             color = look.fg,
             fontSize = 13.sp,
             fontFamily = look.face,
         )
         Spacer(Modifier.height(8.dp))
-        RationaleRow("Physical activity", "Counts steps to separate Walking from Car vibration.")
-        RationaleRow("Location", "Required by Android to read nearby Wi-Fi fingerprints. Stored salted-hashed only; GPS stays OFF.")
-        RationaleRow("Nearby devices", "Detects paired car Bluetooth head units (salted hashes only).")
-        RationaleRow("Health Connect", "Never requested here — only reads sleep/HR if already granted in Health.")
+        RationaleRow("Physical activity", "To tell walking from driving.")
+        RationaleRow("Location", "Android wants this before an app may see which Wi-Fi is near. GPS stays off.")
+        RationaleRow("Nearby devices", "To notice your car's Bluetooth.")
+        RationaleRow("Health Connect", "Only if you already allowed sleep and heart rate in Health.")
         Spacer(Modifier.height(10.dp))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            HudActionButton("Enable & allow optional permissions", Icons.Rounded.Check, onClick = onEnableWithPerms)
+            HudActionButton("Turn it on", Icons.Rounded.Check, onClick = onEnableWithPerms)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                HudSecondaryButton("Basic sensors only", onClick = onEnableBasicOnly)
+                HudSecondaryButton("On, without these", onClick = onEnableBasicOnly)
                 HudSecondaryButton("Cancel", onClick = onCancel)
             }
         }
@@ -671,14 +688,6 @@ internal fun IdentityHeroCard(
                     fontSize = 12.sp,
                     fontFamily = look.face,
                 )
-                if (enabled) {
-                    Text(
-                        text = "Bus key: ${decision.identity.enterKey}",
-                        color = look.dim,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                    )
-                }
             }
         }
         if (enabled) {
@@ -780,39 +789,6 @@ internal fun EvidenceDetailCard(decision: IdentityDecision) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun SignalSummaryStripCard(
-    statuses: Map<SignalKind, SignalStatus>,
-    onViewAll: () -> Unit,
-) {
-    val look = LocalLook.current
-    HudCard {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("SIGNALS AT A GLANCE", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
-            HudSecondaryButton("Details", onClick = onViewAll)
-        }
-        Spacer(Modifier.height(8.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            SignalKind.entries.forEach { kind ->
-                val avail = statuses[kind]?.availability ?: SignalAvailability.Quiet
-                val color = availabilityColor(avail, look)
-                Row(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(color.copy(alpha = if (look.light) 0.10f else 0.14f))
-                        .border(1.dp, color.copy(alpha = 0.4f), RoundedCornerShape(50))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
-                ) {
-                    StatusDot(color = color, filled = avail == SignalAvailability.Active)
-                    Text("${kind.label.substringBefore(" (")} · ${avail.badge}", color = look.fg, fontSize = 10.sp, fontFamily = look.face)
-                }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CorrectionCard(
@@ -828,20 +804,20 @@ internal fun CorrectionCard(
     HudCard(borderColor = if (expanded) look.pulse.copy(alpha = 0.55f) else look.grid) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
-                Text("CORRECT OR LABEL CURRENT PLACE", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+                Text("NAME THIS PLACE", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
                 Text(
-                    "Current read: ${currentDecision.identity.label}. Teaching updates the on-device fingerprint immediately.",
+                    "${HereTalk.title(currentDecision)}. Name it and I'll know it next time.",
                     color = look.dim,
                     fontSize = 11.sp,
                     fontFamily = look.face,
                 )
             }
             Spacer(Modifier.width(8.dp))
-            HudSecondaryButton(if (expanded) "Close" else "Correct", onClick = onToggleExpand)
+            HudSecondaryButton(if (expanded) "Close" else "Name it", onClick = onToggleExpand)
         }
         if (expanded) {
             Spacer(Modifier.height(10.dp))
-            Text("This is actually…", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
+            Text("This is…", color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
             Spacer(Modifier.height(6.dp))
             val quickChoices = listOf(IdentityKind.Home, IdentityKind.Work, IdentityKind.Car, IdentityKind.Gym, IdentityKind.Custom)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -857,7 +833,7 @@ internal fun CorrectionCard(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            if (kind == IdentityKind.Custom) "Custom…" else kind.defaultLabel,
+                            if (kind == IdentityKind.Custom) "Another place" else kind.defaultLabel,
                             color = if (chosen) look.fg else look.dim,
                             fontSize = 12.sp,
                             fontFamily = look.face,

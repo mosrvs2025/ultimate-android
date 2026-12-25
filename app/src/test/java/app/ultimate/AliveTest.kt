@@ -57,9 +57,16 @@ class AliveTest {
     @Test fun `every tool on the globe can be turned to the front and touched`() {
         val n = 54; val home = List(n) { GlobeMath.place(it, n) }
         home.forEach { assertEquals(1f, it.x * it.x + it.y * it.y + it.z * it.z, 0.001f) }
-        val seen = (0 until 144).flatMap { k -> val s = home.map { GlobeMath.turn(it, k * 0.0873f, GlobeMath.lean(k * 0.0873f)) }; s.indices.filter { GlobeMath.hit(s, s[it].x, s[it].y, 0.2f) == it } }.toSet()
+        fun at(l: GlobeMath.Lie) = home.map(l::of)
+        // Only pushing up and down, and only pushing sideways, from wherever it lies: together that reaches everything.
+        val seen = HashSet<Int>(); for (k in 0 until 24) { var l = GlobeMath.Lie.START.roll(k * 0.262f, 0f); repeat(48) { l = l.roll(0f, 0.131f); val s = at(l); s.indices.filterTo(seen) { GlobeMath.hit(s, s[it].x, s[it].y, 0.2f) == it } } }
         assertEquals(n, seen.size)
-        val s = home.map { GlobeMath.turn(it, 0.6f, 0.30f) }; val f = GlobeMath.facing(s)
+        // What is under the finger goes where the finger goes.
+        val front = GlobeMath.Spot(0f, 0f, 1f); val flat = GlobeMath.Lie(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f))
+        assertTrue(flat.roll(0.2f, 0f).of(front).let { it.x > 0.19f && it.y == 0f }); assertTrue(flat.roll(0f, 0.2f).of(front).let { it.y < -0.19f && it.x == 0f }); assertTrue(flat.roll(-0.2f, -0.2f).of(front).let { it.x < -0.15f && it.y > 0.15f })
+        // It stays a ball after an hour of play.
+        var l = GlobeMath.Lie.START; repeat(20_000) { l = l.roll(0.013f, -0.021f) }; at(l).forEach { assertEquals(1f, it.x * it.x + it.y * it.y + it.z * it.z, 0.002f) }
+        val s = at(GlobeMath.Lie.START); val f = GlobeMath.facing(s)
         assertNotNull(s.getOrNull(f)); assertTrue(s[f].z > 0.9f); assertEquals(null, GlobeMath.hit(s, 3f, 3f, 0.2f))
     }
 }
