@@ -55,6 +55,7 @@ object Commands {
         }
         (words + extra) to action
     } + listOf(
+        listOf("back up", "backup", "restore", "new phone", "move to another phone") to Action("backup", "Back up or restore Ultimate", "Back up and restore", "backup"),
         listOf("charging animation", "charging", "plug in", "glow", "edge light", "pulse", "lightning") to Action("glow", "Pick a charging animation", "Charging animation", "glow"),
         listOf("keyboard", "keys", "typing", "swipe typing", "key sounds", "keys cafe") to Action("keys", "Make a keyboard of your own", "Keyboard", "keys"),
         listOf("orb", "floating button", "bubble", "helper", "buddy", "assistant") to Action("orb", "Turn on the floating helper", "Floating helper", "orb"),
