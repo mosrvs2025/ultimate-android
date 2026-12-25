@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 import app.ultimate.MainActivity
 import app.ultimate.R
 import app.ultimate.UltimateApp
+import app.ultimate.orb.DayReader
+import app.ultimate.orb.WalkAsk
 import app.ultimate.core.Signal
 import app.ultimate.movement.MovementRecorder
 import app.ultimate.movement.MovementService
@@ -54,10 +56,12 @@ object WatchActivity {
                 val spm = p.getOrNull(1)?.toIntOrNull() ?: 0
                 now.value = Now(state, spm, t, p.getOrNull(3)?.toLongOrNull() ?: 0L)
                 val label = when (state) { "walking" -> "Your watch says you started walking"; "running" -> "Your watch says you started running"; else -> "Your watch says you stopped" }
+                // When the helper asks, a notification for the same thing would be one too many.
+                val his = WalkAsk.due(app, t) && app.getSystemService(android.os.PowerManager::class.java).isInteractive && !DayReader.busy(app, false)
                 app.senses.publish(Signal("watch", state, label, mapOf("spm" to spm.toString())))
                 runCatching { FriendsHub.hear(app, state) } // tells the owner's chosen friends, if they asked it to
                 val rec = MovementRecorder.get(app)
-                if ((state == "walking" || state == "running") && !rec.live.value.recording && offers(app)) offer(app, state, spm)
+                if ((state == "walking" || state == "running") && !rec.live.value.recording && !his && offers(app)) offer(app, state, spm)
                 if (state == "still") { boutFirstCount = null; app.getSystemService(NotificationManager::class.java)?.cancel(OFFER_ID) }
             }
             text.startsWith("steps:") -> {

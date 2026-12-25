@@ -138,7 +138,7 @@ class CaptureService : LifecycleService() {
     }
 
     private fun rolling(note: String?, ms: (() -> Long)?) {
-        buzz(60); rolledAt = System.currentTimeMillis(); put(Capture.state.value.copy(phase = Phase.Rolling, left = 0, note = note))
+        app.ultimate.orb.Fresh.did(this, "capture"); buzz(60); rolledAt = System.currentTimeMillis(); put(Capture.state.value.copy(phase = Phase.Rolling, left = 0, note = note))
         ticking = lifecycleScope.launch {
             var n = 0
             while (true) {

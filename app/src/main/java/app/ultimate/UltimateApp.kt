@@ -205,7 +205,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             app.ultimate.home.QuickActions.publishShortcuts(this, tools.map { it.id }.toSet())
             watch.launch { senses.signals.collect { s -> app.ultimate.home.QuickActionsWidget.show(this@UltimateApp, s.label) } }
         }
-        if (BuildConfig.HAS_FILES) app.ultimate.files.UpdateWatcher.arm(this)
+        if (BuildConfig.HAS_FILES) { app.ultimate.files.UpdateWatcher.arm(this); app.ultimate.files.UpdateLook.arm(this) }
         if (BuildConfig.HAS_FOOTPRINT) app.ultimate.footprint.StepSampler.schedule(this)
         // Plug/unplug are heard only while this process lives (Android 8+ never delivers them to manifest receivers).
         if (BuildConfig.HAS_FOOTPRINT || BuildConfig.HAS_CHECKUP) app.ultimate.timeline.ChargeReceiver.register(this)

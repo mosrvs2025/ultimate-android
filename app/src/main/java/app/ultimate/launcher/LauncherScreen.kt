@@ -410,7 +410,17 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         var nowItems by remember { mutableStateOf<List<Now>>(emptyList()) }
         // An app that is already one tap away here doesn't need offering again.
         val onHome = favs.take(settings.favouritesShown).toSet()
-        LaunchedEffect(homePresses, apps.size, onHome) { while (true) { nowItems = repo.now(onHome); delay(30_000) } }
+        // A recording that starts or stops changes the row at once, not at the next look.
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val senses = remember { (context.applicationContext as? app.ultimate.UltimateApp)?.senses }
+        val recordingNow = senses?.sessions?.collectAsState()?.value?.any { it.id == "movement.record" } == true
+        val inFront = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(homePresses, apps.size, onHome, recordingNow) { while (true) {
+            nowItems = repo.now(onHome)
+            // On home he asks about a walk himself.
+            if (inFront.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.ultimate.orb.OrbService.walk(context)
+            delay(30_000)
+        } }
         // The one thing you're in the middle of, if any.
         val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
         val floating by app.ultimate.core.PopOut.active.collectAsState()
@@ -735,10 +745,13 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
             LaunchedEffect(n) { if (motion) { delay(70L * i); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
             var icon by remember(n) { mutableStateOf((n as? Now.App)?.let { repo.icon(it.pkg) }) }
             LaunchedEffect(n) { if (n is Now.App && icon == null) icon = repo.loadIcon(n.pkg) }
+            // A tap is answered on the card itself, before the thing it started has got going.
+            var going by remember(n) { mutableStateOf(false) }
+            LaunchedEffect(going) { if (going) { delay(5_000); going = false } }
             Row(Modifier.scale(0.6f + 0.4f * enter.value).alpha(enter.value.coerceIn(0f, 1f)).clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.22f), th.b.copy(alpha = 0.18f))))
                 .androidxBorder(th.a, th.b)
-                .combinedClickable(onClick = { when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> repo.act(n.id) }; onDone() })
+                .combinedClickable(onClick = { when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> { going = n.id == "movement.record"; repo.act(n.id) } }; onDone() })
                 .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(listOf(th.a, th.b))), contentAlignment = Alignment.Center) {
                     val ic = icon
@@ -747,7 +760,7 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
                 Spacer(Modifier.width(10.dp))
                 Column {
                     Text(n.label, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, fontFamily = look.face)
-                    Text(n.because, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
+                    Text(if (going) "starting…" else n.because, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
                 }
             }
         }

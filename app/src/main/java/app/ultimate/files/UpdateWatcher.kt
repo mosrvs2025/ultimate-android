@@ -3,6 +3,7 @@ package app.ultimate.files
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.activity.compose.setContent
@@ -123,6 +124,14 @@ object UpdateWatcher {
         certs.map { java.security.MessageDigest.getInstance("SHA-256").digest(it.toByteArray()).joinToString("") { b -> "%02x".format(b) } }.toSet()
     }.getOrDefault(emptySet())
 
+    /** A file he downloaded himself: kept only if it is a newer version of this app, signed with the same key. */
+    fun accept(context: Context, file: File): FoundUpdate? {
+        val pm = context.packageManager; val me = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
+        val it = pm.getPackageArchiveInfo(file.path, PackageManager.GET_SIGNING_CERTIFICATES) ?: return null
+        if (!UpdateRules.isUpdate(it.packageName, it.longVersionCode, signers(it), context.packageName, me.longVersionCode, signers(me))) return null
+        return UpdateStash.take(context, file, it.longVersionCode, it.versionName ?: "?")
+    }
+
     fun notify(context: Context, u: FoundUpdate) {
         val prefs = context.getSharedPreferences("updates", Context.MODE_PRIVATE)
         if (prefs.getLong("offered", 0) == u.versionCode && prefs.getString("path", "") == u.file.path) return
@@ -132,7 +141,7 @@ object UpdateWatcher {
         val install = PendingIntent.getActivity(context, 21, Intent(context, UpdateInstallActivity::class.java).putExtra("path", u.file.path).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_stat).setColor(0xFF6750A4.toInt())
             .setContentTitle("Update ready: ${context.getString(R.string.app_name)} ${u.versionName}")
-            .setContentText("Found in Downloads. Tap to install; your data stays.")
+            .setContentText("Tap to install; your data stays.")
             .setContentIntent(install).addAction(0, "Install", install).setAutoCancel(true).build()
         runCatching { nm.notify(31, n) }
     }
@@ -156,6 +165,15 @@ object UpdateStash {
         return FoundUpdate(f, f.name.substringAfter('-').removeSuffix(".apk"), f.name.substringBefore('-').toLong())
     }
 
+    /** Where a download is written until it has been checked. */
+    fun part(c: Context) = File(dir(c), "fetch.part")
+    /** Moves a checked download in, in place of any older copy. */
+    fun take(c: Context, from: File, code: Long, versionName: String): FoundUpdate? {
+        val target = File(dir(c), name(code, versionName)); if (!from.renameTo(target)) return null
+        dir(c).listFiles().orEmpty().filter { it != target }.forEach { it.delete() }
+        return FoundUpdate(target, versionName, code)
+    }
+
     /** Copies [u] in (once) and returns the copy, or null if there is not enough room. */
     fun keep(c: Context, u: FoundUpdate): FoundUpdate? = runCatching {
         val target = File(dir(c), name(u.versionCode, u.versionName))
@@ -165,7 +183,7 @@ object UpdateStash {
             u.file.inputStream().use { i -> tmp.outputStream().use { o -> i.copyTo(o, 1 shl 16) } }
             if (!tmp.renameTo(target)) { tmp.delete(); return null }
         }
-        dir(c).listFiles().orEmpty().filter { it != target }.forEach { it.delete() }
+        dir(c).listFiles().orEmpty().filter { it != target && it != part(c) }.forEach { it.delete() }
         FoundUpdate(target, u.versionName, u.versionCode)
     }.getOrNull()
 }
@@ -199,7 +217,13 @@ class UpdateInstallActivity : ComponentActivity() {
                 androidx.compose.material3.Surface(androidx.compose.ui.Modifier.fillMaxSize()) {
                     androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize().padding(32.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
                         val p = progress.value
-                        if (p == null) androidx.compose.material3.CircularProgressIndicator() else androidx.compose.material3.CircularProgressIndicator(progress = { p })
+                        androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
+                            val ring = androidx.compose.ui.Modifier.size(132.dp)
+                            if (p == null) androidx.compose.material3.CircularProgressIndicator(ring) else androidx.compose.material3.CircularProgressIndicator(progress = { p }, modifier = ring)
+                            // He is the one being updated, so he is here for it.
+                            val look = app.ultimate.orb.Buddy.look(this@UpdateInstallActivity)
+                            if (app.ultimate.BuildConfig.HAS_ORB && look != app.ultimate.orb.BuddyLook.Plain) app.ultimate.orb.BuddyFace(look, if (p == null) app.ultimate.orb.Mood.Curious else app.ultimate.orb.Mood.Happy, androidx.compose.ui.Modifier.size(96.dp))
+                        }
                         androidx.compose.foundation.layout.Spacer(androidx.compose.ui.Modifier.height(18.dp))
                         androidx.compose.material3.Text(status.value, style = androidx.compose.material3.MaterialTheme.typography.titleMedium)
                     }

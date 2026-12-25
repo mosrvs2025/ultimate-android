@@ -1,5 +1,6 @@
 package app.ultimate.studio
 
+import app.ultimate.orb.Fresh
 import app.ultimate.core.glassFill
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -223,7 +224,7 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
     // Android's own photo picker: a grid of the person's videos and photos, no permission needed. New clips go to the cut nearest the playhead.
     var addAt by rememberSaveable { mutableStateOf<Long?>(null) }
     val videos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { manager.addVideos(it, addAt) }
-    val fresh = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) { playhead = 0; selection = null; layerSel = null; panel = null; home = false; manager.startWith(it) } }
+    val fresh = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) { playhead = 0; selection = null; layerSel = null; panel = null; home = false; Fresh.did(context, "film"); manager.startWith(it) } }
     val music = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(manager::addMusic) }
     val any = androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
     val addVideos = { at: Long? -> playing = false; addAt = at; videos.launch(any) }
@@ -294,6 +295,7 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
                 Panel.Adjust -> clip?.let { c -> AdjustPanel(c) { f -> stop(); change(c.id, f) } }
                 Panel.Move -> clip?.let { c -> MovePanel(c) { m -> change(c.id) { it.copy(motion = m) }; playhead = Timeline.offset(project, c.id); playing = true } }
                 Panel.Join -> clip?.let { c -> JoinPanel(c, onPick = { j ->
+                    if (j != Join.Cut) Fresh.did(context, "transition")
                     change(c.id) { it.copy(join = j) }
                     // Play through the cut, so the choice is seen and not imagined.
                     playhead = (Timeline.offset(project, c.id) - 900).coerceAtLeast(0); playing = true

@@ -111,6 +111,7 @@
         </activity>
         <!-- The voice helper: a card over whatever is open. It uses the microphone only while it is on screen. It becomes the phone's
              assistant only if the user picks it in Android's settings. -->
+        <activity android:name="app.ultimate.alfie.ChatActivity" android:exported="false" android:label="Alfie" />
         <activity android:name="app.ultimate.voice.VoiceActivity" android:exported="true" android:label="Ultimate voice" android:launchMode="singleTask"
             android:excludeFromRecents="true" android:taskAffinity="app.ultimate.voice" android:theme="@style/Theme.Ultimate.Overlay"
             android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation">

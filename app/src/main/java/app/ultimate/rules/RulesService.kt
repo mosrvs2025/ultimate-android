@@ -142,6 +142,8 @@ class LiveTriggers(private val context: Context, private val emit: (Event) -> Un
 class RulesBootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED || intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) (context.applicationContext as? UltimateApp)?.rules?.sync()
+        // Back on screen after an update, so he can say so himself.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED && app.ultimate.BuildConfig.HAS_ORB) runCatching { app.ultimate.orb.OrbService.resume(context) }
         // One reading at boot marks the new boot in the battery log, so drain is never computed across the restart.
         if (intent.action == Intent.ACTION_BOOT_COMPLETED) app.ultimate.battery.BatterySampler.sampleAsync(context, "boot")
     }

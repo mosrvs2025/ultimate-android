@@ -12,6 +12,7 @@ import androidx.core.app.ServiceCompat
 import app.ultimate.MainActivity
 import app.ultimate.R
 import app.ultimate.UltimateApp
+import app.ultimate.launcher.NowReader
 
 /**
  * Keeps a movement recording going with the screen off (a run with the phone in a pocket). It exists only while a recording does, and its
@@ -34,7 +35,7 @@ class MovementService : Service() {
         if (intent?.action == ACTION_START) {
             getSystemService(android.app.NotificationManager::class.java)?.cancel(app.ultimate.watch.WatchActivity.OFFER_ID)
             val rec = MovementRecorder.get(application as UltimateApp)
-            if (!rec.live.value.recording && !rec.start()) stopSelf()
+            if (!rec.live.value.recording && !rec.start()) { NowReader.failed(this, rec.live.value.error.orEmpty()); stopSelf() }
         }
         return START_NOT_STICKY
     }

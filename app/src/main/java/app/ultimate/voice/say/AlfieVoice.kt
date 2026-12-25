@@ -16,7 +16,7 @@ enum class AlfieVoice(val id: String, val label: String, val blurb: String, val 
         private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("voice", Context.MODE_PRIVATE)
         fun of(id: String?): AlfieVoice = entries.firstOrNull { it.id == id } ?: LittlePuck
         fun chosen(c: Context): AlfieVoice = if (Spoken.has(c)) of(prefs(c).getString("who", null)) else Phone
-        fun choose(c: Context, v: AlfieVoice) { prefs(c).edit().putString("who", v.id).apply() }
+        fun choose(c: Context, v: AlfieVoice) { app.ultimate.orb.Fresh.did(c, "voice"); prefs(c).edit().putString("who", v.id).apply() }
     }
 }
 

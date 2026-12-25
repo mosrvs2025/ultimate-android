@@ -50,6 +50,14 @@
 -keep class app.ultimate.vision.TeachEchoTool { public <init>(app.ultimate.UltimateApp); }
 -keep class app.ultimate.watch.WatchTool { public <init>(app.ultimate.UltimateApp); }
 
+# Started by name, only in Ultimate+: looks for a new version when you allow it.
+-keep class app.ultimate.files.UpdateFetchWorker { *; }
+
+# Alfie's chat (the genai library ships no rules): its native code reaches these by name, and its options travel as protobuf lite.
+-keep class com.google.mediapipe.tasks.genai.** { *; }
+-keep class app.ultimate.alfie.Gemma { public <init>(); }
+-keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
+
 # The Health screen's camera workout counter registers itself by name.
 -keep class app.ultimate.vision.WorkoutCameraInstall { *; }
 

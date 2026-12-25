@@ -7,6 +7,8 @@ import app.ultimate.UltimateApp
 import app.ultimate.context.HabitModel
 import app.ultimate.context.Prediction
 import app.ultimate.context.SituationReader
+import app.ultimate.orb.OrbService
+import app.ultimate.orb.WalkAsk
 import java.io.File
 
 /** Something worth offering right now: an app, or one of Ultimate's own actions, with why. */
@@ -28,6 +30,8 @@ data class NowContext(
     val habits: List<Prediction>,
     val installed: Set<String>,
     val canRecord: Boolean,
+    /** The helper is out and asks about walks himself, so home doesn't as well. */
+    val helperAsks: Boolean = false,
 )
 
 /**
@@ -39,8 +43,8 @@ data class NowContext(
 object NowSuggest {
     fun suggest(c: NowContext, label: (String) -> String?, shown: Set<String> = emptySet()): List<Now> {
         val out = ArrayList<Now>()
-        if (c.recording) out += Now.Action("movement.open", "Recording", "Movement is recording")
-        else if (c.moving != null && c.canRecord) out += Now.Action("movement.record", if (c.moving == "running") "Record this run" else "Record this walk", "your watch says you're ${c.moving}")
+        if (c.recording) out += Now.Action("movement.open", "Recording", "tap to see it or stop")
+        else if (c.moving != null && c.canRecord && !c.helperAsks) out += Now.Action("movement.record", if (c.moving == "running") "Record this run" else "Record this walk", "your watch says you're ${c.moving}")
         if (c.headphones && c.musicApp != null && c.musicApp in c.installed) label(c.musicApp)?.let { out += Now.App(c.musicApp, it, "your headphones are in") }
         for (p in c.habits) {
             if (out.size >= 3) break
@@ -86,23 +90,29 @@ class LauncherHabits(context: Context) {
 
 /** Reads the moment for [NowSuggest] from the phone: the senses bus (watch walking, a Movement recording) and the audio route. */
 object NowReader {
+    private const val RECORDING = "movement.record"
+    /** "walking" or "running" when the watch said so in the last ten minutes. */
+    fun moving(context: Context): String? = (context.applicationContext as? UltimateApp)?.senses?.recent?.value
+        ?.firstOrNull { it.source == "watch" && it.kind in setOf("walking", "running", "still") }?.takeIf { it.kind != "still" && System.currentTimeMillis() - it.at < 10 * 60_000 }?.kind
+    fun recording(context: Context) = (context.applicationContext as? UltimateApp)?.senses?.sessions?.value?.any { it.id == RECORDING } == true
+    fun canRecord(context: Context) = context.packageName.endsWith(".plus") && context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    fun stopRecording(context: Context) { (context.applicationContext as? UltimateApp)?.senses?.stop(RECORDING) }
+    /** A recording that couldn't start always says why: the helper does when he is out, else a short message. */
+    fun failed(context: Context, why: String) {
+        (context.applicationContext as? UltimateApp)?.senses?.publish(app.ultimate.core.Signal("movement", "failed", why))
+        if (!OrbService.out(context)) android.widget.Toast.makeText(context.applicationContext, "Couldn't start recording" + if (why.isBlank()) "" else ": $why", android.widget.Toast.LENGTH_LONG).show()
+    }
+
     fun read(context: Context, installed: Set<String>, habits: LauncherHabits?): NowContext {
-        val app = context.applicationContext as? UltimateApp
-        val now = System.currentTimeMillis()
-        val lastWatch = app?.senses?.recent?.value?.firstOrNull { it.source == "watch" && it.kind in setOf("walking", "running", "still") }
-        val moving = lastWatch?.takeIf { it.kind != "still" && now - it.at < 10 * 60_000 }?.kind
-        val recording = app?.senses?.sessions?.value?.any { it.id == "movement.record" } == true
         // The music app you actually use (learned from its player and usage), never one picked from a list of popular apps.
         val music = runCatching { MusicApp.current(context, installed) }.getOrNull()
-        val canRecord = app != null && app.packageName.endsWith(".plus") &&
-            context.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        return NowContext(moving, recording, SituationReader.headphones(context), music, habits?.likely(installed).orEmpty(), installed, canRecord)
+        return NowContext(moving(context), recording(context), SituationReader.headphones(context), music, habits?.likely(installed).orEmpty(), installed, canRecord(context), WalkAsk.his(context))
     }
 
     /** Runs one of Ultimate's own actions offered by [NowSuggest]. */
     fun act(context: Context, id: String) {
         when (id) {
-            "movement.record" -> runCatching { context.startForegroundService(Intent().setClassName(context.packageName, "app.ultimate.movement.MovementService").setAction("app.ultimate.movement.START")) }
+            "movement.record" -> runCatching { context.startForegroundService(Intent().setClassName(context.packageName, "app.ultimate.movement.MovementService").setAction("app.ultimate.movement.START")) }.onFailure { failed(context, "Android didn't let it start") }
             "movement.open" -> runCatching { context.startActivity(Intent().setClassName(context.packageName, "app.ultimate.MainActivity").putExtra("app.ultimate.TOOL", "movement").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
         }
     }

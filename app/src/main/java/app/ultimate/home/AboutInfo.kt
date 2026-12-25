@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.46.0", listOf(
+            "Updating is part of the fun now. Your helper tells you when there's a new version, Update opens the installer, and he thanks you when he wakes up on it.",
+            "In Ultimate+ he can look for new versions himself, if you say yes. He checks GitHub over Wi-Fi, and keeps a file only if it is the exact one published there, signed with the same key as the app you have. There's a switch in his settings.",
+            "Now and then he brings up something new you haven't used, until you've tried it. Show me takes you there, Did it ends it. What you have tried is kept on your phone only.",
+            "Record this walk on home answers your tap right away, changes as soon as it is recording, and says why if it can't start. Before, it could take half a minute to change and kept the reason to itself.",
+            "When your helper is out, he is the one who asks if you want a walk or run recorded, and tells you when it starts and when it's saved. At most every two hours, and not for six after Not now.",
+            "Say \"chat with Alfie\" to talk with him offline, if you add a chat model file (555 MB) yourself. It runs on your phone, only chats and can't do anything on it. AI can be wrong.",
+        ), tries = listOf("orb")),
         Entry("3.45.0", listOf(
             "Wave at Alfie with your watch hand and he waves back, with a little double tap on your wrist. Turn it on in Ultimate+ on your watch. It only looks for a wave while your phone's screen is on and he is out.",
             "On the watch, pointing your arm to move the phone's cursor is now called Air pointer.",
