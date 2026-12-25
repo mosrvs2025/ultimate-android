@@ -434,7 +434,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         val blur = Build.VERSION.SDK_INT >= 31 && wm.isCrossWindowBlurEnabled
         val host = ShadeHost(
             tool = { id -> EdgeControls.open(this, Intent(this, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, id)) },
-            android = { later { run(SlotAction(EdgeAction.QuickSettings)) } }, record = { closePanel(); record() },
+            android = { later { run(SlotAction(EdgeAction.QuickSettings)) } }, record = { closePanel(); EdgeControls.open(this, app.ultimate.capture.Record.ask(this)) },
             screenshot = { later { run(SlotAction(EdgeAction.Screenshot)) } }, lock = { closePanel(); run(SlotAction(EdgeAction.LockScreen)) }, blurred = blur)
         val owner = OverlayOwner().also { it.start() }
         val view = object : android.widget.FrameLayout(this) {

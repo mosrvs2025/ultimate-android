@@ -81,6 +81,8 @@ object Changelog {
             "Your own notification shade, in your home screen's colours: the torch, sound, brightness and volume, what's playing, and everything that's waiting. It follows your finger down and back up.",
             "Pull it down from the top of any app, too. Give it the left half of the top edge and Android's own stays on the right, or give it the whole edge.",
             "Push a notification aside to clear it, answer a message right there, or have it come back in 15 minutes.",
+            "Record means everything now: voice, video or your screen, on one page and one card. Tap Record on me, on home, in the shade or on the widget, pick one, and it starts.",
+            "Video keeps filming with the screen off or while you use other apps. Its notification stays up the whole time.",
             "Tap my face on the globe and I come back, wherever I'd got to.",
             "Tap the version number in Settings and everything new is right there. Each new thing has its own Try it, which takes you to it and says what to do.",
             "Every version so far is on the same page. Tap one to open it, or search them all.",

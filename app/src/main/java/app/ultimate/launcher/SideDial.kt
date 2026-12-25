@@ -92,7 +92,7 @@ enum class SideFace(val label: String, val sub: String) {
     Battery("Battery", "How full it is, and when it will be charged."),
     Torch("Torch", "Tap for the flashlight."),
     Timer("Timer", "Tap to set one in your clock app."),
-    Record("Record", "Tap to open the recorder."),
+    Record("Record", "Voice, video or your screen."),
     Drive("Last drive", "How far and how long. Only if you keep trips."),
     ;
 
@@ -138,7 +138,7 @@ internal object SideCards {
             SideFace.Battery -> f.battery?.let { SideCard(face, Icons.Rounded.BatteryStd, "$it%", if (f.charging) "Charging" else "Battery", f.charging) }
             SideFace.Torch -> f.torch?.let { SideCard(face, Icons.Rounded.FlashlightOn, "Torch", if (it) "On" else "Off", it) }
             SideFace.Timer -> SideCard(face, Icons.Rounded.Timer, "Timer", "Set one")
-            SideFace.Record -> SideCard(face, Icons.Rounded.Mic, "Record", "Voice or a talk")
+            SideFace.Record -> SideCard(face, Icons.Rounded.Mic, "Record", "Voice or video")
             SideFace.Drive -> if (driving) SideCard(face, Icons.Rounded.DirectionsCar, "Drive mode", "", lit = true) else f.drive?.let { SideCard(face, Icons.Rounded.DirectionsCar, it.first, it.second) }
         }
     }

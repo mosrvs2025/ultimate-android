@@ -1220,7 +1220,6 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
-            OrbAction("capture", "Capture", tools.firstOrNull { it.id == "capture" }?.icon ?: Icons.Rounded.AutoAwesome, "capture"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
             OrbAction("keep", "Save moment", Icons.Rounded.Favorite, null),
             chakraAction,
@@ -1277,8 +1276,8 @@ class OrbService : Service() {
                 onOpenNote = { n -> close { openNote(n) } }, onCopy = { copy(it) },
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
-                // Record starts recording at once: one tap from anywhere.
-                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
+                // Record asks which: voice, video or the screen. The next tap starts it.
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(app.ultimate.capture.Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE

@@ -587,7 +587,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     SideFace.Note -> { noteFirst = null; notesOpen = true }
                                     SideFace.Next -> clockOpen = true
                                     SideFace.Battery -> onOpenTool("tune", null)
-                                    SideFace.Record -> onOpenTool("recorder", null)
+                                    SideFace.Record -> runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) }.onFailure { onOpenTool("recorder", null) }
                                     SideFace.Drive -> onOpenTool("drive", null)
                                     else -> Unit
                                 } }, modifier = Modifier.align(Alignment.TopEnd).onGloballyPositioned { dialBox = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }.then(if (motion) Modifier.glide(dialGlide, unfolding) else Modifier).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
@@ -738,7 +738,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
         LeavingLayer(leaving, Modifier.fillMaxSize())
         BackHandler(enabled = shadeUp) { shade.close() }
-        if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { onOpenTool("capture", null) }) })
+        if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
         if (confirmClose) PendingCloseDialog(
             onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
             onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },

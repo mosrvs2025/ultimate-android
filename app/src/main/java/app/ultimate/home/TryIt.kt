@@ -23,7 +23,7 @@ object TryIt {
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
         "3.54.0" to listOf("alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "echo-teach|Pick a gesture, then tap Start teaching", "echo-teach|Pick a gesture, then tap Start teaching",
-            "set:Gestures|Turn on Ultimate's shade, then swipe down on home", "set:EdgeGestures|Find Pull down from the top and pick Left half", "set:Gestures|Turn on Ultimate's shade, then tap the dots on a notification", "home|Slide to the globe and tap his face", "", "", ""),
+            "set:Gestures|Turn on Ultimate's shade, then swipe down on home", "set:EdgeGestures|Find Pull down from the top and pick Left half", "set:Gestures|Turn on Ultimate's shade, then tap the dots on a notification", "alfie|Tap your helper, then Record", "capture|Tap Video, then the big button", "home|Slide to the globe and tap his face", "", "", ""),
         "3.53.0" to listOf("home#dig|Slide the clock sideways, then pull down", "home|Slide the clock, then pull one of the lines sideways", "home|Slide the clock to the right to look ahead", "home|Hold any app",
             "alfie#peek|Cover the top of the phone for a second, then take your hand away", "alfie|Rub your helper back and forth", "alfie#five|Tap two of your phones together, gently", "home|Turn the lights off, then touch the screen",
             "home|Open an app, then go home", "identities"),

@@ -4,6 +4,10 @@ Records the screen, or films with the camera while the screen is off or another 
 
 ![Ready to record](screenshots/capture-screen.png) ![Recording](screenshots/capture-rolling.png) ![Camera](screenshots/capture-camera.png)
 
+**One Record (3.54.0).** Voice, Video and Screen share one page (`RecordHub`, whichever tool opened it) and one card (`RecordActivity`). Record on the helper, the home dial, the shade, the widget and the app icon's menu all open that card; the next tap starts. While something records, the card says what and stops it. Editions without Capture keep going straight to the voice recorder.
+
+![The Record card](screenshots/record-card.png)
+
 **Start it** with the big button, with the *Record screen* or *Film* tile in Quick Settings (the page offers to add them), from the [floating helper](HELPER.md)'s tools, or by [saying](VOICE.md) "record my screen" or "record a video in the background". Android asks before every screen recording; that question can't be skipped.
 
 ## The screen

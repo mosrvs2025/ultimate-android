@@ -77,7 +77,7 @@ private val RED = Color(0xFFE53935)
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false, launch: app.ultimate.core.ToolLaunch? = null) {
+fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = null, autoStart: Boolean = false, launch: app.ultimate.core.ToolLaunch? = null, onKind: ((app.ultimate.capture.RecordKind) -> Unit)? = null) {
     var open by rememberSaveable { mutableStateOf(openId) }
     var transcribe by androidx.compose.runtime.remember { mutableStateOf(false) }
     // Asked for one recording (from the home screen) while the Recorder may already be open on something else.
@@ -108,11 +108,12 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
     }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Recorder") }, navigationIcon = { ToolBackButton(onExit) }, actions = { ShellActions() }) },
+        topBar = { TopAppBar(title = { Text(if (onKind == null) "Recorder" else "Record") }, navigationIcon = { ToolBackButton(onExit) }, actions = { ShellActions() }) },
         snackbarHost = { androidx.compose.material3.SnackbarHost(snack) },
         bottomBar = { RecordingBottomBar(actions, m) },
     ) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            onKind?.let { app.ultimate.capture.RecordSwitch(app.ultimate.capture.RecordKind.Voice, enabled = state is RecorderManager.State.Idle, it) }
             Spacer(Modifier.height(16.dp))
             LiveWave(recording?.levels.orEmpty(), recording?.paused == true, Modifier.fillMaxWidth().height(140.dp))
             Spacer(Modifier.height(12.dp))

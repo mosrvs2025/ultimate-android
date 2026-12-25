@@ -63,6 +63,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.UltimateApp
+import app.ultimate.capture.Capture
+import app.ultimate.capture.Record
 import app.ultimate.core.motionOn
 import app.ultimate.edge.EdgeControls
 import app.ultimate.edge.GooSlider
@@ -231,6 +233,7 @@ private fun Controls(host: ShadeHost, app: UltimateApp, ink: Color, away: (() ->
     val quietOk = remember(tick) { nm.isNotificationPolicyAccessGranted }
     val quiet = remember(tick) { nm.currentInterruptionFilter.let { it != NotificationManager.INTERRUPTION_FILTER_ALL && it != NotificationManager.INTERRUPTION_FILTER_UNKNOWN } }
     val ring = remember(tick) { !EdgeControls.muted(context) }; val turns = remember(tick) { !EdgeControls.rotationLocked(context) }; val mayWrite = remember(tick) { EdgeControls.canWriteSettings(context) }
+    val filming by Capture.state.collectAsState(); val recording = filming.busy || remember(tick) { Record.voice(context) }
     fun page(i: Intent) = away { EdgeControls.open(context, i) }
     val big = listOf(
         ShadeTile("Internet", Icons.Rounded.Wifi, says = "Wi-Fi and data") { page(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY)) },
@@ -245,7 +248,7 @@ private fun Controls(host: ShadeHost, app: UltimateApp, ink: Color, away: (() ->
         })
         add(ShadeTile("Rotate", Icons.Rounded.ScreenRotation, turns) { if (mayWrite) { EdgeControls.toggleRotation(context); tick++ } else page(EdgeControls.writeSettingsIntent(context)) })
         host.screenshot?.let { shot -> add(ShadeTile("Picture", Icons.Rounded.Screenshot) { away(shot) }) }
-        if (app.tools.any { it.id == "capture" }) add(ShadeTile("Record", Icons.Rounded.FiberManualRecord) { away(host.record) })
+        if (app.tools.any { it.id == "capture" }) add(ShadeTile("Record", Icons.Rounded.FiberManualRecord, recording.takeIf { it }) { away(host.record) })
         if (app.tools.any { it.id == "mesh" }) add(ShadeTile("Mesh", Icons.Rounded.Hub) { away { host.tool("mesh") } })
         host.lock?.let { lock -> add(ShadeTile("Lock", Icons.Rounded.Lock) { away(lock) }) }
         add(ShadeTile("Settings", Icons.Rounded.Settings) { page(Intent(Settings.ACTION_SETTINGS)) })
