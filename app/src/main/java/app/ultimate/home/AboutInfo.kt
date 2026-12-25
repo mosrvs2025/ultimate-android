@@ -73,7 +73,7 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
-        Entry("3.43.0", listOf(
+        Entry("3.44.0", listOf(
             "Studio opens on your films with one big New video button. Pick videos and photos together from your gallery. Delete old films there too.",
             "Photos work as clips, with a slow camera move, and Freeze holds any frame of a video.",
             "Transitions: tap the square on a cut for Fade, Flash, Zoom, Slide or Spin.",
@@ -81,11 +81,21 @@ object Changelog {
             "On the timeline, drag a text's bar to move it or pull its ends. It stays with the footage it was put on when you cut or move clips.",
             "Twelve filters with a strength slider, plus contrast, colour and warmth. Cut before and Cut after trim at the playhead in one tap.",
             "Fixed: captions could show at the wrong time, or not until you reopened the film. One drag of a slider is now one step to undo.",
-        ), listOf("studio")),
-        Entry("3.42.0", listOf(
+            "Places can show you everything around you: every Wi-Fi network, cell tower and Bluetooth device, live on a radar. Save it as that place's blueprint, and the next scan says what's new and what's gone.",
+            "Places it only noticed in passing no longer crowd out the ones you named.",
+            "Squeeze: Add videos is at the bottom, by your thumb.",
+        ), tries = listOf("studio", "identities")),
+        Entry("3.43.0", listOf(
             "Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.",
             "Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.",
         )),
+        Entry("3.42.0", listOf(
+            "Your helper has a real voice, and you choose it. Five to pick from: tap one and he says hello in it. In the helper's settings, or behind the gear when you talk to him.",
+            "What he says most is recorded, so it comes at once with nothing to download. For everything else, one download (92 MB) lets him say any sentence in his own voice, made on your phone. It times itself first and tells you how quick your phone is with it.",
+            "He tells you when people like your stuff: \"5 people liked your video on TikTok\". Likes, comments, new followers and shares, counted from the notifications your phone already gets. Nothing is looked up online.",
+            "Ask him: \"how many likes did I get today?\", \"who liked my video?\", \"any new followers?\"",
+            "Notification history, Insights, has a new card: who likes your stuff, what got the most, and who shows up most.",
+        ), tries = listOf("orb", "inbox")),
         Entry("3.41.0", listOf(
             "Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.",
             "Pause and go on, put your face in a bubble you can drag around, and the moment you pull down to press Stop is cut out for you.",

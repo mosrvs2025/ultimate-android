@@ -56,3 +56,7 @@
 # WebRTC is reached from native code, so its classes must not be renamed or removed.
 -keep class org.webrtc.** { *; }
 -dontwarn org.webrtc.**
+
+# The voice engine: its native code calls into its Java classes by name. Harmless where it is absent.
+-keep class ai.onnxruntime.** { *; }
+-dontwarn ai.onnxruntime.**
