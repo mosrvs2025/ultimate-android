@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.Context
@@ -612,7 +613,7 @@ private fun AirModeCard(running: Boolean, onStart: () -> Unit, onPractice: () ->
             }
             !allowed -> {
                 Text("Once: in Settings → Accessibility, turn on \"Ultimate Air mode\". It's what lets Ultimate tap and scroll for your hand; it reads nothing on screen.", style = MaterialTheme.typography.bodySmall)
-                Button({ runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Open Accessibility settings") }
+                Button({ runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }) { Text("Open Accessibility settings") }
             }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onStart) { Text(if (AirBridge.practiced(context)) "Start Air mode" else "Learn and start") }

@@ -1,5 +1,6 @@
 package app.ultimate.identities
 
+import app.ultimate.core.orSay
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -201,11 +202,11 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             hereDoes = HereDo.entries.filter { d -> rules.any { it.id == d.id(here) && it.enabled } }.toSet(),
             onHereDo = { d, on ->
                 app?.rules?.let { engine -> if (!on) engine.delete(d.id(here)) else if (rules.any { it.id == d.id(here) }) engine.update(d.rule(here)) else engine.add(d.rule(here)) }
-                if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }
+                if (on && d.quiet && !context.getSystemService(NotificationManager::class.java).isNotificationPolicyAccessGranted) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)) }.orSay(context)
             },
             scan = scan,
             scanActions = ScanActions(startScan, manager::saveBlueprint, manager::forgetBlueprint, manager::keepBlueprintFresh,
-                if (remember(scan.scanning) { manager.scanner.needed().isEmpty() }) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } } }),
+                if (remember(scan.scanning) { manager.scanner.needed().isEmpty() }) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) }.orSay(context) } }),
             onMoreRules = { app?.let { a -> a.tools.firstOrNull { it.id == "rules" }?.let { a.shell.open(it) } } },
         )
     }

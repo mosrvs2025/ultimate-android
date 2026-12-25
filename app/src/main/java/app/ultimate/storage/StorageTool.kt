@@ -1,5 +1,6 @@
 package app.ultimate.storage
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
@@ -307,7 +308,7 @@ internal fun StorageScreen(app: UltimateApp, tool: StorageTool, onExit: () -> Un
                 Text(f.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Text("${formatBytes(f.bytes)} · ${relativeTime(f.modified)}\n${File(f.path).parent}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button({ picked = null; runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(contentUri(context, File(f.path)), FileModel.mimeOf(File(f.path))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with")) } }) { Text("Open") }
+                    Button({ picked = null; runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(contentUri(context, File(f.path)), FileModel.mimeOf(File(f.path))).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "Open with")) }.orSay(context) }) { Text("Open") }
                     if (f.kind == FileKind.Video && app.tools.any { it.id == "squeeze" }) TextButton({
                         picked = null; app.tools.first { it.id == "squeeze" }.let { t -> app.shell.open(t, ToolLaunch(listOf(contentUri(context, File(f.path))))) }
                     }) { Text("Shrink") }

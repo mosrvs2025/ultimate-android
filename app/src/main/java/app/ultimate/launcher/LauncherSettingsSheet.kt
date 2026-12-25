@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import app.ultimate.core.nightFill
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -704,7 +705,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
             val c = androidx.compose.ui.platform.LocalContext.current; var may by remember { mutableStateOf(app.ultimate.checkup.engine.Collector(c).hasUsageAccess()) }
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { may = app.ultimate.checkup.engine.Collector(c).hasUsageAccess() }
             if (how != Goodbye.Fade) Toggle("Apps you leave, too", if (may) "A card with the app's icon and colours goes back into the dock" else "Needs Usage access, to know which app you left. Tap here to allow it.", e.apps && may) { on ->
-                if (may) set(e.copy(apps = on)) else runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                if (may) set(e.copy(apps = on)) else runCatching { c.startActivity(android.content.Intent(android.provider.Settings.ACTION_USAGE_ACCESS_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c)
             }
             if (app.ultimate.BuildConfig.HAS_EDGE_GESTURES && how != Goodbye.Fade && e.apps && android.os.Build.VERSION.SDK_INT >= 30) {
                 var edge by remember { mutableStateOf(app.ultimate.edge.EdgeStore.load(c)) }

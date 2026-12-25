@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.app.Activity
 import android.content.Context
@@ -467,12 +468,12 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initial
         onCallHelpline = {
             runCatching {
                 c.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(SupportCardEngine.HELPLINE_TEL_URI)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            }.orSay(c)
         },
         onOpenHelplineWeb = {
             runCatching {
                 c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(SupportCardEngine.HELPLINE_WEB_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-            }
+            }.orSay(c)
         },
         onOpenHealth = openHealth,
     )

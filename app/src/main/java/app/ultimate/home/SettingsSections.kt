@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.app.NotificationManager
 import android.content.ClipData
@@ -247,7 +248,7 @@ private fun SetupCard(accent: Color) {
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val setup = remember(tick) { setupList(context) }
-    fun open(s: Setup) { runCatching { context.startActivity(s.open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun open(s: Setup) { runCatching { context.startActivity(s.open.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }
     GlassCard(title = if (setup.isEmpty()) "Setup" else "Setup · ${setup.count { it.granted }} of ${setup.size} allowed", accent = accent) {
         if (setup.isEmpty()) Text("This edition needs nothing allowed beyond what Android asks for as you use it.", color = Liquid.dim, fontSize = 13.sp)
         setup.forEach { s ->

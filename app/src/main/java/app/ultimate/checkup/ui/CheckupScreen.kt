@@ -1,5 +1,6 @@
 package app.ultimate.checkup.ui
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.shape.CircleShape
 import android.content.Context
@@ -207,7 +208,7 @@ private fun sevColor(s: String) = when (s) { "Critical" -> Color(0xFFE53935); "W
 @Composable
 private fun ReportCards(p: app.ultimate.checkup.ui.ReportView.Parsed, context: Context) {
     val pm = p.packages
-    fun open(label: String) { val pkg = pm[label] ?: return; runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    fun open(label: String) { val pkg = pm[label] ?: return; runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }
     @Composable fun AppChips(names: List<String>) {
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             names.take(14).forEach { n -> Row(Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainerHighest).clickable(enabled = pm[n] != null) { open(n) }.padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -727,7 +728,7 @@ private fun open(context: Context, fix: Fix) {
         Fix.BatterySettings -> Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
         is Fix.AppSettings -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", fix.packageName, null))
     }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    runCatching { context.startActivity(intent) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+    runCatching { context.startActivity(intent) }.onFailure { runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }
 }
 
 /** What is different since the previous checkup, worst first; the point of checking regularly. */

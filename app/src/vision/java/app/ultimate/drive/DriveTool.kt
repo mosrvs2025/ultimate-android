@@ -1,5 +1,6 @@
 package app.ultimate.drive
 
+import app.ultimate.core.orSay
 import app.ultimate.core.PopOut
 import app.ultimate.launcher.PlayerStrip
 import app.ultimate.launcher.rememberTrack
@@ -367,7 +368,7 @@ private fun navigate(context: Context, dest: String, app: NavApp) {
     val i = Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, app))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     DriveNav.pkg(app)?.let { p -> if (runCatching { context.packageManager.getPackageInfo(p, 0) }.isSuccess) i.setPackage(p) }
     runCatching { context.startActivity(i) }.onFailure {
-        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, NavApp.Any))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(DriveNav.uri(dest, NavApp.Any))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
     }
 }
 
@@ -646,7 +647,7 @@ private fun DrivePage(
     val openMaps = {
         val pkg = DriveSignal.turn.value?.pkg ?: DriveNav.pkg(s.nav)
         val i = pkg?.let { context.packageManager.getLaunchIntentForPackage(it) } ?: Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0"))
-        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; Unit
+        runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context); Unit
     }
     val config = androidx.compose.ui.platform.LocalConfiguration.current
     val tall = config.screenHeightDp >= 600 && config.screenHeightDp > config.screenWidthDp
@@ -737,7 +738,7 @@ private fun DrivePage(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Tile(Icons.Rounded.Mic, "Say where", Modifier.weight(1f)) {
-                runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }
+                runCatching { voice.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PROMPT, "Where to?")) }.orSay(context)
             }
             Tile(Icons.Rounded.Map, DriveText.mapsLabel(s.nav.label, s.nav == NavApp.Any), Modifier.weight(1f)) { openMaps() }
         }
@@ -917,7 +918,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
         WhenDriving.entries.forEach { w -> Choice(w.label, w.sub, s.whenDriving == w) { store.update { it.copy(whenDriving = w) } } }
         if (!Settings.canDrawOverlays(context)) {
             Note("To open Drive mode (and start the dash cam) by itself when the car connects, Android needs \"Display over other apps\" for Ultimate. Without it, you get a notification to tap.")
-            Pill("Allow opening by itself") { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            Pill("Allow opening by itself") { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }
         }
 
         Section("Music")
@@ -993,7 +994,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
 
         Section("Quiet")
         Toggle("Do Not Disturb while Drive mode is open", "Calls from starred contacts still ring, as your phone's Do Not Disturb allows", s.quiet) { v ->
-            if (v && !DriveQuiet.allowed(context)) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            if (v && !DriveQuiet.allowed(context)) runCatching { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
             store.update { it.copy(quiet = v) }
         }
         Spacer(Modifier.height(24.dp))
@@ -1036,7 +1037,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
         if (kept.isEmpty()) Note("Nothing saved yet. A bump, a sudden stop or Keep this saves the clip here.")
         kept.forEach { c ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Card).clickable {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(c.uri), "video/mp4").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
             }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(c.why, color = Color.White, fontSize = 16.sp)
@@ -1301,13 +1302,13 @@ private fun BadSpots(spots: List<BadSpot>, kept: List<KeptClip>) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Bumps in the road", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             Text("Share a report", color = Accent, fontSize = 15.sp, modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable {
-                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, RoadMath.report(spots.take(10))), null)) }
+                runCatching { context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, RoadMath.report(spots.take(10))), null)) }.orSay(context)
             }.padding(10.dp))
         }
         spots.take(if (all) 30 else 3).forEach { p ->
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
                 val at = String.format(java.util.Locale.US, "%.5f,%.5f", p.lat, p.lon)
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(RoadMath.size(p.strongest))})"))) }
+                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("geo:$at?q=$at(${Uri.encode(RoadMath.size(p.strongest))})"))) }.orSay(context)
             }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(12.dp).clip(CircleShape).background(if (p.strongest >= RoadMath.BIG_G) Rec else Color(0xFFFFB300)))
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {

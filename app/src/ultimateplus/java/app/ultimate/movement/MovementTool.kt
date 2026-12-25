@@ -1,5 +1,6 @@
 package app.ultimate.movement
 
+import app.ultimate.core.orSay
 import app.ultimate.core.nightFill
 import android.Manifest
 import android.content.pm.PackageManager
@@ -430,7 +431,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
                 st.address?.let { addr ->
                     Text("Every camera on one page (open on a computer, the Quest or another phone):", color = WorldColors.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
                     Text("${addr.removePrefix("http://")}/cameras", color = Color.White, fontSize = 14.sp)
-                    Text("Open it", color = WorldColors.teal, fontSize = 13.sp, modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$addr/cameras")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } })
+                    Text("Open it", color = WorldColors.teal, fontSize = 13.sp, modifier = Modifier.clickable { runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("$addr/cameras")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(ctx) })
                 }
             }
         }

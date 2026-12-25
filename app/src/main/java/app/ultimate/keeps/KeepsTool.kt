@@ -1,5 +1,6 @@
 package app.ultimate.keeps
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.content.ClipData
 import android.content.Context
@@ -283,7 +284,7 @@ private fun KeepPhotos(at: Long, now: Long) {
     if (may) LaunchedEffect(at, now) { found = withContext(Dispatchers.IO) { runCatching { photos(c, at) }.getOrDefault(emptyList()) } }
     if (!may) Pill(Icons.Rounded.PhotoLibrary, "Show photos from around then") { ask.launch(need) }
     else if (found.isNotEmpty()) LazyRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { items(found, key = { it.first.toString() }) { (u, b) ->
-        Image(b.asImageBitmap(), "A photo from around then", Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)).clickable { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) } }, contentScale = ContentScale.Crop) } }
+        Image(b.asImageBitmap(), "A photo from around then", Modifier.size(84.dp).clip(RoundedCornerShape(16.dp)).clickable { runCatching { c.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(u, "image/*").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.orSay(c) }, contentScale = ContentScale.Crop) } }
 }
 private fun photos(c: Context, at: Long): List<Pair<Uri, Bitmap>> {
     val near = 10 * 60_000L; val base = MediaStore.Images.Media.EXTERNAL_CONTENT_URI

@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import app.ultimate.drive.MusicApp
 import android.content.Context
 import android.content.Intent
@@ -113,7 +114,7 @@ object NowReader {
     fun act(context: Context, id: String) {
         when (id) {
             "movement.record" -> runCatching { context.startForegroundService(Intent().setClassName(context.packageName, "app.ultimate.movement.MovementService").setAction("app.ultimate.movement.START")) }.onFailure { failed(context, "Android didn't let it start") }
-            "movement.open" -> runCatching { context.startActivity(Intent().setClassName(context.packageName, "app.ultimate.MainActivity").putExtra("app.ultimate.TOOL", "movement").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            "movement.open" -> runCatching { context.startActivity(Intent().setClassName(context.packageName, "app.ultimate.MainActivity").putExtra("app.ultimate.TOOL", "movement").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context)
         }
     }
 }

@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.core.orSay
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateLook
 import app.ultimate.keeps.KeepTalk
@@ -801,7 +802,7 @@ class OrbService : Service() {
     private fun quick(key: String) {
         val audio = getSystemService(android.media.AudioManager::class.java)
         fun key(code: Int) { audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code)); audio.dispatchMediaKeyEvent(android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code)) }
-        fun panel(action: String) { bloomClose?.invoke(); runCatching { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        fun panel(action: String) { bloomClose?.invoke(); runCatching { startActivity(Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
         when (key) {
             "prev" -> key(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS); "next" -> key(android.view.KeyEvent.KEYCODE_MEDIA_NEXT); "playpause" -> key(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             "volup" -> audio.adjustStreamVolume(android.media.AudioManager.STREAM_MUSIC, android.media.AudioManager.ADJUST_RAISE, android.media.AudioManager.FLAG_SHOW_UI)
@@ -974,12 +975,12 @@ class OrbService : Service() {
             ThoughtDo.Open -> { goAway(); parcel?.let(::sendIntent); parcel = null }
             ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }
             ThoughtDo.NoGame -> { goAway(); noGame = SystemClock.elapsedRealtime() }
-            ThoughtDo.Update -> { goAway(); runCatching { startActivity(Intent(this, UpdateInstallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            ThoughtDo.WhatsNew -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Update -> { goAway(); runCatching { startActivity(Intent(this, UpdateInstallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
+            ThoughtDo.WhatsNew -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
-            ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
-            ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
             ThoughtDo.Made -> { goAway(); Maker.last?.let { made(it, c.arg) } }
             ThoughtDo.Tried -> { Fresh.did(this, c.arg); think(Thought(t.kind, t.key + ":ok", "Nice! I won't bring it up again.", mood = Mood.Happy), 3_200) }
@@ -988,9 +989,9 @@ class OrbService : Service() {
             ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }
             ThoughtDo.Alarm -> { goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
                 // The clock app opens with the time filled in, for you to change or save.
-                runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+                runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
             ThoughtDo.Work -> { val back = Shifts.get(this).act(c.arg); ShiftKeeper.wake(); if (back == null) goAway() else think(Thought(t.kind, t.key + ":ok", back, mood = Mood.Happy), if (back.length > 60) 9_000 else 3_200) }
-            ThoughtDo.Directions -> { goAway(); runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(c.arg))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+            ThoughtDo.Directions -> { goAway(); runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(c.arg))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
         }
     }
 
@@ -1086,7 +1087,7 @@ class OrbService : Service() {
     /** Opens a notification the way tapping it in the shade would; if it is gone from the shade, opens its app. */
     private fun openNote(n: GlanceNote) {
         val sent = LiveNotifications.intent(n.key)?.let(::sendIntent) ?: false
-        if (!sent) packageManager.getLaunchIntentForPackage(n.pkg)?.let { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
+        if (!sent) packageManager.getLaunchIntentForPackage(n.pkg)?.let { runCatching { startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
     }
 
     private fun copy(text: String) {

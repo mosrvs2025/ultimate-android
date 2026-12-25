@@ -1,5 +1,6 @@
 package app.ultimate.capture
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.app.StatusBarManager
 import android.content.ComponentName
@@ -147,7 +148,7 @@ internal fun CaptureScreen(onExit: () -> Unit, first: Mode = Mode.Screen) {
     var clips by remember { mutableStateOf(emptyList<Clip>()) }; LaunchedEffect(saved) { clips = withContext(Dispatchers.IO) { Capture.clips(c) } }
     LaunchedEffect(s.busy, s.mode) { if (s.busy) mode = s.mode }
     CapturePage(s, { level.value }, mode, look, clips, onExit, { mode = it }, { look = it; Capture.keep(c, it) },
-        onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) } }, onPause = { Capture.pause(c) },
+        onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) }.orSay(c) }, onPause = { Capture.pause(c) },
         live = { if (mode == Mode.Camera && !s.busy) Viewfinder(look.front) })
 }
 
@@ -184,7 +185,7 @@ internal fun CapturePage(
                         Pick("Picture", Sharp.entries.map { it to it.label }, look.sharp) { onLook(look.copy(sharp = it)) }
                         Flip("Extra smooth", "60 pictures a second, for games", look.smooth) { onLook(look.copy(smooth = it)) }
                         Flip("My face in a bubble", "Drag it around, tap it to change its size", look.face) { v ->
-                            onLook(look.copy(face = v)); if (v && !Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }
+                            onLook(look.copy(face = v)); if (v && !Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }.orSay(c)
                         }
                         Flip("Clean ending", "Cuts out the moment you pull down to stop", look.tidy) { onLook(look.copy(tidy = it)) }
                     }
@@ -297,7 +298,7 @@ private fun Clips(clips: List<Clip>) = Column(Modifier.fillMaxWidth(), verticalA
     Text("Yours", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(clips, key = { it.uri.toString() }) { k ->
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.width(196.dp).animateItem()) { Column {
-            Box(Modifier.fillMaxWidth().aspectRatio(1.35f).background(Color(0xFF10151C)).clickable(onClickLabel = "Play") { runCatching { c.startActivity(CaptureService.play(c, k.uri)) } }, contentAlignment = Alignment.Center) {
+            Box(Modifier.fillMaxWidth().aspectRatio(1.35f).background(Color(0xFF10151C)).clickable(onClickLabel = "Play") { runCatching { c.startActivity(CaptureService.play(c, k.uri)) }.orSay(c) }, contentAlignment = Alignment.Center) {
                 var pic by remember(k.uri) { mutableStateOf<ImageBitmap?>(null) }; LaunchedEffect(k.uri) { pic = withContext(Dispatchers.IO) { runCatching { c.contentResolver.loadThumbnail(k.uri, android.util.Size(480, 480), null).asImageBitmap() }.getOrNull() } }
                 pic?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Icon(Icons.Rounded.PlayArrow, "Play", Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).padding(8.dp), tint = Color.White)
@@ -306,8 +307,8 @@ private fun Clips(clips: List<Clip>) = Column(Modifier.fillMaxWidth(), verticalA
             Text((if (k.mode == Mode.Screen) "Screen" else "Camera") + ", " + CaptureMath.size(k.bytes), Modifier.padding(start = 12.dp, end = 12.dp, top = 10.dp), fontWeight = FontWeight.SemiBold, maxLines = 1)
             Text(DateUtils.getRelativeTimeSpanString(k.at).toString(), Modifier.padding(horizontal = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                IconButton({ runCatching { c.startActivity(CaptureService.share(k.uri)) } }) { Icon(Icons.Rounded.Share, "Share") }
-                IconButton({ runCatching { c.startActivity(CaptureService.shrink(c, k.uri)) } }) { Icon(Icons.Rounded.Compress, "Make smaller") }
+                IconButton({ runCatching { c.startActivity(CaptureService.share(k.uri)) }.orSay(c) }) { Icon(Icons.Rounded.Share, "Share") }
+                IconButton({ runCatching { c.startActivity(CaptureService.shrink(c, k.uri)) }.orSay(c) }) { Icon(Icons.Rounded.Compress, "Make smaller") }
                 IconButton({ gone = k }) { Icon(Icons.Rounded.Delete, "Delete") }
             }
         } }

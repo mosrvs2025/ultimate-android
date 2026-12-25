@@ -1,4 +1,5 @@
 package app.ultimate.mesh
+import app.ultimate.core.orSay
 import app.ultimate.mesh.home.NetworkPolicy
 import app.ultimate.drive.SceneLink
 
@@ -123,10 +124,10 @@ class MeshTool(context: Context) : Tool {
             onAudio = { a -> camNode.controller.updateConfig { it.copy(audio = a) } },
             onAway = { a -> camNode.controller.updateConfig { it.copy(policy = if (a) NetworkPolicy.PRIVATE_NETWORK else NetworkPolicy.LOCAL_ONLY) } },
             onApprove = { camNode.grants.approve(it) }, onRevoke = { camNode.grants.revoke(it) }, onForget = { camNode.grants.forget(it) },
-            onOpenSettings = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            onOpenSettings = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) },
             starters = camStarters, onMayStart = { fp, on -> camNode.setMayStart(fp, on) },
             canStartInBackground = overlayOk,
-            onAllowBackgroundStart = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } },
+            onAllowBackgroundStart = { runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION, android.net.Uri.fromParts("package", context.packageName, null)).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) },
         )
         val askBluetooth = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { manager.startBluetooth() }
         val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { manager.start(code) }
@@ -634,7 +635,7 @@ class MeshTool(context: Context) : Tool {
                 if (own.isNotEmpty()) Text("This phone: " + own.joinToString(" · ") { (a, v) -> "$a (${v.label})" }, style = MaterialTheme.typography.labelSmall, fontFamily = FontFamily.Monospace)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (tailscale != null) FilledTonalButton({ context.startActivity(tailscale) }) { Text("Open Tailscale") }
-                    else FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) } }) { Text("Get Tailscale") }
+                    else FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(context) }) { Text("Get Tailscale") }
                 }
                 Text("Cameras are only ever shown from devices whose owner turned sharing on there, and that device shows that it is being watched.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }

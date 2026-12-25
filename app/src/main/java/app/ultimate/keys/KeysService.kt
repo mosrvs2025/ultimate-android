@@ -1,5 +1,6 @@
 package app.ultimate.keys
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -149,7 +150,7 @@ class KeysService : InputMethodService() {
         val p = KeysPanel(this, v.paint, below, { s -> told.down(null); asking?.let { it.append(s); hearing() } ?: run { typist.sign(s); refresh() } }, { told.down(null); if (asking == null) { typist.delete(); refresh() } }, { shut(); refresh() }); fill(p)
         val top = (KeysView.STRIP * resources.displayMetrics.density).toInt(); b.addView(p, FrameLayout.LayoutParams(-1, v.height - top).apply { topMargin = top }); panel = p
     }
-    private fun page() { requestHideSelf(0); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "keys")) } }
+    private fun page() { requestHideSelf(0); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "keys")) }.orSay(this) }
 
     // ---- asking the helper
 

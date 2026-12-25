@@ -95,7 +95,7 @@ internal fun BackupScreen(backup: Backup, onExit: () -> Unit, again: (Context) -
                 val sent = (c.contentResolver.openOutputStream(u, "w") ?: error("that place can't be written to")).use { o -> f.inputStream().use { it.copyTo(o) } }
                 check(sent == f.length()) { "only part of it was written" }; i
             } finally { f.delete() } }.onFailure { runCatching { android.provider.DocumentsContract.deleteDocument(c.contentResolver, u) } } }
-        busy = null; r.onSuccess { said = "Saved, after I opened it once to be sure it works. ${it.files} files, ${formatBytes(it.bytes)}. Keep the password: without it nobody can open this, and I can't either."; one = ""; two = "" }.onFailure { said = "It couldn't be saved: ${it.message ?: "something went wrong"}." }
+        busy = null; r.onSuccess { app.ultimate.orb.Fresh.did(c, "backup"); said = "Saved, after I opened it once to be sure it works. ${it.files} files, ${formatBytes(it.bytes)}. Keep the password: without it nobody can open this, and I can't either."; one = ""; two = "" }.onFailure { said = "It couldn't be saved: ${it.message ?: "something went wrong"}." }
     } }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { u -> if (u != null) { from = u; found = null; wrong = null; key = "" } }
     fun open() { val u = from ?: return; scope.launch { busy = "Opening it\u2026"; wrong = null

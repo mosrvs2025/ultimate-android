@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.orSay
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.animateFloat
 import android.Manifest
@@ -179,7 +180,7 @@ internal fun ClockPanel(modifier: Modifier = Modifier, /** Android is about to a
         if (!allowed) {
             Text(if (refused) "Android said no. You can allow Calendar for Ultimate in its app settings." else "See what's on your calendar, right here. It stays on this phone.", color = look.dim, fontSize = 13.sp, fontFamily = look.face, modifier = Modifier.padding(start = 6.dp, end = 6.dp, bottom = 8.dp))
             Wide(if (refused) "Open app settings" else "Show my events", Modifier.fillMaxWidth()) {
-                if (refused) go(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) else { onAsking(); runCatching { ask.launch(Manifest.permission.READ_CALENDAR) } }
+                if (refused) go(context, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))) else { onAsking(); runCatching { ask.launch(Manifest.permission.READ_CALENDAR) }.orSay(context) }
             }
         } else {
             val mine = ScheduleMath.onDay(events, day, zone)

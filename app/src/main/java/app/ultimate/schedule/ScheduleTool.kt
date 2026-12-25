@@ -1,5 +1,6 @@
 package app.ultimate.schedule
 
+import app.ultimate.core.orSay
 import android.Manifest
 import android.content.ContentUris
 import android.content.Intent
@@ -176,7 +177,7 @@ private fun DaySection(label: String, list: List<CalEvent>, rule: WorkRule, zone
         val past = !e.allDay && e.endMs <= now
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable {
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, e.id)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(ctx)
             }.padding(vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

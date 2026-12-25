@@ -1,5 +1,6 @@
 package app.ultimate.inbox
 
+import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.provider.Settings
@@ -306,7 +307,7 @@ private fun AppSheet(a: AppSignal, log: NotificationLog, from: Long, onRead: (Bu
             behind?.let { b -> Text("Who and what", fontWeight = FontWeight.SemiBold); BehindRows(b, System.currentTimeMillis(), onRead) }
             Button({
                 val i = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, a.pkg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                runCatching { context.startActivity(i) }
+                runCatching { context.startActivity(i) }.orSay(context)
             }, Modifier.fillMaxWidth()) { Text("Quiet ${a.app} in Android") }
             OutlinedButton({ log.excluded = log.excluded + a.pkg; log.deleteApp(a.pkg); onDismiss() }, Modifier.fillMaxWidth()) { Text("Stop keeping its history") }
             Text("Android lets you turn off each kind of notification an app sends, so you can keep messages and drop the promotions.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
