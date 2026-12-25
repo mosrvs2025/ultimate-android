@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.47.0", listOf(
+            "Say \"save this moment\" and it becomes a keepsake: a living picture with the time, the place, the song and your heart rate, as far as your phone knows them. Add words after it, like \"save this moment, first snow\".",
+            "The sky in it is the sky you had: the sun as high as it was there at that minute, and the moon in its real shape. The orb beats at your heart rate from then. Hold it to feel that heartbeat.",
+            "Alfie catches each one. From the watch it's Save this moment, which has its own icon, so you can put it on a button. There's also a quick settings tile, and it can be a wrist or air gesture.",
+            "Add ten seconds of sound right after, name the place once and it knows it next time, and see your photos from around then. Glasses photos join when they reach your gallery.",
+            "A week, a month, half a year or a year later, he brings the moment back.",
+            "Nothing is kept unless you ask, and keepsakes stay on your phone. Share sends a picture of one, with the place only if you named it.",
+        ), tries = listOf("keeps")),
         Entry("3.46.0", listOf(
             "Updating is part of the fun now. Your helper tells you when there's a new version, Update opens the installer, and he thanks you when he wakes up on it.",
             "In Ultimate+ he can look for new versions himself, if you say yes. He checks GitHub over Wi-Fi, and keeps a file only if it is the exact one published there, signed with the same key as the app you have. There's a switch in his settings.",

@@ -2,6 +2,12 @@ package app.ultimate.orb
 
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateLook
+import app.ultimate.keeps.KeepTalk
+import app.ultimate.keeps.Keeps
+import app.ultimate.keeps.Keepsake
+import app.ultimate.keeps.SkyColors
+import app.ultimate.keeps.SkyMath
+import app.ultimate.keeps.gather
 import app.ultimate.launcher.NowReader
 import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
@@ -9,6 +15,7 @@ import app.ultimate.play.GameKind
 import app.ultimate.play.PlayActivity
 import app.ultimate.voice.VoiceActivity
 
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.ui.draw.drawBehind
@@ -208,7 +215,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchWalks(); watchMoves(); watchVibes(); watchTravel() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchWalks(); watchKeeps(); watchMoves(); watchVibes(); watchTravel() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -310,7 +317,7 @@ class OrbService : Service() {
         Buddy.awake.value = true; runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
         scope.cancel()
-        listOfNotNull(awayView, orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
+        listOfNotNull(awayView, orbView, bloomView, peekView, targetView, thoughtView, tailView, splatView, keepView).forEach { v -> runCatching { wm.removeViewImmediate(v) } }
         orbView = null; bloomView = null; peekView = null; targetView = null
         runCatching { owner.stop() }
         super.onDestroy()
@@ -832,7 +839,7 @@ class OrbService : Service() {
     // ---- What it has on its mind ----
 
     private var thoughtView: View? = null
-    private val thought = MutableStateFlow<Thought?>(null)
+    internal val thought = MutableStateFlow<Thought?>(null)
     private val thoughtShown = MutableStateFlow(false)
     private var thoughtJob: kotlinx.coroutines.Job? = null
     /** The face that goes with what it is saying. */
@@ -866,6 +873,23 @@ class OrbService : Service() {
             }
         }
     }
+
+    // ---- a moment you keep: the light of the screen falls into him, and he says what he has
+    private var keepView: View? = null
+    private fun watchKeeps() { scope.launch { Keeps.kept.collect { k -> if (Travel.away.value == null && getSystemService(android.os.PowerManager::class.java).isInteractive && !DayReader.hushed(this@OrbService)) catchIt(k) } } }
+    private fun catchIt(k: Keepsake) {
+        dropKeep(); halt()
+        val (sw, sh) = screen(); val h = SkyMath.height(k, java.time.ZoneId.systemDefault()); val (a, b) = SkyColors.at(h)
+        fun say() { if (Buddy.voice.value == null && bloomView == null) think(Thought(ThoughtKind.Keep, "kept:${k.at}", KeepTalk.kept(k), listOf(Choice("See it", ThoughtDo.Keep, "${k.at}"), Choice("Undo", ThoughtDo.Unkeep, "${k.at}")), Mood.Happy), 7_000) }
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { say(); return }
+        val to = androidx.compose.ui.geometry.Offset(orbParams.x + orbPx / 2f, orbParams.y + orbPx / 2f); val p = androidx.compose.runtime.mutableFloatStateOf(0f)
+        val v = compose { androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { gather(p.floatValue, to, orbPx / 2f, b, a, k.at) } }
+        if (runCatching { wm.addView(v, overlayParams(sw, sh, touchable = false)) }.isFailure) { say(); return }
+        keepView = v; feels.value = Mood.Whoa
+        android.animation.ValueAnimator.ofFloat(0f, 1f).apply { duration = 1_150; interpolator = android.view.animation.LinearInterpolator(); addUpdateListener { p.floatValue = it.animatedValue as Float }
+            addListener(object : android.animation.AnimatorListenerAdapter() { override fun onAnimationEnd(x: android.animation.Animator) { if (keepView === v) { dropKeep(); feels.value = null; orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); say() } } }) }.start()
+    }
+    private fun dropKeep() { keepView?.let { runCatching { wm.removeView(it) } }; keepView = null }
 
     /** Walks your watch notices, and what became of a recording. */
     private fun watchWalks() {
@@ -921,7 +945,7 @@ class OrbService : Service() {
     private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
     private fun closed(t: Thought) { if (t.kind != ThoughtKind.Work && t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
 
-    private fun choose(t: Thought, c: Choice) {
+    internal fun choose(t: Thought, c: Choice) {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()
@@ -934,6 +958,8 @@ class OrbService : Service() {
             ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
             ThoughtDo.Walk -> walk(c.arg)
+            ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
+            ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
             ThoughtDo.Tried -> { Fresh.did(this, c.arg); think(Thought(t.kind, t.key + ":ok", "Nice! I won't bring it up again.", mood = Mood.Happy), 3_200) }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
@@ -1057,6 +1083,7 @@ class OrbService : Service() {
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
             OrbAction("capture", "Capture", tools.firstOrNull { it.id == "capture" }?.icon ?: Icons.Rounded.AutoAwesome, "capture"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
+            OrbAction("keep", "Save moment", Icons.Rounded.Favorite, null),
             chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),
             OrbAction("storage", "Storage", tools.firstOrNull { it.id == "storage" }?.icon ?: Icons.Rounded.AutoAwesome, "storage"),
@@ -1112,7 +1139,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record starts recording at once: one tap from anywhere.
-                close { if (a.key == "voice") VoiceActivity.open(this) else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE

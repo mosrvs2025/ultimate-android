@@ -19,11 +19,20 @@ class VoiceParserTest {
 
     private fun kind(s: Say): String = when (s) {
         is Say.Play -> "play ${s.app?.label ?: "-"} ${s.what ?: "-"}"; is Say.Media -> s.key.name; is Say.Volume -> if (s.steps > 0) "up" else "down"; is Say.Go -> "go ${s.saved?.name ?: s.to}"
-        is Say.Hop -> "hop ${s.to}"; is Say.Film -> "film ${s.what ?: "stop"}"; is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
+        is Say.Hop -> "hop ${s.to}"; is Say.Film -> "film ${s.what ?: "stop"}"; is Say.Keep -> if (s.show) "moments" else "keep ${s.note}".trim(); is Say.Work -> "work ${s.what} ${s.job}".trim(); is Say.Open -> "open ${s.app.label}"; is Say.Note -> "note ${s.text}"; is Say.Call -> "call ${s.who}"; is Say.Dash -> "dash ${s.what}"; is Say.Tell -> "tell ${s.what}"; is Say.Remind -> "remind ${s.text.lowercase()} ${if (s.at == null) "when" else s.again.name.lowercase()}"; Say.Reminders -> "reminders"; is Say.Buddy -> if (s.show) "stay" else "hide"; Say.Help -> "help"; Say.Stop -> "bye"; is Say.Question -> "?"
         is Say.Control -> when (val q = s.quick) { is Quick.Timer -> "timer ${q.seconds}"; is Quick.Alarm -> "alarm ${q.hour}:${q.minute}"; is Quick.Sum -> "sum ${q.answer}"; is Quick.Controls -> "set ${q.list[0].name} ${q.value ?: q.on}" }
     }
 
     private val known = """
+save this moment|keep
+hey can you save this moment please|keep
+remember this moment|keep
+remember this|keep
+save this moment first snow|keep First snow
+Keep this moment, because Dad laughed.|keep Dad laughed
+show me my moments|moments
+open my keepsakes|moments
+keep that clip|dash Keep
 play suno|play Suno -
 play some music on suno|play Suno -
 hey can you play sue no|play Suno -

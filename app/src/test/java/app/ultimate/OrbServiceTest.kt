@@ -72,6 +72,17 @@ class OrbServiceTest {
         assertTrue(windows().isEmpty())
     }
 
+    @Test fun heCatchesAMomentAndUndoLetsItGo() {
+        ShadowSettings.setCanDrawOverlays(true); val controller = Robolectric.buildService(OrbService::class.java).create()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        idle(100); val orb = windows().single(); val keeps = app.ultimate.keeps.Keeps.get(context); val before = keeps.all.value.size
+        val k = keeps.save("First snow")!!; idle(200)
+        val light = windows().single { it !== orb }; assertTrue("touches must pass through", (light.layoutParams as WindowManager.LayoutParams).flags and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE != 0)
+        idle(1_600); assertFalse(light.isAttachedToWindow); assertEquals("kept:${k.at}", controller.get().thought.value?.key)
+        controller.get().choose(controller.get().thought.value!!, controller.get().thought.value!!.choices.single { it.label == "Undo" }); idle(100); assertEquals(before, keeps.all.value.size)
+        controller.destroy()
+    }
+
     @Test fun withoutPermissionItStopsQuietly() {
         ShadowSettings.setCanDrawOverlays(false)
         Robolectric.buildService(OrbService::class.java).create().destroy()

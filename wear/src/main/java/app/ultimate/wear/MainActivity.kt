@@ -210,6 +210,11 @@ private fun WatchScreen(link: PhoneLink) {
             } }
             if (streaming) item { Text("Showing live sensors on your phone", style = MaterialTheme.typography.caption3, color = MaterialTheme.colors.secondary, textAlign = TextAlign.Center) }
             if (sent == false) item { Text("The phone didn't answer. Is Ultimate+ installed there?", style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center) }
+            item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, KeepActivity::class.java)) },
+                    label = { Text("Save this moment") }, secondaryLabel = { Text("Time, place, song, heart") },
+                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+            }
             if (FaceActivity.here) item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, FaceActivity::class.java)) },
                     label = { Text("Alfie watch face") }, secondaryLabel = { Text(FaceActivity.state(context).short) },
