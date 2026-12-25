@@ -1,6 +1,11 @@
 package app.ultimate.voice
 
 import app.ultimate.keeps.KeepTalk
+import app.ultimate.make.Make
+import app.ultimate.make.MakeDo
+import app.ultimate.make.MakeOf
+import app.ultimate.make.MakeTalk
+import app.ultimate.make.Maker
 import app.ultimate.keeps.Keeps
 import app.ultimate.shift.Hours
 import app.ultimate.shift.Job
@@ -110,6 +115,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
         is Say.Keep -> keep(s)
+        is Say.Do -> make(s.make)
         is Say.Question -> question(s.text)
     }
 
@@ -232,6 +238,16 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
+    private suspend fun make(m: Make): VoiceReply {
+        val it = m.of.says; val photo = m.of == MakeOf.Photo
+        if (!has(when { m.what == MakeDo.Words -> "recorder"; m.what == MakeDo.Sound -> "audio"; photo -> "photos"; else -> "squeeze" })) return VoiceReply("That isn't part of this app")
+        Maker.needs(app, m.of).takeIf { n -> n.isNotEmpty() }?.let { n -> return VoiceReply("I can't see your ${if (photo) "photos" else "videos"} yet", "Allow all of them, so the last one is really your last one", need = AskNeed(if (photo) "Allow photos" else "Allow videos", n)) }
+        val f = Maker.find(app, m.of) ?: return VoiceReply("I can't find a $it", when (m.of) { MakeOf.Video -> "I look at what your camera saved"; MakeOf.Screen -> "I look where screen recordings are saved"; MakeOf.Voice -> "I look at what you recorded here"; MakeOf.Photo -> "I look at what your camera saved" })
+        if (!Maker.start(app, m, f)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready")
+        val other = if (m.what is MakeDo.Fit || m.what == MakeDo.Smaller && !photo) listOf(AskRow("Not that one", "Pick another in Squeeze") { tool("squeeze", if ((m.what as? MakeDo.Fit)?.place == "Discord") "discord" else null) }) else emptyList()
+        return VoiceReply("On it", "Your $it ${MakeTalk.ago(f.at, System.currentTimeMillis())}, ${MakeTalk.size(f.bytes)}. I'll tell you when it's ready.", other, spoken = "On it. I'll tell you when it's ready.", done = true)
+    }
+
     private fun keep(s: Say.Keep): VoiceReply {
         if (!has("keeps")) return VoiceReply("Moments aren't in this app")
         if (s.show) return VoiceReply("Your keepsakes", done = true) { tool("keeps") }
@@ -337,7 +353,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     companion object {
         /** The same words as CarLink.SOURCE_CAM, which the small editions don't have. Checked in a test. */
         const val START_CAM = "car+cam"
-        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
+        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Make my last video fit Discord", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
         fun span(s: Int): String = listOf(s / 3600 to "hour", s % 3600 / 60 to "minute", s % 60 to "second").filter { it.first > 0 }.joinToString(" ") { (n, w) -> "$n $w${if (n == 1) "" else "s"}" }
     }
 }

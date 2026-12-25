@@ -83,6 +83,21 @@ class OrbServiceTest {
         controller.destroy()
     }
 
+    @Test fun heBringsWhatYouAskedForAndSendsItOnlyWhenYouSay() {
+        ShadowSettings.setCanDrawOverlays(true); val controller = Robolectric.buildService(OrbService::class.java).create()
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        idle(100); val u = android.net.Uri.parse("content://media/external/video/media/7")
+        fun bring(m: app.ultimate.make.Made) { app.ultimate.make.Maker.bring(m); idle(400) }
+        bring(app.ultimate.make.Made(1, "Your video fits Discord now", true, u, "video/mp4", "Discord"))
+        val t = controller.get().thought.value!!; assertEquals("made:1", t.key); assertEquals(listOf("Send it", "Show me"), t.choices.map { it.label }); assertNull(shadowOf(context).nextStartedActivity)
+        controller.get().choose(t, t.choices[0]); idle(100); val sent = shadowOf(context).nextStartedActivity; assertEquals(android.content.Intent.ACTION_CHOOSER, sent.action)
+        @Suppress("DEPRECATION") val inner = sent.getParcelableExtra<android.content.Intent>(android.content.Intent.EXTRA_INTENT)!!; @Suppress("DEPRECATION") assertEquals(u, inner.getParcelableExtra(android.content.Intent.EXTRA_STREAM))
+        idle(1_200)
+        // Too big for where it had to go: it is shown, not offered for sending.
+        bring(app.ultimate.make.Made(2, "Still too big", false, u, "video/mp4", "Discord")); assertEquals(listOf("Show me"), controller.get().thought.value!!.choices.map { it.label })
+        controller.destroy()
+    }
+
     @Test fun withoutPermissionItStopsQuietly() {
         ShadowSettings.setCanDrawOverlays(false)
         Robolectric.buildService(OrbService::class.java).create().destroy()

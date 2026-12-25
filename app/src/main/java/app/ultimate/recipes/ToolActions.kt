@@ -10,6 +10,7 @@ import app.ultimate.pluck.engine.JobStatus
 import app.ultimate.speech.Captions
 import app.ultimate.speech.Transcriber
 import app.ultimate.squeeze.engine.CompressionManager
+import app.ultimate.squeeze.engine.Item
 import app.ultimate.squeeze.engine.Status
 import app.ultimate.squeeze.engine.VideoProbe
 import app.ultimate.squeeze.model.Planner
@@ -26,16 +27,22 @@ data class ActionResult(val output: Uri?, val line: String)
  * get the same progress, notifications and Library entries as doing it by hand on the phone.
  */
 class ToolActions(private val app: UltimateApp) {
+    companion object {
+        /** Results of an earlier run may still be in the list, so this one's is the newest for its file, never simply the first. */
+        internal fun resultFor(jobs: List<Item>, uri: Uri): Status? = jobs.lastOrNull { it.uri == uri }?.status
+    }
+
     suspend fun shrink(uri: Uri, settings: Settings = Settings()): ActionResult {
         val m = app.squeezeManager
         val probed = withContext(Dispatchers.IO) { VideoProbe.probe(app, uri) }
         val src = probed.source ?: error("can't read this video")
         check(!m.state.value.active) { "Squeeze is busy with something else" }
-        m.submit(listOf(CompressionManager.Pending(uri, probed.name, src, Planner.plan(src, settings, app.capabilities))), settings)
+        check(m.submit(listOf(CompressionManager.Pending(uri, probed.name, src, Planner.plan(src, settings, app.capabilities))), settings)) { "Squeeze is still stopping" }
         val done = m.state.first { !it.active && it.jobs.isNotEmpty() }
-        return when (val st = done.jobs.firstOrNull()?.status) {
+        return when (val st = resultFor(done.jobs, uri)) {
             is Status.Done -> ActionResult(st.output, "Made smaller: ${probed.name}")
             is Status.Skipped -> ActionResult(null, "Already small: ${probed.name}")
+            is Status.Failed -> error(st.message)
             else -> error("Squeeze didn't finish")
         }
     }

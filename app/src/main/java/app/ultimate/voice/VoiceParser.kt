@@ -39,6 +39,8 @@ sealed interface Say {
     /** Your shift. [job] is what you said you are on, [text] all of it, for when that is no job. */
     /** Keep this moment, with what you said about it; or [show] the ones kept. */
     data class Keep(val note: String = "", val show: Boolean = false) : Say
+    /** Do something to your newest video, recording or photo. */
+    data class Do(val make: app.ultimate.make.Make) : Say
     data class Work(val what: WorkDo, val job: String = "", val text: String = "", val from: Int = 0, val to: Int = 0) : Say
 }
 
@@ -75,6 +77,7 @@ class VoiceParser(apps: List<AskName>) {
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
         keep(said, t)?.let { return it }
+        app.ultimate.make.Make.parse(t)?.let { return Say.Do(it) }
         if (asks(t)) return tell(t) ?: volume(t) ?: go(t) ?: control(t) ?: dash(t) ?: loose(t) ?: Say.Question(strip(said))
         return dash(t) ?: tell(t) ?: media(t) ?: volume(t) ?: note(said, t) ?: call(t) ?: go(t) ?: play(t) ?: control(t) ?: open(t) ?: loose(t) ?: Say.Question(strip(said))
     }

@@ -9,6 +9,9 @@ import app.ultimate.keeps.SkyColors
 import app.ultimate.keeps.SkyMath
 import app.ultimate.keeps.gather
 import app.ultimate.launcher.NowReader
+import app.ultimate.make.Made
+import app.ultimate.make.Maker
+import app.ultimate.moments.MomentReader.DISCORD
 import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
 import app.ultimate.play.GameKind
@@ -215,7 +218,7 @@ class OrbService : Service() {
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
-        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchWalks(); watchKeeps(); watchMoves(); watchVibes(); watchTravel() }
+        val shown = runCatching { showOrb(); watchWork(); watchApp(); watchMood(); watchDay(); watchWalks(); watchKeeps(); watchMade(); watchMoves(); watchVibes(); watchTravel() }
         if (shown.isFailure) { set(this, false); stopSelf(); return }
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
@@ -874,6 +877,24 @@ class OrbService : Service() {
         }
     }
 
+    // ---- something you asked him to make: he comes back with it, and you say where it goes
+    private fun watchMade() { scope.launch { Maker.made.collect { m ->
+        // Not in the car, in a call or on the lock screen: it waits for you.
+        while (DayReader.hushed(this@OrbService) || !getSystemService(android.os.PowerManager::class.java).isInteractive || Buddy.voice.value != null) delay(3_000)
+        think(Thought(ThoughtKind.Made, "made:${m.id}", m.said, buildList {
+            if (m.uri != null && m.ok) add(Choice(if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) "Send on Discord" else "Send it", ThoughtDo.Made, "send"))
+            if (m.uri != null) add(Choice("Show me", ThoughtDo.Made, "show")); if (m.text != null) add(Choice("Copy", ThoughtDo.Made, "copy"))
+        }, if (m.ok) Mood.Happy else Mood.Calm), 20_000)
+        delay(1_000)
+    } } }
+    private fun made(m: Made, what: String) {
+        if (what == "copy") { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("What was said", m.text)); think(Thought(ThoughtKind.Made, "made:${m.id}:ok", "Copied, all of it", mood = Mood.Happy), 2_600); return }
+        val u = m.uri ?: return
+        val i = if (what == "show") Intent(Intent.ACTION_VIEW).setDataAndType(u, m.mime) else Intent(Intent.ACTION_SEND).setType(m.mime).putExtra(Intent.EXTRA_STREAM, u).apply { clipData = android.content.ClipData.newRawUri(null, u) }
+            .let { s -> if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) s.setPackage(DISCORD) else Intent.createChooser(s, null) }
+        if (runCatching { startActivity(i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)) }.isFailure) think(Thought(ThoughtKind.Made, "made:${m.id}:no", "Nothing here could open that. It's in your gallery.", mood = Mood.Calm), 5_000)
+    }
+
     // ---- a moment you keep: the light of the screen falls into him, and he says what he has
     private var keepView: View? = null
     private fun watchKeeps() { scope.launch { Keeps.kept.collect { k -> if (Travel.away.value == null && getSystemService(android.os.PowerManager::class.java).isInteractive && !DayReader.hushed(this@OrbService)) catchIt(k) } } }
@@ -960,6 +981,7 @@ class OrbService : Service() {
             ThoughtDo.Walk -> walk(c.arg)
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) } }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
+            ThoughtDo.Made -> { goAway(); Maker.last?.let { made(it, c.arg) } }
             ThoughtDo.Tried -> { Fresh.did(this, c.arg); think(Thought(t.kind, t.key + ":ok", "Nice! I won't bring it up again.", mood = Mood.Happy), 3_200) }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
