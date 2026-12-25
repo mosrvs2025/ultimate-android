@@ -80,7 +80,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -145,7 +144,7 @@ internal fun CaptureScreen(onExit: () -> Unit, first: Mode = Mode.Screen) {
     BackHandler(onBack = onExit)
     val c = LocalContext.current; val s by Capture.state.collectAsStateWithLifecycle(); val level = Capture.level.collectAsStateWithLifecycle(); val saved by Capture.saved.collectAsStateWithLifecycle()
     var mode by remember { mutableStateOf(if (Capture.state.value.busy) Capture.state.value.mode else first) }; var look by remember { mutableStateOf(Capture.look(c)) }
-    val clips by produceState(emptyList<Clip>(), saved) { value = withContext(Dispatchers.IO) { Capture.clips(c) } }
+    var clips by remember { mutableStateOf(emptyList<Clip>()) }; LaunchedEffect(saved) { clips = withContext(Dispatchers.IO) { Capture.clips(c) } }
     LaunchedEffect(s.busy, s.mode) { if (s.busy) mode = s.mode }
     CapturePage(s, { level.value }, mode, look, clips, onExit, { mode = it }, { look = it; Capture.keep(c, it) },
         onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) } }, onPause = { Capture.pause(c) },
@@ -299,7 +298,7 @@ private fun Clips(clips: List<Clip>) = Column(Modifier.fillMaxWidth(), verticalA
     LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) { items(clips, key = { it.uri.toString() }) { k ->
         Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.width(196.dp).animateItem()) { Column {
             Box(Modifier.fillMaxWidth().aspectRatio(1.35f).background(Color(0xFF10151C)).clickable(onClickLabel = "Play") { runCatching { c.startActivity(CaptureService.play(c, k.uri)) } }, contentAlignment = Alignment.Center) {
-                val pic by produceState<ImageBitmap?>(null, k.uri) { value = withContext(Dispatchers.IO) { runCatching { c.contentResolver.loadThumbnail(k.uri, android.util.Size(480, 480), null).asImageBitmap() }.getOrNull() } }
+                var pic by remember(k.uri) { mutableStateOf<ImageBitmap?>(null) }; LaunchedEffect(k.uri) { pic = withContext(Dispatchers.IO) { runCatching { c.contentResolver.loadThumbnail(k.uri, android.util.Size(480, 480), null).asImageBitmap() }.getOrNull() } }
                 pic?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 Icon(Icons.Rounded.PlayArrow, "Play", Modifier.size(44.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.45f)).padding(8.dp), tint = Color.White)
                 Text(CaptureMath.clock(k.ms), Modifier.align(Alignment.BottomEnd).padding(8.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f)).padding(horizontal = 8.dp, vertical = 2.dp), color = Color.White, fontSize = 13.sp)

@@ -111,7 +111,7 @@ internal fun UpdateScreen(st: String?, onAllow: () -> Unit, onInstall: () -> Uni
                 else -> "Up to date" to "Updates come from your phone"
             }
             Text(title, fontSize = if (part != null) 38.sp else 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center); Text(about, fontSize = 14.sp, textAlign = TextAlign.Center, color = MaterialTheme.colors.onSurfaceVariant)
-            when { st == "confirm" -> CompactChip(onInstall, { Text("Install") }); st == "needs-permission" -> CompactChip(onAllow, { Text("Allow updates") }); st?.startsWith("failed:") == true -> CompactChip(onAsk, { Text("Try again") }) }
+            when { st == "confirm" -> CompactChip(onClick = onInstall, label = { Text("Install") }); st == "needs-permission" -> CompactChip(onClick = onAllow, label = { Text("Allow updates") }); st?.startsWith("failed:") == true -> CompactChip(onClick = onAsk, label = { Text("Try again") }) }
         }
     }
 }
