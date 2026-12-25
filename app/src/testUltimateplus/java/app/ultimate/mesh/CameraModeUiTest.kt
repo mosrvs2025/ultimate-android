@@ -23,6 +23,7 @@ import app.ultimate.mesh.home.CameraStatus
 import app.ultimate.mesh.home.CaptureProfile
 import app.ultimate.mesh.home.ErrorKind
 import app.ultimate.mesh.home.LinkQuality
+import app.ultimate.mesh.home.NetworkPolicy
 import app.ultimate.mesh.home.RestoreNotice
 import app.ultimate.mesh.home.ThermalLevel
 import app.ultimate.mesh.home.ViewerGrants
@@ -68,7 +69,7 @@ class CameraModeUiTest {
     }
 
     @Test fun awayFromHomeCannotChangeWhileTheCameraIsOn() {
-        show(CameraStatus(CameraState.Live(), CameraConfig(policy = app.ultimate.mesh.home.NetworkPolicy.PRIVATE_NETWORK)))
+        show(CameraStatus(CameraState.Live(), CameraConfig(policy = NetworkPolicy.PRIVATE_NETWORK)))
         compose.onNodeWithText("can also watch over your Tailscale", substring = true).assertExists(); compose.onNodeWithContentDescription("Away from home too").assertIsNotEnabled()
     }
 
