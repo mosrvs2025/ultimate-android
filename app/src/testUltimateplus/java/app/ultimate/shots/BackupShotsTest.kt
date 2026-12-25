@@ -37,8 +37,8 @@ class BackupShotsTest {
 
     @Test fun itWaitsForTheSamePasswordTwice() {
         File(app.filesDir, "keepsakes.json").writeText("[]"); File(app.filesDir, "keepsakes").mkdirs(); File(app.filesDir, "keepsakes/1.m4a").writeBytes(ByteArray(163_000)); File(app.filesDir, "reminders.json").writeText("[]")
-        compose.setContent { UltimateTheme { BackupScreen(Backup(app, "3.49.0", 10), {}) } }
-        compose.waitUntil(5_000) { compose.onAllNodes(androidx.compose.ui.test.hasText("Keepsakes", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        compose.setContent { UltimateTheme { BackupScreen(Backup(app, "3.49.0", 10), {}, work = kotlin.coroutines.EmptyCoroutineContext) } }
+        compose.onNodeWithText("Keepsakes", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Save it somewhere").assertIsNotEnabled(); compose.onNodeWithText("Choose a password").performTextInput("short"); compose.onNodeWithText("At least 8 characters").assertIsDisplayed()
         compose.onNodeWithText("Choose a password").performTextReplacement("short and sweet"); compose.onNodeWithText("The two aren't the same yet").assertIsDisplayed()
         compose.onNodeWithText("The same again").performTextReplacement("short and sweet"); compose.onNodeWithText("Save it somewhere").assertIsEnabled().let { save("backup") }
@@ -46,7 +46,7 @@ class BackupShotsTest {
 
     @Test fun aLockedYouPageKeepsItsDataIn() {
         var asked = 0; var shut by androidx.compose.runtime.mutableStateOf(true)
-        compose.setContent { UltimateTheme { BackupScreen(Backup(app, "3.49.0", 10), {}, locked = { shut }, unlock = { asked++; shut = false }) } }
+        compose.setContent { UltimateTheme { BackupScreen(Backup(app, "3.49.0", 10), {}, work = kotlin.coroutines.EmptyCoroutineContext, locked = { shut }, unlock = { asked++; shut = false }) } }
         compose.onNodeWithText("Save it somewhere").assertDoesNotExist(); compose.onNodeWithText("Unlock You first").performClick(); compose.onNodeWithText("Save it somewhere").assertIsDisplayed(); org.junit.Assert.assertEquals(1, asked)
     }
 }
