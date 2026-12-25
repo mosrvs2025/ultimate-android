@@ -50,4 +50,13 @@ class FxTest {
     }
 
     @Test fun waterForgetsTheOldestDrop() { val w = Water(); repeat(6) { w.drop(Offset(it.toFloat(), 0f)) }; assertEquals(listOf(2f, 3f, 4f, 5f), w.drops.map { it.at.x }) }
+
+    @Test fun `an icon goes home whole, and turns when its place moves`() {
+        val box = androidx.compose.ui.geometry.Rect(400f, 1000f, 680f, 1280f); val a = androidx.compose.ui.geometry.Rect(900f, 2300f, 1000f, 2400f); val b = androidx.compose.ui.geometry.Rect(200f, 2300f, 300f, 2400f)
+        for (t in listOf(0.1f, 0.3f)) assertEquals("it waits in the middle", box.center, FxMath.flight(box, a, t).at)
+        for (i in 0..100) { val f = FxMath.flight(box, a, i / 100f); assertTrue("not a banana", f.along in 1f..1.25f); assertTrue(f.size in 99f..281f); assertTrue(f.at.x in 539f..951f) }
+        val end = FxMath.flight(box, a, 1f); assertEquals(a.center.x, end.at.x, 0.5f); assertEquals(a.center.y, end.at.y, 0.5f); assertEquals(100f, end.size, 0.5f)
+        var place: androidx.compose.ui.geometry.Rect? = a; val g = Ghost(android.graphics.Bitmap.createBitmap(1, 1, android.graphics.Bitmap.Config.ARGB_8888), box, box, Goodbye.Lamp, true) { place }
+        g.t = 0.5f; g.heading(); place = b; g.t = 0.55f; val turning = g.heading().center.x; assertTrue("$turning", turning in 260f..940f); repeat(25) { g.heading() }; assertEquals(b.center.x, g.heading().center.x, 1f); place = null; assertFalse(g.lands); assertEquals(b.center.x, g.heading().center.x, 1f)
+    }
 }

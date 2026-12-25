@@ -18,6 +18,8 @@ Settings, Effects has a main switch (off keeps your choices), a choice for each 
 
 ![Maps poured back into its place in the dock, and shattered](screenshots/fx-app-lamp.png) ![](screenshots/fx-app-shatter.png)
 
+An app's icon goes home whole with the magic lamp (3.53.0): it waits in the middle for 0.2 s while Android still settles home, swings over in one bow, and lands in its place in the dock, which was empty until then. The place is looked up on every frame, because the dock sorts itself when you come home; one scrolled out of sight doesn't count, and then it goes down off the screen. Home only asks Android for the wallpaper when that is its background, so it no longer shows for a moment.
+
 ## Making room (`HomeRoom`)
 
 When the favourites don't fit above the dock, things give way in this order until they do: the scene card folds to its title, the player becomes one line, cards become one line (suggestions go), the favourites become icons. A tap opens a folded one again and the next gives way instead. How far it folded is remembered for each set of things on home. If there is still no room, no favourite is drawn rather than one under the dock.

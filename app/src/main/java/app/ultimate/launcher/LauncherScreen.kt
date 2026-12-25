@@ -325,6 +325,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (how == Goodbye.Burn) { leaving.away(AppLeaving.nothing, androidx.compose.ui.geometry.Rect(0f, 0f, w, h), into, how); return@LaunchedEffect }
         val side = minOf(w * 0.42f, h * 0.24f); val box = androidx.compose.ui.geometry.Rect(Offset((w - side) / 2, (h - side) / 2), androidx.compose.ui.geometry.Size(side, side))
         val pic = AppLeaving.icon(view.context, pkg) ?: return@LaunchedEffect
+        // Poured, an icon only smears. It goes home whole, and lands.
+        if (how == Goodbye.Lamp) { val s = side * 0.68f; leaving.home(pkg, pic, androidx.compose.ui.geometry.Rect(Offset((w - s) / 2, (h - s) / 2), androidx.compose.ui.geometry.Size(s, s)), floor.translate(0f, s)) { if (still) water.drop(it, 0.5f) }; return@LaunchedEffect }
         leaving.away(pic, box, into, how)
     }
     val dark = repo.darkFixed ?: rememberDark(fxNow.night && !settingsOpen); val nightTouch = remember { NightTouch() }

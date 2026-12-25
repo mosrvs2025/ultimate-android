@@ -12,6 +12,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Rub me back and forth and I purr. I notice a lift going up, the phone opening and closing, and I sit on the fold when it's half open. And I have a hat for Christmas.
 - Tap two of your phones together for a high five, and I jump over from the one you tapped with. Leave me alone for hours and I fall asleep, and I'm happy when you're back.
 - Turn the lights off and home becomes a night sky. Fireflies come to your finger.
+- An app you leave flies home whole and lands in its place in the dock, with a little bounce. It never goes off to the side any more, and your wallpaper no longer flashes behind home.
 - Places shows your usual day as one bar. Slide along it to see where you usually are, hour by hour.
 
 ## 3.52.0
