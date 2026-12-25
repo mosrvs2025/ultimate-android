@@ -405,7 +405,7 @@ private fun ReportCard(app: UltimateApp, accent: Color) {
 private fun LicencesCard(accent: Color) {
     GlassCard(title = "Open-source parts", accent = accent) {
         Text(
-            "Outfit typeface (SIL Open Font License 1.1) · Jetpack Compose, AndroidX, Media3 and CameraX (Apache 2.0) · Termux terminal view and emulator (Apache 2.0) · Apache MINA SSHD (Apache 2.0, Ultimate+) · ZXing (Apache 2.0) · MediaPipe hand landmarker and gesture recognizer (Apache 2.0, Ultimate editions) · Cactus Needle local AI (Apache 2.0, Ultimate editions) · jump3r (LGPL) · libadb-android (Apache 2.0), spake2-java (LGPL-3.0), Conscrypt (Apache 2.0) and Bouncy Castle (MIT), for installing the watch app, Ultimate+ · Google Play services Wearable (Google APIs terms, Ultimate+)",
+            "Kokoro 82M voice by hexgrad and the misaki word list (Apache 2.0) · ONNX Runtime (MIT, Ultimate+) · Outfit typeface (SIL Open Font License 1.1) · Jetpack Compose, AndroidX, Media3 and CameraX (Apache 2.0) · Termux terminal view and emulator (Apache 2.0) · Apache MINA SSHD (Apache 2.0, Ultimate+) · ZXing (Apache 2.0) · MediaPipe hand landmarker and gesture recognizer (Apache 2.0, Ultimate editions) · Cactus Needle local AI (Apache 2.0, Ultimate editions) · jump3r (LGPL) · libadb-android (Apache 2.0), spake2-java (LGPL-3.0), Conscrypt (Apache 2.0) and Bouncy Castle (MIT), for installing the watch app, Ultimate+ · Google Play services Wearable (Google APIs terms, Ultimate+)",
             color = Liquid.dim, fontSize = 12.sp,
         )
     }

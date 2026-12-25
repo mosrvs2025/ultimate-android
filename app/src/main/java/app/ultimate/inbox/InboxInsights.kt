@@ -72,11 +72,13 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
     val spans = listOf(7, 30, 0)
     var report by remember { mutableStateOf<NotifyReport?>(null) }
     var app by remember { mutableStateOf<AppSignal?>(null) }
+    var cheers by remember { mutableStateOf<List<Cheered>>(emptyList()) }
     LaunchedEffect(range, changed) {
         report = withContext(Dispatchers.IO) {
             val now = System.currentTimeMillis()
             val from = if (spans[range] == 0) 0L else now - spans[range] * 86_400_000L
-            NotifyMath.report(log.since(from), now)
+            val all = log.since(from); cheers = all.mapNotNull(Cheers::of)
+            NotifyMath.report(all, now)
         }
     }
     val seen = remember { mutableSetOf<Any>() }
@@ -91,6 +93,11 @@ internal fun InboxInsights(log: NotificationLog, changed: Int, onShowPulledBack:
         item { Box(Modifier.appear("hero", seen, 0)) { Hero(r) } }
         if (r.sentences.isNotEmpty()) item {
             Card { r.sentences.forEach { Text("•  $it", style = MaterialTheme.typography.bodyMedium) } }
+        }
+
+        if (cheers.isNotEmpty()) {
+            item(key = "cheers-h") { Heading("Who likes your stuff", "Counted from what your apps told you. An app that sends no notification isn't in here.") }
+            item(key = "cheers") { CheersCard(cheers) }
         }
 
         item { Heading("Signal or noise", "How often you open each app's notifications. Tap one to see who and what is behind it.") }
@@ -185,6 +192,18 @@ private fun Heading(title: String, sub: String) = Column(Modifier.padding(top = 
 
 @Composable
 private fun Note(text: String) = Text(text, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+
+/** Likes, comments, followers and shares, the things that got them, and who shows up most. */
+@Composable
+internal fun CheersCard(all: List<Cheered>) = Card {
+    val sums = remember(all) { Cheers.sum(all) }; val fans = remember(all) { Cheers.fans(all).take(4) }; val totals = remember(all) { all.filter { it.total }.sortedByDescending { it.at }.distinctBy { it.pkg to it.what }.take(2) }
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Cheer.entries.forEach { k -> val n = sums.filter { it.kind == k }.sumOf { it.people }; if (n > 0) Column(Modifier.weight(1f)) { Text("$n", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary); Text(if (k == Cheer.Follow) (if (n == 1) "follower" else "followers") else if (n == 1) k.one else k.many, style = MaterialTheme.typography.bodySmall, maxLines = 1) } }
+    }
+    sums.take(4).forEach { s -> Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) { AppIcon(s.pkg, size = 24.dp); Text("  " + Cheers.line(s), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium) } }
+    totals.forEach { t -> Text("${t.app} said your ${t.what} reached ${"%,d".format(t.count)} ${t.kind.many}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    if (fans.isNotEmpty()) Text("Shows up most: " + fans.joinToString(", ") { it.first }, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+}
 
 /** The headline: how many, and a ring of what you did with them. */
 @Composable

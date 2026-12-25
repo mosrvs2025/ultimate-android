@@ -278,7 +278,8 @@ internal fun VoiceCard(
         if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> LookTile(l, l == look, Modifier.weight(1f)) { onLook(l) } } }
         ais?.let { AiPicker(it) }
-        Toggle("Answer out loud", "With the phone's own voice", a) { a = it; onTalk(it) }
+        Toggle("Answer out loud", "In the voice you choose", a) { a = it; onTalk(it) }
+        if (a) app.ultimate.voice.say.VoicePick(Fg, Dim, Teal, Color(0xFF06201D), Color.White.copy(alpha = 0.06f))
         Toggle("Phone's voice typing as a backup", "Only when this phone can't recognise speech by itself. It may use the internet", b) { b = it; onTyping(it) }
         Toggle("Car or headset talk button", "Offers this when you hold the talk button. Not every car sends it", c) { c = it; onCarButton(it) }
         Wide("Open it with the side button", "Choose Ultimate as the phone's assistant app", false, onAssistant)
