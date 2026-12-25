@@ -73,6 +73,18 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.44.0", listOf(
+            "Studio opens on your films with one big New video button. Pick videos and photos together from your gallery. Delete old films there too.",
+            "Photos work as clips, with a slow camera move, and Freeze holds any frame of a video.",
+            "Transitions: tap the square on a cut for Fade, Flash, Zoom, Slide or Spin.",
+            "Text and stickers: drag them on the picture, pinch to size and turn, tap twice to change the words. New styles, and ways to come and go.",
+            "On the timeline, drag a text's bar to move it or pull its ends. It stays with the footage it was put on when you cut or move clips.",
+            "Twelve filters with a strength slider, plus contrast, colour and warmth. Cut before and Cut after trim at the playhead in one tap.",
+            "Fixed: captions could show at the wrong time, or not until you reopened the film. One drag of a slider is now one step to undo.",
+            "Places can show you everything around you: every Wi-Fi network, cell tower and Bluetooth device, live on a radar. Save it as that place's blueprint, and the next scan says what's new and what's gone.",
+            "Places it only noticed in passing no longer crowd out the ones you named.",
+            "Squeeze: Add videos is at the bottom, by your thumb.",
+        ), tries = listOf("studio", "identities")),
         Entry("3.43.0", listOf(
             "Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.",
             "Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.",

@@ -33,13 +33,19 @@ Stored strictly in app-private storage (`filesDir/identities.json`, versioned JS
 - **Install salt**: a random 256-bit per-install salt in private SharedPreferences (`identities_meta`). Hashes cannot be correlated across devices or reversed into router names or MAC addresses.
 
 **What is NEVER stored, exported or transmitted:**
-- Raw Wi-Fi SSIDs or BSSIDs.
-- Raw Bluetooth MAC addresses or device names.
+- Raw Wi-Fi addresses (BSSIDs), and network names, except the names in a blueprint you save yourself (below).
+- Raw Bluetooth addresses, and device names, except in a blueprint you save yourself.
 - Raw GPS coordinates or street addresses.
 - Raw microphone audio buffers, waveforms or recordings.
 - Anything over the network — zero network code exists in `app/src/main/java/app/ultimate/identities/`.
 
 You can **Confirm**, **Rename**, **Correct** ("This is actually Gym"), **Forget** any place, **Export JSON** (hashed identifiers only), or **Delete all data** (which wipes the store and rotates the install salt) directly from the Identities screen.
+
+## Scan, and a place's blueprint (3.44.0)
+
+*Scan* (`identities/RadioScan.kt`, `ScanPage.kt`) listens for twelve seconds and shows every Wi-Fi network, cell tower and Bluetooth device the phone can hear, on a radar and in a list. Nearer the middle means stronger, which is not always closer; the direction means nothing, because a phone can't tell it, and the page says so. Nothing is joined, paired with or sent. It asks for permission only when you tap *Scan*, and leaving the page stops it.
+
+*Save the blueprint* keeps what was heard as what that place looks like: names, strength, and how many scans each was in, in `filesDir/place-blueprints.json`. Addresses are kept only as salted codes, and a device that hides its name is never kept. The next scan says what is new, what is missing, and how much of the place's fixed networks and towers are there. *Keep it fresh* scans again for six seconds at most every six hours, only with Places on, the screen on, the place recognised, and the scan matching the blueprint. *Forget it*, forgetting the place, and *Delete all data* each delete it. It is not in the JSON export.
 
 ## How the scorer decides
 

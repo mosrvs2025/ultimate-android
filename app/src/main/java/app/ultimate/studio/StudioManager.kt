@@ -76,8 +76,8 @@ class StudioManager(private val context: Context, private val hub: WorkHub) : Wo
         if (loading.value || work.value.active) return
         try {
             val before = project.value; val changed = change(before)
-            // When the film's length changes, layers that no longer fit are pulled back inside it.
-            val after = if (changed.durationMs != before.durationMs && changed.layers.isNotEmpty()) changed.copy(layers = Layers.refit(changed)) else changed
+            // Text and stickers stay with the footage they were put on; ones that no longer fit are pulled back inside the film.
+            val after = if (changed.clips != before.clips && changed.layers.isNotEmpty()) changed.copy(layers = Follow.layers(before, changed)).let { it.copy(layers = Layers.refit(it)) } else changed
             if (before == after) return
             history.record(before); apply(after.copy(updatedAt = System.currentTimeMillis()))
         } catch (e: Exception) { error.value = e.message ?: "Could not change project" }
@@ -118,8 +118,40 @@ class StudioManager(private val context: Context, private val hub: WorkHub) : Wo
     fun splitAt(atMs: Long): Boolean {
         val (clip, into) = Timeline.locate(project.value, atMs) ?: return false
         val src = (into * clip.speed).toLong()
-        if (src < Timeline.MIN_CLIP_MS || clip.durationMs - into < Timeline.MIN_CLIP_MS) return false
+        if (src < Timeline.MIN_CLIP_MS || clip.endMs - clip.startMs - src < Timeline.MIN_CLIP_MS) return false
         split(clip.id, into); return true
+    }
+
+    /** Takes away everything of the clip under [atMs] that is before (or after) it. Returns where the playhead should be, or null when it is on a cut. */
+    fun trimAt(atMs: Long, before: Boolean): Long? {
+        val (clip, into) = Timeline.locate(project.value, atMs) ?: return null
+        val src = clip.startMs + (into * clip.speed).toLong()
+        if (src - clip.startMs < Timeline.MIN_CLIP_MS || clip.endMs - src < Timeline.MIN_CLIP_MS) return null
+        updateClip(clip.id) { if (before) Timeline.trimStart(it, src) else Timeline.trimEnd(it, src) }
+        return if (before) Timeline.offset(project.value, clip.id) else atMs
+    }
+
+    /** Holds the frame at [atMs] for a moment: the clip is split there and a still of that frame goes in between. */
+    fun freeze(atMs: Long) {
+        if (loading.value || work.value.active) return
+        val (clip, into) = Timeline.locate(project.value, atMs) ?: return
+        val src = (clip.startMs + (into * clip.speed).toLong()).coerceAtMost(clip.endMs - 1)
+        loading.value = true; error.value = null; status.value = "Holding that frame…"
+        scope.launch {
+            val still = try { store.frozen(store.frame(Uri.parse(clip.uri), src) ?: error("that frame couldn't be read"), "Held frame") }
+                catch (e: CancellationException) { throw e } catch (e: Exception) { error.value = "Couldn't hold that frame: ${e.message}"; null }
+                finally { loading.value = false }
+            if (still == null) { status.value = "Saved on device"; return@launch }
+            val held = still.copy(endMs = minOf(2_000L, still.sourceMs), look = clip.look, lookAmount = clip.lookAmount, brightness = clip.brightness, contrast = clip.contrast, saturation = clip.saturation, warmth = clip.warmth, rotation = clip.rotation)
+            edit { p -> p.copy(clips = p.clips.flatMap { c ->
+                if (c.id != clip.id) listOf(c) else when {
+                    src - c.startMs < Timeline.MIN_CLIP_MS -> listOf(held, c.copy(join = Join.Cut))
+                    c.endMs - src < Timeline.MIN_CLIP_MS -> listOf(c, held)
+                    else -> listOf(c.copy(endMs = src), held, c.copy(id = java.util.UUID.randomUUID().toString(), startMs = src, join = Join.Cut))
+                }
+            }) }
+            selected.value = held.id
+        }
     }
 
     /**
@@ -174,14 +206,30 @@ class StudioManager(private val context: Context, private val hub: WorkHub) : Wo
             addVideos(uris)
         }
     }
-    fun addVideos(uris: List<Uri>) {
+    /** Deletes a film's edit. Videos it was made from, and videos it was exported to, are not touched. */
+    fun delete(p: StudioProject) {
+        if (loading.value || work.value.active) return
+        val open = p.id == project.value.id
+        if (open) saveJob?.cancel()
+        projects.update { it.filterNot { old -> old.id == p.id } }
+        if (open) { history.clear(); mutableProject.value = StudioProject(); selected.value = null; revision.value++; status.value = "All edits stay on your device" }
+        scope.launch { try { store.delete(p.id) } catch (e: CancellationException) { throw e } catch (e: Exception) { error.value = "Could not delete that film: ${e.message}" } }
+    }
+
+    /** Adds videos and photos: at the cut nearest [atMs], or at the end. */
+    fun addVideos(uris: List<Uri>, atMs: Long? = null) {
         if (loading.value || work.value.active || uris.isEmpty()) return
         loading.value = true; error.value = null
         scope.launch {
             val clips = mutableListOf<StudioClip>(); val failures = mutableListOf<String>()
-            for (uri in uris) try { clips += store.video(uri) } catch(e: Exception) { failures += e.message ?: "File could not be imported" }
+            for ((i, uri) in uris.withIndex()) {
+                if (uris.size > 1) status.value = "Adding ${i + 1} of ${uris.size}…"
+                // A photo drifts in slowly unless told otherwise; a frozen picture looks like a mistake.
+                try { clips += if (store.isPhoto(uri)) store.photo(uri).copy(motion = Motion.ZoomIn) else store.video(uri) } catch (e: CancellationException) { throw e } catch(e: Exception) { failures += e.message ?: "File could not be imported" }
+            }
             loading.value = false
-            if (clips.isNotEmpty()) { edit { it.copy(clips = it.clips + clips) }; selected.value = clips.first().id }
+            if (clips.isNotEmpty()) { edit { p -> val i = if (atMs == null) p.clips.size else Timeline.insertIndex(p, atMs); p.copy(clips = p.clips.take(i) + clips + p.clips.drop(i)) }; selected.value = clips.first().id }
+            else status.value = "All edits stay on your device"
             if (failures.isNotEmpty()) error.value = failures.joinToString("\n")
         }
     }

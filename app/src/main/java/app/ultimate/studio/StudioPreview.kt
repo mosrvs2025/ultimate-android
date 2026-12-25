@@ -34,11 +34,8 @@ import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-/** What changes the picture of a clip. Speed and volume are not here: they are applied live without reloading. */
-private data class PictureKey(
-    val id: String, val uri: String, val startMs: Long, val endMs: Long, val rotation: Int, val look: Look, val brightness: Float,
-    val title: String, val titlePosition: Int, val shape: CanvasShape, val fill: Boolean, val shortSide: Int,
-)
+/** What changes the picture of a clip: everything about it but its volume, which is applied live without reloading, and the joins at its ends. */
+private data class PictureKey(val clip: StudioClip, val joins: Pair<Join, Join>, val shape: CanvasShape, val fill: Boolean, val shortSide: Int)
 
 /**
  * Plays the project as one film on a single output clock. [playheadMs] is the position on that clock; while playing, the preview
@@ -69,6 +66,9 @@ fun StudioPreview(
     val report by rememberUpdatedState(onPlayhead)
     val ended by rememberUpdatedState(onEnded)
     val failed by rememberUpdatedState(onError)
+    val clock = remember { LiveClock() }
+    // The film's own fades, so the preview sounds like the export will.
+    fun fade(ms: Long): Float = current.let { Fades.gain(ms, it.fadeInMs, it.fadeOutMs, it.durationMs) }
     var loadedId by remember { mutableStateOf<String?>(null) }
     var reported by remember { mutableLongStateOf(-1L) }
 
@@ -93,7 +93,7 @@ fun StudioPreview(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val key = clip?.let { PictureKey(it.id, it.uri, it.startMs, it.endMs, it.rotation, it.look, it.brightness, it.title, it.titlePosition, project.shape, project.fillCanvas, project.shortSide) }
+    val key = clip?.let { PictureKey(it.copy(volume = 1f), Moves.joins(project, it), project.shape, project.fillCanvas, project.shortSide) }
     LaunchedEffect(key) {
         if (clip == null) { video.stop(); loadedId = null; return@LaunchedEffect }
         // Typing a title changes the picture on every key; wait for a pause before rebuilding it.
@@ -103,7 +103,8 @@ fun StudioPreview(
         // The very first clip has nothing before it to overlap with, so it is left alone and plays as soon as it can.
         val switching = loadedId != null && loadedId != clip.id
         if (switching) { video.volume = 0f; video.pause() }
-        video.setVideoEffects(StudioEffects.video(clip, current, false))
+        clock.nowMs = clip.startMs + (at * clip.speed).toLong()
+        video.setVideoEffects(StudioEffects.video(clip, current, false, clock))
         video.setMediaItem(StudioEffects.mediaItem(clip), (at * clip.speed).toLong())
         video.prepare()
         loadedId = clip.id
@@ -113,18 +114,19 @@ fun StudioPreview(
             while (switching && video.playbackState != Player.STATE_READY && waited < 1200) { delay(30); waited += 30 }
         } finally {
             // Always give the sound back, even if this load is replaced by another before it finishes.
-            video.volume = clip.volume.coerceIn(0f, 1f)
+            video.volume = clip.volume.coerceIn(0f, 1f) * fade(playhead)
         }
         video.playWhenReady = playingNow
     }
     LaunchedEffect(clip?.speed) { clip?.let { video.playbackParameters = PlaybackParameters(it.speed, 1f) } }
-    LaunchedEffect(clip?.volume) { clip?.let { video.volume = it.volume.coerceIn(0f, 1f) } }
+    LaunchedEffect(clip?.volume, project.fadeInMs, project.fadeOutMs) { clip?.let { video.volume = it.volume.coerceIn(0f, 1f) * fade(playhead) } }
 
     // A playhead that moved without playback (scrubbing, a tapped clip, undo) is a seek within the loaded clip.
     LaunchedEffect(playheadMs, loadedId) {
         if (clip != null && loadedId == clip.id && (!playing || abs(playheadMs - reported) > 300)) {
             // While the playhead is being dragged, jump to the nearest keyframe (fast, so the picture follows the finger); once it
             // settles, land on the exact frame.
+            clock.nowMs = clip.startMs + (local * clip.speed).toLong()
             video.setSeekParameters(androidx.media3.exoplayer.SeekParameters.CLOSEST_SYNC)
             video.seekTo((local * clip.speed).toLong())
             reported = playheadMs
@@ -139,6 +141,8 @@ fun StudioPreview(
             val c = clip
             if (c != null && loadedId == c.id && video.playbackState == Player.STATE_READY) {
                 val at = Timeline.offset(current, c.id) + (video.currentPosition / c.speed).toLong().coerceIn(0, c.durationMs)
+                clock.nowMs = c.startMs + video.currentPosition
+                video.volume = (current.clips.firstOrNull { it.id == c.id }?.volume ?: c.volume).coerceIn(0f, 1f) * fade(at)
                 reported = at
                 report(at)
             }
@@ -157,6 +161,7 @@ fun StudioPreview(
             val loop = (m.durationMs - m.startMs).coerceAtLeast(1)
             val expected = m.startMs + playhead % loop
             if (abs(music.currentPosition - expected) > 150) music.seekTo(expected)
+            music.volume = m.volume.coerceIn(0f, 1f) * fade(playhead)
             music.playWhenReady = video.isPlaying
             delay(100)
         }
@@ -167,7 +172,7 @@ fun StudioPreview(
         if (clip == null) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("Your next film starts here", color = Color.White, style = MaterialTheme.typography.titleMedium)
-                Text("Add videos to begin", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
+                Text("Add videos or photos to begin", color = Color.LightGray, style = MaterialTheme.typography.bodySmall)
             }
         } else {
             AndroidView(

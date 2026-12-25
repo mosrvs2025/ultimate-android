@@ -66,7 +66,7 @@ The workflow uses `gh` with the built-in `GITHUB_TOKEN`; no third-party actions 
 
 | Tool | What it does |
 | --- | --- |
-| **Studio** | Offline video editor: clip timeline, trim/split/reorder, speed, looks, titles, music, manual BPM cuts, saved projects and H.264/AAC export. Included in Ultimate/Ultimate+ and as a standalone edition. |
+| **Studio** | Offline video editor: videos and photos on one timeline, trim/split/reorder, transitions, camera moves, speed, looks, text and stickers, captions from speech, music, manual BPM cuts, saved projects and H.264/AAC export. Included in Ultimate/Ultimate+ and as a standalone edition. |
 | **Squeeze** | Shrinks videos with the phone's hardware encoders (HEVC when available), with size targets, a live synced before/after player and measured stats. |
 | **Video to audio** | Extracts a video's sound as **MP3** (real LAME encoding), **M4A** (the original AAC, copied untouched) or **WAV**. Trim, mono, bitrate choice, live waveform, in-app player. |
 | **Sound meter** | Live microphone levels, energy averages, a level timeline, reference calibration, named sessions, comparisons and CSV export. Foreground-screen capture only; no audio files are recorded. |
@@ -172,9 +172,9 @@ Sound-meter unit tests cover silence, a sine wave, amplitude doubling, uneven re
 
 ## Studio
 
-Build standalone with `gradle :app:assembleStudioRelease`; build the toolbox with `gradle :app:assembleUltimateRelease`. Studio uses the Android document picker and retained read grants, so it does not need broad media-library permissions. Standalone Studio and Ultimate remain offline. Ultimate+ retains the traffic inspector's internet permission; Studio itself does not make network requests.
+Build standalone with `gradle :app:assembleStudioRelease`; build the toolbox with `gradle :app:assembleUltimateRelease`. Studio uses the Android photo picker (and the document picker for music) with retained read grants, so it does not need broad media-library permissions. Standalone Studio and Ultimate remain offline. Ultimate+ retains the traffic inspector's internet permission; Studio itself does not make network requests.
 
-Add videos, select a clip, trim/split or reorder it, then choose Looks, Titles or Music. Saved drafts reopen from Projects. The music track loops to the film length; BPM is entered manually. Split clips to time different lyric/title cards. Canvas choices are portrait, landscape and square; exports offer 720 or 1080 short-side resolution with H.264/AAC MP4 and no added watermark. Output goes to Movies/Ultimate Studio and the shared Library, with progress and cancellation in Activity.
+Studio opens on your films. New video picks videos and photos together; a photo becomes a still clip of up to ten seconds in the app's own storage, and the photo is only read. Select a clip to trim, split, move or grade it; tap the square on a cut for a transition (drawn on both sides of the cut, without overlap, so the film keeps its length); put text and stickers on the picture and drag their bars on the timeline. They follow the footage they were put on. The music track loops to the film length; BPM is entered manually. Split clips to time different lyric/title cards. Canvas choices are portrait, landscape and square; exports offer 720 or 1080 short-side resolution with H.264/AAC MP4 and no added watermark. Output goes to Movies/Ultimate Studio and the shared Library, with progress and cancellation in Activity.
 
 Drafts reference original files rather than bundling them. Deleting/moving originals or revoking document access can prevent reopening/exporting; failures are shown rather than silently dropping clips. Preview may have brief boundary gaps; the exported composition is continuous. HDR exports are tone-mapped to SDR. Phone-specific codec/GPU behavior still requires device testing. This build does not include automatic captions, AI generation, multi-video overlays, keyframes or transitions.
 

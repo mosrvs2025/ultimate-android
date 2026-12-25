@@ -20,8 +20,6 @@ import androidx.media3.effect.Contrast
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.OverlaySettings
 import androidx.media3.effect.Presentation
-import androidx.media3.effect.RgbAdjustment
-import androidx.media3.effect.RgbFilter
 import androidx.media3.effect.ScaleAndRotateTransformation
 import androidx.media3.effect.SpeedChangeEffect
 import androidx.media3.effect.TextOverlay
@@ -34,18 +32,21 @@ import java.nio.ByteBuffer
 object StudioEffects {
     fun mediaItem(c: StudioClip): MediaItem = MediaItem.Builder().setUri(c.uri)
         .setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(c.startMs).setEndPositionMs(c.endMs).build()).build()
-    fun video(c: StudioClip, p: StudioProject, exporting: Boolean): List<Effect> = buildList {
+    fun video(c: StudioClip, p: StudioProject, exporting: Boolean, clock: ClipClock = ExportClock(c.startMs)): List<Effect> = buildList {
         if (c.rotation != 0) add(ScaleAndRotateTransformation.Builder().setRotationDegrees(c.rotation.toFloat()).build())
-        when (c.look) {
-            Look.Natural -> Unit
-            Look.Cinema -> { add(Contrast(0.18f)); add(RgbAdjustment.Builder().setRedScale(1.04f).setBlueScale(0.94f).build()) }
-            Look.Warm -> add(RgbAdjustment.Builder().setRedScale(1.12f).setGreenScale(1.02f).setBlueScale(0.88f).build())
-            Look.Noir -> { add(RgbFilter.createGrayscaleFilter()); add(Contrast(0.25f)) }
-        }
+        val grade = Grade.of(c)
+        if (grade.contrast != 0f) add(Contrast(grade.contrast))
+        if (!grade.plain) add(GradeMatrix(grade))
         if (c.brightness != 0f) add(Brightness(c.brightness))
         add(Presentation.createForWidthAndHeight(p.width, p.height, if (p.fillCanvas) Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP else Presentation.LAYOUT_SCALE_TO_FIT))
+        if (Moves.moves(p, c)) {
+            val (into, out) = Moves.joins(p, c)
+            val shot = { us: Long -> Moves.at(c, into, out, clock.sourceMs(us)) }
+            add(ShotTransform(p.width.toFloat() / p.height, shot))
+            if (listOf(into, out).any { it == Join.Fade || it == Join.Flash }) add(ShotLight(shot))
+        }
         if (c.title.isNotBlank()) add(OverlayEffect(ImmutableList.of<TextureOverlay>(caption(c, p))))
-        if (c.captions.isNotEmpty()) add(OverlayEffect(ImmutableList.of<TextureOverlay>(SpeechCaptions(c, p))))
+        if (c.captions.isNotEmpty()) add(OverlayEffect(ImmutableList.of<TextureOverlay>(SpeechCaptions(c, p, clock))))
         if (exporting && c.speed != 1f) add(SpeedChangeEffect(c.speed))
         if (exporting) add(FrameDropEffect.createDefaultFrameDropEffect(30f))
     }
@@ -151,20 +152,13 @@ object Fades {
     }
 }
 
-/**
- * Speech captions that change with time, at the bottom unless the title already sits there. Frames may carry times from the
- * clip's start or from the file's start depending on the pipeline, so the first frame seen decides which.
- */
+/** Speech captions that change with time, at the bottom unless the title already sits there. */
 @androidx.annotation.OptIn(UnstableApi::class)
-class SpeechCaptions(private val c: StudioClip, p: StudioProject) : TextOverlay() {
+class SpeechCaptions(private val c: StudioClip, p: StudioProject, private val clock: ClipClock) : TextOverlay() {
     private val overlay = StudioEffects.settings(c, p, if (c.title.isNotBlank() && c.titlePosition == 2) 1 else 2)
-    private var offsetMs: Long? = null
     private val blank = SpannableString(" ")
-    override fun getText(presentationTimeUs: Long): SpannableString {
-        val ms = presentationTimeUs / 1000
-        val offset = offsetMs ?: (if (c.startMs > 0 && kotlin.math.abs(ms - c.startMs) < 400) 0L else c.startMs).also { offsetMs = it }
-        return app.ultimate.speech.Captions.at(c.captions, ms + offset)?.let { StudioEffects.styled(it, c) } ?: blank
-    }
+    override fun getText(presentationTimeUs: Long): SpannableString =
+        app.ultimate.speech.Captions.at(c.captions, clock.sourceMs(presentationTimeUs))?.let { StudioEffects.styled(it, c) } ?: blank
     override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings = overlay
 }
 
@@ -175,28 +169,51 @@ object LayerBitmaps {
     fun render(l: StudioLayer, width: Int, height: Int): android.graphics.Bitmap {
         val bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
-        val px = textPx(width, l)
-        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px; textAlign = android.graphics.Paint.Align.CENTER; if (l.kind == LayerKind.Text) { color = 0xFF000000.toInt() or l.color; isFakeBoldText = true } }
-        val edge = android.graphics.Paint(fill).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = px * 0.12f; color = 0xCC000000.toInt(); strokeJoin = android.graphics.Paint.Join.ROUND }
+        val px = textPx(width, l); val x = l.fx * width; val text = l.kind == LayerKind.Text
+        val ink = 0xFF000000.toInt() or l.color
+        val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px; textAlign = android.graphics.Paint.Align.CENTER; if (text) { color = if (l.style == LayerStyle.Label) onLabel(l.color) else ink; isFakeBoldText = true } }
         // Lines are centred on the layer's position.
-        val lines = (if (l.kind == LayerKind.Text) l.text.lines() else listOf(l.text)).take(4)
+        val lines = (if (text) l.text.lines() else listOf(l.text)).take(4)
         val lineH = px * 1.15f
-        val top = l.fy * height - lineH * (lines.size - 1) / 2f + px * 0.35f
+        val mid = l.fy * height
+        val top = mid - lineH * (lines.size - 1) / 2f + px * 0.35f
+        c.rotate(l.angle, x, mid)
+        if (text && (l.style == LayerStyle.Box || l.style == LayerStyle.Label)) {
+            val half = lines.maxOf { fill.measureText(it) } / 2f + px * 0.35f; val tall = lineH * lines.size / 2f + px * 0.18f
+            c.drawRoundRect(x - half, mid - tall, x + half, mid + tall, px * 0.25f, px * 0.25f, android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = if (l.style == LayerStyle.Box) 0xB3000000.toInt() else ink })
+        }
+        if (text && l.style == LayerStyle.Glow) fill.setShadowLayer(px * 0.35f, 0f, 0f, ink)
+        val edge = if (text && l.style == LayerStyle.Outline) android.graphics.Paint(fill).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = px * 0.12f; color = 0xCC000000.toInt(); strokeJoin = android.graphics.Paint.Join.ROUND } else null
         lines.forEachIndexed { i, s ->
             val y = top + i * lineH
-            if (l.kind == LayerKind.Text) c.drawText(s, l.fx * width, y, edge)
-            c.drawText(s, l.fx * width, y, fill)
+            edge?.let { c.drawText(s, x, y, it) }
+            c.drawText(s, x, y, fill)
         }
         return bmp
     }
+
+    /** Black or white, whichever reads better on a label of [color]. */
+    fun onLabel(color: Int): Int {
+        val lum = 0.299f * (color shr 16 and 255) + 0.587f * (color shr 8 and 255) + 0.114f * (color and 255)
+        return if (lum > 140f) 0xFF111111.toInt() else 0xFFFFFFFF.toInt()
+    }
 }
 
-/** A layer as an overlay on the finished film: visible only between its start and end on the output clock. */
+/** A layer as an overlay on the finished film: visible only between its start and end on the output clock, coming and going the way it was asked to. */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 class TimedLayerOverlay(private val layer: StudioLayer, width: Int, height: Int) : androidx.media3.effect.BitmapOverlay() {
     private val shown = LayerBitmaps.render(layer, width, height)
-    // Nothing to show: a transparent frame-sized picture, so the overlay's size never changes.
-    private val hidden = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
-    override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap = if (presentationTimeUs / 1000 in layer.startMs until layer.endMs) shown else hidden
-    override fun getOverlaySettings(presentationTimeUs: Long): androidx.media3.effect.OverlaySettings = androidx.media3.effect.OverlaySettings.Builder().build()
+    private val hidden = OverlaySettings.Builder().setAlphaScale(0f).build()
+    private val settled = OverlaySettings.Builder().build()
+    override fun getBitmap(presentationTimeUs: Long): android.graphics.Bitmap = shown
+    override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings {
+        val ms = presentationTimeUs / 1000
+        if (ms !in layer.startMs until layer.endMs) return hidden
+        if (layer.anim == LayerAnim.None) return settled
+        val pose = LayerMoves.at(layer, ms)
+        // The picture is the size of the frame, so growing it about the layer's own centre means shifting it back by what the growth moved.
+        val cx = 2f * layer.fx - 1f; val cy = 1f - 2f * layer.fy
+        return OverlaySettings.Builder().setAlphaScale(pose.alpha).setScale(pose.scale, pose.scale)
+            .setBackgroundFrameAnchor((cx * (1f - pose.scale)).coerceIn(-1f, 1f), (cy * (1f - pose.scale) - 2f * pose.dy).coerceIn(-1f, 1f)).build()
+    }
 }

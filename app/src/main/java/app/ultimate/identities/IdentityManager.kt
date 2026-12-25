@@ -11,6 +11,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -78,6 +79,56 @@ class IdentityManager(private val app: UltimateApp) {
     private val _state = MutableStateFlow(IdentitiesUiState())
     val state: StateFlow<IdentitiesUiState> = _state.asStateFlow()
 
+    // ── Scan: everything the phone can hear here, and the blueprints kept of places ──
+    val scanner = RadioScanner(app) { store.hasher() }
+    private val blueprintStore = BlueprintStore(app)
+    private val blueprints = MutableStateFlow(blueprintStore.load())
+    private val scanned = MutableStateFlow(ScanState())
+    private var scanJob: Job? = null
+
+    /** The place the phone is sure of, as the key its blueprint is kept under, and its name. */
+    private fun here(d: IdentityDecision): Pair<String, String>? = d.identity.takeIf { it.kind.isPlaceBacked }?.let { (it.placeId ?: it.slug) to it.label }
+
+    val scan: StateFlow<ScanState> by lazy {
+        kotlinx.coroutines.flow.combine(scanned, blueprints, _state) { s, all, st -> val h = here(st.decision); s.copy(place = h?.first, label = h?.second.orEmpty(), blueprint = h?.let { all[it.first] }) }
+            .stateIn(scope, kotlinx.coroutines.flow.SharingStarted.WhileSubscribed(5_000), ScanState())
+    }
+
+    fun scanNow() {
+        if (scanJob?.isActive == true) return
+        scanJob = scope.launch {
+            scanned.value = ScanState(scanning = true, note = scanner.missing())
+            try { val all = scanner.scan { h -> scanned.update { it.copy(heard = h) } }; scanned.update { it.copy(heard = all, at = System.currentTimeMillis()) } }
+            finally { scanned.update { it.copy(scanning = false) } }
+        }
+    }
+
+    /** Leaving the page stops the listening. */
+    fun stopScan() { scanJob?.cancel() }
+
+    fun saveBlueprint() {
+        val heard = scanned.value.heard; val (place, label) = here(_state.value.decision) ?: return
+        if (heard.isNotEmpty()) keep(place, Blueprints.merge(blueprints.value[place], place, label, heard, System.currentTimeMillis()))
+    }
+    fun forgetBlueprint() { here(_state.value.decision)?.let { keep(it.first, null) } }
+    fun keepBlueprintFresh(on: Boolean) { here(_state.value.decision)?.first?.let { p -> blueprints.value[p]?.let { keep(p, it.copy(fresh = on)) } } }
+    @Synchronized private fun keep(place: String, b: Blueprint?) {
+        blueprints.update { if (b == null) it - place else it + (place to b) }
+        runCatching { blueprintStore.save(blueprints.value) }.onFailure { e -> _state.update { it.copy(bannerMessage = "The blueprint couldn't be saved: ${e.message}") } }
+    }
+
+    /** Now and then, at a place whose blueprint is to be kept fresh, listens again for a few seconds. Never with the screen off. */
+    private fun freshenBlueprint() {
+        val d = _state.value.decision; val (place, label) = here(d) ?: return; val now = System.currentTimeMillis()
+        if (scanJob?.isActive == true || !collector.isScreenOn() || !Blueprints.due(blueprints.value[place], d.confidence, now)) return
+        scanJob = scope.launch {
+            val heard = scanner.scan(seconds = 6)
+            // It must really look like the place, or a wrong guess would mix two places up.
+            val still = blueprints.value[place]
+            if (still != null && Blueprints.sameSpot(still, heard) && here(_state.value.decision)?.first == place) keep(place, Blueprints.merge(still, place, label, heard, now))
+        }
+    }
+
     init {
         val decoded = store.load()
         data = decoded.data
@@ -144,9 +195,9 @@ class IdentityManager(private val app: UltimateApp) {
         store.save(data)
         publishUiState(
             banner = if (enabled) {
-                "Mic spectrum bands enabled (screen-on bursts only; raw audio buffers are never kept)."
+                "It now listens for how a place sounds, only with the screen on. The sound itself is never kept."
             } else {
-                "Mic spectrum bands turned off."
+                "It no longer listens for how a place sounds."
             },
         )
     }
@@ -157,9 +208,9 @@ class IdentityManager(private val app: UltimateApp) {
         store.save(data)
         publishUiState(
             banner = if (enabled) {
-                "Coarse GPS fallback enabled (~550 m hashed cells only, 5 min cooldown)."
+                "It now uses roughly where you are, never the exact spot."
             } else {
-                "Coarse GPS turned off."
+                "It no longer uses roughly where you are."
             },
         )
     }
@@ -237,6 +288,7 @@ class IdentityManager(private val app: UltimateApp) {
         val now = System.currentTimeMillis()
         val oldLabel = data.places.firstOrNull { it.id == placeId }?.label ?: "place"
         data = PlaceLearner.forget(data, placeId, now)
+        if (placeId in blueprints.value) keep(placeId, null)
         store.save(data)
         reScoreLatestFrame(now, forceCommitTarget = null)
         publishUiState(banner = "Forgot $oldLabel and removed its local fingerprint.")
@@ -255,6 +307,7 @@ class IdentityManager(private val app: UltimateApp) {
     fun deleteAllData() {
         stopEngine()
         store.deleteAll(rotateSalt = true)
+        scanJob?.cancel(); scanned.value = ScanState(); blueprints.value = emptyMap(); runCatching { blueprintStore.save(emptyMap()) }
         data = IdentityStorageData(config = IdentityConfig.DEFAULT, updatedAtMs = System.currentTimeMillis())
         powerMeter.reset()
         tracker.reset()
@@ -412,6 +465,7 @@ class IdentityManager(private val app: UltimateApp) {
                     storageBytes = store.storageBytes(),
                 )
             }
+            freshenBlueprint()
         } finally {
             _state.update { it.copy(sensingNow = false) }
         }

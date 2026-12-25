@@ -38,6 +38,9 @@ class RadioHasher(private val installSalt: String) {
         return "b:" + digest("bt", clean)
     }
 
+    /** A cell tower, told apart by its technology, channel and code. */
+    fun hashTower(raw: String): String? = raw.takeIf { it.isNotBlank() }?.let { "t:" + digest("tower", it) }
+
     /**
      * Quantizes latitude/longitude to a ~550 m grid (0.005 degrees) and hashes it with the
      * per-install salt so exact coordinates never enter storage.
@@ -98,6 +101,6 @@ class RadioHasher(private val installSalt: String) {
 
         /** True when [value] already uses one of [RadioHasher]'s salted hash prefixes. */
         fun looksHashed(value: String): Boolean =
-            Regex("^[wsbg]:[0-9a-f]{16}$").matches(value)
+            Regex("^[wsbgt]:[0-9a-f]{16}$").matches(value)
     }
 }

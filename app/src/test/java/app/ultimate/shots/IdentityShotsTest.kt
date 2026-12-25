@@ -244,6 +244,7 @@ class IdentityShotsTest {
         animScale: Float = 1f,
         showRationale: Boolean = false,
         showCorrection: Boolean = false,
+        scan: app.ultimate.identities.ScanState = app.ultimate.identities.ScanState(),
     ) {
         assumeTrue(dir != null)
         withAnimatorScale(animScale) {
@@ -276,6 +277,7 @@ class IdentityShotsTest {
                             onExit = {},
                             showShellActions = false,
                             initiallyShowCorrection = showCorrection,
+                            scan = scan,
                             hereDoes = setOf(app.ultimate.identities.HereDo.Vibrate),
                         )
                     }
@@ -284,6 +286,23 @@ class IdentityShotsTest {
             compose.mainClock.advanceTimeBy(600)
             save(name)
         }
+    }
+
+    /** Made-up networks and devices. */
+    private fun around(): List<app.ultimate.identities.Heard> {
+        val w = app.ultimate.identities.RadioKind.Wifi; val t = app.ultimate.identities.RadioKind.Tower; val b = app.ultimate.identities.RadioKind.Bluetooth
+        return listOf(app.ultimate.identities.Heard(w, "w:1", "Break room", -44, "5 GHz · you're on it", yours = true), app.ultimate.identities.Heard(w, "w:2", "Stockroom", -58, "2.4 GHz"), app.ultimate.identities.Heard(w, "w:3", "Guest", -66, "5 GHz"),
+            app.ultimate.identities.Heard(w, "w:4", "Hidden network", -81, "2.4 GHz"), app.ultimate.identities.Heard(w, "w:5", "Coffee cart", -77, "5 GHz"), app.ultimate.identities.Heard(t, "t:1", "Example Mobile 5G", -88, "Your phone is on it", yours = true),
+            app.ultimate.identities.Heard(t, "t:2", "4G", -104, "Next in line"), app.ultimate.identities.Heard(b, "b:1", "My watch", -52, "Paired with you", yours = true), app.ultimate.identities.Heard(b, "b:2", "Till printer", -71),
+            app.ultimate.identities.Heard(b, "b:3", "Unnamed device", -86, named = false), app.ultimate.identities.Heard(b, "b:4", "Something by Apple", -78, named = false))
+    }
+
+    @Test fun identityScanWhileListening() =
+        render("identity-scan-live", sampleConfidentState(), IdentitiesTab.Scan, scan = app.ultimate.identities.ScanState(scanning = true, heard = around().take(7), place = "p", label = "Work"))
+
+    @Test fun identityScanAgainstItsBlueprint() {
+        val kept = app.ultimate.identities.Blueprints.merge(null, "p", "Work", around().filter { it.name != "Coffee cart" } + app.ultimate.identities.Heard(app.ultimate.identities.RadioKind.Wifi, "w:9", "Old printer", -70), System.currentTimeMillis() - 7_200_000)
+        render("identity-scan-blueprint", sampleConfidentState(), IdentitiesTab.Scan, scan = app.ultimate.identities.ScanState(heard = around(), at = 1, place = "p", label = "Work", blueprint = kept))
     }
 
     @Test fun identityOverviewPulse() =

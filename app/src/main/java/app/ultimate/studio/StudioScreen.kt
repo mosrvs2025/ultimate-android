@@ -38,6 +38,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.rounded.Edit
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Spacer
@@ -66,6 +69,12 @@ import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ZoomIn
+import androidx.compose.material.icons.rounded.LastPage
+import androidx.compose.material.icons.rounded.FirstPage
+import androidx.compose.material.icons.rounded.EmojiEmotions
+import androidx.compose.material.icons.rounded.Compare
+import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.AspectRatio
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronLeft
@@ -156,7 +165,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import app.ultimate.core.GooeyProgress
 
-private val Accent = Color(0xFFFFC46B)
+internal val Accent = Color(0xFFFFC46B)
 private val ClipBorder = Color.White
 private val MusicColor = Color(0xFF2E7D5B)
 private val TextColor = Color(0xFF7E57C2)
@@ -167,11 +176,13 @@ private val StudioColors = darkColorScheme(
 )
 
 /** The tool open above the toolbar. */
-private enum class Panel { Speed, Volume, Filters, Adjust, Text, Layers, Audio, Format }
+private enum class Panel(val title: String) { Speed("Speed"), Volume("Volume"), Filters("Filters"), Adjust("Adjust"), Move("Camera move"), Join("Between clips"), Text("Text"), Stickers("Stickers"), Captions("Captions"), Audio("Music"), Format("Format") }
 
+private const val ON_A_CUT = "The playhead is on a cut already. Move it into a clip first."
 private const val MIN_DP_PER_SECOND = 10f
 private const val MAX_DP_PER_SECOND = 480f
 private val TILE = 52.dp
+internal val LAYER_ROW = 26.dp
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -191,11 +202,12 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
     var panel by remember { mutableStateOf<Panel?>(null) }
     var showExport by remember { mutableStateOf(false) }
     var layerSel by rememberSaveable { mutableStateOf<String?>(null) }
-    var showProjects by remember { mutableStateOf(false) }
     var dpPerSecond by rememberSaveable { mutableFloatStateOf(64f) }
     val pxPerMs = with(density) { dpPerSecond.dp.toPx() } / 1000f
-    // A fresh visit asks whether to pick up the last film or start a new one, instead of silently showing leftovers from before.
-    var askResume by rememberSaveable { mutableStateOf(!launched) }
+    // A fresh visit starts at the list of films, instead of silently showing leftovers from before. Something sent here, or a film being exported, opens straight in the editor.
+    var home by rememberSaveable { mutableStateOf(!launched && !manager.work.value.active) }
+    var peek by remember { mutableStateOf<Long?>(null) }
+    var typing by remember { mutableStateOf<TextEntry?>(null) }
     var renaming by remember { mutableStateOf(false) }
     val exportsNow by manager.exports.collectAsStateWithLifecycle()
     var finished by remember { mutableStateOf<StudioExport?>(null) }
@@ -208,22 +220,25 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
     val busy = loading || work.active
     val selected = project.clips.firstOrNull { it.id == selection }
     val underPlayhead = Timeline.locate(project, playhead)
-    val videos = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { manager.addVideos(it) }
+    // Android's own photo picker: a grid of the person's videos and photos, no permission needed. New clips go to the cut nearest the playhead.
+    var addAt by rememberSaveable { mutableStateOf<Long?>(null) }
+    val videos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { manager.addVideos(it, addAt) }
+    val fresh = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { if (it.isNotEmpty()) { playhead = 0; selection = null; layerSel = null; panel = null; home = false; manager.startWith(it) } }
     val music = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(manager::addMusic) }
-    val addVideos = { playing = false; videos.launch(arrayOf("video/*")) }
+    val any = androidx.activity.result.PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+    val addVideos = { at: Long? -> playing = false; addAt = at; videos.launch(any) }
+    if (home) {
+        BackHandler { onExit() }
+        MaterialTheme(colorScheme = StudioColors) {
+            StudioHome(manager, busy, onExit, onNew = { fresh.launch(any) }, onOpen = { p -> manager.open(p); playhead = 0; selection = null; layerSel = null; panel = null; home = false })
+        }
+        return
+    }
 
     // Keep state consistent with edits: the playhead stays inside the film, and a removed clip is no longer selected.
     LaunchedEffect(project.durationMs) { if (playhead > project.durationMs) playhead = project.durationMs }
-    LaunchedEffect(project.clips.map { it.id }) { if (project.clips.none { it.id == selection }) { selection = null; if (panel != Panel.Audio && panel != Panel.Format && panel != Panel.Layers) panel = null } }
+    LaunchedEffect(project.clips.map { it.id }) { if (project.clips.none { it.id == selection }) { selection = null; if (panel != Panel.Audio && panel != Panel.Format && panel != Panel.Text && panel != Panel.Stickers) panel = null } }
     LaunchedEffect(work.active) { if (work.active) { playing = false; showExport = true } }
-    LaunchedEffect(loading, project.clips.isEmpty()) { if (askResume && !loading && project.clips.isEmpty()) askResume = false }
-    if (askResume && !loading && project.clips.isNotEmpty()) androidx.compose.material3.AlertDialog(
-        onDismissRequest = { askResume = false },
-        title = { Text("Pick up where you left off?") },
-        text = { Text("\"${project.name}\": ${project.clips.size} clip${if (project.clips.size == 1) "" else "s"}, ${clock(project.durationMs)}, last changed ${relativeTime(project.updatedAt)}.") },
-        confirmButton = { TextButton({ askResume = false }) { Text("Resume") } },
-        dismissButton = { TextButton({ askResume = false; manager.newProject() }) { Text("New project") } },
-    )
     if (renaming) {
         var text by remember { mutableStateOf(project.name) }
         androidx.compose.material3.AlertDialog(
@@ -249,26 +264,59 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
     }
 
     fun stop() { playing = false }
+    /** Leaves the editor: back to the list of films, or out if a video was sent here from somewhere else. */
+    fun leave() { stop(); if (launched) onExit() else home = true }
+    fun split() {
+        stop()
+        // Splits the clip the playhead is on, selected or not, so there is nothing to line up first.
+        if (manager.splitAt(playhead)) haptics.performHapticFeedback(HapticFeedbackType.LongPress) else manager.error.value = ON_A_CUT
+    }
+    fun pickLayer(id: String?) { layerSel = id; project.layers.firstOrNull { it.id == id }?.let { panel = if (it.kind == LayerKind.Text) Panel.Text else Panel.Stickers } }
     fun change(id: String, f: (StudioClip) -> StudioClip) = manager.updateClip(id, f)
     /** Tools that act on one clip use the selected clip, or the one under the playhead. */
     fun target(): StudioClip? = selected ?: underPlayhead?.first
 
     BackHandler {
         when {
-            panel != null -> panel = null
+            panel != null -> { panel = null; layerSel = null }
             selection != null -> selection = null
-            else -> { stop(); onExit() }
+            else -> leave()
+        }
+    }
+
+    val tool = @Composable { m: Modifier ->
+        val clip = target()
+        ToolPanel(panel?.title.orEmpty(), m, onDone = { panel = null; layerSel = null }) {
+            when (panel) {
+                Panel.Speed -> clip?.let { c -> SpeedPanel(c) { v -> stop(); change(c.id) { it.copy(speed = v) } } }
+                Panel.Volume -> clip?.let { c -> VolumePanel(c) { v -> change(c.id) { it.copy(volume = v) } } }
+                Panel.Filters -> clip?.let { c -> FiltersPanel(c, onChange = { f -> change(c.id, f) }, onAll = { manager.edit { p -> p.copy(clips = p.clips.map { it.copy(look = c.look, lookAmount = c.lookAmount) }) } }) }
+                Panel.Adjust -> clip?.let { c -> AdjustPanel(c) { f -> stop(); change(c.id, f) } }
+                Panel.Move -> clip?.let { c -> MovePanel(c) { m -> change(c.id) { it.copy(motion = m) }; playhead = Timeline.offset(project, c.id); playing = true } }
+                Panel.Join -> clip?.let { c -> JoinPanel(c, onPick = { j ->
+                    change(c.id) { it.copy(join = j) }
+                    // Play through the cut, so the choice is seen and not imagined.
+                    playhead = (Timeline.offset(project, c.id) - 900).coerceAtLeast(0); playing = true
+                }, onAll = { manager.edit { p -> p.copy(clips = p.clips.mapIndexed { i, x -> if (i == 0) x else x.copy(join = c.join) }) } }) }
+                Panel.Text, Panel.Stickers -> LayersPanel(project, playhead, layerSel, if (panel == Panel.Text) LayerKind.Text else LayerKind.Sticker, manager, onSelect = { layerSel = it }, onType = { typing = it })
+                Panel.Captions -> clip?.let { c -> CaptionsPanel(c, manager) { f -> change(c.id, f) } }
+                Panel.Audio -> AudioPanel(project, playhead, manager, busy, onPick = { stop(); music.launch(arrayOf("audio/*", "video/*")) })
+                Panel.Format -> FormatPanel(project, busy, manager)
+                null -> Unit
+            }
         }
     }
 
     MaterialTheme(colorScheme = StudioColors) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
-                TopBar(project.name, status, busy, onRename = { stop(); renaming = true }, onClose = { stop(); onExit() }, onProjects = { stop(); showProjects = true }, onExport = { stop(); showExport = true }, canExport = project.clips.isNotEmpty())
+                TopBar(project.name, status, busy, onRename = { stop(); renaming = true }, onClose = { leave() }, onExport = { stop(); showExport = true }, canExport = project.clips.isNotEmpty())
                 if (loading) GooeyProgress(Modifier.fillMaxWidth().height(2.dp))
 
-                // Preview: always on screen, at the canvas shape.
-                Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                // Preview: always on screen, at the canvas shape. On an unfolded screen the open tool sits beside it, so the picture never shrinks.
+                val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 600
+                Row(Modifier.weight(1f).fillMaxWidth()) {
+                Box(Modifier.weight(1f).fillMaxHeight().padding(horizontal = 12.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
                     val ratio = project.shape.ratio
                     Box(
                         Modifier.aspectRatio(ratio, matchHeightConstraintsFirst = ratio < 1f).clip(RoundedCornerShape(8.dp))
@@ -283,16 +331,23 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
                             }
                         } else {
                             StudioPreview(
-                                project, playhead, playing,
+                                project, peek ?: playhead, playing,
                                 onPlayhead = { playhead = it },
                                 onEnded = { playing = false; playhead = project.durationMs },
                                 onError = { manager.error.value = it; playing = false },
                                 modifier = Modifier.fillMaxSize(),
                             )
                             // Text and stickers on top of the picture: drag the selected one to move it.
-                            LayersOnPreview(project, playhead, layerSel, onPick = { layerSel = it; panel = Panel.Layers }, onMove = { id, x, y -> manager.updateLayer(id) { it.copy(fx = x, fy = y) } })
+                            LayersOnPreview(
+                                project, peek ?: playhead, playing, layerSel, onPick = { stop(); pickLayer(it) },
+                                onChange = { l -> manager.updateLayer(l.id) { l } }, onEdit = { l -> if (l.kind == LayerKind.Text) typing = TextEntry(l.id, l.text) },
+                                onNothing = { if (layerSel != null) { layerSel = null; if (panel == Panel.Text || panel == Panel.Stickers) panel = null } else playing = !playing },
+                            )
                         }
                     }
+                }
+
+                if (wide && panel != null) tool(Modifier.width(340.dp).fillMaxHeight().padding(end = 12.dp, bottom = 6.dp))
                 }
 
                 Transport(
@@ -317,39 +372,21 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
                         if (selection != null) haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                         if (panel != null && selection == null) panel = null
                     },
-                    onTrim = { updated -> stop(); change(updated.id) { updated } },
-                    onPeek = { ms -> playing = false; playhead = ms.coerceIn(0, project.durationMs) },
+                    onTrim = { updated -> stop(); peek = null; change(updated.id) { updated } },
+                    // While an edge is dragged the picture shows it, but the strip stays put under the finger.
+                    onPeek = { ms -> playing = false; peek = ms?.coerceIn(0, project.durationMs) },
                     onReorder = { id, index -> stop(); manager.moveTo(id, index); haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
                     onZoom = { z -> dpPerSecond = (dpPerSecond * z).coerceIn(MIN_DP_PER_SECOND, MAX_DP_PER_SECOND) },
-                    onAddVideos = addVideos,
+                    onAddVideos = { addVideos(null) },
                     onMusic = { panel = Panel.Audio },
-                    onText = { id -> selection = id; panel = Panel.Text },
-                    layerSel = layerSel, onLayer = { id -> layerSel = id; panel = Panel.Layers; playing = false; project.layers.firstOrNull { it.id == id }?.let { l -> playhead = l.startMs } },
-                    onAddLayer = { panel = Panel.Layers },
+                    onText = { id -> selection = id; panel = Panel.Captions },
+                    onJoin = { id -> stop(); selection = id; panel = Panel.Join },
+                    layerSel = layerSel, onLayer = { id -> stop(); if (layerSel == id) typing = project.layers.firstOrNull { it.id == id && it.kind == LayerKind.Text }?.let { TextEntry(it.id, it.text) } else pickLayer(id) },
+                    onLayerTime = { l -> stop(); manager.updateLayer(l.id) { l } },
+                    onAddLayer = { stop(); typing = TextEntry(null, "") },
                 )
 
-                AnimatedVisibility(panel != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
-                    val clip = target()
-                    ToolPanel(
-                        title = when (panel) {
-                            Panel.Speed -> "Speed"; Panel.Volume -> "Volume"; Panel.Filters -> "Filters"; Panel.Adjust -> "Adjust"
-                            Panel.Text -> "Text"; Panel.Layers -> "Layers"; Panel.Audio -> "Audio"; Panel.Format -> "Format"; null -> ""
-                        },
-                        onDone = { panel = null },
-                    ) {
-                        when (panel) {
-                            Panel.Speed -> clip?.let { c -> SpeedPanel(c) { v -> stop(); change(c.id) { it.copy(speed = v) } } }
-                            Panel.Volume -> clip?.let { c -> VolumePanel(c) { v -> change(c.id) { it.copy(volume = v) } } }
-                            Panel.Filters -> clip?.let { c -> FiltersPanel(c, onPick = { look -> change(c.id) { it.copy(look = look) } }, onAll = { look -> manager.edit { p -> p.copy(clips = p.clips.map { it.copy(look = look) }) } }) }
-                            Panel.Adjust -> clip?.let { c -> AdjustPanel(c, onBrightness = { v -> change(c.id) { it.copy(brightness = v) } }, onRotate = { stop(); change(c.id) { it.copy(rotation = (it.rotation + 90) % 360) } }) }
-                            Panel.Text -> clip?.let { c -> TextPanel(c, manager, onText = { t -> change(c.id) { it.copy(title = t) } }, onPosition = { pos -> change(c.id) { it.copy(titlePosition = pos) } }, onStyle = { st, col -> change(c.id) { it.copy(captionStyle = st, captionColor = col) } }) }
-                            Panel.Layers -> LayersPanel(project, playhead, layerSel, manager, onSelect = { layerSel = it })
-                            Panel.Audio -> AudioPanel(project, playhead, manager, busy, onPick = { stop(); music.launch(arrayOf("audio/*", "video/*")) })
-                            Panel.Format -> FormatPanel(project, busy, manager)
-                            null -> Unit
-                        }
-                    }
-                }
+                if (!wide) AnimatedVisibility(panel != null, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) { tool(Modifier.heightIn(max = 300.dp)) }
 
                 error?.let { message ->
                     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = RoundedCornerShape(12.dp), modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) {
@@ -364,7 +401,7 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
                 val tipPrefs = remember { context.getSharedPreferences("studio", android.content.Context.MODE_PRIVATE) }
                 var tipOpen by remember { mutableStateOf(!tipPrefs.getBoolean("tips-seen", false)) }
                 if (tipOpen && project.clips.isNotEmpty() && panel == null && selection == null) Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF26323A)).padding(start = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Tap a clip to edit it · Split cuts where the playhead is · Pinch to zoom · Hold a clip, then drag to reorder", Modifier.weight(1f), color = Color.White, fontSize = 12.sp)
+                    Text("Tap a clip to edit it · Tap the square on a cut for a transition · Drag text on the picture, pinch to size and turn it · Hold a clip to move it", Modifier.weight(1f), color = Color.White, fontSize = 12.sp)
                     TextButton({ tipOpen = false; tipPrefs.edit().putBoolean("tips-seen", true).apply() }) { Text("Got it") }
                 }
 
@@ -374,34 +411,39 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
                     if (clipTools) {
                         val c = selected!!
                         ToolButton(Icons.AutoMirrored.Rounded.ArrowBack, "Back", !busy) { selection = null; panel = null }
-                        ToolButton(Icons.Rounded.ContentCut, "Split", !busy) {
-                            stop()
-                            // Splits the clip the playhead is on, selected or not, so there is nothing to line up first.
-                            if (manager.splitAt(playhead)) haptics.performHapticFeedback(HapticFeedbackType.LongPress) else manager.error.value = "The playhead is on a cut already. Move it into a clip to split there."
+                        ToolButton(Icons.Rounded.ContentCut, "Split", !busy) { split() }
+                        ToolButton(Icons.Rounded.FirstPage, "Cut before", !busy) { stop(); manager.trimAt(playhead, before = true)?.let { playhead = it; haptics.performHapticFeedback(HapticFeedbackType.LongPress) } ?: run { manager.error.value = ON_A_CUT } }
+                        ToolButton(Icons.Rounded.LastPage, "Cut after", !busy) { stop(); manager.trimAt(playhead, before = false)?.let { playhead = it; haptics.performHapticFeedback(HapticFeedbackType.LongPress) } ?: run { manager.error.value = ON_A_CUT } }
+                        ToolButton(Icons.Rounded.Delete, "Delete", !busy) { stop(); manager.edit { p -> p.copy(clips = p.clips.filterNot { it.id == c.id }) }; selection = null; panel = null }
+                        // A still has no sound and no speed, so those tools aren't offered for one.
+                        if (!c.still) {
+                            ToolButton(Icons.Rounded.Speed, "Speed", !busy, panel == Panel.Speed) { panel = Panel.Speed }
+                            ToolButton(if (c.volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, "Volume", !busy, panel == Panel.Volume) { panel = Panel.Volume }
                         }
-                        ToolButton(Icons.Rounded.AutoFixHigh, "Cut pauses", !busy) { stop(); manager.cutSilence(c.id) }
-                        ToolButton(Icons.Rounded.Speed, "Speed", !busy, panel == Panel.Speed) { panel = Panel.Speed }
-                        ToolButton(if (c.volume == 0f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, "Volume", !busy, panel == Panel.Volume) { panel = Panel.Volume }
                         ToolButton(Icons.Rounded.Palette, "Filters", !busy, panel == Panel.Filters) { panel = Panel.Filters }
                         ToolButton(Icons.Rounded.Tune, "Adjust", !busy, panel == Panel.Adjust) { panel = Panel.Adjust }
-                        ToolButton(Icons.Rounded.TextFields, "Text", !busy, panel == Panel.Text) { panel = Panel.Text }
+                        ToolButton(Icons.Rounded.ZoomIn, "Move", !busy, panel == Panel.Move) { panel = Panel.Move }
+                        if (project.clips.first().id != c.id) ToolButton(Icons.Rounded.Compare, "Transition", !busy, panel == Panel.Join) { panel = Panel.Join }
+                        if (!c.still) {
+                            ToolButton(Icons.Rounded.AutoFixHigh, "Cut pauses", !busy) { stop(); manager.cutSilence(c.id) }
+                            ToolButton(Icons.Rounded.ClosedCaption, "Captions", !busy, panel == Panel.Captions) { panel = Panel.Captions }
+                            ToolButton(Icons.Rounded.AcUnit, "Freeze", !busy) { stop(); manager.freeze(playhead) }
+                        }
                         ToolButton(Icons.Rounded.ContentCopy, "Duplicate", !busy) {
-                            stop(); manager.edit { p -> p.copy(clips = p.clips.flatMap { if (it.id == c.id) listOf(it, it.copy(id = UUID.randomUUID().toString())) else listOf(it) }) }
+                            stop(); manager.edit { p -> p.copy(clips = p.clips.flatMap { if (it.id == c.id) listOf(it, it.copy(id = UUID.randomUUID().toString(), join = Join.Cut)) else listOf(it) }) }
                         }
                         ToolButton(Icons.Rounded.ChevronLeft, "Move left", !busy && project.clips.first().id != c.id) { stop(); manager.move(c.id, -1) }
                         ToolButton(Icons.Rounded.ChevronRight, "Move right", !busy && project.clips.last().id != c.id) { stop(); manager.move(c.id, 1) }
-                        ToolButton(Icons.Rounded.Delete, "Delete", !busy) { stop(); manager.edit { p -> p.copy(clips = p.clips.filterNot { it.id == c.id }) }; selection = null; panel = null }
                     } else {
-                        ToolButton(Icons.Rounded.Add, "Add clips", !busy) { addVideos() }
-                        ToolButton(Icons.Rounded.ContentCut, "Split", !busy && project.clips.isNotEmpty()) {
-                            stop(); if (manager.splitAt(playhead)) haptics.performHapticFeedback(HapticFeedbackType.LongPress) else manager.error.value = "The playhead is on a cut already. Move it into a clip to split there."
-                        }
-                        ToolButton(Icons.Rounded.Layers, "Layers", !busy && project.clips.isNotEmpty(), panel == Panel.Layers) { panel = Panel.Layers }
-                        ToolButton(Icons.Rounded.MusicNote, "Audio", !busy, panel == Panel.Audio) { panel = Panel.Audio }
-                        ToolButton(Icons.Rounded.TextFields, "Text", !busy && project.clips.isNotEmpty(), panel == Panel.Text) { selection = target()?.id; panel = Panel.Text }
-                        ToolButton(Icons.Rounded.Palette, "Filters", !busy && project.clips.isNotEmpty(), panel == Panel.Filters) { selection = target()?.id; panel = Panel.Filters }
-                        ToolButton(Icons.Rounded.Tune, "Adjust", !busy && project.clips.isNotEmpty(), panel == Panel.Adjust) { selection = target()?.id; panel = Panel.Adjust }
-                        ToolButton(Icons.Rounded.Speed, "Speed", !busy && project.clips.isNotEmpty(), panel == Panel.Speed) { selection = target()?.id; panel = Panel.Speed }
+                        val some = !busy && project.clips.isNotEmpty()
+                        ToolButton(Icons.Rounded.Add, "Add here", !busy) { addVideos(playhead) }
+                        ToolButton(Icons.Rounded.ContentCut, "Split", some) { split() }
+                        ToolButton(Icons.Rounded.TextFields, "Text", some, panel == Panel.Text) { stop(); layerSel = null; if (project.layers.none { it.kind == LayerKind.Text }) typing = TextEntry(null, "") else panel = Panel.Text }
+                        ToolButton(Icons.Rounded.EmojiEmotions, "Stickers", some, panel == Panel.Stickers) { stop(); layerSel = null; panel = Panel.Stickers }
+                        ToolButton(Icons.Rounded.MusicNote, "Music", !busy, panel == Panel.Audio) { panel = Panel.Audio }
+                        ToolButton(Icons.Rounded.ClosedCaption, "Captions", some && target()?.still != true, panel == Panel.Captions) { selection = target()?.id; panel = Panel.Captions }
+                        ToolButton(Icons.Rounded.Palette, "Filters", some, panel == Panel.Filters) { selection = target()?.id; panel = Panel.Filters }
+                        ToolButton(Icons.Rounded.Tune, "Adjust", some, panel == Panel.Adjust) { selection = target()?.id; panel = Panel.Adjust }
                         ToolButton(Icons.Rounded.AspectRatio, "Format", !busy, panel == Panel.Format) { panel = Panel.Format }
                     }
                 }
@@ -409,16 +451,21 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
         }
 
         if (showExport) ExportSheet(project, manager, onDismiss = { showExport = false })
-        if (showProjects) ProjectsSheet(manager, busy, onDismiss = { showProjects = false }, onOpened = { stop(); playhead = 0; selection = null; panel = null })
+        typing?.let { entry ->
+            TextEntryBar(entry, onDismiss = { typing = null }) { text ->
+                if (entry.id == null) manager.addLayer(LayerKind.Text, text, playhead)?.let { layerSel = it; panel = Panel.Text } else manager.updateLayer(entry.id) { it.copy(text = text) }
+                typing = null
+            }
+        }
     }
 }
 
 // ───────────────────────────────── chrome ─────────────────────────────────
 
 @Composable
-private fun TopBar(name: String, status: String, busy: Boolean, onRename: () -> Unit, onClose: () -> Unit, onProjects: () -> Unit, onExport: () -> Unit, canExport: Boolean) {
+private fun TopBar(name: String, status: String, busy: Boolean, onRename: () -> Unit, onClose: () -> Unit, onExport: () -> Unit, canExport: Boolean) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClose) { Icon(Icons.Rounded.Close, "Close Studio") }
+        IconButton(onClose) { Icon(Icons.Rounded.Close, "Close this film") }
         Column(Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).clickable(enabled = !busy) { onRename() }.padding(horizontal = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(name, Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -426,7 +473,6 @@ private fun TopBar(name: String, status: String, busy: Boolean, onRename: () -> 
             }
             Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
         }
-        IconButton(onProjects, enabled = !busy) { Icon(Icons.Rounded.FolderOpen, "Projects") }
         Button(onExport, enabled = canExport, shape = RoundedCornerShape(10.dp), contentPadding = PaddingValues(horizontal = 18.dp), modifier = Modifier.height(36.dp).padding(end = 8.dp)) {
             Text("Export", fontWeight = FontWeight.Bold)
         }
@@ -475,14 +521,14 @@ private fun ToolButton(icon: ImageVector, label: String, enabled: Boolean, activ
 }
 
 @Composable
-private fun ToolPanel(title: String, onDone: () -> Unit, content: @Composable () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
-        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+private fun ToolPanel(title: String, modifier: Modifier, onDone: () -> Unit, content: @Composable () -> Unit) {
+    Surface(modifier, color = MaterialTheme.colorScheme.surfaceContainer, shape = RoundedCornerShape(16.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 IconButton(onDone) { Icon(Icons.Rounded.Check, "Done", tint = Accent) }
             }
-            content()
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) { content(); Spacer(Modifier.height(8.dp)) }
         }
     }
 }
@@ -512,7 +558,9 @@ private fun TimelineView(
     layerSel: String? = null,
     onLayer: (String) -> Unit = {},
     onAddLayer: () -> Unit = {},
-    onPeek: (Long) -> Unit = {},
+    onLayerTime: (StudioLayer) -> Unit = {},
+    onJoin: (String) -> Unit = {},
+    onPeek: (Long?) -> Unit = {},
 ) {
     val density = LocalDensity.current
     val scroll = rememberScrollState()
@@ -524,6 +572,11 @@ private fun TimelineView(
     var lifted by remember { mutableStateOf<Lift?>(null) }
     var boxX by remember { mutableFloatStateOf(0f) }
     val total = clips.sumOf { it.durationMs }
+    // Dragging a clip's left edge: everything before it shifts by what was taken off, so the edge stays under the finger.
+    val shiftPx = draft?.let { d -> project.clips.firstOrNull { it.id == d.id }?.takeIf { it.startMs != d.startMs }?.let { (it.durationMs - d.durationMs) * pxPerMs } } ?: 0f
+    val rows = remember(project.layers) { Layers.rows(project) }
+    val rowCount = ((rows.values.maxOrNull() ?: 0) + 1).coerceAtMost(3)
+    val titled = clips.any { it.title.isNotBlank() }
 
     LaunchedEffect(playheadMs, pxPerMs, total) {
         val target = (playheadMs * pxPerMs).roundToInt()
@@ -546,7 +599,7 @@ private fun TimelineView(
     }
 
     BoxWithConstraints(
-        Modifier.fillMaxWidth().height(176.dp).background(MaterialTheme.colorScheme.background)
+        Modifier.fillMaxWidth().height(126.dp + LAYER_ROW * rowCount + if (titled) 26.dp else 0.dp).background(MaterialTheme.colorScheme.background)
             .onGloballyPositioned { boxX = it.positionInRoot().x }
             .pointerInput(Unit) {
                 // Two fingers zoom; one finger is left to the scroll and the trim handles.
@@ -567,16 +620,17 @@ private fun TimelineView(
         if (project.clips.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(16.dp), contentAlignment = Alignment.Center) {
                 OutlinedButton(onAddVideos, enabled = enabled, shape = RoundedCornerShape(14.dp), modifier = Modifier.height(64.dp)) {
-                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add videos to start")
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Add videos or photos")
                 }
             }
             return@BoxWithConstraints
         }
         Row(Modifier.fillMaxSize().horizontalScroll(scroll, enabled = enabled && draft == null && lifted == null)) {
             Spacer(Modifier.width(half))
-            Column {
+            Column(Modifier.graphicsLayer { translationX = shiftPx }) {
                 Ruler(total, pxPerMs)
                 Spacer(Modifier.height(6.dp))
+                Box {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     clips.forEach { c -> androidx.compose.runtime.key(c.id) {
                         ClipStrip(
@@ -591,7 +645,7 @@ private fun TimelineView(
                                     onPeek(Timeline.offset(project, d.id) + into)
                                 }
                             },
-                            onDragEnd = { draft?.let(onTrim); draft = null },
+                            onDragEnd = { onPeek(null); draft?.let(onTrim); draft = null },
                             onLift = { rootX -> lifted = Lift(c.id, clips.indexOfFirst { it.id == c.id }, rootX - boxX) },
                             onLiftMove = { dx -> lifted = lifted?.let { it.copy(dx = it.dx + dx) } },
                             onLiftEnd = { drop ->
@@ -606,12 +660,25 @@ private fun TimelineView(
                     } }
                     Spacer(Modifier.width(10.dp))
                     FilledIconButton(onAddVideos, enabled = enabled, modifier = Modifier.size(40.dp), colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Color.Black)) {
-                        Icon(Icons.Rounded.Add, "Add clips")
+                        Icon(Icons.Rounded.Add, "Add at the end")
                     }
                 }
-                Spacer(Modifier.height(6.dp))
+                // A square on every cut: tap it to choose how one clip gives way to the next.
+                if (draft == null) { var at = 0L; clips.forEachIndexed { i, c ->
+                    if (i > 0) {
+                        val x = with(density) { (at * pxPerMs).toDp() }; val on = c.join != Join.Cut
+                        Box(Modifier.offset(x = x - 16.dp, y = (TILE - 32.dp) / 2).size(32.dp).clickable(remember { MutableInteractionSource() }, null, enabled = enabled) { onJoin(c.id) }, contentAlignment = Alignment.Center) {
+                            Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp)).background(if (on) Accent else Color.White), contentAlignment = Alignment.Center) {
+                                Icon(if (on) Icons.Rounded.Compare else Icons.Rounded.Add, if (on) "Transition: ${c.join.label}" else "Add a transition", Modifier.size(14.dp), tint = Color.Black)
+                            }
+                        }
+                    }
+                    at += c.durationMs
+                } }
+                }
+                if (titled) Spacer(Modifier.height(6.dp))
                 // Titles sit under the clip they belong to.
-                Row {
+                if (titled) Row {
                     clips.forEach { c ->
                         val w = with(density) { (c.durationMs * pxPerMs).coerceAtLeast(0f).toDp() }
                         Box(Modifier.width(w).height(20.dp).padding(end = 2.dp)) {
@@ -625,19 +692,19 @@ private fun TimelineView(
                         }
                     }
                 }
-                // The layers track: each text or sticker is a bar under the clips, from where it appears to where it goes.
+                // The layers track: each text or sticker is a bar under the clips. Tap one, then drag it to move it or its ends to change when it shows.
                 Spacer(Modifier.height(4.dp))
-                Box(Modifier.width(with(density) { (total * pxPerMs).toDp() }).height(22.dp)) {
+                Box(Modifier.width(with(density) { (total * pxPerMs).toDp() }).height(LAYER_ROW * rowCount)) {
                     if (project.layers.isEmpty()) {
-                        Row(Modifier.clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onAddLayer).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Layers, null, Modifier.size(14.dp)); Spacer(Modifier.width(6.dp)); Text("Add text or stickers", fontSize = 12.sp)
+                        Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).height(24.dp).clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onAddLayer).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.TextFields, null, Modifier.size(14.dp)); Spacer(Modifier.width(6.dp)); Text("Add text", fontSize = 12.sp, maxLines = 1)
                         }
                     }
-                    project.layers.forEach { l ->
-                        val x = with(density) { (l.startMs * pxPerMs).toDp() }; val w = with(density) { (l.durationMs * pxPerMs).toDp() }.coerceAtLeast(18.dp)
-                        Text((if (l.kind == LayerKind.Sticker) l.text else "T  " + l.text.lineSequence().first()), color = Color.White, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.offset(x = x).width(w).fillMaxHeight().clip(RoundedCornerShape(4.dp)).background(if (l.id == layerSel) Color(0xFFFFB300) else LayerColor).clickable(enabled = enabled) { onLayer(l.id) }.padding(horizontal = 6.dp, vertical = 2.dp))
-                    }
+                    val stops = remember(project.clips, playheadMs) { Timeline.boundaries(project) + playheadMs }
+                    // The chosen bar is drawn last, so its handles are never under a neighbour.
+                    project.layers.sortedBy { it.id == layerSel }.forEach { l -> androidx.compose.runtime.key(l.id) {
+                        LayerBar(l, pxPerMs, total, stops, (rows[l.id] ?: 0).coerceAtMost(rowCount - 1), selected = l.id == layerSel, enabled = enabled, onTap = { onLayer(l.id) }, onTime = onLayerTime)
+                    } }
                 }
                 Spacer(Modifier.height(4.dp))
                 MusicTrack(project.music, with(density) { (total * pxPerMs).toDp() }, enabled, onMusic)
@@ -705,7 +772,7 @@ private fun ReorderTile(c: StudioClip, modifier: Modifier, lifted: Boolean) {
         modifier.size(REORDER_TILE).graphicsLayer { scaleX = scale; scaleY = scale; shadowElevation = if (lifted) 16f else 0f }
             .clip(RoundedCornerShape(8.dp)).border(if (lifted) 2.dp else 0.dp, if (lifted) Accent else Color.Transparent, RoundedCornerShape(8.dp)),
     ) {
-        FrameTile(c.uri, c.startMs, c.look, REORDER_TILE)
+        FrameTile(c.uri, c.startMs, c, REORDER_TILE)
     }
 }
 
@@ -769,12 +836,13 @@ private fun ClipStrip(
             val tiles = ceil(widthPx / tilePx).toInt().coerceAtLeast(1)
             repeat(tiles) { i ->
                 val sourceMs = c.startMs + ((i * tilePx / pxPerMs) * c.speed).toLong()
-                FrameTile(c.uri, sourceMs.coerceAtMost(c.endMs), c.look)
+                FrameTile(c.uri, sourceMs.coerceAtMost(c.endMs), c)
             }
         }
         Row(Modifier.align(Alignment.BottomStart).padding(3.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
             if (c.speed != 1f) Badge("${fmtSpeed(c.speed)}×")
-            if (c.volume == 0f) Badge("muted")
+            if (c.still) Badge("photo") else if (c.volume == 0f) Badge("muted")
+            if (c.motion != Motion.None && !c.still) Badge("moves")
             if (selected) Badge(clock(c.durationMs))
         }
         if (selected && enabled) {
@@ -821,13 +889,13 @@ private fun TrimHandle(modifier: Modifier, atEnd: Boolean = false, onStart: () -
 }
 
 @Composable
-private fun FrameTile(uri: String, atMs: Long, look: Look, size: androidx.compose.ui.unit.Dp = TILE) {
+internal fun FrameTile(uri: String, atMs: Long, clip: StudioClip?, size: androidx.compose.ui.unit.Dp = TILE) {
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { size.roundToPx() }
     var bitmap by remember(uri, atMs) { mutableStateOf(FrameCache.peek(uri, atMs)) }
     LaunchedEffect(uri, atMs) { if (bitmap == null) bitmap = FrameCache.frame(context, uri, atMs, sizePx) }
     Box(Modifier.size(size).background(Color(0xFF2A2A30))) {
-        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = lookFilter(look)) }
+        bitmap?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = clip?.let(::gradeFilter)) }
     }
 }
 
@@ -841,12 +909,12 @@ private fun Badge(text: String) = Text(
 private fun MusicTrack(music: StudioMusic?, width: androidx.compose.ui.unit.Dp, enabled: Boolean, onClick: () -> Unit) {
     if (music == null) {
         Row(
-            Modifier.clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.wrapContentWidth(Alignment.Start, unbounded = true).clip(RoundedCornerShape(6.dp)).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 10.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(Icons.Rounded.MusicNote, null, Modifier.size(14.dp))
             Spacer(Modifier.width(6.dp))
-            Text("Add audio", fontSize = 12.sp)
+            Text("Add music", fontSize = 12.sp, maxLines = 1)
         }
     } else {
         Row(
@@ -884,79 +952,6 @@ private fun VolumePanel(c: StudioClip, onCommit: (Float) -> Unit) {
 }
 
 @Composable
-private fun FiltersPanel(c: StudioClip, onPick: (Look) -> Unit, onAll: (Look) -> Unit) {
-    val context = LocalContext.current
-    var thumb by remember(c.uri, c.startMs) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(c.uri, c.startMs) { thumb = FrameCache.frame(context, c.uri, c.startMs, 240) }
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 4.dp)) {
-        items(Look.entries) { look ->
-            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { onPick(look) }) {
-                Box(
-                    Modifier.size(68.dp).clip(RoundedCornerShape(10.dp)).border(if (c.look == look) 2.dp else 0.dp, if (c.look == look) Accent else Color.Transparent, RoundedCornerShape(10.dp))
-                        .glassFill(MaterialTheme.colorScheme.surfaceVariant),
-                ) {
-                    thumb?.let { Image(it.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, colorFilter = lookFilter(look)) }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(look.label, style = MaterialTheme.typography.labelSmall, color = if (c.look == look) Accent else MaterialTheme.colorScheme.onSurface)
-            }
-        }
-    }
-    TextButton({ onAll(c.look) }) { Text("Apply ${c.look.label} to all clips") }
-}
-
-@Composable
-private fun AdjustPanel(c: StudioClip, onBrightness: (Float) -> Unit, onRotate: () -> Unit) {
-    var v by remember(c.id, c.brightness) { mutableFloatStateOf(c.brightness) }
-    Text("Exposure ${if (v >= 0) "+" else ""}${(v * 200).roundToInt()}", style = MaterialTheme.typography.labelLarge)
-    Slider(v, { v = it }, onValueChangeFinished = { onBrightness(v) }, valueRange = -0.5f..0.5f)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(bottom = 6.dp)) {
-        OutlinedButton(onRotate) { Icon(Icons.Rounded.Rotate90DegreesCw, null); Spacer(Modifier.width(6.dp)); Text("Rotate ${c.rotation}°") }
-        TextButton({ onBrightness(0f) }) { Text("Reset") }
-    }
-}
-
-@Composable
-private fun TextPanel(c: StudioClip, manager: StudioManager, onText: (String) -> Unit, onPosition: (Int) -> Unit, onStyle: (CaptionStyle, Int) -> Unit) {
-    // Typed text is kept locally and saved after a short pause, so each key is not its own undo step.
-    var draft by remember(c.id) { mutableStateOf(c.title) }
-    LaunchedEffect(draft) { delay(500); if (draft != c.title) onText(draft) }
-    OutlinedTextField(draft, { draft = it.take(200) }, Modifier.fillMaxWidth(), placeholder = { Text("Title, caption or lyric for this clip") }, maxLines = 3)
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 6.dp)) {
-        listOf("Middle", "Top", "Bottom").forEachIndexed { i, label -> FilterChip(c.titlePosition == i, { onPosition(i) }, { Text(label) }) }
-        if (c.title.isNotEmpty()) TextButton({ draft = ""; onText("") }) { Text("Remove") }
-    }
-    // Captions from speech, made on the phone; they follow the style and colour below.
-    val captioning by manager.captioning.collectAsStateWithLifecycle()
-    val project by manager.project.collectAsStateWithLifecycle()
-    androidx.compose.animation.AnimatedContent(captioning, label = "captions") { busy ->
-        if (busy != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 6.dp)) {
-            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp))
-            Text(busy, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-            TextButton(manager::cancelCaptions) { Text("Stop") }
-        } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(vertical = 4.dp)) {
-            FilledTonalButton({ manager.autoCaption(listOf(c.id)) }) { Icon(Icons.Rounded.ClosedCaption, null); Spacer(Modifier.width(6.dp)); Text(if (c.captions.isEmpty()) "Auto captions" else "Redo captions") }
-            if (project.clips.size > 1) OutlinedButton({ manager.autoCaption(project.clips.map { it.id }) }) { Text("All clips") }
-            if (c.captions.isNotEmpty()) TextButton({ manager.edit { p -> p.copy(clips = p.clips.map { if (it.id == c.id) it.copy(captions = emptyList()) else it }) } }) { Text("Clear") }
-        }
-    }
-    if (c.captions.isNotEmpty()) Text("${c.captions.size} captions from speech · \"${c.captions.first().text.take(40)}…\"", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        CaptionStyle.entries.forEach { st -> FilterChip(c.captionStyle == st, { onStyle(st, c.captionColor) }, { Text(st.label) }) }
-    }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(vertical = 8.dp)) {
-        CAPTION_COLORS.forEach { col ->
-            val on = c.captionColor == col
-            val ring by animateDpAsState(if (on) 3.dp else 0.dp, label = "swatch")
-            Box(
-                Modifier.size(32.dp).clip(CircleShape).background(Color(0xFF000000 or col.toLong())).border(ring, MaterialTheme.colorScheme.primary, CircleShape)
-                    .clickable { onStyle(c.captionStyle, col) },
-            )
-        }
-    }
-}
-
-@Composable
 private fun AudioPanel(project: StudioProject, playhead: Long, manager: StudioManager, busy: Boolean, onPick: () -> Unit) {
     var showBeats by remember { mutableStateOf(false) }
     val m = project.music
@@ -980,7 +975,7 @@ private fun AudioPanel(project: StudioProject, playhead: Long, manager: StudioMa
             FilterChip(project.fadeInMs == ms && project.fadeOutMs == ms, { manager.edit { it.copy(fadeInMs = ms, fadeOutMs = ms) } }, { Text(label) }, enabled = !busy)
         }
     }
-    Text("In at the start and out at the end, in the exported video.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text("In at the start and out at the end.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     TextButton({ showBeats = !showBeats }) { Text(if (showBeats) "Hide beat tools" else "Beat tools") }
     if (showBeats) {
         var bpm by remember(project.bpm) { mutableStateOf(project.bpm.toString()) }
@@ -1108,138 +1103,12 @@ private fun ExportSheet(project: StudioProject, manager: StudioManager, onDismis
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun ProjectsSheet(manager: StudioManager, busy: Boolean, onDismiss: () -> Unit, onOpened: () -> Unit) {
-    val projects by manager.projects.collectAsStateWithLifecycle()
-    val current by manager.project.collectAsStateWithLifecycle()
-    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
-        LazyColumn(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
-                Text("Projects", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                var name by remember(current.id) { mutableStateOf(current.name) }
-                OutlinedTextField(name, { name = it.take(80) }, Modifier.fillMaxWidth().padding(top = 8.dp), label = { Text("This project's name") }, singleLine = true, enabled = !busy)
-                LaunchedEffect(name) { delay(500); if (name.isNotBlank() && name != current.name) manager.edit { it.copy(name = name) } }
-                Button({ manager.newProject(); onOpened(); onDismiss() }, enabled = !busy, modifier = Modifier.padding(top = 8.dp)) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(6.dp)); Text("New project") }
-            }
-            items(projects.filter { it.id != current.id }, key = { it.id }) { p ->
-                ListItem(
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    headlineContent = { Text(p.name) }, supportingContent = { Text("${p.clips.size} clips · ${clock(p.durationMs)}") },
-                    modifier = Modifier.clip(RoundedCornerShape(12.dp)).clickable(enabled = !busy) { manager.open(p); onOpened(); onDismiss() },
-                )
-            }
-            item { Spacer(Modifier.height(24.dp)) }
-        }
-    }
-}
-
 // ───────────────────────────────── helpers ─────────────────────────────────
-
-/** Approximates each look for thumbnails; the preview and export use the real Media3 effects. */
-private fun lookFilter(look: Look): ColorFilter? = when (look) {
-    Look.Natural -> null
-    Look.Cinema -> ColorFilter.colorMatrix(ColorMatrix(contrast(1.18f, r = 1.04f, b = 0.94f)))
-    Look.Warm -> ColorFilter.colorMatrix(ColorMatrix(contrast(1f, r = 1.12f, g = 1.02f, b = 0.88f)))
-    Look.Noir -> ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(0f); timesAssign(ColorMatrix(contrast(1.25f))) })
-}
-
-private fun contrast(k: Float, r: Float = 1f, g: Float = 1f, b: Float = 1f): FloatArray {
-    val t = 128f * (1 - k)
-    return floatArrayOf(k * r, 0f, 0f, 0f, t, 0f, k * g, 0f, 0f, t, 0f, 0f, k * b, 0f, t, 0f, 0f, 0f, 1f, 0f)
-}
 
 private fun fmtSpeed(s: Float) = if (s == s.toInt().toFloat()) s.toInt().toString() else String.format(Locale.US, "%.2f", s).trimEnd('0')
 
 private fun rulerLabel(ms: Long): String = if (ms % 1000 == 0L) String.format(Locale.US, "%d:%02d", ms / 60000, ms / 1000 % 60) else String.format(Locale.US, "%.1fs", ms / 1000f)
 
-private fun clock(ms: Long): String = String.format(Locale.US, "%02d:%02d.%01d", ms / 60000, ms / 1000 % 60, ms % 1000 / 100)
+internal fun clock(ms: Long): String = String.format(Locale.US, "%02d:%02d.%01d", ms / 60000, ms / 1000 % 60, ms % 1000 / 100)
 
-private val LayerColor = Color(0xFF00897B)
-
-/** Text and stickers over the picture at their place in the frame; the chosen one has an outline and can be dragged. */
-@Composable
-private fun LayersOnPreview(project: StudioProject, playhead: Long, selected: String?, onPick: (String) -> Unit, onMove: (String, Float, Float) -> Unit) {
-    val active = Layers.activeAt(project, playhead)
-    if (active.isEmpty() && project.layers.none { it.id == selected }) return
-    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-        val w = constraints.maxWidth.toFloat(); val h = constraints.maxHeight.toFloat()
-        // While dragging, the layer follows the finger on its own; the change is committed (one undo step) when it lets go.
-        var drag by remember { mutableStateOf<Triple<String, Float, Float>?>(null) }
-        // Layers that are not showing at the playhead can still be moved when selected, so a layer can be placed before it plays.
-        (active + project.layers.filter { it.id == selected && it !in active }).forEach { l ->
-            val fx = drag?.takeIf { it.first == l.id }?.second ?: l.fx; val fy = drag?.takeIf { it.first == l.id }?.third ?: l.fy
-            val on = l.id == selected
-            val px = LayerBitmaps.textPx(w.toInt(), l)
-            androidx.compose.foundation.layout.Box(
-                Modifier.offset { androidx.compose.ui.unit.IntOffset((fx * w).toInt(), (fy * h).toInt()) }.graphicsLayer { translationX = -size.width / 2f; translationY = -size.height / 2f; alpha = if (l in active) 1f else 0.4f }
-                    .then(if (on) Modifier.border(2.dp, Color(0xFFFFB300), RoundedCornerShape(6.dp)) else Modifier)
-                    .pointerInput(l.id, w, h) {
-                        detectTapGestures { onPick(l.id) }
-                    }
-                    .pointerInput(l.id, w, h) {
-                        var x = l.fx; var y = l.fy
-                        detectDragGestures(onDragStart = { onPick(l.id); x = l.fx; y = l.fy }, onDragEnd = { drag?.let { d -> onMove(d.first, d.second, d.third) }; drag = null }, onDragCancel = { drag = null }) { change, amount ->
-                            change.consume(); x = (x + amount.x / w).coerceIn(0f, 1f); y = (y + amount.y / h).coerceIn(0f, 1f); drag = Triple(l.id, x, y)
-                        }
-                    }.padding(4.dp),
-            ) {
-                androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    (if (l.kind == LayerKind.Text) l.text.lines().take(4) else listOf(l.text)).forEach { line ->
-                        Text(line, fontSize = with(LocalDensity.current) { px.toSp() }, fontWeight = if (l.kind == LayerKind.Text) FontWeight.Bold else null, color = if (l.kind == LayerKind.Text) Color(0xFF000000.toInt() or l.color) else Color.Unspecified,
-                            style = androidx.compose.ui.text.TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Color.Black, androidx.compose.ui.geometry.Offset(0f, 0f), px * 0.12f)), maxLines = 1, softWrap = false)
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** Add, choose and adjust text and sticker layers. Drag the chosen one on the picture to move it. */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun LayersPanel(project: StudioProject, playhead: Long, selected: String?, manager: StudioManager, onSelect: (String?) -> Unit) {
-    var typing by remember { mutableStateOf(false) }
-    val sel = project.layers.firstOrNull { it.id == selected }
-    if (typing) {
-        var text by remember { mutableStateOf("") }
-        androidx.compose.material3.AlertDialog(onDismissRequest = { typing = false }, title = { Text("Add text") },
-            text = { androidx.compose.material3.OutlinedTextField(text, { text = it }, label = { Text("What should it say?") }, minLines = 1, maxLines = 3) },
-            confirmButton = { TextButton({ manager.addLayer(LayerKind.Text, text, playhead)?.let { id -> onSelect(manager.project.value.layers.lastOrNull()?.id ?: id) }; typing = false }, enabled = text.isNotBlank()) { Text("Add") } },
-            dismissButton = { TextButton({ typing = false }) { Text("Cancel") } })
-    }
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.FilledTonalButton({ typing = true }) { Icon(Icons.Rounded.TextFields, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Text") }
-            Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Layers.STICKERS.forEach { s -> Text(s, fontSize = 26.sp, modifier = Modifier.clip(CircleShape).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable { manager.addLayer(LayerKind.Sticker, s, playhead); onSelect(manager.project.value.layers.lastOrNull()?.id) }.padding(8.dp)) }
-            }
-        }
-        if (project.layers.isEmpty()) Text("Add text or a sticker. It appears for three seconds from where the playhead is; drag its ends on the track to change when, and drag it on the picture to move it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (sel != null) {
-            val total = project.durationMs.coerceAtLeast(Layers.MIN_MS).toFloat()
-            Text("${clock(sel.startMs)} to ${clock(sel.endMs)}", style = MaterialTheme.typography.labelLarge)
-            androidx.compose.material3.RangeSlider(sel.startMs.toFloat()..sel.endMs.toFloat(), { r -> manager.updateLayer(sel.id) { it.copy(startMs = r.start.toLong(), endMs = r.endInclusive.toLong()) } }, valueRange = 0f..total)
-            Row(verticalAlignment = Alignment.CenterVertically) { Text("Size", Modifier.width(48.dp), style = MaterialTheme.typography.labelMedium); androidx.compose.material3.Slider(sel.size, { v -> manager.updateLayer(sel.id) { it.copy(size = v) } }, valueRange = 0.4f..4f, modifier = Modifier.weight(1f)) }
-            if (sel.kind == LayerKind.Text) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CAPTION_COLORS.forEach { c -> Box(Modifier.size(30.dp).clip(CircleShape).background(Color(0xFF000000.toInt() or c)).then(if (sel.color == c) Modifier.border(3.dp, Color.White, CircleShape) else Modifier).clickable { manager.updateLayer(sel.id) { it.copy(color = c) } }) }
-                    Spacer(Modifier.weight(1f))
-                    listOf("Top" to 0.18f, "Middle" to 0.5f, "Bottom" to 0.82f).forEach { (n, y) -> TextButton({ manager.updateLayer(sel.id) { it.copy(fx = 0.5f, fy = y) } }) { Text(n) } }
-                }
-            }
-            // Timing by eye is fiddly: snap an end to the playhead, or make the layer last exactly as long as the clip under it.
-            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                androidx.compose.material3.AssistChip({ manager.updateLayer(sel.id) { it.copy(startMs = playhead, endMs = maxOf(it.endMs, playhead + Layers.MIN_MS)) } }, { Text("Start here") })
-                androidx.compose.material3.AssistChip({ manager.updateLayer(sel.id) { it.copy(endMs = playhead) } }, { Text("End here") })
-                androidx.compose.material3.AssistChip({ Timeline.locate(project, playhead)?.first?.let { c -> val s = Timeline.offset(project, c.id); manager.updateLayer(sel.id) { it.copy(startMs = s, endMs = s + c.durationMs) } } }, { Text("Match clip") })
-                androidx.compose.material3.AssistChip({ manager.addLayer(sel.kind, sel.text, playhead)?.let { id -> manager.updateLayer(id) { it.copy(fx = (sel.fx + 0.08f).coerceAtMost(1f), fy = (sel.fy + 0.08f).coerceAtMost(1f), size = sel.size, color = sel.color) }; onSelect(id) } }, { Text("Duplicate") })
-                TextButton({ manager.removeLayer(sel.id); onSelect(null) }) { Text("Delete", color = MaterialTheme.colorScheme.error) }
-            }
-        } else if (project.layers.isNotEmpty()) {
-            project.layers.forEach { l -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onSelect(l.id) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (l.kind == LayerKind.Sticker) l.text else "T", Modifier.width(32.dp)); Text(l.text.lineSequence().first(), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${clock(l.startMs)}–${clock(l.endMs)}", style = MaterialTheme.typography.labelMedium)
-            } }
-        }
-    }
-}
+internal val LayerColor = Color(0xFF00897B)
