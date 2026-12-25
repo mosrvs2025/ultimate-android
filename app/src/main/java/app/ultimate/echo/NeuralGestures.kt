@@ -141,6 +141,8 @@ class GestureBrain(val examples: GestureModel, val net: TinyNet?, val report: Re
     override val labels get() = examples.labels
     val usesNet get() = net != null && report.usesNet
     override fun predict(x: FloatArray) = if (usesNet) net!!.predict(x) else examples.predict(x)
+    override fun shares(x: FloatArray) = if (usesNet) net!!.probabilities(x)?.let { p -> labels(net).zip(p.toList()).toMap() }.orEmpty() else examples.shares(x)
+    private fun labels(n: TinyNet) = n.labels
 
     companion object {
         const val MIN_EXAMPLES = 120

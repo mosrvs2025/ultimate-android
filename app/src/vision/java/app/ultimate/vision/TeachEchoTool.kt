@@ -41,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -69,7 +68,14 @@ import app.ultimate.echo.EchoTool
 import app.ultimate.echo.GestureBrain
 import app.ultimate.echo.GestureModel
 import app.ultimate.echo.LearnedNames
+import app.ultimate.echo.EchoKnows
+import app.ultimate.echo.EchoMeter
+import app.ultimate.echo.EchoSight
+import app.ultimate.echo.Sight
 import app.ultimate.echo.SonarHistory
+import app.ultimate.echo.TeachBoard
+import app.ultimate.echo.Teaching
+import kotlinx.coroutines.launch
 import app.ultimate.echo.SonarState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -114,15 +120,18 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
         var allowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
         var existing by remember { mutableStateOf(echo.sonar.learned) }
-        val chosen = remember { mutableStateListOf<String>().apply { addAll(LearnedNames.DEFAULT) } }
-        // New examples from this session; added to what Echo already knows when you keep them.
-        val samples = remember { mutableStateListOf<GestureModel.Sample>() }
+        val chosen = remember { mutableStateListOf<String>().apply { addAll(Teaching.next(echo.sonar.learned?.examples)) } }
         val history = remember { SonarHistory() }
+        // What this go has taught it so far.
+        var teach by remember { mutableStateOf(Teaching(history, existing?.examples)) }
+        val sight = remember { Sight() }
+        var note by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
+        var knows by remember { mutableStateOf<Map<String, Double>>(emptyMap()) }
+        LaunchedEffect(existing) { knows = existing?.let { b -> withContext(Dispatchers.Default) { b.examples.accuracy() } }.orEmpty() }
         val pose = remember { MutableStateFlow<HandPose?>(null) }
         val hand by pose.collectAsStateWithLifecycle()
         val detector = remember { AirGestures(mirrored = true) }
-        var lastCamera by remember { mutableStateOf<Pair<String, Long>?>(null) }
-        var added by remember { mutableIntStateOf(0) }
+        fun begin() { teach = Teaching(history, existing?.examples); note = null; detector.reset(); history.clear(); step = Step.Show(0) }
         val sonarState by echo.sonar.state.collectAsStateWithLifecycle()
         val learnedLast by echo.sonar.lastLearned.collectAsStateWithLifecycle()
 
@@ -140,31 +149,34 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
             onDispose { echo.sonar.onFeatures = null; view.keepScreenOn = false; if (startedHere) echo.sonar.stop() }
         }
 
-        fun need(kind: String) = PER_GESTURE - samples.count { it.label == kind }
-        // The camera labels the sound: a recognised gesture cuts out the sonar around it, a quiet moment becomes "none".
-        LaunchedEffect(hand, step) {
-            val s = step as? Step.Show ?: return@LaunchedEffect
-            val now = System.currentTimeMillis()
-            val g = detector.feed(hand, now) ?: return@LaunchedEffect
-            lastCamera = g.kind to now
-            val want = chosen.getOrNull(s.index) ?: return@LaunchedEffect
-            if (g.kind != want) return@LaunchedEffect
-            delay(150) // the sound of the gesture's end arrives a moment after the camera sees it
-            history.window(System.currentTimeMillis())?.let { x ->
-                samples += GestureModel.Sample(want, x); added++
-                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                if (need(want) <= 0) step = if (s.index + 1 < chosen.size) Step.Show(s.index + 1) else Step.Rest(REST_S)
-            }
-        }
-        // Between gestures, moments the camera saw nothing deliberate teach Echo what "nothing" sounds like.
-        val showing = step is Step.Show
-        LaunchedEffect(showing) {
-            while (showing) {
-                delay(700)
-                val now = System.currentTimeMillis()
-                if (now - (lastCamera?.second ?: 0) > 1_200 && samples.count { it.label == GestureModel.NONE } < PER_GESTURE * chosen.size)
-                    history.window(now)?.let { samples += GestureModel.Sample(GestureModel.NONE, it) }
-            }
+        LaunchedEffect(sensing) { if (sensing) echo.sonar.state.collect { (it as? SonarState.Running)?.let { r -> sight.add(r.frame) } } }
+        // The camera labels the sound: a recognised gesture cuts out the sonar around it. One watcher for the whole gesture: a new camera picture must
+        // never call off the example that is just being kept.
+        LaunchedEffect(step) {
+            val s = step as? Step.Show ?: return@LaunchedEffect; val want = chosen.getOrNull(s.index) ?: return@LaunchedEffect
+            detector.reset(); detector.wanting = want; note = null; var tip = System.currentTimeMillis(); var lastDid = 0L; var moved = 0L; var palm: Pair<Float, Float>? = null
+            fun full() = teach.of(want).size >= PER_GESTURE
+            try { kotlinx.coroutines.coroutineScope {
+                val room = launch { while (true) { delay(700); val now = System.currentTimeMillis()
+                    // Moments with no gesture and no moving hand teach it what nothing sounds like.
+                    if (now - lastDid > 1_500 && now - moved > 900) teach.rest(now, PER_GESTURE * chosen.size)
+                    if (now - tip > 7_000 && !full()) { tip = now; note = when { pose.value == null -> "Bring your hand into the picture"; echo.sonar.state.value !is SonarState.Running -> null; else -> if (want == "hold") "Hold it still a bit longer" else "Make it one clear, wide movement" } to false } } }
+                pose.collect { p ->
+                    val now = System.currentTimeMillis(); if (p != null) { val q = p.palm; palm?.let { if (kotlin.math.hypot(it.first - q.first, it.second - q.second) > 0.015f) moved = now }; palm = q }
+                    if (full() || detector.feed(p, now) == null) return@collect
+                    lastDid = now; tip = now
+                    launch {
+                        delay(150) // the sound of the gesture's end arrives a moment after the camera sees it
+                        if (full()) return@launch
+                        note = when (teach.take(want, System.currentTimeMillis())) {
+                            Teaching.Outcome.Kept -> { haptics.performHapticFeedback(HapticFeedbackType.LongPress); (if (full()) "✓ ${LearnedNames.label(want)} is done" else "✓ Got it. Again") to true }
+                            Teaching.Outcome.Unheard -> "I saw it, but Echo didn't hear your hand. Come closer, 15 to 40 cm" to false
+                            Teaching.Outcome.Starting -> "One moment, Echo is still starting" to false
+                        }
+                        if (full()) { room.cancel(); delay(1_100); step = if (s.index + 1 < chosen.size) Step.Show(s.index + 1) else Step.Rest(REST_S) }
+                    }
+                }
+            } } finally { detector.wanting = null }
         }
         // The rest: a few seconds of stillness, sampled twice a second, then the score.
         val resting = step is Step.Rest
@@ -172,11 +184,11 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
             if (!resting) return@LaunchedEffect
             for (left in REST_S downTo 1) {
                 step = Step.Rest(left)
-                repeat(2) { delay(500); history.window(System.currentTimeMillis())?.let { samples += GestureModel.Sample(GestureModel.NONE, it) } }
+                repeat(2) { delay(500); teach.rest(System.currentTimeMillis(), PER_GESTURE * chosen.size + 2 * REST_S) }
             }
-            // Your new examples replace the old ones for the gestures you just taught; the rest are kept.
+            // Your new examples come on top of what it knew, so it gets better each time.
             step = Step.Training
-            val merged = GestureBrain.merge(existing?.examples, samples.toList(), chosen.toList())
+            val merged = GestureBrain.merge(existing?.examples, teach.samples)
             step = Step.Result(withContext(Dispatchers.Default) { GestureBrain.build(merged) })
         }
 
@@ -184,7 +196,7 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 when (val s = step) {
                     Step.Choose -> {
-                        Text("Echo hears your hand with sound the phone makes. Show the camera a few gestures and Echo learns what each one sounds like, so it can recognise them later with the camera off.", style = MaterialTheme.typography.bodyLarge)
+                        Text("Your phone makes a very high chirp and listens for it bouncing off your hand, like a bat. Show the camera a few gestures and Echo learns what each one sounds like, so it knows them later with the camera off.", style = MaterialTheme.typography.bodyLarge)
                         Text("Prop the phone up facing you, its bottom edge toward your hand, and keep your hand about 15–40 cm away.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Text("Gestures to teach", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -193,46 +205,26 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
                             }
                         }
                         existing?.let { b ->
-                            val m = b.examples
-                            Text("Echo already knows: " + m.labels.filter { it != GestureModel.NONE }.joinToString { "${LearnedNames.label(it)} (${m.count(it)})" } +
-                                ". Teaching a gesture again replaces its examples.", style = MaterialTheme.typography.bodySmall)
-                            Text("${m.samples.size} examples. ${b.report.note}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                            Text("What Echo knows", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold); EchoKnows(b.examples, knows)
+                            val few = LearnedNames.TEACHABLE.filter { b.examples.count(it.first) in 1 until GestureBrain.MIN_PER_GESTURE }
+                            if (few.isNotEmpty()) Text("${few.joinToString { it.second }} could use more examples: ${GestureBrain.MIN_PER_GESTURE} or more each. New ones are added to what it knows.", style = MaterialTheme.typography.bodySmall)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (!allowed) Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Allow the camera") }
-                            else Button({ samples.clear(); added = 0; detector.reset(); history.clear(); step = Step.Show(0) }, enabled = chosen.isNotEmpty()) { Text("Start teaching") }
+                            else Button({ begin() }, enabled = chosen.isNotEmpty()) { Text("Start teaching") }
                             if (existing != null) OutlinedButton({ step = Step.Try }) { Text("Try with the camera off") }
                         }
                         if (existing != null) TextButton({ GestureBrain.forget(context); echo.sonar.learned = null; existing = null }) { Text("Forget what Echo learned") }
                     }
                     is Step.Show -> {
                         val kind = chosen[s.index]
-                        Text("${s.index + 1} of ${chosen.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        Text(LearnedNames.label(kind), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                        Text(HOW[kind] ?: "Do it clearly, then let your hand rest a moment.", style = MaterialTheme.typography.bodyMedium)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            val got = PER_GESTURE - need(kind).coerceAtLeast(0)
-                            repeat(PER_GESTURE) { i ->
-                                val on = i < got
-                                val sc by animateFloatAsState(if (on) 1f else 0.7f, label = "dot")
-                                Box(Modifier.size(22.dp).graphicsLayer { scaleX = sc; scaleY = sc }.clip(CircleShape)
-                                    .background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest))
-                            }
-                            Text("$got of $PER_GESTURE", Modifier.padding(start = 6.dp))
-                        }
-                        Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
-                            GestureCamera(true, pose)
-                            val now = System.currentTimeMillis()
-                            lastCamera?.takeIf { now - it.second < 1_200 }?.let { (k, _) ->
-                                val right = k == kind
-                                Text(if (right) "✓ ${LearnedNames.label(k)}" else "Camera saw ${AirGestures.ALL.firstOrNull { it.first == k }?.second ?: k}",
-                                    Modifier.align(Alignment.Center).clip(RoundedCornerShape(14.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 8.dp),
-                                    color = if (right) Color(0xFF3DDC97) else Color.White, fontSize = 24.sp, fontWeight = FontWeight.Bold)
-                            }
-                            SonarStatus(sonarState, history, Modifier.align(Alignment.BottomCenter).padding(10.dp))
+                        TeachBoard(LearnedNames.label(kind), HOW[kind] ?: "Do it clearly, then let your hand rest a moment.", "${s.index + 1} of ${chosen.size}", PER_GESTURE, teach, kind, sight,
+                            (sonarState as? SonarState.Failed)?.why ?: note?.first, sonarState !is SonarState.Failed && note?.second == true) { m ->
+                            Box(m) { GestureCamera(true, pose); HandLines(hand) }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            TextButton({ samples.removeAll { it.label == kind }; step = if (s.index + 1 < chosen.size) Step.Show(s.index + 1) else Step.Rest(REST_S) }) { Text("Skip this one") }
+                            if (teach.of(kind).isNotEmpty()) TextButton({ teach.undo(kind); note = null }) { Text("Undo the last one") }
+                            TextButton({ teach.drop(kind); step = if (s.index + 1 < chosen.size) Step.Show(s.index + 1) else Step.Rest(REST_S) }) { Text("Skip this one") }
                         }
                     }
                     is Step.Rest -> {
@@ -276,12 +268,18 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
                                 fontSize = if (shown != null) 40.sp else 22.sp, fontWeight = FontWeight.Black)
                             SonarStatus(sonarState, history, Modifier.align(Alignment.BottomCenter).padding(10.dp))
                         }
+                        existing?.let { b -> val t = sight.tick
+                            val shares = remember(t, b) { history.window(System.currentTimeMillis())?.let { b.shares(it) }.orEmpty() }
+                            EchoSight(sight, Modifier.fillMaxWidth().aspectRatio(1.5f))
+                            Text("What it sounds like right now", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { (b.labels.filter { it != GestureModel.NONE } + GestureModel.NONE).forEach { k -> val v = shares[k] ?: 0f; EchoMeter(if (k == GestureModel.NONE) "Nothing" else LearnedNames.label(k), v, "${Math.round(v * 100)}%") } }
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             // The last step: make a gesture do something.
                             app.tools.firstOrNull { it.id == "rules" }?.let { rules ->
                                 Button({ app.shell.open(rules, ToolLaunch(query = "When Echo hears a swipe left, ")) }) { Text("Make a gesture do something") }
                             }
-                            OutlinedButton({ samples.clear(); added = 0; detector.reset(); history.clear(); step = Step.Show(0) }) { Text("Teach more") }
+                            OutlinedButton({ begin() }) { Text("Teach more") }
                             TextButton({ step = Step.Choose }) { Text("Done") }
                         }
                     }
@@ -304,6 +302,14 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
         )
     }
 }
+
+/** The hand as the camera understands it, so you can see that it does. */
+@Composable
+private fun HandLines(hand: HandPose?) { val h = hand?.takeIf { it.points.size >= 21 } ?: return
+    androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+        fun o(p: Pair<Float, Float>) = androidx.compose.ui.geometry.Offset((1 - p.first) * size.width, p.second * size.height)
+        app.ultimate.air.HAND_BONES.forEach { (a, b) -> drawLine(Color.White.copy(alpha = 0.85f), o(h.points[a]), o(h.points[b]), 2.5.dp.toPx()) }; h.points.forEach { drawCircle(Color(0xFF3DDC97), 3.dp.toPx(), o(it)) }
+    } }
 
 /** Whether the sonar is hearing anything, so a silent microphone is noticed while teaching. */
 @Composable

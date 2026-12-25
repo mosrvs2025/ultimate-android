@@ -82,6 +82,8 @@ object SonarFeatures {
 interface GestureClassifier {
     val labels: List<String>
     fun predict(x: FloatArray): GestureModel.Guess?
+    /** How much each gesture it knows looks like [x], 0 to 1. */
+    fun shares(x: FloatArray): Map<String, Float> = predict(x)?.let { mapOf(it.label to it.votes) }.orEmpty()
 }
 
 /** Your examples and what they mean. "none" is the room and your hand doing nothing in particular. */
@@ -107,6 +109,8 @@ class GestureModel(val samples: List<Sample>) : GestureClassifier {
 
     /** The label most of the [k] closest examples agree on, and what share of them agree. */
     override fun predict(x: FloatArray): Guess? = predict(x, 5, -1)
+    override fun shares(x: FloatArray): Map<String, Float> { if (x.size != dims || samples.size < 2) return emptyMap()
+        val near = samples.sortedBy { dist(x, it.x) }.take(5); return near.groupingBy { it.label }.eachCount().mapValues { it.value.toFloat() / near.size } }
 
     fun predict(x: FloatArray, k: Int, skip: Int): Guess? {
         if (x.size != dims || samples.size < 2) return null
@@ -178,6 +182,8 @@ class SonarHistory(private val keepMs: Long = 2_500) {
     private val frames = ArrayDeque<Pair<Long, FloatArray>>()
     @Synchronized fun add(now: Long, f: FloatArray) { frames.addLast(now to f); while (frames.isNotEmpty() && now - frames.first().first > keepMs) frames.removeFirst() }
     @Synchronized fun window(end: Long): FloatArray? = SonarFeatures.window(frames.toList(), end)
+    /** The frames [window] sums up, for a picture of them. */
+    @Synchronized fun span(end: Long): List<FloatArray> = frames.filter { it.first in (end - SonarFeatures.SPAN_MS)..end }.map { it.second }
     @Synchronized fun clear() = frames.clear()
     /** True when the sonar has heard something in the last [ms] (any range at all), to tell a quiet room from a deaf mic. */
     @Synchronized fun lively(now: Long, ms: Long = 1_000) = frames.any { now - it.first <= ms && it.second[0] > 0.5f }
