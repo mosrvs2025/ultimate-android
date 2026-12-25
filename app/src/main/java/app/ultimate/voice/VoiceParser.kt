@@ -28,6 +28,8 @@ sealed interface Say {
     data class Tell(val what: TellMe) : Say
     /** The helper itself: put it away, or have it stay on screen. */
     data class Buddy(val show: Boolean) : Say
+    /** The helper goes over to your other phone, the one called [to]. */
+    data class Hop(val to: String) : Say
     data object Help : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
@@ -55,6 +57,7 @@ class VoiceParser(apps: List<AskName>) {
         if (Regex("(?:what are|show|show me|list|read|read me|do i have any) ?(?:all )?(?:my )?reminders|my reminders").matches(t)) return Say.Reminders
         if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)
         if (Regex("(?:come back|come here|stay(?: here| with me| on (?:my|the) screen)?|show yourself|come out|wake up|don t (?:go|hide))").matches(t)) return Say.Buddy(true)
+        HOP.find(t)?.let { m -> return Say.Hop(m.groupValues.drop(1).first { it.isNotEmpty() }) }
         val a = first(said, t)
         if (a !is Say.Question) return a
         // "I need to call the bank", "let's head home": what comes after is the request.
@@ -232,6 +235,7 @@ class VoiceParser(apps: List<AskName>) {
     companion object {
         private val BYE = setOf("stop", "cancel", "never mind", "nevermind", "nothing", "forget it", "close", "go away", "that s all", "that s it", "i m good", "all good", "all set", "we re good", "thanks", "thank you", "no thanks", "bye", "goodbye", "no")
         private val EASY = Regex("^(?:(?:i|we) (?:really )?(?:need|want|have|got|wanna|gotta|would like|d like)(?: to)?|i m gonna|let s|lets|let me|show me how to|you can|you should|it s time to|time to|(?:can|could) (?:we|you)|how about(?: we)?|why don t (?:we|you)|oh|oh my god|omg|whoa|wow|yeah|yes|sure|gimme|give me)(?: |$)")
+        private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
         private val HELP = Regex("help(?: me)?|what can (?:you|i) (?:do|say|ask)(?: (?:you|for me))?|what do you do|how do you work")
         private val HEARD = mapOf("com.suno.android" to setOf("suno", "sue no", "soon oh", "su no", "sunoh", "sono", "suna", "soono", "sue know", "soon o", "sooner", "suno ai", "uno", "sudo", "sumo", "tsuno", "juno", "sue now"),
             "com.google.android.youtube" to setOf("you tube", "u tube", "youtube", "yt"), "com.google.android.apps.youtube.music" to setOf("you tube music", "youtube music", "yt music"),

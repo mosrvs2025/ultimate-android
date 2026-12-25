@@ -145,14 +145,15 @@ class OrbServiceTest {
     /** As hard as it goes: it sticks, a tap gets it off, and it comes down with something to say. Nothing is left over the screen. */
     @Test fun thrownReallyHardItSplatsAndATapGetsItOff() {
         ShadowSettings.setCanDrawOverlays(true)
-        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit(); app.ultimate.orb.Buddy.setGames(context, false)
         // Do Not Disturb, as when recording the screen: a bubble is fine, you are playing with it.
         shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).setNotificationPolicyAccessGranted(true); context.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
         fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
         idle(50)
         fun touch(v: View, a: Int, x: Float, ms: Long) = v.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
-        fun toss(ms: Long) { touch(orb, MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + 45f * k, ms + 10L * k); touch(orb, MotionEvent.ACTION_UP, 280f, ms + 60) }
+        fun toss(ms: Long, step: Float = 80f) { touch(orb, MotionEvent.ACTION_DOWN, 10f, ms); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + step * k, ms + 10L * k); touch(orb, MotionEvent.ACTION_UP, 10f + step * 6, ms + 60) }
+        toss(-20_000, 45f); repeat(20) { idle(32); assertEquals("a quick flick only bounces", 1f, orb.alpha, 0f) }; idle(12_000)
         toss(0); idle(32); assertEquals("its tail", View.VISIBLE, tail().visibility); assertEquals("the tail is under it", 0, org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views.indexOf(tail()))
         idle(400); assertEquals("flat against the wall", 0f, orb.alpha, 0f); val splat = windows().single { it.contentDescription?.contains("stuck") == true }; assertEquals(2, windows().size)
         idle(500); assertEquals("it says so", 3, windows().size)
@@ -180,6 +181,41 @@ class OrbServiceTest {
         idle(12_000); assertEquals(listOf(orb), windows()); assertEquals(View.GONE, tail().visibility); assertEquals(200, at()); assertEquals(0f, orb.rotation, 0f)
         // Stopped while it is out there: nothing is left behind.
         toss(60_000, 60f, wind = true); idle(700); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
+    }
+
+    /** Through the edge onto another phone: a hole stays here, a tap on it brings him back, and he can be sent over from there. */
+    @Test fun throughTheEdgeHeComesOutOnTheOtherPhone() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val asked = ArrayList<Map<String, String>>(); var no: String? = null
+        app.ultimate.mesh.DeviceFling.provider = object : app.ultimate.mesh.DeviceFling.Provider {
+            override fun targets() = listOf(app.ultimate.mesh.DeviceFling.Target("web:1", "A browser", "other", true), app.ultimate.mesh.DeviceFling.Target("f", "SM-F741U", "fold", true))
+            override suspend fun app(targetId: String, pkg: String, label: String) = null
+            override suspend fun text(targetId: String, text: String) = null
+            override suspend fun file(targetId: String, name: String, mime: String, bytes: ByteArray, progress: (Float) -> Unit) = null
+            override suspend fun buddy(targetId: String, args: Map<String, String>): String? { assertEquals("f", targetId); asked += args; no?.let { error(it) }; return null }
+        }
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().clear().putBoolean("on", true).putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
+        try {
+            fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+            fun at() = (orb.layoutParams as WindowManager.LayoutParams).x
+            fun touch(a: Int, x: Float, ms: Long) = MotionEvent.obtain(t + ms, t + ms, a, x, 10f, 0).let { orb.dispatchTouchEvent(it) }
+            fun toss(at: Long) { touch(MotionEvent.ACTION_DOWN, 10f, at); var ms = at; for (k in 1..50) { ms += 40; touch(MotionEvent.ACTION_MOVE, if (k % 2 == 1) 80f else 10f, ms) }
+                for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + 60f * k, ms + 10L * k); touch(MotionEvent.ACTION_UP, 370f, ms + 60) }
+            idle(50); toss(0); idle(2_000)
+            assertEquals("come", asked.single()["do"]); assertEquals("in through the other side", "Left", asked.single()["wall"]); assertEquals("only onto a screen that is on", "1", asked.single()["awake"])
+            assertEquals("Galaxy Z Flip6", app.ultimate.orb.Travel.away.value?.name); assertEquals("half a hole at the edge", 320 - 30, at()); assertEquals(1f, orb.alpha, 0f); idle(7_000); assertEquals("only the hole", listOf(orb), windows())
+            // Closed and started again he is still over there.
+            app.ultimate.orb.Travel.away.value = null; app.ultimate.orb.Travel.load(context); assertNotNull(app.ultimate.orb.Travel.away.value)
+            touch(MotionEvent.ACTION_DOWN, 10f, 40_000); touch(MotionEvent.ACTION_UP, 10f, 40_050); idle(1_000); assertEquals("call", asked.last()["do"]); assertNull(app.ultimate.orb.Travel.away.value)
+            idle(14_000); assertEquals(listOf(orb), windows()); assertTrue(at() in 0..260)
+            // The other phone doesn't want him: he comes back through the bottom, as before.
+            no = "its screen is off"; toss(60_000); idle(500); assertEquals(0f, orb.alpha, 0f); idle(1_800); assertEquals(1f, orb.alpha, 0f); assertNull(app.ultimate.orb.Travel.away.value); idle(14_000)
+            // He is sent here, and called back there.
+            no = null; assertEquals("1", app.ultimate.orb.Travel.receive(context, "f", "SM-F741U", mapOf("do" to "come", "wall" to "Left", "y" to "0.5"))["ok"]); idle(400); assertTrue(at() < 260); idle(6_000); assertEquals("he says where he came from", 2, windows().size)
+            app.ultimate.orb.Travel.receive(context, "f", "SM-F741U", mapOf("do" to "call")); idle(3_000); assertEquals("f", app.ultimate.orb.Travel.away.value?.id)
+        } finally { app.ultimate.mesh.DeviceFling.provider = null; c.destroy(); app.ultimate.orb.Travel.gone(context, null); prefs.edit().clear().commit() }
+        assertTrue(windows().isEmpty())
     }
 
     /** Three throws in a row: do you want to play? Once, and he is out of the way while a game is on. */

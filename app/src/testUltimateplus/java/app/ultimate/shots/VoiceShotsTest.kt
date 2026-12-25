@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
+import app.ultimate.orb.HoleFace
 import app.ultimate.ask.AskRow
 import app.ultimate.core.UltimateTheme
 import app.ultimate.drive.CarLink
@@ -139,8 +141,11 @@ class VoiceShotsTest {
     @Test fun throwingGame() {
         compose.mainClock.autoAdvance = false
         compose.setContent { val words = androidx.compose.ui.text.rememberTextMeasurer(); androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF2B4560))) {
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(3_100f, 1f); step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
-            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(2.4f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(6_200f); step(1 / 60f) }; release(6_200f); score(384, true); repeat(60) { step(1 / 60f) }; draw(this@Canvas, words, 14 * u) } }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(1f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(3_100f, 1f); step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width * 0.7f, size.height / 2), 26 * u) }
+                Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(2_100f, 0.6f); step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width * 0.3f, size.height / 2), 26 * u) }
+                for (f in listOf(0.3f, 0.7f)) drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(size.width * f, size.height / 2)) }
+            androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(2.4f)) { val u = 1.dp.toPx(); Meter().apply { start(Wallness.Brick, 250); repeat(30) { pull(6_200f); step(1 / 60f) }; release(6_200f); score(384, true); repeat(30) { step(1 / 60f) }; draw(this@Canvas, words, androidx.compose.ui.geometry.Offset(size.width - 26 * u, size.height / 2), 26 * u) }
+                drawCircle(Color(0xFF11151F), 26 * u, androidx.compose.ui.geometry.Offset(size.width - 26 * u, size.height / 2)) }
             androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().weight(4.6f)) { val u = 1.dp.toPx(); clipRect { Smash(u).apply { burst(Wall.Right, androidx.compose.ui.geometry.Offset(size.width, 130 * u), 4); repeat(12) { step(1 / 60f) }; burst(Wall.Floor, androidx.compose.ui.geometry.Offset(size.width * 0.4f, size.height), 9); repeat(7) { step(1 / 60f) }; draw(this@Canvas) } } }
         } }
         compose.waitForIdle(); save("helper-game")
@@ -197,6 +202,13 @@ class VoiceShotsTest {
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(8.dp)) { BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l ->
             for (y in listOf(-0.7f, 0f, 0.7f)) androidx.compose.foundation.layout.Row { for (x in listOf(-1f, -0.45f, 0f, 0.45f, 1f)) BuddyFace(l, if (x == 0f && y > 0f) Mood.Happy else Mood.Calm, Modifier.size(68.dp).padding(3.dp), turned = to(x * if (y == 0f) 1f else 0.7f, y)) } } } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("helper-gaze")
+    }
+
+    /** The hole he leaves, at both edges, and as it is up close. */
+    @Test fun theHoleHeLeaves() {
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color(0xFF33506B))) {
+            HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterStart).offset(x = (-30).dp)); HoleFace(Modifier.size(60.dp).align(androidx.compose.ui.Alignment.CenterEnd).offset(x = 30.dp)); HoleFace(Modifier.size(180.dp).align(androidx.compose.ui.Alignment.Center)) } } }
+        save("helper-hole")
     }
 
     @Test fun everyFace() {

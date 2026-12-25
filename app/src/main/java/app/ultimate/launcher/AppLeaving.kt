@@ -18,7 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Lets an app you leave go away with the effect you picked. Android animates other apps' windows itself and shows home nothing of them, so what
- * plays is a card in the app's own colours with its icon. Only when you turned on "The real screen" and went home with your own edge swipe is it
+ * plays is the effect alone, or with the app's icon. Only when you turned on "The real screen" and went home with your own edge swipe is it
  * a picture of what was there: taken by [app.ultimate.edge.EdgeGestureService] for that one swipe, held in memory for two seconds at most.
  */
 internal object AppLeaving {
@@ -64,28 +64,8 @@ internal object AppLeaving {
         }.getOrNull()
     }
 
-    /** The card: [w] by [h], the icon in the middle of its own colours. */
-    suspend fun card(c: Context, pkg: String, w: Int, h: Int): Bitmap? = withContext(Dispatchers.IO) { runCatching { draw(forTests?.second ?: c.packageManager.getApplicationIcon(pkg).toBitmap(192, 192), w, h) }.getOrNull() }
-
-    fun draw(icon: Bitmap, w: Int, h: Int): Bitmap {
-        val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val c = Canvas(out); val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-        val base = colour(icon); val r = w * 0.09f
-        p.shader = LinearGradient(0f, 0f, w * 0.3f, h.toFloat(), ColorUtils.blendARGB(base, -0x1, 0.16f), ColorUtils.blendARGB(base, -0x1000000, 0.45f), Shader.TileMode.CLAMP)
-        c.drawRoundRect(0f, 0f, w.toFloat(), h.toFloat(), r, r, p); p.shader = null
-        p.style = Paint.Style.STROKE; p.strokeWidth = w * 0.006f; p.color = 0x55FFFFFF; c.drawRoundRect(RectF(p.strokeWidth, p.strokeWidth, w - p.strokeWidth, h - p.strokeWidth), r, r, p); p.style = Paint.Style.FILL; p.color = -0x1
-        val s = w * 0.3f; c.drawBitmap(icon, null, RectF((w - s) / 2, (h - s) / 2, (w + s) / 2, (h + s) / 2), p)
-        return out
-    }
-
-    /** The colour an icon is mostly made of, leaving out white, black and grey unless there is nothing else. */
-    fun colour(icon: Bitmap): Int {
-        val red = FloatArray(24); val green = FloatArray(24); val blue = FloatArray(24); val much = FloatArray(24); val hsl = FloatArray(3); val step = maxOf(1, icon.width / 32)
-        for (y in 0 until icon.height step step) for (x in 0 until icon.width step step) {
-            val v = icon.getPixel(x, y); if (v ushr 24 < 128) continue
-            ColorUtils.colorToHSL(v, hsl); if (hsl[1] < 0.25f || hsl[2] !in 0.12f..0.92f) continue
-            val i = (hsl[0] / 15f).toInt().coerceIn(0, 23); val k = hsl[1]; much[i] += k; red[i] += (v shr 16 and 255) * k; green[i] += (v shr 8 and 255) * k; blue[i] += (v and 255) * k
-        }
-        val i = much.indices.maxBy { much[it] }; if (much[i] < 3f) return 0xFF3A4356.toInt()
-        return -0x1000000 or ((red[i] / much[i]).toInt() shl 16) or ((green[i] / much[i]).toInt() shl 8) or (blue[i] / much[i]).toInt()
-    }
+    /** The app's icon as it is, with nothing behind it. */
+    suspend fun icon(c: Context, pkg: String): Bitmap? = withContext(Dispatchers.IO) { runCatching { (forTests?.second ?: c.packageManager.getApplicationIcon(pkg).toBitmap(256, 256)).let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) } }.getOrNull() }
+    /** An empty picture: what burns is only the fire. */
+    val nothing: Bitmap by lazy { Bitmap.createBitmap(8, 8, Bitmap.Config.ARGB_8888) }
 }

@@ -103,6 +103,8 @@ object Cmd {
     const val RING_STOP = "ring.stop"
     /** Asks the device's owner to start its camera: it shows a notification that opens the camera screen there. It never starts the camera itself. */
     const val CAM_ASK = "cam.ask"
+    /** The helper comes over from one of the owner's phones, or is called back. Follows "Accept what my devices send". */
+    const val BUDDY = "buddy"
     /** The longest message [SAY] will speak. */
     const val SAY_MAX = 300
 }
