@@ -145,7 +145,7 @@ class OrbServiceTest {
     /** As hard as it goes: it sticks, a tap gets it off, and it comes down with something to say. Nothing is left over the screen. */
     @Test fun thrownReallyHardItSplatsAndATapGetsItOff() {
         ShadowSettings.setCanDrawOverlays(true)
-        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit(); app.ultimate.orb.Buddy.setGames(context, false)
         // Do Not Disturb, as when recording the screen: a bubble is fine, you are playing with it.
         shadowOf(context.getSystemService(android.app.NotificationManager::class.java)).setNotificationPolicyAccessGranted(true); context.getSystemService(android.app.NotificationManager::class.java).setInterruptionFilter(android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()

@@ -71,7 +71,7 @@ object Travel {
     fun match(said: String, all: List<DeviceFling.Target>): DeviceFling.Target? {
         val t = words(said); if (t.isEmpty() || t.all { it in ANY }) return all.firstOrNull()
         val mean = t.filter { it !in ANY }
-        return all.map { d -> val w = words(d.name); d to mean.count { it in w } }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+        return all.map { d -> val w = words(d.name); d to mean.count { m -> w.any { it == m || it.trimEnd { c -> c.isDigit() } == m } } }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
     }
     private val ANY = setOf("my", "the", "other", "phone", "device", "one", "galaxy", "z", "another", "to")
     private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }

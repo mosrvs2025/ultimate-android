@@ -409,7 +409,8 @@ class OrbService : Service() {
                     for (k in SplatMath.let(s, splat.t)) SplatMath.root(splat.wall, k)?.let { (x, y) -> val p = splatParams ?: return@let; val o = orbPx.toFloat(); goo.fall(Offset(p.x + p.width / 2f + x * o, p.y + p.height / 2f + (y + SplatMath.hang(k, s)) * o), o * SplatMath.drips[k].wide * 0.6f) }
                     splatPlace(); if (s > SplatMath.HOLD) { after = Play.Slipped; peel() }
                 }
-                Going.Gone -> onGone(v, dt)
+                // Gone to another phone: the hole has its place now, and nothing here may move it.
+                Going.Gone -> { onGone(v, dt); if (going == Going.Nowhere) return }
                 Going.Nowhere -> Unit
             }
             when (going) { Going.Lying -> spin.upright(dt, feel.down); Going.Resting, Going.Finger -> spin.upright(dt); else -> Unit }
