@@ -224,9 +224,17 @@ class OrbService : Service() {
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
 
+    private var recalledInside = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
+        if (intent?.action == RECALL && orbView != null) {
+            recalledInside = true
+            tucked.value = false
+            prefs.edit().putBoolean("tucked", false).apply()
+            if (Travel.away.value != null) callBack() else back()
+        }
         when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
@@ -1143,7 +1151,7 @@ class OrbService : Service() {
     private fun watchApp() {
         scope.launch { Buddy.playing.collect { show() } }
         val a = app ?: return
-        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
+        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
@@ -1151,7 +1159,7 @@ class OrbService : Service() {
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
         if (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
-        orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+        orbView?.visibility = if (away || (app?.inApp?.value == true && !recalledInside) || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 
@@ -1343,6 +1351,15 @@ class OrbService : Service() {
     }
 
     companion object {
+        private const val RECALL = "app.ultimate.orb.RECALL"
+        internal fun recall(c: Context): Boolean {
+            if (!Settings.canDrawOverlays(c)) return false
+            val p = c.getSharedPreferences("orb", Context.MODE_PRIVATE)
+            if (!running && (p.getBoolean("starting", false) || p.getBoolean("crashed", false))) return false
+            if (!runCatching { c.startService(Intent(c, OrbService::class.java).setAction(RECALL)) != null }.getOrDefault(false)) return false
+            p.edit().putBoolean("on", true).remove("backAt").apply()
+            return true
+        }
         const val EXTRA_PEEK = "peek"
         /** The orb is up in this process: a second start is not a crash. */
         @Volatile internal var running = false; private set
