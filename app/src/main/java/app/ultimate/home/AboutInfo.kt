@@ -73,6 +73,10 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.45.0", listOf(
+            "Wave at Alfie with your watch hand and he waves back, with a little double tap on your wrist. Turn it on in Ultimate+ on your watch. It only looks for a wave while your phone's screen is on and he is out.",
+            "On the watch, pointing your arm to move the phone's cursor is now called Air pointer.",
+        ), tries = listOf("watch")),
         Entry("3.44.0", listOf(
             "Studio opens on your films with one big New video button. Pick videos and photos together from your gallery. Delete old films there too.",
             "Photos work as clips, with a slow camera move, and Freeze holds any frame of a video.",

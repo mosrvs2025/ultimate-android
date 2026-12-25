@@ -210,7 +210,7 @@ class OrbService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
-        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
+        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
         // One you keep around comes back when Android has closed the app to make room.
@@ -265,7 +265,7 @@ class OrbService : Service() {
     internal fun wave() {
         if (Travel.away.value != null || going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
         orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
-        say(Play.Waved)
+        say(Play.Waved); Buddy.waved.tryEmit(Unit)
         if (thought.value == null) { feels.value = Mood.Waving; scope.launch { delay(1_900); if (feels.value == Mood.Waving) feels.value = null } }
     }
     /** Off into the air from wherever it is, to come back here afterwards. */
@@ -1161,6 +1161,11 @@ class OrbService : Service() {
         const val BLOOM = "app.ultimate.orb.BLOOM"
         const val CLOSE = "app.ultimate.orb.CLOSE"
         const val NEWS = "app.ultimate.orb.NEWS"
+        private const val WAVE = "app.ultimate.orb.WAVE"
+        /** You waved with your watch hand. Never starts him: he has to be out. */
+        fun waved(c: Context) { if (running) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(WAVE)) } }
+        /** Whether he is out where he can see you. */
+        fun out(c: Context) = running && Travel.away.value == null && Buddy.senses(c)
         /** Shows what is waiting, over whatever is open. Only while the helper floats. */
         fun news(c: Context) { runCatching { c.startService(Intent(c, OrbService::class.java).setAction(NEWS)) } }
         fun on(context: Context) = context.getSharedPreferences("orb", Context.MODE_PRIVATE).getBoolean("on", false)

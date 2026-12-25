@@ -26,6 +26,7 @@ class WatchUpdateService : WearableListenerService() {
         if (text.startsWith("update:size:")) expected = text.removePrefix("update:size:").toLongOrNull() ?: 0L
         // The phone started or stopped a movement recording: the watch screen shows it, and the sharing service follows more closely.
         StepActivity.fromPhone(text)
+        WaveService.fromPhone(this, text)
     }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {

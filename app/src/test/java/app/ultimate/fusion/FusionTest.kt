@@ -316,11 +316,12 @@ class FusionBenchmarkTest {
         var full = 0L; var incremental = 0L
         val b = TraceBuilder()
         var upto = 0
-        var passes = 0
+        var passes = 0; var won = 0
         while (upto < lines.size) {                              // 40 refreshes spread over the recording are enough to measure
             val next = minOf(lines.size, upto + step)
-            var s = System.nanoTime(); Trace.read(lines.subList(0, next).asSequence()); full += System.nanoTime() - s
-            s = System.nanoTime(); for (i in upto until next) b.add(lines[i]); b.build(); incremental += System.nanoTime() - s
+            var s = System.nanoTime(); Trace.read(lines.subList(0, next).asSequence()); val whole = System.nanoTime() - s; full += whole
+            s = System.nanoTime(); for (i in upto until next) b.add(lines[i]); b.build(); val part = System.nanoTime() - s; incremental += part
+            if (part < whole) won++
             upto = next; passes++
         }
         val text = "Fusion benchmark on the build machine (simulated ${"%.0f".format(sim.durationS / 60)} min recording, ${lines.size} log lines)\n" +
@@ -330,7 +331,8 @@ class FusionBenchmarkTest {
         java.io.File("build/fusion-benchmark.txt").apply { parentFile.mkdirs(); writeText(text) }
         assertEquals(sim.truthMetres, report.distance!!.value, sim.truthMetres * 0.04)
         assertEquals("the incremental reader must give the same recording", trace.imu.size, b.build().imu.size)
-        assertTrue("incremental must be cheaper than re-reading", incremental < full)
+        // Counted pass by pass: a build machine that stops for a moment spoils one pass, not the answer.
+        assertTrue("incremental must be cheaper than re-reading, but was only in $won of $passes", won > passes * 3 / 4)
         assertTrue("analysis of half an hour took ${(t2 - t1) / 1_000_000} ms", (t2 - t1) < 20_000_000_000L)
     }
 }

@@ -3,6 +3,10 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.45.0
+- Wave at Alfie with your watch hand and he waves back, with a little double tap on your wrist. Turn it on in Ultimate+ on your watch. It only looks for a wave while your phone's screen is on and he is out.
+- On the watch, pointing your arm to move the phone's cursor is now called Air pointer.
+
 ## 3.44.0
 - Studio opens on your films with one big New video button. Pick videos and photos together from your gallery. Delete old films there too.
 - Photos work as clips, with a slow camera move, and Freeze holds any frame of a video.
