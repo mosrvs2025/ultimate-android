@@ -26,7 +26,7 @@ object ExportPlanner {
         val cap = if (shortSide == 1080) CAP_1080 else CAP_720
         val floor = if (shortSide == 1080) FLOOR_1080 else FLOOR_720
         val known = sources.filter { it.bitrate != null && it.bitrate > 0 && it.usedMs > 0 }
-        val allHevc = sources.isNotEmpty() && sources.all { it.mime == MimeTypes.VIDEO_H265 }
+        val allHevc = sources.any { it.usedMs > 0 } && sources.filter { it.usedMs > 0 }.all { it.mime == MimeTypes.VIDEO_H265 }
         if (known.isEmpty()) return ExportPlan(MimeTypes.VIDEO_H264, cap, "source size unknown, standard quality")
         // Average of the sources, weighted by how much of each is used. Audio is in the overall figure, so take a little off.
         val avg = known.sumOf { it.bitrate!!.toDouble() * it.usedMs } / known.sumOf { it.usedMs } * 0.92
@@ -38,7 +38,7 @@ object ExportPlanner {
     }
 
     /** Reads one source's codec and bitrate. Anything unreadable comes back as unknown rather than failing the export. */
-    fun probe(context: Context, c: StudioClip): SourceInfo = runCatching {
+    fun probe(context: Context, c: StudioClip): SourceInfo = if (c.still) SourceInfo(null, null, 0) else runCatching {
         val ex = MediaExtractor()
         try {
             ex.setDataSource(context, Uri.parse(c.uri), null)

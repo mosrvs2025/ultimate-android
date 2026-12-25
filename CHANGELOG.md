@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.43.0
+- Studio opens on your films with one big New video button. Pick videos and photos together from your gallery. Delete old films there too.
+- Photos work as clips, with a slow camera move, and Freeze holds any frame of a video.
+- Transitions: tap the square on a cut for Fade, Flash, Zoom, Slide or Spin.
+- Text and stickers: drag them on the picture, pinch to size and turn, tap twice to change the words. New styles, and ways to come and go.
+- On the timeline, drag a text's bar to move it or pull its ends. It stays with the footage it was put on when you cut or move clips.
+- Twelve filters with a strength slider, plus contrast, colour and warmth. Cut before and Cut after trim at the playhead in one tap.
+- Fixed: captions could show at the wrong time, or not until you reopened the film. One drag of a slider is now one step to undo.
+- studio
+
 ## 3.42.0
 - Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.
 - Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.
