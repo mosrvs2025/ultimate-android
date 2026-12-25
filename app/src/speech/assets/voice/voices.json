@@ -1,0 +1,7 @@
+[
+{"id":"puck","from":["am_puck"],"speed":1.08,"pitch":1.0},
+{"id":"littlepuck","from":["am_puck"],"speed":0.91,"pitch":1.17},
+{"id":"bella","from":["af_bella"],"speed":1.08,"pitch":1.0},
+{"id":"pip","from":["am_puck","af_bella"],"speed":0.95,"pitch":1.12},
+{"id":"fable","from":["bm_fable"],"speed":1.08,"pitch":1.0}
+]

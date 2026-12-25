@@ -164,6 +164,15 @@ private fun OrbScreen(onExit: () -> Unit) {
                     GooeySwitch(aloud, { aloud = it; Buddy.setAloud(context, it) })
                 }
             }
+            if (remember { app.ultimate.voice.say.Spoken.has(context) }) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("His voice", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Tap one to hear it. The last one you tap is his.", style = MaterialTheme.typography.bodySmall)
+                MaterialTheme.colorScheme.let { app.ultimate.voice.say.VoicePick(it.onSurface, it.onSurfaceVariant, it.primary, it.onPrimary, it.surfaceContainerHighest.copy(alpha = 0.6f)) }
+            }
+            if (app.ultimate.BuildConfig.HAS_ORB) { var cheers by remember { mutableStateOf(CheerNews.on(context)) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text("Tells you who liked your stuff", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Likes, comments and new followers, counted from your notification history on this phone. Or ask: \u201cwho liked my video?\u201d", style = MaterialTheme.typography.bodySmall) }
+                    GooeySwitch(cheers, { cheers = it; CheerNews.set(context, it) })
+                } }
             if (look != BuddyLook.Plain) { var vibes by remember { mutableStateOf(Buddy.vibes(context)) }
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) { Text("Has feelings about your phone", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (app.ultimate.glow.Surroundings.sees(context)) "Plugging in, a low battery, Wi-Fi, headphones, heat" else "Plugging in, a low battery, headphones, heat", style = MaterialTheme.typography.bodySmall) }

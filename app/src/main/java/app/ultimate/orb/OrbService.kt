@@ -652,7 +652,7 @@ class OrbService : Service() {
     private fun speak(line: String) {
         if (!Buddy.aloud(this)) return
         val am = getSystemService(android.media.AudioManager::class.java); val quiet = runCatching { getSystemService(android.app.NotificationManager::class.java).currentInterruptionFilter }.getOrDefault(1)
-        if (GlowBuzz.mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) runCatching { VoiceMouth.get(this).say(line, 1.15f + 0.3f * Buddy.pep.value.vigor) }
+        if (GlowBuzz.mayListen(am.ringerMode, am.mode, am.isMusicActive, quiet)) runCatching { VoiceMouth.get(this).say(line, Buddy.pep.value.vigor) }
     }
 
     private fun halt() { going = Going.Nowhere; jolted = false; floatT = 0f; spin.still(); orbView?.rotation = 0f; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); after = null; dropTail(); orbView?.alpha = 1f; if (fingerOnSplat) splatView?.alpha = 0f else removeSplat(); if (feels.value == Mood.Dizzy || feels.value == Mood.Whoa) feels.value = null }
@@ -852,9 +852,9 @@ class OrbService : Service() {
                     val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
                     val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt())
                     val m = ThoughtStore.memory(this@OrbService)
-                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
+                    Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); if (it.kind == ThoughtKind.Cheer) CheerNews.told(this@OrbService, f.now); f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
                 }.getOrNull() } ?: continue
-                think(said, 15_000)
+                think(said, 15_000); if (said.kind == ThoughtKind.Cheer) speak(said.text)
             }
         }
     }

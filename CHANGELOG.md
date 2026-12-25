@@ -3,9 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
-## 3.42.0
+## 3.43.0
 - Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.
 - Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.
+
+## 3.42.0
+- Your helper has a real voice, and you choose it. Five to pick from: tap one and he says hello in it. In the helper's settings, or behind the gear when you talk to him.
+- What he says most is recorded, so it comes at once with nothing to download. For everything else, one download (92 MB) lets him say any sentence in his own voice, made on your phone. It times itself first and tells you how quick your phone is with it.
+- He tells you when people like your stuff: "5 people liked your video on TikTok". Likes, comments, new followers and shares, counted from the notifications your phone already gets. Nothing is looked up online.
+- Ask him: "how many likes did I get today?", "who liked my video?", "any new followers?"
+- Notification history, Insights, has a new card: who likes your stuff, what got the most, and who shows up most.
 
 ## 3.41.0
 - Capture: record your screen with your voice, the phone's sound, or both together, in one video that plays everywhere.

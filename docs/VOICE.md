@@ -29,6 +29,23 @@ It starts with the ones among your home favourites.
 
 ![Your AI apps](screenshots/voice-ais.png)
 
+## His voice
+
+Five voices, plus the phone's own (`AlfieVoice`). A tap in the helper's settings, or behind the gear on this card, says hello in one and keeps it.
+
+- **What he says most** is recorded in every voice (`src/speech/assets/voice/lines.pack`, made by `scripts/voice-lines.py`). It plays at once, in both full editions. A line without a recording is simply said the next way down.
+- **Everything else**, in Ultimate+ after one download (92 MB, from Hugging Face, checked against its exact fingerprint): Kokoro 82M, run by ONNX Runtime on the phone.
+  `SpeechSounds` turns words into sounds with misaki's word list. After the download the phone times itself: up to 1.3 seconds of work for a second of speech it is on by itself, else it is your switch.
+- **Otherwise** the phone's own voice, as before.
+
+New lines for `PlayTalk` or `VibeTalk` work without a recording. To record them, run the script again with all the lines.
+
+## Who liked your stuff
+
+`Cheers` reads likes, comments, new followers and shares out of the notification history, from about 20 apps where people post, in English, and only from what a notification says word for word.
+The same person counts once for a thing, an update isn't added to what it replaces, and a running total ("your video has 100 likes") is never added to anything. It can't see likes an app doesn't notify about, nor which video is
+the latest unless the notification says so. The helper mentions what is new by the rules of *Check in on me*; a switch in his settings turns it off.
+
 ## What stays on the phone
 
 - It listens only while the card is open, and stops when the card closes. What you say isn't kept.

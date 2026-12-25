@@ -9,7 +9,7 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer }
 enum class ThoughtDo { Close, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
@@ -21,6 +21,7 @@ data class DayFacts(
     val event: Happening? = null, val firstToday: Happening? = null, val firstTomorrow: Happening? = null, val calendar: Boolean = false,
     val alarmAt: Long? = null, val battery: Int? = null, val charging: Boolean = false,
     val waiting: Reminder? = null, val remindersToday: Int = 0, val onForMin: Int = 0,
+    /** What people did with your posts since it last told you. */ val cheer: String? = null,
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -48,6 +49,7 @@ object Thoughts {
         if (m.day == f.date && m.today >= c.perDay || f.now - m.lastAt < c.gapMin * 60_000L) return null
         return listOfNotNull(
             f.battery?.takeIf { it <= 20 && !f.charging }?.let { Thought(ThoughtKind.Battery, "battery:${f.date}", "I'm down to $it%. Plug me in soon?", listOf(Choice("Will do", ThoughtDo.Close)), Mood.Tired) },
+            f.cheer?.let { Thought(ThoughtKind.Cheer, "cheer:${f.date}:${it.hashCode()}", it, listOf(Choice("Nice!", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 6..10) morning(f) else null,
             if (f.hour in 20..22) evening(f) else null,
             if (f.onForMin >= 60 && f.hour < 23) Thought(ThoughtKind.Break, "break:${f.date}:${f.hour / 4}", "That's ${if (f.onForMin >= 120) "${f.onForMin / 60} hours" else "an hour"} without a break. Stretch a bit?", listOf(Choice("Good idea", ThoughtDo.Close)), Mood.Sleepy) else null,
@@ -114,6 +116,6 @@ object DayReader {
             // An all-day event is on the calendar too, so the day isn't called empty.
             calendar = events != null && events.none { it.allDay && it.startMs < end + 86_400_000L && it.endMs > now },
             alarmAt = runCatching { c.getSystemService(android.app.AlarmManager::class.java).nextAlarmClock?.triggerTime }.getOrNull(), battery = battery, charging = charging,
-            waiting = r.open(now).maxByOrNull { it.rang }, remindersToday = r.all.value.count { it.at in now until end && it.rang == 0L }, onForMin = onForMin)
+            waiting = r.open(now).maxByOrNull { it.rang }, remindersToday = r.all.value.count { it.at in now until end && it.rang == 0L }, onForMin = onForMin, cheer = runCatching { CheerNews.fresh(c, now, zone) }.getOrNull())
     }
 }
