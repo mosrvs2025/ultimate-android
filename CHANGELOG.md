@@ -8,6 +8,8 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Pull any line sideways to follow it: a song to every time you played it, a person to everything they wrote, a dinner to the last one. Dots show each time, and you can slide along them.
 - Every moment says how much battery you had. Ahead of now it says about how much will be left, and where you usually are.
 - Hold an app to see its week, and slide through it: when you had it open, and when it wanted you.
+- I play peekaboo now. Cover the top of the phone, wait a second, and take your hand away. I glow when the lights go out and wear shades in the sun.
+- Rub me back and forth and I purr. I notice a lift going up, the phone opening and closing, and I sit on the fold when it's half open. And I have a hat for Christmas.
 - Places shows your usual day as one bar. Slide along it to see where you usually are, hour by hour.
 
 ## 3.52.0
