@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_HEALTH" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- "Wave at Alfie" (opt-in): lets its small service read the motion sensor, and carry on after a restart. -->
+    <uses-permission android:name="android.permission.HIGH_SAMPLING_RATE_SENSORS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Proximity beacon (opt-in): a Bluetooth signal with only Ultimate's id, so the phone can tell how close the watch is. -->
     <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -80,6 +83,8 @@
         <receiver android:name=".UpdatedReceiver" android:exported="false"><intent-filter><action android:name="android.intent.action.MY_PACKAGE_REPLACED" /></intent-filter></receiver>
         <activity android:name=".UpdateActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" />
         <service android:name=".BeaconService" android:exported="false" android:foregroundServiceType="connectedDevice" />
+        <service android:name=".WaveService" android:exported="false" android:foregroundServiceType="health" />
+        <receiver android:name=".WaveBoot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <service android:name=".HeartService" android:exported="false" android:foregroundServiceType="health" />
     </application>
 </manifest>

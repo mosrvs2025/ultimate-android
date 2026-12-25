@@ -109,6 +109,9 @@ object Buddy {
     data class Bump(val x: Float, val y: Float, val strength: Float)
     val bumps = kotlinx.coroutines.flow.MutableSharedFlow<Bump>(extraBufferCapacity = 8)
 
+    /** He waved back just now. */
+    val waved = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
     /** What the voice card is doing right now, for the one floating outside it. */
     val voice = MutableStateFlow<Mood?>(null)
     /** Whether letting go fast throws it. */

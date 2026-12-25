@@ -116,6 +116,10 @@ private fun WatchScreen(link: PhoneLink) {
         if (android.os.Build.VERSION.SDK_INT < 31 || context.checkSelfPermission(android.Manifest.permission.BLUETOOTH_ADVERTISE) == android.content.pm.PackageManager.PERMISSION_GRANTED) { beacon = true; prefs.edit().putBoolean("beacon", true).apply() }
         else askBeacon.launch(android.Manifest.permission.BLUETOOTH_ADVERTISE)
     }
+    // Waving at the helper: a small service, so it works with this closed.
+    var waves by remember { mutableStateOf(WaveService.on(context)) }
+    val waved by WaveService.seen.collectAsState(); var tried by remember { mutableStateOf(0L) }
+    LaunchedEffect(Unit) { if (waves) WaveService.start(context) }
     var calibrated by remember { mutableStateOf(prefs.getString("calibration", null) != null) }
     // The phone asks for the live sensor stream while its Watch screen shows it, and renews the ask every few seconds.
     var streamUntil by remember { mutableStateOf(0L) }
@@ -218,6 +222,11 @@ private fun WatchScreen(link: PhoneLink) {
                     colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
             }
             item {
+                ToggleChip(waves, { on -> waves = on; tried = System.currentTimeMillis(); WaveService.set(context, on) }, label = { Text("Wave at Alfie") },
+                    secondaryLabel = { Text(if (!waves) "He waves back on your phone" else if (tried > 0 && waved < tried) "Try it: wave now" else if (waved > 0 && waved >= tried) "He saw you!" else "On while your phone is") },
+                    toggleControl = { androidx.wear.compose.material.Switch(waves) }, modifier = Modifier.fillMaxWidth())
+            }
+            item {
                 // Your other phones and devices: ring, flashlight, start a camera.
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, DevicesActivity::class.java)) },
                     label = { Text("My devices") }, secondaryLabel = { Text("Ring, light, start a camera") },
@@ -231,7 +240,7 @@ private fun WatchScreen(link: PhoneLink) {
             }
             item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, WaveActivity::class.java)) },
-                    label = { Text("Wave") }, secondaryLabel = { Text("Point your arm, move the cursor") },
+                    label = { Text("Air pointer") }, secondaryLabel = { Text("Point your arm, move the cursor") },
                     colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
             }
             item {
