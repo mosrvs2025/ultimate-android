@@ -58,6 +58,13 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Save this moment: its own icon too, so a watch button can be set to it. -->
+        <activity android:name=".KeepActivity" android:exported="true" android:label="Save moment" android:icon="@mipmap/ic_launcher" android:taskAffinity="" android:excludeFromRecents="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- Your other devices (ring, flashlight, start camera); opened from the main screen. -->
         <!-- Installs the watch face that comes with the app. -->
         <activity android:name=".FaceActivity" android:exported="false" android:taskAffinity="" />

@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // The watch is its own install on its own device, so it keeps its own version.
-        versionCode = 19
-        versionName = "1.18.0"
+        versionCode = 20
+        versionName = "1.19.0"
     }
 
     signingConfigs {

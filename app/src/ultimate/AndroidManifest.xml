@@ -155,6 +155,9 @@
         <service android:name="app.ultimate.capture.ScreenTile" android:exported="true" android:icon="@drawable/ic_stat_recorder" android:label="Record screen" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>
+        <service android:name="app.ultimate.keeps.KeepTile" android:exported="true" android:icon="@drawable/ic_stat" android:label="Save moment" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
         <service android:name="app.ultimate.capture.CameraTile" android:exported="true" android:icon="@drawable/ic_stat_recorder" android:label="Film" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
         </service>

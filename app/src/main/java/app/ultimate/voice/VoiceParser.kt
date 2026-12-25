@@ -37,6 +37,8 @@ sealed interface Say {
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
     data class Question(val text: String) : Say
     /** Your shift. [job] is what you said you are on, [text] all of it, for when that is no job. */
+    /** Keep this moment, with what you said about it; or [show] the ones kept. */
+    data class Keep(val note: String = "", val show: Boolean = false) : Say
     data class Work(val what: WorkDo, val job: String = "", val text: String = "", val from: Int = 0, val to: Int = 0) : Say
 }
 
@@ -72,6 +74,7 @@ class VoiceParser(apps: List<AskName>) {
 
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
+        keep(said, t)?.let { return it }
         if (asks(t)) return tell(t) ?: volume(t) ?: go(t) ?: control(t) ?: dash(t) ?: loose(t) ?: Say.Question(strip(said))
         return dash(t) ?: tell(t) ?: media(t) ?: volume(t) ?: note(said, t) ?: call(t) ?: go(t) ?: play(t) ?: control(t) ?: open(t) ?: loose(t) ?: Say.Question(strip(said))
     }
@@ -85,6 +88,12 @@ class VoiceParser(apps: List<AskName>) {
         val m = Regex("^(?:i m|i am|they (?:have|got|put) me|i got put|put me|i m back|i m now|now i m) (?:now |back )?(?:on|doing) (?:the )?(.+?)(?: now| today| again)?$|^(?:switch(?:ing)?|change|move) me to (.+)$").find(t) ?: return null
         val job = m.groupValues.drop(1).first { it.isNotEmpty() }
         return if (job.split(' ').size > 3 || Regex("^(?:my way|it|that|this|the way|fire|hold|time|speaker|mute|vacation|holiday|home|well|good|great|fine|okay|ok)\\b").containsMatchIn(job)) null else Say.Work(WorkDo.On, tail(said, job), strip(said))
+    }
+
+    private fun keep(said: String, t: String): Say? {
+        if (Regex("(?:show|open|see|view)(?: me)? (?:all )?(?:my |the )?(?:keepsakes?|saved moments?|moments)|my (?:keepsakes|moments|saved moments)").matches(t)) return Say.Keep(show = true)
+        val m = Regex("^(?:please |can you |could you |hey )*(?:save|keep|remember|hold on to|hold onto|treasure) (?:this|the|that) moment(?: (?:for me|please|right now|now))?(?: (?:as|called|with(?: the)? note|because|it s|this is))?(?: (.+))?$|^remember this$").find(t) ?: return null
+        return Say.Keep(m.groupValues[1].takeIf { it.isNotBlank() }?.let { tail(said, it).replaceFirstChar { x -> x.uppercase() } }.orEmpty())
     }
 
     private fun dash(t: String): Say? {

@@ -1,5 +1,7 @@
 package app.ultimate.voice
 
+import app.ultimate.keeps.KeepTalk
+import app.ultimate.keeps.Keeps
 import app.ultimate.shift.Hours
 import app.ultimate.shift.Job
 import app.ultimate.shift.ShiftKeeper
@@ -107,6 +109,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
+        is Say.Keep -> keep(s)
         is Say.Question -> question(s.text)
     }
 
@@ -227,6 +230,16 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             busy -> VoiceReply("It's already recording", "Say stop filming to end it")
             else -> VoiceReply(if (what == Mode.Screen) "Recording your screen" else "Filming", spoken = "", done = true) { open(Capture.begin(what, app)) }
         }
+    }
+
+    private fun keep(s: Say.Keep): VoiceReply {
+        if (!has("keeps")) return VoiceReply("Moments aren't in this app")
+        if (s.show) return VoiceReply("Your keepsakes", done = true) { tool("keeps") }
+        val k = Keeps.get(app).save(s.note)
+        // On the road the clip of it is kept as well.
+        val clip = DriveSignal.dashLive && has("drive") && runCatching { app.startService(Intent("app.ultimate.drive.DASH_KEEP").setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
+        return VoiceReply(KeepTalk.kept(k), listOfNotNull(k.note.takeIf { it.isNotBlank() }, if (clip) "The dash cam is keeping its clip too" else null).joinToString(". "),
+            listOf(AskRow("See it", "Add sound, or name the place") { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, "${k.at}")) }), spoken = "Got it. I'm keeping this one.", done = true)
     }
 
     private fun dash(d: DashDo): VoiceReply {
