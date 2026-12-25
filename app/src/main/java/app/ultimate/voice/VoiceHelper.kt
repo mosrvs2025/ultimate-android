@@ -51,6 +51,7 @@ import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
 import app.ultimate.orb.Again
+import app.ultimate.orb.NightActivity
 import app.ultimate.orb.OrbService
 import app.ultimate.mesh.DeviceFling
 import app.ultimate.orb.Travel
@@ -111,7 +112,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Buddy -> buddy(s.show)
         is Say.Hop -> hop(s.to)
         is Say.Film -> film(s.what)
-        Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { app.ultimate.orb.NightActivity.open(app) }
+        Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)

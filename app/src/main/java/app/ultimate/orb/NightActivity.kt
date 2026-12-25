@@ -94,7 +94,7 @@ class NightActivity : ComponentActivity() {
     override fun onSaveInstanceState(outState: Bundle) { super.onSaveInstanceState(outState); outState.putBoolean("asleep", step == NightStep.Asleep) }
     override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (step == NightStep.Morning) step = NightStep.Tidy; read() }
     override fun onStart() { super.onStart(); Buddy.playing.value = true }
-    override fun onStop() { Buddy.playing.value = false; super.onStop() }
+    override fun onStop() { reading?.cancel(); Buddy.playing.value = false; super.onStop() }
     override fun onResume() { super.onResume(); able = NightQuiet.allowed(this); read() }
 
     private fun read(after: Long = 0) { reading?.cancel(); reading = lifecycleScope.launch { delay(after); while (true) { facts = withContext(Dispatchers.IO) { night(this@NightActivity) }; screenOn(); delay(30_000) } } }
@@ -155,7 +155,7 @@ private fun Tidy(f: NightFacts, quiet: Boolean, able: Boolean, look: BuddyLook, 
     Box(Modifier.fillMaxSize().background(NightSky), Alignment.TopCenter) {
         Stars(Modifier.fillMaxSize(), 1f)
         Column(Modifier.fillMaxSize().safeDrawingPadding().verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            BuddyFace(look, Mood.Tired, Modifier.padding(top = 12.dp).size(104.dp))
+            BuddyFace(look, Mood.Calm, Modifier.padding(top = 12.dp).size(104.dp))
             Text("Ready for bed?", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
             NightCard("The best bit of today") {
                 val best = NightTalk.best(f)
@@ -200,7 +200,7 @@ private fun Asleep(f: NightFacts, look: BuddyLook, onUp: () -> Unit) {
 }
 
 @Composable
-private fun NightCard(title: String, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.07f)).padding(18.dp), Arrangement.spacedBy(10.dp)) { Text(title, color = Soft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); content() }
+private fun NightCard(title: String, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF1E1D40)).padding(18.dp), Arrangement.spacedBy(10.dp)) { Text(title, color = Soft, fontSize = 13.sp, fontWeight = FontWeight.SemiBold); content() }
 
 @Composable
 private fun NightPill(label: String, onClick: () -> Unit) = Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(50)).background(Color(0xFF8E8BFF).copy(alpha = 0.22f)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp), Alignment.Center) { Text(label, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium) }

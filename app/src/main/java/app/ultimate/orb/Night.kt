@@ -72,7 +72,7 @@ object NightQuiet {
         val nm = nm(c); if (!nm.isNotificationPolicyAccessGranted) return false
         if (nm.currentInterruptionFilter > NotificationManager.INTERRUPTION_FILTER_ALL && until(c) == 0L) return true
         // Your own rules, when they let alarms through; otherwise only alarms.
-        val rings = android.os.Build.VERSION.SDK_INT < 28 || nm.notificationPolicy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0
+        val rings = runCatching { nm.notificationPolicy.priorityCategories and NotificationManager.Policy.PRIORITY_CATEGORY_ALARMS != 0 }.getOrDefault(false)
         prefs(c).edit().putLong("until", until).commit(); plan(c, until)
         return runCatching { nm.setInterruptionFilter(if (rings) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALARMS) }.onFailure { end(c) }.isSuccess
     }
