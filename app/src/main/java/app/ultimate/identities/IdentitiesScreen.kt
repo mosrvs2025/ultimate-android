@@ -789,7 +789,6 @@ internal fun EvidenceDetailCard(decision: IdentityDecision) {
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CorrectionCard(
     currentDecision: IdentityDecision,

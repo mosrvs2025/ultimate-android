@@ -38,7 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.ultimate.core.LocalLook
+import app.ultimate.launcher.LocalLook
 import app.ultimate.rules.Action
 import app.ultimate.rules.ActionType
 import app.ultimate.rules.Rule
