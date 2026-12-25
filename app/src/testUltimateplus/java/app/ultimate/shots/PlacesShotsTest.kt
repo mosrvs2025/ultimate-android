@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
@@ -62,7 +63,7 @@ class PlacesShotsTest {
         compose.onNodeWithText("Near \u201cCorner Cafe\u201d").performClick(); compose.waitForIdle(); save("places-open")
         compose.onNodeWithText("Bookshop").assertExists(); compose.onNodeWithText("Open in Maps").assertExists()
     }
-    @Test fun aPlaceWithOnlyCodesSaysSoAndOffersNames() { var on = false; show(emptyMap(), false, "d", onKeep = { on = it }); compose.waitForIdle(); save("places-codes"); compose.onNodeWithText("Show me names from now on").performClick(); assertEquals(true, on) }
+    @Test fun aPlaceWithOnlyCodesSaysSoAndOffersNames() { var on = false; show(emptyMap(), false, "d", onKeep = { on = it }); compose.waitForIdle(); save("places-codes"); compose.onNodeWithText("Show me names from now on").performScrollTo().performClick(); assertEquals(true, on) }
 
     @Test fun theListIsTidy() { show(mapOf("c" to cafe), true); compose.waitForIdle(); save("places-list") }
 
