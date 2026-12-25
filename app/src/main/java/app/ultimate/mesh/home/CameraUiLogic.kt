@@ -58,7 +58,7 @@ object CameraNotificationText {
 
     fun body(s: CameraStatus, pendingApprovals: Int = 0, fallbackName: String = "This phone"): String = buildString {
         append(s.config.displayName(fallbackName)).append(" · ").append(s.config.quality.label.substringBefore(" (")).append(" · sound ").append(if (s.config.audio) "on" else "off")
-        append(" · ").append(if (s.config.policy == NetworkPolicy.LOCAL_ONLY) "local network only" else "private network")
+        append(" · ").append(if (s.config.policy == NetworkPolicy.LOCAL_ONLY) "local network only" else "also over your Tailscale")
         if (pendingApprovals > 0) append(" · $pendingApprovals device(s) waiting for your approval")
         append(". Tap Stop to turn it off.")
     }

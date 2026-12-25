@@ -629,7 +629,7 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         val asm = CamFrames.Assembler(); var have = -1; var misses = 0
         // Live video and sound first, if that device can do it; still pictures if it can't, or if the call won't connect.
         if (canGoLive) {
-            val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.DEFAULT) { server.camPut(id, "$name · live", it); seen(peerId) }
+            val live = LiveViewer(app, { cmd, args -> send(cmd, args) }, peerId, NetworkPolicy.toWatch(n.peers().firstOrNull { it.id == peerId }?.host)) { server.camPut(id, "$name · live", it); seen(peerId) }
             val connected = try { live.start(); true } catch (e: kotlinx.coroutines.CancellationException) { live.stop(); throw e
             } catch (e: Exception) {
                 live.stop()

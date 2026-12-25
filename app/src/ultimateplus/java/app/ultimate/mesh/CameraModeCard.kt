@@ -22,6 +22,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import app.ultimate.mesh.home.ArmProblem
 import app.ultimate.mesh.home.CameraHealth
@@ -37,7 +39,7 @@ import app.ultimate.mesh.home.ViewerGrants
 /** What the camera card tells the rest of the screen. Every one comes from a tap on this phone. */
 class CameraModeActions(
     val onArm: () -> Unit = {}, val onStop: () -> Unit = {},
-    val onName: (String) -> Unit = {}, val onQuality: (CameraQuality) -> Unit = {}, val onAudio: (Boolean) -> Unit = {},
+    val onName: (String) -> Unit = {}, val onQuality: (CameraQuality) -> Unit = {}, val onAudio: (Boolean) -> Unit = {}, val onAway: (Boolean) -> Unit = {},
     val onApprove: (String) -> Unit = {}, val onRevoke: (String) -> Unit = {}, val onForget: (String) -> Unit = {},
     val onOpenSettings: () -> Unit = {},
     /** Approved viewers allowed to start this camera from their phone, and the switch that changes it (a tap here only). */
@@ -49,7 +51,7 @@ class CameraModeActions(
 /**
  * Camera mode: this phone as a home camera. Off until the owner taps Arm here; when armed it shows its state (Live, Reconnecting, Offline,
  * Error), its health, who is watching and which viewers are approved, with one Stop button. Settings can only be changed while stopped.
- * Audio is off unless switched on, and the network policy is Local only (the private-network option arrives in the next update).
+ * Audio is off unless switched on, and only devices on the same Wi-Fi can watch unless "Away from home too" is switched on.
  */
 @Composable
 fun CameraModeCard(status: CameraStatus, grants: List<ViewerGrants.Grant>, problems: List<ArmProblem>, viewerCode: String, actions: CameraModeActions, modifier: Modifier = Modifier) {
@@ -87,10 +89,12 @@ fun CameraModeCard(status: CameraStatus, grants: List<ViewerGrants.Grant>, probl
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Local only", style = MaterialTheme.typography.bodyMedium)
-                Text("${NetworkPolicy.LOCAL_ONLY.label}: only devices on this Wi-Fi can watch. No public servers are asked for anything. Private network (Tailscale / WireGuard) is coming in a later update.", style = MaterialTheme.typography.labelSmall)
+                val away = status.config.policy == NetworkPolicy.PRIVATE_NETWORK
+                Text("Away from home too", style = MaterialTheme.typography.bodyMedium)
+                Text(if (away) "On: the devices you allow below can also watch over your Tailscale, from anywhere. The picture goes straight between your devices, never through a server of Ultimate's."
+                    else "Off (default): only devices on this Wi-Fi can watch. To watch from work or on a trip, put Tailscale on both phones and switch this on.", style = MaterialTheme.typography.labelSmall)
             }
-            Switch(true, {}, enabled = false)
+            Switch(status.config.policy == NetworkPolicy.PRIVATE_NETWORK, actions.onAway, Modifier.semantics { contentDescription = "Away from home too" }, enabled = !armed)
         }
 
         if (armed) Button(actions.onStop, Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) { Text("Stop camera") }

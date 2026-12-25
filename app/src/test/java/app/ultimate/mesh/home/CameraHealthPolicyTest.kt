@@ -94,11 +94,14 @@ class CameraHealthPolicyTest {
         assertFalse(p.allowsPeer(null))
     }
 
-    @Test fun privateNetworkSeamAdmitsTheOverlayRangesButIsNotSelectableYet() {
+    @Test fun awayFromHomeAlsoAdmitsTailscaleAndIsOffUntilChosen() {
         val p = NetworkPolicy.PRIVATE_NETWORK
         assertTrue(p.allowsPeer("100.101.102.103")); assertTrue(p.allowsPeer("fd7a:115c:a1e0::1")); assertTrue(p.allowsPeer("192.168.1.2"))
         assertFalse(p.allowsPeer("8.8.8.8")); assertFalse(p.allowsPeer("100.128.0.1"))
         assertEquals(NetworkPolicy.LOCAL_ONLY, NetworkPolicy.DEFAULT)
+        assertEquals("kept", p, app.ultimate.mesh.home.CameraConfig.decode(app.ultimate.mesh.home.CameraConfig(policy = p).encode()).policy); assertEquals("nonsense is the safe one", NetworkPolicy.LOCAL_ONLY, NetworkPolicy.of("ANYTHING"))
+        // The watching phone gives its Tailscale address away only to a camera it reaches that way.
+        assertEquals(p, NetworkPolicy.toWatch("100.101.102.103")); for (h in listOf("192.168.1.20", "8.8.8.8", null)) assertEquals("$h", NetworkPolicy.LOCAL_ONLY, NetworkPolicy.toWatch(h))
     }
 
     @Test fun stunIsNeverAllowed() { NetworkPolicy.entries.forEach { assertFalse(it.stunAllowed) } }
@@ -121,7 +124,7 @@ class CameraHealthPolicyTest {
         assertTrue(out.contains("c=IN IP4 0.0.0.0")); assertFalse(out.contains("203.0.113.9")); assertTrue(out.contains("a=end-of-candidates")); assertTrue(out.contains("\r\n"))
     }
 
-    @Test fun privateNetworkSeamKeepsTheOverlayAddressButStillNoPublicOnes() {
+    @Test fun awayFromHomeKeepsTheOverlayAddressButStillNoPublicOnes() {
         val out = SdpPolicy.filter(sdp, NetworkPolicy.PRIVATE_NETWORK)
         assertEquals(listOf("192.168.1.20", "100.101.102.103", "fe80::1", "abcd-1234.local"), SdpPolicy.candidateAddresses(out))
     }

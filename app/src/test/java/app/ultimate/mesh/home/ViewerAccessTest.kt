@@ -146,6 +146,18 @@ class ViewerAccessTest {
         assertTrue(gate.check("192.168.1.9", Cmd.CAM_FRAME, signed(flip)) is ViewerGate.Result.Allow)
     }
 
+    /** Away from home too: Tailscale gets in, but only with the same approval as at home, and nobody else does. */
+    @Test fun awayFromHomeStillNeedsTheOwnersYes() {
+        val away = ViewerGate(grants, armed::get, { NetworkPolicy.PRIVATE_NETWORK }, { camera.id }); val at = "100.101.102.103"; val flip = SoftwareSigner()
+        assertEquals("unknown", ViewerGate.Code.PENDING, (away.check(at, Cmd.CAM_FRAME, signed(flip)) as ViewerGate.Result.Refuse).code)
+        assertEquals("no key", ViewerGate.Code.NO_PROOF, (away.check(at, Cmd.CAM_FRAME, mapOf("part" to "0")) as ViewerGate.Result.Refuse).code)
+        grants.approve(fp(flip)); assertTrue(away.check(at, Cmd.CAM_FRAME, signed(flip)) is ViewerGate.Result.Allow)
+        assertEquals("the open internet", ViewerGate.Code.NETWORK, (away.check("8.8.8.8", Cmd.CAM_FRAME, signed(flip)) as ViewerGate.Result.Refuse).code)
+        assertEquals("may watch, not start", ViewerGate.Code.NO_START, (away.checkStart(at, signed(flip, Cmd.CAM_START)) { false } as ViewerGate.Result.Refuse).code)
+        grants.revoke(fp(flip)); assertEquals("removed", ViewerGate.Code.REVOKED, (away.check(at, Cmd.CAM_FRAME, signed(flip)) as ViewerGate.Result.Refuse).code)
+        val no = (gate.check(at, Cmd.CAM_FRAME, signed(flip)) as ViewerGate.Result.Refuse).reason; assertTrue(no, "Away from home too" in no && ViewerGate.isFinal(no) && !ViewerGate.isOff(no))
+    }
+
     @Test fun makingUpKeysCannotFloodTheApprovalList() {
         repeat(25) { ask(SoftwareSigner()) }
         assertTrue(grants.all().size <= ViewerGrants.MAX_PENDING)

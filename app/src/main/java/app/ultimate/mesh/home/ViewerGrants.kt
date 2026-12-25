@@ -158,7 +158,7 @@ class ViewerGate(
     fun check(peerHost: String?, cmd: String, args: Map<String, String>): Result {
         if (!armed()) return Result.Refuse(OFF_REASON, Code.NOT_ARMED)
         if (!serving()) return Result.Refuse("this camera is starting or reconnecting: try again in a moment", Code.NOT_READY)
-        if (!policy().allowsPeer(peerHost)) return Result.Refuse("this camera only answers devices on its own Wi-Fi network", Code.NETWORK)
+        if (!policy().allowsPeer(peerHost)) return Result.Refuse(WIFI_REASON, Code.NETWORK)
         val v = ViewerAuth.verify(cameraId(), cmd, args, clock()) ?: return Result.Refuse("this device is not signed in as a viewer: update Ultimate+ on it to 2.48.0 or later", Code.NO_PROOF)
         // Approval first: a request that is refused anyway (unknown, pending, removed) must not use up nonce slots that approved viewers need.
         return when (val d = grants.decide(v)) {
@@ -176,7 +176,7 @@ class ViewerGate(
      * is signed. Network policy still applies.
      */
     fun checkStart(peerHost: String?, args: Map<String, String>, mayStart: (String) -> Boolean): Result {
-        if (!policy().allowsPeer(peerHost)) return Result.Refuse("this camera only answers devices on its own Wi-Fi network", Code.NETWORK)
+        if (!policy().allowsPeer(peerHost)) return Result.Refuse(WIFI_REASON, Code.NETWORK)
         val v = ViewerAuth.verify(cameraId(), app.ultimate.mesh.Cmd.CAM_START, args, clock()) ?: return Result.Refuse("this device is not signed in as a viewer: update Ultimate+ on it", Code.NO_PROOF)
         return when (val d = grants.decide(v)) {
             is ViewerGrants.Decision.Allow -> when {
@@ -193,6 +193,8 @@ class ViewerGate(
     companion object {
         /** Said when a viewer may watch but was not allowed to start the camera. */
         const val NO_START_REASON = "This phone can't start that camera yet. On that phone, open Camera settings and turn on \"Can start this camera\" for this phone once."
+        /** Said to a viewer that is not on the camera's Wi-Fi (or reaches it over Tailscale) while the camera is for that Wi-Fi only. */
+        const val WIFI_REASON = "This camera only answers devices on its own Wi-Fi network. To watch from anywhere, stop it on that phone and turn on \"Away from home too\" in its Camera settings."
         const val PENDING_PREFIX = "waiting for approval:"
         /** Said to a viewer when the camera is off. Spoken to the person holding the viewer, about the other phone. */
         const val OFF_REASON = "Camera is off on that phone. Tap Start camera there to resume."

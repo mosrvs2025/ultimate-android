@@ -74,6 +74,7 @@ object Changelog {
 
     val entries = listOf(
         Entry("3.42.0", listOf(
+            "Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.",
             "Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.",
         )),
         Entry("3.41.0", listOf(

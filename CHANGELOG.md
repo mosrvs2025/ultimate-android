@@ -4,6 +4,7 @@ Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/ch
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
 ## 3.42.0
+- Watch your phone cameras from anywhere, over your own Tailscale. It is off until you switch on Away from home too, in Camera settings on the camera phone, and only devices you allowed there can watch.
 - Swinging your helper, you feel a click once he is wound up enough to stick to a wall when you throw him.
 
 ## 3.41.0
