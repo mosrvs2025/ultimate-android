@@ -61,7 +61,7 @@ class CaptureShotsTest {
         page(CaptureState(Phase.Rolling, Mode.Screen, ms = 134_000, hears = true), Mode.Screen, 0.7f); save("capture-rolling")
         compose.onNodeWithText("Pause").performClick(); compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(listOf("pause", "main"), did)
     }
-    @Test fun paused() { page(CaptureState(Phase.Paused, Mode.Camera, ms = 3_725_000), Mode.Camera); save("capture-paused"); compose.onNodeWithText("Go on").assertIsDisplayed() }
+    @Test fun paused() { page(CaptureState(Phase.Paused, Mode.Camera, ms = 3_725_000), Mode.Camera); save("capture-paused"); compose.onNodeWithText("Go on").assertIsDisplayed(); compose.onNodeWithText("Nothing is recorded until you go on").assertIsDisplayed() }
 
     @Test fun countingDown() {
         Capture.state.value = CaptureState(Phase.Count, Mode.Screen, left = 3); compose.mainClock.autoAdvance = false

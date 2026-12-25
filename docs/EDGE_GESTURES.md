@@ -28,6 +28,8 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | Left | Diagonal up | Paste (with a "Paste" pill) | Quick note |
 | Left | Diagonal down | Reach down | Play / pause |
 
+![The last apps by your thumb](screenshots/edge-recent-list.png) ![The record card](screenshots/edge-record.png)
+
 ## Actions and their limits
 
 | Action | Works / limits |

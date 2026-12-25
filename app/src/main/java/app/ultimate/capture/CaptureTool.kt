@@ -165,7 +165,7 @@ internal fun CapturePage(
             Lens(s, level, mode, onMain, live)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(when (s.phase) { Phase.Idle -> if (film) "Tap to film" else "Tap to record"; Phase.Count -> "Starting"; Phase.Rolling -> if (film) "Filming" else "Recording"; Phase.Paused -> "Paused"; Phase.Saving -> "Saving" }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(s.note ?: if (s.busy) (if (film) "Lock your phone or open anything, it keeps filming" else "Tap to stop. Locking the phone saves it too") else if (film) "Keeps filming with the screen off or in other apps" else "The whole screen, or just one app",
+                Text(s.note ?: if (s.phase == Phase.Paused) "Nothing is recorded until you go on" else if (s.busy) (if (film) "Lock your phone or open anything, it keeps filming" else "Tap to stop. Locking the phone saves it too") else if (film) "Keeps filming with the screen off or in other apps" else "The whole screen, or just one app",
                     textAlign = TextAlign.Center, color = if (s.note != null && !s.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (s.phase == Phase.Rolling || s.phase == Phase.Paused) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
