@@ -27,6 +27,11 @@ class SelfSignedTest {
 }
 
 class SecureSocketTest {
+    // Robolectric puts Android's own TLS first for the whole run, and that can't shake hands on a plain Java machine. Which one this got depended on the order of the tests.
+    private var android = emptyList<Pair<Int, java.security.Provider>>()
+    @org.junit.Before fun plainJava() { android = java.security.Security.getProviders().withIndex().filter { "conscrypt" in it.value.javaClass.name.lowercase() }.map { it.index + 1 to it.value }; android.forEach { java.security.Security.removeProvider(it.second.name) } }
+    @org.junit.After fun back() = android.forEach { java.security.Security.insertProviderAt(it.second, it.first) }
+
     @org.junit.Test fun browsersCanTalkTlsToIt() {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         val secure = app.ultimate.send.SecureSocket(dir, "pw".toCharArray())
