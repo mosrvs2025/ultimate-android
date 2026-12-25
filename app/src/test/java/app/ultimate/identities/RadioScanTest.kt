@@ -34,8 +34,13 @@ class RadioScanTest {
 
     @Test fun itListensAgainOnlyWhenAskedToSureAndNotTooOften() {
         val b = Blueprints.merge(null, "h", "Home", listOf(wifi("a")), 0)
-        assertTrue(Blueprints.due(b, 0.9, Blueprints.REFRESH_MS)); assertFalse(Blueprints.due(b, 0.5, Blueprints.REFRESH_MS)); assertFalse(Blueprints.due(b, 0.9, Blueprints.REFRESH_MS - 1))
+        assertTrue(Blueprints.due(b, 0.9, Blueprints.REFRESH_MS)); assertFalse(Blueprints.due(b, 0.4, Blueprints.REFRESH_MS)); assertFalse(Blueprints.due(b, 0.9, Blueprints.REFRESH_MS - 1))
         assertFalse(Blueprints.due(b.copy(fresh = false), 0.9, Long.MAX_VALUE)); assertFalse("nothing saved, nothing listened for", Blueprints.due(null, 1.0, Long.MAX_VALUE))
+    }
+
+    @Test fun aScanFromSomewhereElseNeverChangesABlueprint() {
+        val b = Blueprints.merge(null, "h", "Home", listOf(wifi("a"), wifi("b")), 0)
+        assertTrue(Blueprints.sameSpot(b, listOf(wifi("a"), wifi("z")))); assertFalse(Blueprints.sameSpot(b, listOf(wifi("y"), wifi("z")))); assertFalse(Blueprints.sameSpot(b, emptyList()))
     }
 
     @Test fun blueprintsSurviveSavingAndHoldNoAddresses() {

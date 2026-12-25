@@ -88,9 +88,12 @@ object Blueprints {
         )
     }
 
+    /** Whether a scan made on its own really came from this place. With a radio or permission off nothing matches, so nothing changes. */
+    fun sameSpot(b: Blueprint, heard: List<Heard>) = (compare(b, heard).match ?: 0f) >= 0.4f
+
     const val REFRESH_MS = 6 * 3_600_000L
     /** Whether to quietly scan again: the person wants it kept fresh, they are there now for sure, and it has been a while. */
-    fun due(b: Blueprint?, sureness: Double, now: Long) = b != null && b.fresh && sureness >= 0.7 && now - b.lastMs >= REFRESH_MS
+    fun due(b: Blueprint?, sureness: Double, now: Long) = b != null && b.fresh && sureness >= 0.5 && now - b.lastMs >= REFRESH_MS
 
     fun encode(all: Collection<Blueprint>): String = JSONArray().apply { all.forEach { b -> put(JSONObject().put("place", b.place).put("label", b.label).put("first", b.firstMs).put("last", b.lastMs).put("scans", b.scans).put("fresh", b.fresh)
         .put("marks", JSONArray().apply { b.marks.forEach { put(JSONObject().put("k", it.kind.name).put("id", it.key).put("n", it.name).put("d", it.dbm).put("s", it.seen).put("l", it.last)) } })) } }.toString()

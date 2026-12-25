@@ -61,7 +61,7 @@ class VideoEditorShotsTest {
     @Test fun aTextBarIsDraggedOnTheTimelineAsOneStep() {
         val m = manager(film.copy(layers = listOf(StudioLayer(id = "t", kind = LayerKind.Text, text = "Hello", startMs = 0, endMs = 1_000)))); open(m)
         compose.onNodeWithText("Beach day").performClick()
-        val bar = { compose.onAllNodesWithText("Hello").filterToOne(hasClickAction()) }
+        val bar = { compose.onAllNodes(hasText("Hello") and hasClickAction()).onLast() }
         bar().performClick(); compose.waitForIdle()
         bar().performTouchInput { down(center); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(10f, 0f)) }; up() }
         compose.waitForIdle(); val l = m.project.value.layers.single()

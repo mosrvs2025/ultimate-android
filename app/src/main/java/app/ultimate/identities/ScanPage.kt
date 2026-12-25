@@ -51,7 +51,7 @@ data class ScanState(val scanning: Boolean = false, val heard: List<Heard> = emp
 
 class ScanActions(val scan: () -> Unit = {}, val save: () -> Unit = {}, val forget: () -> Unit = {}, val fresh: (Boolean) -> Unit = {}, val allow: (() -> Unit)? = null)
 
-private fun LookTokens.of(kind: RadioKind) = when (kind) { RadioKind.Wifi -> pulse; RadioKind.Tower -> hazard; RadioKind.Bluetooth -> ok }
+private fun LookTokens.of(kind: RadioKind) = when (kind) { RadioKind.Wifi -> pulse; RadioKind.Tower -> if (light) Color(0xFFB26A00) else Color(0xFFFFB454); RadioKind.Bluetooth -> ok }
 
 private fun spotOn(h: Heard, size: Float): Offset {
     val r = size / 2f * (0.16f + 0.78f * (1f - Nearness.of(h.kind, h.dbm))); val a = Nearness.spot(h.key) * PI.toFloat() / 180f
@@ -155,12 +155,12 @@ private fun BlueprintCard(s: ScanState, compared: Compared?, act: ScanActions) {
             HudActionButton("Save the blueprint", Icons.Rounded.BookmarkAdd, act.save)
             return@HudCard
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("${b.label}'s blueprint", color = look.fg, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                 Text("${b.regulars.size} things that belong here · ${b.scans} scan${if (b.scans == 1) "" else "s"} · last ${relativeTime(b.lastMs)}", color = look.dim, fontSize = 12.sp, fontFamily = look.face)
             }
-            compared?.match?.let { Text("${(it * 100).roundToInt()}%", color = look.ok, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = look.face) }
+            compared?.match?.let { Column(horizontalAlignment = Alignment.End) { Text("${(it * 100).roundToInt()}%", color = look.ok, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = look.face); Text("the same", color = look.dim, fontSize = 11.sp, fontFamily = look.face) } }
         }
         compared?.let { c ->
             Text(when { c.new.isEmpty() && c.missing.isEmpty() -> "Just like last time."; else -> listOfNotNull(c.new.size.takeIf { it > 0 }?.let { "$it new" }, c.missing.size.takeIf { it > 0 }?.let { "$it missing" }).joinToString(" · ") }, Modifier.padding(top = 8.dp), color = look.fg, fontSize = 13.sp, fontFamily = look.face)

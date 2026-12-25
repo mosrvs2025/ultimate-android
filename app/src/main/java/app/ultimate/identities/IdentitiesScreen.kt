@@ -205,7 +205,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             },
             scan = scan,
             scanActions = ScanActions(startScan, manager::saveBlueprint, manager::forgetBlueprint, manager::keepBlueprintFresh,
-                if (manager.scanner.needed().isEmpty()) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } } }),
+                if (remember(scan.scanning) { manager.scanner.needed().isEmpty() }) null else { { runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } } }),
             onMoreRules = { app?.let { a -> a.tools.firstOrNull { it.id == "rules" }?.let { a.shell.open(it) } } },
         )
     }
@@ -447,20 +447,20 @@ internal fun IdentitiesHudContent(
                         item("evidence") {
                             EvidenceDetailCard(decision = state.decision)
                         }
-                        item("signals-header") {
-                            val active = state.signalStatuses.values.count { it.availability == SignalAvailability.Active }
-                            val denied = state.signalStatuses.values.count { it.availability == SignalAvailability.PermissionDenied }
-                            SectionHeader(
-                                title = "SIGNAL STATUS",
-                                trailing = "$active on · $denied denied",
-                            )
-                        }
                         item("see-around") {
                             HudCard(borderColor = look.pulse.copy(alpha = 0.45f)) {
                                 Text("See everything around you", color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
                                 Text("Every Wi-Fi network, cell tower and Bluetooth device this phone can hear, live. Save it as the place's blueprint.", Modifier.padding(vertical = 6.dp), color = look.dim, fontSize = 12.sp, fontFamily = look.face)
                                 HudActionButton("Open the scan", Icons.Rounded.Radar, onClick = { lightTick(); onSelectTab(IdentitiesTab.Scan) })
                             }
+                        }
+                        item("signals-header") {
+                            val active = state.signalStatuses.values.count { it.availability == SignalAvailability.Active }
+                            val denied = state.signalStatuses.values.count { it.availability == SignalAvailability.PermissionDenied }
+                            SectionHeader(
+                                title = "WHAT IT LISTENS TO",
+                                trailing = "$active on · $denied denied",
+                            )
                         }
                         item("signals-table") {
                             SignalStatusTableCard(statuses = state.signalStatuses)
@@ -736,9 +736,9 @@ internal fun EvidenceDetailCard(decision: IdentityDecision) {
     val look = LocalLook.current
     HudCard {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text("EVIDENCE BREAKDOWN", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
+            Text("WHY IT THINKS SO", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
             Text(
-                "${decision.evidence.size} witness${if (decision.evidence.size == 1) "" else "es"}",
+                "${decision.evidence.size} clue${if (decision.evidence.size == 1) "" else "s"}",
                 color = look.dim,
                 fontSize = 11.sp,
                 fontFamily = look.face,
@@ -748,7 +748,7 @@ internal fun EvidenceDetailCard(decision: IdentityDecision) {
         Spacer(Modifier.height(8.dp))
         if (decision.evidence.isEmpty()) {
             Text(
-                "No active sensor or radio witnesses yet. Turn on Identities or move/wake a sensor to collect a short burst.",
+                "Nothing to go on yet. Turn Places on, or give it a moment.",
                 color = look.dim,
                 fontSize = 12.sp,
                 fontFamily = look.face,
@@ -802,7 +802,7 @@ internal fun EvidenceDetailCard(decision: IdentityDecision) {
             Spacer(Modifier.height(10.dp))
             Box(Modifier.fillMaxWidth().height(1.dp).background(look.grid))
             Spacer(Modifier.height(8.dp))
-            Text("CANDIDATE SCORES", color = look.dim, fontSize = 10.sp, letterSpacing = 1.2.sp, fontFamily = look.face)
+            Text("HOW LIKELY EACH ONE IS", color = look.dim, fontSize = 10.sp, letterSpacing = 1.2.sp, fontFamily = look.face)
             Spacer(Modifier.height(4.dp))
             Text(
                 decision.candidates.take(4).joinToString("  ·  ") {
@@ -922,8 +922,8 @@ private fun LearnedPlaceCard(
                 HudTag(
                     label = when {
                         isCurrent -> "HERE NOW"
-                        place.confirmed -> "CONFIRMED"
-                        else -> "CANDIDATE"
+                        place.confirmed -> "NAMED"
+                        else -> "NOTICED"
                     },
                     color = when {
                         isCurrent -> look.ok

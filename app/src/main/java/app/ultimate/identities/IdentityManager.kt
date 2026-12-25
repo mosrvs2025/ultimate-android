@@ -123,9 +123,9 @@ class IdentityManager(private val app: UltimateApp) {
         if (scanJob?.isActive == true || !collector.isScreenOn() || !Blueprints.due(blueprints.value[place], d.confidence, now)) return
         scanJob = scope.launch {
             val heard = scanner.scan(seconds = 6)
-            // Nothing at all means a radio or permission was off, not that the place emptied.
+            // It must really look like the place, or a wrong guess would mix two places up.
             val still = blueprints.value[place]
-            if (heard.any { it.kind == RadioKind.Wifi } && still != null && here(_state.value.decision)?.first == place) keep(place, Blueprints.merge(still, place, label, heard, now))
+            if (still != null && Blueprints.sameSpot(still, heard) && here(_state.value.decision)?.first == place) keep(place, Blueprints.merge(still, place, label, heard, now))
         }
     }
 
@@ -195,9 +195,9 @@ class IdentityManager(private val app: UltimateApp) {
         store.save(data)
         publishUiState(
             banner = if (enabled) {
-                "Mic spectrum bands enabled (screen-on bursts only; raw audio buffers are never kept)."
+                "It now listens for how a place sounds, only with the screen on. The sound itself is never kept."
             } else {
-                "Mic spectrum bands turned off."
+                "It no longer listens for how a place sounds."
             },
         )
     }
@@ -208,9 +208,9 @@ class IdentityManager(private val app: UltimateApp) {
         store.save(data)
         publishUiState(
             banner = if (enabled) {
-                "Coarse GPS fallback enabled (~550 m hashed cells only, 5 min cooldown)."
+                "It now uses roughly where you are, never the exact spot."
             } else {
-                "Coarse GPS turned off."
+                "It no longer uses roughly where you are."
             },
         )
     }
