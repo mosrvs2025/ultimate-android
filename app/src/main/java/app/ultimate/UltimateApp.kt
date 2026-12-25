@@ -33,6 +33,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     override val workManagerConfiguration: androidx.work.Configuration get() = androidx.work.Configuration.Builder().build()
 
     val work: WorkHub by lazy { WorkHub(this) }
+    val backup by lazy { app.ultimate.backup.Backup(this, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE) }
     val habits: app.ultimate.context.HabitStore by lazy { app.ultimate.context.HabitStore(this) }
     val insights: app.ultimate.insights.InsightsStore by lazy { app.ultimate.insights.InsightsStore(this, BuildConfig.VERSION_NAME) }
     val shell: Shell by lazy { Shell(tools, insights) }
@@ -98,6 +99,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_ORB) add(app.ultimate.shift.ShiftTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.capture.CaptureTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.keeps.KeepsTool())
+            if (BuildConfig.HAS_ORB) add(app.ultimate.backup.BackupTool())
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.watch.WatchTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.room.RoomScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.movement.MovementTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
@@ -164,6 +166,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+        // A backup being put back goes in before anything has read what it replaces.
+        if (getProcessName() == packageName) backup.start()
         insights.installCrashCatcher()
         insights.onEntered = { habits.record(it) }
         insights.since

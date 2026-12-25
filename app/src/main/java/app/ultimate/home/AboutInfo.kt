@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.49.0", listOf(
+            "Back up everything you'd miss into one file, locked with your password: Alfie, reminders, keepsakes with their sounds, your home screen, keyboard, shifts, places, walks, drives, rules and more. You choose where it goes, and nothing is uploaded.",
+            "Put it back on a new phone or after starting over. It's opened and checked completely before anything on the phone changes, and you can undo it.",
+            "Without the password nobody can open it, and it can't be reset. The mood journal, links to your other phones, and saved keys stay out of it, because they belong to this phone.",
+        ), tries = listOf("backup")),
         Entry("3.48.0", listOf(
             "Say \"make my last video fit Discord\" and it's done while you do something else. When it's ready, Alfie brings it to you with a button to send it.",
             "It also understands \"shrink my last screen recording\", \"make that video under 50 megs\", \"get my last video ready for email\", \"pull the sound out of my last video\", \"write down what I said in my last recording\" and \"make my last photo smaller\".",
