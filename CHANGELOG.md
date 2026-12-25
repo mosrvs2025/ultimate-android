@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.52.0
+- Say goodnight to Alfie. He shows you the best bit of your day and what's first in the morning, sets an alarm with one tap, and keeps the phone quiet until then.
+- Alfie sleeps on the screen through the night, with a dim clock. On a charger he stays there. Tap I'm up and he wakes with you.
+- The quiet always ends by itself, with your alarm or at eight, and quiet you set yourself is left alone.
+
 ## 3.51.0
 - Open any place and see everything picked up there: the networks, towers and Bluetooth by name, how strong each one is, where it is on the map, and when you're usually there. Switch on Keep what it picks up first. It stays on this phone.
 - Places are easier to sort out. Name one with a tap, or say it's part of one you've already named and the two become one. Confirming a place from somewhere else no longer mixes the two up.

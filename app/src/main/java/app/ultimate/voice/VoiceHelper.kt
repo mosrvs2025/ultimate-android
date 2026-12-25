@@ -51,6 +51,7 @@ import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
 import app.ultimate.orb.Again
+import app.ultimate.orb.NightActivity
 import app.ultimate.orb.OrbService
 import app.ultimate.mesh.DeviceFling
 import app.ultimate.orb.Travel
@@ -111,6 +112,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Buddy -> buddy(s.show)
         is Say.Hop -> hop(s.to)
         is Say.Film -> film(s.what)
+        Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
@@ -353,7 +355,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     companion object {
         /** The same words as CarLink.SOURCE_CAM, which the small editions don't have. Checked in a test. */
         const val START_CAM = "car+cam"
-        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Make my last video fit Discord", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
+        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Goodnight", "Make my last video fit Discord", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
         fun span(s: Int): String = listOf(s / 3600 to "hour", s % 3600 / 60 to "minute", s % 60 to "second").filter { it.first > 0 }.joinToString(" ") { (n, w) -> "$n $w${if (n == 1) "" else "s"}" }
     }
 }

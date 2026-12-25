@@ -130,6 +130,16 @@
         <!-- The letter rail over other apps: only while switched on in Home screen, with the overlay permission. -->
         <service android:name="app.ultimate.launcher.EdgeRailService" android:exported="false" />
         <!-- Pool, hoops and bowling with your own app icons. Opened by the helper and its page only. -->
+        <!-- Goodnight: over the lock screen only while he sleeps, showing nothing but a clock and him. -->
+        <activity android:name="app.ultimate.orb.NightActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:taskAffinity="app.ultimate.night" android:label="Goodnight"
+            android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.Ultimate.Home" />
+        <receiver android:name="app.ultimate.orb.NightReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <activity android:name="app.ultimate.play.PlayActivity" android:exported="false" android:launchMode="singleTask" android:excludeFromRecents="true" android:taskAffinity="app.ultimate.play" android:label="Play"
             android:configChanges="density|orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|keyboard|navigation" android:theme="@style/Theme.Ultimate.Home" />
         <activity android:name="app.ultimate.launcher.HomeActivity" android:exported="true" android:launchMode="singleTask" android:stateNotNeeded="true"

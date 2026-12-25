@@ -138,6 +138,11 @@ private fun OrbScreen(onExit: () -> Unit) {
                 if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Goodnight", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text("The best bit of your day, what's first tomorrow, an alarm, and quiet until morning. Or just tell him goodnight.", style = MaterialTheme.typography.bodyMedium)
+                androidx.compose.material3.AssistChip({ NightActivity.open(context) }, { Text("Say goodnight", maxLines = 1) })
+            }
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 var games by remember { mutableStateOf(Buddy.games(context)) }
                 Text("Play with your apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.play.GameKind.entries.forEach { k -> androidx.compose.material3.AssistChip({ app.ultimate.play.PlayActivity.open(context, k) }, { Text(k.label, maxLines = 1) }) } }

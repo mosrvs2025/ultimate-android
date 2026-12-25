@@ -980,6 +980,7 @@ class OrbService : Service() {
             ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
+            ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
             ThoughtDo.Made -> { goAway(); Maker.last?.let { made(it, c.arg) } }

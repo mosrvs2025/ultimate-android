@@ -89,3 +89,13 @@ the card as before.
 
 "Chat with Alfie" opens a chat that runs on the phone, once you have added Gemma 3 1B (`gemma3-1b-it-int4.task`, 555 MB) from its publisher yourself. It only chats: it can't open, read or change anything. After five minutes idle the next
 answer starts fresh. Without the model nothing changes: questions the phone can't answer are passed on with a tap, as before.
+
+## Goodnight (3.52.0)
+
+"Goodnight, Alfie", the button on his page, or his question late in the evening when the phone is charging (once a night at most).
+
+* **The best bit of today** is a moment you kept since five this morning, one with words first. With none, it asks, and keeps what you type as a moment.
+* **First thing in the morning** comes from the calendar. If it can't be read, it says so.
+* **Alarm**: the clock app sets it, and the page then shows what the clock really has. An alarm after your first thing is pointed out.
+* **Quiet** uses Do Not Disturb with your own exceptions, or alarms only when those would silence alarms. It ends with your alarm, else at eight, never after more than 14 hours, and again whenever the app starts or the phone restarts. Quiet you set yourself isn't touched. It is never switched on without the permission Android asks for.
+* **Asleep**: a dim clock and Alfie, over the lock screen. Nothing of yours is on it. The screen stays on only on a charger, and what is on it moves about.

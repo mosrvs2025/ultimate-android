@@ -32,6 +32,8 @@ sealed interface Say {
     data class Hop(val to: String) : Say
     /** Record the screen or film with the camera; null stops it. */
     data class Film(val what: app.ultimate.capture.Mode?) : Say
+    /** Off to bed. */
+    data object Night : Say
     data object Help : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
@@ -60,6 +62,7 @@ class VoiceParser(apps: List<AskName>) {
         val t = clean(said)
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
+        if (NIGHT.matches(t)) return Say.Night
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
         if (Regex("(?:start |begin )?(?:record|recording|film|filming|take|shoot)(?: a| the| some)?(?: background)? video(?: in the background| with the screen off)?|(?:start |begin )?filming(?: this| in the background| with the screen off)|film (?:this|in the background|with the screen off)|(?:start |open )?(?:the |a )?background (?:video|camera)(?: recorder| recording)?").matches(t)) return Say.Film(app.ultimate.capture.Mode.Camera)
         if (Regex("(?:stop|end|finish) (?:filming|(?:the |my )?(?:screen|video|background)(?: video)? ?(?:recording|recorder)?|recording (?:the |my )?(?:screen|video))").matches(t)) return Say.Film(null)
@@ -253,6 +256,7 @@ class VoiceParser(apps: List<AskName>) {
         private val BYE = setOf("stop", "cancel", "never mind", "nevermind", "nothing", "forget it", "close", "go away", "that s all", "that s it", "i m good", "all good", "all set", "we re good", "thanks", "thank you", "no thanks", "bye", "goodbye", "no")
         private val EASY = Regex("^(?:(?:i|we) (?:really )?(?:need|want|have|got|wanna|gotta|would like|d like)(?: to)?|i m gonna|let s|lets|let me|show me how to|you can|you should|it s time to|time to|(?:can|could) (?:we|you)|how about(?: we)?|why don t (?:we|you)|oh|oh my god|omg|whoa|wow|yeah|yes|sure|gimme|give me)(?: |$)")
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
+        private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
         private val HELP = Regex("help(?: me)?|what can (?:you|i) (?:do|say|ask)(?: (?:you|for me))?|what do you do|how do you work")
         private val HEARD = mapOf("com.suno.android" to setOf("suno", "sue no", "soon oh", "su no", "sunoh", "sono", "suna", "soono", "sue know", "soon o", "sooner", "suno ai", "uno", "sudo", "sumo", "tsuno", "juno", "sue now"),
             "com.google.android.youtube" to setOf("you tube", "u tube", "youtube", "yt"), "com.google.android.apps.youtube.music" to setOf("you tube music", "youtube music", "yt music"),
