@@ -70,6 +70,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     /** The likeliest of what the recogniser heard: the first one that is something to do, else the first. */
     fun understand(heard: List<String>): Say {
+        // "Who liked my video" is a question, not a song.
+        heard.firstOrNull()?.takeIf(app.ultimate.inbox.Cheers::asks)?.let { return Say.Question(it) }
         val p = VoiceParser(names); val all = heard.map(p::parse)
         return all.firstOrNull() .takeIf { it !is Say.Question } ?: all.drop(1).firstOrNull { it is Say.Play && it.app != null || it is Say.Open || it is Say.Dash || it is Say.Media } ?: all.firstOrNull() ?: Say.Stop
     }
@@ -236,6 +238,10 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     private suspend fun question(text: String): VoiceReply {
         SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
+        if (app.ultimate.inbox.Cheers.asks(text) && has("inbox")) {
+            val now = System.currentTimeMillis(); val told = withContext(Dispatchers.IO) { app.ultimate.inbox.Cheers.tell(text, app.ultimate.orb.CheerNews.all(app, now - 31 * 86_400_000L), now, java.time.ZoneId.systemDefault()) }
+            return VoiceReply(told.title, told.detail, told.sums.take(5).map { s -> AskRow(app.ultimate.inbox.Cheers.line(s), s.names.take(4).joinToString(", "), s.pkg) { open(app.packageManager.getLaunchIntentForPackage(s.pkg) ?: Intent()) } }, spoken = VoiceWords.of(told.title, told.detail))
+        }
         val q = ask.read(text, names)
         val a = if (q.answers) ask.reader.answer(q) else null
         if (a != null) return VoiceReply(a.title, a.detail, a.rows + listOfNotNull(a.more), a.need, VoiceWords.of(a))

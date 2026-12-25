@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 247
-        versionName = "3.39.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 249
+        versionName = "3.41.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -285,14 +285,16 @@ android {
     }
     // MediaPipe maps its .task models straight out of the APK, which only works when they are stored uncompressed
     // (on a Fold, 1.61-1.62 compressed them and hand tracking failed to start).
-    androidResources { noCompress += listOf("task", "tflite") }
+    androidResources { noCompress += listOf("task", "tflite", "pack") }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // Keep MINA's license notices and combine its filesystem-provider registrations.
         resources.merges += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/NOTICE", "META-INF/services/**")
         // MediaPipe's x86 builds (about 40 MB) serve only emulators; on a phone that lacks them, camera calibration
         // simply reports that hand tracking isn't available.
-        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86_64/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so")
+        jniLibs.excludes += setOf("lib/x86/libmediapipe_tasks_vision_jni.so", "lib/x86_64/libmediapipe_tasks_vision_jni.so", "lib/x86/libjingle_peerconnection_so.so", "lib/x86_64/libjingle_peerconnection_so.so",
+            // The voice engine, for the processors recent phones have.
+            "lib/x86/libonnxruntime*.so", "lib/x86_64/libonnxruntime*.so", "lib/armeabi-v7a/libonnxruntime*.so")
     }
 }
 
@@ -303,13 +305,15 @@ android.sourceSets {
     getByName("testUltimateplus").java.srcDir("src/test/java/app/ultimate/ssh")
     listOf("ultimate", "studio", "traffic", "squeeze", "audio", "pluck").forEach { getByName(it).java.srcDir("src/noai/java") }
     // Vision (camera hand tracking) in the two full editions only: it carries MediaPipe's native code and model.
-    listOf("ultimate", "ultimateplus").forEach { getByName(it).java.srcDir("src/vision/java"); getByName(it).assets.srcDir("src/vision/assets"); getByName(it).assets.srcDir("src/keys/assets") }
+    listOf("ultimate", "ultimateplus").forEach { getByName(it).java.srcDir("src/vision/java"); getByName(it).assets.srcDir("src/vision/assets"); getByName(it).assets.srcDir("src/keys/assets"); getByName(it).assets.srcDir("src/speech/assets") }
 }
 
 dependencies {
     // Hand tracking for camera-assisted Echo calibration (Apache-2.0). Model fetched by scripts/fetch-models.sh.
     "ultimateImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     "ultimateplusImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
+    // Runs the helper's voice (Kokoro 82M) on the phone (MIT). The model is downloaded only when you ask for it.
+    "ultimateplusImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // ARCore (depth and motion tracking) for Room scan. Ultimate+ only: the offline edition stays free of Google Play Services.
     "ultimateplusImplementation"("com.google.ar:core:1.44.0")
     // Watch: Wear OS's own phone-watch link (Bluetooth, Wi-Fi or the internet), for Ultimate+ on a Galaxy Watch.

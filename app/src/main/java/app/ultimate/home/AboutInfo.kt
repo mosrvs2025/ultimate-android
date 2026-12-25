@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.41.0", listOf(
+            "Your helper has a real voice, and you choose it. Five to pick from: tap one and he says hello in it. In the helper's settings, or behind the gear when you talk to him.",
+            "What he says most is recorded, so it comes at once with nothing to download. For everything else, one download (92 MB) lets him say any sentence in his own voice, made on your phone. It times itself first and tells you how quick your phone is with it.",
+            "He tells you when people like your stuff: \"5 people liked your video on TikTok\". Likes, comments, new followers and shares, counted from the notifications your phone already gets. Nothing is looked up online.",
+            "Ask him: \"how many likes did I get today?\", \"who liked my video?\", \"any new followers?\"",
+            "Notification history, Insights, has a new card: who likes your stuff, what got the most, and who shows up most.",
+        ), listOf("Helper: tap a voice to hear it", "Ask: who liked my video?")),
         Entry("3.39.0", listOf(
             "The charging light stays on your lock screen now, instead of leaving after a few seconds: a clock, how full it is, your next alarm and your helper, until you unplug.",
             "After a minute it dims to just the clock and the battery. Tap to brighten it, tap again to put it away, or swipe up to unlock.",

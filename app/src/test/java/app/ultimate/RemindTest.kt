@@ -44,6 +44,12 @@ class RemindTest {
     }
 
     private val t0 = 1_800_000_000_000L; private val MIN = 60_000L
+    @org.junit.Test fun `it tells you who liked your stuff, once`() {
+        val f = day(14).copy(cheer = "5 people liked your video on TikTok."); val t = Thoughts.pick(f, ThoughtMemory(), Chatty.Some)!!
+        org.junit.Assert.assertEquals(ThoughtKind.Cheer, t.kind); org.junit.Assert.assertEquals("5 people liked your video on TikTok.", t.text)
+        // Said already, or you asked for quiet.
+        org.junit.Assert.assertNotEquals(ThoughtKind.Cheer, Thoughts.pick(f, ThoughtMemory(said = listOf(t.key)), Chatty.Some)?.kind); org.junit.Assert.assertNull(Thoughts.pick(f, ThoughtMemory(), Chatty.Quiet))
+    }
     private fun day(h: Int) = DayFacts(t0, "2026-03-11", h)
     private fun pick(f: DayFacts, m: ThoughtMemory = ThoughtMemory(), c: Chatty = Chatty.Some) = Thoughts.pick(f, m, c)
 
