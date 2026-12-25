@@ -257,6 +257,7 @@ private fun NewsCard(app: UltimateApp, e: Changelog.Entry, ink: Color, onPage: (
 
 /** Each note, with a button that takes you to it where there is something to try. Older versions only know which tools they were about. */
 @Composable
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 private fun Notes(app: UltimateApp, e: Changelog.Entry, ink: Color, onPage: (SettingsPage) -> Unit) {
     val context = LocalContext.current; val tools = remember { app.tools.mapTo(HashSet()) { it.id } }; val home = remember { HomeActivity.inThisEdition(context) }
     val pages = remember { SettingsPage.available(home, BuildConfig.HAS_FILES, BuildConfig.HAS_EDGE_GESTURES, BuildConfig.HAS_ORB) }
