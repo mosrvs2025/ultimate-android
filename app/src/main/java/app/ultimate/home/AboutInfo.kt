@@ -73,6 +73,10 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.50.0", listOf(
+            "Buttons that looked dead now tell you why. If a settings page, a share, a clip or directions can't open, you get a short message instead of nothing. That covers about 70 places.",
+            "Alfie stops suggesting backups and voice jobs once you've used them.",
+        ), tries = listOf("backup")),
         Entry("3.49.0", listOf(
             "Back up everything you'd miss into one file, locked with your password: Alfie, reminders, keepsakes with their sounds, your home screen, keyboard, shifts, places, walks, drives, rules and more. You choose where it goes, and nothing is uploaded.",
             "Put it back on a new phone or after starting over. It's opened and checked completely before anything on the phone changes, and you can undo it.",
