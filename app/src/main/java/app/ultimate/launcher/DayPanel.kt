@@ -7,6 +7,7 @@ import android.provider.CalendarContract
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.awaitHorizontalTouchSlopOrCancellation
@@ -225,7 +226,8 @@ internal fun Modifier.slideDay(day: DayTravel, enabled: Boolean, root: () -> Flo
                 day.hold(); onUsed(); tick()
                 val from = if (base == 0L) day.at else base; val x0 = left[0] + start.position.x; x = x0
                 val y0 = start.position.y; val was = day.days
-                horizontalDrag(start.id) { c -> x += c.positionChange().x; c.consume()
+                // Any way it goes from here: straight down is a day back.
+                drag(start.id) { c -> x += c.positionChange().x; c.consume()
                     // Down digs into the days before, up looks ahead.
                     if (day.day(DayDig.days((c.position.y - y0) / density, was))) { tick(); onDug() }
                     if (day.to(DayRide.at(x, x0, root(), DayDig.shift(from, ZoneId.systemDefault(), day.days - was), day.span))) tick() }
@@ -277,11 +279,13 @@ internal fun DayPanel(day: DayTravel, modifier: Modifier = Modifier, onOpen: (Da
             Column(Modifier.weight(1f).padding(start = 6.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
                 Text(DayRide.headline(day.at, day.now, zone), color = look.fg, fontSize = 17.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
                 // The big clock doesn't say morning or evening.
-                if (day.at != day.now) Text(listOfNotNull(ScheduleMath.time(day.at, zone, facts?.h24 == true), facts?.let { DayDig.then(it, day.at) }).joinToString(" \u00b7 "), color = soft, fontSize = 13.sp, lineHeight = 17.sp, fontFamily = look.face)
+                if (day.at != day.now) Text(ScheduleMath.time(day.at, zone, facts?.h24 == true), color = soft, fontSize = 13.sp, fontFamily = look.face)
             }
             if (day.at != day.now) { Dig(Icons.Rounded.KeyboardArrowDown, "The day before", day.days > DayDig.PAST) { day.day(day.days - 1); day.touched() }; if (day.days < 0) Dig(Icons.Rounded.KeyboardArrowUp, "The day after", true) { day.day(day.days + 1); day.touched() } }
             if (day.at != day.now) Box(Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button) { day.goHome() }.padding(horizontal = 12.dp), contentAlignment = Alignment.Center) { Text("Back to now", color = th.a, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face) }
         }
+        // What it was like then. The line stays there while there is nothing to say, so nothing jumps under the finger.
+        if (day.at != day.now) Text(facts?.let { DayDig.then(it, day.at) }.orEmpty(), color = th.a.copy(alpha = 0.95f), fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face, modifier = Modifier.padding(horizontal = 6.dp).heightIn(min = 18.dp))
         // The whole day as a line: a dot for each thing, a tick for now, and where you are.
         Box(Modifier.fillMaxWidth().height(28.dp).padding(horizontal = 6.dp).clearAndSetSemantics {}
             .pointerInput(day) {

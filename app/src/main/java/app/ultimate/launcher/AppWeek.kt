@@ -67,7 +67,7 @@ internal fun AppWeek(pkg: String, onUsed: () -> Unit = {}) {
 internal fun AppWeekStrip(week: List<AppSlot>, zone: ZoneId, h24: Boolean, onUsed: () -> Unit = {}) {
     var at by remember(week) { mutableIntStateOf(-1) }; val haptic = LocalHapticFeedback.current; val cs = MaterialTheme.colorScheme
     val most = remember(week) { week.maxOf { it.openMs }.coerceAtLeast(1) }; val loud = remember(week) { week.maxOf { it.notes }.coerceAtLeast(1) }
-    fun title(s: AppSlot): String { val z = Instant.ofEpochMilli(s.at).atZone(zone); fun t(h: Int) = app.ultimate.schedule.ScheduleMath.time(z.toLocalDate().atTime(h % 24, 0).atZone(zone).toInstant().toEpochMilli(), zone, h24); return "${z.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}, ${t(z.hour)} \u2013 ${t(z.hour + 3)}" }
+    fun title(s: AppSlot): String { val z = Instant.ofEpochMilli(s.at).atZone(zone); fun t(h: Int): String { return app.ultimate.schedule.ScheduleMath.time(z.toLocalDate().atTime(h % 24, 0).atZone(zone).toInstant().toEpochMilli(), zone, h24) }; return "${z.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.getDefault())}, ${t(z.hour)} \u2013 ${t(z.hour + 3)}" }
     fun go(i: Int) { val n = i.coerceIn(0, week.lastIndex); if (n != at) { if (at >= 0) onUsed(); at = n; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
     val head = if (at < 0) "Its week" else title(week[at])
     val line = if (at < 0) AppWeekMath.say(week.sumOf { it.notes }, week.sumOf { it.openMs }, emptyList()) else week[at].let { AppWeekMath.say(it.notes, it.openMs, it.who) }
@@ -76,7 +76,7 @@ internal fun AppWeekStrip(week: List<AppSlot>, zone: ZoneId, h24: Boolean, onUse
         Text(line, Modifier.heightIn(min = 34.dp), color = cs.onSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
         androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().height(56.dp).clearAndSetSemantics { contentDescription = "Slide through its week"; stateDescription = "$head. $line"
             progressBarRangeInfo = ProgressBarRangeInfo(at.coerceAtLeast(0).toFloat(), 0f..week.lastIndex.toFloat(), week.size - 2); setProgress { go(it.toInt()); true } }
-            .pointerInput(week) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun at(x: Float) = go((x / size.width * week.size).toInt()); at(d.position.x); horizontalDrag(d.id) { it.consume(); at(it.position.x) } } }
+            .pointerInput(week) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun at(x: Float) { go((x / size.width * week.size).toInt()) }; at(d.position.x); horizontalDrag(d.id) { it.consume(); at(it.position.x) } } }
             .drawBehind {
                 val w = size.width / week.size; val mid = size.height * 0.68f
                 week.forEachIndexed { i, s -> val x = i * w; val lit = at < 0 || i == at

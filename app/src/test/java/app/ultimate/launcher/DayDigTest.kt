@@ -35,7 +35,8 @@ class DayDigTest {
         assertNull(DayDig.battery(f.copy(drain = null), at(18))); assertNull(DayDig.battery(f.copy(battery = listOf(power(15, 60, true))), at(18))); assertNull(DayDig.battery(f, at(9, 0, 1))); assertNull("an old reading is not now", DayDig.battery(f.copy(battery = listOf(power(13, 60))), at(18)))
     }
     @Test fun `where you usually are needs enough to go on`() {
-        fun p(n: String, c: Int) = UsualPlace(n, List(24) { if (it == 18) c else 0 }); assertEquals("usually at Home", UsualHours.line(listOf(p("Home", 9), p("Gym", 2)), 18)); assertNull(UsualHours.line(listOf(p("Home", 3), p("Gym", 3)), 18)); assertNull(UsualHours.line(listOf(p("Home", 4)), 18)); assertEquals(emptyList<Any>(), UsualHours.at(listOf(p("Home", 9)), 3))
+        fun p(n: String, c: Int) = UsualPlace(n, List(24) { if (it == 18) c else 0 })
+        assertEquals("usually at Home", UsualHours.line(listOf(p("Home", 9), p("Gym", 2)), 18)); assertNull(UsualHours.line(listOf(p("Home", 3), p("Gym", 3)), 18)); assertNull(UsualHours.line(listOf(p("Home", 4)), 18)); assertEquals(emptyList<Any>(), UsualHours.at(listOf(p("Home", 9)), 3))
         assertEquals("two places of one name count together", 1, UsualHours.at(listOf(p("Home", 9), p("Home", 9)), 18).size)
         assertEquals("Usually at Home", DayDig.then(DayFacts(at(15), z, places = listOf(p("Home", 9))), at(18))); assertNull("the past isn't guessed", DayDig.then(DayFacts(at(20), z, places = listOf(p("Home", 9))), at(18)))
     }

@@ -35,8 +35,8 @@ internal object DayDig {
     /** The same time of day, [by] days on. */
     fun shift(ms: Long, zone: ZoneId, by: Int): Long = Instant.ofEpochMilli(ms).atZone(zone).plusDays(by.toLong()).toInstant().toEpochMilli()
     fun daysTo(ms: Long, now: Long, zone: ZoneId): Int = (Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().toEpochDay() - date(now, zone, 0).toEpochDay()).toInt()
-    fun name(now: Long, zone: ZoneId, days: Int, l: Locale = Locale.getDefault()): String = when (days) { 0 -> "Today"; -1 -> "Yesterday"; 1 -> "Tomorrow"
-        else -> date(now, zone, days).let { "${it.dayOfWeek.getDisplayName(TextStyle.FULL, l)} ${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, l)}" } }
+    fun name(now: Long, zone: ZoneId, days: Int, l: Locale = Locale.getDefault(), weekday: TextStyle = TextStyle.FULL): String = when (days) { 0 -> "Today"; -1 -> "Yesterday"; 1 -> "Tomorrow"
+        else -> date(now, zone, days).let { "${it.dayOfWeek.getDisplayName(weekday, l)} ${it.dayOfMonth} ${it.month.getDisplayName(TextStyle.SHORT, l)}" } }
 
     /** What the phone was, or will be, like at that moment: its charge and where you usually are. Only what was measured, or follows from it. */
     fun then(f: DayFacts, at: Long): String? {

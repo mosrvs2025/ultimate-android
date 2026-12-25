@@ -112,7 +112,7 @@ internal object DayRide {
 
     fun headline(at: Long, now: Long, zone: ZoneId): String {
         if (abs(at - now) < MIN) return "Now"
-        val off = DayDig.daysTo(at, now, zone); if (off !in -1..1) return DayDig.name(now, zone, off)
+        val off = DayDig.daysTo(at, now, zone); if (off !in -1..1) return DayDig.name(now, zone, off, weekday = java.time.format.TextStyle.SHORT) // Beside three buttons: the whole date is under the clock.
         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
         val name = when (day(at)) { day(now).plusDays(1) -> "Tomorrow, "; day(now).minusDays(1) -> "Yesterday, "; else -> "" }
         val s = name + if (at > now) "in ${ScheduleMath.until(at - now)}" else "${ScheduleMath.until(now - at)} ago"

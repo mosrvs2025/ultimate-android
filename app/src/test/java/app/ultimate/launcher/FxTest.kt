@@ -54,7 +54,7 @@ class FxTest {
     @Test fun `an icon goes home whole`() {
         val box = androidx.compose.ui.geometry.Rect(400f, 1000f, 680f, 1280f); val a = androidx.compose.ui.geometry.Rect(900f, 2300f, 1000f, 2400f)
         for (t in listOf(0.1f, 0.3f)) assertEquals("it waits in the middle", box.center, FxMath.flight(box, a, t).at)
-        for (i in 0..100) { val f = FxMath.flight(box, a, i / 100f); assertTrue("not a banana", f.along in 1f..1.25f); assertTrue(f.size in 99f..281f); assertTrue(f.at.x in 539f..951f) }
+        for (i in 0..100) { val f = FxMath.flight(box, a, i / 100f); assertTrue("it only leans", f.lean in -17f..17f); assertTrue(f.size in 99f..281f); assertTrue(f.at.x in 539f..951f) }
         val end = FxMath.flight(box, a, 1f); assertEquals(a.center.x, end.at.x, 0.5f); assertEquals(a.center.y, end.at.y, 0.5f); assertEquals(100f, end.size, 0.5f)
     }
 }

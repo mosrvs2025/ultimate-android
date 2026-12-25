@@ -239,9 +239,9 @@ class VoiceShotsTest {
 
     /** What he wears: in the dark, in the sun, hiding, and on the days people dress up. And the hearts, stars and light round him. */
     @Test fun whatHeWears() {
-        compose.mainClock.autoAdvance = false; val hats = app.ultimate.orb.Hat.entries.drop(1)
+        compose.mainClock.autoAdvance = false; val hats = Hat.entries.drop(1)
         val on = listOf(Outfit(lamp = true) to Mood.Calm, Outfit(shades = true) to Mood.Happy, Outfit() to Mood.Hiding) + hats.map { Outfit(hat = it) to Mood.Happy }
-        val hearts = app.ultimate.orb.Bits(2f); val stars = app.ultimate.orb.Bits(2f); val light = app.ultimate.orb.Bits(2f)
+        val hearts = Bits(2f); val stars = Bits(2f); val light = Bits(2f)
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF101A2C)).padding(8.dp)) {
             BuddyLook.entries.filter { it != BuddyLook.Plain }.forEach { l -> on.chunked(3).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { (o, m) -> BuddyFace(l, m, Modifier.size(104.dp).padding(8.dp), outfit = o) } } } }
             androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) { val y = size.height / 2; fun at(k: Int) = androidx.compose.ui.geometry.Offset(size.width * (k * 2 + 1) / 6f, y)

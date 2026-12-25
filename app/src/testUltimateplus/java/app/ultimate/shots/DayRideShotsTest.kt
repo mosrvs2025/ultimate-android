@@ -144,15 +144,15 @@ class DayRideShotsTest {
     }
 
     private val weeks get() = day.copy(battery = listOf(app.ultimate.tune.BatterySample(at(15), 70, false), app.ultimate.tune.BatterySample(at(13, 0, -4), 64, false)), drain = 8f, places = listOf(app.ultimate.launcher.UsualPlace("Home", List(24) { if (it in 17..23) 9 else 0 })),
-        keeps = listOf(app.ultimate.keeps.Keepsake(at(12, 40, -4), "First snow", "the park")), notices = listOf(Rec("demo.messages", "Messages", at(14, 40), "Ana", "Are you coming tonight?"), Rec("demo.messages", "Messages", at(13, 10, -4), "Ana", "Look outside! It's snowing"), Rec("demo.messages", "Messages", at(19, 0, -11), "Ana", "Tickets booked")))
+        keeps = listOf(app.ultimate.keeps.Keepsake(at(12, 40, -4), "First snow", "the park")), notices = listOf(Rec("demo.messages", "Messages", at(13, 40), "Ana", "Are you coming tonight?"), Rec("demo.messages", "Messages", at(13, 10, -4), "Ana", "Look outside! It's snowing"), Rec("demo.messages", "Messages", at(19, 0, -11), "Ana", "Tickets booked")))
 
     @Test fun pullingDownGoesBackDays() {
-        val repo = home(weeks); slide(-30f); repeat(12) { root.performTouchInput { moveBy(Offset(0f, 33f)) }; compose.mainClock.advanceTimeByFrame() }; settle(700); save("day-dig")
-        compose.onNodeWithText("First snow").assertIsDisplayed(); assertTrue(HomeHint.Dig in repo.hints.memory.value.done); lift(); compose.onNodeWithText("Back to now").performClick(); repeat(3) { settle() }; compose.onNodeWithText("First snow").assertDoesNotExist()
+        val repo = home(weeks); slide(-75f); repeat(12) { root.performTouchInput { moveBy(Offset(0f, 33f)) }; compose.mainClock.advanceTimeByFrame() }; settle(700); save("day-dig")
+        compose.onNodeWithText("1:10 pm \u00b7 Ana").assertIsDisplayed(); compose.onNodeWithText("64% battery").assertIsDisplayed(); assertTrue(HomeHint.Dig in repo.hints.memory.value.done); lift(); compose.onNodeWithText("Back to now").performClick(); repeat(3) { settle() }; compose.onNodeWithText("64% battery").assertDoesNotExist()
     }
     @Test fun aheadSaysTheBatteryAndWhere() { home(weeks); slide(262f); save("day-ahead"); compose.onNodeWithText("battery left \u00b7 usually at Home", substring = true).assertIsDisplayed(); lift() }
     @Test fun aPulledLineIsFollowed() {
-        home(weeks); slide(-30f); lift(); settle(300); val line = compose.onNodeWithText("Messages"); line.assertIsDisplayed()
+        home(weeks); slide(-75f); lift(); settle(300); val line = compose.onNodeWithText("Messages"); line.assertIsDisplayed()
         line.performTouchInput { down(center) }; repeat(10) { line.performTouchInput { moveBy(Offset(-40f, 0f)) }; compose.mainClock.advanceTimeByFrame() }; line.performTouchInput { up() }; repeat(2) { settle(700) }; save("day-thread")
         compose.onNodeWithText("Ana, Messages").assertIsDisplayed(); compose.onNodeWithText("Look outside! It's snowing").assertIsDisplayed(); compose.onNodeWithText("2 of 3", substring = true).assertIsDisplayed()
     }
@@ -163,6 +163,6 @@ class DayRideShotsTest {
     }
     @Test fun lightsOffHomeIsANightSky() {
         home(null, dark = true); compose.mainClock.advanceTimeBy(100)
-        root.performTouchInput { down(Offset(width * 0.6f, height * 0.62f)) }; repeat(120) { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }; save("night-home"); lift(); settle()
+        root.performTouchInput { down(Offset(width * 0.6f, height * 0.62f)) }; repeat(150) { root.performTouchInput { moveBy(Offset(if (it % 2 == 0) 6f else -6f, if (it < 20) 3f else 0f)) }; compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }; save("night-home"); lift(); settle()
     }
 }

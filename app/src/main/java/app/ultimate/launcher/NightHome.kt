@@ -27,7 +27,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.toSize
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -100,8 +102,8 @@ internal fun NightHome(dark: Boolean, touch: NightTouch, fg: Color, motion: Bool
     }
     // Only a home with light writing can be dimmed without losing the writing.
     val veil = if (fg.luminance() > 0.5f) 0.72f else 0f
-    Canvas(Modifier.fillMaxSize()) {
-        size.value = this.size; val w = this.size.width; val h = this.size.height
+    Canvas(Modifier.fillMaxSize().onSizeChanged { size.value = it.toSize() }) {
+        val w = this.size.width; val h = this.size.height
         if (veil > 0f) { drawRect(Brush.verticalGradient(listOf(Color(0xFF050818), Color(0xFF0E1236), Color(0xFF1C1440))), alpha = veil * on)
             stars.forEach { (x, y, b) -> drawCircle(Color.White, (0.6f + 1.1f * b * b) * density, Offset(x * w, y * h * 0.92f), alpha = (0.25f + 0.6f * b) * on) } }
         if (motion && tick.floatValue >= 0f) for (i in 0 until flies.n) { val a = flies.glow(i) * on; if (a < 0.02f) continue; val c = Offset(flies.x[i] * w, flies.y[i] * w); val r = (13 + i % 4 * 2) * density

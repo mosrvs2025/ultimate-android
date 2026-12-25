@@ -259,11 +259,18 @@ private fun DrawScope.shades(d: Float, c: Offset, on: Float) {
         drawPath(lens, Brush.verticalGradient(listOf(Color(0xFF05070C), Color(0xFF34406B)), y - d * 0.07f, y + d * 0.1f), alpha = a); drawPath(lens, frame, alpha = a, style = Stroke(d * 0.022f)); drawLine(Color.White, Offset(x - d * 0.07f, y + d * 0.01f), Offset(x - d * 0.02f, y - d * 0.045f), d * 0.022f, StrokeCap.Round, alpha = 0.7f * a) }
 }
 
-/** Both mittens in front of its eyes. */
+/** Both mittens over its eyes, thumbs in. Tinted, or they would look like eyes themselves. */
 private fun DrawScope.hiding(look: BuddyLook, d: Float, c: Offset, up: Float) {
-    for (s in intArrayOf(-1, 1)) { val at = c + Offset(s * d * 0.155f, d * 0.4f + (-d * 0.42f) * up); val r = d * 0.135f; val a = up.coerceIn(0f, 1f)
-        drawCircle(INK, r + d * 0.022f, at, alpha = a); drawCircle(if (look == BuddyLook.Bot) GLOW else Color.White, r, at, alpha = a)
-        for (k in -1..1) drawLine(INK.copy(alpha = 0.35f), at + Offset(k * r * 0.45f, -r * 0.75f), at + Offset(k * r * 0.45f, -r * 0.2f), d * 0.014f, StrokeCap.Round, alpha = a) }
+    val a = up.coerceIn(0f, 1f); val skin = if (look == BuddyLook.Bot) Color(0xFFB9C2FF) else Color(0xFFCFC6FF); val s = d * 0.3f
+    for (side in intArrayOf(-1, 1)) { val at = c + Offset(side * d * 0.15f, d * (0.42f - 0.44f * up))
+        rotate(side * -14f, at) {
+            fun mitt(grow: Float, ink: Color) {
+                rotate(side * -48f, at + Offset(-side * s * 0.28f, s * 0.28f)) { drawRoundRect(ink, at + Offset(-side * s * 0.28f - s * 0.15f - grow, -s * 0.28f - grow), Size(s * 0.3f + 2 * grow, s * 0.6f + 2 * grow), CornerRadius(s * 0.15f + grow), alpha = a) }
+                drawRoundRect(ink, at + Offset(-s * 0.45f - grow, -s * 0.62f - grow), Size(s * 0.9f + 2 * grow, s * 1.24f + 2 * grow), CornerRadius(s * 0.42f + grow), alpha = a)
+            }
+            mitt(d * 0.022f, INK); mitt(0f, skin)
+            for (k in intArrayOf(-1, 1)) drawLine(INK, at + Offset(k * s * 0.15f, -s * 0.5f), at + Offset(k * s * 0.15f, -s * 0.08f), d * 0.016f, StrokeCap.Round, alpha = 0.45f * a)
+        } }
 }
 
 private fun DrawScope.hat(h: Hat, d: Float, c: Offset) {

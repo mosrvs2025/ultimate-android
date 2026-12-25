@@ -52,14 +52,15 @@ internal fun UsualDay(places: List<UsualPlace>, now: Int) {
     val hours = (0..23).map { UsualHours.at(places, it) }; if (hours.count { it.isNotEmpty() } < 3) return
     val look = LocalLook.current; val haptic = LocalHapticFeedback.current; var at by rememberSaveable { mutableIntStateOf(now) }
     val names = hours.flatMap { h -> h.take(1).map { it.first } }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }
-    val inks = listOf(look.pulse, Color(0xFFFFB454), Color(0xFF9D8CFF), Color(0xFF57E08A), Color(0xFFFF7FB0), Color(0xFF6FC3FF)); fun ink(n: String) = inks[names.indexOf(n).coerceAtLeast(0) % inks.size]
+    val inks = listOf(look.pulse, Color(0xFFFFB454), Color(0xFF9D8CFF), Color(0xFF57E08A), Color(0xFFFF7FB0), Color(0xFF6FC3FF))
+    fun ink(n: String) = inks[names.indexOf(n).coerceAtLeast(0) % inks.size]
     fun go(h: Int) { val n = h.coerceIn(0, 23); if (n != at) { at = n; haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) } }
     GlassCard { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("%02d:00".format(at) + if (at == now) " \u00b7 around now" else "", color = look.dim, fontSize = 13.sp, fontFamily = look.face)
         Text(UsualDayWords.title(hours[at]), color = look.fg, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, fontFamily = look.face)
         Text(UsualDayWords.more(hours[at]) ?: "Slide along the day to look around", color = look.dim, fontSize = 13.sp, fontFamily = look.face)
         Box(Modifier.fillMaxWidth().height(52.dp).clearAndSetSemantics { contentDescription = "Your usual day"; stateDescription = "$at o'clock. ${UsualDayWords.title(hours[at])}"; progressBarRangeInfo = ProgressBarRangeInfo(at.toFloat(), 0f..23f, 22); setProgress { go(it.toInt()); true } }
-            .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun to(x: Float) = go((x / size.width * 24).toInt()); to(d.position.x); horizontalDrag(d.id) { it.consume(); to(it.position.x) } } }
+            .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun to(x: Float) { go((x / size.width * 24).toInt()) }; to(d.position.x); horizontalDrag(d.id) { it.consume(); to(it.position.x) } } }
             .drawBehind { val w = size.width / 24
                 hours.forEachIndexed { h, l -> val top = l.firstOrNull(); val tall = if (top == null) 0.12f else 0.3f + 0.6f * top.second; val high = size.height * (if (h == at) (tall + 0.1f).coerceAtMost(1f) else tall)
                     drawRoundRect(if (top == null) look.fg.copy(alpha = 0.12f) else ink(top.first).copy(alpha = if (h == at) 1f else 0.55f), Offset(h * w + w * 0.12f, size.height - high), Size(w * 0.76f, high), CornerRadius(w * 0.3f)) } })
