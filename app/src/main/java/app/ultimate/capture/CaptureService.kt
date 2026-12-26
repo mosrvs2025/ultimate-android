@@ -75,6 +75,7 @@ class CaptureService : LifecycleService() {
     private var file: ParcelFileDescriptor? = null
     private var ticking: Job? = null
     private var face: FaceBubble? = null
+    private var ink: ScreenInk? = null
     private var wake: PowerManager.WakeLock? = null
     private var ending = false
     private var why: String? = null
@@ -119,6 +120,7 @@ class CaptureService : LifecycleService() {
         projection = p
         p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { finish(tidy = true, null) } }, main)
         ContextCompat.registerReceiver(this, locked, IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED); watching = true
+        if (look.taps) Taps.start(this)
         if (bubble) face = FaceBubble(this, this).also { it.show() }
         lifecycleScope.launch {
             for (n in COUNT downTo 1) { put(Capture.state.value.copy(left = n)); delay(1_000) }
@@ -135,6 +137,7 @@ class CaptureService : LifecycleService() {
         val fd = checkNotNull(contentResolver.openFileDescriptor(uri, "rw")) { "the gallery took no file" }; file = fd
         val t = ScreenTape(p, fd.fileDescriptor, w, h, m.densityDpi, if (look.smooth) 60 else 30, hear, { Capture.level.value = it }) { msg -> main.post { finish(false, msg) } }
         tape = t; t.start(); rolling(if (t.deaf) "Android kept one of the sounds back" else null) { t.length() }
+        if (look.pen) ink = ScreenInk(this).also { it.show() }
     }
 
     private fun rolling(note: String?, ms: (() -> Long)?) {
@@ -193,7 +196,7 @@ class CaptureService : LifecycleService() {
 
     private fun finish(tidy: Boolean, because: String?) {
         if (ending) return
-        ending = true; why = because; ticking?.cancel(); face?.hide(); face = null
+        ending = true; why = because; ticking?.cancel(); face?.hide(); face = null; ink?.hide(); ink = null; Taps.stop()
         val st = Capture.state.value; put(st.copy(phase = Phase.Saving))
         val t = tape; val r = recording
         when {
@@ -209,7 +212,7 @@ class CaptureService : LifecycleService() {
         }
     }
 
-    private fun fail(msg: String) { ending = true; why = msg; done(null, 0) }
+    private fun fail(msg: String) { ending = true; Taps.stop(); why = msg; done(null, 0) }
 
     private fun done(uri: Uri?, ms: Long, quiet: Boolean = false) {
         val mode = Capture.state.value.mode; Capture.level.value = 0f
@@ -221,6 +224,7 @@ class CaptureService : LifecycleService() {
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf()
     }
 
+    private fun weight(uri: Uri): String? = runCatching { contentResolver.openFileDescriptor(uri, "r")?.use { it.statSize } }.getOrNull()?.takeIf { it > 0 }?.let(CaptureMath::size)
     private fun free() = runCatching { StatFs(Environment.getExternalStorageDirectory().path).availableBytes }.getOrDefault(Long.MAX_VALUE)
     private fun buzz(vararg ms: Long) { runCatching { getSystemService(Vibrator::class.java).vibrate(VibrationEffect.createWaveform(longArrayOf(0) + ms, -1)) } }
 
@@ -241,13 +245,13 @@ class CaptureService : LifecycleService() {
         val nm = getSystemService(NotificationManager::class.java); nm.createNotificationChannel(NotificationChannel(READY, "Finished recordings", NotificationManager.IMPORTANCE_DEFAULT))
         val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         val n = NotificationCompat.Builder(this, READY).setSmallIcon(R.drawable.ic_stat_recorder).setAutoCancel(true).setContentTitle(if (mode == Mode.Screen) "Your screen recording is ready" else "Your video is ready")
-            .setContentText(listOfNotNull(CaptureMath.clock(ms), note ?: "Tap to watch it").joinToString(". ")).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-            .setContentIntent(PendingIntent.getActivity(this, 134, play(this, uri), flags)).addAction(0, "Share", PendingIntent.getActivity(this, 135, share(uri), flags)).addAction(0, "Make smaller", PendingIntent.getActivity(this, 136, shrink(this, uri), flags))
+            .setContentText(listOfNotNull(CaptureMath.clock(ms), weight(uri), note ?: "Tap to watch it").joinToString(". ")).setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(PendingIntent.getActivity(this, 134, play(this, uri), flags)).addAction(0, "Share", PendingIntent.getActivity(this, 135, share(uri), flags)).apply { if (mode == Mode.Camera) addAction(0, "Make smaller", PendingIntent.getActivity(this@CaptureService, 136, shrink(this@CaptureService, uri), flags)) }
         runCatching { nm.notify(READY_ID, n.build()) }
     }
 
     override fun onDestroy() {
-        ticking?.cancel(); face?.hide(); if (watching) runCatching { unregisterReceiver(locked) }
+        ticking?.cancel(); face?.hide(); ink?.hide(); Taps.stop(); if (watching) runCatching { unregisterReceiver(locked) }
         if (!ending) { ending = true; recording?.stop(); tape?.let { t -> Thread { t.stop(false); runCatching { file?.close() }; target?.let { u -> runCatching { contentResolver.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } } }.start() } }
         runCatching { projection?.stop() }; runCatching { provider?.unbindAll() }; runCatching { wake?.release() }
         if (Capture.state.value.busy) Capture.state.value = CaptureState(mode = Capture.state.value.mode)

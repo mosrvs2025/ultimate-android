@@ -109,15 +109,18 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
     val col = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).let { if (scrollable) it.verticalScroll(rememberScrollState()) else it }
     Column(col, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Status and the one permission.
-        GlassCard(title = if (on) "Edge gestures is on" else "Edge gestures is off", live = on, accent = if (on) colour else Liquid.amber) {
-            Text(if (on) "Swipe in from the left or right edge. Hold at the end of a swipe for its second action."
-                 else "Turn on \"Ultimate Edge gestures\" in Accessibility. It replaces One Hand Operation+ without its battery drain.",
-                color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp)
-            Text(if (on) "Open Accessibility" else "Turn on in Accessibility", color = Color(0xFF0A0E14), fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                modifier = Modifier.clip(RoundedCornerShape(50)).background(colour).clickable { runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(ctx) }.padding(horizontal = 16.dp, vertical = 10.dp))
+        val active = on && s.on
+        fun accessibility() = runCatching { ctx.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(ctx)
+        GlassCard(title = if (active) "Edge gestures is on" else "Edge gestures is off", live = active, accent = if (active) colour else Liquid.amber) {
+            // One switch for all of it. Only the very first time does Android want to be asked, on its own page.
+            Toggle("Edge gestures", if (active) "Swipe in from the left or right edge. Hold at the end of a swipe for its second action." else if (on) "Your swipes are kept. Nothing is on the edges now." else "Turn on \"Ultimate Edge gestures\" on the page that opens. Android asks for this once.", active) { v ->
+                edit { it.copy(on = v) }; if (v && !on) accessibility() }
+            if (on) Text("Open Accessibility", color = colour, fontSize = 13.sp, modifier = Modifier.clip(RoundedCornerShape(10.dp)).clickable { accessibility() }.padding(vertical = 6.dp))
             Text("Why Accessibility: it's the only way an app can press Back, Home and Recents, take a screenshot or lock the screen, and it lets the thin handles sit over other apps without \"Display over other apps\". Edge gestures listens to no screen events. It only touches what's on screen when you choose Paste (it asks the box you're typing in to paste) or Scroll to top, or, if you turn on \"The real screen\" in Effects, when you swipe Home (one picture, in memory for two seconds at most, never saved). Nothing leaves the phone.",
                 color = Liquid.dim, fontSize = 12.sp, lineHeight = 16.sp)
         }
+
+        if (initial == null) EdgeSwapCard(colour, s.isLikeSamsung(Edge.RIGHT)) { edit { it.likeSamsung(Edge.RIGHT) } }
 
         // Live preview and test pad.
         GlassCard(title = "Feel it", accent = colour) {
@@ -142,6 +145,10 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
         GlassCard(title = "Feel", accent = colour) {
             SliderRow("Handle width", "${s.handleWidthDp} dp", (s.handleWidthDp - EdgeSettings.WIDTH_MIN).toFloat() / (EdgeSettings.WIDTH_MAX - EdgeSettings.WIDTH_MIN), colour) { v ->
                 edit { it.copy(handleWidthDp = (EdgeSettings.WIDTH_MIN + v * (EdgeSettings.WIDTH_MAX - EdgeSettings.WIDTH_MIN)).toInt()) } }
+            val split = s.split.sane()
+            SliderRow("Handle length", "${(split.length * 100).toInt()}% of the edge", (split.length - 0.2f) / 0.8f, colour) { v -> edit { it.copy(split = it.split.placed(0.2f + v * 0.8f, it.split.centre)) } }
+            if (split.length < 0.98f) SliderRow("Position", when { split.centre < 0.45f -> "Higher"; split.centre > 0.55f -> "Lower"; else -> "Middle" }, ((split.start) / (1f - split.length)), colour) { v ->
+                edit { val l = it.split.sane().length; it.copy(split = it.split.placed(l, l / 2f + v * (1f - l))) } }
             SliderRow("Sensitivity", "×" + "%.1f".format(s.sensitivity), (s.sensitivity - 0.6f) / 1f, colour) { v -> edit { it.copy(sensitivity = 0.6f + v) } }
             SliderRow("Hold time", "${s.holdMs} ms", (s.holdMs - EdgeSettings.HOLD_MIN).toFloat() / (EdgeSettings.HOLD_MAX - EdgeSettings.HOLD_MIN), colour) { v ->
                 edit { it.copy(holdMs = (EdgeSettings.HOLD_MIN + v * (EdgeSettings.HOLD_MAX - EdgeSettings.HOLD_MIN)).toInt()) } }
@@ -163,7 +170,7 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
         }
 
         GlassCard(title = "Battery check", accent = Liquid.green) {
-            EdgeBatteryCheck.facts(s, on, if (running) windows else -1, remember { EdgeBatteryCheck.oneHand(ctx) }).forEach { f ->
+            EdgeBatteryCheck.facts(s, on, if (running) windows else -1).forEach { f ->
                 Row(verticalAlignment = Alignment.Top) {
                     Text(if (f.ok) "✓" else "!", color = if (f.ok) Liquid.green else Liquid.amber, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.width(18.dp))
                     Text(f.text, color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp, lineHeight = 16.sp)
@@ -171,7 +178,6 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
             }
             Text("Check it yourself: Settings › Battery › Ultimate after a day of use.", color = Liquid.dim, fontSize = 11.sp)
         }
-        Spacer(Modifier.height(24.dp))
     }
 
     picking?.let { slot -> ActionPicker(slot, s.actionFor(slot), colour, onPick = { a -> edit { it.with(slot, a) }; picking = null }, onClose = { picking = null }) }
@@ -245,6 +251,13 @@ private fun EdgeCard(edge: Edge, s: EdgeSettings, colour: Color, appLabel: (Stri
     GlassCard(title = "${edge.label} edge", accent = colour) {
         Toggle("On", null, s.edgeOn(edge)) { v -> edit { if (edge == Edge.LEFT) it.copy(leftOn = v) else it.copy(rightOn = v) } }
         if (!s.edgeOn(edge)) return@GlassCard
+        // One tap for the layout people know from Samsung's app, and one tap back to your own.
+        var mine by remember { mutableStateOf<EdgeSettings?>(null) }
+        val same = s.isLikeSamsung(edge)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Like One Hand Operation +" + if (same) "  ✓" else "", same, colour) { if (!same) { mine = s; edit { it.likeSamsung(edge) } } }
+            mine?.takeIf { same }?.let { was -> Chip("Undo", false, colour) { edit { it.copy(map = was.map) }; mine = null } }
+        }
         Text("ZONES", color = Liquid.dim, fontFamily = Mono, fontSize = 10.sp, letterSpacing = 1.5.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Zone.entries.forEach { z -> Chip(z.label, z in s.zonesOn, colour) { edit { it.copy(zonesOn = if (z in it.zonesOn) it.zonesOn - z else it.zonesOn + z) } } }

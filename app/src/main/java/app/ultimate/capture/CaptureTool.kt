@@ -186,6 +186,13 @@ internal fun CapturePage(
                         Pick("Sound", Hear.entries.map { it to it.label }, look.hear) { onLook(look.copy(hear = it)) }
                         if (look.hear.phone) Text("Calls stay private, and some music apps don't allow their sound to be recorded.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Pick("Picture", Sharp.entries.map { it to it.label }, look.sharp) { onLook(look.copy(sharp = it)) }
+                        val m = c.resources.displayMetrics; val (w, h) = CaptureMath.size(m.widthPixels, m.heightPixels, look.sharp.short)
+                        Text("Aims for about ${CaptureMath.size(CaptureMath.minute(w, h, if (look.smooth) 60 else 30, look.hear))} a minute. Ready to send, nothing to compress.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Flip("Show my taps", "A dot follows your finger in Ultimate. In other apps, what you press gets a ring", look.taps) { onLook(look.copy(taps = it)) }
+                        if (look.taps && !Taps.android(c)) TextButton({ runCatching { c.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }.recoverCatching { c.startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS)) }.orSay(c) }) { Text("Want the dot in every app? Turn on Show taps in Android's developer options") }
+                        Flip("Pen on the screen", "Waits at the edge. Tap it to draw or point while you talk", look.pen && Settings.canDrawOverlays(c)) { v ->
+                            onLook(look.copy(pen = v)); if (v && !Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }.orSay(c)
+                        }
                         Flip("Extra smooth", "60 pictures a second, for games", look.smooth) { onLook(look.copy(smooth = it)) }
                         Flip("My face in a bubble", "Drag it around, tap it to change its size", look.face) { v ->
                             onLook(look.copy(face = v)); if (v && !Settings.canDrawOverlays(c)) runCatching { c.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${c.packageName}"))) }.orSay(c)

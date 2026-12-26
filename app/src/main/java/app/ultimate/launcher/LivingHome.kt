@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.player.openFrom
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
@@ -616,7 +617,7 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
                 onDragCancel = { scope.launch { swipe.animateTo(0f) } },
             ) { ch, dx -> ch.consume(); scope.launch { swipe.snapTo((swipe.value + dx * 0.7f).coerceIn(-skipPx * 1.6f, skipPx * 1.6f)) } }
         }
-        .clickable { repo.launch(p.pkg) }
+        .clickable { if (runCatching { c?.sessionActivity?.openFrom(context) }.getOrNull() != true) repo.launch(p.pkg) }
         .semantics { contentDescription = "Playing ${p.title}" + (p.artist?.let { " by $it" } ?: "") + ". Swipe for next or previous; tap to open the player." }) {
         // What letting go will do, revealed behind the card as it slides.
         val reveal = (kotlin.math.abs(swipe.value) / skipPx).coerceIn(0f, 1f)

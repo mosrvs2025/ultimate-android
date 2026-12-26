@@ -1,5 +1,7 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseTitle
+import app.ultimate.core.alive.housePane
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -260,9 +262,7 @@ internal fun YouConstellationView(
         Column(
             Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(cardBg)
-                .border(BorderStroke(1.dp, cardBorder), RoundedCornerShape(22.dp))
+                .housePane(cardBg, cardBorder, 24.dp)
                 .padding(horizontal = 14.dp, vertical = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -420,7 +420,7 @@ internal fun YouConstellationView(
                             color = if (star.score != null) accent else look.dim.copy(alpha = 0.65f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.SemiBold,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = houseTitle(look),
                             maxLines = 1,
                         )
                     }
@@ -653,7 +653,7 @@ private fun ConstellationDayDetail(
                 color = if (star.score != null) accent else look.dim,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = houseTitle(look),
             )
         }
         val dialLine = listOfNotNull(

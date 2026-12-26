@@ -1,5 +1,7 @@
 package app.ultimate.declutter
 
+import app.ultimate.core.alive.houseBackdrop
+import app.ultimate.core.LocalAlive
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -87,13 +89,14 @@ internal val MonoNum = TextStyle(fontFamily = FontFamily.Monospace, fontFeatureS
 @Composable
 internal fun DeskBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val look = LocalLook.current
-    val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
+    val ruled = LocalAlive.current == null
     val ruleColor = look.grid.copy(alpha = if (look.light) 0.35f else 0.42f)
     Box(
         modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(bgColors))
+            .houseBackdrop(look)
             .drawBehind {
+                if (!ruled) return@drawBehind
                 val step = 36.dp.toPx()
                 val stroke = 0.75.dp.toPx()
                 // Subtle horizontal desk rules with tiny corner registration crosshairs.

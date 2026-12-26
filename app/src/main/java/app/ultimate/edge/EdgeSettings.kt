@@ -27,6 +27,8 @@ enum class TopPull(val label: String) { OFF("Off"), LEFT("Left half"), WHOLE("Wh
  * Everything is on the phone; nothing here is ever sent anywhere.
  */
 data class EdgeSettings(
+    /** The switch at the top of the page. Off takes every strip away at once, and Accessibility stays as it is, so on is one tap as well. */
+    val on: Boolean = true,
     val leftOn: Boolean = true,
     val rightOn: Boolean = true,
     val zonesOn: Set<Zone> = Zone.entries.toSet(),
@@ -45,7 +47,7 @@ data class EdgeSettings(
     val top: TopPull = TopPull.OFF,
 ) {
     /** Whether any swipe that is on goes Home. */
-    val goesHome get() = Edge.entries.filter { edgeOn(it) }.any { e -> zonesOn.any { z -> Direction.entries.any { d -> Variant.entries.any { v -> actionFor(Slot(e, z, d, v)).action == EdgeAction.Home } } } }
+    val goesHome get() = Edge.entries.filter { live(it) }.any { e -> zonesOn.any { z -> Direction.entries.any { d -> Variant.entries.any { v -> actionFor(Slot(e, z, d, v)).action == EdgeAction.Home } } } }
 
     /** What [slot] runs: the zone's own choice when zones differ, else the edge's shared one, else the default. */
     fun actionFor(slot: Slot): SlotAction {
@@ -55,9 +57,22 @@ data class EdgeSettings(
 
     fun with(slot: Slot, a: SlotAction): EdgeSettings = copy(map = map + ((if (allZonesSame) slot.copy(zone = Zone.MIDDLE) else slot).key to a))
 
+    /** Puts One Hand Operation +'s kind of handle on [e]: nothing on a plain swipe in, the light and the recorder on the slants, and its panels on a long swipe. */
+    fun likeSamsung(e: Edge): EdgeSettings = copy(leftOn = leftOn || e == Edge.LEFT, rightOn = rightOn || e == Edge.RIGHT, map = map.filterKeys { !it.startsWith(e.name + ".") } + samsung(e))
+    fun isLikeSamsung(e: Edge) = edgeOn(e) && zonesOn.all { z -> samsung(e).all { (k, v) -> val (_, _, d, h) = k.split('.'); actionFor(Slot(e, z, Direction.valueOf(d), Variant.valueOf(h))) == v } }
+
+    /** Whether [e] listens now: its own switch and the big one. */
+    fun live(e: Edge) = on && edgeOn(e)
+    val liveTop get() = if (on) top else TopPull.OFF
     fun edgeOn(e: Edge) = if (e == Edge.LEFT) leftOn else rightOn
 
     companion object {
+        /** That layout, slot by slot. Its Quick launcher is the floating drawer here, and its Task switcher the last apps by your thumb. */
+        fun samsung(e: Edge): Map<String, SlotAction> = listOf(
+            Triple(Direction.STRAIGHT, Variant.SHORT, EdgeAction.None), Triple(Direction.DIAGONAL_UP, Variant.SHORT, EdgeAction.Flashlight), Triple(Direction.DIAGONAL_DOWN, Variant.SHORT, EdgeAction.RecordScreen),
+            Triple(Direction.STRAIGHT, Variant.HOLD, EdgeAction.QuickTools), Triple(Direction.DIAGONAL_UP, Variant.HOLD, EdgeAction.AppDrawer), Triple(Direction.DIAGONAL_DOWN, Variant.HOLD, EdgeAction.RecentList),
+        ).associate { (d, v, a) -> Slot(e, Zone.MIDDLE, d, v).key to SlotAction(a) }
+
         const val WIDTH_MIN = 6; const val WIDTH_MAX = 32
         const val HOLD_MIN = 180; const val HOLD_MAX = 800
 
@@ -81,7 +96,7 @@ data class EdgeSettings(
 
         /** Settings as plain strings (what is stored), and back. Unknown or broken values fall back to the defaults. */
         fun encode(s: EdgeSettings): Map<String, String> = buildMap {
-            put("leftOn", s.leftOn.toString()); put("rightOn", s.rightOn.toString())
+            put("on", s.on.toString()); put("leftOn", s.leftOn.toString()); put("rightOn", s.rightOn.toString())
             put("zones", s.zonesOn.joinToString(",") { it.name })
             put("split", listOf(s.split.start, s.split.topEnd, s.split.bottomStart, s.split.end).joinToString(","))
             put("width", s.handleWidthDp.toString()); put("sens", s.sensitivity.toString()); put("hold", s.holdMs.toString())
@@ -101,7 +116,7 @@ data class EdgeSettings(
                 k.removePrefix("slot.") to SlotAction(a, pkg)
             }.toMap()
             return EdgeSettings(
-                leftOn = b("leftOn", d.leftOn), rightOn = b("rightOn", d.rightOn),
+                on = b("on", d.on), leftOn = b("leftOn", d.leftOn), rightOn = b("rightOn", d.rightOn),
                 zonesOn = m["zones"]?.split(',')?.mapNotNull { n -> Zone.entries.firstOrNull { it.name == n } }?.toSet() ?: d.zonesOn,
                 split = split,
                 handleWidthDp = (m["width"]?.toIntOrNull() ?: d.handleWidthDp).coerceIn(WIDTH_MIN, WIDTH_MAX),

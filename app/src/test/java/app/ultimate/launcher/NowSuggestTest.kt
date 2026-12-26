@@ -31,7 +31,7 @@ class NowSuggestTest {
         val s = NowSuggest.suggest(ctx(headphones = true, habits = listOf(Prediction("spotify", 0.6, listOf("evening")), Prediction("maps", 0.3, listOf("morning")), Prediction("gmail", 0.2, emptyList()))), labels::get)
         assertEquals(listOf("Spotify", "Maps", "Gmail"), s.map { it.label })
         assertEquals("your headphones are in", s[0].because)
-        assertEquals("you often open it morning", s[1].because)
+        assertEquals("you often open it in the morning", s[1].because)
     }
 
     @Test fun nothingWorthSayingMeansNothingIsShown() {

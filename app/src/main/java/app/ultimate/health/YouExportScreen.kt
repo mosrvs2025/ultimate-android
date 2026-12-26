@@ -321,7 +321,7 @@ fun YouExportContent(
                 val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
                 Scaffold(
                     modifier = Modifier.fillMaxSize(),
-                    containerColor = bgColors.first(),
+                    containerColor = houseContainer(),
                     topBar = {
                         TopAppBar(
                             title = {
@@ -338,7 +338,7 @@ fun YouExportContent(
                                 }
                             },
                             colors = TopAppBarDefaults.topAppBarColors(
-                                containerColor = bgColors.first(),
+                                containerColor = Color.Transparent,
                                 titleContentColor = look.fg,
                             ),
                         )

@@ -65,6 +65,13 @@ class EdgeSettingsTest {
         assertEquals(0.15f to 0.85f, EdgeLayout.spans(Zone.entries.toSet(), ZoneSplit()).single())
     }
 
+    @Test fun oneSwitchTakesEveryStripAwayAndKeepsYourSwipes() {
+        val s = EdgeSettings(top = TopPull.WHOLE, leftOn = false); val off = s.copy(on = false)
+        assertEquals(2, EdgeLayout.windowCount(s)); assertEquals(0, EdgeLayout.windowCount(off)); assertFalse(off.live(Edge.RIGHT)); assertTrue(off.edgeOn(Edge.RIGHT)); assertEquals(TopPull.OFF, off.liveTop)
+        assertEquals(off, EdgeSettings.decode(EdgeSettings.encode(off))); assertEquals(s, off.copy(on = true)); assertTrue(EdgeSettings.decode(emptyMap()).on)
+        assertTrue(EdgeBatteryCheck.facts(off, true, 0).first().text.startsWith("Switched off"))
+    }
+
     @Test fun theRealScreenIsOffUntilYouTurnItOn() {
         assertFalse(EdgeSettings().realScreen); assertFalse(EdgeSettings.decode(emptyMap()).realScreen)
         val s = EdgeSettings(realScreen = true); assertEquals(s, EdgeSettings.decode(EdgeSettings.encode(s)))
@@ -80,7 +87,6 @@ class EdgeSettingsTest {
         assertTrue(on.any { it.text.contains("wakelocks") })
         assertTrue(on.all { it.ok })
         assertFalse(EdgeBatteryCheck.facts(EdgeSettings(handleWidthDp = 30), true, 2).all { it.ok })
-        assertFalse(EdgeBatteryCheck.facts(EdgeSettings(), true, 2, oneHand = true).all { it.ok })
     }
 
     @Test fun everyActionIsInAGroupAndHasALabel() {

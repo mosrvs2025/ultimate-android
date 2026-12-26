@@ -19,7 +19,7 @@ enum class Sharp(val label: String, val short: Int) { Full("Sharpest", 1440), No
 /** How it records; the same choices are used from the page, the tiles and your voice. */
 data class CaptureLook(
     val hear: Hear = Hear.Both, val sharp: Sharp = Sharp.Normal, val smooth: Boolean = false, val face: Boolean = false, val tidy: Boolean = true,
-    val front: Boolean = false, val cameraSound: Boolean = true, val cameraSharp: Sharp = Sharp.Normal,
+    val front: Boolean = false, val cameraSound: Boolean = true, val cameraSharp: Sharp = Sharp.Normal, val taps: Boolean = true, val pen: Boolean = true,
 )
 
 object CaptureMath {
@@ -30,8 +30,15 @@ object CaptureMath {
         return even(w * k) to even(h * k)
     }
 
-    /** Bits a second: enough for text to stay readable while scrolling. */
-    fun bitrate(w: Int, h: Int, fps: Int) = (w.toLong() * h * fps * 0.11).toLong().coerceIn(2_000_000L, 28_000_000L).toInt()
+    /**
+     * Bits a second to aim for. A screen mostly stands still, so it needs far less than a camera: about what a recording is after it has been
+     * made smaller. The newer format ([small]) needs around half of what the old one does, and twice the pictures don't need twice the bits.
+     */
+    fun bitrate(w: Int, h: Int, fps: Int, small: Boolean = true) = (w.toLong() * h * 30 * (if (fps > 30) 1.5 else 1.0) * (if (small) 0.024 else 0.042)).toLong().coerceIn(700_000L, 14_000_000L).toInt()
+    /** The sound: a voice needs less than music. */
+    fun soundRate(hear: Hear) = if (hear.phone) 96_000 else 64_000
+    /** What a minute comes to, in bytes. */
+    fun minute(w: Int, h: Int, fps: Int, hear: Hear) = (bitrate(w, h, fps).toLong() + if (hear == Hear.Nothing) 0 else soundRate(hear)) * 60 / 8
 
     fun clock(ms: Long): String { val s = (ms / 1000).coerceAtLeast(0); return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60) }
     fun size(bytes: Long) = when { bytes >= 1_000_000_000 -> "%.1f GB".format(java.util.Locale.ROOT, bytes / 1e9); bytes >= 1_000_000 -> "${bytes / 1_000_000} MB"; else -> "${(bytes / 1000).coerceAtLeast(1)} KB" }

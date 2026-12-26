@@ -125,6 +125,8 @@ object Buddy {
     /** Whether letting go fast throws it. */
     /** A game is on screen, and he is in it: then he isn't over it as well. */
     val playing = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Ultimate's shade is down, with his face in it. */
+    val shade = MutableStateFlow(false)
     /** Offers a game when you keep throwing him. */
     fun games(c: Context) = prefs(c).getBoolean("games", true)
     fun setGames(c: Context, on: Boolean) { prefs(c).edit().putBoolean("games", on).apply() }

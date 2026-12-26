@@ -103,7 +103,7 @@ class RecordActivity : ComponentActivity() {
                 val s by Capture.state.collectAsStateWithLifecycle(); val r by (application as UltimateApp).recorder.state.collectAsStateWithLifecycle()
                 var front by remember { mutableStateOf(Capture.look(this).front) }
                 RecordCard(
-                    running = if (s.busy) RecordKind.of(s.mode) else if (r is RecorderManager.State.Recording) RecordKind.Voice else null, front = front,
+                    running = if (s.busy) RecordKind.of(s.mode) else if (r is RecorderManager.State.Recording) RecordKind.Voice else null, front = front, clock = if (s.busy) CaptureMath.clock(s.ms) else "",
                     onFront = { front = !front; Capture.keep(this, Capture.look(this).copy(front = front)) },
                     onPick = { k ->
                         runCatching { startActivity(when (k) { RecordKind.Voice -> QuickActions.open(this, "recorder", "start"); RecordKind.Video -> Capture.begin(Mode.Camera, this); RecordKind.Screen -> Capture.begin(Mode.Screen, this) }) }.orSay(this); finish()
@@ -117,7 +117,7 @@ class RecordActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Unit, onPick: (RecordKind) -> Unit, onStop: () -> Unit, onMore: () -> Unit, onClose: () -> Unit) {
+internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Unit, onPick: (RecordKind) -> Unit, onStop: () -> Unit, onMore: () -> Unit, onClose: () -> Unit, clock: String = "") {
     val motion = motionOn(); val up = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { up.animateTo(1f, spring(0.72f, 380f)) }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
@@ -125,6 +125,7 @@ internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Uni
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (running == null) "Record" else when (running) { RecordKind.Voice -> "Recording sound"; RecordKind.Video -> "Filming"; RecordKind.Screen -> "Recording your screen" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                if (running != null && clock.isNotEmpty()) Text(clock, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
                 Text(if (running == null) "Options" else "Open", color = WARM, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(CircleShape).clickable(onClick = onMore).padding(horizontal = 14.dp, vertical = 14.dp))
             }
             if (running != null) Row(Modifier.fillMaxWidth().height(64.dp).clip(CircleShape).background(REC).clickable(role = Role.Button, onClick = onStop), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
