@@ -107,4 +107,19 @@ class HomeSpaceTest {
             assertEquals("$ahead", HomeCards.paceShort(p) == "on your usual pace", ActivityMath.paceWords(p, 700)!!.startsWith("Right on"))
         }
     }
+
+    /** Turned by a hair at a time, nothing about a card jumps, none is ever seen edge-on, and each is gone before it is taken away. */
+    @Test fun theDialNeverDropsACard() {
+        var d = -1.7f
+        while (d < 1.7f) {
+            val e = d + 0.005f
+            for ((name, f, most) in listOf<Triple<String, (Float) -> Float, Float>>(Triple("lean", DialMath::lean, 2f), Triple("fade", DialMath::alpha, 0.02f), Triple("hinge", DialMath::hinge, 0.02f), Triple("fold", DialMath::fold, 0.03f), Triple("size", DialMath::scale, 0.02f), Triple("place", DialMath::y, 0.02f)))
+                assertTrue("$name jumps at $d: ${f(d)} to ${f(e)}", kotlin.math.abs(f(e) - f(d)) < most)
+            assertTrue("edge-on at $d: ${DialMath.lean(d)}", kotlin.math.abs(DialMath.lean(d)) < 72f)
+            if (kotlin.math.abs(d) <= 1f) assertTrue("too faint at $d", DialMath.alpha(d) > 0.55f)
+            if (!DialMath.seen(d)) assertEquals(0f, DialMath.alpha(d), 1e-4f)
+            d = e
+        }
+        assertEquals(0f, DialMath.pull(0f, 2), 0f); assertEquals(1f, DialMath.pull(1f, 2), 0f); assertTrue(DialMath.pull(9f, 2) < 1.46f && DialMath.pull(-9f, 2) > -0.46f)
+    }
 }
