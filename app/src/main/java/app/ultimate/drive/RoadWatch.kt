@@ -119,11 +119,12 @@ class RoadWatch(
      * One frame. [dark] (a night picture) asks for surer boxes and more frames before a vehicle counts, because headlights,
      * tail lights and windscreen glare look like cars to the detector at night.
      */
-    fun feed(atMs: Long, ownMps: Float?, raw: List<Seen>, uprightWidthPx: Int, focalPx: Float, dark: Boolean = false): RoadView {
+    fun feed(atMs: Long, ownMps: Float?, raw: List<Seen>, uprightWidthPx: Int, focalPx: Float, dark: Boolean = false,
+        /** Whether a box, that many metres away, is in your lane. */ mine: (Seen, Float) -> Boolean = { s, _ -> RoadGeometry.inPath(s) }): RoadView {
         // Your own bonnet, dashboard and mount (and anything stuck in the same place while you drive) are dropped first.
         val seen = filter.keep(atMs, ownMps, raw)
         val minScore = if (dark) NIGHT_MIN_SCORE else DAY_MIN_SCORE
-        val candidates = seen.filter { it.kind.vehicle && it.score >= minScore && RoadGeometry.inPath(it) &&
+        val candidates = seen.filter { it.kind.vehicle && it.score >= minScore && mine(it, RoadGeometry.distanceM(it, uprightWidthPx, focalPx)) &&
             // Closer than a few metres at road speed is a box on your own car or glare, not a car you are following.
             !(ownMps != null && ownMps >= 5f && RoadGeometry.distanceM(it, uprightWidthPx, focalPx) < MIN_LEAD_M_MOVING) }
         val pick = candidates.minByOrNull { RoadGeometry.distanceM(it, uprightWidthPx, focalPx) }
@@ -228,6 +229,8 @@ class RoadFilter(private val hoodLine: Float = DEFAULT_HOOD_LINE) {
         return seen.filter { s ->
             if (s.top >= hoodLine) return@filter false
             if (ego.any { iou(it, s) > EGO_IOU }) return@filter false
+            // Most of the picture wide and down at its bottom edge while you drive: that would be a car touching yours. It is your own bonnet or the road itself.
+            if (moving && s.width >= OWN_WIDE && s.bottom >= OWN_LOW) return@filter false
             if (s.bottom >= BOTTOM_EDGE && moving) {
                 val a = anchors.firstOrNull { iou(it.box, s) > STILL_IOU }
                 if (a == null) anchors += Anchor(s, atMs, atMs)
@@ -244,6 +247,7 @@ class RoadFilter(private val hoodLine: Float = DEFAULT_HOOD_LINE) {
         /** About the bottom third: where a dashboard-mounted phone sees its own car. A car ahead's roof is always above it. */
         const val DEFAULT_HOOD_LINE = 0.68f
         const val BOTTOM_EDGE = 0.93f
+        const val OWN_WIDE = 0.55f; const val OWN_LOW = 0.88f
         const val MOVING_MPS = 3f
         const val STILL_IOU = 0.85f
         const val EGO_IOU = 0.6f

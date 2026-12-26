@@ -38,6 +38,10 @@ data class DriveSettings(
     val keepNearMiss: Boolean = true,
     /** Say when the light you are waiting at turns green. */
     val warnGreen: Boolean = true,
+    /** Reads speed limits, stop signs and words on the road (Ultimate+). */
+    val signs: Boolean = true,
+    /** Notices when you've parked and finishes the drive. */
+    val parkSense: Boolean = true,
     /** Keep a summary of each drive (distance, time, hard brakes, route) on the phone. */
     val trips: Boolean = true,
     /** Keep which Wi-Fi networks a drive passed and where, not only how many. Off until you ask for it. */
@@ -73,7 +77,7 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
             .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine)
-            .putBoolean("wGreen", s.warnGreen).putBoolean("trips", s.trips).putBoolean("wifiList", s.wifiList).putBoolean("autoTrip", s.autoTrip).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
+            .putBoolean("wGreen", s.warnGreen).putBoolean("signs", s.signs).putBoolean("parkSense", s.parkSense).putBoolean("trips", s.trips).putBoolean("wifiList", s.wifiList).putBoolean("autoTrip", s.autoTrip).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
     }
 
     private fun read(): DriveSettings {
@@ -89,7 +93,7 @@ class DriveStore private constructor(context: Context) {
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
             warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
-            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), trips = prefs.getBoolean("trips", true), wifiList = prefs.getBoolean("wifiList", false), autoTrip = prefs.getBoolean("autoTrip", false), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
+            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), signs = prefs.getBoolean("signs", true), parkSense = prefs.getBoolean("parkSense", true), trips = prefs.getBoolean("trips", true), wifiList = prefs.getBoolean("wifiList", false), autoTrip = prefs.getBoolean("autoTrip", false), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
         )
     }
 
@@ -155,6 +159,10 @@ data class RoadState(
     val greens: Int = 0,
     val dark: Boolean = false,
     val hints: List<Seen> = emptyList(),
+    /** The speed limit you're under and the last sign read. */
+    val signs: SignsNow = SignsNow(),
+    /** The phone moved in its holder: warnings wait until it's steady. */
+    val slipped: Boolean = false,
 )
 
 object DashCam {

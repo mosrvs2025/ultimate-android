@@ -26,3 +26,14 @@ od=app/src/vision/assets/efficientdet_lite0.tflite
 [ -s "$od" ] || curl -fsSL "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" -o "$od"
 echo "object model: $(du -h "$od" | cut -f1)"
 ./scripts/fetch-needle.sh
+
+# Road signs (Ultimate+): PP-OCRv3's text finder and reader (Apache-2.0, PaddlePaddle), as packed for ONNX Runtime by RapidOCR.
+sg=app/src/ultimateplus/assets/signs
+if [ ! -s "$sg/find.onnx" ] || [ ! -s "$sg/read.onnx" ]; then
+  mkdir -p "$sg"; w=$(mktemp -d)
+  curl -fsSL "https://files.pythonhosted.org/packages/b7/ef/0df9a58310895ab357f85df67935af6a8fb98f0965c7476cee6fcb966a7e/rapidocr_onnxruntime-1.2.3-py3-none-any.whl" -o "$w/r.whl"
+  echo "c707d3a6eb72d13119afe9602d3cc36d8b2a4a4d74e9575cf1b0e67ed6a27819  $w/r.whl" | sha256sum -c --quiet -
+  unzip -p "$w/r.whl" rapidocr_onnxruntime/models/ch_PP-OCRv3_det_infer.onnx > "$sg/find.onnx"
+  unzip -p "$w/r.whl" rapidocr_onnxruntime/models/ch_PP-OCRv3_rec_infer.onnx > "$sg/read.onnx"
+  rm -r "$w"
+fi

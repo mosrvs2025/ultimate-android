@@ -6,6 +6,26 @@ The first release is Drive mode and the dash cam. Car detection (cars, people an
 Both full editions (Ultimate+ and plain Ultimate) have it: the code is in `src/vision` (shared by the two) with the pure parts in
 `main/drive/DriveLogic.kt`. It needs no internet. Plain Ultimate gained `BLUETOOTH_CONNECT` to list paired devices and recognise the car.
 
+## 3.55: signs, your own lane, and parking
+
+From a day drive recorded with the phone upright in its holder. None of this has been tried in a car yet.
+
+- **Signs (Ultimate+, `SignReaders`, `RoadSigns.kt`).** PP-OCRv3's text finder and reader (Apache-2.0, 13 MB, fetched by
+  `scripts/fetch-models.sh` with a checksum) on ONNX Runtime. Analysis frames are 1920×1080 when the camera allows it. While moving at 3 m/s
+  or more and cool, it looks in turn at the band where signs stand and at the road strip, which is stretched 2.5 times taller because painted words
+  lie flat. It rests at least as long as each read took. `SignText` only knows a short list of words. Everything else read, number plates
+  included, is dropped in memory. A sign needs two reads within 3.5 s ("SIGNAL" then "AHEAD" confirm each other). A limit needs its label above
+  it, and is forgotten after a sharp turn, 5 km or 10 minutes. Shown, never spoken. Not a safety system: far, small, dirty or
+  electronic signs are missed.
+- **Your own lane (`RoadAim`).** A box is in your lane by the lane lines when `RoadTrace` sees them, otherwise by the learned straight-ahead
+  (where those lines meet on straight road) and the bend (turn rate from the gyroscope over speed).
+- **Own bonnet.** While moving, a box over 55% of the width that reaches the bottom 12% is never a car. `BoxSteady` holds and eases the drawn boxes; warnings
+  use the raw ones.
+- **Parked (`ParkSense`).** Sure: stopped 4 s and the phone tilted 28° or more from how it was held (no red light or car right ahead in the last 15 s), or
+  the car's Bluetooth dropped. Then 8 s to say "Still driving" before the spot is saved (a fix within 25 m), the trip ends and filming stops.
+  Not sure: still for 45 s (4 min in traffic), it asks and changes nothing by itself. Alfie says it when he's on screen, otherwise a card.
+- **Slip.** The same tilt while driving is a fall: warnings and sign reading wait until it has been steady for 2.5 s, and straight ahead is learned again.
+
 ## 2.70: night-drive fixes
 
 From a night test drive (Galaxy Z Fold6):

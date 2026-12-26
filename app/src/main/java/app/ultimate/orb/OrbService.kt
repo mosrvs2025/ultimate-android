@@ -1,5 +1,7 @@
 package app.ultimate.orb
 
+import app.ultimate.drive.ParkTalk
+
 import app.ultimate.core.orSay
 import app.ultimate.capture.Record
 import app.ultimate.files.UpdateInstallActivity
@@ -968,6 +970,13 @@ class OrbService : Service() {
 
     /** Looks at your day once a minute while the screen is on, and speaks up when there is a reason to. */
     private fun watchDay() {
+        // Parked: he asks (or says so), and lets go of it when you drive on.
+        scope.launch { ParkTalk.now.collect { p ->
+            if (p == null) { if (thought.value?.key?.startsWith("park:") == true) goAway(); return@collect }
+            val left = p.endsAtMs - System.currentTimeMillis()
+            think(Thought(ThoughtKind.Work, "park:${p.atMs}", ParkTalk.say(p), when { p.done -> emptyList(); p.sure -> listOf(Choice("Still driving", ThoughtDo.Parked, "no"))
+                else -> listOf(Choice("Yes, finish up", ThoughtDo.Parked, "yes"), Choice("Still driving", ThoughtDo.Parked, "no")) }, if (p.done) Mood.Happy else Mood.Curious), if (p.done) 4_000 else if (p.sure) left.coerceIn(1_000, 10_000) else 20_000)
+        } }
         scope.launch { ShiftKeeper.say.collect { r -> think(Thought(ThoughtKind.Work, r.key, r.text, r.choices.map { (l, a) -> Choice(l, ThoughtDo.Work, a) }, if (r.asks) Mood.Curious else Mood.Happy), 25_000) } }
         scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
         scope.launch {
@@ -1087,6 +1096,7 @@ class OrbService : Service() {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()
+            ThoughtDo.Parked -> { goAway(); ParkTalk.answer?.invoke(c.arg == "yes") }
             ThoughtDo.Travel -> { goAway(); sendTo(c.arg.substringBefore('\t'), c.arg.substringAfter('\t')) }
             ThoughtDo.Open -> { goAway(); parcel?.let(::sendIntent); parcel = null }
             ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }

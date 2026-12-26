@@ -181,7 +181,9 @@ class DashCamService : LifecycleService() {
         if (running || finished || stopping) return
         if (BlueprintCamera.active) { fail("Close Blueprint before recording a drive"); return }
         settings = DriveStore.get(this).settings.value
-        traceReader = if (settings.watch && TraceDisplay.enabled(this)) TraceReader() else null
+        traceReader = if (settings.watch) TraceReader() else null
+        showTrace = TraceDisplay.enabled(this); readSigns = settings.watch && settings.signs && SignReaders.able()
+        park = if (settings.parkSense) ParkSense() else null; ParkTalk.now.value = null; ParkTalk.answer = ::answerParked
         val nm = getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Dash cam", NotificationManager.IMPORTANCE_LOW).apply { lockscreenVisibility = Notification.VISIBILITY_PUBLIC })
         if (!has(Manifest.permission.CAMERA)) { fail("Allow the camera for the dash cam: open Drive mode and tap Record."); return }
@@ -254,6 +256,12 @@ class DashCamService : LifecycleService() {
         }.build()
         p.unbindAll()
         if (bindWithFront(p, rotation, ::group)) { nextClip(sound); return }
+        if (readSigns) {
+            // Reading a sign needs a bigger picture. A camera that can't give one gets the small one, and then only near signs can be read.
+            val big = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = true, size = Size(1920, 1080)))) }
+                .onFailure { android.util.Log.w("DashCam", "recording with big frames failed", it); p.unbindAll() }.getOrNull()
+            if (big != null) { readLens(big); nextClip(sound); return }
+        }
         // Frames for the live view in Drive mode and for road watch: a small copy the shape of the video, or else whatever size
         // the camera offers. Some cameras can't record and hand out frames together: then it only records, and says so.
         val camera = runCatching { p.bindToLifecycle(this, CameraSelector.DEFAULT_BACK_CAMERA, group(watchUseCase(rotation, shaped = true))) }.recoverCatching { first ->
@@ -350,10 +358,10 @@ class DashCamService : LifecycleService() {
     }
 
     /** A small copy of the picture, the same shape as the video, for the live view and road watch. Only the newest frame is kept. */
-    private fun watchUseCase(rotation: Int, shaped: Boolean): ImageAnalysis {
+    private fun watchUseCase(rotation: Int, shaped: Boolean, size: Size = Size(640, 360)): ImageAnalysis {
         val b = ImageAnalysis.Builder().setTargetRotation(rotation).setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
         if (shaped) b.setResolutionSelector(ResolutionSelector.Builder().setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
-            .setResolutionStrategy(ResolutionStrategy(Size(640, 360), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build())
+            .setResolutionStrategy(ResolutionStrategy(size, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER)).build())
             .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
         return b.build().also { a -> a.setAnalyzer(analysisRun, ::look); analysis = a }
     }
@@ -444,6 +452,7 @@ class DashCamService : LifecycleService() {
         }
         val dark = RoadLight.isDark(IntArray(32 * 18) { k -> RoadLight.luma(small.getPixel((k % 32) * (small.width - 1) / 31, (k / 32) * (small.height - 1) / 17)) })
         if (!shown) small.recycle()
+        readSigns(upright, now)
         // Severe heat: keep recording, but road watch rests until the phone cools.
         val tooHot = heat >= PowerManager.THERMAL_STATUS_SEVERE
         if (!settings.watch || tooHot || now - lastFrameMs < (if (heat >= PowerManager.THERMAL_STATUS_MODERATE) 500L else 250L) || !detecting.compareAndSet(false, true)) { upright.recycle(); return }
@@ -456,6 +465,76 @@ class DashCamService : LifecycleService() {
         }.onFailure { upright.recycle(); detecting.set(false) }
     }
 
+    // Signs are read on a thread of their own, so a slow read never holds up the car ahead. Between reads it rests at least as long as one took.
+    private val signRun = Executors.newSingleThreadExecutor()
+    private val signBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+    @Volatile private var readSigns = false; @Volatile private var showTrace = false
+    private var signEyes: SignEyes? = null; private var triedSigns = false; private var lookedAtRoad = false
+    @Volatile private var signRestUntil = 0L
+    private val signWatch = SignWatch()
+
+    /** One look for signs, or for words on the road, in turn. Only while you drive and the phone is cool. What isn't a known sign is dropped at once. */
+    private fun readSigns(upright: Bitmap, now: Long) {
+        if (!readSigns || slipped || now < signRestUntil || heat >= PowerManager.THERMAL_STATUS_MODERATE || (roadMps ?: 0f) < 3f || !signBusy.compareAndSet(false, true)) return
+        lookedAtRoad = !lookedAtRoad
+        val portrait = upright.width < upright.height
+        val look = if (lookedAtRoad) SignLook.road(portrait, settings.hoodLine) else SignLook.signs(portrait, settings.hoodLine)
+        val part = runCatching {
+            val x = (look.left * upright.width).toInt(); val y = (look.top * upright.height).toInt()
+            val w = ((look.right - look.left) * upright.width).toInt(); val h = ((look.bottom - look.top) * upright.height).toInt()
+            val cut = Bitmap.createBitmap(upright, x, y, w, h)
+            if (look.road) Bitmap.createScaledBitmap(cut, minOf(w, 640), (h * SignLook.TALLER * minOf(w, 640) / w).toInt(), true).also { if (it !== cut) cut.recycle() }
+            else if (cut === upright) cut.copy(Bitmap.Config.ARGB_8888, false) else cut
+        }.getOrNull() ?: run { signBusy.set(false); return }
+        runCatching {
+            signRun.execute {
+                val started = SystemClock.elapsedRealtime()
+                try {
+                    if (!running || stopping) return@execute
+                    if (!triedSigns) { triedSigns = true; signEyes = SignReaders.open(this); if (signEyes == null) readSigns = false }
+                    val words = signEyes?.read(part)?.map(look::whole) ?: return@execute
+                    main.post { if (running && !stopping) { signWatch.feed(now, words); DashCam.road.value = DashCam.road.value.copy(signs = signWatch.now) } }
+                } catch (t: Throwable) { android.util.Log.w("DashCam", "sign read failed", t); readSigns = false
+                } finally { part.recycle(); signRestUntil = System.currentTimeMillis() + (SystemClock.elapsedRealtime() - started).coerceIn(150, 1_500); signBusy.set(false) }
+            }
+        }.onFailure { part.recycle(); signBusy.set(false) }
+    }
+
+    // ---- which lane, a slipped phone, and parking
+    private val aim = RoadAim(); private val steady = BoxSteady()
+    @Volatile private var slipped = false; @Volatile private var realign = false
+    /** How fast the car turns (rad/s, positive to the left), from the gyroscope about the direction of gravity. */
+    @Volatile private var yaw: Float? = null
+    private var gravity: FloatArray? = null
+    private var park: ParkSense? = null; private var parkCar: Boolean? = null
+    private var wentM = 0f; private var wentFrom: Location? = null
+
+    private fun parkHears(s: ParkSense.Say?) {
+        val p = park ?: return
+        when (s) {
+            null -> return
+            ParkSense.Say.Slipped -> { slipped = true; realign = true; DashCam.road.value = DashCam.road.value.copy(slipped = true) }
+            ParkSense.Say.Settled -> { slipped = false; DashCam.road.value = DashCam.road.value.copy(slipped = false) }
+            ParkSense.Say.Moving -> { main.removeCallbacks(parkEnd); ParkTalk.now.value = null }
+            ParkSense.Say.Maybe -> ParkTalk.now.value = Parked(p.why?.text.orEmpty(), System.currentTimeMillis())
+            ParkSense.Say.Parked -> { val t = System.currentTimeMillis(); ParkTalk.now.value = Parked(p.why?.text.orEmpty(), t, endsAtMs = t + ParkTalk.SOON_MS); main.removeCallbacks(parkEnd); main.postDelayed(parkEnd, ParkTalk.SOON_MS) }
+        }
+    }
+    private val parkEnd = Runnable { parkNow() }
+    private fun answerParked(yes: Boolean) { main.post { main.removeCallbacks(parkEnd); if (!running || stopping) return@post; if (yes) parkNow() else { park?.no(); ParkTalk.now.value = null } } }
+
+    /** Finishes the drive: saves where the car is when the fix is good enough to walk back to, and stops filming. */
+    private fun parkNow() {
+        if (!running || stopping) return
+        val l = freshLocation()?.takeIf { it.hasAccuracy() && it.accuracy <= 25f }
+        val saved = l != null && runCatching { ParkingPin.write(noBackupFilesDir, ParkingPin(l.latitude, l.longitude, System.currentTimeMillis(), kotlin.math.ceil(l.accuracy.toDouble()).toInt())) }.isSuccess
+        val min = ((System.currentTimeMillis() - DashCam.state.value.startedMs) / 60_000).toInt()
+        ParkTalk.now.value = Parked(ParkTalk.now.value?.why.orEmpty(), System.currentTimeMillis(), done = true, minutes = min, metres = wentM, spot = saved)
+        app.ultimate.orb.Fresh.did(this, "park")
+        TripGpsService.end(this)
+        end()
+    }
+
     /** Road watch for one upright frame, on its own thread (the detector is made, used and closed only there). */
     private fun detect(upright: Bitmap, now: Long, dark: Boolean) {
         if (!triedDetector) {
@@ -466,7 +545,9 @@ class DashCamService : LifecycleService() {
         }
         val det = roadDetector ?: return
         val started = SystemClock.elapsedRealtime()
-        det.read(upright) { seen ->
+        // The detector looks at a small picture whatever it is given: a big frame is made small once, here.
+        val eye = if (minOf(upright.width, upright.height) > 720) Bitmap.createScaledBitmap(upright, upright.width / 2, upright.height / 2, true) else upright
+        try { det.read(eye) { seen ->
             val quick = SystemClock.elapsedRealtime() - started < 105L
             val cool = heat in 0 until PowerManager.THERMAL_STATUS_MODERATE
             val closer = quick && cool && upright.width < upright.height && now-lastCloseLook >= 480 &&
@@ -480,14 +561,19 @@ class DashCamService : LifecycleService() {
             val f = RoadGeometry.focalPx(long, focalMm, sensorLongMm)
             val l = lastLoc
             val speed = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos,SystemClock.elapsedRealtimeNanos()) }?.speed
-            val v = roadWatch.feed(now, speed, seen, upright.width, f, dark)
+            if (realign) { realign = false; aim.reset() }
+            val turning = yaw; val bend = RoadAim.bend(turning, speed)
+            val raw = roadWatch.feed(now, speed, seen, upright.width, f, dark) { s, far -> aim.mine(now, s, far, bend) }
+            // Knocked out of its holder, it isn't looking at the road: no warnings until it is steady again.
+            val v = if (slipped) raw.copy(lead = null, alert = null) else raw
             ReviewLog.check(SystemClock.elapsedRealtime()-started,v.lead != null)
             val reader = traceReader
-            if (reader != null && quick && cool) {
+            if (reader != null && cool) {
                 val sample = runCatching {
                     reader.read(upright, now, seen.toList(), settings.hoodLine, (speed ?: 0f) >= 3f)
                 }.getOrNull()
-                main.post {
+                aim.lanes(now, sample?.lanes, turning)
+                if (showTrace) main.post {
                     if (reader === traceReader && running && !stopping) TraceDisplay.frame.value = sample
                 }
             }
@@ -495,10 +581,11 @@ class DashCamService : LifecycleService() {
             val lights = seen.filter { it.kind == RoadKind.TrafficLight }.map { it to TrafficLights.classify(pixelsIn(upright, it)) }
             val sv = signals.feed(now, speed, lights, seen.filter { it.kind == RoadKind.StopSign })
             val r = DashCam.road.value
-            DashCam.road.value = r.copy(frames = r.frames + 1, view = v, fovDeg = RoadGeometry.fovDeg(long, f), light = sv.light, stopSign = sv.stopSign, dark=dark,
+            DashCam.road.value = r.copy(frames = r.frames + 1, view = steady.feed(v), fovDeg = RoadGeometry.fovDeg(long, f), light = sv.light, stopSign = sv.stopSign, dark=dark,
                 hints = if (closer) hints else r.hints.takeIf { now-lastCloseLook in 0L..480L }.orEmpty())
-            (v.alert ?: sv.alert)?.let { a -> main.post { if (DashHealth.fresh(System.currentTimeMillis(),now)) warn(a) } }
-        }
+            if (sv.light == LightState.Red || (v.lead?.distanceM ?: 99f) < 9f) main.post { park?.traffic(SystemClock.elapsedRealtime()) }
+            (v.alert ?: sv.alert.takeIf { !slipped })?.let { a -> main.post { if (DashHealth.fresh(System.currentTimeMillis(),now)) warn(a) } }
+        } } finally { if (eye !== upright) eye.recycle() }
     }
 
     /** Up to about 400 pixels from inside [s]'s box, evenly spread. */
@@ -775,6 +862,9 @@ class DashCamService : LifecycleService() {
         lastLoc = l
         timeline?.fix(l)
         val now = System.currentTimeMillis()
+        if (wentFrom.let { it == null || it.distanceTo(l) > 15f } && (!l.hasAccuracy() || l.accuracy <= 30f)) { wentFrom?.let { wentM += it.distanceTo(l) }; wentFrom = l }
+        signWatch.move(now, if (l.hasSpeed()) l.speed else null, if (l.hasBearing()) l.bearing else null)
+        parkHears(park?.speed(SystemClock.elapsedRealtime(), if (l.hasSpeed()) l.speed else null)); ParkTalk.watching = park?.drove == true
         tripLog?.fix(l.elapsedRealtimeNanos,TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) TripOwners.radio.moved(now, l.latitude, l.longitude)
         if (l.hasSpeed()) {
@@ -797,7 +887,17 @@ class DashCamService : LifecycleService() {
 
     private val sensorListener = object : SensorEventListener {
         override fun onSensorChanged(e: SensorEvent) {
-            if (e.sensor.type == Sensor.TYPE_GRAVITY) { roadBump.gravity(e.values[0], e.values[1], e.values[2]); return }
+            if (e.sensor.type == Sensor.TYPE_GRAVITY) {
+                roadBump.gravity(e.values[0], e.values[1], e.values[2]); gravity = floatArrayOf(e.values[0], e.values[1], e.values[2])
+                val p = park ?: return; val t = SystemClock.elapsedRealtime()
+                val car = CarLink.connected || DriveSignal.car.value != null
+                if (car != parkCar) { parkCar = car; parkHears(p.car(t, car)) }
+                parkHears(p.down(t, e.values[0], e.values[1], e.values[2])); return
+            }
+            if (e.sensor.type == Sensor.TYPE_GYROSCOPE) {
+                val g = gravity ?: return; val n = kotlin.math.sqrt(g[0] * g[0] + g[1] * g[1] + g[2] * g[2]); if (n < 5f) return
+                val now = (e.values[0] * g[0] + e.values[1] * g[1] + e.values[2] * g[2]) / n; yaw = (yaw ?: now).let { it + (now - it) * 0.2f }; return
+            }
             val at = System.currentTimeMillis()
             // A speed from more than a few seconds ago says nothing about now (a tunnel, or GPS lost).
             val fresh = lastLoc?.let { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < 4_000_000_000L } == true
@@ -809,7 +909,8 @@ class DashCamService : LifecycleService() {
 
     private fun startSensors() {
         val sm = getSystemService(SENSOR_SERVICE) as SensorManager
-        if (tripLog != null) sm.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
+        if (settings.watch) sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
+        if (tripLog != null || park != null || settings.watch) sm.getDefaultSensor(Sensor.TYPE_GRAVITY)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_UI) }
         sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)?.let { sm.registerListener(sensorListener, it, SensorManager.SENSOR_DELAY_GAME) }
     }
 
@@ -859,6 +960,8 @@ class DashCamService : LifecycleService() {
 
 
     private fun cleanup() {
+        ParkTalk.answer = null; ParkTalk.watching = false; if (ParkTalk.now.value?.done == false) ParkTalk.now.value = null
+        readSigns = false; runCatching { signRun.execute { runCatching { signEyes?.close() }; signEyes = null } }
         traceReader = null
         TraceDisplay.frame.value = null
         monitor?.close()
@@ -930,6 +1033,7 @@ class DashCamService : LifecycleService() {
         io.shutdown()
         analysisRun.shutdown()
         detectRun.shutdown()
+        signRun.shutdown()
         beltRun.shutdown()
         super.onDestroy()
     }

@@ -107,7 +107,8 @@ class CarLink : BroadcastReceiver() {
             hideReturn(context)
             TripGpsService.end(context)
             context.getSystemService(NotificationManager::class.java)?.cancel(ID)
-            if (DashCam.startedByDrive) DashCamService.stop(context)
+            // On a drive the dash cam finishes by itself: it checks you've really stopped, saves the spot and sums up. Bluetooth can drop on the move.
+            if (DashCam.startedByDrive && !ParkTalk.watching) DashCamService.stop(context)
             DriveQuiet.restore(context)
         }
 

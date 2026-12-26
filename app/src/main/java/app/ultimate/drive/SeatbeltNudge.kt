@@ -7,7 +7,7 @@ package app.ultimate.drive
  */
 object SeatbeltNudge {
     /** It fades on its own after this long, so it never sits on screen for a whole drive. */
-    const val SHOW_FOR_MS = 3 * 60_000L
+    const val SHOW_FOR_MS = 90_000L
 
     /**
      * Whether to show it now. [drive] is the drive this screen is on (the dash cam's start time, or when Drive noticed you moving),
