@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 class DevicesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { WatchPage { DevicesScreen(PhoneLink(this)) } }
+        setContent { WatchPage { DevicesScreen(PhoneLink(this@DevicesActivity)) } }
     }
 
     data class Device(val id: String, val name: String, val online: Boolean, val camOn: Boolean, val torchOn: Boolean, val ringing: Boolean, val lends: Boolean, val line: String)
