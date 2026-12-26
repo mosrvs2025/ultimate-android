@@ -224,11 +224,16 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     LaunchedEffect(noteAsked) { noteAsked?.let { noteUntil[0] = android.os.SystemClock.elapsedRealtime() + 1_500; noteFirst = it; searching = false; settingsOpen = false; notesOpen = true; HomeNotes.open.value = null } }
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
+    var shadeUp by remember { mutableStateOf(false) }
+    val shade = remember(motion) { ShadePull(dayScope, motion) { shadeUp = false } }
+    fun pullShade() { drawer.hide(); searching = false; shadeUp = true }
+    LaunchedEffect(homePresses) { if (shadeUp) shade.close() }
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
         GestureAction.Apps -> { searching = false; drawer.openAt(null) }
         GestureAction.Search -> { drawer.hide(); searching = true }
+        GestureAction.Shade -> { pullShade(); shade.open() }
         GestureAction.Notifications -> repo.pullShade(false)
         GestureAction.QuickSettings -> repo.pullShade(true)
         GestureAction.Ultimate -> onOpenUltimate()
@@ -377,12 +382,16 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             var total = 0f
             // The sheet of apps is coming up under the finger.
             var pulling = false
+            // Ultimate's shade is coming down under it.
+            var shading = false; val speed = androidx.compose.ui.input.pointer.util.VelocityTracker(); var went = 0f
             // A swipe that starts on or just above the dock was meant for the dock, so it never opens search.
             var forDock = false
-            fun end() { if (pulling) drawer.release(); stretch.release(); total = 0f; pulling = false }
-            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; stretch.start(); forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { _, dy ->
-                if (!pulling && (settingsNow.homeStyle == HomeStyle.Desktop || settingsNow.swipeUp == GestureAction.Apps) && !deskOverview.open && !place.on && !forDock && dy < 0 && total == 0f && !dragging) { pulling = true; drawer.dragStart(size.height.toFloat()) }
-                if (pulling) drawer.dragBy(dy)
+            fun end() { if (pulling) drawer.release(); if (shading) shade.release(speed.calculateVelocity().y); stretch.release(); total = 0f; pulling = false; shading = false }
+            detectVerticalDragGestures(onDragStart = { total = 0f; pulling = false; shading = false; speed.resetTracking(); went = 0f; stretch.start(); forDock = settingsNow.smartDock && settingsNow.homeStyle == HomeStyle.Lists && dockTop > 0f && fingerDownY[0] > dockTop - 28.dp.toPx() }, onDragEnd = ::end, onDragCancel = ::end) { c, dy ->
+                went += dy; speed.addPosition(c.uptimeMillis, Offset(0f, went))
+                if (!pulling && !shading && settingsNow.swipeDown == GestureAction.Shade && !deskOverview.open && !place.on && !forDock && dy > 0 && total == 0f && !dragging) { shading = true; pullShade(); shade.grab(size.height.toFloat()) }
+                if (!pulling && !shading && (settingsNow.homeStyle == HomeStyle.Desktop || settingsNow.swipeUp == GestureAction.Apps) && !deskOverview.open && !place.on && !forDock && dy < 0 && total == 0f && !dragging) { pulling = true; drawer.dragStart(size.height.toFloat()) }
+                if (shading) shade.by(dy) else if (pulling) drawer.dragBy(dy)
                 else if (!dragging && !forDock) {
                     total += dy
                     if (motion) stretch.by(dy, 64.dp.toPx())
@@ -578,7 +587,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     SideFace.Note -> { noteFirst = null; notesOpen = true }
                                     SideFace.Next -> clockOpen = true
                                     SideFace.Battery -> onOpenTool("tune", null)
-                                    SideFace.Record -> onOpenTool("recorder", null)
+                                    SideFace.Record -> runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) }.onFailure { onOpenTool("recorder", null) }
                                     SideFace.Drive -> onOpenTool("drive", null)
                                     else -> Unit
                                 } }, modifier = Modifier.align(Alignment.TopEnd).onGloballyPositioned { dialBox = androidx.compose.ui.geometry.Rect(it.positionInRoot(), androidx.compose.ui.geometry.Size(it.size.width.toFloat(), it.size.height.toFloat())) }.then(if (motion) Modifier.glide(dialGlide, unfolding) else Modifier).padding(end = DIAL_RAIL).width(dialWide).height(minOf(maxHeight, 276.dp)))
@@ -728,6 +737,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     .clickable { pinchHint = false; styles = true }.padding(horizontal = 18.dp, vertical = 10.dp))
         }
         LeavingLayer(leaving, Modifier.fillMaxSize())
+        BackHandler(enabled = shadeUp) { shade.close() }
+        if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
         if (confirmClose) PendingCloseDialog(
             onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
             onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },

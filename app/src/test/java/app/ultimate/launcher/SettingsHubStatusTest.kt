@@ -55,11 +55,7 @@ class SettingsHubStatusTest {
         )
     }
 
-    @Test fun hubSubtitleFormatsWhatsNewCrashesAndAbout() {
-        assertEquals(
-            "Recent updates · v2.46.0",
-            hubSubtitle(SettingsPage.WhatsNew, "Ultimate+", "2.46.0", hasLocalAi = true, multiTool = true, setupGranted = 0, setupTotal = 0, updateVersion = null, crashCount = 0),
-        )
+    @Test fun hubSubtitleFormatsCrashesAndTheVersionPage() {
         assertEquals(
             "No crashes · usage report",
             hubSubtitle(SettingsPage.Crashes, "Ultimate+", "2.46.0", hasLocalAi = true, multiTool = true, setupGranted = 0, setupTotal = 0, updateVersion = null, crashCount = 0),
@@ -69,11 +65,11 @@ class SettingsHubStatusTest {
             hubSubtitle(SettingsPage.Crashes, "Ultimate+", "2.46.0", hasLocalAi = true, multiTool = true, setupGranted = 0, setupTotal = 0, updateVersion = null, crashCount = 3),
         )
         assertEquals(
-            "Ultimate+ 2.46.0 · device and privacy",
+            "Ultimate+ 2.46.0 · try new things, history",
             hubSubtitle(SettingsPage.About, "Ultimate+", "2.46.0", hasLocalAi = true, multiTool = true, setupGranted = 0, setupTotal = 0, updateVersion = null, crashCount = 0),
         )
         assertEquals(
-            "Ultimate 2.46.0 · device and privacy",
+            "Ultimate 2.46.0 · try new things, history",
             hubSubtitle(SettingsPage.About, "Ultimate", "2.46.0", hasLocalAi = true, multiTool = true, setupGranted = 0, setupTotal = 0, updateVersion = null, crashCount = 0),
         )
     }

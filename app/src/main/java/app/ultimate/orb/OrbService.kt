@@ -1,6 +1,7 @@
 package app.ultimate.orb
 
 import app.ultimate.core.orSay
+import app.ultimate.capture.Record
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateLook
 import app.ultimate.keeps.KeepTalk
@@ -224,9 +225,20 @@ class OrbService : Service() {
         scope.launch { delay(4_000); prefs.edit().putBoolean("starting", false).apply() }
     }
 
+    /** Called back from inside Ultimate, he stays there until you leave it. */
+    private var recalledInside = false
+    /** Ultimate is in front and he is keeping out of its way. */
+    private val inside get() = app?.inApp?.value == true && !recalledInside
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         intent?.getStringExtra(EXTRA_PEEK)?.let { showPeek(it, null) }
         // Opened or closed from outside, like bringing the watch to the phone (Spatial).
+        if (intent?.action == RECALL && orbView != null) {
+            recalledInside = true
+            tucked.value = false
+            prefs.edit().putBoolean("tucked", false).apply()
+            if (Travel.away.value != null) callBack() else back()
+        }
         when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
@@ -608,23 +620,32 @@ class OrbService : Service() {
     private fun breakOut(v: View) {
         outAt = body.wall; val at = atWall(outAt); outY = (body.y + orbPx / 2f) / screen().second; crossed = leaving; asking = false; held = 0f
         if (leaving == null) { count(through = true); cross() }; leaving = null; thrown = false; goneT = 0f; going = Going.Gone; after = null; tail.clear()
+        val hard = (body.knock * density).coerceAtLeast(1f); val (sw, sh) = screen(); smash.behind = null; smash.along = 0f; smash.floor = (sh - navBar()).toFloat()
+        route = Smash.behind(outAt, at, (if (outAt.side) body.vy else body.vx) / hard, sw.toFloat(), sh.toFloat())
         body.halt(); smash.burst(outAt, at, (0..999).random()); bump(at.x, at.y, 2f)
         v.alpha = 0f; v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
     }
-    /** Behind the screen: quiet, a few knocks, and up through the bottom. */
+    /** Which way he goes behind the glass, this time. */
+    private var route = Smash.Behind(Offset.Zero, Offset.Zero, Offset.Zero)
+    /** Behind the screen: quiet, his light goes by under the glass, a few knocks, and in on the other side. */
     private fun onGone(v: View, dt: Float) {
-        val was = goneT; goneT += dt; val into = Smash.back(outAt); val (sw, _) = screen(); val o = orbPx / 2f
-        if (was == 0f) { val r = room(); body.x = (sw * (0.25f + 0.5f * kotlin.random.Random.nextFloat()) - o).coerceIn(r.left, maxOf(r.left, r.right)); body.y = if (into == Wall.Floor) r.bottom else r.top }
+        val was = goneT; goneT += dt; val into = Smash.back(outAt); val o = orbPx / 2f
+        if (was == 0f) { val r = room(); body.x = when (into) { Wall.Left -> r.left; Wall.Right -> r.right; else -> (route.to.x - o).coerceIn(r.left, maxOf(r.left, r.right)) }
+            body.y = when (into) { Wall.Ceiling -> r.top; Wall.Floor -> r.bottom; else -> (route.to.y - o).coerceIn(r.top, maxOf(r.top, r.bottom)) } }
         // On another phone: only the hole stays. Not known yet: quiet until it is.
-        crossed?.let { if (goneT > 0.7f) settleAway(it); return }
-        if (asking) { held += dt; if (held < 3f) { goneT = goneT.coerceAtMost(0.9f); return }; asking = false }
-        for ((k, at) in Smash.KNOCKS.withIndex()) if (was < at && goneT >= at) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.16f + 0.1f * k, 3 + 2 * k) }
+        crossed?.let { smash.behind = null; if (goneT + held > 0.7f) settleAway(it); return }
+        if (asking) { held += dt; if (held < 3f) { goneT = goneT.coerceAtMost(Smash.QUIET - 0.01f); return }; asking = false }
+        fun past(at: Float) = was < at && goneT >= at
+        if (past(Smash.QUIET)) { smash.behind = route; smash.close() }
+        val q = ((goneT - Smash.QUIET) / (Smash.THERE - Smash.QUIET)).coerceIn(0f, 1f); smash.along = q * q * (3 - 2 * q)
+        for ((k, at) in Smash.BUMPS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); route.at(smash.along).let { smash.bumped(it, 60 + k); bump(it.x, it.y, 0.35f) } }
+        for ((k, at) in Smash.KNOCKS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.2f + 0.16f * k, 4 + 3 * k); bump(atWall(into).x, atWall(into).y, 0.5f) }
         if (goneT < Smash.AWAY) return
-        smash.holes.removeAll { it.size < 1f }; after = Play.Broke; burstIn(v, into)
+        smash.behind = null; smash.holes.removeAll { it.size < 1f && !it.star }; after = Play.Broke; burstIn(v, into)
     }
     /** In through [into], pieces flying. */
     private fun burstIn(v: View, into: Wall) {
-        smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
+        smash.floor = (screen().second - navBar()).toFloat(); smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
         v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; going = Going.Flying; jolted = true; spin.v = 420f
         when (into) { Wall.Left -> body.throwIt(1_300 * density, -700 * density); Wall.Right -> body.throwIt(-1_300 * density, -700 * density)
             Wall.Ceiling -> body.throwIt((-260..260).random() * density, 300 * density); Wall.Floor -> body.throwIt((-260..260).random() * density, -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density) }
@@ -1071,7 +1092,7 @@ class OrbService : Service() {
             ThoughtDo.Game -> { goAway(); streak = 0; runCatching { PlayActivity.open(this, GameKind.valueOf(c.arg)) } }
             ThoughtDo.NoGame -> { goAway(); noGame = SystemClock.elapsedRealtime() }
             ThoughtDo.Update -> { goAway(); runCatching { startActivity(Intent(this, UpdateInstallActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
-            ThoughtDo.WhatsNew -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
+            ThoughtDo.WhatsNew -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_NEWS, true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
@@ -1134,15 +1155,15 @@ class OrbService : Service() {
     private fun watchApp() {
         scope.launch { Buddy.playing.collect { show() } }
         val a = app ?: return
-        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> show(); if (inside) bloomClose?.invoke() } }
+        scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
-    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
-        if (app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
-        orbView?.visibility = if (away || app?.inApp?.value == true || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
+        if (inside || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
+        orbView?.visibility = if (away || inside || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 
@@ -1200,7 +1221,6 @@ class OrbService : Service() {
             OrbAction("home", "Ultimate", Icons.Rounded.AutoAwesome, null),
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
-            OrbAction("capture", "Capture", tools.firstOrNull { it.id == "capture" }?.icon ?: Icons.Rounded.AutoAwesome, "capture"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
             OrbAction("keep", "Save moment", Icons.Rounded.Favorite, null),
             chakraAction,
@@ -1257,8 +1277,8 @@ class OrbService : Service() {
                 onOpenNote = { n -> close { openNote(n) } }, onCopy = { copy(it) },
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
-                // Record starts recording at once: one tap from anywhere.
-                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else launch(a.toolId, if (a.key == "recorder") "start" else a.source) }
+                // Record asks which: voice, video or the screen. The next tap starts it.
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE
@@ -1334,6 +1354,15 @@ class OrbService : Service() {
     }
 
     companion object {
+        private const val RECALL = "app.ultimate.orb.RECALL"
+        internal fun recall(c: Context): Boolean {
+            if (!Settings.canDrawOverlays(c)) return false
+            val p = c.getSharedPreferences("orb", Context.MODE_PRIVATE)
+            if (!running && (p.getBoolean("starting", false) || p.getBoolean("crashed", false))) return false
+            if (!runCatching { c.startService(Intent(c, OrbService::class.java).setAction(RECALL)) != null }.getOrDefault(false)) return false
+            p.edit().putBoolean("on", true).remove("backAt").apply()
+            return true
+        }
         const val EXTRA_PEEK = "peek"
         /** The orb is up in this process: a second start is not a crash. */
         @Volatile internal var running = false; private set

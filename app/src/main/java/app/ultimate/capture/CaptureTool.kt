@@ -137,17 +137,20 @@ class CaptureTool : Tool {
     override fun opensOwnScreen(item: LibraryItem) = false
     override suspend fun remove(id: String, deleteFile: Boolean) = false
     override suspend fun refresh() = Unit
-    @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) = CaptureScreen(onExit, if (launch.source == "camera") Mode.Camera else Mode.Screen)
+    @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) {
+        val recorder = (LocalContext.current.applicationContext as app.ultimate.UltimateApp).tools.filterIsInstance<app.ultimate.recorder.RecorderTool>().first()
+        RecordHub(recorder, onExit, launch, if (launch.source == "camera") RecordKind.Video else RecordKind.Screen)
+    }
 }
 
 @Composable
-internal fun CaptureScreen(onExit: () -> Unit, first: Mode = Mode.Screen) {
+internal fun CaptureScreen(onExit: () -> Unit, mode: Mode, onKind: (RecordKind) -> Unit) {
     BackHandler(onBack = onExit)
     val c = LocalContext.current; val s by Capture.state.collectAsStateWithLifecycle(); val level = Capture.level.collectAsStateWithLifecycle(); val saved by Capture.saved.collectAsStateWithLifecycle()
-    var mode by remember { mutableStateOf(if (Capture.state.value.busy) Capture.state.value.mode else first) }; var look by remember { mutableStateOf(Capture.look(c)) }
+    var look by remember { mutableStateOf(Capture.look(c)) }
     var clips by remember { mutableStateOf(emptyList<Clip>()) }; LaunchedEffect(saved) { clips = withContext(Dispatchers.IO) { Capture.clips(c) } }
-    LaunchedEffect(s.busy, s.mode) { if (s.busy) mode = s.mode }
-    CapturePage(s, { level.value }, mode, look, clips, onExit, { mode = it }, { look = it; Capture.keep(c, it) },
+    LaunchedEffect(s.busy, s.mode) { if (s.busy) onKind(RecordKind.of(s.mode)) }
+    CapturePage(s, { level.value }, mode, look, clips, onExit, onKind, { look = it; Capture.keep(c, it) },
         onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) }.orSay(c) }, onPause = { Capture.pause(c) },
         live = { if (mode == Mode.Camera && !s.busy) Viewfinder(look.front) })
 }
@@ -155,13 +158,13 @@ internal fun CaptureScreen(onExit: () -> Unit, first: Mode = Mode.Screen) {
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun CapturePage(
-    s: CaptureState, level: () -> Float, mode: Mode, look: CaptureLook, clips: List<Clip>, onExit: () -> Unit, onMode: (Mode) -> Unit, onLook: (CaptureLook) -> Unit,
+    s: CaptureState, level: () -> Float, mode: Mode, look: CaptureLook, clips: List<Clip>, onExit: () -> Unit, onKind: (RecordKind) -> Unit, onLook: (CaptureLook) -> Unit,
     onMain: () -> Unit, onPause: () -> Unit, live: @Composable () -> Unit = {},
 ) {
     val c = LocalContext.current; val film = mode == Mode.Camera
-    Scaffold(topBar = { TopAppBar(title = { Text("Capture") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
+    Scaffold(topBar = { TopAppBar(title = { Text("Record") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), Arrangement.spacedBy(16.dp), Alignment.CenterHorizontally) {
-            Modes(mode, enabled = !s.busy, onMode)
+            RecordSwitch(RecordKind.of(mode), enabled = !s.busy, onKind)
             Lens(s, level, mode, onMain, live)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(when (s.phase) { Phase.Idle -> if (film) "Tap to film" else "Tap to record"; Phase.Count -> "Starting"; Phase.Rolling -> if (film) "Filming" else "Recording"; Phase.Paused -> "Paused"; Phase.Saving -> "Saving" }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
@@ -204,15 +207,6 @@ private fun addTile(c: Context, mode: Mode) {
     val film = mode == Mode.Camera
     runCatching { c.getSystemService(StatusBarManager::class.java).requestAddTileService(ComponentName(c, if (film) CameraTile::class.java else ScreenTile::class.java), if (film) "Film" else "Record screen", Pic.createWithResource(c, R.drawable.ic_stat_recorder), c.mainExecutor) { r ->
         if (r == StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) android.widget.Toast.makeText(c, "It's already there", android.widget.Toast.LENGTH_SHORT).show()
-    } }
-}
-
-@Composable private fun Modes(mode: Mode, enabled: Boolean, pick: (Mode) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth().height(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(5.dp)) {
-    val half = maxWidth / 2; val x by animateDpAsState(if (mode == Mode.Screen) 0.dp else half, spring(0.72f, 420f), label = "mode")
-    Box(Modifier.offset(x = x).width(half).fillMaxHeight().clip(CircleShape).background(Brush.linearGradient(listOf(WARM, REC))))
-    Row(Modifier.fillMaxSize()) { listOf(Mode.Screen to "My screen", Mode.Camera to "Camera").forEach { (m, name) ->
-        val ink by animateColorAsState(if (m == mode) Color(0xFF2A0907) else MaterialTheme.colorScheme.onSurface, label = "ink")
-        Box(Modifier.weight(1f).fillMaxHeight().clip(CircleShape).selectable(m == mode, enabled, Role.Tab) { pick(m) }, contentAlignment = Alignment.Center) { Text(name, color = ink, fontWeight = FontWeight.SemiBold, fontSize = 16.sp) }
     } }
 }
 

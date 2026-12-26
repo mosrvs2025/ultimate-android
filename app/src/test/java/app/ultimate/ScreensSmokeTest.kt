@@ -36,7 +36,7 @@ class ScreensSmokeTest {
     @Test fun aboutScreenShowsTheVersion() {
         val app = ApplicationProvider.getApplicationContext<UltimateApp>()
         compose.setContent { MaterialTheme { AboutScreen(app) {} } }
-        compose.onNodeWithText("About").assertIsDisplayed()
+        compose.onNodeWithText("What's new & version").assertIsDisplayed()
         compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed()
         compose.onNodeWithText("Copy details").assertIsDisplayed()
     }

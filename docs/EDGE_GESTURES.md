@@ -53,6 +53,26 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | Quick note (original) | A small floating card with a text box; the last 20 notes stay in the app's private storage. |
 | Reach down (original) | One-handed pull-down: opens notifications; the same gesture again within 2 s opens quick settings. |
 
+## Pull down from the top (3.54.0)
+
+Android lets no app restyle or replace its own shade. What an accessibility service may do is lie over the status bar, so with
+**Pull down from the top** set to *Left half* or *Whole edge* one more transparent strip, as tall as the status bar, takes the pull and
+brings down `launcher/UltimateShade.kt` in its own window. It is **off** until you choose it. *Left half* leaves the right half to
+Android; with *Whole edge*, "Android's own" at the bottom of the shade opens Android's quick settings. There is no strip on the lock
+screen or on a phone lying on its side. A tap on the strip does nothing, so an app that scrolls to its top on a status bar tap won't.
+The same shade is a swipe down on home (Settings, Gestures), which needs no accessibility service.
+
+- It follows the finger both ways (`ShadePull`; what a let-go does is `ShadeMath.opens`) and blurs what is behind it where the phone can.
+- Real controls: torch, ring or vibrate, Do Not Disturb (asked once), rotation and brightness (Modify system settings, asked once),
+  volume, player. Internet and Bluetooth open Android's own pages, because apps can't switch them. No state is shown for those two.
+- Notifications are what `NotificationCatcher` already counts for the helper: not silent or standing ones. Push aside to clear, or
+  use the dots for the app's own buttons, reply included. A reply goes straight to the app and is kept nowhere.
+
+Checked with `ShadeMathTest`, `ShadeShotsTest` and `LauncherSettingsBehaviourTest`. **Not tried on a phone:** whether One UI hands the
+strip the pull in every app, blur speed, and replying with the keyboard over other apps.
+
+![The shade](screenshots/shade.png) ![Unfolded](screenshots/shade-unfolded.png)
+
 ## Battery design
 
 - **One accessibility service, listening to nothing.** `accessibilityEventTypes` is `typeAnnouncement` (practically never sent)

@@ -129,6 +129,16 @@ fun EdgeSettingsPage(initial: EdgeSettings? = null, serviceOnOverride: Boolean? 
 
         for (edge in listOf(Edge.RIGHT, Edge.LEFT)) EdgeCard(edge, s, colour, ::appLabel, { edit(it) }) { picking = it }
 
+        GlassCard(title = "Pull down from the top", accent = colour) {
+            Text(when (s.top) {
+                TopPull.OFF -> "Brings down Ultimate's shade, in any app: your controls, music and notifications, in home's colours."
+                TopPull.LEFT -> "The left half brings down Ultimate's shade. The right half is still Android's."
+                TopPull.WHOLE -> "The whole top edge brings down Ultimate's shade. Android's own is one tap away at the bottom of it."
+            }, color = Color.White.copy(alpha = 0.85f), fontSize = 13.sp, lineHeight = 18.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TopPull.entries.forEach { t -> Chip(t.label, s.top == t, colour) { edit { it.copy(top = t) } } } }
+            Text("Taps on the status bar stop there too, so an app that scrolls up when you tap it won't. Not on the lock screen, and not on a phone lying on its side.", color = Liquid.dim, fontSize = 12.sp, lineHeight = 16.sp)
+        }
+
         GlassCard(title = "Feel", accent = colour) {
             SliderRow("Handle width", "${s.handleWidthDp} dp", (s.handleWidthDp - EdgeSettings.WIDTH_MIN).toFloat() / (EdgeSettings.WIDTH_MAX - EdgeSettings.WIDTH_MIN), colour) { v ->
                 edit { it.copy(handleWidthDp = (EdgeSettings.WIDTH_MIN + v * (EdgeSettings.WIDTH_MAX - EdgeSettings.WIDTH_MIN)).toInt()) } }

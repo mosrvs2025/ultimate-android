@@ -34,6 +34,8 @@ class AirGestures(private val mirrored: Boolean = true, private val refractoryMs
     private var signSince = 0L
     private var signFired = false
     private var holdFired = false
+    /** The one gesture being taught, when it is known which one is coming: only that one counts, and it may be a bit smaller or slower. */
+    var wanting: String? = null
 
     fun feed(p: HandPose?, now: Long): Gesture? {
         if (p == null || p.points.size < 21) { if (track.isNotEmpty() && now - track.last().at > 300) reset(); return null }
@@ -41,6 +43,7 @@ class AirGestures(private val mirrored: Boolean = true, private val refractoryMs
         while (track.isNotEmpty() && now - track.first().at > 1_400) track.removeFirst()
         if (now - lastFired < refractoryMs) return null
 
+        wanting?.let { return wanted(it, p, now) }
         // Pinch: thumb and index meet after being apart.
         if (!pinched && p.pinch < 0.3f && track.any { it.pinch > 0.55f }) { pinched = true; return fire("pinch", "Pinch", now) }
         if (p.pinch > 0.5f) pinched = false
@@ -75,6 +78,20 @@ class AirGestures(private val mirrored: Boolean = true, private val refractoryMs
         }
         if (holdFired && hold.isNotEmpty() && (hold.maxOf { it.palm.first } - hold.minOf { it.palm.first }) > 0.08f) holdFired = false
         return null
+    }
+
+    private fun wanted(kind: String, p: HandPose, now: Long): Gesture? {
+        val label = ALL.firstOrNull { it.first == kind }?.second ?: kind
+        if (kind == "hold") { val h = track.filter { now - it.at <= 1_200 }; val xs = h.map { it.palm.first }; val ys = h.map { it.palm.second }
+            return if (h.size >= 6 && now - h.first().at >= 1_000 && xs.max() - xs.min() < 0.06f && ys.max() - ys.min() < 0.06f) fire(kind, label, now) else null }
+        val recent = track.filter { now - it.at <= 550 }; if (recent.size < 3) return null
+        val first = recent.first(); val dx = (p.palm.first - first.palm.first) * (if (mirrored) -1 else 1); val dy = p.palm.second - first.palm.second; val grew = p.size / first.size.coerceAtLeast(1e-4f)
+        val did = when (kind) {
+            "swipe_left" -> dx < -0.18f && -dx > 1.4f * abs(dy); "swipe_right" -> dx > 0.18f && dx > 1.4f * abs(dy)
+            "swipe_up" -> dy < -0.18f && -dy > 1.4f * abs(dx); "swipe_down" -> dy > 0.18f && dy > 1.4f * abs(dx)
+            "push" -> grew > 1.25f && abs(dx) < 0.2f; "pull" -> grew < 1 / 1.25f && abs(dx) < 0.2f; else -> false
+        }
+        return if (did) fire(kind, label, now) else null
     }
 
     private fun fire(kind: String, label: String, now: Long): Gesture { lastFired = now; track.clear(); return Gesture(kind, label) }

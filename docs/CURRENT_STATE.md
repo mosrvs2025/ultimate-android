@@ -115,7 +115,7 @@ dialog. Since 2.45.0 there is one: `launcher/LauncherSettingsSheet.kt` (`Launche
 composable, with the page model in `launcher/LauncherSettings.kt` (`enum class SettingsPage`, `launcherOnly`,
 `available(launcher, updates)`, `matching(query, pages)`).
 - Pages: the launcher's seven (Themes, Wallpaper, Home screen, Favourites, App list, Gestures, Search) and the app's seven
-  (About, What's new, Permissions & setup, Updates where the edition has Files, App and AI, Crashes & reports, Open-source
+  (What's new & version, Permissions & setup, Updates where the edition has Files, App and AI, Crashes & reports, Open-source
   notices). The app's pages are drawn by `home/SettingsSections.kt` (`appSectionItems`), which holds everything the old
   About screen did.
 - Entry points: the home screen gear and the edit-home panel (`LauncherHome`, which owns page, draft, Peek and Back there);
@@ -127,6 +127,11 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
   app there is no Peek (nothing to peek at); preview, Apply, Undo and the "Apply your changes?" question work as on the
   home screen.
 - Back: page -> list -> where it was opened (home screen, or the tool / Home in the app), one Back handler per host.
+- What's new lives behind the version number (3.54.0): `SettingsPage.About` is titled "What's new & version" and shows the version, every
+  version since you last looked (`NewsState`), the whole history with a search box, then the phone's facts. Each note of a version has a
+  Try it from `home/TryIt.kt` `links` (one entry per note, `NewsTest` fails a release without them); a link this edition can't open isn't
+  drawn. There is no pop-up after an update: the version badge says New, Home has a card and the helper's "What's new" opens the page
+  (`MainActivity.EXTRA_NEWS`). The dialog is only the welcome on a fresh install.
 - Hub status lines and About layout (2.46.0 follow-up): app pages on the hub draw live one-line subtitles via
   `hubSubtitle` in `launcher/LauncherSettingsSheet.kt` (static `SettingsPage.subtitle` strings stay unchanged for search
   and tests), refreshing permissions (`setupCounts`), downloaded updates (`UpdateWatcher.find`), and crash counts
@@ -200,7 +205,9 @@ and `CameraRange` (camera-assisted calibration), `LearnedGestures.kt` and `Neura
 matching on held-back examples; trained on the phone from examples the camera labels), `VoiceGate` (ignores your voice on
 phones whose microphone is always processed), `EchoService` (foreground service), `EchoBench` (hardware probe).
 UI: Reach, Echogram, Space, Spectrum tabs; "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo"
-(`vision/TeachEchoTool`) are separate tools. Research notes: `docs/ECHO_RESEARCH.md`.
+(`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
+camera says when the gesture was done, the 0.6 s of sound before that is kept, and only if a hand was heard in it. Echo guesses each
+one from what it knew before it is told, which is the score on the screen. New examples are added to the old ones (150 each at most). Research notes: `docs/ECHO_RESEARCH.md`.
 
 ### 6.3 Air control (camera)
 `vision/AirTool.kt` (screen: Hand, Face and Both modes, the gesture-to-action list, practice, watch strip, Record for

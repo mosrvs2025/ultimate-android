@@ -62,6 +62,8 @@ import app.ultimate.core.Tool
 import app.ultimate.core.motionOn
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
+import app.ultimate.orb.OrbService
+import androidx.compose.foundation.clickable
 import app.ultimate.orb.Mood
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -135,6 +137,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
     }
     fun spots(): List<GlobeMath.Spot> = home.map(lie::of)
     val front by remember(tools) { derivedStateOf { GlobeMath.facing(spots()) } }
+    val recallContext = androidx.compose.ui.platform.LocalContext.current
     var glad by remember { mutableStateOf(0) }; val hop = remember { Animatable(0f) }; val pep by Buddy.pep.collectAsState()
     LaunchedEffect(glad) { if (glad > 0) { delay(1_600); glad = 0 } }
     Column(modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -174,11 +177,12 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
                     translate(at.x + (side - mark) / 2, at.y + (side - mark) / 2) { with(icons[i]) { draw(Size(mark, mark), alpha = shine, colorFilter = ColorFilter.tint(Color.White)) } }
                 }
             }
-            // The helper sits on top of the world. Tap it and it hops.
+            // The helper sits on top of the world. Tap to bring the floating helper back.
             if (tools.any { it.id == "orb" }) BuddyFace(
                 Buddy.look(androidx.compose.ui.platform.LocalContext.current), if (glad > 0) Mood.Happy else Mood.Calm,
-                Modifier.offset(y = 2.dp).size(58.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.pointerInput(Unit) {
-                    detectTapGestures { glad++; haptics.performHapticFeedback(HapticFeedbackType.LongPress); if (motion) scope.launch { hop.animateTo(1f, tween(170)); hop.animateTo(0f, spring(0.35f, 420f)) } }
+                Modifier.offset(y = 2.dp).size(58.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.semantics { contentDescription = "Bring Alfie back" }.clickable {
+                    if (!OrbService.recall(recallContext)) tools.firstOrNull { it.id == "orb" }?.let { open(it) }
+                    glad++; haptics.performHapticFeedback(HapticFeedbackType.LongPress); if (motion) scope.launch { hop.animateTo(1f, tween(170)); hop.animateTo(0f, spring(0.35f, 420f)) }
                 },
                 pep = pep,
             )

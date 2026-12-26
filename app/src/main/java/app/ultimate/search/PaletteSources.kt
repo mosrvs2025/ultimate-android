@@ -11,6 +11,7 @@ import android.widget.Toast
 import app.ultimate.launcher.HomeActivity
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.BuildConfig
+import app.ultimate.MainActivity
 import app.ultimate.R
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateWatcher
@@ -95,8 +96,8 @@ class PaletteSources(
         val update = if (BuildConfig.HAS_FILES) runCatching { UpdateWatcher.find(app) }.getOrNull() else null
         return listOf(if (update != null) Hit(Kind.Action, "Install ${update.versionName}", "You have $name", 95, "version") {
             start(Intent(app, UpdateInstallActivity::class.java))
-        } else Hit(Kind.Action, name, "This is the version you have · tap to copy", 95, "version") {
-            app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("version", name))
+        } else Hit(Kind.Action, name, "This is the version you have · see what's new", 95, "version") {
+            start(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_NEWS, true))
         })
     }
 

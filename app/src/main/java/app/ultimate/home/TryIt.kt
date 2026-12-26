@@ -1,0 +1,92 @@
+package app.ultimate.home
+
+import android.content.Context
+import android.content.Intent
+import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import app.ultimate.BuildConfig
+import app.ultimate.MainActivity
+import app.ultimate.UltimateApp
+import app.ultimate.core.orSay
+import app.ultimate.launcher.HomeActivity
+import app.ultimate.launcher.SettingsPage
+import app.ultimate.orb.NightActivity
+import app.ultimate.orb.OrbService
+
+/** One tap from reading about a new thing to doing it. */
+object TryIt {
+    /** [to]: a tool's id, `home`, `alfie` (home while he is out, his settings while he isn't), `night`, or `set:` and a settings page. [hint] says what to do there. [fresh]: known to be done, see [app.ultimate.orb.Fresh]. */
+    data class Go(val to: String, val hint: String? = null, val fresh: String? = null)
+
+    /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
+    val links: Map<String, List<String>> = mapOf(
+        "3.54.0" to listOf("alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "echo-teach|Pick a gesture, then tap Start teaching", "echo-teach|Pick a gesture, then tap Start teaching",
+            "set:Gestures|Turn on Ultimate's shade, then swipe down on home", "set:EdgeGestures|Find Pull down from the top and pick Left half", "set:Gestures|Turn on Ultimate's shade, then tap the dots on a notification", "alfie|Tap your helper, then Record", "capture|Tap Video, then the big button", "home|Slide to the globe and tap his face", "", "", ""),
+        "3.53.0" to listOf("home#dig|Slide the clock sideways, then pull down", "home|Slide the clock, then pull one of the lines sideways", "home|Slide the clock to the right to look ahead", "home|Hold any app",
+            "alfie#peek|Cover the top of the phone for a second, then take your hand away", "alfie|Rub your helper back and forth", "alfie#five|Tap two of your phones together, gently", "home|Turn the lights off, then touch the screen",
+            "home|Open an app, then go home", "identities"),
+        "3.52.0" to listOf("night", "night", ""),
+        "3.51.0" to listOf("identities#details", "identities", "movement", ""),
+        "3.50.0" to listOf("", ""),
+        "3.49.0" to listOf("backup#backup", "backup", ""),
+        "3.48.0" to listOf("alfie#make|Tap your helper and say: make my last video fit Discord", "alfie|Tap your helper and say: shrink my last screen recording", "", ""),
+        "3.47.0" to listOf("keeps#keep", "keeps", "", "keeps", "", ""),
+        "3.46.0" to listOf("set:Updates", "", "", "", "", "orb"),
+        "3.45.0" to listOf("watch#wave", "watch"),
+        "3.44.0" to listOf("studio#film", "studio", "studio#transition", "studio", "studio", "studio", "", "identities#scan", "", "squeeze"),
+        "3.43.0" to listOf("mesh", "alfie|Swing your helper round until it clicks, then throw him"),
+        "3.42.0" to listOf("orb#voice", "orb", "inbox", "alfie|Tap your helper and ask: how many likes did I get today?", "inbox"),
+        "3.41.0" to listOf("capture#capture", "capture", "capture", "", "identities", "set:EdgeGestures", "capture", "watch", "watch"),
+        "3.40.0" to listOf("alfie|Swing your helper until he is wound up, then throw him through the edge", "", "mesh", "alfie|Flick your helper gently, then throw him hard", "alfie|Swing your helper round and round", "alfie|Tilt the phone and watch his eyes", "set:Effects"),
+    )
+
+    fun parse(s: String): Go? { if (s.isEmpty()) return null; val head = s.substringBefore('|'); return Go(head.substringBefore('#'), s.substringAfter('|', "").ifEmpty { null }, head.substringAfter('#', "").ifEmpty { null }) }
+    fun of(e: Changelog.Entry): List<Go?> = links[e.version].orEmpty().map(::parse)
+
+    /** Whether this edition has it: a button that goes nowhere is never shown. */
+    fun can(g: Go, tools: Set<String>, pages: List<SettingsPage>, home: Boolean): Boolean = when {
+        g.to == "home" -> home
+        g.to == "alfie" || g.to == "night" -> "orb" in tools
+        g.to.startsWith("set:") -> pages.any { it.name == g.to.removePrefix("set:") }
+        else -> g.to in tools
+    }
+
+    fun open(c: Context, app: UltimateApp, g: Go, onPage: (SettingsPage) -> Unit) {
+        if (g.to.startsWith("set:")) { SettingsPage.entries.firstOrNull { it.name == g.to.removePrefix("set:") }?.let(onPage); return }
+        val out = g.to == "alfie" && OrbService.running
+        val i = when {
+            g.to == "night" -> { runCatching { NightActivity.open(c) }.orSay(c); return }
+            g.to == "home" || (out && HomeActivity.inThisEdition(c)) -> Intent(c, HomeActivity::class.java)
+            else -> Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, if (g.to == "alfie") "orb" else g.to)
+        }
+        app.shell.hideAbout()
+        // What to do there, said on the way. Without him on the screen, his settings come first.
+        val hint = if (g.to == "alfie" && !out) "Switch your helper on first" else g.hint
+        runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)); hint?.let { Toast.makeText(c.applicationContext, it, Toast.LENGTH_LONG).show() } }.orSay(c)
+    }
+}
+
+/** The last version whose news you looked at. */
+object NewsSeen {
+    private fun prefs(c: Context) = c.getSharedPreferences("whats_new", Context.MODE_PRIVATE)
+    fun last(c: Context): String? = prefs(c).getString("seen", null)
+    /** True after an update, until the news were opened. */
+    fun waiting(c: Context) = last(c).let { it != null && it != BuildConfig.VERSION_NAME }
+    fun saw(c: Context) = prefs(c).edit().putString("seen", BuildConfig.VERSION_NAME).apply()
+}
+
+/** What is open on the version page: the news since you last looked, and the history below it. */
+class NewsState(last: String?, private val entries: List<Changelog.Entry> = Changelog.entries, current: String = BuildConfig.VERSION_NAME) {
+    val news: List<Changelog.Entry> = WhatsNew.since(last, current, entries) ?: Changelog.recent(current, 1)
+    val older: List<Changelog.Entry> = entries.drop(entries.indexOf(news.last()) + 1)
+    var all by mutableStateOf(false)
+    var words by mutableStateOf("")
+    var open by mutableStateOf(emptySet<String>())
+    fun toggle(v: String) { open = if (v in open) open - v else open + v }
+    /** The versions to list: a few until you ask for all, or those with every word you typed. */
+    fun shown(): List<Changelog.Entry> { val w = words.trim().split(' ').filter { it.isNotEmpty() }
+        return if (!all) older.take(FEW) else if (w.isEmpty()) older else older.filter { e -> w.all { x -> e.version.startsWith(x) || e.notes.any { it.contains(x, ignoreCase = true) } } } }
+    companion object { const val FEW = 6 }
+}

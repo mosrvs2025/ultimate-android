@@ -126,6 +126,7 @@ internal fun LauncherSettingsSheet(
     val live = LivePreview(repo, allApps, favs, cardData, nowItems)
     // Held here, so coming back from a page finds the list where you left it.
     val hubList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val newsFrom = androidx.compose.ui.platform.LocalContext.current; var unread by remember { mutableStateOf(app.ultimate.home.NewsSeen.waiting(newsFrom)) }
     Column(Modifier.fillMaxSize().nightFill(Color(0xFF080B10)).statusBarsPadding().navigationBarsPadding().testTag(SettingsTags.ROOT)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ if (page != null) onPage(null) else onClose() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, if (page != null) "Back to settings" else "Close settings", tint = Color.White) }
@@ -133,11 +134,14 @@ internal fun LauncherSettingsSheet(
             // Which version this is, always in sight; a tap has the details.
             if (page == null) {
                 Spacer(Modifier.weight(1f))
-                Text("v${app.ultimate.BuildConfig.VERSION_NAME}", color = shown.ink, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(shown.ink.copy(alpha = 0.14f))
-                    .clickable(onClickLabel = "About this version") { onPage(SettingsPage.About) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                Text("v${app.ultimate.BuildConfig.VERSION_NAME}" + if (unread) " \u00b7 New" else "", color = shown.ink, fontSize = 13.sp, modifier = Modifier.padding(end = 8.dp).clip(RoundedCornerShape(50)).background(shown.ink.copy(alpha = 0.14f))
+                    .clickable(onClickLabel = "What's new") { onPage(SettingsPage.About) }.padding(horizontal = 14.dp, vertical = 8.dp))
             }
         }
         val current = page
+        // Read before it counts as seen, so everything since you last looked is open.
+        val news = remember(current == SettingsPage.About) { app.ultimate.home.NewsState(app.ultimate.home.NewsSeen.last(newsFrom)) }
+        androidx.compose.runtime.LaunchedEffect(current) { if (current == SettingsPage.About) { app.ultimate.home.NewsSeen.saw(newsFrom); unread = false } }
         // The effects are tried on a stage of their own and count right away: there is no picture of home to compare them on.
         val setEffects: (Effects) -> Unit = { n -> lightTick(); repo.update { it.copy(effects = n) }; draft?.let { onDraft(it.copy(effects = n)) } }
         if (current == SettingsPage.Effects) {
@@ -154,13 +158,13 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Home -> homeItems(repo, shown, edit)
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
-                SettingsPage.Gestures -> gestureItems(shown, edit)
+                SettingsPage.Gestures -> gestureItems(onPage, shown, edit)
                 SettingsPage.Effects -> effectItems(shown, setEffects) { onPage(SettingsPage.EdgeGestures) }
                 SettingsPage.Charging -> item { androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { app.ultimate.glow.GlowControls() } } }
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
-                SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
-                    if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB)
+                SettingsPage.About, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
+                    if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB, news, onPage)
             }
             if (current.launcherOnly) item { Text("These settings are kept on this phone.", color = Liquid.dim, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)) }
         }
@@ -186,8 +190,7 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Charging -> Icons.Rounded.Bolt
     SettingsPage.EdgeGestures -> Icons.Rounded.SwipeLeft
     SettingsPage.Search -> Icons.Rounded.Search
-    SettingsPage.About -> Icons.Rounded.Info
-    SettingsPage.WhatsNew -> Icons.Rounded.NewReleases
+    SettingsPage.About -> Icons.Rounded.NewReleases
     SettingsPage.Setup -> Icons.Rounded.VerifiedUser
     SettingsPage.Updates -> Icons.Rounded.SystemUpdate
     SettingsPage.App -> Icons.Rounded.AutoAwesome
@@ -219,9 +222,8 @@ internal fun hubSubtitle(
     }
     SettingsPage.Setup -> if (setupTotal > 0) "$setupGranted of $setupTotal allowed on this phone" else page.subtitle
     SettingsPage.Updates -> if (updateVersion != null) "Version $updateVersion ready to install" else page.subtitle
-    SettingsPage.WhatsNew -> "Recent updates · v$versionName"
     SettingsPage.Crashes -> if (crashCount == 0) "No crashes · usage report" else "$crashCount recent · usage report"
-    SettingsPage.About -> "$edition $versionName · device and privacy"
+    SettingsPage.About -> "$edition $versionName · try new things, history"
     else -> page.subtitle
 }
 
@@ -674,7 +676,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.drawerItems(allApps: 
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(onPage: (SettingsPage) -> Unit, s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     item {
         GlassCard(title = "On an empty part of the home screen", accent = s.ink) {
             GesturePicker("Swipe up", s.swipeUp, s.ink) { g -> edit { it.copy(swipeUp = g) } }
@@ -682,6 +684,16 @@ private fun androidx.compose.foundation.lazy.LazyListScope.gestureItems(s: Launc
             GesturePicker("Double tap", s.doubleTap, s.ink) { g -> edit { it.copy(doubleTap = g) } }
             GesturePicker("Press and hold", s.longPress, s.ink) { g -> edit { it.copy(longPress = g) } }
             Text("The letter rail, the apps and the buttons keep their own touches.", color = Liquid.dim, fontSize = 12.sp)
+        }
+    }
+    item {
+        GlassCard(title = "Ultimate's shade", live = s.swipeDown == GestureAction.Shade, accent = s.ink) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Swipe down on home for your controls, music and notifications, in home's colours", color = Color.White, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f).padding(end = 12.dp))
+                GooeySwitch(s.swipeDown == GestureAction.Shade, { v -> edit { it.copy(swipeDown = if (v) GestureAction.Shade else GestureAction.None) } })
+            }
+            if (app.ultimate.BuildConfig.HAS_ORB) Text("In any app: pull from the top", color = s.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onPage(SettingsPage.EdgeGestures) }.padding(vertical = 10.dp))
         }
     }
 }

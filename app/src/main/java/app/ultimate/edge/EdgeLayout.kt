@@ -15,5 +15,8 @@ object EdgeLayout {
     }
 
     /** How many handle windows the settings make (what the battery check reports). */
-    fun windowCount(s: EdgeSettings): Int = listOf(s.leftOn, s.rightOn).count { it } * spans(s.zonesOn, s.split).size
+    fun windowCount(s: EdgeSettings): Int = listOf(s.leftOn, s.rightOn).count { it } * spans(s.zonesOn, s.split).size + (if (s.top != TopPull.OFF) 1 else 0)
+
+    /** The strip over the top edge, as wide as you chose. None on a phone lying on its side, where games and videos fill the screen. */
+    fun top(t: TopPull, w: Int, h: Int, density: Float): Int? = when { t == TopPull.OFF || (w > h && h / density < 480) -> null; t == TopPull.LEFT -> w / 2; else -> w }
 }

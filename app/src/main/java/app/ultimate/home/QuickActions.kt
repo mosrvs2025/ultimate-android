@@ -23,7 +23,7 @@ object QuickActions {
         Item("echo", "Echo", "Feel distance with sound", R.drawable.ic_act_echo),
         Item("air", "Air control", "Hand gestures from across the room", R.drawable.ic_act_echo),
         Item("ruler", "Ruler", "True-size ruler", R.drawable.ic_act_ruler),
-        Item("recorder", "Record", "Record your voice", R.drawable.ic_act_mic),
+        Item("recorder", "Record", "Record voice, video or your screen", R.drawable.ic_act_mic),
         Item("cleanup", "Clean up", "Free up space", R.drawable.ic_act_clean),
     )
 
@@ -41,7 +41,7 @@ object QuickActions {
         val items = available(tools, ShortcutManagerCompat.getMaxShortcutCountPerActivity(context).coerceIn(1, 4))
         ShortcutManagerCompat.setDynamicShortcuts(context, items.map { a ->
             ShortcutInfoCompat.Builder(context, "tool-${a.toolId}").setShortLabel(a.label).setLongLabel(a.longLabel)
-                .setIcon(IconCompat.createWithResource(context, a.icon)).setIntent(open(context, a.toolId)).build()
+                .setIcon(IconCompat.createWithResource(context, a.icon)).setIntent(if (a.toolId == "recorder" && "capture" in tools) app.ultimate.capture.Record.ask(context) else open(context, a.toolId)).build()
         })
     }
 
@@ -81,11 +81,11 @@ class QuickActionsWidget : AppWidgetProvider() {
             setTextViewText(R.id.widget_status, status ?: context.getString(R.string.widget_idle))
             fun open(id: Int, tool: String, code: Int, source: String? = null) = setOnClickPendingIntent(id, PendingIntent.getActivity(context, code, QuickActions.open(context, tool, source), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             open(R.id.widget_echo, "echo", 401); open(R.id.widget_ruler, "ruler", 402)
-            // One tap starts recording (the Recorder opens, so you always see it start); while recording, the same button stops and saves.
+            // Asks voice, video or screen, and starts on the next tap; while the voice recorder runs, the same button stops and saves.
             if (recording) {
                 setOnClickPendingIntent(R.id.widget_record, PendingIntent.getBroadcast(context, 406, Intent(context, QuickActionsWidget::class.java).setAction(ACTION_STOP_RECORDING), PendingIntent.FLAG_IMMUTABLE))
                 setContentDescription(R.id.widget_record, "Stop and save the recording")
-            } else open(R.id.widget_record, "recorder", 403, source = "start")
+            } else setOnClickPendingIntent(R.id.widget_record, PendingIntent.getActivity(context, 407, app.ultimate.capture.Record.ask(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
             open(R.id.widget_root, "home", 404)
             setOnClickPendingIntent(R.id.widget_torch, PendingIntent.getBroadcast(context, 405, Intent(context, QuickActionsWidget::class.java).setAction(ACTION_TORCH), PendingIntent.FLAG_IMMUTABLE))
         }

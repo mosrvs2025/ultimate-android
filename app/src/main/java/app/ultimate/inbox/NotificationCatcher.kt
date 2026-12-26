@@ -10,7 +10,7 @@ import app.ultimate.rules.Event as RuleEvent
 
 /**
  * Android hands every posted notification to this service once the user turns on notification access for Ultimate. It keeps
- * the words, never acts on notifications, and stores nothing outside the phone.
+ * the words, only snoozes or dismisses on explicit user action, and stores nothing outside the phone.
  */
 class NotificationCatcher : NotificationListenerService() {
     private val log get() = (application as UltimateApp).notificationLog
@@ -19,6 +19,7 @@ class NotificationCatcher : NotificationListenerService() {
     // When Android (re)connects the listener, whatever is already in the shade is kept too, so nothing shown while it was
     // paused is lost.
     override fun onListenerConnected() {
+        current = java.lang.ref.WeakReference(this)
         log.connected(true)
         // What is playing (video titles, songs) is kept only if the person switched that on in Footprint.
         if (BuildConfig.HAS_FOOTPRINT) runCatching { app.ultimate.footprint.MediaWatcher.start(applicationContext, android.content.ComponentName(this, NotificationCatcher::class.java)) }
@@ -27,6 +28,7 @@ class NotificationCatcher : NotificationListenerService() {
 
     // Samsung and Android can drop the listener to save battery; asking to be bound again brings it back without the user.
     override fun onListenerDisconnected() {
+        if (current?.get() === this) current = null
         log.connected(false)
         LiveNotifications.waiting.value = emptyMap()
         if (BuildConfig.HAS_FOOTPRINT) runCatching { app.ultimate.footprint.MediaWatcher.stop() }
@@ -95,5 +97,55 @@ class NotificationCatcher : NotificationListenerService() {
         LiveNotifications.remove(sbn.key)
         runCatching { app.ultimate.drive.DriveSignal.onRemoved(sbn.packageName) }
         runCatching { if (!log.paused) log.markFate(sbn.key, Fate.fromReason(reason), System.currentTimeMillis()) }
+    }
+
+    override fun onDestroy() {
+        if (current?.get() === this) current = null
+        super.onDestroy()
+    }
+
+    companion object {
+        private var current: java.lang.ref.WeakReference<NotificationCatcher>? = null
+
+        // Only act on the precise live version that was shown, never a replacement or history row.
+        fun actOnAlert(item: Waiting, snooze: Boolean): Boolean = runCatching {
+            val service = current?.get() ?: return false
+            val live = service.getActiveNotifications(arrayOf(item.key))?.singleOrNull() ?: return false
+            if (!live.isClearable || service.waiting(live) != item) return false
+            if (snooze) service.snoozeNotification(item.key, 900_000L)
+            else service.cancelNotification(item.key)
+            true
+        }.getOrDefault(false)
+
+        /** Opens what tapping it in Android's shade would open, and takes it away when its app asked for that. */
+        fun open(c: android.content.Context, item: Waiting): Boolean {
+            val to = LiveNotifications.intent(item.key) ?: return false
+            if (!go(c, to, null)) return false
+            runCatching { current?.get()?.let { s -> s.getActiveNotifications(arrayOf(item.key))?.singleOrNull()?.takeIf { it.isClearable && it.notification.flags and Notification.FLAG_AUTO_CANCEL != 0 }?.let { s.cancelNotification(it.key) } } }
+            return true
+        }
+
+        /** What its own app offers for it right now, such as Reply or Mark as read. Nothing when it has changed or gone. */
+        fun offers(item: Waiting): List<Offer> = runCatching {
+            val service = current?.get() ?: return emptyList()
+            val live = service.getActiveNotifications(arrayOf(item.key))?.singleOrNull() ?: return emptyList()
+            if (service.waiting(live) != item) return emptyList()
+            live.notification.actions.orEmpty().filter { it.actionIntent != null && !it.title.isNullOrBlank() }.map { Offer(it.title.toString(), it.actionIntent, it.remoteInputs.orEmpty().filter { r -> r.allowFreeFormInput }) }
+        }.getOrDefault(emptyList())
+
+        private fun go(c: android.content.Context, to: android.app.PendingIntent, fill: android.content.Intent?): Boolean = runCatching {
+            val o = if (Build.VERSION.SDK_INT >= 34) android.app.ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(android.app.ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED).toBundle() else null
+            to.send(c, 0, fill, null, null, null, o); true
+        }.getOrDefault(false)
+    }
+
+    /** One of a notification's own buttons. [replies]: it takes words, which go straight to its app and are kept nowhere here. */
+    class Offer(val title: String, private val to: android.app.PendingIntent, private val inputs: List<android.app.RemoteInput>) {
+        val replies get() = inputs.isNotEmpty()
+        fun send(c: android.content.Context, words: String?): Boolean {
+            if (words == null) return go(c, to, null)
+            val fill = android.content.Intent(); android.app.RemoteInput.addResultsToIntent(inputs.toTypedArray(), fill, android.os.Bundle().apply { inputs.forEach { putCharSequence(it.resultKey, words) } })
+            return go(c, to, fill)
+        }
     }
 }

@@ -7,13 +7,13 @@ import org.junit.Test
 
 /** The page model of the one Settings screen: the app's pages are found by typing, and an edition without the launcher has no launcher pages. */
 class SettingsPagesTest {
-    private val appPages = listOf(SettingsPage.About, SettingsPage.WhatsNew, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences)
+    private val appPages = listOf(SettingsPage.About, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences)
 
     @Test fun theSearchBoxFindsTheAppsPagesByKeyword() {
         assertEquals(listOf(SettingsPage.About), SettingsPage.matching("version"))
         assertEquals(listOf(SettingsPage.About), SettingsPage.matching("about"))
-        assertEquals(listOf(SettingsPage.WhatsNew), SettingsPage.matching("changelog"))
-        assertEquals(listOf(SettingsPage.WhatsNew), SettingsPage.matching("what's new"))
+        assertEquals(listOf(SettingsPage.About), SettingsPage.matching("changelog"))
+        assertEquals(listOf(SettingsPage.About), SettingsPage.matching("what's new"))
         assertEquals(listOf(SettingsPage.Crashes), SettingsPage.matching("crash"))
         assertEquals(listOf(SettingsPage.Licences), SettingsPage.matching("licence"))
         assertEquals(listOf(SettingsPage.Licences), SettingsPage.matching("license"))

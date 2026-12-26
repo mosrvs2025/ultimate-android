@@ -4,6 +4,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
+import app.ultimate.core.ToolLaunch
 import app.ultimate.core.UltimateTheme
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -52,7 +53,7 @@ class CaptureShotsTest {
 
     @Test fun readyToRecord() {
         page(CaptureState(), Mode.Screen); save("capture-screen")
-        compose.onNodeWithContentDescription("Start recording the screen").performClick(); compose.onNodeWithText("Camera").performClick(); assertEquals(listOf("main", "Camera"), did)
+        compose.onNodeWithContentDescription("Start recording the screen").performClick(); compose.onNodeWithText("Video").performClick(); compose.onNodeWithText("Voice").performClick(); assertEquals(listOf("main", "Video", "Voice"), did)
         compose.onNodeWithText("My voice").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(Hear.Me, look.hear)
         compose.onNodeWithContentDescription("My face in a bubble").assertExists()
     }
@@ -62,6 +63,31 @@ class CaptureShotsTest {
         compose.onNodeWithText("Pause").performClick(); compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(listOf("pause", "main"), did)
     }
     @Test fun paused() { page(CaptureState(Phase.Paused, Mode.Camera, ms = 3_725_000), Mode.Camera); save("capture-paused"); compose.onNodeWithText("Go on").assertIsDisplayed(); compose.onNodeWithText("Nothing is recorded until you go on").assertIsDisplayed() }
+
+    @Test fun recordAsksWhichAndStartsOnTheNextTap() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF3A6B8A))) { RecordCard(null, false, { did += "turn" }, { did += it.name }, { did += "stop" }, {}, {}) } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); save("record-card")
+        for (w in listOf("voice", "video", "screen")) compose.onNodeWithContentDescription("Record $w").performClick()
+        compose.onNodeWithText("Video uses the back camera").performClick(); assertEquals(listOf("Voice", "Video", "Screen", "turn"), did)
+    }
+    @Test fun whileItFilmsTheCardOnlyStopsIt() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { RecordCard(RecordKind.Video, false, {}, { did += it.name }, { did += "stop" }, {}, {}) } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); compose.onNodeWithText("Filming").assertIsDisplayed(); compose.onNodeWithText("Stop and save").performClick(); assertEquals(listOf("stop"), did)
+    }
+    @Test fun thePageOpensOnWhatIsRunningFirst() {
+        assertEquals(RecordKind.Voice, RecordKind.first(RecordKind.Voice, null, false, false)); assertEquals(RecordKind.Video, RecordKind.first(RecordKind.Voice, Mode.Camera, false, false))
+        assertEquals(RecordKind.Voice, RecordKind.first(RecordKind.Screen, null, true, false)); assertEquals("a recording was opened", RecordKind.Voice, RecordKind.first(RecordKind.Voice, Mode.Camera, false, true))
+    }
+    /** The real voice page, with the same switch on it, turning into the camera page. */
+    @Test fun theRecorderHasVideoOnTheSamePage() {
+        val app = ApplicationProvider.getApplicationContext<UltimateApp>(); val tool = app.tools.first { it.id == "recorder" }; compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { tool.Screen({}, ToolLaunch()) } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); save("record-voice")
+        compose.onNodeWithText("Video").performClick(); compose.mainClock.advanceTimeBy(900); compose.waitForIdle(); compose.onNodeWithText("Tap to film").assertExists()
+        compose.onNodeWithText("Voice").performClick(); compose.mainClock.advanceTimeBy(900); compose.waitForIdle(); compose.onNodeWithText("Tap the button to start").assertExists()
+    }
 
     @Test fun countingDown() {
         Capture.state.value = CaptureState(Phase.Count, Mode.Screen, left = 3); compose.mainClock.autoAdvance = false
