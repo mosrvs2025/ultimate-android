@@ -167,6 +167,7 @@ import app.ultimate.core.UltimateTheme
 import app.ultimate.home.JumpContents
 import app.ultimate.home.JumpActions
 import app.ultimate.core.Tool
+import app.ultimate.launcher.People
 import app.ultimate.core.AppIcon
 import app.ultimate.inbox.LiveNotifications
 import app.ultimate.inbox.News
@@ -221,7 +222,7 @@ class OrbService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this) || app.ultimate.launcher.People.guest(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this) || People.guest(this)) { stopSelf(); return }
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()

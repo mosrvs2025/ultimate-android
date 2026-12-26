@@ -89,7 +89,7 @@ class NewsTest {
     }
 
     @Test fun theVersionPageHasTheNewsAndTakesYouThere() {
-        page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
+        page(Changelog.entries[6].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
         to(hasContentDescription("Try it: Slide the clock, then pull down", substring = true)); save("news-try")

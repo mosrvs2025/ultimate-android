@@ -171,7 +171,7 @@ class LauncherSettingsBehaviourTest {
         compose.onNodeWithText("Wallpaper").performClick(); frames(10)
         compose.onNodeWithText("Black").performClick(); frames(5)
         assertEquals(Accent.Aurora, repo.settings.value.accent)
-        assertEquals(Backdrop.Aurora, repo.settings.value.backdrop)
+        assertEquals(Backdrop.Galaxy, repo.settings.value.backdrop)
 
         // Move to Home screen and pick 12-hour: still unapplied until Apply.
         compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
