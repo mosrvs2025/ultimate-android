@@ -419,10 +419,9 @@ private fun MountPreview(road: RoadState, s: DriveSettings, canAlign: Boolean) {
             }, color = Color.White, fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter)
                 .padding(6.dp).clip(RoundedCornerShape(12.dp)).background(Bg.copy(alpha = 0.90f)).padding(8.dp))
         }
-        if (canAlign) Box(Modifier.align(Alignment.TopStart).padding(6.dp).clip(RoundedCornerShape(16.dp))
-            .background(Bg.copy(alpha = 0.88f))) {
-            Pill(if (guide) "Done" else "Align") { guide = !guide }
-        }
+        if (canAlign) Text(if (guide) "Done" else "Align", color = Color.White, fontSize = 14.sp,
+            modifier = Modifier.align(if (guide) Alignment.TopStart else Alignment.BottomStart).clickable { guide = !guide }.padding(8.dp).clip(RoundedCornerShape(12.dp))
+                .background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 12.dp, vertical = 8.dp))
     }
 }
 
@@ -452,11 +451,12 @@ private fun nearbyStreet(fix: android.location.Location?): String? {
                 }
                 last = if (street == null) null else point
                 result = street?.let { point to it }
-                delay(if (street == null) 60000L else 15000L)
+                delay(if (street == null) 60000L else 10000L)
             } else delay(2000)
         }
     }
-    return result?.takeIf { it.first.distanceTo(fix) <= 180f }?.second
+    // Held a little longer than it takes to ask again, so the line doesn't flip between street and car on the way.
+    return result?.takeIf { it.first.distanceTo(fix) <= 450f }?.second
 }
 
 @Composable
@@ -525,7 +525,7 @@ private fun ParkingCard(fix: android.location.Location?, stationary: Boolean) {
 }
 
 @Composable
-private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, status: String) {
+private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, status: String, signs: SignsNow = SignsNow()) {
     val shape = RoundedCornerShape(24.dp)
     val context = LocalContext.current
     // 12 or 24 hours, as on your home screen.
@@ -537,7 +537,9 @@ private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, st
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(DriveText.speed(mps, mph), color = Color.White, fontSize = 56.sp,
+                val over = signs.over(mps?.let { if (mph) it * 2.23694f else it * 3.6f })
+                val tone by androidx.compose.animation.animateColorAsState(if (over) Color(0xFFFFB74D) else Color.White, label = "speed")
+                Text(DriveText.speed(mps, mph), color = tone, fontSize = 56.sp,
                     fontWeight = FontWeight.Bold, maxLines = 1)
                 Spacer(Modifier.width(9.dp))
                 Column {
@@ -550,8 +552,47 @@ private fun DriveGauge(mps: Float?, mph: Boolean, bearing: Float?, now: Long, st
             }
             Text(status, color = Color(0xFFC2D5DE), fontSize = 14.sp)
         }
-        Text(app.ultimate.launcher.ClockText.time(now, clockStyle, day24), color = Color.White, fontSize = 26.sp,
+        androidx.compose.animation.AnimatedVisibility(signs.limit != null) { LimitSign(signs.limit ?: 0) }
+        Text(app.ultimate.launcher.ClockText.time(now, clockStyle, day24), color = Color.White, fontSize = if (signs.limit != null) 20.sp else 26.sp,
             fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace)
+    }
+}
+
+/** The limit you're under, drawn like the sign it was read from. */
+@Composable
+private fun LimitSign(limit: Int) {
+    Column(Modifier.padding(horizontal = 12.dp).clip(RoundedCornerShape(8.dp)).background(Color.White).padding(2.dp).border(1.5.dp, Color.Black, RoundedCornerShape(6.dp))
+        .padding(horizontal = 8.dp, vertical = 3.dp).semantics(mergeDescendants = true) { contentDescription = "Speed limit $limit" }, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text("LIMIT", color = Color.Black, fontSize = 10.sp, fontWeight = FontWeight.Bold, lineHeight = 11.sp)
+        Text("$limit", color = Color.Black, fontSize = 27.sp, fontWeight = FontWeight.Black, lineHeight = 28.sp)
+    }
+}
+
+/** Parked: asks when it isn't sure (unless Alfie is asking), counts down when it is, and sums up the drive once it's over. */
+@Composable
+private fun ParkedCard(mph: Boolean) {
+    val p by ParkTalk.now.collectAsState()
+    val now = p ?: return
+    if (!now.done && app.ultimate.orb.OrbService.running) return
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Color(0xFF12343A)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(if (now.sure) "Parked" else "Are you parked?", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text(if (now.done) now.line(mph) else now.why, color = Color(0xFFC2D5DE), fontSize = 15.sp)
+            }
+            if (now.done) IconButton({ ParkTalk.now.value = null }) { Icon(Icons.Rounded.Close, "Dismiss", tint = Dim) }
+        }
+        if (!now.done) {
+            if (now.sure) {
+                val left = remember(now.atMs) { androidx.compose.animation.core.Animatable(1f) }
+                LaunchedEffect(now.atMs) { left.animateTo(0f, androidx.compose.animation.core.tween((now.endsAtMs - System.currentTimeMillis()).coerceIn(1, ParkTalk.SOON_MS).toInt(), easing = androidx.compose.animation.core.LinearEasing)) }
+                Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(Color(0xFF32404D))) { Box(Modifier.fillMaxWidth(left.value).height(4.dp).background(Accent)) }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Pill(if (now.sure) "Finish now" else "Yes, finish up") { ParkTalk.answer?.invoke(true) }
+                Pill("Still driving") { ParkTalk.answer?.invoke(false) }
+            }
+        }
     }
 }
 
@@ -665,7 +706,7 @@ private fun DrivePage(
         else -> "GPS active"
     }
     val gauge: @Composable () -> Unit = {
-        DriveGauge(mps, s.mph, bearing, now, status)
+        DriveGauge(mps, s.mph, bearing, now, status, road.signs)
         if (checkLights && street != null) Note("Check headlights")
         if (!located) Pill("Allow location", onAllowGps)
     }
@@ -705,6 +746,7 @@ private fun DrivePage(
             Pill("Start GPS trip") { TripGpsService.start(context) }
         }
         if (!logging && gpsMessage.isNotBlank()) Note(gpsMessage)
+        ParkedCard(s.mph)
         // The next turn from Google Maps or Waze, biggest of all.
         NextTurnCard(onOpenNav = openMaps)
         gauge()
@@ -770,7 +812,7 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
                 Text(when {
                     dash.keptJustNow != null -> "Keeping: ${dash.keptJustNow}. Current clip saves when it ends."
                     dash.error != null -> dash.error
-                    dash.recording -> "Holds the newest ${s.limitGb} GB, then records over the oldest"
+                    dash.recording -> "Keeps the newest ${s.limitGb} GB"
                     else -> "Records over its oldest clips. Bumps, sudden stops and Keep this save one for good."
                 }, color = if (dash.error != null && !dash.recording) Rec else Dim, fontSize = 14.sp)
             }
@@ -783,10 +825,9 @@ private fun DashPanel(canAlign: Boolean, s: DriveSettings, dash: DashState, road
                 MountPreview(road, s, canAlign)
                 inset?.let { id -> LinkedInset(id, Modifier.align(Alignment.BottomEnd)) { inset = null } }
             }
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                Text("Clip ${dash.recordedMs/1000}s / 60s",color=Color.White,fontSize=14.sp)
-                Text(DriveText.size(dash.clipBytes),color=Dim,fontSize=14.sp)
-                Text(if (dash.listening) "No sound · listening for chime" else if (dash.sound) "Sound on" else "Sound off",color=if (dash.listening) Accent else Dim,fontSize=14.sp)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("${dash.recordedMs / 1000} of 60 s · ${DriveText.size(dash.clipBytes)}", color = Color.White, fontSize = 14.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text(if (dash.listening) "Listening for chime" else if (dash.sound) "Sound on" else "Sound off", color = if (dash.listening) Accent else Dim, fontSize = 14.sp, maxLines = 1)
             }
             ClipTrack(dash.recordedMs, stalled)
         }
@@ -945,6 +986,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
             Toggle("Front camera belt check (experiment)", "While the reminder shows, the front camera looks for a belt strap across your chest and says if it sees one. It can't tell if the belt is clicked in. Needs a phone that runs both cameras at once; the front camera stays on with the dash cam and nothing from it is saved. Starts with the next dash cam start.$status", s.beltCam) { v -> store.update { it.copy(beltCam = v) } }
         }
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
+        Toggle("Notice when I've parked", "Taking the phone out of its holder or the car's Bluetooth going off ends the drive: it saves the spot and stops filming. You get a few seconds to say no.", s.parkSense) { v -> store.update { it.copy(parkSense = v) } }
         KeepBlueprint("Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.")
         Toggle("Stamp time, speed and place", "Burned into the video, like a dash cam", s.stamp) { v -> store.update { it.copy(stamp = v) } }
         Toggle("Keep trip reports", "Distance, time, the route, and where the road was bumpy or you braked hard. Also counts Wi-Fi networks passed. Kept only on this phone", s.trips) { v -> store.update { it.copy(trips = v,autoTrip = v && it.autoTrip) } }
@@ -968,6 +1010,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
             Toggle("Warn when closing in fast", "When the car ahead slows hard and there are under two seconds left", s.warnBrake) { v -> store.update { it.copy(warnBrake = v) } }
             Toggle("Tell me when traffic moves", "When you're stopped and the car ahead pulls away", s.warnMoved) { v -> store.update { it.copy(warnMoved = v) } }
             Toggle("Tell me when the light turns green", "When you're waiting at a red light it can see", s.warnGreen) { v -> store.update { it.copy(warnGreen = v) } }
+            if (SignReaders.able()) Toggle("Read road signs", "Speed limits, stop signs and words painted on the road. It shows them and never says them. Any other writing, like number plates, is dropped at once and never kept.", s.signs) { v -> store.update { it.copy(signs = v) } }
             Toggle("Say warnings out loud", "After the tone, like a navigation prompt", s.speak) { v -> store.update { it.copy(speak = v) } }
             Toggle("Keep the clip after a braking warning", "Saved to your gallery, like after a bump", s.keepNearMiss) { v -> store.update { it.copy(keepNearMiss = v) } }
             Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }

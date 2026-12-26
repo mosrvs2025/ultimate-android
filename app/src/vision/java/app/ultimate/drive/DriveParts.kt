@@ -21,7 +21,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Fullscreen
+import androidx.compose.material.icons.rounded.FullscreenExit
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -96,9 +100,15 @@ internal fun LiveView(road: RoadState, mph: Boolean, hoodLine: Float = RoadFilte
                     drawRect(c, Offset(s.left * size.width, band.y(s.top,f.height) * size.height), Size(s.width * size.width, (s.bottom - s.top) * f.height / band.height * size.height), style = Stroke(if (lead) 3.dp.toPx() else 1.dp.toPx()))
                 }
             }
-            if (portrait) Text(if (full) "Road view" else "Full frame", color = Color.White, fontSize = 14.sp,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(RoundedCornerShape(12.dp))
-                    .background(Color.Black.copy(alpha=.72f)).clickable { full = !full }.padding(horizontal=12.dp,vertical=14.dp))
+            // Small on the picture, but a full finger's worth to tap.
+            if (portrait) Box(Modifier.align(Alignment.TopEnd).size(48.dp).clickable { full = !full }, contentAlignment = Alignment.Center) {
+                androidx.compose.material3.Icon(if (full) Icons.Rounded.FullscreenExit else Icons.Rounded.Fullscreen, if (full) "Road view" else "Full frame", tint = Color.White,
+                    modifier = Modifier.size(30.dp).clip(CircleShape).background(Color.Black.copy(alpha = .45f)).padding(4.dp))
+            }
+            val sign = road.signs.sign?.takeIf { tick - road.signs.signAtMs in -1_000L..SignWatch.SHOW_MS }
+            val told = if (road.slipped) "Phone moved · warnings paused" else sign?.text
+            if (told != null) Text(told, color = if (road.slipped) Color.White else Color.Black, fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(10.dp).clip(RoundedCornerShape(12.dp)).background(if (road.slipped) Color.Black.copy(alpha = .7f) else Color(0xFFFFD54F)).padding(horizontal = 14.dp, vertical = 7.dp))
             v?.lead?.let { l ->
                 Text(RoadText.distance(l.distanceM, mph), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold,
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp).clip(RoundedCornerShape(8.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 8.dp, vertical = 3.dp))
