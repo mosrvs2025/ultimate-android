@@ -203,6 +203,7 @@ if __name__ == "__main__":
     out = '<?xml version="1.0" encoding="utf-8"?>\n<!-- Written by scripts/watch-face.py. Change that, not this. -->\n' + re.sub(r"(<(?:Group|PartDraw|PartText|PartImage|DigitalClock|ListOption|ColorOption|ComplicationSlot|Condition|Compare|Scene|UserConfigurations)\b)", r"\n\1", face()) + "\n"
     if "--pretend" in sys.argv:
         # Only for a picture: an emulator has no pulse, steps or weather, so this shows how they would look. Never ship it.
+        out = out.replace(escape(NIGHT), "1 == 2")  # Awake, whatever the time is there.
         for k, v in {"WEATHER.IS_AVAILABLE": "1 == 1", "WEATHER.IS_DAY": "1 == 1", "WEATHER.CONDITION": "14", "WEATHER.TEMPERATURE": "61", "WEATHER.DAY_TEMPERATURE_LOW": "48", "WEATHER.DAY_TEMPERATURE_HIGH": "70", "HEART_RATE": "72", "STEP_COUNT": "12480", "STEP_PERCENT": "64"}.items():
             out = out.replace("![%s]" % k, "1 == 2").replace("[%s]" % k, v)
     xml.dom.minidom.parseString(out)
