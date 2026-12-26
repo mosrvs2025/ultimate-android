@@ -4,8 +4,8 @@
 > physical device, it says so. Read this first; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Section 1 is as of 3.58.0. Sections 4 to 11 were written between 1.89.0 and 3.54.0 and say so where it matters; for anything newer, `CHANGELOG.md` and the
-> page for that feature are right and this page is not.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.59.0 and say so where it matters.
+> For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
@@ -16,13 +16,8 @@
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
-| Tools in Ultimate+ | **40** (measured by `ToolInventoryTest` at 2.7.0; the table in section 4 is as of 1.89.0 and is not regenerated) |
-| Tools in Ultimate (offline) | **31** (measured) |
+| Tools | Counted from the app: [TOOLS.md](TOOLS.md) |
 | Language and size | Kotlin and Compose, about 58,000 lines in `app/` and `wear/`, plus Java (SSH) and a small C bridge (`app/src/main/cpp/needle_jni.c`) |
-
-How this state was reached: `main` had been left at v1.86 (`9667a2f`, PR #23) while versions 1.87 to 1.89 lived on
-`claude/spatial` in a draft PR (#24). Nothing was lost or duplicated: `main` held only two merge commits that
-`claude/spatial` did not, and they add no content. Every other development branch was already contained in `main`.
 
 ## 2. Check it yourself
 
@@ -46,58 +41,10 @@ and permissions each gets.
 | Studio, Traffic Inspector, Squeeze, Video to audio, Pluck | `app.ultimate.studio`, `.traffic`, `app.squeeze`, `.audio`, `app.pluck` | Single-purpose apps from the same code |
 | Wear OS watch app (`wear` module) | `app.ultimate.plus` | Installed on the watch; same package and key as Ultimate+ |
 
-## 4. Tool inventory (Ultimate+; table as of 1.89.0, 38 tools; 40 at 2.7.0 including Room scan and World Scan)
+## 4. Tools
 
-Produced by `ToolInventoryTest`, which lists `UltimateApp.tools` per edition (`app/build/tool-inventory-<edition>.txt`).
-Descriptions are each tool's own tagline.
-
-| # | id | Tool | In | What it says it does |
-| --- | --- | --- | --- | --- |
-| 1 | `watch` | Watch | Ultimate+ only | Control the phone from your watch: flick, twist and shake, tap its buttons, or use the watch face as a water trackpad for a liquid cursor (`WatchPad`, `vision/WatchPadControl`, `wear/PadActivity`) |
-| 2 | `launcher` | Home screen | Ultimate+ and Ultimate | Makes Ultimate your Android home screen: time, favourites, Now pods and a gooey letter rail, optionally over every app (`EdgeRailService`); long-press and pull an app to fling it to another device on the mesh (`launcher/`, `mesh/Fling*`); looks (Aurora, Terminal, Paper, Zen, Tiles, Dusk, Mirror, Pulse) built from mixable parts, shareable as a line of text (2.30.0); living looks that change by time of day, focus or the step goal, and accent colours matched to the wallpaper (2.31.0); home cards for your activity rings, heart rate and shared cameras (2.32.0); saved looks and a QR for any look (2.33.0); five home styles beyond the list (Pages, Hive, Dial, Metro, Prompt) and a launcher web search that works (2.34.0); look studio on every settings page with Peek (2.35.0–2.36.0); Pulse dark HUD look, HUD tokens, HUD Sensors traces and pulsing Blueprint map (2.37.0, `docs/LAUNCHER_LOOKS.md`). |
-| 2 | `hid` | Keyboard & mouse | Ultimate+ only | The phone as a Bluetooth HID keyboard, mouse and media keys for any computer, TV or headset; liquid trackpad; the watch trackpad can drive it (`hid/HidReports`, `hid/HidLink`) |
-| 2 | `spheres` | Step inside | Ultimate+ only | Capture a place as 360° spheres placed by ARCore orientation (`spheres/SphereStitch`, `SphereTour`, `SphereStore`, `SphereCapture`); walk between them on the phone or in a headset browser (`assets/spheres.html`, `/spheres/<place>/` on Send to computer) |
-| 2 | `friends` | Walk with friends | Ultimate+ only | Tells chosen chats (Discord webhook, Telegram bot, ntfy topic) when the watch says a walk started; opt-in, name and walk/run only (`social/`) |
-| 2 | `movement` | Movement | Ultimate+ only | Distance, laps, pace and sensor agreement from your own sensors, with calibration from known courses; see docs/MOVEMENT.md |
-| 2 | `mesh` | Octopus Mesh | Ultimate+ only | Your devices find each other, share sensors and work; fling apps, links and files; map where every device is from sound-measured distances (`HouseLayout`), place you on it from the watch beacon (`WhereAmI`), and serve it to a headset browser in WebXR (`assets/house_xr.html`, `/house` on Send to computer) |
-| 3 | `ssh` | SSH and SFTP | Ultimate+ only | Approved computers only |
-| 4 | `hosts` | SSH hosts | Ultimate+ only | Connect to your servers |
-| 5 | `checkup` | Phone checkup | both | Security, privacy and what your apps can reach |
-| 5b | `tune` | Tune | both | Speed, battery and thermal coach — no root (`tune/`, `docs/TUNE.md`, added 2.43.0) |
-| 6 | `studio` | Studio | both | Turn your clips and music into a film. Offline. |
-| 7 | `recorder` | Recorder | both | Record voice or music, even with the screen off |
-| 8 | `photos` | Photos | both | Resize, crop and remove location from photos |
-| 9 | `prompter` | Teleprompter | both | Read your script while you film |
-| 10 | `recipes` | Recipes | both | Chain tools together and automate them |
-| 11 | `squeeze` | Squeeze | both | Shrink videos to a fraction of the size |
-| 12 | `audio` | Video to audio | both | Video to MP3, plus audio cutting, converting, speed, joining, Smart (variable-rate) sizes, splitting into parts (2.28.0) and Opus (2.29.0), see `docs/AUDIO.md` |
-| 13 | `pluck` | Pluck | both | Extract any app's APK and see what's inside |
-| 14 | `sound-meter` | Sound meter | both | See your sound. Save and compare your space. |
-| 15 | `echo` | Echo | both | Feel movement near the phone, with sound you can't hear |
-| 16 | `ruler` | Ruler | both | A true-size ruler on your screen |
-| 17 | `air` | Air control | both | Control your phone with hand gestures, from across the room |
-| 18 | `spatial` | Spatial | both | Your watch's distance, Wi-Fi map, and the places you're in |
-| 19 | `playground` | Playground | both | Play a piano on your desk, draw in the air, put stickers on your face |
-| 20 | `echo-camera` | Echo camera calibration | both | Let the camera teach Echo how far your hand really is |
-| 21 | `echo-teach` | Teach Echo | both | Show the camera a few gestures; Echo learns them by sound, for use with the camera off |
-| 22 | `traffic` | Traffic inspector | Ultimate+ only | See who your apps talk to, live |
-| 23 | `network` | Network scanner | Ultimate+ only | Every device on your Wi-Fi and what it exposes |
-| 24 | `send` | Send to computer | Ultimate+ only | Files to and from any computer on your Wi-Fi |
-| 25 | `files` | Files | both | Browse, organise and install from your storage |
-| 26 | `inbox` | Notification history | both | Search every notification, even unsent ones |
-| 27 | `clips` | Clipboard | both | Everything you copied, kept and searchable |
-| 28 | `cleanup` | Clean up | both | Swipe, de-duplicate and free space |
-| 29 | `storage` | Storage | both | See exactly what fills your phone |
-| 30 | `terminal` | Terminal | both | Run commands on your phone |
-| 31 | `orb` | Floating helper | both | Ultimate on top of every app |
-| 32 | `rules` | Rules | both | When this happens, do that |
-| 33 | `focus` | Focus | both | A little companion that keeps you on task |
-| 34 | `timeline` | You | both | How you're doing: body, mind, days and what your phone knows |
-| 35 | `health` | Health | both | Steps, sleep, heart and body from your watch, and how they relate to your phone use |
-| 36 | `gesture-studio` | Gesture Studio | both | Every sense on one screen: teach a gesture once and the phone, watch and Echo all learn it |
-| 37 | `screentime` | Screen time | both | Where your time goes, with gentle limits |
-| 38 | `sensors` | Sensors | both | Every sensor in your phone, live |
-| 39 | `identities` | Identities | both | On-device environment identities (Home, Work, Car, Gym, Sleeping, Walking, custom places) with transparent evidence, duty-cycled sensing, salted radio hashes and `identity:*` Rules bus keys (`identities/`, `docs/IDENTITIES.md`, added 2.44.0) |
+[TOOLS.md](TOOLS.md) lists every tool with what it says about itself. It is made from what the app really registers (`ToolInventoryTest`, then
+`scripts/tools-md.py`), so it can't remember a tool that is gone.
 
 Not tools but part of the product: the Home screen (search bar, body pulse, live cards, tools), Settings (one screen since
 2.45.0, see below), the Library and Activity tabs, the Open-with player (`PlayerActivity`, section 6.11), and background services.
@@ -198,8 +145,10 @@ and `CameraRange` (camera-assisted calibration), `LearnedGestures.kt` and `Neura
 `GestureModel` k-nearest, `TinyNet` a small neural network, `GestureBrain` which uses the network only when it beats example
 matching on held-back examples; trained on the phone from examples the camera labels), `VoiceGate` (ignores your voice on
 phones whose microphone is always processed), `EchoService` (foreground service), `EchoBench` (hardware probe).
-UI: Reach, Echogram, Space, Spectrum tabs; "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo"
-(`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
+UI (3.59.0): one picture (`EchoScene`) of your hand among measured distances, one button, and what the hand does (`EchoHands`): just look, volume,
+brightness, or play notes. `AirDial` takes hold of a hand that stays still, turns with it and lets go when it stays still again or leaves; both are pure and
+tested. The echogram, space map, spectrum, bench and camera calibration are under The lab. Leaving stops the microphone unless a rule listens for
+Echo or you keep a dial on. "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo" (`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
 camera says when the gesture was done, the 0.6 s of sound before that is kept, and only if a hand was heard in it. Echo guesses each
 one from what it knew before it is told, which is the score on the screen. New examples are added to the old ones (150 each at most). Research notes: `docs/ECHO_RESEARCH.md`.
 
@@ -254,7 +203,7 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 ### 6.8 Orb
 `orb/OrbService.kt` (overlay service: the floating orb, bloom of actions, peek notes, drop target, glance badge),
 `OrbMath.kt`, `OrbTool`. Spatial can open and close it when your watch comes close to or moves away from the phone
-(`OrbService.BLOOM`/`CLOSE`, opt-in). Design notes: `docs/LIVING_SURFACE.md`.
+(`OrbService.BLOOM`/`CLOSE`, opt-in). More: [HELPER.md](HELPER.md).
 
 ### 6.9 Spatial
 `spatial/`: `SpatialEngine` (Wi-Fi RSSI of the connected network and a scan list, the watch's BLE beacon through a service
@@ -330,50 +279,14 @@ Verified by tests (pure logic) versus **not verifiable without hardware**:
   `scripts/fetch-models.sh`. A checkout without them builds a degraded app silently; CI and the release workflow now
   check for that.
 
-## 9. Branches and pull requests
+## 9. How it is checked
 
-All 26 other development branches are fully contained in `main` or in `claude/spatial` (zero commits of their own).
-They are kept, not deleted, and can be pruned. The pull requests #1 to #23 are merged. Open at the time of writing: #24
-(the sync, merged as part of this work).
+Every version runs the unit tests of Ultimate+, Ultimate, Squeeze and the watch app, lint, and minified builds of every edition, on a computer and
+again on GitHub before it is published. `terminal-smoke.yml` and `watch-face.yml` run the terminal and the watch app on emulators. `release.yml` then
+refuses to publish an APK with the wrong key, version, models or permissions (section 7).
 
-| Branch | Status |
-| --- | --- |
-| `main` | The reference. After this sync: v1.89.0 build 103 |
-| `claude/spatial` | v1.89.0 source (PR #24), merged into `main` |
-| `claude/*` (all others), `ccr-*`, `integration/consolidate`, `codex/living-command-surface`, `codex/terminal-navigation-fix` | Already in `main`; nothing to integrate |
-| `codex/ultimate-ssh` | **Not merged, deliberately.** An older stand-alone import with its own root commit (no merge base with `main`); every file it has already exists in `main`, which has since moved far beyond it (the SSH client, terminal and orb were carried into `main`). Merging would only add unrelated history |
+None of that has a camera, microphone, speaker or radio in it. What only a phone can show is listed in section 8 and in each feature's page.
 
-## 10. Tests performed
+## 10. What is next
 
-Run on the code of v1.89.0 plus the release-tooling commit (the documentation commits after it change no code), on Linux
-with JDK 17 and Robolectric (no device):
-
-| Check | Result |
-| --- | --- |
-| Unit tests, Ultimate+ (`testUltimateplusDebugUnitTest`) | 600 run, 0 failures, 0 errors, 11 skipped |
-| Unit tests, Ultimate (`testUltimateDebugUnitTest`) | 536 run, 0 failures, 0 errors, 0 skipped |
-| Unit tests, Squeeze (`testSqueezeDebugUnitTest`) | 536 run, 0 failures, 0 errors, 4 skipped |
-| Unit tests, watch (`wear`, `testReleaseUnitTest`) | 9 run, 0 failures |
-| Tool inventory (`ToolInventoryTest`) | Ultimate+ 38 tools, Ultimate 31, unique ids, minimum 30 enforced for Ultimate+ |
-| Android lint, every edition | passed (no errors) |
-| `assembleRelease`, phone editions and watch | built, minified |
-| Signature | every APK carries the certificate in section 1 (`apksigner verify --print-certs`) |
-| Completeness | the three MediaPipe `.task` models and the real Local AI engine are inside Ultimate+ and Ultimate; Ultimate has no INTERNET permission |
-
-The single-purpose editions other than Squeeze run the same shared tests in GitHub's CI (`android.yml`). Skipped tests are
-tests marked ignored in the source (hardware-dependent). The same checks are repeated by `release.yml` before anything is
-published.
-
-Cannot be run here: anything needing the phone's camera, microphone, speaker, radios or the watch (see section 8). The
-emulator smoke test runs in GitHub Actions on pull requests.
-
-## 11. Next recommended improvements
-
-1. Validate Spatial on the real phone and Watch Ultra and tune `ProximityZones` from recordings (Record for training exists).
-2. Feed the watch's motion, the camera hand pose and Echo into `SpatialModel`, and put the intent engine in front of
-   more decisions than the pinch.
-3. Watch-side matching of taught patterns so they count all day, then anomaly bookmarks.
-4. A larger optional Local AI model, keeping direct `PhoneCommands` for device controls.
-5. Train a first personal gesture model from recordings; compare it with the current small networks on held-back data.
-6. Move the signing identity checks into a reusable script so local builds and CI share them.
-7. Prune merged branches; add repository topics and a short description so other tools find this file.
+[ADAPTIVE_INTELLIGENCE_RESEARCH.md](ADAPTIVE_INTELLIGENCE_RESEARCH.md) keeps the list: what was planned, what was built and what is still open.

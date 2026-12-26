@@ -65,7 +65,7 @@ Shows which servers chosen apps talk to, live, using a local VPN. The VPN is onl
 
 ## Octopus Mesh (Ultimate+)
 
-Trusted devices on the same Wi-Fi share work with no server: each device decides for itself where a task runs (small ones stay local as a "reflex", heavy ones go to the cheapest device) and fails over when a device disappears. Off by default; pairing code required; a live bar with Disconnect shows while it runs. Design, measured results, limits and roadmap: [docs/octopus-mesh.md](octopus-mesh.md).
+Trusted devices on the same Wi-Fi share work with no server: each device decides for itself where a task runs (small ones stay local as a "reflex", heavy ones go to the cheapest device) and fails over when a device disappears. Off by default; pairing code required; a live bar with Disconnect shows while it runs. How it works, what was measured and its limits: [MESH.md](MESH.md).
 
 ## Editions: building a tool as its own app
 
@@ -132,17 +132,23 @@ Drafts reference original files rather than bundling them. Deleting/moving origi
 
 See [`docs/app-investigations/capcut-19.4.0.md`](app-investigations/capcut-19.4.0.md) for artifact evidence, independent implementation choices and the next useful inputs.
 
+## Preview builds beside the real app
 
-## Repository migration
+| Build | Command or workflow | App id |
+| --- | --- | --- |
+| Orbit preview | `gradle -PorbitPreview=true :app:assembleUltimateplusRelease` | `app.ultimate.orbitpreview` |
+| Companion | **Ultimate Companion APK** in Actions, or `-PcompanionBuild=true` | `app.ultimate.companion` |
 
-Imported from `mosrvs2025/rea`, branch `claude/android-app-redesign-nrs3yt`, commit `881c510`. The original history and investigation evidence remain in REA. Use this repository for future Ultimate feature branches; bring any later Ultimate changes from REA here before merging concurrent work. No REA source was deleted.
+Both install next to Ultimate+ with their own empty data, so nothing you use is touched. Companion keeps readable crash reports. It is signed with
+its own permanent key from the `COMPANION_KEYSTORE_BASE64` and `COMPANION_KEYSTORE_PASSWORD` secrets, and the workflow asks for a version code higher
+than every earlier Companion's. Keep that key too: without it, installed Companions can't be updated.
 
-Build from the root with JDK 17, Gradle 8.9 and Android SDK 35. `main` is the working base for this standalone project. Start future Ultimate feature branches here; use REA only for separate reverse-engineering work.
+## Pictures and videos
 
-GitHub secrets do not move between repositories. Before publishing updates, configure the existing permanent signing key here; a locally debug-signed build cannot update an APK signed with the previous release key. The companion release workflow is available here as a manual workflow; configure the COMPANION signing secrets before running it.
+- `-Pscreenshots` makes the screenshot tests write the app's own screens to `docs/screenshots`, with made-up names and data.
+- `node scripts/galaxy/panels.js` puts them in the README's wide pictures (`docs/readme`).
+- `scripts/promo/make.sh OUT_DIR` makes the two short videos, with Alfie's own voice, and their looping previews.
 
-The migration also includes Claude's terminal and floating-orb changes through REA commit `9f2c077b9a763a27ff9a79054d4696d749bee1bc`, reconciled with the SSH foreground-service manifest entry. Continue Ultimate development in this repository.
+## Where it came from
 
-### Living command surface (1.31 preview)
-
-Home now centers on an orb with nearby tools ranked from local use over the last 48 hours. Tap the orb for live shortcuts, hold a tool for its results, and use the in-tool orb to jump between recent tools, results, Home and Activity. Tilt can be switched off. Failed jobs leave a clearable reminder. See [interaction details and device-test limits](LIVING_SURFACE.md).
+Ultimate began in `mosrvs2025/rea`, which keeps the history before the move.

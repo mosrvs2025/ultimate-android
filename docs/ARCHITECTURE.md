@@ -64,7 +64,7 @@ Echo is sonar made from the speaker and microphone:
 - Echo records and keeps no audio.
 - It runs only after you press Start, under a microphone foreground service. That service shows a notification with
   Stop the whole time.
-- When you leave the screen, it stops unless a rule is listening.
+- When you leave the screen it stops, unless a rule listens for Echo or you chose to keep a dial on (that one stops after 20 minutes without a hand).
 
 **Fallbacks:**
 
@@ -84,12 +84,12 @@ Echo is sonar made from the speaker and microphone:
 5. **Failure stays contained.** A module catches its own errors into its own state, and the bus never lets one
    module stall another.
 6. **One look, distinct interactions.** Modules share the theme, the gooey motion and the orb. Each has its own
-   interaction: Echo is a field of sound you move through, not a dashboard.
+   interaction: Echo is a sky your hand moves through, not a dashboard.
 
 ## What came of the next increments
 
 All four plans that stood here are built: **Vision** (`src/vision`: hands, face, road, signs), **Local AI** (`ai/`, see [LOCAL_AI.md](LOCAL_AI.md)),
-**Mesh** (`mesh/`, see [octopus-mesh.md](octopus-mesh.md)) and **Echo gestures** (`echo/EchoGestures`, `NeuralGestures`).
+**Mesh** (`mesh/`, see [MESH.md](MESH.md)) and **Echo gestures** (`echo/EchoGestures`, `NeuralGestures`).
 
 Modules added since, and where they are described: Alfie (`orb/`, [HELPER.md](HELPER.md)), talking to him (`voice/`, [VOICE.md](VOICE.md)), Places (`identities/`,
 [IDENTITIES.md](IDENTITIES.md)), Moments (`moments/`, [MOMENTS.md](MOMENTS.md)), Drive (`drive/`, [DRIVE.md](DRIVE.md)), Capture (`capture/`, [CAPTURE.md](CAPTURE.md)), edge gestures
@@ -123,8 +123,3 @@ Rules for these layers:
 5. **Combinations come from the bus, not from modules knowing each other**: a rule can react to a lap, to a phone coming within arm's reach, or to a new device joining, because those are ordinary signals.
 
 Known structural debt (not fixed in 2.12.0): two spatial stores (`room/` and `worldscan/`) with different map models; `context/Motion.kt` duplicates part of `fusion/Pdr` for the live "walking" UI bend; the mesh has no forward secrecy and the pairing code is the only secret.
-
-## Related repositories (inspected for 2.12.0, kept independent)
-* **ghostnode**: local Needle tool proposals with approval for every action, plus an unimplemented plan for "authenticated encrypted transport, revocation and replay tests". Ultimate's mesh now has the sealed transport and replay tests that plan describes; ghostnode's envelope idea of an explicit `expiresAt` per request is equivalent to `MeshWire.MAX_SKEW_MS`. Its rule that even read-only tool calls need a visible approval matches lending being off by default. No code was copied: its JNI/Needle integration duplicates what `ai/` already has.
-* **ShatterOS**: several screens as windows onto one world, laid out by hand in millimetres. The reusable idea is the layout: the mesh can now measure the distance between two phones by sound, which could place ShatterOS viewports automatically. That is a feature for ShatterOS to consume, so nothing was merged.
-* **videocompress**: a README for a Needle-driven media assistant; Ultimate's Squeeze and palette already cover it. Nothing to integrate.

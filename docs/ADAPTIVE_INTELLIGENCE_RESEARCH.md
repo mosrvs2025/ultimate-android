@@ -129,3 +129,13 @@ A toolbox waits to be opened. The direction is still a phone that keeps a quiet 
 sure, and says why. Every automatic act can be read, undone and turned off, and "no" teaches it.
 
 The measure of success is not how many things it can do. It is how often it does nothing, and is right when it does.
+
+## Finding combinations nobody designed
+
+`context/ComboMiner.kt` looks through what happened and what was done, and reports "X and Y, shortly before Z" only when it happened at least five
+times on more than one day, at least four times as often as chance, and in at least 60% of cases. Two things count as a combination only when together they
+foretell Z 25 points better than either alone. It is counting, with no model.
+
+On twelve made-up months of 220 events a day it found the planted pair 12 times of 12 and the planted single 11 of 12, and found nothing in twelve months of pure
+noise. That shows it doesn't invent things. It doesn't show that a real phone has such pairs. Nothing feeds it yet: that would need a record of what
+was sensed and opened, with a switch and Forget.

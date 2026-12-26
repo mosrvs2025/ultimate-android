@@ -24,6 +24,7 @@ A galaxy turns slowly behind your apps. Stars shift as you tilt the phone, and r
 - **A list, not a wall of icons.** Slide along the letters and every app is under your thumb. Prefer a grid, honeycomb, cube, shelf or a terminal prompt? Pick one.
 - **Start menu and taskbar.** Tap the bottom left corner for your apps, what you opened last, looks and lock, like on a computer.
 - **People.** Everyone who uses the phone gets their own home, and guests see only what you allow.
+- **It learns, and you can check.** Suggestions above your favourites follow the time and the place. Hold one to say not now, and Settings shows how often it was right.
 - **Slide through your day.** Pull the clock back and home shows any moment of the last four weeks: what played, who wrote, how much battery was left.
 
 ## This is Alfie
@@ -32,7 +33,23 @@ A galaxy turns slowly behind your apps. Stars shift as you tilt the phone, and r
 
 He floats over whatever you're doing. Throw him and he splats on the glass; throw him hard enough and he goes through it and comes back in from the other side. He looks at you as you tilt the phone, gets sleepy with the battery, and waves back from your watch.
 
-He's useful too. Hold him and talk: "where did I park?", "play something", "keep that". He finds updates, reminds you, and passes a question on to the AI app you already use.
+He's useful too. Hold him and talk: "where did I park?", "play something", "send that to Mom", where *that* is whatever you just took, made or copied. When you pick up your phone after a while he says who needs you and how many can wait. He finds updates, reminds you, and passes a question on to the AI app you already use.
+
+## See him move
+
+<table><tr>
+<td width="50%" align="center"><a href="docs/readme/alfie-short.mp4"><img src="docs/readme/alfie-short.webp" width="100%" alt="Alfie begs not to be thrown, gets thrown, splats on the glass and asks for another go"></a><br><a href="docs/readme/alfie-short.mp4"><b>Please don't throw me</b></a><br>17 seconds, sound on: that's his own voice</td>
+<td width="50%" align="center"><a href="docs/readme/ultimate-tour.mp4"><img src="docs/readme/ultimate-tour.webp" width="100%" alt="Alfie on the home screen, splatting, playing pool with your apps, lighting up while charging, and the home styles with their toys"></a><br><a href="docs/readme/ultimate-tour.mp4"><b>What if your phone was alive?</b></a><br>23 seconds with music</td>
+</tr></table>
+
+## It can feel the room
+
+<img src="docs/readme/senses.webp" width="100%" alt="A hand shown as a star among measured distances, a volume dial in the air, notes played with a hand, and a scanned bedroom with the backpack lit up">
+
+- **Echo.** The speaker sends sound you can't hear and the microphone listens for your hand. Hold it still to take hold of the volume, raise it, hold still again to set it. Or play notes on the air. No camera, and no sound is kept.
+- **Where's my backpack?** Scan a room once and ask. You get the room, what it's next to and when it was last seen there, and the room turns to show you.
+- **Places, Movement and Walks.** It knows home from work by what's around you, measures how you move, and builds a 3D picture of a street from several walks.
+- **It joins up.** Any of these can start a rule: push your hand toward the phone to pause, or turn on the flashlight when your watch comes near.
 
 ## Tools you'd otherwise install one by one
 
@@ -53,10 +70,12 @@ He's useful too. Hold him and talk: "where did I park?", "play something", "keep
 <summary><b>Every tool, in detail</b></summary>
 <br>
 
+The whole list, counted from the app itself: **[docs/TOOLS.md](docs/TOOLS.md)**.
+
 - **Create:** Studio (video editor), Squeeze (shrink video), Video to audio, Recorder, Photos, Teleprompter.
 - **Phone:** You, Patterns and Privacy (what your phone already knows about you: when you unlock, what you open, which apps can see your location or microphone, how much data they send, steps, sleep and heart rate from Health Connect, what you watch and listen to (searchable, with a dashboard by app, day and artist), where your photos were taken, and facts any app can read), Storage (what fills your phone, by kind, folder, file and app), Clean up (duplicates, similar shots, swipe through photos), Files (browser, bin, APK installer), Notifications (a history that keeps deleted messages, and Insights: which apps are signal and which are noise by how often you actually open them, who reaches you and how fast you open them, adverts dressed up as notifications, bursts, repeats, night-time pings and sign-in codes), Clipboard history, Checkup, Pluck (extract and inspect apps), Sensors.
 - **Network and remote:** SSH hosts (saved servers, keys, snippets, terminal tabs), SSH and SFTP server, send files to a computer from a browser, LAN scan, Traffic inspector.
-- **Senses and control:** Air control (your hand or face as a cursor in any app, from the camera), Echo (sonar: motion and distance from the phone's own speaker and microphone), Spatial (Wi-Fi, watch Bluetooth beacon and steps into zones and a walked signal map), the Galaxy Watch / Wear OS app (wrist gestures, heart rate, proximity; installed from the phone), Gesture Studio, Playground (desk piano, air draw, face fun, hands-free calling), Local AI (a small on-phone model for commands), a media player for Open with, and Today (mood check-in and an explainable day read).
+- **Senses and control:** Air control (your hand or face as a cursor in any app, from the camera), Echo (sonar: your hand as a dial or an instrument, from the phone's own speaker and microphone), Room scan (measures a room and remembers what stands where), World Scan, Step inside (360° pictures of a place), Spatial (Wi-Fi, watch Bluetooth beacon and steps into zones and a walked signal map), the Galaxy Watch / Wear OS app (wrist gestures, heart rate, proximity; installed from the phone), Gesture Studio, Playground (desk piano, air draw, face fun, hands-free calling), Local AI (a small on-phone model for commands), a media player for Open with, and Today (mood check-in and an explainable day read).
 - **Smart:** You, Days (search everything the app keeps (notifications, copies, what you played, focus sessions) in one place, look at any day hour by hour, and read findings that only show across them, like which app interrupts your focus most or how busy days change what you watch; plus an "About me" summary you can give to any AI), Focus (a blueberry companion that keeps you on task: say what you are working on, it checks which app is in front every 30 seconds on the phone, nudges you gently if you drift, and shows the session as a coloured timeline; ideas borrowed from Bluey by Riley Brown), Rules (when something happens, do something, and undo it afterwards, also from a plain sentence), Recipes, Screen time, Terminal with phone commands (`battery`, `storage`, `squeeze`, `clip`, ...), a floating orb that opens your tools over any app.
 
 </details>
@@ -65,7 +84,7 @@ He's useful too. Hold him and talk: "where did I park?", "play something", "keep
 
 <img src="docs/readme/watch.webp" width="100%" alt="The watch faces and the watch app">
 
-The same sky, on a Wear OS watch. Alfie's watch face looks where you tilt it and leaves five places for what you want to see. From the app you can save a moment, use the watch as a trackpad or point at your phone, and see your cameras live.
+The same sky, on a Wear OS watch. Alfie's watch face looks where you tilt it and leaves five places for what you want to see. **Who needs me** buzzes once for each message that matters, so you know without looking. From the app you can save a moment, use the watch as a trackpad or point at your phone, and see your cameras live.
 
 ## Get it
 
@@ -93,6 +112,6 @@ gradle :app:testUltimateDebugUnitTest
 gradle :app:assembleRelease                # every edition
 ```
 
-How it is put together, how to add a tool and how releases are made: **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. What works, what doesn't yet and what has only been tested on a computer: **[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)**.
+How it is put together, how to add a tool and how releases are made: **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. What works, what doesn't yet and what has only been tested on a computer: **[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)**. Everything else: **[all the documents](docs/README.md)**.
 
-<sub>The pictures are the app's own screens and its own sky, drawn on a computer with made-up names and data. They aren't photos of a phone.</sub>
+<sub>The pictures are the app's own screens and its own sky, drawn on a computer with made-up names and data. They aren't photos of a phone. The videos are made the same way: animations around the app's own screens.</sub>
