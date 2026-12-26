@@ -13,9 +13,13 @@ Records the screen, or films with the camera while the screen is off or another 
 ## The screen
 
 - **Sound:** none, your voice, the phone, or both mixed into one track, so every player plays both (`Mixer`). Apps may refuse to have their sound recorded, and calls always do.
-- **Picture:** the short side at 1440, 1080 or 720, 30 or 60 pictures a second. H.264 and AAC in an mp4 (`ScreenTape`). Folding or turning the phone goes on in the same video, with borders.
+- **Picture:** the short side at 1440, 1080 or 720, 30 or 60 pictures a second, in an mp4 (`ScreenTape`). Since 3.56.0 it is HEVC where the phone has a chip for it, else H.264, at a rate fit for a screen (`CaptureMath.bitrate`): about 14 MB a minute at Normal on a tall phone, about a quarter of before. It varies where the encoder can, so a still screen takes less. The page says what it aims for, the notification what it came to. Folding or turning the phone goes on in the same video, with borders.
 - **Pause** is taken out of picture and sound alike (`PauseClock`).
 - **My face in a bubble:** the front camera in a round window; drag it, tap it for its size. Its ring moves with the sound. Needs *display over other apps*.
+- **Show my taps** (`Taps`): inside Ultimate a dot follows the finger. Android doesn't tell an app where you touch another one, so elsewhere the thing you pressed gets a ring, through the Edge gestures accessibility service, which hears presses only during such a recording. Apps built on Compose often don't report a touch, so there is no ring there. Android's own *Show taps* (developer options) puts a dot in every app; with it on, ours stay out of the way. Never on keyboards, passwords or private pages, and nothing is kept.
+- **Pen on the screen** (`ScreenInk`): a small pen at the edge, which you can drag. A tap makes the screen paper: four colours, arrows, take one back, and the tick gives the screen back. Needs *display over other apps*.
+
+![Drawing while it records](screenshots/capture-draw.png)
 - **Clean ending:** stopping from the notification or the tile leaves out the last 1.8 seconds, where the shade came down (`HoldBack`).
 - Locking the phone ends it and saves it.
 
@@ -29,4 +33,4 @@ Videos go to `Movies/Screen recordings` and `Movies/Ultimate Camera`. Nothing is
 
 ## Not checked on a real phone yet
 
-The encoder, the mixed sound, 60 pictures a second and long filming with the screen off depend on the phone. The tests here cover the timing, the mixing, the ending and the page.
+The size of real recordings, taps in other apps, the pen over other apps, the encoder, the mixed sound, 60 pictures a second and long filming with the screen off depend on the phone. The tests here cover the timing, the mixing, the ending and the page.

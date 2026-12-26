@@ -604,6 +604,7 @@ fun YouTodayContent(
                                 endY = size.height * 0.85f,
                             ),
                         )
+                        if (!ruled) return@drawBehind
                         // Subtle hand-inked meridian arc along the upper margin
                         val arcR = size.width * 0.68f
                         drawArc(

@@ -19,8 +19,8 @@ def draw(*kids, x=0, y=0, w=450, h=450, **a): return el("PartDraw", kids, x=x, y
 def group(name, *kids, x=0, y=0, w=450, h=450, **a): return el("Group", kids, name=name, x=x, y=y, width=w, height=h, **a)
 def arc(r, a0, a1, color, w, *kids, cx=225, cy=225, ry=None, cap="ROUND", inner=""): return el("Arc", [stroke(color, w, cap, inner), *kids], centerX=cx, centerY=cy, width=2*r, height=2*(ry or r), startAngle=a0, endAngle=a1)
 def dot(cx, cy, r, color, inner=""): return el("Ellipse", fill(color, inner), x=cx-r, y=cy-r, width=2*r, height=2*r)
-def text(y, h, size, body, color="#FFFFFFFF", weight="NORMAL", x=0, w=450, extra="", **a):
-    return el("PartText", [extra, el("Text", el("Font", body, family="SYNC_TO_DEVICE", size=size, color=color, weight=weight), align="CENTER")], x=x, y=y, width=w, height=h, **a)
+def text(y, h, size, body, color="#FFFFFFFF", weight="NORMAL", x=0, w=450, extra="", align="CENTER", **a):
+    return el("PartText", [extra, el("Text", el("Font", body, family="SYNC_TO_DEVICE", size=size, color=color, weight=weight), align=align)], x=x, y=y, width=w, height=h, **a)
 def tmpl(fmt, *ex): return el("Template", [escape(fmt)] + [el("Parameter", expression=e) for e in ex])
 def clock(y, h, size, fmt="hh:mm", color="#FFFFFFFF", weight="LIGHT", x=0, w=450): return el("DigitalClock", el("TimeText", el("Font", family="SYNC_TO_DEVICE", size=size, color=color, weight=weight), format=fmt, align="CENTER", x=0, y=0, width=w, height=h), x=x, y=y, width=w, height=h)
 def cond(cases, default): return el("Condition", [el("Expressions", [el("Expression", escape(e), name=n) for n, e, _ in cases])] + [el("Compare", k, expression=n) for n, _, k in cases] + [el("Default", default)])
@@ -40,7 +40,7 @@ def alfie():
     def eye(cx, h=66, y=134): return draw(el("RoundRectangle", fill("#FFFFFFFF"), x=0, y=0, width=46, height=h, cornerRadiusX=23, cornerRadiusY=23), tr("scaleY", blink), tr("x", "%d + %s" % (cx-23, look)), el("Gyro", x=tilt("X", 10), y=tilt("Y", 8)), x=cx-23, y=y-h//2, w=46, h=h)
     def curve(cx, up, y=134): return draw(arc(24, -62 if up else 118, 62 if up else 242, "#FFFFFFFF", 13, cx=cx, cy=y+(14 if up else -14)))
     def mouth(w, y=168, frown=False): return draw(arc(w, 125 if not frown else -55, 235 if not frown else 55, "#FFFFFFFF", 7, cx=225, cy=y+(0 if not frown else 34)))
-    zed = [text(66+i*-20, 50, 30+i*8, "z", C, x=282+i*22, w=40, extra=tr("alpha", "round(127 + 127 * sin(%s * %f - %d))" % (S, PI2 * 20 / 60, i))) for i in range(2)]
+    zed = [text(52+i*-22, 50, 26+i*8, "z", C, x=222+i*20, w=40, extra=tr("alpha", "round(127 + 127 * sin(%s * %f - %d))" % (S, PI2 * 20 / 60, i))) for i in range(2)]
     faces = cond([("tired", "[BATTERY_PERCENT] <= 15", [eye(190, 24, 142), eye(260, 24, 142), mouth(20, frown=True)]),
                   ("asleep", NIGHT, [curve(190, False), curve(260, False), mouth(14), *zed]),
                   ("proud", "[STEP_COUNT] >= [STEP_GOAL] && [STEP_GOAL] > 0", [curve(190, True), curve(260, True), mouth(26, 164)])],
@@ -66,8 +66,10 @@ def weather(cx, cy):
     return cond(night + [(n, any_of(codes), [p(*(k or sun(cx, cy, 7)))]) for n, codes, k in kinds], [draw(dot(cx, cy, 2, G))])
 
 R = 207  # Where the corners' arcs run.
-def corner(name, x, y, *kids, target=None): return group(name, *([el("Launch", target=target)] if target else []), *kids, x=x, y=y, w=96, h=76)
-def value(body, y=30, color="#FFFFFFFF", size=27): return text(y, 34, size, body, color, "MEDIUM", w=96)
+def spot(d, r=184): return 225 + r * math.sin(math.radians(d)), 225 - r * math.cos(math.radians(d))
+def label(name, d, icon, words, target):
+    """At the top, just inside its arc: a small drawing [d] degrees round, and the words after it along the edge."""
+    x, y = spot(d); return group(name, el("Launch", target=target), group(name + "_icon", icon, x=round(x) - 48, y=round(y) - 16, w=96, h=34), words)
 def gauge(a0, share, color, flip=False):
     """An arc of 60 degrees, filled as far as [share], with a dot where it stands. [flip] fills it from its far end, for the bottom corners."""
     k = "60 * clamp(%s, 0.02, 1)" % share
@@ -84,12 +86,13 @@ def pulse():
     beat = "1 + 0.12 * clamp(sin(%s * %f), 0, 1)" % (S, PI2)
     red = "#FFFF5E7E"  # Two round shoulders and a square on its corner.
     heart = group("beat", tr("scaleX", beat), tr("scaleY", beat), draw(dot(43, 13, 7, red), dot(53, 13, 7, red), w=96, h=34), draw(el("RoundRectangle", fill(red), x=0, y=0, width=14, height=14, cornerRadiusX=2, cornerRadiusY=2), x=41, y=10, w=14, h=14, angle=45), w=96, h=34, pivotX=0.5, pivotY=0.5)
-    number = cond([("beating", "[HEART_RATE] > 0", [value(tmpl("%s", "round([HEART_RATE])"))])], [value("\u2013", color="#88FFFFFF")])
-    return [gauge(285, "([HEART_RATE] - 40) / 140", red), corner("heart", 72, 76, heart, number, target="HEALTH_HEART_RATE")]
+    said = lambda body, color="#FFFFFFFF": curved(316, 350, 176, 26, body, color, align="START")
+    number = cond([("beating", "[HEART_RATE] > 0", [said(tmpl("%s", "round([HEART_RATE])"))])], [said("\u2013", "#88FFFFFF")])
+    return [gauge(285, "([HEART_RATE] - 40) / 140", red), label("heart", 309, heart, number, "HEALTH_HEART_RATE")]
 def power():
     cell = lambda color: draw(el("RoundRectangle", stroke("#FFFFFFFF", 2.5), x=33, y=9, width=27, height=14, cornerRadiusX=4, cornerRadiusY=4), dot(63.5, 16, 2, "#FFFFFFFF")) + draw(el("RoundRectangle", fill(color), x=36, y=12, width=21, height=8, cornerRadiusX=2, cornerRadiusY=2), w=96, h=34)
     charge = cond([("low", "[BATTERY_PERCENT] <= 20", cell("#FFFF5252")), ("charging", "[BATTERY_CHARGING_STATUS]", cell("#FF4CD98A"))], cell(B))
-    return [gauge(15, "[BATTERY_PERCENT] / 100", B), corner("battery", 282, 76, charge, value(tmpl("%s%%", "[BATTERY_PERCENT]")), target="BATTERY_STATUS")]
+    return [gauge(15, "[BATTERY_PERCENT] / 100", B), label("battery", 33, charge, curved(41, 80, 176, 26, tmpl("%s%%", "[BATTERY_PERCENT]"), align="START"), "BATTERY_STATUS")]
 def day():
     """The date, the sky now, and today's highest and lowest, along the edge. Without weather, the date alone."""
     at = lambda d, r=194: (225 + r * math.sin(math.radians(d)), 225 - r * math.cos(math.radians(d)))
@@ -100,10 +103,10 @@ def day():
         curved(183, 217, R - 6, 22, tmpl("%d\u00b0/%d\u00b0", "[WEATHER.DAY_TEMPERATURE_HIGH]", "[WEATHER.DAY_TEMPERATURE_LOW]"), align="START", up=False)])],
         [curved(190, 260, R - 6, 24, date, up=False)]))]
 def steps():
-    feet = draw(*[el("Ellipse", fill(A), x=x, y=y, width=w, height=h) for x, y, w, h in ((28, 12, 9, 13), (30, 27, 6, 5), (41, 6, 9, 13), (42, 21, 6, 5))], w=150, h=42)
-    return [feet, text(0, 42, 27, tmpl("%s", "[STEP_COUNT]"), weight="MEDIUM", x=34, w=100)]
+    feet = draw(*[el("Ellipse", fill(A), x=x, y=y, width=w, height=h) for x, y, w, h in ((24, 13, 9, 13), (26, 28, 6, 5), (37, 7, 9, 13), (38, 22, 6, 5))], w=150, h=42)
+    return [feet, text(0, 42, 28, tmpl("%s", "[STEP_COUNT]"), weight="MEDIUM", x=54, w=96, align="START")]
 
-def smaller(kids): return [group("inside", *kids, scaleX=0.8, scaleY=0.8, pivotX=0.5, pivotY=0.5)]  # Inside the corners.
+def smaller(kids): return [group("inside", *kids, scaleX=0.76, scaleY=0.76, pivotX=0.5, pivotY=0.5)]  # Inside the corners.
 
 def orbit():
     def planet(tail, size, color, angle):
@@ -111,25 +114,24 @@ def orbit():
         return group("planet_" + tail, tr("angle", angle), soft(tail, 0, 0, 450, 450, color), glow(225, 225-r, size*2.4, color, 230), draw(dot(225, 225-r, size*0.8, color), dot(225, 225-r, size*0.42, "#FFFFFFFF")), pivotX=0.5, pivotY=0.5)
     rails = draw(*[arc(r, 0, 360, "#1CFFFFFF", 2) for r in (208, 186, 160)])
     ticks = [draw(dot(225, 225-208, 3, "#66FFFFFF"), angle=30*i) for i in range(12)]
-    return smaller([glow(225, 225, 180, B, 90), rails, *ticks, planet("tail_s", 8, C, "6 * " + S), planet("tail_m", 12, B, "6 * [MINUTE_SECOND]"), planet("tail_h", 17, A, "30 * [HOUR_0_11_MINUTE]"), clock(176, 90, 78), text(268, 36, 24, DATE, "#AAFFFFFF")])
+    return smaller([glow(225, 225, 180, B, 90), rails, *ticks, planet("tail_s", 8, C, "6 * " + S), planet("tail_m", 12, B, "6 * [MINUTE_SECOND]"), planet("tail_h", 17, A, "30 * [HOUR_0_11_MINUTE]"), clock(168, 90, 84)])
 
 def rings():
     def ring(r, color, value): return [draw(arc(r, 0, 360, color, 16), alpha=50), draw(arc(r, 0, 1, color, 16, tr("endAngle", "3.6 * clamp(%s, 0.3, 100)" % value)))]
     return smaller([draw(arc(219, 0, 360, "#FFFFFFFF", 3, tr("endAngle", "6 * " + S)), alpha=150), *ring(200, A, "[STEP_PERCENT]"), *ring(178, B, "[BATTERY_PERCENT]"),
-            clock(162, 94, 84, weight="MEDIUM"), text(252, 32, 23, DATE, "#AAFFFFFF"),
-            ])
+            clock(164, 94, 88, weight="MEDIUM")])
 
 def liquid():
     # Two big rounded squares turning in opposite directions: their edges make the waves. How high they stand is the battery.
     def wave(color, alpha, turn, off): return group("wave%d" % off, draw(el("RoundRectangle", fill(color), x=0, y=0, width=800, height=800, cornerRadiusX=340, cornerRadiusY=340), tr("angle", "%d * %s" % (turn, S)), tr("y", "%d + 4.2 * (100 - [BATTERY_PERCENT])" % off), w=800, h=800, x=-175, y=off, alpha=alpha))
     bubbles = [draw(dot(20, 20, 4 + i % 3 * 3, "#FFFFFFFF"), tr("y", "430 - 430 * [BATTERY_PERCENT] / 100 * fract(%s / %d + %.2f)" % (S, (6, 10, 12, 15)[i % 4], i * 0.37 % 1)), tr("x", "%d + 9 * sin(%s * %f)" % (70 + i * 47, S, PI2 * (10 + i) / 60)), x=70+i*47, y=400, w=40, h=40, alpha=90) for i in range(6)]
-    return [wave(C, 90, -12, -8), wave(B, 130, 18, 4), wave(A, 150, -18, 18), *bubbles, clock(160, 118, 108, weight="BOLD"), text(134, 34, 25, DATE, "#DDFFFFFF")]
+    return [wave(C, 90, -12, -8), wave(B, 130, 18, 4), wave(A, 150, -18, 18), *bubbles, clock(160, 118, 108, weight="BOLD")]
 
 def neon():
     def digits(fmt, x, color, phase):
         lit = "round(225 + 30 * sin(%s * %f + %s))" % (S, PI2 * 30 / 60, phase)
         return group(fmt, tr("alpha", lit), clock(0, 170, 158, fmt, color, "BLACK", 0, 210), x=x, y=140, w=210, h=170)
-    return smaller([glow(120, 225, 190, A, 130), glow(330, 225, 190, B, 130), draw(arc(218, 0, 360, "#1EFFFFFF", 3)), soft("tail_n", 0, 0, 450, 450, C, tr("angle", "6 * " + S)), digits("hh", 13, A, "0"), digits("mm", 227, B, "1.6"), text(288, 32, 23, DATE, "#CCFFFFFF")])
+    return smaller([glow(120, 225, 190, A, 130), glow(330, 225, 190, B, 130), draw(arc(218, 0, 360, "#1EFFFFFF", 3)), soft("tail_n", 0, 0, 450, 450, C, tr("angle", "6 * " + S)), digits("hh", 13, A, "0"), digits("mm", 227, B, "1.6")])
 
 # 0 was Alfie without the corners; it isn't used again. A style keeps its number for good, since watches remember the number. The order is how they are offered.
 STYLES = [("alfie", alfie, 5), ("orbit", orbit, 1), ("rings", rings, 2), ("liquid", liquid, 3), ("neon", neon, 4)]
@@ -148,14 +150,15 @@ SHARE = "([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) /
 def edge(i, a0, own, color, sample, provider="EMPTY"):
     """A corner. Left empty it shows what this face knows by itself; hold the face, then Customise, puts anything else there. An arc for
     what has a scale, words along the edge for the rest."""
-    top = a0 in (285, 15); mid = math.radians(a0 + 30); at = lambda r: (225 + r * math.sin(mid), 225 - r * math.cos(mid))
-    x, y = at(146); words = tmpl("%s", "[COMPLICATION.TEXT]")
+    top = a0 in (285, 15); at = lambda r: spot(a0 + 30, r); d = a0 + 20 if top else a0 + 40; x, y = spot(d)
+    words = tmpl("%s", "[COMPLICATION.TEXT]")
     # The picture stands at the start of the words, so they read as one.
     first = math.radians(a0 + 1 if top else a0 + 59); px, py = 225 + 194 * math.sin(first), 225 - 194 * math.cos(first)
     along = lambda r, size: curved(a0 + 7, a0 + 66, r, size, words, align="START") if top else curved(a0 - 6, a0 + 53, r, size, words, align="START", up=False)
     icon = picture("MONOCHROMATIC_IMAGE", px - 12, py - 12, 24)
     said = [icon, along(R - (13 if top else 6), 23)]
-    scale = [gauge(a0, SHARE, color, not top), picture("MONOCHROMATIC_IMAGE", x - 11, y - 25, 22), text(round(y - 1), 32, 24, words, weight="MEDIUM", x=round(x - 44), w=88)]
+    scale = [gauge(a0, SHARE, color, not top), picture("MONOCHROMATIC_IMAGE", x - 12, y - 12, 24),
+             curved(d + 7, a0 + 68, 176, 24, words, align="START") if top else curved(a0 - 8, d - 7, 191, 24, words, align="START", up=False)]
     kids = [el("DefaultProviderPolicy", defaultSystemProvider=sample[0] if FULL else provider, defaultSystemProviderType=sample[1] if FULL else ("EMPTY" if provider == "EMPTY" else "SHORT_TEXT")),
             el("BoundingArc", centerX=225, centerY=225, width=370, height=370, thickness=76, startAngle=a0 - 6, endAngle=a0 + 66, isRoundEdge="FALSE"),
             picked("RANGED_VALUE", *scale), picked("SHORT_TEXT", *said), picked("LONG_TEXT", *said), *[picked(k, picture(k, at(186)[0] - 24, at(186)[1] - 24, 48)) for k in PICS], picked("EMPTY", *own), ambient("alpha", 0)]
