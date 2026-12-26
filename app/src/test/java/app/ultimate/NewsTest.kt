@@ -89,13 +89,13 @@ class NewsTest {
     }
 
     @Test fun theVersionPageHasTheNewsAndTakesYouThere() {
-        page("3.52.0"); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
+        page("3.56.0"); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
-        to(hasContentDescription("Try it: Slide the clock, then pull down", substring = true)); save("news-try")
-        compose.onNodeWithContentDescription("Try it: Slide the clock, then pull down", substring = true).performClick(); settle()
+        to(hasContentDescription("Try it: Home is a galaxy now", substring = true)); save("news-try")
+        compose.onNodeWithContentDescription("Try it: Home is a galaxy now", substring = true).performClick(); settle()
         var i: Intent? = shadowOf(me).nextStartedActivity; while (i != null && i.component?.className != HomeActivity::class.java.name) i = shadowOf(me).nextStartedActivity
-        assertNotNull("it goes home", i); assertEquals("Slide the clock sideways, then pull down", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertNotNull("it goes home", i); assertEquals("Tilt your phone, then touch an empty spot", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun theHistoryOpensAndIsSearched() {

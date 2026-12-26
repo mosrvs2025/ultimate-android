@@ -5,6 +5,8 @@ import android.os.Build
 import android.os.Bundle
 import android.window.OnBackInvokedCallback
 import android.window.OnBackInvokedDispatcher
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.fragment.app.FragmentActivity
 import app.ultimate.UltimateApp
 import androidx.activity.OnBackPressedCallback
@@ -46,7 +48,8 @@ class HomeActivity : FragmentActivity() {
             UltimateTheme {
                 val openTool = { tool: String, source: String? -> startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, tool).also { i -> source?.let { i.putExtra(MainActivity.EXTRA_SOURCE, it) } }) }
                 val people = androidx.compose.runtime.remember { People.get(this) }; val who = androidx.compose.runtime.remember { people.now.value }
-                if (who == PeopleMath.GUEST) GuestHome(repo, people.guestApps.value) { swap(PeopleMath.OWNER) }
+                val guestApps by people.guestApps.collectAsStateWithLifecycle()
+                if (who == PeopleMath.GUEST) GuestHome(repo, guestApps) { swap(PeopleMath.OWNER) }
                 else androidx.compose.foundation.layout.Box {
                     LauncherHome(repo, presses.intValue, onOpenUltimate = { startActivity(Intent(this@HomeActivity, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
                         onOpenTool = { tool, source -> openTool(tool, source) }, hasDrive = hasDrive, onPerson = ::swap)

@@ -79,11 +79,14 @@ fun EchoScene(sight: Sight, trail: HandTrail, on: Boolean, job: HandJob, dial: A
     val say = when { !on -> "Echo is off"; cm == null -> "Listening"; else -> "Hand at $cm centimetres" }
     Box(modifier.clip(RoundedCornerShape(30.dp)).semantics { contentDescription = say }) {
         Spacer(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.sky(field, remember { SkyLook(quiet = 0.62f, a = AliveColors.teal, b = AliveColors.violet) }))
+        val fades = remember { Fades() }
         Canvas(Modifier.matchParentSize()) {
             if (tick < 0) return@Canvas
             val from = Offset(size.width / 2, size.height - 30.dp.toPx()); val far = size.height - 96.dp.toPx()
             fun up(c: Float) = (c / REACH_CM) * far
-            fun arc(r: Float, c: Color, w: Float) = drawArc(c, 214f, 112f, false, Offset(from.x - r, from.y - r), Size(r * 2, r * 2), style = Stroke(w, cap = StrokeCap.Round), blendMode = BlendMode.Plus)
+            if (fades.at != from) { fades.clear(); fades.at = from }
+            // Every arc melts away at its ends.
+            fun arc(r: Float, c: Color, w: Float) = drawArc(fades.of(c), 206f, 128f, false, Offset(from.x - r, from.y - r), Size(r * 2, r * 2), alpha = c.alpha, style = Stroke(w), blendMode = BlendMode.Plus)
             // Marks every 20 cm.
             for (m in listOf(20f, 40f, 60f)) { arc(up(m), Color.White.copy(alpha = 0.10f), 1.dp.toPx())
                 val t = text.measure("${m.toInt()} cm", TextStyle(color = Color.White.copy(alpha = 0.55f), fontSize = 11.sp)); drawText(t, topLeft = Offset(size.width - t.size.width - 12.dp.toPx(), from.y - up(m) * 0.80f - t.size.height / 2)) }
@@ -133,4 +136,10 @@ private fun DrawScope.star(p: Offset, a: Float, k: Float, c: Color) {
     for (h in 0..1) { val d = if (h == 0) Offset(r * 0.95f, 0f) else Offset(0f, r * 0.95f)
         drawLine(Brush.linearGradient(listOf(Color.Transparent, Color.White.copy(alpha = 0.55f * a), Color.Transparent), p - d, p + d), p - d, p + d, 1.6.dp.toPx(), blendMode = BlendMode.Plus) }
     drawCircle(Color.White.copy(alpha = a), 7.dp.toPx() * (0.7f + 0.3f * k), p)
+}
+
+/** One brush for each colour of arc, made once: full in the middle and gone at both ends. */
+private class Fades : HashMap<Color, Brush>() {
+    var at = Offset.Unspecified
+    fun of(c: Color): Brush { val k = c.copy(alpha = 1f); return getOrPut(k) { val no = k.copy(alpha = 0f); Brush.sweepGradient(0f to no, 206f / 360 to no, 238f / 360 to k, 302f / 360 to k, 334f / 360 to no, 1f to no, center = at) } }
 }

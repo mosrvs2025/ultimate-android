@@ -80,6 +80,7 @@ private class Turn(yaw: Float, pitch: Float, private val c: P3, private val zoom
     private val ct = cos(Math.toRadians(pitch.toDouble())).toFloat(); private val st = sin(Math.toRadians(pitch.toDouble())).toFloat()
     fun x(x: Float, z: Float) = mid.x + ((x - c.x) * cy - (z - c.z) * sy) * zoom
     fun y(x: Float, y: Float, z: Float) = mid.y - ((y - c.y) * ct - ((x - c.x) * sy + (z - c.z) * cy) * st) * zoom
+    /** Toward you is more. */ fun near(x: Float, z: Float) = (x - c.x) * sy + (z - c.z) * cy
     fun at(p: P3) = Offset(x(p.x, p.z), y(p.x, p.y, p.z))
 }
 
@@ -96,7 +97,7 @@ fun RoomCloud(shape: CloudShape, room: SavedRoom, things: List<RoomObject>, eye:
     LaunchedEffect(size != Size.Zero, target?.id) {
         if (size == Size.Zero) return@LaunchedEffect
         if (eye.zoom == 0f) eye.zoom = wide()
-        if (target != null) { eye.touched = false; val from = eye.zoom; val to = wide() * 1.7f; val y = eye.yaw
+        if (target != null) { eye.touched = false; val from = eye.zoom; val to = wide() * 1.3f; val y = eye.yaw
             if (moves) animate(0f, 1f, animationSpec = tween(2_600)) { k, _ -> if (!eye.touched) { eye.zoom = from + (to - from) * k; eye.yaw = y + 70f * k } } else eye.zoom = to }
     }
     // With something to find, it is the middle of the picture.
@@ -117,16 +118,20 @@ fun RoomCloud(shape: CloudShape, room: SavedRoom, things: List<RoomObject>, eye:
             // The walls found, as faint glass over the stretch that was seen, and the floor when the room is closed.
             val a = Math.toRadians(room.stats.headingDeg.toDouble()); val c = cos(a).toFloat(); val s = sin(a).toFloat(); val high = room.stats.height ?: 2.4f
             fun wp(u: Float, v: Float, y: Float) = t.at(P3(u * c - v * s, y, u * s + v * c))
-            fun quad(vararg o: Offset) = Path().apply { moveTo(o[0].x, o[0].y); for (i in 1 until o.size) lineTo(o[i].x, o[i].y); close() }
+            fun quad(o: List<Offset>) = Path().apply { moveTo(o[0].x, o[0].y); for (i in 1 until o.size) lineTo(o[i].x, o[i].y); close() }
             room.stats.walls.forEach { w -> val (u1, v1) = if (w.axis == 0) w.pos to w.from else w.from to w.pos; val (u2, v2) = if (w.axis == 0) w.pos to w.to else w.to to w.pos
-                val p = quad(wp(u1, v1, fy), wp(u2, v2, fy), wp(u2, v2, fy + high), wp(u1, v1, fy + high)); drawPath(p, AliveColors.blue.copy(alpha = 0.07f)); drawPath(p, AliveColors.blue.copy(alpha = 0.28f), style = Stroke(1.5f)) }
+                val p = quad(listOf(wp(u1, v1, fy), wp(u2, v2, fy), wp(u2, v2, fy + high), wp(u1, v1, fy + high))); drawPath(p, AliveColors.blue.copy(alpha = 0.07f)); drawPath(p, AliveColors.blue.copy(alpha = 0.28f), style = Stroke(1.5f)) }
             val fu = room.stats.u; val fv = room.stats.v; val closed = fu != null && fv != null && fu.complete && fv.complete
             val corners = if (closed) listOf(wp(fu!!.lo, fv!!.lo, fy), wp(fu.hi, fv.lo, fy), wp(fu.hi, fv.hi, fy), wp(fu.lo, fv.hi, fy)) else emptyList()
-            if (closed) drawPath(quad(*corners.toTypedArray()), AliveColors.teal.copy(alpha = 0.05f))
+            if (closed) drawPath(quad(corners), AliveColors.teal.copy(alpha = 0.05f))
             // The points: teal at the floor, violet at the ceiling.
             var i = 0; val n = shape.count; val xyz = shape.xyz
-            while (i < n) { val k = i * 3; buffer[i * 2] = t.x(xyz[k], xyz[k + 2]); buffer[i * 2 + 1] = t.y(xyz[k], xyz[k + 1], xyz[k + 2]); i++ }
-            val dim = if (target != null && !eye.touched) 0.55f else 0.92f; paint.strokeWidth = (zoom * 0.032f).coerceIn(1.6f, 7f)
+            // Looked at from outside it opens like a doll's house: no ceiling, and nothing tall on the side toward you.
+            val open = eye.pitch > 12f; val top = fy + high * 0.86f; val sill = fy + 0.35f; val far = t.near(shape.centre.x, shape.centre.z)
+            val corner = floatArrayOf(t.near(shape.x0, shape.z0), t.near(shape.x1, shape.z0), t.near(shape.x0, shape.z1), t.near(shape.x1, shape.z1)).max(); val cut = far + (corner - far) * 0.42f
+            while (i < n) { val k = i * 3; val x = xyz[k]; val y = xyz[k + 1]; val z = xyz[k + 2]
+                if (open && (y > top || y > sill && t.near(x, z) > cut)) { buffer[i * 2] = -9_999f; buffer[i * 2 + 1] = -9_999f } else { buffer[i * 2] = t.x(x, z); buffer[i * 2 + 1] = t.y(x, y, z) }; i++ }
+            val dim = if (target != null && !eye.touched) 0.55f else 0.92f; paint.strokeWidth = (zoom * 0.020f).coerceIn(1.6f, 5f)
             for (b in 0 until CloudShape.BANDS) { val many = shape.starts[b + 1] - shape.starts[b]; if (many == 0) continue
                 paint.color = Color.hsv(168f + b * 13f, 0.62f, 1f, dim).toArgb(); drawContext.canvas.nativeCanvas.drawPoints(buffer, shape.starts[b] * 2, many * 2, paint) }
             // The measured outline with its sizes: only the sides that were really measured wall to wall.
