@@ -598,13 +598,15 @@ private fun SensesCard(app: UltimateApp, echo: EchoTool) {
             .clickable { app.insights.count("home.senses"); app.shell.open(echo) }.padding(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        androidx.compose.foundation.Canvas(Modifier.padding(end = 14.dp).size(44.dp)) {
+        Box(Modifier.padding(end = 14.dp).size(44.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.foundation.Canvas(Modifier.size(44.dp)) {
             val o = androidx.compose.ui.geometry.Offset(size.width / 2, size.height / 2)
             for (i in 0 until 3) {
                 val p = ((i / 3f) + glow) % 1f
                 drawCircle(androidx.compose.ui.graphics.Color(0xFF7FD3FF).copy(alpha = if (live) 1f - p else 0.25f), size.minDimension / 2 * (if (live) p else (i + 1) / 3f), o, style = androidx.compose.ui.graphics.drawscope.Stroke(2.dp.toPx()))
             }
-            drawCircle(androidx.compose.ui.graphics.Color(0xFF7FD3FF), 4.dp.toPx(), o)
+            }
+            Icon(echo.icon, null, Modifier.size(32.dp), tint = androidx.compose.ui.graphics.Color(0xFF7FD3FF))
         }
         androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
             Text("Senses · Echo", color = androidx.compose.ui.graphics.Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
