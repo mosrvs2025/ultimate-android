@@ -44,7 +44,7 @@ import java.io.File
 /** Puts the Alfie watch face on the watch. The face is a separate little app because Android wants it that way; it holds no code. */
 class FaceActivity : ComponentActivity() {
     private var resumed by mutableIntStateOf(0)
-    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { WatchPage(0.35f) { FaceScreen(resumed) } } }
+    override fun onCreate(savedInstanceState: Bundle?) { super.onCreate(savedInstanceState); setContent { WatchPage(0.75f) { FaceScreen(resumed) } } }
     override fun onResume() { super.onResume(); resumed++ }
 
     enum class State(val short: String) { Get("Tap to get it"), Update("An update is ready"), Ready("On your watch") }
