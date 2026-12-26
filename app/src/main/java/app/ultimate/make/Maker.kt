@@ -61,7 +61,7 @@ object Maker {
         app.contentResolver.query(base, arrayOf(MediaStore.MediaColumns._ID, MediaStore.MediaColumns.SIZE, MediaStore.MediaColumns.DATE_ADDED, MediaStore.MediaColumns.RELATIVE_PATH), null, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { q ->
             var hit: Found? = null; while (hit == null && q.moveToNext()) if (yours(of, q.getString(3).orEmpty())) hit = Found(ContentUris.withAppendedId(base, q.getLong(0)), q.getLong(1), q.getLong(2) * 1000); hit }
     }.getOrNull() }
-    private fun size(c: Context, u: Uri) = runCatching { c.contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } }.getOrNull()?.coerceAtLeast(0) ?: 0L
+    internal fun size(c: Context, u: Uri) = runCatching { c.contentResolver.openAssetFileDescriptor(u, "r")?.use { it.length } }.getOrNull()?.coerceAtLeast(0) ?: 0L
 
     /** False when it is still busy with the last thing. */
     fun start(app: UltimateApp, m: Make, f: Found): Boolean {

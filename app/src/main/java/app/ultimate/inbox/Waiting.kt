@@ -1,7 +1,7 @@
 package app.ultimate.inbox
 
 /** A notification that is in the shade right now. Kept in memory only. */
-data class Waiting(val key: String, val pkg: String, val app: String, val title: String, val text: String, val at: Long)
+data class Waiting(val key: String, val pkg: String, val app: String, val title: String, val text: String, val at: Long, val category: String? = null)
 
 /** One app's waiting notifications, newest first. [fresh] is how many you haven't looked at. */
 data class NewsGroup(val pkg: String, val app: String, val items: List<Waiting>, val fresh: Int)

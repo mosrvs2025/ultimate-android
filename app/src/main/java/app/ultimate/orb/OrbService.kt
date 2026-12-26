@@ -15,6 +15,9 @@ import app.ultimate.keeps.gather
 import app.ultimate.launcher.NowReader
 import app.ultimate.make.Made
 import app.ultimate.make.Maker
+import app.ultimate.inbox.BackAgain
+import app.ultimate.inbox.Matters
+import app.ultimate.inbox.MattersReader
 import app.ultimate.moments.MomentReader.DISCORD
 import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
@@ -357,8 +360,26 @@ class OrbService : Service() {
             Intent.ACTION_SCREEN_OFF -> { if (feels.value == Mood.Sleepy) feels.value = null; if (prefs.getLong("leftAt", 0L) == 0L) prefs.edit().putLong("leftAt", now).apply() }
             Intent.ACTION_SCREEN_ON -> if (Missed.of(now - prefs.getLong("leftAt", now), 12) != null && going == Going.Nowhere) feels.value = Mood.Sleepy
             Intent.ACTION_USER_PRESENT -> { val gone = now - prefs.getLong("leftAt", now); prefs.edit().remove("leftAt").apply()
-                val p = Missed.of(gone, java.time.LocalTime.now().hour)
+                val p = Missed.of(gone, java.time.LocalTime.now().hour); welcome(now - gone, gone, if (p != null) 4_500 else 1_800)
                 scope.launch { delay(1_100); val slept = feels.value == Mood.Sleepy; if (slept) feels.value = null; if (p != null && loose() && going == Going.Nowhere && !tucked.value && thought.value == null) { bits { hearts(it) }; hop(p) } } }
+        }
+    }
+
+    /** Back after a while: who wrote, once you are really looking. Everything is still where Android put it. */
+    private fun welcome(since: Long, gone: Long, after: Long) {
+        val a = app ?: return; val now = System.currentTimeMillis()
+        if (!BuildConfig.HAS_INBOX || !BackAgain.may(gone, now, prefs.getLong("backAt", 0L)) || ThoughtStore.chatty(this) == Chatty.Quiet || (ThoughtStore.memory(this).rest[ThoughtKind.News] ?: 0L) > now) return
+        scope.launch {
+            delay(after)
+            repeat(8) {
+                if (Buddy.shown.value && going == Going.Nowhere && thoughtView == null && bloomView == null && peekView == null && Buddy.voice.value == null && Travel.away.value == null && !DayReader.busy(this@OrbService, wide())) {
+                    val line = withContext(Dispatchers.IO) { runCatching { Matters.line(MattersReader.read(a, since)) }.getOrNull() } ?: return@launch
+                    prefs.edit().putLong("backAt", System.currentTimeMillis()).apply()
+                    think(Thought(ThoughtKind.News, "back:$since", line, listOf(Choice("Show me", ThoughtDo.News), Choice("Thanks", ThoughtDo.Close)), Mood.Happy), 12_000)
+                    return@launch
+                }
+                delay(1_500)
+            }
         }
     }
 
@@ -1106,6 +1127,7 @@ class OrbService : Service() {
             ThoughtDo.Watch -> { val yes = c.arg == "yes"; UpdateLook.set(this, yes); think(Thought(t.kind, t.key + ":ok", if (yes) "On it! I'll tell you when there's one." else "Okay! You can change that in my settings.", mood = if (yes) Mood.Happy else Mood.Calm), 4_000) }
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
+            ThoughtDo.News -> { goAway(); news() }
             ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }

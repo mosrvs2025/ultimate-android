@@ -216,6 +216,11 @@ private fun WatchScreen(link: PhoneLink) {
                     label = { Text("Save this moment") }, secondaryLabel = { Text("Time, place, song, heart") },
                     colors = litChip(), modifier = Modifier.fillMaxWidth())
             }
+            item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, GlanceActivity::class.java)) },
+                    label = { Text("Who needs me") }, secondaryLabel = { Text("Feel how many matter") },
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
+            }
             if (FaceActivity.here) item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, FaceActivity::class.java)) },
                     label = { Text("Alfie watch face") }, secondaryLabel = { Text(FaceActivity.state(context).short) },

@@ -15,7 +15,8 @@ data class Situation(val features: Map<String, String>) {
         fun part(hour: Int) = when (hour) { in 5..8 -> "early"; in 9..11 -> "morning"; in 12..16 -> "afternoon"; in 17..21 -> "evening"; else -> "night" }
 
         /** Builds a situation from plain facts. [prev] is the tool opened just before (null: none lately). */
-        fun of(hour: Int, weekday: Int, charging: Boolean, headphones: Boolean, wifi: Boolean?, watch: String? = null, prev: String? = null, motion: String? = null) = Situation(buildMap {
+        fun of(hour: Int, weekday: Int, charging: Boolean, headphones: Boolean, wifi: Boolean?, watch: String? = null, prev: String? = null, motion: String? = null, place: String? = null) = Situation(buildMap {
+            if (place != null) put("place", place)
             if (motion != null) put("motion", motion)
             put("part", part(hour))
             put("days", if (weekday == 1 || weekday == 7) "weekend" else "weekday")
@@ -51,7 +52,13 @@ class HabitModel(private val halfLifeDays: Double = 21.0, private val alpha: Dou
      */
     fun veto(tool: String, s: Situation, at: Long) { vetoes += Obs(tool, s.features, at); if (vetoes.size > 200) vetoes.removeAt(0) }
 
-    private fun vetoed(tool: String, s: Situation, now: Long): Boolean {
+    /** Takes the last "not now" for [tool] back. */
+    fun unveto(tool: String) { vetoes.indexOfLast { it.tool == tool }.takeIf { it >= 0 }?.let { vetoes.removeAt(it) } }
+
+    /** The [n] opened most, whatever the moment: what a guess has to beat. */
+    fun mostOpened(n: Int): List<String> = log.groupingBy { it.tool }.eachCount().entries.sortedByDescending { it.value }.take(n).map { it.key }
+
+    fun vetoed(tool: String, s: Situation, now: Long): Boolean {
         val mine = vetoes.filter { it.tool == tool && now - it.at in 0..VETO_DAYS * 86_400_000L }
         if (vetoes.count { it.tool == tool && now - it.at in 0..30 * 86_400_000L } >= 3) return true
         return mine.any { v -> v.features["part"] == s.features["part"] && v.features["charging"] == s.features["charging"] }
@@ -68,22 +75,22 @@ class HabitModel(private val halfLifeDays: Double = 21.0, private val alpha: Dou
 
     private fun weight(at: Long, now: Long) = 0.5.pow(((now - at).coerceAtLeast(0)) / (halfLifeDays * 86_400_000.0))
 
-    private class Fit(val tools: List<String>, val total: Map<String, Double>, val all: Double, val joint: Map<String, Double>, val values: Map<String, Int>)
+    private class Fit(val tools: List<String>, val total: Map<String, Double>, val all: Double, val joint: Map<String, Double>, val seen: Map<String, Double>, val values: Map<String, Int>)
 
     private fun fit(now: Long): Fit {
-        val total = HashMap<String, Double>(); val joint = HashMap<String, Double>(); val vals = HashMap<String, HashSet<String>>()
+        val total = HashMap<String, Double>(); val joint = HashMap<String, Double>(); val seen = HashMap<String, Double>(); val vals = HashMap<String, HashSet<String>>()
         var all = 0.0
         for (o in log) {
             val w = weight(o.at, now)
             total[o.tool] = (total[o.tool] ?: 0.0) + w; all += w
-            for ((f, v) in o.features) { joint["${o.tool}|$f=$v"] = (joint["${o.tool}|$f=$v"] ?: 0.0) + w; vals.getOrPut(f) { HashSet() } += v }
+            for ((f, v) in o.features) { joint["${o.tool}|$f=$v"] = (joint["${o.tool}|$f=$v"] ?: 0.0) + w; seen["${o.tool}|$f"] = (seen["${o.tool}|$f"] ?: 0.0) + w; vals.getOrPut(f) { HashSet() } += v }
         }
-        return Fit(total.keys.toList(), total, all, joint, vals.mapValues { maxOf(2, it.value.size) })
+        return Fit(total.keys.toList(), total, all, joint, seen, vals.mapValues { maxOf(2, it.value.size) })
     }
 
-    /** log P(feature=value | tool), smoothed. */
+    /** log P(feature=value | tool), smoothed. Only opens that recorded this feature count, so a new kind of clue starts out neutral instead of favouring rare tools. */
     private fun logLik(fit: Fit, tool: String, f: String, v: String) =
-        ln(((fit.joint["$tool|$f=$v"] ?: 0.0) + alpha) / ((fit.total[tool] ?: 0.0) + alpha * (fit.values[f] ?: 2)))
+        ln(((fit.joint["$tool|$f=$v"] ?: 0.0) + alpha) / ((fit.seen["$tool|$f"] ?: 0.0) + alpha * (fit.values[f] ?: 2)))
 
     /** Every tool in [available] that has ever been opened, most likely first. Tools never seen are not guessed. */
     fun rank(s: Situation, now: Long, available: Collection<String>? = null): List<Prediction> {

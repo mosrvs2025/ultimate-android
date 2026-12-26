@@ -765,6 +765,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     }
 }
 
+/** Holding a suggestion turns it into the question, in the same place. */
+private enum class NotNow { Offered, Asking, Said, Gone }
+
 /** The "Now" offers as liquid pods: each says what and why, springs in, and is one tap away. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -773,6 +776,9 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
     val look = LocalLook.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, n ->
+            var no by remember(n) { mutableStateOf(NotNow.Offered) }
+            LaunchedEffect(no) { if (no == NotNow.Asking) { delay(5_000); no = NotNow.Offered } else if (no == NotNow.Said) { delay(4_000); no = NotNow.Gone } }
+            if (no == NotNow.Gone) return@forEachIndexed
             val motion = motionOn()
             val enter = remember(n) { Animatable(if (motion) 0f else 1f) }
             LaunchedEffect(n) { if (motion) { delay(70L * i); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
@@ -784,7 +790,10 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
             Row(Modifier.scale(0.6f + 0.4f * enter.value).alpha(enter.value.coerceIn(0f, 1f)).clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.22f), th.b.copy(alpha = 0.18f))))
                 .androidxBorder(th.a, th.b)
-                .combinedClickable(onClick = { when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> { going = n.id == "movement.record"; repo.act(n.id) } }; onDone() })
+                .combinedClickable(onLongClickLabel = "Not now", onLongClick = if (n is Now.App && n.learned && no == NotNow.Offered) ({ no = NotNow.Asking }) else null, onClick = {
+                    if (n is Now.App && no == NotNow.Asking) { repo.notNow(n.pkg); no = NotNow.Said; return@combinedClickable }
+                    if (n is Now.App && no == NotNow.Said) { repo.notNow(n.pkg, undo = true); no = NotNow.Offered; return@combinedClickable }
+                    when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> { going = n.id == "movement.record"; repo.act(n.id) } }; onDone() })
                 .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(listOf(th.a, th.b))), contentAlignment = Alignment.Center) {
                     val ic = icon
@@ -792,8 +801,8 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(n.label, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, fontFamily = look.face)
-                    Text(if (going) "starting…" else n.because, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
+                    Text(when (no) { NotNow.Asking -> "Not now"; NotNow.Said -> "Okay, not now"; else -> n.label }, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, fontFamily = look.face)
+                    Text(if (going) "starting…" else when (no) { NotNow.Asking -> "tap to stop offering ${n.label} at this time"; NotNow.Said -> "tap to undo"; else -> n.because }, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
                 }
             }
         }

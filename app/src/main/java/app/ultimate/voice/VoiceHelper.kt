@@ -1,6 +1,7 @@
 package app.ultimate.voice
 
 import app.ultimate.keeps.KeepTalk
+import app.ultimate.make.Found
 import app.ultimate.make.Make
 import app.ultimate.make.MakeDo
 import app.ultimate.make.MakeOf
@@ -51,6 +52,7 @@ import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
 import app.ultimate.orb.Again
+import app.ultimate.orb.Fresh
 import app.ultimate.orb.NightActivity
 import app.ultimate.orb.OrbService
 import app.ultimate.mesh.DeviceFling
@@ -118,6 +120,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Work -> work(s)
         is Say.Keep -> keep(s)
         is Say.Do -> make(s.make)
+        is Say.That -> that(s)
         is Say.Question -> question(s.text)
     }
 
@@ -240,11 +243,25 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
-    private suspend fun make(m: Make): VoiceReply {
+    /** Always says what it took "that" to be, so a wrong one is seen before it goes anywhere. */
+    private suspend fun that(s: Say.That): VoiceReply {
+        val t = ThatWords.pick(ThatReader.all(app), System.currentTimeMillis()) { s.make == null || ThatWords.fits(s.make, it.of) }
+        if (t == null) return ThatReader.needs(app).takeIf { it.isNotEmpty() }?.let { n -> VoiceReply("I can't see what you just took yet", "Allow photos and videos, then say it again", need = AskNeed("Allow photos and videos", n)) }
+            ?: VoiceReply("I'm not sure what you mean", "I look at what you took, recorded, made or copied in the last 20 minutes")
+        Fresh.did(app, "that")
+        if (s.make != null) { val of = t.of!!; return make(Make(if (of == MakeOf.Photo) MakeDo.Smaller else s.make, of), Found(t.uri!!, t.bytes, t.at)) }
+        val it = (if ("copied" in t.name) "The " else "Your ") + t.name; val ago = MakeTalk.ago(t.at, System.currentTimeMillis()).replaceFirstChar { c -> c.uppercase() }
+        val to = s.to.orEmpty(); val want = VoiceParser.norm(to)
+        val pkg = if (want == "email" || want == "mail") listOf("com.google.android.gm", "com.microsoft.office.outlook").firstOrNull { p -> names.any { it.id == p } } else names.firstOrNull { n -> want.isNotEmpty() && VoiceParser.norm(n.label) == want }?.id
+        return VoiceReply(if (pkg != null) "$it, to ${label(pkg)}" else it, if (pkg != null) "$ago. Pick who, then press send" else "$ago. Pick where it goes", spoken = if (pkg != null) "$it. Pick who it's for." else "$it. Where to?", done = true) {
+            if (!open(ThatReader.send(t, pkg)) && pkg != null) open(ThatReader.send(t, null)) }
+    }
+
+    private suspend fun make(m: Make, given: Found? = null): VoiceReply {
         val it = m.of.says; val photo = m.of == MakeOf.Photo
         if (!has(when { m.what == MakeDo.Words -> "recorder"; m.what == MakeDo.Sound -> "audio"; photo -> "photos"; else -> "squeeze" })) return VoiceReply("That isn't part of this app")
-        Maker.needs(app, m.of).takeIf { n -> n.isNotEmpty() }?.let { n -> return VoiceReply("I can't see your ${if (photo) "photos" else "videos"} yet", "Allow all of them, so the last one is really your last one", need = AskNeed(if (photo) "Allow photos" else "Allow videos", n)) }
-        val f = Maker.find(app, m.of) ?: return VoiceReply("I can't find a $it", when (m.of) { MakeOf.Video -> "I look at what your camera saved"; MakeOf.Screen -> "I look where screen recordings are saved"; MakeOf.Voice -> "I look at what you recorded here"; MakeOf.Photo -> "I look at what your camera saved" })
+        if (given == null) Maker.needs(app, m.of).takeIf { n -> n.isNotEmpty() }?.let { n -> return VoiceReply("I can't see your ${if (photo) "photos" else "videos"} yet", "Allow all of them, so the last one is really your last one", need = AskNeed(if (photo) "Allow photos" else "Allow videos", n)) }
+        val f = given ?: Maker.find(app, m.of) ?: return VoiceReply("I can't find a $it", when (m.of) { MakeOf.Video -> "I look at what your camera saved"; MakeOf.Screen -> "I look where screen recordings are saved"; MakeOf.Voice -> "I look at what you recorded here"; MakeOf.Photo -> "I look at what your camera saved" })
         if (!Maker.start(app, m, f)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready")
         val other = if (m.what is MakeDo.Fit || m.what == MakeDo.Smaller && !photo) listOf(AskRow("Not that one", "Pick another in Squeeze") { tool("squeeze", if ((m.what as? MakeDo.Fit)?.place == "Discord") "discord" else null) }) else emptyList()
         return VoiceReply("On it", "Your $it ${MakeTalk.ago(f.at, System.currentTimeMillis())}, ${MakeTalk.size(f.bytes)}. I'll tell you when it's ready.", other, spoken = "On it. I'll tell you when it's ready.", done = true)

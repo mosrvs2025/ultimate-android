@@ -43,6 +43,8 @@ sealed interface Say {
     data class Keep(val note: String = "", val show: Boolean = false) : Say
     /** Do something to your newest video, recording or photo. */
     data class Do(val make: app.ultimate.make.Make) : Say
+    /** "That" is whatever you just took, made, recorded or copied: send it [to] somewhere, or do [make] to it. */
+    data class That(val to: String? = null, val make: app.ultimate.make.MakeDo? = null) : Say
     data class Work(val what: WorkDo, val job: String = "", val text: String = "", val from: Int = 0, val to: Int = 0) : Say
 }
 
@@ -81,6 +83,8 @@ class VoiceParser(apps: List<AskName>) {
         work(said, t)?.let { return it }
         keep(said, t)?.let { return it }
         app.ultimate.make.Make.parse(t)?.let { return Say.Do(it) }
+        ThatWords.send(t)?.let { return Say.That(to = it) }
+        ThatWords.make(t)?.let { return Say.That(make = it) }
         if (asks(t)) return tell(t) ?: volume(t) ?: go(t) ?: control(t) ?: dash(t) ?: loose(t) ?: Say.Question(strip(said))
         return dash(t) ?: tell(t) ?: media(t) ?: volume(t) ?: note(said, t) ?: call(t) ?: go(t) ?: play(t) ?: control(t) ?: open(t) ?: loose(t) ?: Say.Question(strip(said))
     }

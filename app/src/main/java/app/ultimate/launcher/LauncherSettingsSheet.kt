@@ -626,7 +626,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
                     LiquidButton("Show them again", { repo.moments.wake() }, Modifier.fillMaxWidth())
                 }
             }
-            Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
+            Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites. Hold one to say not now.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
+            if (s.suggestions) remember { repo.habits.score().line }?.let { Text(it, color = Liquid.dim, fontSize = 12.sp) }
             Toggle("Tick on each letter", "A light tick under your thumb while you slide the letters.", s.railTicks) { v -> edit { it.copy(railTicks = v) } }
             Toggle("Smart dock", "A dock along the bottom with search, your own apps and the ones you open most (learned on this phone). Hold an icon and drag to rearrange it, or drag it up to remove it. Swipe the dock down to shrink it, up to grow it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }
             if (s.smartDock) {

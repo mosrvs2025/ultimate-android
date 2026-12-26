@@ -260,6 +260,9 @@ class LauncherRepo(context: Context) {
         runCatching { (if (TwinMath.parse(pkg) != null) twins.icon(pkg, px)!! else app.packageManager.getApplicationIcon(pkg).toBitmap(px, px)).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
     }
 
+    /** "Not now" on a suggestion, or taking that back. */
+    fun notNow(pkg: String, undo: Boolean = false) { habits.notNow(pkg, undo); if (!undo) app.ultimate.orb.Fresh.did(app, "notnow") }
+
     /** Where the finger was, so the app opens out of what you tapped. */
     internal val touched = TouchedAt()
 
