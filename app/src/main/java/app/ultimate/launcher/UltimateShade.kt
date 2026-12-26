@@ -323,7 +323,8 @@ private fun Playing(t: Track, ink: Color, onOpen: () -> Unit) {
 @Composable
 private fun Alert(repo: LauncherRepo, w: Waiting, now: Long, pinned: Boolean, ink: Color, modifier: Modifier, say: (String) -> Unit, onPin: () -> Unit, onLeave: () -> Unit) {
     val context = LocalContext.current; val look = LocalLook.current; val scope = rememberCoroutineScope(); val off = remember(w) { Animatable(0f) }
-    val icon by produceState<ImageBitmap?>(repo.icon(w.pkg), w.pkg) { runCatching { repo.loadIcon(w.pkg) }.getOrNull()?.let { value = it } }
+    var icon by remember(w.pkg) { mutableStateOf<ImageBitmap?>(repo.icon(w.pkg)) }
+    LaunchedEffect(w.pkg) { if (icon == null) icon = repo.loadIcon(w.pkg) }
     var more by remember(w.key) { mutableStateOf(false) }; var reply by remember(w.key) { mutableStateOf<NotificationCatcher.Offer?>(null) }; var text by remember(w.key) { mutableStateOf("") }
     val offers = remember(w, more) { if (more) NotificationCatcher.offers(w) else emptyList() }
     fun act(snooze: Boolean) { if (!NotificationCatcher.actOnAlert(w, snooze)) { say("Its app keeps this one here"); scope.launch { off.animateTo(0f, spring(0.6f, 400f)) } } }
