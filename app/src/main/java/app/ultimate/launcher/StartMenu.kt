@@ -79,7 +79,7 @@ object StartMath {
 }
 
 /** What its buttons do, given by the home screen. [lock] is null when Ultimate has no way to lock the phone (its Edge gestures are off). */
-internal class StartActions(val search: () -> Unit, val ultimate: () -> Unit, val apps: () -> Unit, val look: () -> Unit, val settings: () -> Unit, val lock: (() -> Unit)?)
+internal class StartActions(val search: () -> Unit, val ultimate: () -> Unit, val apps: () -> Unit, val look: () -> Unit, val settings: () -> Unit, val lock: (() -> Unit)?, val people: (() -> Unit)? = null)
 
 /**
  * The Start menu: grows out of the round button in the bottom left, like the one on a computer. Search, the apps you put first, what you
@@ -107,6 +107,14 @@ internal fun StartMenu(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Strin
             .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.45f), look.fg.copy(alpha = 0.08f), th.b.copy(alpha = 0.35f))), shape)
             .clickable(remember { MutableInteractionSource() }, null) {}
             .padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            actions.people?.let { switch ->
+                val me = People.get(LocalContext.current).let { p -> remember { p.me } }
+                if (me != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "Switch person") { close(switch) }.padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Circle(me, 38.dp); Spacer(Modifier.width(12.dp))
+                    Text(me.name, color = look.fg, fontSize = 18.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text("Switch", color = look.dim, fontSize = 14.sp, fontFamily = look.face, modifier = Modifier.padding(end = 6.dp))
+                }
+            }
             Row(Modifier.fillMaxWidth().heightIn(min = 50.dp).clip(RoundedCornerShape(25.dp)).background(look.fg.copy(alpha = 0.08f)).clickable { close(actions.search) }
                 .padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.6f), modifier = Modifier.size(20.dp)); Spacer(Modifier.width(12.dp))

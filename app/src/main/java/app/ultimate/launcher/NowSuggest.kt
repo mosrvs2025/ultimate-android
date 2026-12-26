@@ -66,9 +66,10 @@ object NowSuggest {
  */
 class LauncherHabits(context: Context) {
     private val app = context.applicationContext
-    private val file = File(app.filesDir, "launcher_habits.json")
+    private val store = People.file(app, "launcher")
+    private val file = File(app.filesDir, People.file(app, "launcher_habits") + ".json")
     private val model: HabitModel = runCatching { HabitModel.fromJson(file.readText()) }.getOrDefault(HabitModel())
-    private var launches = app.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("launches", 0)
+    private var launches = app.getSharedPreferences(store, Context.MODE_PRIVATE).getInt("launches", 0)
     private var last: String? = null
 
     private fun situation() = (app as? UltimateApp)?.habits?.situation() ?: SituationReader.now(app, last)
@@ -77,7 +78,7 @@ class LauncherHabits(context: Context) {
         val now = System.currentTimeMillis()
         model.observe(pkg, situation(), now)
         last = pkg; launches++
-        app.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().putInt("launches", launches).apply()
+        app.getSharedPreferences(store, Context.MODE_PRIVATE).edit().putInt("launches", launches).apply()
         runCatching { file.writeText(model.toJson()) }
     }
 

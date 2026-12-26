@@ -136,6 +136,8 @@ class KeysService : InputMethodService() {
     }
 
     private fun use(t: KeyTool) {
+        // A guest types; what you copied and what the helper knows stay yours.
+        if (t in setOf(KeyTool.Clips, KeyTool.Buddy, KeyTool.Voice, KeyTool.Look) && app.ultimate.launcher.People.guest(this)) return
         when (t) {
             KeyTool.Emoji -> { typist.leave(); open { it.emoji() } }
             KeyTool.Clips -> { typist.leave(); val c = (application as UltimateApp).clips; runCatching { c.captureNow("Keyboard") }; open { p -> fun show() { p.clips(c.clips.value) { x -> c.pin(x.id, !x.pinned); show() } }; show() } }

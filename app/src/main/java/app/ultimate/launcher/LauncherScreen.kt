@@ -117,7 +117,7 @@ import kotlin.math.sin
  */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, hasDrive: Boolean = false, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }) {
+fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, hasDrive: Boolean = false, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }, onPerson: ((String) -> Unit)? = null) {
     val allApps by repo.apps.collectAsState()
     // What is drawn is the owner's look with any living-look rule's look on top; the settings sheet edits the owner's own (repo.settings).
     val living by repo.living.collectAsState()
@@ -226,9 +226,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     var shadeUp by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }
+    var peopleOpen by remember { mutableStateOf(false) }
     val shade = remember(motion) { ShadePull(dayScope, motion) { shadeUp = false } }
     fun pullShade() { drawer.hide(); searching = false; shadeUp = true }
-    LaunchedEffect(homePresses) { starting = false; if (shadeUp) shade.close() }
+    LaunchedEffect(homePresses) { starting = false; peopleOpen = false; if (shadeUp) shade.close() }
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
@@ -744,8 +745,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val lately by repo.recent.collectAsState()
             val canLock by app.ultimate.edge.EdgeGestureService.isRunning.collectAsState()
             StartMenu(repo, apps, dockPinned, favs, lately, motion, StartActions(search = { searching = true }, ultimate = onOpenUltimate, apps = { drawer.openAt(null) }, look = { openSettings(SettingsPage.Colours) },
-                settings = { openSettings() }, lock = if (canLock && android.os.Build.VERSION.SDK_INT >= 28) ({ app.ultimate.edge.EdgeGestureService.lock(); Unit }) else null), onClosed = { starting = false })
+                settings = { openSettings() }, lock = if (canLock && android.os.Build.VERSION.SDK_INT >= 28) ({ app.ultimate.edge.EdgeGestureService.lock(); Unit }) else null, people = if (onPerson != null) ({ peopleOpen = true }) else null), onClosed = { starting = false })
         }
+        val peopleAsked by PeopleAsk.open.collectAsState()
+        LaunchedEffect(peopleAsked) { if (peopleAsked) { PeopleAsk.open.value = false; settingsOpen = false; peopleOpen = onPerson != null } }
+        if (peopleOpen && onPerson != null) PeopleSheet(remember { People.get(view.context) }, repo, allApps, onGo = onPerson, onClose = { peopleOpen = false })
         BackHandler(enabled = shadeUp) { shade.close() }
         if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
         if (confirmClose) PendingCloseDialog(

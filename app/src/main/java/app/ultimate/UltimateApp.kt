@@ -167,7 +167,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
     override fun onCreate() {
         super.onCreate()
         // A backup being put back goes in before anything has read what it replaces.
-        if (getProcessName() == packageName) backup.start()
+        if (getProcessName() == packageName) { backup.start(); app.ultimate.launcher.People.guard(this) }
         // Quiet for the night never outlasts the night.
         if (app.ultimate.BuildConfig.HAS_ORB && getProcessName() == packageName) runCatching { app.ultimate.orb.NightQuiet.check(this) }
         insights.installCrashCatcher()

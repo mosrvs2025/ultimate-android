@@ -155,7 +155,7 @@ internal fun LauncherSettingsSheet(
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
                 SettingsPage.Wallpaper -> wallpaperItems(repo, shown, edit)
-                SettingsPage.Home -> homeItems(repo, shown, edit)
+                SettingsPage.Home -> homeItems(repo, shown, people = canPeek, edit)
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(onPage, shown, edit)
@@ -569,13 +569,19 @@ private fun androidx.compose.foundation.lazy.LazyListScope.wallpaperItems(repo: 
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: LauncherRepo, s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: LauncherRepo, s: LauncherSettings, people: Boolean, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     item {
         GlassCard(title = "Clock", accent = s.inkB) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ClockStyle.values().forEach { c -> Chip(c.label, c == s.clock, s.ink) { edit { it.copy(clock = c) } } }
             }
             Toggle("Show the date", null, s.showDate) { v -> edit { it.copy(showDate = v) } }
+        }
+    }
+    if (people) item {
+        GlassCard(title = "People", accent = s.inkB) {
+            Text("Let someone else have their own home screen on this phone, or hand it to a guest with only the apps you pick.", color = Liquid.dim, fontSize = 13.sp)
+            LiquidButton("Switch or add someone", { PeopleAsk.open.value = true }, Modifier.fillMaxWidth())
         }
     }
     item {

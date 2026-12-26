@@ -218,7 +218,7 @@ class OrbService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this) || app.ultimate.launcher.People.guest(this)) { stopSelf(); return }
         prefs.edit().putBoolean("starting", true).commit()
         running = true
         owner.start()
@@ -1407,6 +1407,8 @@ class OrbService : Service() {
         }
         /** Starts the orb if it was left on; called whenever Ultimate comes to the front. */
         fun resume(context: Context) {
+            // Not with a guest on.
+            if (app.ultimate.launcher.People.guest(context)) return
             val prefs = context.getSharedPreferences("orb", Context.MODE_PRIVATE)
             // Sent off for an hour, and the hour is up.
             prefs.getLong("backAt", 0).let { at -> if (at > 0 && System.currentTimeMillis() >= at) prefs.edit().remove("backAt").putBoolean("on", true).commit() }

@@ -101,7 +101,7 @@ class EdgeRailService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        if (!Settings.canDrawOverlays(this)) { stopSelf(); return }
+        if (!Settings.canDrawOverlays(this) || People.guest(this)) { stopSelf(); return }
         owner.start()
         repo = LauncherRepo(this)
         scope.launch { repo.load() }
@@ -188,8 +188,9 @@ class EdgeRailService : Service() {
             val i = Intent(c, EdgeRailService::class.java)
             if (on && Settings.canDrawOverlays(c)) runCatching { c.startService(i) } else c.stopService(i)
         }
+        internal fun pause(c: Context) { c.stopService(Intent(c, EdgeRailService::class.java)) }
         /** Brings it back after the app restarts, if it was on (and Android allows starting it from here). */
-        fun resume(c: Context) { if (enabled(c) && Settings.canDrawOverlays(c)) runCatching { c.startService(Intent(c, EdgeRailService::class.java)) } }
+        fun resume(c: Context) { if (!People.guest(c) && enabled(c) && Settings.canDrawOverlays(c)) runCatching { c.startService(Intent(c, EdgeRailService::class.java)) } }
     }
 }
 
