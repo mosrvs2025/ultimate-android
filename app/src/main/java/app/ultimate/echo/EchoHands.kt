@@ -56,7 +56,7 @@ class EchoHands(context: Context, private val sonar: SonarEngine) {
         if (stay.value && now - lastHand > FORGOTTEN) sonar.stop()
     }
 
-    private fun buzz() { runCatching { app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) } }
+    private fun buzz() { sonar.buzzing(); runCatching { app.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK)) } }
 
     companion object {
         const val FORGOTTEN = 20 * 60_000L

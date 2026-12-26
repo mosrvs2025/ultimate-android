@@ -112,15 +112,21 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
     /** Each chirp's whole profile as it was heard, for seeing a dark room; called on the sonar's thread, and only valid during the call. */
     @Volatile var onProfile: ((DoubleArray, DoubleArray) -> Unit)? = null
 
-    // The gyroscope gates readings: when the phone turns faster than about 17°/s, everything appears to move.
-    @Volatile private var turnRate = 0f
-    private val gyro = object : SensorEventListener {
-        override fun onSensorChanged(e: SensorEvent) { turnRate = sqrt(e.values[0] * e.values[0] + e.values[1] * e.values[1] + e.values[2] * e.values[2]) }
+    // A slide can move the entire sound field without rotating the handset.
+    private val motionGate = HandsetMotion()
+    private val handset = object : SensorEventListener {
+        override fun onSensorChanged(e: SensorEvent) {
+            val v = e.values
+            val magnitude = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
+            motionGate.sample(e.timestamp, e.sensor.type == Sensor.TYPE_GYROSCOPE, magnitude)
+        }
         override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
     }
 
     /** The hand is doing something of its own (turning a dial, playing): what it does then isn't a gesture for rules. */
     @Volatile var busy = false
+    /** The app is about to buzz the phone itself: that shake is not you moving it. */
+    fun buzzing() = motionGate.buzzing(android.os.SystemClock.elapsedRealtimeNanos())
 
     fun start(amplitude: Float = 0.5f) {
         if (running) return
@@ -128,7 +134,10 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
         senses.begin(EchoEngine.SESSION, "echo", "Echo is measuring distance", sensitive = true) { stop() }
         runCatching { context.startForegroundService(Intent(context, EchoService::class.java)) }
         val sm = context.getSystemService(SensorManager::class.java)
-        sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE)?.let { sm.registerListener(gyro, it, SensorManager.SENSOR_DELAY_GAME) }
+        motionGate.reset()
+        for (type in intArrayOf(Sensor.TYPE_GYROSCOPE, Sensor.TYPE_LINEAR_ACCELERATION)) {
+            sm.getDefaultSensor(type)?.let { sm.registerListener(handset, it, SensorManager.SENSOR_DELAY_GAME) }
+        }
         _state.value = SonarState.Warming
         val hw = EchoProbe.read(context)
         val previous = job
@@ -177,10 +186,11 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                     val cal = calibration
                     val fix = if (cal == null) raw else raw.copy(rangeM = cal.apply(raw.rangeM), velocity = raw.velocity * cal.gain)
                     val fix2 = if (distinct == true) { matched.profile(b, re2, im2); t2.feed(re2, im2, now) } else null
-                    val moving = turnRate > 0.3f
+                    val moving = motionGate.moving(android.os.SystemClock.elapsedRealtimeNanos())
                     var bearing: Double? = null; var lean: Int? = null
-                    if (fix2 != null && !fix.rangeM.isNaN()) {
-                        val at = (fix.rangeM / Sonar.M_PER_SAMPLE).toInt()
+                    if (!moving && fix2 != null && raw.rangeM.isFinite() && !raw.interference && !fix2.interference) {
+                        // Profiles are indexed by acoustic delay, before the display calibration.
+                        val at = (raw.rangeM / Sonar.M_PER_SAMPLE).toInt()
                         // The search must cover the spacing: 14 cm apart is up to 20 samples of difference.
                         val maxLag = hw.micSpacingM?.let { kotlin.math.ceil(it / (Sonar.SOUND / Sonar.RATE)).toInt() + 1 } ?: 4
                         val lag = Bearing.lag(fix.motion, fix2.motion, at, span = maxLag * 3, maxLag = maxLag)
@@ -256,7 +266,7 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
 
     private fun cleanup() {
         frames = 0
-        runCatching { context.getSystemService(SensorManager::class.java).unregisterListener(gyro) }
+        runCatching { context.getSystemService(SensorManager::class.java).unregisterListener(handset) }
         senses.end(EchoEngine.SESSION)
         runCatching { context.stopService(Intent(context, EchoService::class.java)) }
     }
