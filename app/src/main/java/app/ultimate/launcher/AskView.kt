@@ -107,6 +107,7 @@ import app.ultimate.edge.GooSlider
 import app.ultimate.edge.Torch
 import app.ultimate.insights.track
 import app.ultimate.left.LeftStore
+import app.ultimate.room.WhereIs
 import app.ultimate.left.LeftThings
 import app.ultimate.search.Hit
 import app.ultimate.search.Kind
@@ -138,6 +139,9 @@ internal class AskState(val app: UltimateApp, val hidden: Set<String>) {
         val parser = AskMemory.of(app).parser()
         val known = people ?: parser.names(contacts(app)).also { people = it }
         parser.parse(text, names, known, System.currentTimeMillis())
+    }.let { r ->
+        // Something a room scan may have seen ("where's my backpack"), which reads like a file.
+        if (r.kind != AskKind.Things && app.tools.any { it.id == "roomscan" } && WhereIs.asked(text).isNotEmpty()) r.copy(kind = AskKind.Things, sure = 1f, next = (listOf(r.kind) + r.next).filter { it != AskKind.Other && it != AskKind.Things }) else r
     }.let { r ->
         // One of your own things by its own name ("where are my Bose"), which the phrases can't know.
         if (r.kind != AskKind.Things && r.kind != AskKind.Drives && LeftStore.here && LeftStore.get(app).let { it.on && LeftThings.asked(text, it.things.value) })

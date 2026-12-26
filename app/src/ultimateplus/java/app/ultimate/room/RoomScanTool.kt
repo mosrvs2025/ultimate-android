@@ -131,14 +131,17 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         var scanning by remember { mutableStateOf(false) }
         var target by remember { mutableStateOf<String?>(null) }
         var viewing by remember { mutableStateOf<String?>(null) }
+        /** The thing you asked for, to show in its room. */
+        var finding by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(launch) { if (!launch.consumed) WhereIs.unlink(launch.source)?.let { (room, thing) -> launch.consumed = true; reload(); viewing = room; finding = thing } }
         val list by rooms.collectAsState()
-        fun back() { if (scanning) { scanning = false; target = null; reload() } else if (viewing != null) viewing = null else onExit() }
+        fun back() { if (scanning) { scanning = false; target = null; reload() } else if (viewing != null) { viewing = null; finding = null } else onExit() }
         BackHandler { back() }
         Scaffold(topBar = { TopAppBar(title = { Text(if (scanning) (list.firstOrNull { it.id == target }?.let { "Scanning ${it.name}" } ?: "Scanning") else list.firstOrNull { it.id == viewing }?.name ?: "Room scan") }, navigationIcon = { IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when {
                     scanning -> ScanScreen(list, target, onSaved = { reload(); scanning = false; target = null; viewing = it }, onChanged = { reload() })
-                    viewing != null -> list.firstOrNull { it.id == viewing }?.let { r -> Viewer(r, onScan = { target = r.id; scanning = true }, onChanged = { reload() }, onDeleted = { viewing = null; reload() }) } ?: run { viewing = null }
+                    viewing != null -> list.firstOrNull { it.id == viewing }?.let { r -> Viewer(r, finding, onFind = { finding = it }, onScan = { target = r.id; scanning = true }, onChanged = { reload() }, onDeleted = { viewing = null; reload() }) } ?: run { viewing = null }
                     else -> RoomList(list, onScan = { target = null; scanning = true }, onOpen = { viewing = it })
                 }
             }
@@ -413,10 +416,10 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
 
     /** The saved space from outside, filling the screen: drag to turn, pinch to zoom, with the actions in a card underneath. */
     @Composable
-    private fun Viewer(room: SavedRoom, onScan: () -> Unit, onChanged: () -> Unit, onDeleted: () -> Unit) {
-        var pts by remember(room.id) { mutableStateOf<List<P3>?>(null) }
-        LaunchedEffect(room.id, room.updatedAt) { pts = withContext(Dispatchers.IO) { store.map(room.id)?.cleaned()?.let { if (it.size > 30_000) it.filterIndexed { i, _ -> i % (it.size / 30_000 + 1) == 0 } else it } ?: emptyList() } }
-        var yaw by remember { mutableFloatStateOf(35f) }; var pitch by remember { mutableFloatStateOf(35f) }; var zoom by remember { mutableFloatStateOf(0f) }
+    private fun Viewer(room: SavedRoom, finding: String?, onFind: (String?) -> Unit, onScan: () -> Unit, onChanged: () -> Unit, onDeleted: () -> Unit) {
+        var cloud by remember(room.id) { mutableStateOf<CloudShape?>(null) }
+        LaunchedEffect(room.id, room.updatedAt) { cloud = withContext(Dispatchers.IO) { CloudShape(store.map(room.id)?.cleaned()?.let { if (it.size > 30_000) it.filterIndexed { i, _ -> i % (it.size / 30_000 + 1) == 0 } else it } ?: emptyList(), room.stats) } }
+        val eye = remember(room.id) { RoomEye() }
         var dialog by remember { mutableStateOf("") }
         var showMissing by remember { mutableStateOf(false) }
         val here = room.objects.filter { it.state == "here" && RoomLabels.plausible(it, room.stats) }
@@ -446,53 +449,17 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
             "notes" -> AlertDialog(onDismissRequest = { dialog = "" }, title = { Text("What's missing") }, text = { Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { room.stats.notes.forEach { Text("• $it") } } }, confirmButton = { TextButton({ dialog = "" }) { Text("Close") } })
         }
         Column(Modifier.fillMaxSize()) {
-            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF0E1116)).pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> yaw += pan.x * 0.3f; pitch = (pitch + pan.y * 0.3f).coerceIn(-10f, 89f); zoom = (zoom * z).coerceIn(20f, 2000f) } }) {
-                val list = pts
-                if (list == null) Text("Loading…", Modifier.align(UiAlign.Center), color = Color.White)
-                else if (list.isEmpty()) Text("This room's shape couldn't be read.", Modifier.align(UiAlign.Center), color = Color.White)
-                else Canvas(Modifier.fillMaxSize()) {
-                    // Turn about the middle of what was scanned (the median, so a stray cluster can't pull the pivot away).
-                    fun mid(f: (P3) -> Float) = list.map(f).sorted()[list.size / 2]
-                    val cx = mid { it.x }; val cz = mid { it.z }
-                    val floorY = room.stats.floorY ?: list.minOf { it.y }
-                    val centre = P3(cx, mid { it.y }, cz)
-                    if (zoom == 0f) zoom = size.minDimension / (((room.stats.length ?: (list.maxOf { it.x } - list.minOf { it.x })).coerceAtLeast(1f)) * 1.6f)
-                    fun at(p: P3): Offset { val (sx, sy, _) = Orbit.project(p, centre, yaw, pitch, zoom); return Offset(size.width / 2 + sx, size.height / 2 + sy) }
-                    // A faint half-metre grid on the floor, so the shape sits on something and has a scale.
-                    run { val x0 = kotlin.math.floor(list.minOf { it.x } * 2) / 2; val x1 = kotlin.math.ceil(list.maxOf { it.x } * 2) / 2; val z0 = kotlin.math.floor(list.minOf { it.z } * 2) / 2; val z1 = kotlin.math.ceil(list.maxOf { it.z } * 2) / 2
-                        var gx = x0; while (gx <= x1 + 0.01f) { drawLine(Color.White.copy(alpha = 0.12f), at(P3(gx, floorY, z0)), at(P3(gx, floorY, z1)), 1f); gx += 0.5f }
-                        var gz = z0; while (gz <= z1 + 0.01f) { drawLine(Color.White.copy(alpha = 0.12f), at(P3(x0, floorY, gz)), at(P3(x1, floorY, gz)), 1f); gz += 0.5f } }
-                    val bands = Array(8) { ArrayList<Offset>() }
-                    val span = (room.stats.height ?: 2.4f).coerceAtLeast(0.5f)
-                    // The walls found, as faint surfaces over the stretch that was seen, and the floor when the room is closed: so it reads as a room, not scattered points.
-                    run { val ah = Math.toRadians(room.stats.headingDeg.toDouble()); val ch = kotlin.math.cos(ah).toFloat(); val sh = kotlin.math.sin(ah).toFloat(); val hgt = room.stats.height ?: 2.4f
-                        fun wp(uu: Float, vv: Float, y: Float) = at(P3(uu * ch - vv * sh, y, uu * sh + vv * ch))
-                        room.stats.walls.forEach { w -> val (u1, v1, u2, v2) = if (w.axis == 0) listOf(w.pos, w.from, w.pos, w.to) else listOf(w.from, w.pos, w.to, w.pos)
-                            val path = androidx.compose.ui.graphics.Path().apply { moveTo(wp(u1, v1, floorY).x, wp(u1, v1, floorY).y); lineTo(wp(u2, v2, floorY).x, wp(u2, v2, floorY).y); lineTo(wp(u2, v2, floorY + hgt).x, wp(u2, v2, floorY + hgt).y); lineTo(wp(u1, v1, floorY + hgt).x, wp(u1, v1, floorY + hgt).y); close() }
-                            drawPath(path, Color(0xFF4FC3F7).copy(alpha = 0.10f)); drawPath(path, Color(0xFF4FC3F7).copy(alpha = 0.35f), style = androidx.compose.ui.graphics.drawscope.Stroke(2f)) }
-                        val fu = room.stats.u; val fv = room.stats.v
-                        if (fu != null && fv != null && fu.complete && fv.complete) { val path = androidx.compose.ui.graphics.Path().apply { moveTo(wp(fu.lo, fv.lo, floorY).x, wp(fu.lo, fv.lo, floorY).y); lineTo(wp(fu.hi, fv.lo, floorY).x, wp(fu.hi, fv.lo, floorY).y); lineTo(wp(fu.hi, fv.hi, floorY).x, wp(fu.hi, fv.hi, floorY).y); lineTo(wp(fu.lo, fv.hi, floorY).x, wp(fu.lo, fv.hi, floorY).y); close() }; drawPath(path, Color.White.copy(alpha = 0.05f)) } }
-                    list.forEach { p -> bands[(((p.y - floorY) / span) * 8).toInt().coerceIn(0, 7)] += at(p) }
-                    bands.forEachIndexed { i, b -> if (b.isNotEmpty()) drawPoints(b, PointMode.Points, Color.hsv(160f + i * 14f, 0.7f, 1f), strokeWidth = (zoom * 0.05f).coerceIn(2f, 9f), cap = StrokeCap.Round) }
-                    // The measured outline, drawn on the floor with its sizes: only the sides that were really measured wall to wall.
-                    val u = room.stats.u; val v = room.stats.v
-                    if (u != null && v != null && u.complete && v.complete) {
-                        val a = Math.toRadians(room.stats.headingDeg.toDouble()); val c = kotlin.math.cos(a).toFloat(); val s = kotlin.math.sin(a).toFloat()
-                        fun corner(uu: Float, vv: Float) = at(P3(uu * c - vv * s, floorY, uu * s + vv * c))
-                        val q = listOf(corner(u.lo, v.lo), corner(u.hi, v.lo), corner(u.hi, v.hi), corner(u.lo, v.hi))
-                        val paint = android.graphics.Paint().apply { color = android.graphics.Color.WHITE; textSize = 13.sp.toPx(); textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true; setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK) }
-                        for (i in 0..3) { val p0 = q[i]; val p1 = q[(i + 1) % 4]; drawLine(Color.White, p0, p1, 3f)
-                            if (i < 2) drawContext.canvas.nativeCanvas.drawText("%.2f m".format(if (i == 0) u.size else v.size), (p0.x + p1.x) / 2, (p0.y + p1.y) / 2 - 8f, paint) }
-                    }
-                    // Things: always a dot, and a name only where there is room for it (most-seen first), so they never pile into one blob.
-                    val lp = android.graphics.Paint().apply { color = android.graphics.Color.WHITE; textSize = 13.sp.toPx(); setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK) }
-                    val taken = ArrayList<androidx.compose.ui.geometry.Rect>()
-                    here.sortedByDescending { it.seen }.forEach { o ->
-                        val d = at(o.at); drawCircle(Color.White, 7f, d)
-                        val text = "${RoomLabels.emoji(o.label)} ${o.label}"; val w = lp.measureText(text); val r = androidx.compose.ui.geometry.Rect(d.x + 10f, d.y - lp.textSize, d.x + 14f + w, d.y + 6f)
-                        if (taken.none { it.overlaps(r) }) { taken += r; drawContext.canvas.nativeCanvas.drawText(text, d.x + 12f, d.y + 4f, lp) }
-                    }
-                }
+            Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF060912))) {
+                val shape = cloud
+                if (shape == null) Text("Loading…", Modifier.align(UiAlign.Center), color = Color.White)
+                else if (shape.count == 0) Text("This room's shape couldn't be read.", Modifier.align(UiAlign.Center), color = Color.White)
+                else RoomCloud(shape, room, here, eye, finding, Modifier.fillMaxSize()) { onFind(it.id) }
+                // What you asked for or tapped: where it stands and when it was last seen there.
+                room.objects.firstOrNull { finding != null && it.id == finding }?.let { o -> val seen = Seen(o, room, WhereIs.by(o, room), WhereIs.height(o, room))
+                    Column(Modifier.align(UiAlign.BottomStart).padding(12.dp).padding(end = 150.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.6f)).clickable { onFind(null) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("${RoomLabels.emoji(o.label)} ${o.label.replaceFirstChar { it.uppercase() }}", color = Color(0xFFFFD27A), fontWeight = FontWeight.SemiBold)
+                        Text((if (o.state == "here") "" else "Not found last scan. ") + listOfNotNull(seen.by?.let { "By the $it" }, seen.height?.replaceFirstChar { it.uppercase() }, "Seen ${app.ultimate.core.relativeTime(o.lastAt.takeIf { it > 0 } ?: room.updatedAt)}").joinToString(" · "), color = Color.White, fontSize = 12.sp)
+                    } }
                 // Three honest numbers across the top; the middle one says plainly when the height is not known.
                 Row(Modifier.align(UiAlign.TopCenter).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     fun chip(text: String, warn: Boolean = false, onClick: (() -> Unit)? = null) = @Composable { Text(text, Modifier.clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.55f)).let { if (onClick != null) it.clickable { onClick() } else it }.padding(horizontal = 12.dp, vertical = 6.dp), color = if (warn) Color(0xFFFFD166) else Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
@@ -502,7 +469,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     chip("${RoomLabels.emoji(here.firstOrNull()?.label ?: "")} ${here.size} thing${if (here.size == 1) "" else "s"}") { dialog = "things" }()
                 }
                 Row(Modifier.align(UiAlign.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton({ pitch = 89f; yaw = -room.stats.headingDeg }) { Text("Plan") }; FilledTonalButton({ pitch = 30f; yaw = 35f }) { Text("3D") }
+                    FilledTonalButton({ eye.touched = true; eye.pitch = 89f; eye.yaw = -room.stats.headingDeg }) { Text("Plan") }; FilledTonalButton({ eye.touched = true; eye.pitch = 30f; eye.yaw = 35f }) { Text("3D") }
                 }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -116,6 +116,9 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
         override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
     }
 
+    /** The hand is doing something of its own (turning a dial, playing): what it does then isn't a gesture for rules. */
+    @Volatile var busy = false
+
     fun start(amplitude: Float = 0.5f) {
         if (running) return
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) { _state.value = SonarState.Failed("Echo needs the microphone to hear the echo."); return }
@@ -182,7 +185,7 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                     // The mic must hear the chirp: a weak direct path for two seconds means sound off or filtered.
                     silent = if (fix.linkSnr < 6) silent + 1 else 0
                     if (silent > 48) { _state.value = SonarState.Failed("The microphone can't hear Echo's chirp. Turn the media volume up; some phones filter out sounds this high."); break }
-                    if (!moving && !fix.rangeM.isNaN() && !fix.velocity.isNaN() && abs(fix.velocity) > 0.25 && now - lastEvent > 700) {
+                    if (!busy && !moving && !fix.rangeM.isNaN() && !fix.velocity.isNaN() && abs(fix.velocity) > 0.25 && now - lastEvent > 700) {
                         lastEvent = now
                         val kind = if (fix.velocity < 0) "approach" else "recede"
                         senses.publish(Signal("echo", kind, if (kind == "approach") "Something came closer, now %.0f cm away".format(fix.rangeM * 100) else "Something moved away, now %.0f cm".format(fix.rangeM * 100),
@@ -193,7 +196,7 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                     val feat = SonarFeatures.frame(if (moving) Double.NaN else fix.rangeM, fix.velocity, fix.confidence, lean, fix.motion, spec)
                     onFeatures?.invoke(now, feat)
                     val model = learned
-                    if (model == null || moving) learnedDetector?.reset()
+                    if (model == null || moving || busy) learnedDetector?.reset()
                     else {
                         if (learnedFor !== model) { learnedDetector = LearnedGestureDetector(model); learnedFor = model }
                         learnedDetector?.feed(feat, now)?.let { kind ->
@@ -202,7 +205,7 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                         }
                     }
                     // Deliberate gestures, for rules: push toward the phone, pull away, hold still.
-                    gestures.feed(if (moving) Double.NaN else fix.rangeM, now)?.let { g ->
+                    gestures.feed(if (moving || busy) Double.NaN else fix.rangeM, now)?.let { g ->
                         val label = when (g.kind) { "push" -> "You pushed toward the phone"; "pull" -> "You pulled away from the phone"; else -> "You held your hand still" } + " at %.0f cm".format(g.atM * 100)
                         senses.publish(Signal("echo", g.kind, label, mapOf("distance_cm" to "%.0f".format(g.atM * 100))))
                         lastGesture.value = g to now
