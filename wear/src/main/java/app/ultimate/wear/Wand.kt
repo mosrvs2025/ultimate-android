@@ -25,7 +25,7 @@ class Wand(var up: Int = 1) {
     var awakeUntil = 0L; private set
     val awake get() = awakeUntil > 0L
     private var last = 0L
-    private var keySide = 0; private var keyTurns = 0; private var keyAt = 0L; private var keyRoll = 0f; private var keyFast = false; private var keyCounted = false; private var rested = true
+    private var keySide = 0; private var keyTurns = 0; private var keyAt = 0L; private var keyRoll = 0f; private var keyFast = false; private var keyCounted = false; private var even = 0f; private var rested = true
 
     // The move so far: how far it has turned about each axis, the furthest it got, and how far round its direction has gone.
     private var moving = false; private var began = 0L; private var stillSince = 0L
@@ -75,7 +75,9 @@ class Wand(var up: Int = 1) {
     }
 
     /** Three quick turns of the forearm, each the other way and each a real turn, not a jolt. Turning a door handle is one or two. */
-    private fun key(x: Float, dt: Float, now: Long): Boolean {
+    private fun key(raw: Float, dt: Float, now: Long): Boolean {
+        // Evened out over a few readings, so one jolt from a footstep is not a fast turn.
+        even += (raw - even) * 0.4f; val x = even
         if (keyTurns > 0 && now - keyAt > 420) keyTurns = 0
         val s = if (x > 0) 1 else -1
         if (s != keySide) { keySide = s; keyRoll = 0f; keyFast = false; keyCounted = false }
