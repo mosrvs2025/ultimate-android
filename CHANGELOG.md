@@ -9,7 +9,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Echo is one living picture now: your hand is a star among the distances it hears. All the measuring tools are still there, under The lab.
 - Ask “where's my backpack?”. If you scanned the room with Room scan, you get the room, what it's next to and when it was last seen there.
 - Open that answer and the room turns to show you, with the thing lit up. Scanned rooms are drawn like stars now, and turn without stuttering.
-- The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds.
+- The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds. And push your hand at Alfie while Echo runs: he hops.
 - Fixed: going home from Echo, Gesture Studio, Teach Echo, Spatial, Sensors or Hologram left what they sense with running, the microphone included. It stops with the screen now, unless you asked it to stay.
 
 ## 3.58.0

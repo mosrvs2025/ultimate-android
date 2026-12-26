@@ -164,7 +164,7 @@ class WorldScanTool(private val host: UltimateApp) : Tool {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF12323A), Color(0xFF1B1F3A)))).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("Walk. Map. Come back and make it better.", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp)
-                Text("The camera, depth sensor, motion tracking and GPS build a 3D map of the walk. Each time you walk it again, the new walk is lined up with the old one and only added if it truly fits.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, lineHeight = 18.sp)
+                Text("The camera builds a 3D map as you walk. Walk it again and the map fills in, but only where the new walk truly fits.", color = Color.White.copy(alpha = 0.8f), fontSize = 13.sp, lineHeight = 18.sp)
                 Button(onWalk, Modifier.fillMaxWidth().height(54.dp), shape = RoundedCornerShape(27.dp)) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Start a walk", fontWeight = FontWeight.Bold) }
                 Text("Stays on this phone · nothing is uploaded · you choose what to share", color = WorldColors.teal, fontSize = 11.sp)
             }
@@ -177,10 +177,8 @@ class WorldScanTool(private val host: UltimateApp) : Tool {
                         "To improve a place later, start near where you started and walk the same route the same way. Walking it backwards shows the other side of the street, which doesn't overlap.").forEach { Text("• $it", color = Color.White.copy(alpha = 0.75f), fontSize = 12.sp, lineHeight = 17.sp) }
                 }
             } else list.forEach { p -> PlaceCard(p) { onOpen(p.id) } }
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(WorldColors.card).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("What it can't do (yet)", color = WorldColors.amber, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text("It is a research instrument, not a survey tool. Motion tracking drifts about 1% of the distance walked and GPS is good to metres, so a map is accurate locally (centimetres to tens of centimetres at the range depth reaches, about 5 m) and only roughly placed on Earth. It does not close loops, so a long walk that returns to its start will not meet itself exactly. Details are in the Details tab of every walk.", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp, lineHeight = 16.sp)
-            }
+            var limits by remember { mutableStateOf(false) }
+            Text(if (limits) "It is a research instrument, not a survey tool. Motion tracking drifts about 1% of the distance walked and GPS is good to metres, so a map is accurate locally (centimetres to tens of centimetres at the range depth reaches, about 5 m) and only roughly placed on Earth. It does not close loops, so a long walk that returns to its start will not meet itself exactly. Details are in the Details tab of every walk." else "How exact is it?", Modifier.clickable { limits = !limits }.padding(vertical = 6.dp), color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, lineHeight = 17.sp)
         }
     }
 

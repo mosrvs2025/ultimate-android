@@ -1061,6 +1061,7 @@ class OrbService : Service() {
     private fun dropKeep() { keepView?.let { runCatching { wm.removeView(it) } }; keepView = null }
 
     /** Walks your watch notices, and what became of a recording. */
+    private var pushed = -60_000L
     private fun watchWalks() {
         val senses = app?.senses ?: return
         scope.launch { senses.signals.collect { s -> when (s.key) {
@@ -1068,6 +1069,8 @@ class OrbService : Service() {
             "movement:failed" -> tellWalk(WalkAsk.failed(s.label), 8_000)
             "movement:saved" -> tellWalk(WalkAsk.saved(), 8_000)
             "movement:short" -> tellWalk(WalkAsk.short(), 4_500)
+            // A hand pushed at the phone while Echo listens is a hand pushed at him.
+            "echo:push", "echo:learned_push" -> if (loose() && SystemClock.elapsedRealtime() - pushed > 8_000) { pushed = SystemClock.elapsedRealtime(); hop(Play.Waved, 380f) }
         } } }
         scope.launch { senses.sessions.map { NowReader.recording(this@OrbService) }.distinctUntilChanged().drop(1).collect { if (it) tellWalk(WalkAsk.started(), 6_000) } }
     }
