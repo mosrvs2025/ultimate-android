@@ -140,7 +140,7 @@ fun DarkScreen(sonar: SonarEngine, before: () -> Unit, onBack: () -> Unit) {
             val all = synchronized(s) { turned = s.turned; s.turned >= 0.99f }
             // The quick look uses a usual arm's length; the last one works out yours.
             picture = withContext(Dispatchers.Default) { synchronized(s) { s.look(if (all) null else picture?.arm ?: 0.4) } } ?: picture
-            if (all) { end(); done = true; haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
+            if (all) { end(); done = true; app.ultimate.orb.Fresh.did(context, "dark"); haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
         }
     }
     LaunchedEffect(state) { if (on && state is SonarState.Failed) on = false }

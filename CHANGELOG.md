@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.60.0
+- Your watch is a magic wand now. Lift your wrist, twist it there, back and there again, and it buzzes: your next move is the spell. Your phone's screen can be off.
+- Nine spells: cast your hand forward, draw a circle either way, flick left, right, up or down, twist right or left. You choose what each one does.
+- Let a spell land on the phone you're standing at. It needs a map of your phones in Octopus Mesh, and when it isn't sure, your own phone answers.
+- New in Echo, and still an experiment: See in the dark. Hold the phone out, turn once around slowly, and it draws the walls it hears. No camera, no light.
+
 ## 3.59.0
 - Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.
 - Brightness works the same way, and you can play notes on the air. The higher your hand, the higher the note, and none of them are wrong.

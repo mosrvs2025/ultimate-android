@@ -22,6 +22,8 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.60.0" to listOf("watch#wand|Update the watch app from here, turn on Magic wand on your watch, then twist your wrist three times and cast", "watch|Open Your spells under Magic wand and pick what each one does",
+            "watch|Open Your spells and turn on Cast at the phone I'm nearest", "echo#dark|Open See in the dark, hold the phone out in front of you and turn once around. Clear the floor first"),
         "3.59.0" to listOf("echo#airdial|Pick Volume, press Start, then hold your hand still about 20 cm over the bottom of the phone", "echo|Pick Play the air, press Start, then move your hand up and down", "echo",
             "roomscan#whereis|Scan a room, then ask home where one of the things in it is", "roomscan|Tap one of the things your rooms remember", "home", "", "home"),
         "3.58.0" to listOf("alfie|Leave your phone for 20 minutes, then unlock it", "watch#glance|Update the watch app from here, then open Who needs me on your watch", "alfie#that|Take a photo, then tell your helper \u201csend that\u201d",
