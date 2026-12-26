@@ -3,6 +3,18 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.57.0
+- Home is a galaxy now. Gas swirls round a bright heart, the stars shift as you tilt your phone, and rings run through it from wherever you touch.
+- The same sky is behind every page of the app, in the light of the tool you're in. After a few seconds it comes to rest, so it isn't using battery while you read.
+- Your watch lives in it too: the whole watch app has the stars behind it, glass buttons, and water under your finger on the trackpad.
+- A new watch face style, Galaxy. It turns with the hour, the stars move as you turn your wrist, and a shooting star goes by now and then.
+- The round button in the bottom left opens a Start menu: your apps, what you opened last, search, looks and lock. Hold it for Ultimate, as before.
+- Turn on Taskbar in Settings and the dock becomes one slim row with the time and battery at the end, like on a computer.
+- Other people can have their own home on your phone, with their own apps, look and widgets. Getting back to yours takes your screen lock. Android still shares the apps themselves, so it isn't a separate account.
+- Hand the phone to a guest and they see only the apps you picked. It's a tidy front door, not a safe.
+- Second copies of apps, like Samsung's Dual Messenger makes, show up on home with a 2 after their name.
+- New here? The first page turns me on and makes this your home screen, one tap each.
+
 ## 3.56.0
 - Screen recordings are small from the start. They aim for about a quarter of the size they had, so there's nothing to compress before you send one.
 - Your taps show in the recording. A dot follows your finger in Ultimate, and in other apps what you press gets a ring. Never on a keyboard, a password or a private page.

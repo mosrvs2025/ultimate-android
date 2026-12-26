@@ -685,7 +685,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             HomeDock(repo, dockPinned, HomeScenes.dock(lead, dockApps, dockPinned, dockHidden), labels, glow = lead.firstOrNull { it in labels } ?: nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
                 onSearch = { drawer.hide(); searching = true }, onOpenUltimate = onOpenUltimate,
                 onPick = { pickFor = it; picking = true }, onHeight = { dockH = it },
-                onStart = { drawer.hide(); starting = true }, bar = settings.taskbar, onTray = { pullShade(); shade.open() })
+                onStart = { drawer.hide(); starting = true; app.ultimate.orb.Fresh.did(view.context, "start") }, bar = settings.taskbar, onTray = { pullShade(); shade.open() })
         }
 
         // ---- winding down: a warm dark veil over home. Touches go through it.
