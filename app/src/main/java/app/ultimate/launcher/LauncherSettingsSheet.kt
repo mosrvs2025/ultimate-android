@@ -584,6 +584,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
             LiquidButton("Switch or add someone", { PeopleAsk.open.value = true }, Modifier.fillMaxWidth())
         }
     }
+    if (TwinApps.possible()) item {
+        val c = LocalContext.current
+        GlassCard(title = "A second copy of an app", accent = s.ink) {
+            Text("Two WhatsApps, two accounts. Samsung makes the copy, under Dual Messenger, and it shows up here with a 2 after its name.", color = Liquid.dim, fontSize = 13.sp)
+            LiquidButton("Make one", { if (!TwinApps.make(c)) android.widget.Toast.makeText(c, "Open Advanced features, then Dual Messenger", android.widget.Toast.LENGTH_LONG).show() }, Modifier.fillMaxWidth())
+        }
+    }
     item {
         GlassCard(title = "Cards", accent = s.ink) {
             HomeCards.offered().forEach { c -> Toggle(c.label, c.sub, c in s.cards) { on -> edit { it.copy(cards = if (on) it.cards + c else it.cards - c) } } }

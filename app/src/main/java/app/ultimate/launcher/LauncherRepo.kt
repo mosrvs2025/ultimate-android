@@ -208,11 +208,14 @@ class LauncherRepo(context: Context) {
     private val _favourites = MutableStateFlow<List<String>>(emptyList())
     val favourites: StateFlow<List<String>> = _favourites
 
+    /** Second copies of apps, which live in a profile of their own. */
+    private val twins = TwinApps(app)
+
     suspend fun load() = withContext(Dispatchers.IO) {
         val pm = app.packageManager
         val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { HomeApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), runCatching { pm.getPackageInfo(it.activityInfo.packageName, 0).firstInstallTime }.getOrDefault(0L), it.activityInfo.applicationInfo?.category ?: -1) }
-            .distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+            .distinctBy { it.pkg }.plus(twins.all()).distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
         _apps.value = list
         withContext(Dispatchers.Main) { watchWallpaper() }
         val saved = prefs.getString("favs", null)
@@ -254,15 +257,16 @@ class LauncherRepo(context: Context) {
     /** The icon, drawn at [px] once and cached. Null while it has not been drawn yet (call [loadIcon] off the main thread). */
     fun icon(pkg: String): ImageBitmap? = icons.get(pkg)
     suspend fun loadIcon(pkg: String, px: Int = 108): ImageBitmap? = icons.get(pkg) ?: withContext(Dispatchers.IO) {
-        runCatching { app.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
+        runCatching { (if (TwinMath.parse(pkg) != null) twins.icon(pkg, px)!! else app.packageManager.getApplicationIcon(pkg).toBitmap(px, px)).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
     }
 
     /** Where the finger was, so the app opens out of what you tapped. */
     internal val touched = TouchedAt()
 
     fun launch(pkg: String): Boolean {
-        val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
+        val twin = TwinMath.parse(pkg) != null
+        val i = if (twin) Intent() else app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        val ok = if (twin) twins.open(pkg, touched.opening()) else runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
         if (ok) runCatching { logOpen(pkg) }
         if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }
@@ -299,7 +303,7 @@ class LauncherRepo(context: Context) {
         true
     }.getOrDefault(false)
 
-    fun appInfo(pkg: String) { runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
+    fun appInfo(pkg: String) { if (TwinMath.parse(pkg) != null) { twins.info(pkg); return }; runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
 
     /** Minutes of use over the last 14 days, when Usage access is allowed; empty otherwise (it is never asked for here). */
     private fun usage(): List<Pair<String, Long>> = runCatching {
