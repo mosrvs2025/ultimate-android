@@ -1,6 +1,10 @@
 package app.ultimate
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -12,7 +16,6 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.core.UltimateTheme
@@ -55,7 +58,15 @@ class NewsTest {
         compose.setContent { UltimateTheme { AboutScreen(me) {} } }; compose.mainClock.advanceTimeBy(1_500); settle()
     }
     private val list get() = compose.onNode(hasScrollAction() and hasTestTag(SettingsTags.PAGE))
-    private fun to(m: androidx.compose.ui.test.SemanticsMatcher) { list.performScrollToNode(m); settle() }
+    /** The clock is stopped here, and performScrollToNode waits for a scroll that would then never end. So this scrolls and moves the clock itself, from the top down. */
+    private fun to(m: SemanticsMatcher) {
+        fun at() = list.fetchSemanticsNode().config[SemanticsProperties.VerticalScrollAxisRange].value()
+        fun by(px: Float) { list.performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, px) }; settle() }
+        fun seen() = compose.onAllNodes(m).fetchSemanticsNodes().any { val b = it.boundsInRoot; b.height > 0f && b.top >= 0f && b.bottom <= compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom }
+        if (seen()) return
+        var n = 0; while (at() > 0f && n++ < 40) by(-6_000f)
+        n = 0; while (!seen()) { val was = at(); assertTrue("not on the page: ${m.description}", n++ < 80); by(700f); assertTrue("reached the end without: ${m.description}", seen() || at() != was) }
+    }
 
     @Test fun everyNoteOfTheNewVersionsSaysWhereToTryIt() {
         val newest = Changelog.entries.first(); assertNotNull("a new version needs its links", TryIt.links[newest.version])
