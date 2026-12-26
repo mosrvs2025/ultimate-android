@@ -31,6 +31,8 @@ fun Welcome(app: UltimateApp) {
     var show by remember { mutableStateOf(NewsSeen.last(app) == null) }
     if (!show) return
     fun done() { NewsSeen.saw(app); show = false }
+    // Where Alfie lives, he does the welcoming.
+    if (BuildConfig.HAS_ORB) { FirstRun(::done); return }
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = ::done,
