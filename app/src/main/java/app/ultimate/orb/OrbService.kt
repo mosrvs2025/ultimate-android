@@ -1,6 +1,7 @@
 package app.ultimate.orb
 
 import app.ultimate.core.orSay
+import app.ultimate.capture.Record
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateLook
 import app.ultimate.keeps.KeepTalk
@@ -1277,7 +1278,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record asks which: voice, video or the screen. The next tap starts it.
-                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(app.ultimate.capture.Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE
