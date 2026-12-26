@@ -133,7 +133,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         var viewing by remember { mutableStateOf<String?>(null) }
         /** The thing you asked for, to show in its room. */
         var finding by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(launch) { if (!launch.consumed) WhereIs.unlink(launch.source)?.let { (room, thing) -> launch.consumed = true; reload(); viewing = room; finding = thing } }
+        LaunchedEffect(launch) { if (!launch.consumed) WhereIs.unlink(launch.source)?.let { (room, thing) -> launch.consumed = true; app.ultimate.orb.Fresh.did(host, "whereis"); reload(); viewing = room; finding = thing } }
         val list by rooms.collectAsState()
         fun back() { if (scanning) { scanning = false; target = null; reload() } else if (viewing != null) { viewing = null; finding = null } else onExit() }
         BackHandler { back() }
@@ -142,28 +142,40 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                 when {
                     scanning -> ScanScreen(list, target, onSaved = { reload(); scanning = false; target = null; viewing = it }, onChanged = { reload() })
                     viewing != null -> list.firstOrNull { it.id == viewing }?.let { r -> Viewer(r, finding, onFind = { finding = it }, onScan = { target = r.id; scanning = true }, onChanged = { reload() }, onDeleted = { viewing = null; reload() }) } ?: run { viewing = null }
-                    else -> RoomList(list, onScan = { target = null; scanning = true }, onOpen = { viewing = it })
+                    else -> RoomList(list, onScan = { target = null; scanning = true }, onFind = { viewing = it.room.id; finding = it.thing.id }, onOpen = { viewing = it })
                 }
             }
         }
     }
 
     @Composable
-    private fun RoomList(list: List<SavedRoom>, onScan: () -> Unit, onOpen: (String) -> Unit) {
+    private fun RoomList(list: List<SavedRoom>, onScan: () -> Unit, onFind: (Seen) -> Unit, onOpen: (String) -> Unit) {
+        val soft = MaterialTheme.colorScheme.onSurfaceVariant
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("Walk slowly round a space pointing the camera at the floor, the walls up to the ceiling, and the furniture. The phone builds it in 3D and measures only what it has really seen. Scan a saved space again and the new scan is lined up with it and folded in, so it gets more complete and more trustworthy each time. Everything stays on this phone.", style = MaterialTheme.typography.bodyMedium)
+            Text(if (list.isEmpty()) "Walk slowly round a room with the camera on the floor, the walls and the furniture. You get it in 3D with its real size, and later you can ask where something is." else "Scan a room again and it gets more complete each time.", style = MaterialTheme.typography.bodyMedium)
             Button(onScan, Modifier.fillMaxWidth().height(56.dp), shape = RoundedCornerShape(18.dp)) { Icon(Icons.Rounded.ViewInAr, null); Spacer(Modifier.width(8.dp)); Text("Scan a space") }
-            if (list.isNotEmpty()) Text("Remembered spaces", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            // Everything small enough to lose, out of every room at once.
+            val things = remember(list) { WhereIs.losable(list) }
+            if (things.isNotEmpty()) {
+                Text("Where's my…", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    things.forEach { t -> Column(Modifier.clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { onFind(t) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                        Text("${RoomLabels.emoji(t.thing.label)} ${t.thing.label}", fontWeight = FontWeight.SemiBold); Text(t.room.name, style = MaterialTheme.typography.labelSmall, color = soft) } }
+                }
+            }
+            if (list.isNotEmpty()) Text("Your rooms", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             list.sortedWith(compareBy<SavedRoom> { it.place.isBlank() }.thenBy { it.place }.thenByDescending { it.updatedAt }).forEach { r ->
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).clickable { onOpen(r.id) }.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("${kindEmoji(r.kind)} ${r.name}" + if (r.place.isNotBlank()) "  ·  ${r.place}" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                     Text(dims(r.stats), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                    Text("${r.sessions.size} scan${if (r.sessions.size == 1) "" else "s"} · confidence ${r.stats.confidence.name.lowercase()} · ${app.ultimate.core.relativeTime(r.updatedAt)}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val here = r.objects.filter { it.state == "here" }
-                    if (here.isNotEmpty()) Text(here.groupingBy { it.label }.eachCount().entries.joinToString(" · ") { (l, n) -> "${RoomLabels.emoji(l)} ${if (n > 1) "$n× " else ""}$l" }, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text("${r.sessions.size} scan${if (r.sessions.size == 1) "" else "s"} · ${app.ultimate.core.relativeTime(r.updatedAt)}" + if (r.stats.confidence == Confidence.HIGH) "" else " · another scan would help", style = MaterialTheme.typography.labelSmall, color = soft)
                 }
             }
-            Text("Needs a phone that supports ARCore depth. Distances come from the camera moving (most phones have no depth sensor), so expect a few centimetres of error up close and more across a large room, and worse on blank white walls, mirrors, glass and in dim light.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // The two other ways to keep a place.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("worldscan" to "Walk a street", "spheres" to "Stand inside").forEach { (id, t) -> host.tools.firstOrNull { it.id == id }?.let { o -> FilledTonalButton({ host.shell.open(o) }) { Icon(o.icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t) } } } }
+            var limits by remember { mutableStateOf(false) }
+            Text(if (limits) "Needs a phone that supports ARCore depth. Distances come from the camera moving (most phones have no depth sensor), so expect a few centimetres of error up close and more across a large room, and worse on blank white walls, mirrors, glass and in dim light. Pictures are dropped after they are looked at. Everything stays on this phone." else "How exact is it?",
+                Modifier.clickable { limits = !limits }.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = soft)
         }
     }
 

@@ -22,6 +22,8 @@ class WhereIsTest {
         assertEquals("In Sam's office, up high", WhereIs.place(f[1])); assertEquals("In Sam's office", WhereIs.place(WhereIs.find(listOf("laptop"), listOf(office)).single())); assertTrue(WhereIs.find(listOf("remote"), listOf(office, bedroom)).isEmpty())
     }
 
+    @Test fun onlyWhatCanBeLostIsOffered() { val l = WhereIs.losable(listOf(office, bedroom)); assertEquals(listOf("backpack" to "r1", "laptop" to "r2"), l.map { it.thing.label to it.room.id }) }
+
     @Test fun aLinkLeadsBack() { val s = WhereIs.find(listOf("laptop"), listOf(office)).single(); assertEquals("r2" to "laptop", WhereIs.unlink(WhereIs.link(s))); assertNull(WhereIs.unlink("Notification")); assertNull(WhereIs.unlink(null)) }
 
     /** The room drawn from outside: every point is kept, sorted by height, and turned about the middle. */

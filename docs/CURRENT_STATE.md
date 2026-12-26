@@ -11,7 +11,7 @@
 
 | | |
 | --- | --- |
-| Version | **3.58.0**, versionCode **266** (`app/build.gradle.kts`) |
+| Version | **3.59.0**, versionCode **267** (`app/build.gradle.kts`) |
 | Watch app | **1.22.0**, versionCode **23** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |

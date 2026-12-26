@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.59.0
+- Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.
+- Brightness works the same way, and you can play notes on the air. The higher your hand, the higher the note, and none of them are wrong.
+- Echo is one living picture now: your hand is a star among the distances it hears. All the measuring tools are still there, under The lab.
+- Ask “where's my backpack?”. If you scanned the room with Room scan, you get the room, what it's next to and when it was last seen there.
+- Open that answer and the room turns to show you, with the thing lit up. Scanned rooms are drawn like stars now, and turn without stuttering.
+- The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds.
+- Fixed: Echo could keep the microphone on after you left it, if you had a rule about something else, like your watch.
+
 ## 3.58.0
 - When you pick up your phone after a while, I tell you who needs you and how many can wait. Nothing is held back or hidden.
 - Your watch has a new button, Who needs me. It buzzes once for each, so you know without looking. You can put it on a watch button.
@@ -795,7 +804,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - New: live video and sound between your devices. Watch camera in Octopus Mesh now makes a real live call (WebRTC) to the device that shares its camera, with its sound, instead of still pictures. The picture shows in the camera window on the recording screen and on the Cameras page (a computer's browser or the Quest sees it as smooth live pictures, about twelve a second). If the live call can't connect, or the other device is on the older version, you get the still pictures as before, and a notice says why.
 - Same rules as before, because they matter more now: the camera and microphone are shared only after you switch that on, on that device's own screen; a notification stays up while it is shared, says who is watching and has Stop on it; only devices paired with your mesh code can connect, and the video and sound are encrypted. The microphone is used only if that device has allowed it. There is no hidden mode.
 - Across different networks: a new switch, Live video across different networks (on by default), lets live video connect between devices on different networks by asking free public servers (Google's STUN) for each device's outside address. They see that address and nothing else, never the picture or sound. Turn it off and live video works only on one network (otherwise you get still pictures). Some networks (mobile data, offices) block direct connections, and no relay server is built in, so those fall back to still pictures.
-- How it is built, in short: the call is set up with messages over the mesh's secure channel (cut into pieces under its 16 KB limit), then the devices connect directly. The app is about 20 MB bigger because it now carries Google's WebRTC library (arm64 only). Design notes are in docs/LIVE_VIDEO.md.
+- How it is built, in short: the call is set up with messages over the mesh's secure channel (cut into pieces under its 16 KB limit), then the devices connect directly. The app is about 20 MB bigger because it now carries Google's WebRTC library (arm64 only). Design notes are in docs/MESH.md.
 - Tested with unit tests (setting up a call in pieces, bad or out-of-order pieces refused, the limit of three viewers, idle calls closed while connected ones stay), a check that the code shrinker keeps what WebRTC needs, and release lint. Not yet tried with two real devices: the live video and sound themselves, how smooth they are, delay, battery and heat, and connecting across networks. Expect rough edges and tell me what you see.
 
 ## 2.25.0

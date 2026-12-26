@@ -33,6 +33,10 @@ object WhereIs {
     fun find(labels: List<String>, rooms: List<SavedRoom>): List<Seen> = rooms.flatMap { r -> r.objects.filter { it.label in labels && RoomLabels.plausible(it, r.stats) }.map { Seen(it, r, by(it, r), height(it, r)) } }
         .sortedWith(compareBy<Seen> { it.thing.state != "here" }.thenByDescending { it.thing.lastAt }.thenByDescending { it.thing.seen })
 
+    /** The things in [rooms] a person could lose, the latest seen first, each kind once. */
+    fun losable(rooms: List<SavedRoom>): List<Seen> = find(WORDS.keys.filter { it !in FIXED }, rooms).filter { it.thing.state == "here" }.distinctBy { it.thing.label }.sortedByDescending { it.thing.lastAt }
+    private val FIXED = setOf("tv", "couch", "chair", "potted plant", "clock", "vase")
+
     /** The big thing nearest to it, when one is close enough to help. */
     internal fun by(o: RoomObject, r: SavedRoom): String? = r.objects.filter { it !== o && it.label != o.label && it.state == "here" && RoomLabels.radius(it.label) >= 0.7f }
         .map { it to kotlin.math.hypot(it.at.x - o.at.x, it.at.z - o.at.z) }.filter { it.second <= 1.6f + RoomLabels.radius(it.first.label) / 2 }.minByOrNull { it.second }?.first?.label?.let { if (it == "tv") "TV" else it }

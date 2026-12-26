@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.59.0", listOf(
+            "Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.",
+            "Brightness works the same way, and you can play notes on the air. The higher your hand, the higher the note, and none of them are wrong.",
+            "Echo is one living picture now: your hand is a star among the distances it hears. All the measuring tools are still there, under The lab.",
+            "Ask \u201cwhere's my backpack?\u201d. If you scanned the room with Room scan, you get the room, what it's next to and when it was last seen there.",
+            "Open that answer and the room turns to show you, with the thing lit up. Scanned rooms are drawn like stars now, and turn without stuttering.",
+            "The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds.",
+            "Fixed: Echo could keep the microphone on after you left it, if you had a rule about something else, like your watch.",
+        ), tries = listOf("echo", "roomscan")),
         Entry("3.58.0", listOf(
             "When you pick up your phone after a while, I tell you who needs you and how many can wait. Nothing is held back or hidden.",
             "Your watch has a new button, Who needs me. It buzzes once for each, so you know without looking. You can put it on a watch button.",

@@ -17,6 +17,8 @@ object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
         FreshThing("park", "3.55.0", "Start the dash cam on your next drive. When you've parked, just take me out of the holder and I'll finish up.", "drive", uses = "drive"),
+        FreshThing("airdial", "3.59.0", "Open Echo and pick Volume. You can turn me up with your hand in the air, without touching the phone.", "echo"),
+        FreshThing("whereis", "3.59.0", "Scan a room once, then ask me where your backpack is. I'll show you.", "roomscan"),
         FreshThing("that", "3.58.0", "Take a photo, then tell me \u201csend that\u201d. I know which one you mean.", "orb"),
         FreshThing("glance", "3.58.0", "Open Who needs me on your watch. You feel how many matter, without looking.", "watch", uses = "watch"),
         FreshThing("notnow", "3.58.0", "Hold a suggestion above your favourites and say not now. I won't offer it at that time for two weeks.", "launcher"),

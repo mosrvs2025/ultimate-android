@@ -16,3 +16,8 @@ film() { # name, frames, sound, lines
 }
 film alfie-short 519 short.wav tl.json
 film ultimate-tour 690 music.wav ""
+# What the README shows: a small looping picture without sound, and a film small enough to keep in the repository.
+for v in alfie-short ultimate-tour; do
+  ffmpeg -v error -y -i $v.mp4 -vf scale=720:-2 -c:v libx264 -preset slow -crf 27 -pix_fmt yuv420p -c:a aac -b:a 112k -movflags +faststart readme-$v.mp4
+  ffmpeg -v error -y -i $v.mp4 -vf fps=12,scale=360:-2:flags=lanczos -c:v libwebp_anim -loop 0 -q:v 48 -compression_level 5 readme-$v.webp
+done

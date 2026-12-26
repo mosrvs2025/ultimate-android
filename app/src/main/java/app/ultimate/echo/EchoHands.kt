@@ -3,6 +3,7 @@ package app.ultimate.echo
 import android.content.Context
 import android.os.VibrationEffect
 import android.os.Vibrator
+import app.ultimate.orb.Fresh
 import app.ultimate.rules.Rule
 import app.ultimate.rules.TriggerType
 import kotlinx.coroutines.CoroutineScope
@@ -47,6 +48,7 @@ class EchoHands(context: Context, private val sonar: SonarEngine) {
                 if (st.phase == AirDial.Phase.Held || was.phase == AirDial.Phase.Held) if (st.level != was.level || st.phase != was.phase) works.set(j, st.level)
                 // Felt when it takes hold and when it lets go, and at no other time: a buzz shakes the very thing that is listening.
                 if (st.phase != was.phase && (st.phase == AirDial.Phase.Held || was.phase == AirDial.Phase.Held)) buzz()
+                if (st.phase == AirDial.Phase.Set && was.phase != st.phase) Fresh.did(app, "airdial")
                 dial.value = st
             }
         }
