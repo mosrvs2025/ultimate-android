@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.58.0", listOf(
+            "When you pick up your phone after a while, I tell you who needs you and how many can wait. Nothing is held back or hidden.",
+            "Your watch has a new button, Who needs me. It buzzes once for each, so you know without looking. You can put it on a watch button.",
+            "Say \u201csend that to Discord\u201d or \u201cmake it smaller\u201d. That is whatever you just took, recorded, made or copied. I say what I think you mean, and you press send.",
+            "Hold a suggestion on home to say not now. It isn't offered at that time of day for two weeks.",
+            "Suggestions can tell home from work, once Places knows them.",
+            "See how good the guesses really are. After 30 opens, Settings shows how often it was right about your next app.",
+            "Fixed: suggestions could favour an app you hardly ever open.",
+        ), tries = listOf("orb", "watch")),
         Entry("3.57.0", listOf(
             "Home is a galaxy now. Gas swirls round a bright heart, the stars shift as you tilt your phone, and rings run through it from wherever you touch.",
             "The same sky is behind every page of the app, in the light of the tool you're in. After a few seconds it comes to rest, so it isn't using battery while you read.",

@@ -4,21 +4,15 @@
 > physical device, it says so. Read this first; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-## 3.4.0 changes
-
-The You tab comes first by default where available. Saved choices stay in place. Home, the launcher You card,
-Edge gestures, the orb and search can open Chakra directly. The You lock still applies. Search also recognizes check-in,
-mood, journal, battery drain and app removal phrases. Navigation uses shared motion timing and respects reduced motion.
-
-JsonFile preserves damaged arrays and reports failed replacements. The JSON export is labeled “Export You & settings (JSON)”.
-Declutter identifies recovered space as an estimate based on sizes recorded before removal.
+> **How old each part is.** Section 1 is as of 3.58.0. Sections 4 to 11 were written between 1.89.0 and 3.54.0 and say so where it matters; for anything newer, `CHANGELOG.md` and the
+> page for that feature are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.4.0**, versionCode **212** (`app/build.gradle.kts`) |
-| Watch app | **1.12.0**, versionCode **13** (`wear/build.gradle.kts`) |
+| Version | **3.58.0**, versionCode **266** (`app/build.gradle.kts`) |
+| Watch app | **1.22.0**, versionCode **23** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
