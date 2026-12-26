@@ -73,10 +73,20 @@ strip the pull in every app, blur speed, and replying with the keyboard over oth
 
 ![The shade](screenshots/shade.png) ![Unfolded](screenshots/shade-unfolded.png)
 
+## One switch, and taking over from One Hand Operation +
+
+- **Edge gestures** at the top of the page turns the handles on and off (`EdgeSettings.on`). Off, there are no strips at all.
+- With Samsung's One Hand Operation + installed, a card offers *Uninstall it* (Android asks) or *Just switch it off* (opens the app; an
+  app can't switch another one off, so it asks whether you did). *Like One Hand Operation +* on an edge sets that edge's gestures to a known
+  One Hand set-up, with Undo; each zone's actions can still be changed. Handle length and position are sliders.
+- **Before and since.** Once it is gone, `EdgeSwap` compares battery use per hour before and after, split into screen on and off
+  (`SwapMath.pace`, least squares over the app's own battery samples). It says nothing until there are 3 hours of screen on or 12 hours in
+  all. This is the whole phone's use, so other things you did count too; Android doesn't tell one app what another used.
+
 ## Battery design
 
-- **One accessibility service, listening to nothing.** `accessibilityEventTypes` is `typeAnnouncement` (practically never sent)
-  and `onAccessibilityEvent` is empty. Services that process every window-content/scroll event are a common cause of
+- **One accessibility service, listening to nothing.** `accessibilityEventTypes` is `typeAnnouncement` (practically never sent).
+  The one exception is a screen recording with *Show my taps* on: then it hears presses, for the ring around them, until the recording ends. Services that process every window-content/scroll event are a common cause of
   accessibility battery drain.
 - **At rest: two transparent strip windows** (`TYPE_ACCESSIBILITY_OVERLAY`, so no "Display over other apps"), default 14 dp
   wide; neighbouring zones merge into one strip. They draw nothing unless "Show handles" is on. Touches next to them go

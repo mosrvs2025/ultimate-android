@@ -1,5 +1,10 @@
 package app.ultimate.shots
 
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -126,6 +131,8 @@ class YouTodayShotsTest {
             compose.setContent {
                 UltimateTheme {
                     CompositionLocalProvider(LocalLook provides look) {
+                        // What the app has behind it.
+                        Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
                         YouTodayContent(state = state)
                     }
                 }
