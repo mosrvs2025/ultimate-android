@@ -225,9 +225,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     var shadeUp by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
     val shade = remember(motion) { ShadePull(dayScope, motion) { shadeUp = false } }
     fun pullShade() { drawer.hide(); searching = false; shadeUp = true }
-    LaunchedEffect(homePresses) { if (shadeUp) shade.close() }
+    LaunchedEffect(homePresses) { starting = false; if (shadeUp) shade.close() }
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
@@ -678,7 +679,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val lead = scene?.dockFirst.orEmpty()
             HomeDock(repo, dockPinned, HomeScenes.dock(lead, dockApps, dockPinned, dockHidden), labels, glow = lead.firstOrNull { it in labels } ?: nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
                 onSearch = { drawer.hide(); searching = true }, onOpenUltimate = onOpenUltimate,
-                onPick = { pickFor = it; picking = true }, onHeight = { dockH = it })
+                onPick = { pickFor = it; picking = true }, onHeight = { dockH = it },
+                onStart = { drawer.hide(); starting = true }, bar = settings.taskbar, onTray = { pullShade(); shade.open() })
         }
 
         // ---- winding down: a warm dark veil over home. Touches go through it.
@@ -738,6 +740,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     .clickable { pinchHint = false; styles = true }.padding(horizontal = 18.dp, vertical = 10.dp))
         }
         LeavingLayer(leaving, Modifier.fillMaxSize())
+        if (starting && dockShown) {
+            val lately by repo.recent.collectAsState()
+            val canLock by app.ultimate.edge.EdgeGestureService.isRunning.collectAsState()
+            StartMenu(repo, apps, dockPinned, favs, lately, motion, StartActions(search = { searching = true }, ultimate = onOpenUltimate, apps = { drawer.openAt(null) }, look = { openSettings(SettingsPage.Colours) },
+                settings = { openSettings() }, lock = if (canLock && android.os.Build.VERSION.SDK_INT >= 28) ({ app.ultimate.edge.EdgeGestureService.lock(); Unit }) else null), onClosed = { starting = false })
+        }
         BackHandler(enabled = shadeUp) { shade.close() }
         if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
         if (confirmClose) PendingCloseDialog(

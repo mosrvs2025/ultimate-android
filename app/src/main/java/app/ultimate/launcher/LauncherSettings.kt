@@ -122,6 +122,8 @@ data class LauncherSettings(
     val searchEngine: SearchEngine = SearchEngine.Google,
     /** A scrollable row along the bottom with the apps you actually open (see [DockRank]). */
     val smartDock: Boolean = true,
+    /** The dock as a taskbar: one slim row with Start on the left and the time and battery on the right. */
+    val taskbar: Boolean = false,
     /** One line under the date with what's happening now: music, charging, tonight's alarm (see [LiveLine]). */
     val liveLine: Boolean = true,
     /** One card for what you're in the middle of: a drive, a recording or a big video you just made (see [app.ultimate.moments.Moments]). */
@@ -160,7 +162,7 @@ object SettingsCodec {
 
     /** Keys of the settings added after the first ones. All are plain strings, so a missing or odd one just means the default. */
     private val EXTRA_KEYS = listOf("dockIcons", "dockLabels", "drawerIcons", "drawerShowIcons", "drawerSort", "swipeUp", "swipeDown", "doubleTap", "longPress", "searchShowsAll", "searchWeb",
-        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt", "toys", "effects")
+        "face", "clockLayout", "favLayout", "rail", "iconShape", "rules", "cards", "slots", "homeStyle", "searchEngine", "smartDock", "liveLine", "moments", "arrange", "dial", "scenes", "tilt", "toys", "effects", "taskbar")
 
     /** [base] with the newer settings filled in from [get] (a lookup of the stored strings). */
     fun withExtras(base: LauncherSettings, get: (String) -> String?): LauncherSettings {
@@ -185,6 +187,7 @@ object SettingsCodec {
             scenes = get("scenes")?.let { SceneKind.decode(it) } ?: base.scenes,
             tilt = bool("tilt", base.tilt), toys = bool("toys", base.toys),
             effects = get("effects")?.let { Effects.decode(it) } ?: base.effects,
+            taskbar = bool("taskbar", base.taskbar),
         )
     }
 
@@ -206,6 +209,7 @@ object SettingsCodec {
         "tilt" to s.tilt.toString(),
         "toys" to s.toys.toString(),
         "effects" to s.effects.encode(),
+        "taskbar" to s.taskbar.toString(),
     ).also { check(it.keys.toList() == EXTRA_KEYS) }
 }
 
