@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.61.0
+- Talk to me about anything now. Give me a brain once, a 2.6 GB download, and we can chat with no internet and nobody listening.
+- You don't have to say it just right anymore. Hint at it, like “it's way too loud in here”, and I work out what you want. When you type it, I ask before I do it.
+- Tell me “remember that my dog is called Rex” and I will. You can see everything I know about you and take any of it back.
+- The galaxy on home never quite stands still now. It drifts slowly while you look at it, and rests when home is covered or your phone saves battery.
+- See what the drifting costs on your own phone: Settings, Effects, What does it cost? The switch is right there too.
+
 ## 3.60.0
 - Your watch is a magic wand now. Lift your wrist, twist it there, back and there again, and it buzzes: your next move is the spell. Your phone's screen can be off.
 - Nine spells: cast your hand forward, draw a circle either way, flick left, right, up or down, twist right or left. You choose what each one does.

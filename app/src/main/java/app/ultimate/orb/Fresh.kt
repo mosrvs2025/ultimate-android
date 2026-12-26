@@ -22,6 +22,7 @@ object Fresh {
         FreshThing("that", "3.58.0", "Take a photo, then tell me \u201csend that\u201d. I know which one you mean.", "orb"),
         FreshThing("glance", "3.58.0", "Open Who needs me on your watch. You feel how many matter, without looking.", "watch", uses = "watch"),
         FreshThing("notnow", "3.58.0", "Hold a suggestion above your favourites and say not now. I won't offer it at that time for two weeks.", "launcher"),
+        FreshThing("brain", "3.61.0", "I could be a lot smarter. Give me a brain and we can talk about anything, even with no internet.", "orb"),
         FreshThing("dark", "3.60.0", "I can hear your walls. Open Echo, pick See in the dark, and turn once around with me.", "echo"),
         FreshThing("wardrobe", "3.60.0", "I have a wardrobe now. Want to dress me up?", "orb"),
         FreshThing("wand", "3.60.0", "Your watch can be a magic wand. Turn it on in Ultimate+ on your watch, then cast something at me.", "watch", uses = "watch"),

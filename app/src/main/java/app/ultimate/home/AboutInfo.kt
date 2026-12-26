@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.61.0", listOf(
+            "Talk to me about anything now. Give me a brain once, a 2.6 GB download, and we can chat with no internet and nobody listening.",
+            "You don't have to say it just right anymore. Hint at it, like \u201cit's way too loud in here\u201d, and I work out what you want. When you type it, I ask before I do it.",
+            "Tell me \u201cremember that my dog is called Rex\u201d and I will. You can see everything I know about you and take any of it back.",
+            "The galaxy on home never quite stands still now. It drifts slowly while you look at it, and rests when home is covered or your phone saves battery.",
+            "See what the drifting costs on your own phone: Settings, Effects, What does it cost? The switch is right there too.",
+        ), tries = listOf("orb")),
         Entry("3.60.0", listOf(
             "Your watch is a magic wand now. Lift your wrist, twist it there, back and there again, and it buzzes: your next move is the spell. Your phone's screen can be off.",
             "Nine spells: cast your hand forward, draw a circle either way, flick left, right, up or down, twist right or left. You choose what each one does.",

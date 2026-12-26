@@ -101,7 +101,7 @@ private fun ChatHome(draft: String, onExit: () -> Unit) {
         step = Step.Checking; part = 0f
         if (!BrainFile.ready(c) && !BrainFile.check(c) { part = it }) { BrainGet.stop(c); BrainFile.forget(c); wrong = "The file didn't arrive whole. Try again."; step = Step.Missing; return }
         BrainGet.done(c); step = Step.Trying
-        if (Brain.tryOut(c)) { wrong = null; step = Step.Ready } else { wrong = "This phone couldn't run it."; step = Step.Missing }
+        if (Brain.tryOut(c)) { app.ultimate.orb.Fresh.did(c, "brain"); wrong = null; step = Step.Ready } else { wrong = "This phone couldn't run it."; step = Step.Missing }
     }
     // Follows the download while you look; without you it goes on by itself.
     LaunchedEffect(step == Step.Missing || step == Step.Getting || step == Step.Waiting) {
