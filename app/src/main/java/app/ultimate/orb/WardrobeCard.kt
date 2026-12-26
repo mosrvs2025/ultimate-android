@@ -59,7 +59,7 @@ internal fun WardrobeCard(look: BuddyLook, first: Rack = Rack.Sets, onWorn: () -
     val c = LocalContext.current; val kept by Buddy.style.collectAsState(); val now = kept ?: remember { Buddy.style(c) }; val haptic = LocalHapticFeedback.current; val focus = LocalFocusManager.current
     fun wear(s: Style) { Buddy.setStyle(c, s); Fresh.did(c, "wardrobe"); haptic.performHapticFeedback(HapticFeedbackType.LongPress); onWorn() }
     var rack by remember { mutableStateOf(first) }; val called by Called.flow.collectAsState(); var name by remember(called) { mutableStateOf(called) }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onSurface) { Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(name, { name = it.take(Called.MOST) }, Modifier.weight(1f), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { Called.set(c, name); name = Called.now; focus.clearFocus(); onWorn() }),
@@ -86,5 +86,5 @@ internal fun WardrobeCard(look: BuddyLook, first: Rack = Rack.Sets, onWorn: () -
                     Text(n, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 } } }
         }
-    }
+    } }
 }

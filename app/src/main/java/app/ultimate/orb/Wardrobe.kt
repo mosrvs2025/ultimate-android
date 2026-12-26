@@ -43,7 +43,7 @@ data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, va
             return Style(at(0, Paint.entries), at(1, Topper.entries), at(2, Specs.entries), at(3, Neck.entries), at(4, Temper.entries))
         }
         val SETS = listOf(
-            "Just him" to Style(), "Wizard" to Style(Paint.Galaxy, Topper.Wizard, Specs.None, Neck.Cloak), "Cowboy" to Style(Paint.Sunset, Topper.Cowboy, Specs.None, Neck.Bandana),
+            "No outfit" to Style(), "Wizard" to Style(Paint.Galaxy, Topper.Wizard, Specs.None, Neck.Cloak), "Cowboy" to Style(Paint.Sunset, Topper.Cowboy, Specs.None, Neck.Bandana),
             "Hero" to Style(Paint.Ocean, Topper.None, Specs.None, Neck.Cape), "Royal" to Style(Paint.Gold, Topper.Crown, Specs.None, Neck.Cape), "Pirate" to Style(Paint.Lava, Topper.Pirate, Specs.Patch, Neck.Chain),
             "Kitty" to Style(Paint.Bubblegum, Topper.Cat, Specs.Blush, Neck.Bell), "Gentleman" to Style(Paint.Silver, Topper.TopHat, Specs.Monocle, Neck.Bow), "Rock star" to Style(Paint.Lava, Topper.Horns, Specs.Stars, Neck.Chain),
             "Cozy" to Style(Paint.Mint, Topper.Beanie, Specs.Round, Neck.Scarf), "Angel" to Style(Paint.Silver, Topper.Halo, Specs.Blush, Neck.None), "Chef" to Style(Paint.Sunset, Topper.Chef, Specs.Mustache, Neck.Bandana),

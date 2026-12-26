@@ -20,7 +20,7 @@ object DressTalk {
     fun read(t: String): Dress? {
         NAME.matchEntire(t)?.let { m -> val n = m.groupValues[1].trim(); return if (n.split(' ').size > 2 || n in setOf("back", "later", "tomorrow", "what", "that")) null else Dress(name = n.split(' ').joinToString(" ") { w -> w.replaceFirstChar { it.uppercase() } }) }
         if (NEW.matches(t)) return Dress(shuffle = true)
-        if (BARE.matches(t)) return Dress(set = "Just him")
+        if (BARE.matches(t)) return Dress(set = "No outfit")
         OFF.matchEntire(t)?.let { m -> when (m.groupValues[1]) {
             "hat", "cap", "crown", "ears", "horns", "halo", "beanie" -> return Dress(top = Topper.None)
             "glasses", "sunglasses", "shades", "eye patch", "patch", "monocle", "mustache", "moustache" -> return Dress(specs = Specs.None)
@@ -42,7 +42,7 @@ object DressTalk {
     fun said(d: Dress): Pair<String, String> = when {
         d.name != null -> "Call me ${Called.tidy(d.name)}" to "I like it."
         d.temper != null -> "${d.temper.label} it is" to d.temper.says
-        d.set == "Just him" -> "Just me" to ""
+        d.set == "No outfit" -> "Just me" to ""
         d.top == Topper.None || d.specs == Specs.None || d.neck == Neck.None -> "Off it goes" to ""
         else -> "How do I look?" to ""
     }

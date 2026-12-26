@@ -104,3 +104,12 @@ answer starts fresh. Without the model nothing changes: questions the phone can'
 * **Alarm**: the clock app sets it, and the page then shows what the clock really has. An alarm after your first thing is pointed out.
 * **Quiet** uses Do Not Disturb with your own exceptions, or alarms only when those would silence alarms. It ends with your alarm, else at eight, never after more than 14 hours, and again whenever the app starts or the phone restarts. Quiet you set yourself isn't touched. It is never switched on without the permission Android asks for.
 * **Asleep**: a dim clock and Alfie, over the lock screen. Nothing of yours is on it. The screen stays on only on a charger, and what is on it moves about.
+
+## His name, clothes and manners (3.60.0)
+
+Floating helper has a wardrobe: 14 outfits, or mix 9 colors, 14 hats, 9 things for his face and 8 for his neck (`Style`, `Wardrobe.kt`). He wears it everywhere he is shown. The day's own hat
+(Santa, party, witch) shows only when you gave him none, and sunglasses still come out in the sun.
+
+His name is yours to choose (`Called`, 14 letters at most, Alfie until you change it), and he has six ways of talking (`Temper`) for when you play with him. You can say all of it too:
+"your name is Max", "wear a wizard hat", "dress up as a pirate", "take off your hat", "be grumpy", "change your outfit" (`DressTalk`). The recorded voice lines were made for the name Alfie and the
+cheeky manner; other lines are spoken by the voice model if you downloaded it, else by the phone's own voice.
