@@ -15,9 +15,9 @@ import kotlin.math.sqrt
  *
  * The floor, the ceiling, the phone's own sound and you stay equally far away all the way round, so they have no direction and are
  * taken away. What is left is measured: nothing is drawn where no echo came back. It is a picture of what sends sound back, not a
- * photograph: soft things are faint, and two things closer together than about 6 cm are one. Pure, so it is tested against made-up rooms.
+ * photograph: nearer than 80 cm your own body gets in the way, soft things are faint, and two things closer together than about 6 cm are one. Pure, so it is tested against made-up rooms.
  */
-class DarkSight(private val nearM: Double = 0.5, private val farM: Double = 6.0) {
+class DarkSight(private val nearM: Double = 0.8, private val farM: Double = 6.0) {
     private val bins = ((farM + 0.8) / Sonar.M_PER_SAMPLE).toInt().coerceAtMost(Sonar.PERIOD - 1) / STEP
     private val yaws = ArrayList<Double>()
     private val echoes = ArrayList<FloatArray>()
@@ -61,21 +61,21 @@ class DarkSight(private val nearM: Double = 0.5, private val farM: Double = 6.0)
     }
 
     private fun focus(e: List<FloatArray>, arm: Double): DarkPicture {
-        val rows = ((farM - nearM) / CELL).toInt(); val v = FloatArray(rows * WAYS); val per = Sonar.M_PER_SAMPLE * STEP
+        val rows = ((farM - nearM) / CELL).toInt(); val v = FloatArray(rows * WAYS); val held = FloatArray(rows * WAYS); val per = Sonar.M_PER_SAMPLE * STEP
         for (w in 0 until WAYS) {
-            val way = w * 2 * PI / WAYS; var total = 0.0; val sum = DoubleArray(rows)
+            val way = w * 2 * PI / WAYS; var total = 0.0; val sum = DoubleArray(rows); val often = DoubleArray(rows)
             for (q in e.indices) {
                 val c = cos(yaws[q] - way); val weight = 0.25 + 0.75 * c; if (weight <= 0) continue
                 total += weight; val row = e[q]; val near = nearM - arm * c
-                for (d in 0 until rows) { val b = ((near + d * CELL) / per).toInt(); if (b in 3 until bins) sum[d] += row[b] * weight }
+                for (d in 0 until rows) { val b = ((near + d * CELL) / per).toInt(); if (b in 3 until bins) { sum[d] += row[b] * weight; if (row[b] > 1.5f) often[d] += weight } }
             }
-            if (total > 0) for (d in 0 until rows) v[d * WAYS + w] = (sum[d] / total).toFloat()
+            if (total > 0) for (d in 0 until rows) { v[d * WAYS + w] = (sum[d] / total).toFloat(); held[d * WAYS + w] = (often[d] / total).toFloat() }
         }
         val s = v.copyOf().also { it.sort() }; val mid = s[s.size / 2]
         val off = FloatArray(v.size) { abs(v[it] - mid) }.also { it.sort() }; val unit = (off[off.size / 2] * 1.4826f).coerceAtLeast(1e-6f)
         for (i in v.indices) v[i] = (v[i] - mid) / unit
         s.indices.forEach { s[it] = v[it] }; s.sort()
-        return DarkPicture(nearM, CELL, rows, WAYS, v, arm, s.takeLast(12).average(), turned)
+        return DarkPicture(nearM, CELL, rows, WAYS, v, held, arm, s.takeLast(12).average(), turned)
     }
 
     companion object {
@@ -88,8 +88,9 @@ class DarkSight(private val nearM: Double = 0.5, private val farM: Double = 6.0)
     }
 }
 
-/** What came back from where. [v] is how far each cell stands above the ordinary, by distance then direction; under about 4 is nothing. */
-class DarkPicture(val nearM: Double, val cell: Double, val rows: Int, val ways: Int, val v: FloatArray, val arm: Double, val sharp: Double, val turned: Float) {
+/** What came back from where. [v] is how far each cell stands above the ordinary, by distance then direction; under about 4 is nothing.
+ * [held] is the part of your turn during which it kept answering: a wall does, a chance echo doesn't. */
+class DarkPicture(val nearM: Double, val cell: Double, val rows: Int, val ways: Int, val v: FloatArray, val held: FloatArray, val arm: Double, val sharp: Double, val turned: Float) {
     fun at(row: Int, way: Int) = v[row * ways + way]
 
     /** Something that sent sound back: [corner] when it is where two found walls meet, whose echo has bounced off both. */
@@ -99,11 +100,12 @@ class DarkPicture(val nearM: Double, val cell: Double, val rows: Int, val ways: 
     fun found(least: Float = SURE, most: Int = 8): List<Found> {
         if (turned < 0.75f) return emptyList()
         val left = v.copyOf(); val out = ArrayList<Found>()
-        while (out.size < most) {
+        repeat(most * 3) {
+            if (out.size >= most) return@repeat
             var top = 0; for (i in left.indices) if (left[i] > left[top]) top = i
-            if (left[top] < least) break
+            if (left[top] < least) return@repeat
             val d = nearM + (top / ways) * cell; val w = (top % ways) * 2 * PI / ways
-            out += Found(d, w, left[top])
+            if (held[top] >= HELD) out += Found(d, w, left[top])
             for (r in 0 until rows) if (abs(nearM + r * cell - d) < 0.35) for (k in 0 until ways) if (DarkSight.apart(k * 2 * PI / ways, w) < 0.49) left[r * ways + k] = Float.NEGATIVE_INFINITY
         }
         return out.map { f -> f.copy(corner = out.any { a -> out.any { b -> a !== b && a !== f && b !== f && a.metres < f.metres && b.metres < f.metres && meets(a, b, f) } }) }
@@ -115,5 +117,5 @@ class DarkPicture(val nearM: Double, val cell: Double, val rows: Int, val ways: 
         val x = a.metres * cos(a.way) + b.metres * cos(b.way); val y = a.metres * sin(a.way) + b.metres * sin(b.way)
         return abs(hypot(x, y) - f.metres) < 0.3 && DarkSight.apart(atan2(y, x), f.way) < 0.25
     }
-    companion object { const val SURE = 10f }
+    companion object { /** In made-up rooms walls keep answering for 0.56 of the turn or more, chance echoes for 0.41 or less. */ const val HELD = 0.5f; const val SURE = 8f }
 }
