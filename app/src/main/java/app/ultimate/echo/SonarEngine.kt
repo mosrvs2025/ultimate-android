@@ -109,6 +109,9 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
     /** Every frame's features, for teaching (the camera labels them); called on the sonar's thread. */
     @Volatile var onFeatures: ((Long, FloatArray) -> Unit)? = null
 
+    /** Each chirp's whole profile as it was heard, for seeing a dark room; called on the sonar's thread, and only valid during the call. */
+    @Volatile var onProfile: ((DoubleArray, DoubleArray) -> Unit)? = null
+
     // The gyroscope gates readings: when the phone turns faster than about 17°/s, everything appears to move.
     @Volatile private var turnRate = 0f
     private val gyro = object : SensorEventListener {
@@ -169,6 +172,7 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                     if (channels == 2 && distinct == null) distinct = (0 until Sonar.PERIOD).sumOf { abs(a[it] - b[it]).toDouble() } > 1e-3 * Sonar.PERIOD
                     val now = System.currentTimeMillis()
                     matched.profile(a, re, im)
+                    onProfile?.invoke(re, im)
                     val raw = t1.feed(re, im, now)
                     val cal = calibration
                     val fix = if (cal == null) raw else raw.copy(rangeM = cal.apply(raw.rangeM), velocity = raw.velocity * cal.gain)

@@ -28,6 +28,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Science
@@ -111,7 +112,8 @@ class EchoTool(private val app: UltimateApp) : Tool {
         val sight = remember(on) { Sight() }; val trail = remember(on) { HandTrail() }
         LaunchedEffect(sight) { sonar.state.collect { s -> (s as? SonarState.Running)?.frame?.takeIf { it !== sight.frame }?.let { trail.add(it); sight.add(it) } } }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { engine.stop(); sonar.start() } }
-        var lab by rememberSaveable { mutableStateOf(false) }
+        var lab by rememberSaveable { mutableStateOf(false) }; var dark by rememberSaveable { mutableStateOf(false) }
+        if (dark) { DarkScreen(sonar, before = { engine.stop() }) { dark = false }; return }
         fun leave() { engine.stop(); sonar.stop() }
         // Leaving is Back, Home, another app or the screen going dark.
         LifecycleStartEffect(Unit) { onStopOrDispose { if (!EchoHands.needed(app.rules.rules.value) && !hands.stay.value) leave() } }
@@ -125,6 +127,7 @@ class EchoTool(private val app: UltimateApp) : Tool {
                     if (on) FilledTonalButton(::leave, Modifier.fillMaxWidth().height(54.dp)) { Text("Stop") }
                     else Button({ ask.launch(Manifest.permission.RECORD_AUDIO) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Start") }
                 }
+                item(key = "dark") { LinkRow(Icons.Rounded.DarkMode, "See in the dark", "Turn round once and Echo draws the walls around you") { leave(); dark = true } }
                 item(key = "jobs") { HandJobs(job, hands, stay, on) }
                 app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach -> item(key = "teach") {
                     val known = sonar.learned
