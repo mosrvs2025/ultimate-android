@@ -31,11 +31,11 @@ class RippleTest {
         assertEquals(0f, r.height(0, 0), 0f); assertEquals(0f, r.height(39, 0), 0f)
     }
 
-    @Test fun shadingIsOpaqueAndLitByTheWaves() {
+    @Test fun stillWaterIsClearAndWavesShineAndShade() {
         val r = Ripple(32); val px = IntArray(32 * 32)
-        r.shade(px); val flat = px[16 * 32 + 16]
-        assertTrue(px.all { it ushr 24 == 0xFF })
+        r.shade(px); assertTrue(px.all { it ushr 24 == 0 })
         r.drop(0.5f, 0.5f); repeat(4) { r.step() }; r.shade(px)
-        assertTrue(px.any { it != flat && it != 0xFF000000.toInt() })
+        assertTrue(px.any { it ushr 24 > 60 && (it shr 8 and 0xFF) > 0x90 }); assertTrue(px.any { it ushr 24 > 30 && (it and 0xFFFFFF) == 0x02040C })
+        assertEquals("off the face", 0, px[0])
     }
 }

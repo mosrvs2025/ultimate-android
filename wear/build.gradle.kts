@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // The watch is its own install on its own device, so it keeps its own version.
-        versionCode = 21
-        versionName = "1.20.0"
+        versionCode = 22
+        versionName = "1.21.0"
     }
 
     signingConfigs {
@@ -53,6 +53,7 @@ val faceFile = tasks.register<Copy>("faceFile") {
     from(rootProject.file("face/build/outputs/apk/release")) { include("*.apk"); rename { "face.apk" } }
     into(layout.buildDirectory.dir("face"))
 }
+android.sourceSets["main"].java.srcDir("../shared/java")
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("face"))
 tasks.named("preBuild") { dependsOn(faceFile) }
 

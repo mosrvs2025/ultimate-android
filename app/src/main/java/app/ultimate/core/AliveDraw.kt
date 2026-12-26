@@ -34,55 +34,40 @@ import androidx.compose.ui.unit.dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Two slow lights crossing over a night sky, bent by the rings of water that go through it. Android 13 and newer. */
-private const val SKY = """
-uniform float2 size; uniform float2 origin; uniform float time; uniform float px; uniform float2 light; uniform float glow; uniform float3 tintA; uniform float3 tintB;
-uniform float4 r0; uniform float4 r1; uniform float4 r2; uniform float4 r3;
-float2 wave(float2 p, float4 r) {
-  if (r.w <= 0.0) return float2(0.0);
-  float2 d = p - r.xy; float l = length(d); float x = (l / px - r.z * 300.0) / 30.0;
-  return d / max(l, 1.0) * exp(-x * x) * sin(x * 2.6) * r.w * exp(-r.z * 1.9);
-}
-half4 main(float2 q) {
-  float2 p = q + origin; float2 w = wave(p, r0) + wave(p, r1) + wave(p, r2) + wave(p, r3);
-  float2 u = (p + w * px * 34.0) / size.y; float t = time * 0.16; float v = clamp(u.y, 0.0, 1.0);
-  float a = 0.5 + 0.5 * sin(u.x * 3.0 + u.y * 1.2 + t + sin(u.y * 2.5 - t * 0.7) * 1.4);
-  float b = 0.5 + 0.5 * sin(u.y * 2.6 - u.x * 1.4 - t * 0.8 + 0.6 + sin(u.x * 3.1 + t * 0.6) * 1.5);
-  float silk = 0.5 + 0.5 * sin((u.x * 1.6 + u.y * 2.3) * 5.0 + sin(u.x * 4.0 - t) * 1.7 + sin(u.y * 3.4 + t * 1.3) * 2.2);
-  float3 c = float3(0.018, 0.026, 0.052);
-  c += tintA * tintA * (0.045 + 0.155 * a * a) * (1.0 - 0.62 * v);
-  c += tintB * tintB * (0.045 + 0.185 * b * b) * (0.25 + 0.75 * v);
-  c *= 0.80 + 0.34 * silk * silk * silk;
-  float l = length(p - light) / px; c += mix(tintA, float3(0.31, 0.76, 0.97), 0.5) * 0.15 * glow * exp(-l * l / 15000.0);
-  c += mix(tintA, float3(0.8, 1.0, 1.0), 0.3) * (0.20 * length(w) + 0.34 * pow(max(dot(w, float2(-0.6, -0.8)), 0.0), 1.5));
-  c += (fract(sin(dot(q, float2(12.9898, 78.233))) * 43758.5453) - 0.5) / 160.0;
-  return half4(half3(c), 1.0);
-}
-"""
-
 /** Off only while the screenshot tests draw: they have no graphics chip and paint shaders black. A phone never sets this property. */
 internal object AliveShader { val on = System.getProperty("screenshots.dir") == null }
 
 @RequiresApi(33)
 private class Sky {
-    private val shader = RuntimeShader(SKY)
-    fun draw(s: DrawScope, f: AliveField, origin: Offset) = with(s) {
+    private val shader = RuntimeShader(app.ultimate.sky.GalaxyShader.TEXT)
+    fun draw(s: DrawScope, f: AliveField, origin: Offset, how: SkyLook) = with(s) {
         val room = if (f.room.height > 0f) f.room else size; val far = Offset(-9_999f, -9_999f); val l = if (f.light.isSpecified) f.light else far
         shader.setFloatUniform("size", room.width, room.height); shader.setFloatUniform("origin", origin.x, origin.y); shader.setFloatUniform("time", f.clock); shader.setFloatUniform("px", density)
         shader.setFloatUniform("light", l.x, l.y); shader.setFloatUniform("glow", f.glow)
-        f.tintA.let { shader.setFloatUniform("tintA", it.red, it.green, it.blue) }; f.tintB.let { shader.setFloatUniform("tintB", it.red, it.green, it.blue) }
+        (how.a ?: f.tintA).let { shader.setFloatUniform("tintA", it.red, it.green, it.blue) }; (how.b ?: f.tintB).let { shader.setFloatUniform("tintB", it.red, it.green, it.blue) }
+        val lean = how.lean(); shader.setFloatUniform("lean", lean.x, lean.y); shader.setFloatUniform("quiet", how.quiet)
         for (i in 0 until AliveMath.RINGS) { val k = i * 4; shader.setFloatUniform("r$i", f.rings[k], f.rings[k + 1], f.rings[k + 2], f.rings[k + 3]) }
         drawRect(ShaderBrush(shader))
     }
 }
 
-/** The same picture out of plain gradients, for phones before Android 13. */
-private fun DrawScope.plainSky(f: AliveField, origin: Offset) {
+/** How a sky is drawn: how [quiet] it is behind text, its own two colours if it has them, and how the phone is held. */
+class SkyLook(val quiet: Float = 0.55f, val a: Color? = null, val b: Color? = null, val lean: () -> Offset = { Offset.Zero })
+
+/** Where the stars of the plain sky are: x and y from 0 to 1, how big and how bright. The same every time. */
+private val dots = java.util.Random(7).let { r -> List(110) { floatArrayOf(r.nextFloat(), r.nextFloat(), 0.35f + 0.95f * r.nextFloat() * r.nextFloat(), 0.25f + 0.75f * r.nextFloat()) } }
+
+/** The same picture out of plain gradients and dots, for phones before Android 13. */
+private fun DrawScope.plainSky(f: AliveField, origin: Offset, how: SkyLook) {
     val room = if (f.room.height > 0f) f.room else size; val t = f.clock * 0.16f; val r = room.maxDimension * 0.62f
-    drawRect(AliveColors.night)
+    drawRect(AliveColors.night); val dim = 1.25f - 0.6f * how.quiet; val lean = how.lean()
     fun light(at: Offset, radius: Float, c: Color) = drawRect(Brush.radialGradient(listOf(c, Color.Transparent), at - origin, radius))
-    light(Offset(room.width * (0.15f + 0.35f * (0.5f + 0.5f * sin(t))), room.height * 0.10f), r, f.tintA.copy(alpha = 0.24f))
-    light(Offset(room.width * (0.95f - 0.4f * (0.5f + 0.5f * cos(t * 0.8f))), room.height * 0.86f), r, f.tintB.copy(alpha = 0.30f))
+    light(Offset(room.width * (0.15f + 0.35f * (0.5f + 0.5f * sin(t))), room.height * 0.10f), r, (how.a ?: f.tintA).copy(alpha = 0.24f * dim))
+    light(Offset(room.width * (0.95f - 0.4f * (0.5f + 0.5f * cos(t * 0.8f))), room.height * 0.86f), r, (how.b ?: f.tintB).copy(alpha = 0.34f * dim))
+    val core = Offset(room.width * 0.66f, room.height * 0.18f)
+    light(core, room.minDimension * 0.55f, Color(0xFFB9A8FF).copy(alpha = 0.20f * dim)); light(core, room.minDimension * 0.16f, Color(0xFFFFE9D6).copy(alpha = 0.26f * dim))
+    for (d in dots) { val at = Offset(d[0] * room.width, d[1] * room.height) + lean * (d[2] * 14.dp.toPx()) - origin
+        if (at.x > -4f && at.y > -4f && at.x < size.width + 4f && at.y < size.height + 4f) drawCircle(Color(0xFFDCE8FF), d[2] * 1.dp.toPx(), at, alpha = (d[3] * dim * 0.8f).coerceIn(0f, 1f)) }
     if (f.glow > 0.01f && f.light.isSpecified) light(f.light, 190.dp.toPx(), AliveColors.blue.copy(alpha = 0.20f * f.glow))
     for (i in 0 until AliveMath.RINGS) { val k = i * 4; val a = f.rings[k + 3]; if (a > 0f) { val p = f.rings[k + 2] / AliveMath.RING_LIFE
         drawCircle(AliveColors.teal.copy(alpha = 0.22f * a * (1 - p) * (1 - p)), 300.dp.toPx() * f.rings[k + 2], Offset(f.rings[k], f.rings[k + 1]) - origin, style = Stroke((10f * (1 - p) + 1f).dp.toPx())) } }
@@ -92,13 +77,15 @@ private fun DrawScope.plainSky(f: AliveField, origin: Offset) {
  * The moving light behind a page, or plain [otherwise] in the phone's own look. All of them together show one sky: each draws the part
  * that is behind it.
  */
-fun Modifier.nightFill(otherwise: Color): Modifier = composed {
-    val field = LocalAlive.current ?: return@composed Modifier.background(otherwise)
+fun Modifier.nightFill(otherwise: Color): Modifier = composed { val field = LocalAlive.current; if (field == null) Modifier.background(otherwise) else Modifier.sky(field, remember { SkyLook() }) }
+
+/** The galaxy of [field], drawn as [how] says. */
+fun Modifier.sky(field: AliveField, how: SkyLook): Modifier = composed {
     var origin by remember { mutableStateOf(Offset.Zero) }
     // Shaders need the graphics chip. A window drawn into a picture (for a screenshot or an effect) gets the gradients instead.
     val sky = remember { if (AliveShader.on && Build.VERSION.SDK_INT >= 33) runCatching { Sky() }.getOrNull() else null }
     Modifier.onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o }
-        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) sky.draw(this, field, origin) else plainSky(field, origin) }
+        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) sky.draw(this, field, origin, how) else plainSky(field, origin, how) }
 }
 
 /** The moving light by itself, for behind a page. Nothing in the phone's own look. */

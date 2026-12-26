@@ -94,6 +94,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.core.aliveTouch
 import app.ultimate.core.Liquid
 import app.ultimate.core.LiquidInput
 import app.ultimate.core.gooey
@@ -295,6 +296,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     var dockH by remember { mutableStateOf(DOCK_HEIGHT) }
 
     val pulseBackdrop = settings.backdrop == Backdrop.Pulse
+    val galaxy = remember(settings.backdrop) { if (settings.backdrop == Backdrop.Galaxy) app.ultimate.core.AliveField() else null }
     val ambientMs by rememberHudFrameClock(active = pulseBackdrop, motion = motion)
     val lightTick = rememberLightTick()
     val tilt = rememberTilt(settings.tilt && motion && autoLoad)
@@ -338,6 +340,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     }
     val dark = repo.darkFixed ?: rememberDark(fxNow.night && !settingsOpen); val nightTouch = remember { NightTouch() }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
+        .then(if (galaxy != null) Modifier.aliveTouch(galaxy, rings = !fxNow.water) else Modifier)
         .nightTouch(nightTouch, dark)
         .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
@@ -403,6 +406,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             }
         }
         ) {
+        if (galaxy != null) GalaxyHome(galaxy, LocalLauncherTheme.current, tilt, homePresses)
         // Double tap and press-and-hold on empty space: a layer behind everything, so an app row's own hold (its menu), the rail and the
         // buttons keep their touches and only the bare background reaches this.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {

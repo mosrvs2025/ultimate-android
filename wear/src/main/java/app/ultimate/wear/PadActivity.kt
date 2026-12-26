@@ -57,7 +57,7 @@ class PadActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         link = PhoneLink(this)
-        setContent { Pad(link) }
+        setContent { WatchPage(0.4f, rings = false) { Pad(link) } }
     }
 
     override fun onStart() { super.onStart(); link.send(ON) }

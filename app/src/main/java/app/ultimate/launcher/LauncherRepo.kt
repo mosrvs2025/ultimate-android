@@ -73,6 +73,11 @@ class LauncherRepo(context: Context) {
         if (!prefs.getBoolean("swipeUpApps", false)) prefs.edit().putBoolean("swipeUpApps", true)
             .apply { if (prefs.getString("x.swipeUp", null) == GestureAction.None.name) remove("x.swipeUp") }.apply()
     }
+    init {
+        // 3.57.0: the galaxy is the sky home starts with. Whoever still has the plain one it started with before gets it, once; anything you picked stays.
+        if (!prefs.getBoolean("galaxy", false)) prefs.edit().putBoolean("galaxy", true)
+            .apply { if (prefs.getString("backdrop", null).let { it == null || it == Backdrop.Aurora.name }) putString("backdrop", Backdrop.Galaxy.name) }.apply()
+    }
     private fun readSettings() = SettingsCodec.withExtras(SettingsCodec.decode(prefs.getString("accent", null), prefs.getString("backdrop", null), prefs.getString("clock", null),
         prefs.getBoolean("showDate", true), prefs.getBoolean("railTicks", true), prefs.getInt("favsShown", 5), prefs.getBoolean("suggestions", true), prefs.getString("hidden", null))) { key -> prefs.getString("x.$key", null) }
     private val _settings = MutableStateFlow(readSettings())

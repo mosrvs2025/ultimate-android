@@ -57,25 +57,20 @@ class Ripple(val n: Int = 72, private val damping: Float = 0.985f) {
     fun calm() { cur.fill(0f); prev.fill(0f) }
 
     /**
-     * Fills [out] (n × n ARGB) with the lit surface: the slope bends a light from the upper left into highlights and
-     * shadows, and deeper water leans from teal towards violet. Off the face it is black.
+     * Fills [out] (n × n ARGB) with what the water does to the sky under it: where it slopes to the light a teal-white shine, where it slopes away
+     * a shadow, and nothing at all where it is still or off the face.
      */
     fun shade(out: IntArray) {
         for (y in 0 until n) for (x in 0 until n) {
             val i = y * n + x
-            if (!wet[i]) { out[i] = 0xFF000000.toInt(); continue }
+            if (!wet[i]) { out[i] = 0; continue }
             val sx = cur[min(n - 1, i + 1)] - cur[max(0, i - 1)]
             val sy = cur[min(n * n - 1, i + n)] - cur[max(0, i - n)]
-            val light = (0.5f - (sx + sy) * 1.6f).coerceIn(0f, 1f)
-            val depth = (-cur[i] * 0.8f).coerceIn(-1f, 1f) * 0.5f + 0.5f
-            // Base water: deep blue-black, tinted teal (0x3DDCD0) in the shallows and violet (0x8E7CFF) in the troughs.
-            val tr = 0x3D + (0x8E - 0x3D) * depth; val tg = 0xDC + (0x7C - 0xDC) * depth; val tb = 0xD0 + (0xFF - 0xD0) * depth
-            val k = 0.06f + 0.72f * light + 0.10f * (1f - kotlin.math.abs(depth - 0.5f) * 2f).let { 1f - it }
-            val spec = ((light - 0.6f) * 4f).coerceIn(0f, 1f) * 200f
-            val r = (8 + tr * k + spec).toInt().coerceIn(0, 255)
-            val g = (12 + tg * k + spec).toInt().coerceIn(0, 255)
-            val b = (20 + tb * k + spec).toInt().coerceIn(0, 255)
-            out[i] = (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+            val lit = -(sx + sy) * 2.4f; val shine = lit.coerceIn(0f, 1f); val deep = (-cur[i]).coerceIn(0f, 1f)
+            // Teal (0x7DF3E6) at a gentle slope, white at a steep one, violet (0x8E7CFF) in the troughs.
+            val r = 0x7D + (0xFF - 0x7D) * shine * shine + 0x11 * deep; val g = 0xF3 + 0x0C * shine - 0x77 * deep * (1 - shine); val b = 0xE6 + 0x19 * shine
+            out[i] = if (lit >= 0f) ((235 * shine.coerceAtLeast(deep * 0.35f)).toInt() shl 24) or (r.toInt().coerceIn(0, 255) shl 16) or (g.toInt().coerceIn(0, 255) shl 8) or b.toInt().coerceIn(0, 255)
+            else ((170 * (-lit).coerceIn(0f, 1f)).toInt() shl 24) or 0x02040C
         }
     }
 }

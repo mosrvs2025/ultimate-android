@@ -61,14 +61,12 @@ class WaveActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         link = PhoneLink(this)
-        setContent { Wave(link) }
+        setContent { WatchPage(0.35f, rings = false) { Wave(link) } }
     }
     override fun onStart() { super.onStart(); link.send(PadActivity.ON) }
     override fun onStop() { link.send(PadActivity.OFF); super.onStop() }
 }
 
-private val Teal = Color(0xFF39D0C3)
-private val Violet = Color(0xFF8E7CFF)
 
 @Composable
 private fun Wave(link: PhoneLink) {
@@ -164,7 +162,7 @@ private fun Wave(link: PhoneLink) {
 internal fun WaveFace(step: Training.Step?, hint: String?, x: Float, y: Float, resting: Boolean, trouble: String, ring: Float, m: Modifier = Modifier) {
     val go = remember { Animatable(0f) }
     LaunchedEffect(step) { while (step != null) { go.snapTo(0f); go.animateTo(1f, tween(1_300)); kotlinx.coroutines.delay(400) } }
-    Box(m.fillMaxSize().background(Color.Black)) {
+    Box(m.fillMaxSize()) {
         Canvas(Modifier.fillMaxSize()) {
             val s = size.minDimension; val glass = Brush.linearGradient(listOf(Teal, Violet))
             drawCircle(Brush.radialGradient(listOf(Violet.copy(alpha = 0.22f), Color.Transparent), center, s * 0.5f), s * 0.5f)

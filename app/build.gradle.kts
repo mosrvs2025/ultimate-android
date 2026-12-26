@@ -300,6 +300,8 @@ android {
 
 // Editions without the AI assistant get a stub, so the code that calls Anthropic exists only in Ultimate+.
 android.sourceSets {
+    // The galaxy, drawn the same on the phone and the watch.
+    getByName("main").java.srcDir("../shared/java")
     // SSH tests live in the requested common test directory but compile only for Ultimate+.
     (getByName("test").java as org.gradle.api.tasks.util.PatternFilterable).exclude("app/ultimate/ssh/**")
     getByName("testUltimateplus").java.srcDir("src/test/java/app/ultimate/ssh")

@@ -27,17 +27,17 @@ jobs:
       - name: Build every style
         run: |
           mkdir -p shots
-          for i in 1 2 3 4 5; do
+          for i in 1 2 3 4 5 6; do
             python3 scripts/watch-face.py --first $i
             gradle --no-daemon -q :face:assembleDebug
             cp face/build/outputs/apk/debug/face-debug.apk shots/face-$i.apk
           done
           python3 scripts/watch-face.py --pretend  # With made-up readings, to see the pulse, steps and weather drawn
           gradle --no-daemon -q :face:assembleDebug
-          cp face/build/outputs/apk/debug/face-debug.apk shots/face-6.apk
+          cp face/build/outputs/apk/debug/face-debug.apk shots/face-7.apk
           python3 scripts/watch-face.py --filled  # Every place filled with something you could pick
           gradle --no-daemon -q :face:assembleDebug
-          cp face/build/outputs/apk/debug/face-debug.apk shots/face-7.apk
+          cp face/build/outputs/apk/debug/face-debug.apk shots/face-8.apk
           git checkout -- face
           gradle --no-daemon -q :wear:assembleDebug
           cp wear/build/outputs/apk/debug/wear-debug.apk shots/watch.apk

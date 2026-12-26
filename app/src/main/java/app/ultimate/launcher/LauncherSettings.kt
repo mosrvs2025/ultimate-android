@@ -49,6 +49,8 @@ enum class Backdrop(
     Paper("Paper", listOf(Color(0xFFF7F2E8), Color(0xFFF1EADB), Color(0xFFF5EFE3)), fg = Color(0xFF1E1B16), dim = Color(0xFF6B655A), light = true, sheet = Color(0xF01E1B16)),
     Pulse("Pulse", listOf(Color(0xFF020408), Color(0xFF060E16), Color(0xFF03070D)), fg = Color(0xFFEAF6FA), dim = Color(0xFF7E98A8), sheet = Color(0xF003060B)),
     Wallpaper("Phone's wallpaper", listOf(Color(0x80000000), Color(0x66000000), Color(0x99000000))),
+    /** Drawn as a living sky ([app.ultimate.core.sky]); these colours are what its text is checked against and what small pictures of it show. */
+    Galaxy("Galaxy", listOf(Color(0xFF0B1024), Color(0xFF17143A), Color(0xFF070A18)), dim = Color(0xFFB4C0DE), sheet = Color(0xF20A0D1C)),
 }
 
 /** How big app icons are drawn. [scale] multiplies the usual size, which is Medium. */
