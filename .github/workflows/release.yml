@@ -100,6 +100,9 @@ jobs:
             size=$(unzip -l "$apk" | awk '/lib\/arm64-v8a\/libultimate_needle.so/ {print $1}')
             [ "${size:-0}" -gt 500000 ] || { echo "Local AI engine missing (stub library, ${size:-0} bytes) in $apk"; fail=1; }
           done
+          for need in assets/signs/find.onnx assets/signs/read.onnx; do
+            unzip -l app/build/outputs/apk/ultimateplus/release/app-ultimateplus-release.apk | grep -q "$need" || { echo "MISSING $need in Ultimate+"; fail=1; }
+          done
           # The offline edition must have no internet permission; the networked one must.
           "$tools/aapt2" dump permissions app/build/outputs/apk/ultimate/release/app-ultimate-release.apk | grep -q 'android.permission.INTERNET' && { echo "Ultimate (offline) declares INTERNET"; fail=1; }
           exit $fail

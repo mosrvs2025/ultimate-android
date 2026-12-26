@@ -530,6 +530,7 @@ class DashCamService : LifecycleService() {
         val saved = l != null && runCatching { ParkingPin.write(noBackupFilesDir, ParkingPin(l.latitude, l.longitude, System.currentTimeMillis(), kotlin.math.ceil(l.accuracy.toDouble()).toInt())) }.isSuccess
         val min = ((System.currentTimeMillis() - DashCam.state.value.startedMs) / 60_000).toInt()
         ParkTalk.now.value = Parked(ParkTalk.now.value?.why.orEmpty(), System.currentTimeMillis(), done = true, minutes = min, metres = wentM, spot = saved)
+        app.ultimate.orb.Fresh.did(this, "park")
         TripGpsService.end(this)
         end()
     }
@@ -863,7 +864,7 @@ class DashCamService : LifecycleService() {
         val now = System.currentTimeMillis()
         if (wentFrom.let { it == null || it.distanceTo(l) > 15f } && (!l.hasAccuracy() || l.accuracy <= 30f)) { wentFrom?.let { wentM += it.distanceTo(l) }; wentFrom = l }
         signWatch.move(now, if (l.hasSpeed()) l.speed else null, if (l.hasBearing()) l.bearing else null)
-        parkHears(park?.speed(SystemClock.elapsedRealtime(), if (l.hasSpeed()) l.speed else null))
+        parkHears(park?.speed(SystemClock.elapsedRealtime(), if (l.hasSpeed()) l.speed else null)); ParkTalk.watching = park?.drove == true
         tripLog?.fix(l.elapsedRealtimeNanos,TripPoint(now, l.latitude, l.longitude, l.takeIf { it.hasSpeed() }?.speed, if (l.hasAccuracy()) l.accuracy else 50f))
         if (tripLog != null && l.hasAccuracy() && l.accuracy <= 50f) TripOwners.radio.moved(now, l.latitude, l.longitude)
         if (l.hasSpeed()) {
@@ -959,7 +960,7 @@ class DashCamService : LifecycleService() {
 
 
     private fun cleanup() {
-        ParkTalk.answer = null; if (ParkTalk.now.value?.done == false) ParkTalk.now.value = null
+        ParkTalk.answer = null; ParkTalk.watching = false; if (ParkTalk.now.value?.done == false) ParkTalk.now.value = null
         readSigns = false; runCatching { signRun.execute { runCatching { signEyes?.close() }; signEyes = null } }
         traceReader = null
         TraceDisplay.frame.value = null

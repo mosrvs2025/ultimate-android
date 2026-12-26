@@ -18,6 +18,8 @@ object ParkTalk {
     val now = MutableStateFlow<Parked?>(null)
     /** Your answer, for the dash cam while it runs: true for "I'm parked". */
     @Volatile var answer: ((Boolean) -> Unit)? = null
+    /** The dash cam is on a drive it will finish by itself once the car is parked. */
+    @Volatile var watching = false
     fun say(p: Parked): String = when { p.done -> "Parked! I put the dash cam away."; p.sure -> "Parked? I'll put the dash cam away."; else -> "Are we parked?" }
     const val SOON_MS = 8_000L
 }

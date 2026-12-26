@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.55.0
+- The dash cam knows when you've parked. Take the phone out of its holder, or switch the car off, and I save the spot, stop filming and tell you how the drive went. You get a few seconds to say no.
+- A red light or a queue isn't parking, so it waits. If you're just still for a while, I ask.
+- It reads speed limit signs and shows the limit next to your speed, which turns amber when you're well over. It forgets the limit when you turn off that road. In Ultimate+, on the phone itself.
+- It reads stop signs and words painted on the road too, like SIGNAL AHEAD. It shows them and never says them. Any other writing, like number plates, is dropped at once.
+- Too close is about your own lane now. It follows the lane lines and the bend you're in, and works out which way your holder points.
+- If the phone falls out of its holder while you drive, warnings wait until it's steady again.
+- Your own bonnet isn't taken for a car any more, and the boxes stay steady instead of blinking.
+- A tidier dash cam page: less on top of the picture, one short line under it, and the street name stays put.
+
 ## 3.54.0
 - Throw me through the right side of your screen and I come back in from the left. You can see me go by behind the glass, still going the way you threw me. It works from every side.
 - The glass breaks better: everything slows down for a moment, light runs out along the cracks, the pieces tumble and bounce, and then your screen mends itself.

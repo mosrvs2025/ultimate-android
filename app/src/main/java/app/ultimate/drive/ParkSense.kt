@@ -12,7 +12,8 @@ class ParkSense {
     enum class Why(val text: String) { Lifted("You took the phone out of its holder"), CarLeft("Your car's Bluetooth went off"), Still("You've been still for a while") }
     var why: Why? = null; private set
 
-    private var drove = false
+    /** Whether there has been a drive to finish. */
+    var drove = false; private set
     private var stillSince = -1L; private var fastSince = -1L
     private var lastFix = -1L
     private var hold: FloatArray? = null; private var tiltSince = -1L; private var slipped = false; private var steadySince = -1L; private var recent: FloatArray? = null
