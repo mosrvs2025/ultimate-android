@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.together
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -88,7 +89,7 @@ import kotlinx.coroutines.withContext
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(app: UltimateApp, pad: PaddingValues) {
-    val libraries = remember { combine(app.tools.map { it.library }) { it.toList().flatten() } }
+    val libraries = remember { combine(app.tools.map { it.library }) { it.toList().together() } }
     val all by libraries.collectAsStateWithLifecycle(emptyList())
     val filter by app.shell.libraryFilter.collectAsStateWithLifecycle()
     var sheet by remember { mutableStateOf<LibraryItem?>(null) }

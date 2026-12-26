@@ -32,6 +32,9 @@ data class LibraryItem(
     val mimeType: String,
 )
 
+/** Every tool's results together, each one once: a list on screen may never hold the same id twice. */
+fun Iterable<List<LibraryItem>>.together(): List<LibraryItem> = flatten().distinctBy { it.id }
+
 /** Hands a tool what it should start with: videos shared into the app, or a library item to open. */
 class ToolLaunch(
     val uris: List<Uri> = emptyList(), val openItemId: String? = null, val query: String? = null,

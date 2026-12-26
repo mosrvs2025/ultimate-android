@@ -36,11 +36,13 @@ class AudioTool(private val app: UltimateApp) : Tool {
     override val icon: ImageVector = Icons.Rounded.GraphicEq
     override val acceptedMimePrefixes = listOf("video/", "audio/")
 
-    override val headline: StateFlow<String> = store.entries.map { list ->
+    override val headline: StateFlow<String> = store.entries.map { all ->
+        val list = all.filter { !it.edited }
         if (list.isEmpty()) "MP3, M4A and WAV" else "${list.size} file${if (list.size == 1) "" else "s"} · ${formatDuration(list.sumOf { it.durationMs })} of audio"
     }.stateIn(scope, SharingStarted.Eagerly, "MP3, M4A and WAV")
 
-    override val library: StateFlow<List<LibraryItem>> = store.entries.map { list -> list.map(::toItem) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
+    /** What this tool made. Edits share the store but belong to the Audio editor: listed twice, one file took Home and the Library down. */
+    override val library: StateFlow<List<LibraryItem>> = store.entries.map { list -> list.filter { !it.edited }.map(::toItem) }.stateIn(scope, SharingStarted.Eagerly, emptyList())
 
     private fun toItem(e: AudioEntry) = LibraryItem(
         id = e.id, toolId = id, title = e.displayName,

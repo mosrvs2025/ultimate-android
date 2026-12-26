@@ -1,5 +1,6 @@
 package app.ultimate.storage
 
+import app.ultimate.core.together
 import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.content.Intent
@@ -174,7 +175,7 @@ internal fun StorageScreen(app: UltimateApp, tool: StorageTool, onExit: () -> Un
     }
     LaunchedEffect(access) { if (access && (report == null || System.currentTimeMillis() - report!!.at > 600_000)) rescan() }
     BackHandler { if (path.isNotEmpty()) path = path.dropLast(1) else onExit() }
-    val libraries = remember { kotlinx.coroutines.flow.combine(app.tools.map { it.library }) { it.toList().flatten() } }
+    val libraries = remember { kotlinx.coroutines.flow.combine(app.tools.map { it.library }) { it.toList().together() } }
     val all by libraries.collectAsStateWithLifecycle(emptyList())
     var dropOpen by remember { mutableStateOf(false) }
     if (dropOpen) AppsToDropSheet(app, report?.apps) { dropOpen = false }
