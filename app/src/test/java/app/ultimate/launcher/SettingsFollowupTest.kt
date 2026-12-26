@@ -1,5 +1,8 @@
 package app.ultimate.launcher
 
+import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.semantics.SemanticsActions
 import android.os.Build
 import android.os.Looper
 import androidx.activity.ComponentActivity
@@ -41,8 +44,8 @@ import java.io.File
 
 /**
  * Robolectric verification for the Settings follow-up: live status lines on the Settings hub (reached by backing out of
- * About from the in-app entry, and opened directly) and the updated About hero layout (fact rows, non-duplicated device
- * name, Privacy directly under the hero, and side-by-side Copy details / Usage report actions).
+ * About from the in-app entry, and opened directly) and the About page (fact rows, non-duplicated device
+ * name, Privacy below them, and side-by-side Copy details / Usage report actions).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = UltimateApp::class, qualifiers = "w352dp-h780dp-notnight-xxhdpi")
@@ -67,6 +70,14 @@ class SettingsFollowupTest {
     private fun settle() { Snapshot.sendApplyNotifications(); Shadows.shadowOf(Looper.getMainLooper()).idle(); frames(30) }
 
     private fun inSettings(text: String) = hasText(text) and !hasSetTextAction() and hasAnyAncestor(hasTestTag(SettingsTags.ROOT))
+    /** The page only holds what is near the screen, and the clock is stopped: scroll a little, move the clock, look again. */
+    private fun downTo(text: String) {
+        var n = 0
+        while (compose.onAllNodes(inSettings(text)).fetchSemanticsNodes().isEmpty()) {
+            assertTrue("not on the page: $text", n++ < 60)
+            compose.onNode(hasScrollAction() and hasTestTag(SettingsTags.PAGE)).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 700f) }; settle(); frames(20)
+        }
+    }
     private fun searchBox() = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(SettingsTags.SEARCH)))
 
     private fun hasTextMatching(pattern: Regex): SemanticsMatcher = SemanticsMatcher("text matches ${pattern.pattern}") { node ->
@@ -93,17 +104,11 @@ class SettingsFollowupTest {
             scenario.onActivity { it.setContent { UltimateTheme { AppSettings(app, SettingsPage.About, onClose = {}) } } }
             settle()
 
-            // In-app entry lands on About with the structured hero and Privacy directly underneath.
+            // In-app entry lands on About: the version and its buttons, then what's new, then this phone and Privacy.
             compose.onNodeWithTag(SettingsTags.TITLE).assertTextEquals("What's new & version")
-            compose.onNode(inSettings("Version ${BuildConfig.VERSION_NAME}")).assertExists()
-            compose.onNode(inSettings("Device")).assertExists()
-            compose.onNode(inSettings(expectedDevice)).assertExists()
+            for (t in listOf("Version ${BuildConfig.VERSION_NAME}", "Copy details", "Usage report", "New in ${BuildConfig.VERSION_NAME}")) compose.onNode(inSettings(t)).assertExists()
+            for (t in listOf("Device", expectedDevice, "System", "Internet permission", "Privacy")) downTo(t)
             compose.onNode(inSettings("robolectric robolectric")).assertDoesNotExist()
-            compose.onNode(inSettings("System")).assertExists()
-            compose.onNode(inSettings("Internet permission")).assertExists()
-            compose.onNode(inSettings("Copy details")).assertExists()
-            compose.onNode(inSettings("Usage report")).assertExists()
-            compose.onNode(inSettings("Privacy")).assertExists()
 
             // Press Back from About to open the unified Settings hub.
             scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }

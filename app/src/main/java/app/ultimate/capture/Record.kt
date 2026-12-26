@@ -136,7 +136,7 @@ internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Uni
                             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
                             Box(Modifier.size(58.dp).clip(CircleShape).background(Brush.linearGradient(listOf(WARM, REC))), contentAlignment = Alignment.Center) { Icon(k.icon, null, tint = Color(0xFF2A0907), modifier = Modifier.size(28.dp)) }
                             Text(k.label, color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
-                            Text(k.sub, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, lineHeight = 15.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                            Text(k.sub, color = Color.White.copy(alpha = 0.7f), fontSize = 12.sp, lineHeight = 15.sp, minLines = 2, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                         }
                     }
                 }

@@ -186,10 +186,10 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
     }
 }
 
-/** Each part arrives a little after the one above it, all from how far the finger has pulled. */
+/** Each part grows into its place a little after the one above it (it never leaves its place, so nothing overlaps), all from how far the finger has pulled. */
 @Composable
 private fun Part(pull: ShadePull, i: Int, content: @Composable () -> Unit) =
-    Box(Modifier.graphicsLayer { val late = ((pull.at - 0.25f - i * 0.07f) / 0.5f).coerceIn(0f, 1f); alpha = late; translationY = -(1f - late) * (18 + 16 * i).dp.toPx() }) { content() }
+    Box(Modifier.graphicsLayer { val late = ((pull.at - 0.25f - i * 0.07f) / 0.5f).coerceIn(0f, 1f); alpha = late; val s = 0.9f + 0.1f * late; scaleX = s; scaleY = s }) { content() }
 
 @Composable
 private fun Glass(modifier: Modifier = Modifier, content: @Composable () -> Unit) {

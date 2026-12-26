@@ -192,18 +192,19 @@ class OrbServiceTest {
     }
 
     /** As hard as anyone can: out through the side, gone for a moment, and up through the bottom. The points are kept, and nothing stays over the screen. */
-    @Test fun thrownHardestItGoesThroughTheEdgeAndComesUpThroughTheBottom() {
+    @Test fun thrownHardestItGoesThroughTheEdgeAndComesInOnTheOtherSide() {
         ShadowSettings.setCanDrawOverlays(true)
         val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).commit()
         val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis()
         fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
         fun at() = (orb.layoutParams as WindowManager.LayoutParams).y
+        fun across() = (orb.layoutParams as WindowManager.LayoutParams).x
         fun touch(a: Int, x: Float, ms: Long) = orb.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
         fun toss(at: Long, step: Float, wind: Boolean = false) { touch(MotionEvent.ACTION_DOWN, 10f, at); var ms = at; if (wind) for (k in 1..50) { ms += 40; touch(MotionEvent.ACTION_MOVE, if (k % 2 == 1) 80f else 10f, ms) }
             for (k in 1..5) touch(MotionEvent.ACTION_MOVE, 10f + step * k, ms + 10L * k); touch(MotionEvent.ACTION_UP, 10f + step * 6, ms + 60) }
         idle(50); toss(0, 95f); idle(600); assertNotNull("however hard, without winding him up he only splats", windows().singleOrNull { it.contentDescription?.contains("stuck") == true }); assertEquals(903, prefs.getInt("best", 0)); assertEquals(0, prefs.getInt("through", 0)); idle(14_000)
         toss(30_000, 60f, wind = true); idle(500); assertEquals("gone", 0f, orb.alpha, 0f); assertEquals("and no splat", 1, windows().size); assertEquals("the best stays", 903, prefs.getInt("best", 0)); assertEquals(1, prefs.getInt("through", 0))
-        repeat(110) { if (orb.alpha == 0f) idle(16) }; assertEquals("back", 1f, orb.alpha, 0f); var low = at(); repeat(6) { low = maxOf(low, at()); idle(16) }; idle(200); assertTrue("up from the bottom: $low ${at()}", low > 250 && at() < low - 60)
+        repeat(190) { if (orb.alpha == 0f) idle(16) }; assertEquals("back", 1f, orb.alpha, 0f); val from = across(); idle(200); assertTrue("thrown out on the right, in from the left, still going right: $from ${across()}", from < 60 && across() > from + 40)
         idle(12_000); assertEquals(listOf(orb), windows()); assertEquals(View.GONE, tail().visibility); assertEquals(200, at()); assertEquals(0f, orb.rotation, 0f)
         // Stopped while it is out there: nothing is left behind.
         toss(60_000, 60f, wind = true); idle(700); c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
@@ -235,8 +236,8 @@ class OrbServiceTest {
             app.ultimate.orb.Travel.away.value = null; app.ultimate.orb.Travel.load(context); assertNotNull(app.ultimate.orb.Travel.away.value)
             touch(MotionEvent.ACTION_DOWN, 10f, 40_000); touch(MotionEvent.ACTION_UP, 10f, 40_050); idle(1_000); assertEquals("call", asked.last()["do"]); assertNull(app.ultimate.orb.Travel.away.value)
             idle(14_000); assertEquals(listOf(orb), windows()); assertTrue(at() in 0..260)
-            // The other phone doesn't want him: he comes back through the bottom, as before.
-            no = "its screen is off"; toss(60_000); idle(500); assertEquals(0f, orb.alpha, 0f); idle(1_800); assertEquals(1f, orb.alpha, 0f); assertNull(app.ultimate.orb.Travel.away.value); idle(14_000)
+            // The other phone doesn't want him: he comes back in on the other side, as before.
+            no = "its screen is off"; toss(60_000); idle(500); assertEquals(0f, orb.alpha, 0f); repeat(220) { if (orb.alpha == 0f) idle(16) }; assertEquals("back within four seconds", 1f, orb.alpha, 0f); assertNull(app.ultimate.orb.Travel.away.value); idle(14_000)
             // He is sent here, and called back there.
             no = null; assertEquals("1", app.ultimate.orb.Travel.receive(context, "f", "SM-F741U", mapOf("do" to "come", "wall" to "Left", "y" to "0.5"))["ok"]); idle(400); assertTrue(at() < 260); idle(6_000); assertEquals("he says where he came from", 2, windows().size)
             app.ultimate.orb.Travel.receive(context, "f", "SM-F741U", mapOf("do" to "call")); idle(3_000); assertEquals("f", app.ultimate.orb.Travel.away.value?.id)
