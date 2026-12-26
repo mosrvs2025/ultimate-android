@@ -12,6 +12,9 @@ This document covers:
 It separates numbers measured in synthetic experiments (reproducible in CI) from numbers measured on a phone (produced
 by the in-app bench, still to be collected).
 
+How Echo looks and what a hand can do with it since 3.59.0 is in [CURRENT_STATE.md](CURRENT_STATE.md), section 6.2. The dial in the air needs only
+the one thing the benches below found reliable: how far the nearest moving hand is.
+
 ## 1. Baseline (kept working)
 
 **Motion mode** (`EchoEngine`, `EchoMath`) plays a continuous 18.75 kHz tone and compares the energy just above and

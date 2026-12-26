@@ -66,7 +66,7 @@ object UpdateNews {
 class UpdateActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { val st by UpdateNews.now.collectAsState(); UpdateScreen(st, onAllow = ::allow, onInstall = ::finishIt, onAsk = ::ask) } }
+        setContent { WatchPage(0.75f) { val st by UpdateNews.now.collectAsState(); UpdateScreen(st, onAllow = ::allow, onInstall = ::finishIt, onAsk = ::ask) } }
         if (intent.getBooleanExtra(ASK, false) && UpdateNews.now.value == null) ask()
     }
 

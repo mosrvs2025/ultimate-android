@@ -1,5 +1,6 @@
 package app.ultimate.senselab
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -120,12 +121,12 @@ class GestureStudioTool(private val app: UltimateApp) : Tool {
         val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { soundOn = hub.sound(true); echoOn = false } }
         val view = LocalView.current
 
-        DisposableEffect(Unit) { view.keepScreenOn = true; hub.start(); onDispose { view.keepScreenOn = false; hub.stop() } }
+        LifecycleStartEffect(Unit) { view.keepScreenOn = true; hub.start(); onStopOrDispose { view.keepScreenOn = false; soundOn = false; hub.stop() } }
         // Echo shares the microphone with Sound, so only one listens at a time.
-        DisposableEffect(echoOn) {
+        LifecycleStartEffect(echoOn) {
             var startedHere = false
             if (echoOn && echo != null) { echo.sonar.onFeatures = hub.echoListener(); if (!echo.sonar.running) { echo.sonar.start(); startedHere = true } }
-            onDispose { if (echo != null && echoOn) { echo.sonar.onFeatures = null; if (startedHere) echo.sonar.stop() } }
+            onStopOrDispose { if (echo != null && echoOn) { echo.sonar.onFeatures = null; if (startedHere) echo.sonar.stop() } }
         }
         // Live recognition from all senses together: the same answer twice in a row, then a pause.
         LaunchedEffect(model, teach) {

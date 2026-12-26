@@ -94,6 +94,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.core.aliveTouch
 import app.ultimate.core.Liquid
 import app.ultimate.core.LiquidInput
 import app.ultimate.core.gooey
@@ -117,7 +118,7 @@ import kotlin.math.sin
  */
 @Composable
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, hasDrive: Boolean = false, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }) {
+fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Unit, autoLoad: Boolean = true, hasDrive: Boolean = false, onOpenTool: (tool: String, source: String?) -> Unit = { _, _ -> onOpenUltimate() }, onPerson: ((String) -> Unit)? = null) {
     val allApps by repo.apps.collectAsState()
     // What is drawn is the owner's look with any living-look rule's look on top; the settings sheet edits the owner's own (repo.settings).
     val living by repo.living.collectAsState()
@@ -225,9 +226,11 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     fun openSettings(page: SettingsPage? = null) { editing = false; place.picked = null; deskOverview.open = false; settingsPage = page; settingsOpen = true }
     // What a swipe, double tap or hold on an empty part of the screen does is the owner's choice (settings, Gestures).
     var shadeUp by remember { mutableStateOf(false) }
+    var starting by remember { mutableStateOf(false) }
+    var peopleOpen by remember { mutableStateOf(false) }
     val shade = remember(motion) { ShadePull(dayScope, motion) { shadeUp = false } }
     fun pullShade() { drawer.hide(); searching = false; shadeUp = true }
-    LaunchedEffect(homePresses) { if (shadeUp) shade.close() }
+    LaunchedEffect(homePresses) { starting = false; peopleOpen = false; if (shadeUp) shade.close() }
     val settingsNow by androidx.compose.runtime.rememberUpdatedState(settings)
     fun perform(g: GestureAction) { if (!place.on) when (g) {
         GestureAction.None -> Unit
@@ -293,6 +296,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     var dockH by remember { mutableStateOf(DOCK_HEIGHT) }
 
     val pulseBackdrop = settings.backdrop == Backdrop.Pulse
+    val galaxy = remember(settings.backdrop) { if (settings.backdrop == Backdrop.Galaxy) app.ultimate.core.AliveField() else null }
     val ambientMs by rememberHudFrameClock(active = pulseBackdrop, motion = motion)
     val lightTick = rememberLightTick()
     val tilt = rememberTilt(settings.tilt && motion && autoLoad)
@@ -336,6 +340,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     }
     val dark = repo.darkFixed ?: rememberDark(fxNow.night && !settingsOpen); val nightTouch = remember { NightTouch() }
     Box(Modifier.fillMaxSize().water(water.takeIf { fxNow.water }).background(Brush.verticalGradient(settings.backdrop.colors))
+        .then(if (galaxy != null) Modifier.aliveTouch(galaxy, rings = !fxNow.water) else Modifier)
         .nightTouch(nightTouch, dark)
         .splash(water) { still && drawer.pull < 0.05f }
         .onSizeChanged { rootH = it.height.toFloat(); if (motion) place.unfold.sized(it.width, android.os.SystemClock.uptimeMillis()) }
@@ -401,6 +406,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             }
         }
         ) {
+        if (galaxy != null) GalaxyHome(galaxy, LocalLauncherTheme.current, tilt, homePresses)
         // Double tap and press-and-hold on empty space: a layer behind everything, so an app row's own hold (its menu), the rail and the
         // buttons keep their touches and only the bare background reaches this.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -678,7 +684,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val lead = scene?.dockFirst.orEmpty()
             HomeDock(repo, dockPinned, HomeScenes.dock(lead, dockApps, dockPinned, dockHidden), labels, glow = lead.firstOrNull { it in labels } ?: nowItems.firstNotNullOfOrNull { (it as? Now.App)?.pkg?.takeIf { p -> p in dockApps || p in dockPinned } },
                 onSearch = { drawer.hide(); searching = true }, onOpenUltimate = onOpenUltimate,
-                onPick = { pickFor = it; picking = true }, onHeight = { dockH = it })
+                onPick = { pickFor = it; picking = true }, onHeight = { dockH = it },
+                onStart = { drawer.hide(); starting = true; app.ultimate.orb.Fresh.did(view.context, "start") }, bar = settings.taskbar, onTray = { pullShade(); shade.open() })
         }
 
         // ---- winding down: a warm dark veil over home. Touches go through it.
@@ -738,6 +745,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                     .clickable { pinchHint = false; styles = true }.padding(horizontal = 18.dp, vertical = 10.dp))
         }
         LeavingLayer(leaving, Modifier.fillMaxSize())
+        if (starting && dockShown) {
+            val lately by repo.recent.collectAsState()
+            val canLock by app.ultimate.edge.EdgeGestureService.isRunning.collectAsState()
+            StartMenu(repo, apps, dockPinned, favs, lately, motion, StartActions(search = { searching = true }, ultimate = onOpenUltimate, apps = { drawer.openAt(null) }, look = { openSettings(SettingsPage.Colours) },
+                settings = { openSettings() }, lock = if (canLock && android.os.Build.VERSION.SDK_INT >= 28) ({ app.ultimate.edge.EdgeGestureService.lock(); Unit }) else null, people = if (onPerson != null) ({ peopleOpen = true }) else null), onClosed = { starting = false })
+        }
+        val peopleAsked by PeopleAsk.open.collectAsState()
+        LaunchedEffect(peopleAsked) { if (peopleAsked) { PeopleAsk.open.value = false; settingsOpen = false; peopleOpen = onPerson != null } }
+        if (peopleOpen && onPerson != null) PeopleSheet(remember { People.get(view.context) }, repo, allApps, onGo = onPerson, onClose = { peopleOpen = false })
         BackHandler(enabled = shadeUp) { shade.close() }
         if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
         if (confirmClose) PendingCloseDialog(
@@ -749,6 +765,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     }
 }
 
+/** Holding a suggestion turns it into the question, in the same place. */
+private enum class NotNow { Offered, Asking, Said, Gone }
+
 /** The "Now" offers as liquid pods: each says what and why, springs in, and is one tap away. */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
@@ -757,6 +776,9 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
     val look = LocalLook.current
     androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items.forEachIndexed { i, n ->
+            var no by remember(n) { mutableStateOf(NotNow.Offered) }
+            LaunchedEffect(no) { if (no == NotNow.Asking) { delay(5_000); no = NotNow.Offered } else if (no == NotNow.Said) { delay(4_000); no = NotNow.Gone } }
+            if (no == NotNow.Gone) return@forEachIndexed
             val motion = motionOn()
             val enter = remember(n) { Animatable(if (motion) 0f else 1f) }
             LaunchedEffect(n) { if (motion) { delay(70L * i); enter.animateTo(1f, spring(Spring.DampingRatioMediumBouncy, Spring.StiffnessLow)) } }
@@ -768,7 +790,10 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
             Row(Modifier.scale(0.6f + 0.4f * enter.value).alpha(enter.value.coerceIn(0f, 1f)).clip(RoundedCornerShape(22.dp))
                 .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.22f), th.b.copy(alpha = 0.18f))))
                 .androidxBorder(th.a, th.b)
-                .combinedClickable(onClick = { when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> { going = n.id == "movement.record"; repo.act(n.id) } }; onDone() })
+                .combinedClickable(onLongClickLabel = "Not now", onLongClick = if (n is Now.App && n.learned && no == NotNow.Offered) ({ no = NotNow.Asking }) else null, onClick = {
+                    if (n is Now.App && no == NotNow.Asking) { repo.notNow(n.pkg); no = NotNow.Said; return@combinedClickable }
+                    if (n is Now.App && no == NotNow.Said) { repo.notNow(n.pkg, undo = true); no = NotNow.Offered; return@combinedClickable }
+                    when (n) { is Now.App -> repo.launch(n.pkg); is Now.Action -> { going = n.id == "movement.record"; repo.act(n.id) } }; onDone() })
                 .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(28.dp).clip(CircleShape).background(Brush.linearGradient(listOf(th.a, th.b))), contentAlignment = Alignment.Center) {
                     val ic = icon
@@ -776,8 +801,8 @@ internal fun NowRow(repo: LauncherRepo, items: List<Now>, onDone: () -> Unit = {
                 }
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(n.label, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, fontFamily = look.face)
-                    Text(if (going) "starting…" else n.because, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
+                    Text(when (no) { NotNow.Asking -> "Not now"; NotNow.Said -> "Okay, not now"; else -> n.label }, color = look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, fontFamily = look.face)
+                    Text(if (going) "starting…" else when (no) { NotNow.Asking -> "tap to stop offering ${n.label} at this time"; NotNow.Said -> "tap to undo"; else -> n.because }, color = look.dim, fontSize = 11.sp, maxLines = 1, fontFamily = look.face)
                 }
             }
         }

@@ -1,0 +1,65 @@
+# Every tool
+
+**59** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+
+| Tool | What it says it does | Also in Ultimate |
+| --- | --- | --- |
+| **Air control** | Control your phone with hand gestures, from across the room | yes |
+| **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |
+| **Back up and restore** | Everything you'd miss, in one locked file | yes |
+| **Blueprint** | Record sound, video and changes in your surroundings | yes |
+| **Capture** | Record your screen, or film with the screen off | yes |
+| **Charging animation** | What happens when you plug in | yes |
+| **Clean up** | Swipe, de-duplicate and free space | yes |
+| **Clipboard** | Everything you copied, kept and searchable | yes |
+| **Declutter** | Drop unused apps and ones Ultimate already does | yes |
+| **Drive** | Drive mode with big buttons, your speed and a dash cam that keeps the clip when something happens | yes |
+| **Echo** | Feel movement near the phone, with sound you can't hear | yes |
+| **Echo camera calibration** | Let the camera teach Echo how far your hand really is | yes |
+| **Files** | Browse, organise and install from your storage | yes |
+| **Floating helper** | Ultimate on top of every app | yes |
+| **Focus** | A little companion that keeps you on task | yes |
+| **Gesture Studio** | Every sense on one screen: teach a gesture once and the phone, watch and Echo all learn it | yes |
+| **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
+| **Hologram** | Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box | yes |
+| **Home screen** | A calm home with a liquid letter rail | yes |
+| **Keepsakes** | Moments you saved, still beating | yes |
+| **Keyboard** | Your own keyboard, in every app | yes |
+| **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
+| **Movement** | Distance, laps and pace from your sensors, checked against each other |  |
+| **My shift** | Your steps, hours and jobs at work | yes |
+| **Network scanner** | Every device on your Wi-Fi and what it exposes |  |
+| **Notification history** | Search every notification, even unsent ones | yes |
+| **Octopus Mesh** | Your devices find each other, share sensors and work |  |
+| **Phone checkup** | Security, privacy and what your apps can reach | yes |
+| **Photos** | Resize, crop and remove location from photos | yes |
+| **Places** | Knows if you're home, at work or in the car, and does what you want there | yes |
+| **Playground** | Play a piano on your desk, draw in the air, put stickers on your face | yes |
+| **Pluck** | Extract any app's APK and see what's inside | yes |
+| **Recipes** | Chain tools together and automate them | yes |
+| **Recorder** | Record voice or music, even with the screen off | yes |
+| **Room scan** | Scan a room in 3D, measure it, and remember it |  |
+| **Ruler** | A true-size ruler on your screen | yes |
+| **Rules** | When this happens, do that | yes |
+| **Schedule** | Your work hours and what's next today, from your phone's calendar | yes |
+| **Screen time** | Where your time goes, with gentle limits | yes |
+| **Send to computer** | Files to and from any computer on your Wi-Fi |  |
+| **Sensors** | Every sensor in your phone, live | yes |
+| **Sound meter** | See your sound. Save and compare your space. | yes |
+| **Spatial** | Your watch's distance, Wi-Fi map, and the places you're in | yes |
+| **Squeeze** | Make a video smaller to save space or send it, without editing it | yes |
+| **SSH and SFTP** | Approved computers only |  |
+| **SSH hosts** | Connect to your servers |  |
+| **Step inside** | Capture a place in 360° and walk around it later, or in your headset |  |
+| **Storage** | See exactly what fills your phone | yes |
+| **Studio** | Edit videos: cut, add music, text and captions, then export. Offline. | yes |
+| **Teach Echo** | Show the camera a few gestures; Echo learns them by sound, for use with the camera off | yes |
+| **Teleprompter** | Read your script while you film | yes |
+| **Terminal** | Run commands on your phone | yes |
+| **Traffic inspector** | See who your apps talk to, live |  |
+| **Tune** | Speed, battery and thermal coach — no root | yes |
+| **Video to audio** | Pull the sound out of a video as MP3, plus cut, convert, speed up and join audio | yes |
+| **Walk with friends** | Tell your friends in Discord or Telegram when you start walking |  |
+| **Watch** | Control the phone from your watch: flick, twist and shake, or tap its buttons |  |
+| **World Scan** | Walk a street, map it in 3D, and improve it every time you return |  |
+| **You** | How you're doing: body, mind, days and what your phone knows | yes |

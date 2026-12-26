@@ -98,7 +98,7 @@ import java.time.ZoneId
  */
 internal class SceneReader(context: Context) {
     private val app = context.applicationContext
-    private val prefs = app.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(People.file(app, "launcher"), Context.MODE_PRIVATE)
     private val audio = app.getSystemService(AudioManager::class.java)
     private var budsSince: Long? = null; private var budsName: String? = null; private var played = false
     private var sleep: Pair<Long, Long?>? = null

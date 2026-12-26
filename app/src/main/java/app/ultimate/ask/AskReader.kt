@@ -36,6 +36,8 @@ import app.ultimate.footprint.MediaLog
 import app.ultimate.health.HealthReader
 import app.ultimate.left.LeftAndroid
 import app.ultimate.left.LeftStore
+import app.ultimate.room.Seen
+import app.ultimate.room.WhereIs
 import app.ultimate.left.LeftThings
 import app.ultimate.inbox.BehindMath
 import app.ultimate.left.LeftThingsActivity
@@ -374,13 +376,32 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         return AskAnswer(first.second, "${first.first} · ${first.third}", list.take(3).flatMap { (name, num, _) -> val a = AskRow("Call $name", num) { dial(num) }; val b = AskRow("Text $name", num) { sms(num) }; if (text) listOf(b, a) else listOf(a, b) })
     }
 
+    /** Out of the rooms you scanned: where it was, and one tap to see it there. */
+    private fun inRooms(q: AskQuery): AskAnswer? {
+        if (!has("roomscan")) return null
+        val what = WhereIs.asked(q.text).ifEmpty { return null }
+        val seen = WhereIs.find(what, WhereIs.rooms(app))
+        val s = seen.firstOrNull() ?: return null
+        val at = s.thing.lastAt.takeIf { it > 0 } ?: s.room.updatedAt
+        val when_ = "${day(at).lowercase()} at ${clock(at)}"
+        fun show(x: Seen) = AskRow("Show it in ${x.room.name}", if (x === s) "" else WhereIs.place(x)) { tool("roomscan", source = WhereIs.link(x)) }
+        val rows = listOf(show(s)) + seen.drop(1).filter { it.thing.state == "here" }.take(3).map(::show)
+        return if (s.thing.state == "here") AskAnswer(WhereIs.place(s), "That's where your scan saw ${if (seen.size > 1) "one" else "it"} $when_. It may have moved since", rows)
+        else AskAnswer("Not where it was", "It was ${WhereIs.place(s).replaceFirstChar { it.lowercase() }}, last seen $when_, and gone when you scanned again", rows)
+    }
+
     private fun things(q: AskQuery): AskAnswer? {
-        if (!LeftStore.here) return null
+        val room = inRooms(q)
+        if (!LeftStore.here) return room
         val store = LeftStore.get(app); val page = Intent(app, LeftThingsActivity::class.java)
+        // A laptop can be both. What connected to the phone knows about today; a scan knows about the day you scanned.
+        if (room != null && (!store.on || LeftThings.find(q.text, store.now(), q.topic).isNullOrEmpty())) return room
         if (!store.on) return AskAnswer("I'm not keeping track of that yet", "Turn it on, and when your earbuds, watch or car disconnect, your phone notes where it was. Only the latest place, only on this phone", need = AskNeed("Set it up", open = page))
         val need = if (!LeftAndroid.location(app) || !LeftAndroid.always(app)) AskNeed("Make it work in your pocket", open = page) else null
         val more = AskRow("See all your things") { start(page) }
         val all = store.now()
+        if (has("roomscan") && WhereIs.asked(q.text).isNotEmpty() && LeftThings.find(q.text, all, q.topic).isNullOrEmpty())
+            return AskAnswer("I haven't seen it yet", "Scan a room once, and I'll remember what's in it and where", more = AskRow("Scan a room") { tool("roomscan") })
         val found = LeftThings.find(q.text, all, q.topic) ?: return AskAnswer("I haven't seen that connect", "It only knows things that connect to this phone by Bluetooth, since you turned this on", need = need, more = more)
         if (found.isEmpty()) return AskAnswer("Nothing has disconnected yet", "It starts from when you turned it on", need = need, more = more)
         return LeftAnswers(RoadStore.mph(app), ::day, ::clock, ::ago).answer(found, LeftAndroid.known(app), now(), { s, l -> map(s.lat, s.lon, l) }, more, need)

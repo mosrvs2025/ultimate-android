@@ -3,6 +3,37 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.59.0
+- Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.
+- Brightness works the same way, and you can play notes on the air. The higher your hand, the higher the note, and none of them are wrong.
+- Echo is one living picture now: your hand is a star among the distances it hears. All the measuring tools are still there, under The lab.
+- Ask “where's my backpack?”. If you scanned the room with Room scan, you get the room, what it's next to and when it was last seen there.
+- Open that answer and the room turns to show you, with the thing lit up. Scanned rooms are drawn like stars now, and turn without stuttering.
+- The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds. And push your hand at Alfie while Echo runs: he hops.
+- Fixed: going home from Echo, Gesture Studio, Teach Echo, Spatial, Sensors or Hologram left what they sense with running, the microphone included. It stops with the screen now, unless you asked it to stay.
+- Fixed: the app crashed on its own Home page and in the Library after you saved a sound from the Audio editor, because the same file was listed twice.
+
+## 3.58.0
+- When you pick up your phone after a while, I tell you who needs you and how many can wait. Nothing is held back or hidden.
+- Your watch has a new button, Who needs me. It buzzes once for each, so you know without looking. You can put it on a watch button.
+- Say “send that to Discord” or “make it smaller”. That is whatever you just took, recorded, made or copied. I say what I think you mean, and you press send.
+- Hold a suggestion on home to say not now. It isn't offered at that time of day for two weeks.
+- Suggestions can tell home from work, once Places knows them.
+- See how good the guesses really are. After 30 opens, Settings shows how often it was right about your next app.
+- Fixed: suggestions could favour an app you hardly ever open.
+
+## 3.57.0
+- Home is a galaxy now. Gas swirls round a bright heart, the stars shift as you tilt your phone, and rings run through it from wherever you touch.
+- The same sky is behind every page of the app, in the light of the tool you're in. After a few seconds it comes to rest, so it isn't using battery while you read.
+- Your watch lives in it too: the whole watch app has the stars behind it, glass buttons, and water under your finger on the trackpad.
+- A new watch face style, Galaxy. It turns with the hour, the stars move as you turn your wrist, and a shooting star goes by now and then.
+- The round button in the bottom left opens a Start menu: your apps, what you opened last, search, looks and lock. Hold it for Ultimate, as before.
+- Turn on Taskbar in Settings and the dock becomes one slim row with the time and battery at the end, like on a computer.
+- Other people can have their own home on your phone, with their own apps, look and widgets. Getting back to yours takes your screen lock. Android still shares the apps themselves, so it isn't a separate account.
+- Hand the phone to a guest and they see only the apps you picked. It's a tidy front door, not a safe.
+- Second copies of apps, like Samsung's Dual Messenger makes, show up on home with a 2 after their name.
+- New here? The first page turns me on and makes this your home screen, one tap each.
+
 ## 3.56.0
 - Screen recordings are small from the start. They aim for about a quarter of the size they had, so there's nothing to compress before you send one.
 - Your taps show in the recording. A dot follows your finger in Ultimate, and in other apps what you press gets a ring. Never on a keyboard, a password or a private page.
@@ -774,7 +805,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - New: live video and sound between your devices. Watch camera in Octopus Mesh now makes a real live call (WebRTC) to the device that shares its camera, with its sound, instead of still pictures. The picture shows in the camera window on the recording screen and on the Cameras page (a computer's browser or the Quest sees it as smooth live pictures, about twelve a second). If the live call can't connect, or the other device is on the older version, you get the still pictures as before, and a notice says why.
 - Same rules as before, because they matter more now: the camera and microphone are shared only after you switch that on, on that device's own screen; a notification stays up while it is shared, says who is watching and has Stop on it; only devices paired with your mesh code can connect, and the video and sound are encrypted. The microphone is used only if that device has allowed it. There is no hidden mode.
 - Across different networks: a new switch, Live video across different networks (on by default), lets live video connect between devices on different networks by asking free public servers (Google's STUN) for each device's outside address. They see that address and nothing else, never the picture or sound. Turn it off and live video works only on one network (otherwise you get still pictures). Some networks (mobile data, offices) block direct connections, and no relay server is built in, so those fall back to still pictures.
-- How it is built, in short: the call is set up with messages over the mesh's secure channel (cut into pieces under its 16 KB limit), then the devices connect directly. The app is about 20 MB bigger because it now carries Google's WebRTC library (arm64 only). Design notes are in docs/LIVE_VIDEO.md.
+- How it is built, in short: the call is set up with messages over the mesh's secure channel (cut into pieces under its 16 KB limit), then the devices connect directly. The app is about 20 MB bigger because it now carries Google's WebRTC library (arm64 only). Design notes are in docs/MESH.md.
 - Tested with unit tests (setting up a call in pieces, bad or out-of-order pieces refused, the limit of three viewers, idle calls closed while connected ones stay), a check that the code shrinker keeps what WebRTC needs, and release lint. Not yet tried with two real devices: the live video and sound themselves, how smooth they are, delay, battery and heat, and connecting across networks. Expect rough edges and tell me what you see.
 
 ## 2.25.0

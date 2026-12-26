@@ -1,7 +1,7 @@
 package app.ultimate.echo
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.nightFill
-import app.ultimate.core.alive.Card
 import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -23,11 +23,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Waves
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -41,6 +44,9 @@ import androidx.compose.material3.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -71,7 +77,6 @@ import app.ultimate.core.Signal
 import app.ultimate.core.Tool
 import app.ultimate.core.ToolLaunch
 import app.ultimate.core.motionOn
-import app.ultimate.rules.TriggerType
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -92,92 +97,103 @@ class EchoTool(private val app: UltimateApp) : Tool {
 
     val sonar by lazy { SonarEngine(app, app.senses) }
     val bench by lazy { EchoBench(sonar) }
+    val hands by lazy { EchoHands(app, sonar) }
 
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Screen(onExit: () -> Unit, launch: ToolLaunch) {
         BackHandler(onBack = onExit)
-        var distanceMode by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(true) }
-        val recent by app.senses.recent.collectAsStateWithLifecycle()
-        val echoes = recent.filter { it.source == "echo" }
-        // From the engines' live states, so Start and Stop always show what is really happening.
-        val sonarState by sonar.state.collectAsStateWithLifecycle()
-        val motionState by engine.state.collectAsStateWithLifecycle()
-        val running = sonarState is SonarState.Running || sonarState is SonarState.Warming || motionState is EchoState.Sensing || motionState is EchoState.Calibrating
-        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { if (distanceMode) sonar.start() else engine.start() } }
-        val hardware = remember { EchoProbe.read(app) }
-        DisposableEffect(Unit) { onDispose { if (!app.rules.rules.value.any { it.enabled && it.trigger.type == TriggerType.Sensed }) { engine.stop(); sonar.stop() } } }
+        // From the engine's live state, so Start and Stop always show what is really happening.
+        val state by sonar.state.collectAsStateWithLifecycle()
+        val job by hands.job.collectAsStateWithLifecycle(); val dial by hands.dial.collectAsStateWithLifecycle(); val note by hands.note.collectAsStateWithLifecycle(); val stay by hands.stay.collectAsStateWithLifecycle()
+        val gesture by sonar.lastGesture.collectAsStateWithLifecycle(); val learned by sonar.lastLearned.collectAsStateWithLifecycle()
+        val on = state is SonarState.Running || state is SonarState.Warming
+        val sight = remember(on) { Sight() }; val trail = remember(on) { HandTrail() }
+        LaunchedEffect(sight) { sonar.state.collect { s -> (s as? SonarState.Running)?.frame?.takeIf { it !== sight.frame }?.let { trail.add(it); sight.add(it) } } }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { engine.stop(); sonar.start() } }
+        var lab by rememberSaveable { mutableStateOf(false) }
+        fun leave() { engine.stop(); sonar.stop() }
+        // Leaving is Back, Home, another app or the screen going dark.
+        LifecycleStartEffect(Unit) { onStopOrDispose { if (!EchoHands.needed(app.rules.rules.value) && !hands.stay.value) leave() } }
         Scaffold(topBar = {
             TopAppBar(title = { Text("Echo") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
         }) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf(true to "Distance", false to "Motion").forEach { (d, label) ->
-                            androidx.compose.material3.FilterChip(distanceMode == d, { if (distanceMode != d) { engine.stop(); sonar.stop(); distanceMode = d } }, { Text(label) })
-                        }
-                    }
+                item(key = "scene") { EchoScene(sight, trail, on, job, dial, note, maxOf(gesture?.second ?: 0L, learned?.second ?: 0L).takeIf { it > 0 && System.currentTimeMillis() - it < 1_500 }, Modifier.fillMaxWidth().height(400.dp)) }
+                (state as? SonarState.Failed)?.let { f -> item(key = "why") { Text(f.why, color = MaterialTheme.colorScheme.error) } }
+                item(key = "go") {
+                    if (on) FilledTonalButton(::leave, Modifier.fillMaxWidth().height(54.dp)) { Text("Stop") }
+                    else Button({ ask.launch(Manifest.permission.RECORD_AUDIO) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Start") }
                 }
-                // The next step, in plain sight: teach Echo your gestures so they work with the camera off.
-                app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach ->
-                    item {
-                        val known = sonar.learned
-                        Card(Modifier.fillMaxWidth().clickable { engine.stop(); sonar.stop(); app.shell.open(teach) },
-                            colors = androidx.compose.material3.CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)) {
-                            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                androidx.compose.material3.Icon(teach.icon, null, Modifier.padding(end = 14.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(if (known == null) "Teach Echo your gestures" else "Teach Echo more gestures", fontWeight = FontWeight.SemiBold)
-                                    Text(if (known == null) "About a minute with the camera; then swipes, push and pull work by sound alone."
-                                        else "${known.examples.samples.size} examples so far. ${known.report.note}", style = MaterialTheme.typography.bodySmall)
-                                }
-                                androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowForward, null)
-                            }
-                        }
-                    }
-                }
-                if (distanceMode) item { DistanceView(this@EchoTool) }
-                else {
-                    item { MotionView(engine) }
-                }
-                item {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (running) FilledTonalButton({ engine.stop(); sonar.stop() }) { Text("Stop") }
-                        else Button({ ask.launch(Manifest.permission.RECORD_AUDIO) }) { Text(if (distanceMode) "Start measuring" else "Start sensing") }
-                        TextButton({ app.tools.firstOrNull { it.id == "rules" }?.let { app.shell.open(it, ToolLaunch(query = "When something comes closer to the phone, ")) } }) { Text("Make it do something") }
-                    }
-                }
-                item {
-                    Text(
-                        "Private by design: no audio is ever recorded or kept, only the numbers on screen (and a session log if you record one). The mic is used only while Echo runs, and it stops when you leave unless a rule is listening. You can stop it from the notification shade at any time. Works best with the media volume at half or more.",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (distanceMode) {
-                    app.tools.firstOrNull { it.id == "echo-camera" }?.let { cam ->
-                        item {
-                            Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.tertiaryContainer).clickable { sonar.stop(); app.shell.open(cam) }.padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text("Calibrate with the camera", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                                    Text("The camera sees your hand while Echo hears it: 20 seconds gives a correction fitted to hundreds of readings", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onTertiaryContainer)
-                                }
-                                Icon(cam.icon, null, tint = MaterialTheme.colorScheme.onTertiaryContainer)
-                            }
-                        }
-                    }
-                    item { BenchCard(bench, sonar, running) }
-                    item { LogCard(sonar) }
-                }
-                item { HardwarePanel(hardware) }
-                if (echoes.isNotEmpty()) {
-                    item { Text("Just sensed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold) }
-                    items(echoes.take(12), key = { "${it.at}${it.kind}" }) { SignalRow(it) }
+                item(key = "jobs") { HandJobs(job, hands, stay, on) }
+                app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach -> item(key = "teach") {
+                    val known = sonar.learned
+                    LinkRow(teach.icon, if (known == null) "Teach Echo your gestures" else "Teach Echo more gestures",
+                        if (known == null) "A minute with the camera, then swipes, push and pull work by sound" else "${known.examples.samples.size} examples so far") { leave(); app.shell.open(teach) }
+                } }
+                app.tools.firstOrNull { it.id == "rules" }?.let { rules -> item(key = "rule") {
+                    LinkRow(Icons.Rounded.AutoAwesome, "Make a gesture do something", "Push toward the phone to pause, or anything else a rule can do") { app.shell.open(rules, ToolLaunch(query = "When I push my hand toward the phone, ")) }
+                } }
+                item(key = "lab") { LinkRow(Icons.Rounded.Science, "The lab", "The raw measurements, a test of how well Echo hears, and calibration", if (lab) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore) { lab = !lab } }
+                if (lab) labItems(this@EchoTool, app, on)
+                item(key = "private") {
+                    Text("No sound is recorded or kept, only distances. The microphone is on while Echo runs and stops when you leave, unless you keep a dial on or a rule listens for Echo. You can stop it from the notifications.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
+    }
+}
+
+/** What a hand does, picked with one tap, and how to do it. */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun HandJobs(job: HandJob, hands: EchoHands, stay: Boolean, on: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var allowed by remember { mutableStateOf(hands.canLight()) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { allowed = hands.canLight() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Your hand", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { HandJob.entries.forEach { j -> androidx.compose.material3.FilterChip(job == j, { hands.pick(j) }, { Text(j.label) }) } }
+        Text(job.how, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (job == HandJob.Light && !allowed) FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } }) { Text("Allow changing the brightness") }
+        if (job == HandJob.Volume) Text("It stays above ${percent(HandWorks.QUIETEST)}, because Echo listens for its own sound.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (on && (job == HandJob.Volume || job == HandJob.Light && allowed)) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { hands.stay.value = !stay }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) { Text("Keep it on in other apps"); Text("Uses the microphone and speaker until you stop it, or after 20 minutes without a hand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            androidx.compose.material3.Switch(stay, { hands.stay.value = it })
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, sub: String, end: androidx.compose.ui.graphics.vector.ImageVector = Icons.AutoMirrored.Rounded.ArrowForward, onClick: () -> Unit) =
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClick = onClick).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.padding(end = 14.dp), tint = MaterialTheme.colorScheme.primary)
+        Column(Modifier.weight(1f)) { Text(title, fontWeight = FontWeight.SemiBold); Text(sub, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Icon(end, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+
+/** Everything measured, for the curious: nothing here is needed to use Echo. */
+private fun androidx.compose.foundation.lazy.LazyListScope.labItems(tool: EchoTool, app: UltimateApp, on: Boolean) {
+    item(key = "lab-distance") { DistanceView(tool) }
+    app.tools.firstOrNull { it.id == "echo-camera" }?.let { cam -> item(key = "lab-camera") { LinkRow(cam.icon, "Calibrate with the camera", "20 seconds of the camera watching your hand while Echo hears it") { tool.sonar.stop(); app.shell.open(cam) } } }
+    item(key = "lab-bench") { BenchCard(tool.bench, tool.sonar, on) }
+    item(key = "lab-log") { LogCard(tool.sonar) }
+    item(key = "lab-motion") { MotionLab(tool) }
+    item(key = "lab-hardware") { val h = remember { EchoProbe.read(app) }; HardwarePanel(h) }
+    item(key = "lab-sensed") { val recent by app.senses.recent.collectAsStateWithLifecycle(); val mine = recent.filter { it.source == "echo" }.take(8)
+        if (mine.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Text("Just sensed", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold); mine.forEach { SignalRow(it) } } }
+}
+
+/** The older way of listening: one steady tone, which tells coming closer from going away but not how far. */
+@Composable
+private fun MotionLab(tool: EchoTool) {
+    val state by tool.engine.state.collectAsStateWithLifecycle(); val on = state is EchoState.Sensing || state is EchoState.Calibrating
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { tool.sonar.stop(); tool.engine.start() } }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Direction only", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+        MotionView(tool.engine)
+        if (on) FilledTonalButton({ tool.engine.stop() }) { Text("Stop") } else TextButton({ ask.launch(Manifest.permission.RECORD_AUDIO) }) { Text("Try it") }
     }
 }
 
@@ -284,20 +300,14 @@ private fun DistanceView(tool: EchoTool) {
         }
     }
     val frame = (state as? SonarState.Running)?.frame
-    val gesture by tool.sonar.lastGesture.collectAsStateWithLifecycle()
-    // The farthest distance detected while sensing this time: Echo's real reach on this phone, right now.
-    var farthest by remember { androidx.compose.runtime.mutableDoubleStateOf(0.0) }
-    frame?.fix?.rangeM?.let { if (!it.isNaN() && !frame.phoneMoving && it > farthest) farthest = it }
-    if (state is SonarState.Off) farthest = 0.0
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.material3.SecondaryTabRow(view) {
-            listOf("Reach", "Echogram", "Space", "Spectrum").forEachIndexed { i, t -> androidx.compose.material3.Tab(view == i, { view = i }, text = { Text(t, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }) }
+            listOf("Echogram", "Space", "Spectrum").forEachIndexed { i, t -> androidx.compose.material3.Tab(view == i, { view = i }, text = { Text(t, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }) }
         }
         val mod = Modifier.fillMaxWidth().height(280.dp)
         when (view) {
-            0 -> ReachView(frame?.fix?.rangeM ?: Double.NaN, frame?.fix?.confidence ?: 0.0, frame?.fix?.velocity ?: Double.NaN, farthest, gesture, state is SonarState.Running || state is SonarState.Warming, Modifier.fillMaxWidth().height(340.dp))
-            1 -> Echogram(echoFall, tick, frame?.fix?.rangeM ?: Double.NaN, mod)
-            2 -> SpaceMap(trail, tick, frame?.stereo == true, mod)
+            0 -> Echogram(echoFall, tick, frame?.fix?.rangeM ?: Double.NaN, mod)
+            1 -> SpaceMap(trail, tick, frame?.stereo == true, mod)
             else -> Spectrogram(specFall, tick, mod)
         }
         when (val s = state) {

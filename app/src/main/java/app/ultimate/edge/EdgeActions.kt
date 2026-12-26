@@ -101,6 +101,8 @@ object EdgeActions {
 
     fun run(s: AccessibilityService, a: SlotAction, torch: Torch?, ui: Ui) {
         fun g(id: Int) = s.performGlobalAction(id)
+        // A guest can get around, and nothing more.
+        if (app.ultimate.launcher.People.guest(s) && a.action !in setOf(EdgeAction.None, EdgeAction.Back, EdgeAction.Home, EdgeAction.LockScreen)) { ui.pill("Not for guests"); return }
         when (a.action) {
             EdgeAction.None -> Unit
             EdgeAction.Back -> g(AccessibilityService.GLOBAL_ACTION_BACK)

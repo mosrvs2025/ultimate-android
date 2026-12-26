@@ -34,7 +34,7 @@ import kotlinx.coroutines.delay
 class DevicesActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MaterialTheme { DevicesScreen(PhoneLink(this)) } }
+        setContent { WatchPage { DevicesScreen(PhoneLink(this@DevicesActivity)) } }
     }
 
     data class Device(val id: String, val name: String, val online: Boolean, val camOn: Boolean, val torchOn: Boolean, val ringing: Boolean, val lends: Boolean, val line: String)
@@ -84,14 +84,14 @@ private fun DevicesScreen(link: PhoneLink) {
         if (status.isNotEmpty()) item { Text(status, style = MaterialTheme.typography.caption3, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 8.dp)) }
         if (meshOff) item {
             Chip(onClick = { status = "Starting…"; link.send(DevicesActivity.START) }, label = { Text("Start Octopus Mesh") }, secondaryLabel = { Text("On your phone") },
-                colors = ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                colors = litChip(), modifier = Modifier.fillMaxWidth())
         }
         items(devices.orEmpty(), key = { it.id }) { d ->
             androidx.compose.foundation.layout.Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Chip(onClick = { if (d.camOn) context.startActivity(android.content.Intent(context, CamsActivity::class.java)) else if (d.online) act("camera", d.id) },
                     label = { Text(d.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     secondaryLabel = { Text(if (!d.online) d.line else if (d.camOn) "Camera on · tap to watch" else "Tap to start its camera", maxLines = 1) },
-                    colors = if (d.online) ChipDefaults.primaryChipColors() else ChipDefaults.secondaryChipColors(), enabled = d.online, modifier = Modifier.fillMaxWidth())
+                    colors = if (d.online) litChip() else glassChip(), enabled = d.online, modifier = Modifier.fillMaxWidth())
                 if (d.online && d.lends) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     CompactChip(onClick = { act(if (d.ringing) "ringstop" else "ring", d.id) }, label = { Text(if (d.ringing) "Stop" else "Ring") })
                     CompactChip(onClick = { act(if (d.torchOn) "torchoff" else "torchon", d.id) }, label = { Text(if (d.torchOn) "Light off" else "Light") })

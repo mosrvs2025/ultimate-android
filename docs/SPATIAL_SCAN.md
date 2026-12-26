@@ -3,6 +3,15 @@
 Tool id `roomscan`, under Senses, Ultimate+ only. First shipped in 2.1.0; the engine was rebuilt in 2.2.0 after the first real-device
 recording (Galaxy, depth 160×90, depth-from-motion). Everything runs on the phone. Nothing is uploaded.
 
+## Asking where something is (3.59.0)
+
+Ask home or Alfie "where's my backpack?" and the answer comes from the rooms you scanned: which room, what it stands next to and how long ago it was
+seen. Opening it turns the room to that thing and lights it up (`WhereIs`, `RoomCloud`). It knows only the kinds of things the camera's detector
+can name, and only as they were at the last scan. Something that was gone at the last scan is said to be gone. Things with Bluetooth are found
+live instead ([LEFT.md](LEFT.md)).
+
+The room is drawn from points that are sorted and measured once, when it opens. Before, each frame sorted up to 30,000 of them three times.
+
 ## 1. What the first real-device recording showed, and why
 
 All causes below were found in the 2.1.0 source and reproduced with a simulated phone (`SpatialEngineTest`,

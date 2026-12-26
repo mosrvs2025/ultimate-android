@@ -1,0 +1,57 @@
+package app.ultimate.launcher
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalContext
+import app.ultimate.UltimateApp
+import app.ultimate.core.AliveField
+import app.ultimate.core.Signal
+import app.ultimate.core.AliveHeart
+import app.ultimate.core.SkyLook
+import app.ultimate.core.sky
+import kotlin.math.roundToInt
+
+/** How finely the stars follow a tilt: coarse enough that a hand's tremble doesn't paint the sky again. Pure. */
+internal fun starStep(tilt: Offset): Offset = Offset((tilt.x * 40).roundToInt() / 40f, (tilt.y * 40).roundToInt() / 40f)
+
+/**
+ * The living sky behind home. It drifts for a few seconds after you come home or touch it and then rests, holding its picture, so a home you only
+ * look at costs nothing. Its gas takes [accent]'s two colours and its stars move apart with [tilt].
+ */
+@Composable
+internal fun GalaxyHome(field: AliveField, accent: Palette, tilt: Tilt?, homePresses: Int) {
+    AliveHeart(field)
+    LaunchedEffect(homePresses) { field.wake() }
+    Ripples(field)
+    val lean by remember(tilt) { derivedStateOf { tilt?.let { starStep(it.at) } ?: Offset.Zero } }
+    val how = remember(accent, tilt) { SkyLook(quiet = 0.22f, a = accent.a, b = accent.b) { lean } }
+    Spacer(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.sky(field, how))
+}
+
+/** Which side of the sky a sense comes in from, or null for one that isn't worth a ripple. Pure. */
+internal fun skySide(s: Signal): Offset? = when {
+    s.source == "watch" && s.kind != "disagree" -> Offset(0f, 0.55f)
+    s.source == "spatial" -> Offset(0.5f, 1f)
+    s.source == "mesh" && s.kind in setOf("device_joined", "device_back", "you_near", "fling_received") -> Offset(1f, 0.45f)
+    s.source == "echo" && (s.kind == "push" || s.kind.startsWith("learned_")) -> Offset(0.5f, 0.98f)
+    s.source == "recorder" || s.source == "movement" && s.kind == "saved" -> Offset(0.5f, 0.02f)
+    else -> null
+}
+
+/** What the phone senses while home is in front reaches the sky too: one ring from the side it came from, and never more than one in ten seconds. */
+@Composable
+private fun Ripples(field: AliveField) {
+    val senses = (LocalContext.current.applicationContext as? UltimateApp)?.senses ?: return
+    LaunchedEffect(field) { var last = 0L
+        senses.signals.collect { s -> val at = skySide(s) ?: return@collect; val now = System.currentTimeMillis()
+            if (now - last > 10_000 && field.room.width > 0) { last = now; field.drop(Offset(at.x * field.room.width, at.y * field.room.height), 0.8f) } } }
+}

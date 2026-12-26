@@ -22,6 +22,12 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.59.0" to listOf("echo#airdial|Pick Volume, press Start, then hold your hand still about 20 cm over the bottom of the phone", "echo|Pick Play the air, press Start, then move your hand up and down", "echo",
+            "roomscan#whereis|Scan a room, then ask home where one of the things in it is", "roomscan|Tap one of the things your rooms remember", "home", "", "home"),
+        "3.58.0" to listOf("alfie|Leave your phone for 20 minutes, then unlock it", "watch#glance|Update the watch app from here, then open Who needs me on your watch", "alfie#that|Take a photo, then tell your helper \u201csend that\u201d",
+            "home#notnow|Hold one of the suggestions above your favourites", "identities", "set:Home|Find Suggestions. The score is under it", ""),
+        "3.57.0" to listOf("home|Tilt your phone, then touch an empty spot", "", "watch|Update the watch app from here, then open it on your watch", "watch|Get the watch face again from the watch app, then hold it and pick Galaxy", "home#start|Tap the round button in the bottom left",
+            "set:Home|Turn on Taskbar", "set:Home|Find People, then add someone", "set:Home|Find People, then pick what a guest may open", "", ""),
         "3.56.0" to listOf("capture|Record a minute of your screen. The size is in the notification when it's done", "capture|Start a screen recording and tap around", "capture|Start a screen recording, then tap the pen at the edge", "watch|Update the watch, then open Alfie watch face on it and get the new one", "", "capture", "home|Play a video, go home, then tap its card", "set:EdgeGestures|The switch is at the top", "", ""),
         "3.55.0" to listOf("drive#park|Start the dash cam for your next drive. When you've parked, just take the phone out", "", "drive|The limit shows next to your speed on your next drive", "", "drive", "", "", ""),
         "3.54.0" to listOf("alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "alfie|Swing your helper until he is wound up, then throw him at the side of the screen", "echo-teach|Pick a gesture, then tap Start teaching", "echo-teach|Pick a gesture, then tap Start teaching",

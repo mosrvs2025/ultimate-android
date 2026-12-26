@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.orb.Fresh
 import app.ultimate.core.orSay
 import app.ultimate.moments.DriveFacts
 import app.ultimate.moments.MomentFacts
@@ -49,10 +50,12 @@ class LauncherRepo(context: Context) {
          * the other's changes at once. A new one is made if the application itself is new (as in tests, where each gets its own).
          */
         fun shared(context: Context): LauncherRepo = synchronized(this) {
-            one?.takeIf { it.app === context.applicationContext } ?: LauncherRepo(context).also { one = it }
+            one?.takeIf { it.app === context.applicationContext && it.who == People.who(context) } ?: LauncherRepo(context).also { one = it }
         }
     }
-    private val prefs = app.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    /** Whose home this is. */
+    val who = People.who(app)
+    private val prefs = app.getSharedPreferences(PeopleMath.file("launcher", who), Context.MODE_PRIVATE)
     private val icons = object : LruCache<String, ImageBitmap>(160) {}
     /** Learns which apps you open when, from launches made here, to offer them at the right moment. */
     val habits = LauncherHabits(app)
@@ -70,6 +73,11 @@ class LauncherRepo(context: Context) {
         // 3.15.0: a swipe up pulls up every app, following the finger. "Nothing" was only ever the default before this, so it is cleared once too.
         if (!prefs.getBoolean("swipeUpApps", false)) prefs.edit().putBoolean("swipeUpApps", true)
             .apply { if (prefs.getString("x.swipeUp", null) == GestureAction.None.name) remove("x.swipeUp") }.apply()
+    }
+    init {
+        // 3.57.0: the galaxy is the sky home starts with. Whoever still has the plain one it started with before gets it, once; anything you picked stays.
+        if (!prefs.getBoolean("galaxy", false)) prefs.edit().putBoolean("galaxy", true)
+            .apply { if (prefs.getString("backdrop", null).let { it == null || it == Backdrop.Aurora.name }) putString("backdrop", Backdrop.Galaxy.name) }.apply()
     }
     private fun readSettings() = SettingsCodec.withExtras(SettingsCodec.decode(prefs.getString("accent", null), prefs.getString("backdrop", null), prefs.getString("clock", null),
         prefs.getBoolean("showDate", true), prefs.getBoolean("railTicks", true), prefs.getInt("favsShown", 5), prefs.getBoolean("suggestions", true), prefs.getString("hidden", null))) { key -> prefs.getString("x.$key", null) }
@@ -201,11 +209,14 @@ class LauncherRepo(context: Context) {
     private val _favourites = MutableStateFlow<List<String>>(emptyList())
     val favourites: StateFlow<List<String>> = _favourites
 
+    /** Second copies of apps, which live in a profile of their own. */
+    private val twins = TwinApps(app)
+
     suspend fun load() = withContext(Dispatchers.IO) {
         val pm = app.packageManager
         val list = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { HomeApp(it.activityInfo.packageName, it.loadLabel(pm).toString(), runCatching { pm.getPackageInfo(it.activityInfo.packageName, 0).firstInstallTime }.getOrDefault(0L), it.activityInfo.applicationInfo?.category ?: -1) }
-            .distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
+            .distinctBy { it.pkg }.plus(twins.all()).distinctBy { it.pkg }.sortedBy { it.label.lowercase() }
         _apps.value = list
         withContext(Dispatchers.Main) { watchWallpaper() }
         val saved = prefs.getString("favs", null)
@@ -247,15 +258,19 @@ class LauncherRepo(context: Context) {
     /** The icon, drawn at [px] once and cached. Null while it has not been drawn yet (call [loadIcon] off the main thread). */
     fun icon(pkg: String): ImageBitmap? = icons.get(pkg)
     suspend fun loadIcon(pkg: String, px: Int = 108): ImageBitmap? = icons.get(pkg) ?: withContext(Dispatchers.IO) {
-        runCatching { app.packageManager.getApplicationIcon(pkg).toBitmap(px, px).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
+        runCatching { (if (TwinMath.parse(pkg) != null) twins.icon(pkg, px)!! else app.packageManager.getApplicationIcon(pkg).toBitmap(px, px)).asImageBitmap() }.getOrNull()?.also { icons.put(pkg, it) }
     }
+
+    /** "Not now" on a suggestion, or taking that back. */
+    fun notNow(pkg: String, undo: Boolean = false) { habits.notNow(pkg, undo); if (!undo) Fresh.did(app, "notnow") }
 
     /** Where the finger was, so the app opens out of what you tapped. */
     internal val touched = TouchedAt()
 
     fun launch(pkg: String): Boolean {
-        val i = app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
-        val ok = runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
+        val twin = TwinMath.parse(pkg) != null
+        val i = if (twin) Intent() else app.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        val ok = if (twin) twins.open(pkg, touched.opening()) else runCatching { app.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED), touched.opening()); true }.getOrDefault(false)
         if (ok) runCatching { habits.record(pkg) }
         if (ok) runCatching { logOpen(pkg) }
         if (ok) { _recent.value = DesktopMath.pushRecent(_recent.value, pkg); prefs.edit().putString("recent", _recent.value.joinToString(",")).apply() }
@@ -292,7 +307,7 @@ class LauncherRepo(context: Context) {
         true
     }.getOrDefault(false)
 
-    fun appInfo(pkg: String) { runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
+    fun appInfo(pkg: String) { if (TwinMath.parse(pkg) != null) { twins.info(pkg); return }; runCatching { app.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$pkg")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(app) }
 
     /** Minutes of use over the last 14 days, when Usage access is allowed; empty otherwise (it is never asked for here). */
     private fun usage(): List<Pair<String, Long>> = runCatching {

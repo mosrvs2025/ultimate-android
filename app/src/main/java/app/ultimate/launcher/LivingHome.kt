@@ -126,6 +126,7 @@ import kotlin.math.abs
 internal fun HomeDock(
     repo: LauncherRepo, pinned: List<String>, smart: List<String>, labels: Map<String, String>, glow: String?,
     onSearch: () -> Unit, onOpenUltimate: () -> Unit, onPick: (replacing: String?) -> Unit, onHeight: (Dp) -> Unit, modifier: Modifier = Modifier,
+    onStart: () -> Unit = onOpenUltimate, bar: Boolean = false, onTray: () -> Unit = {},
 ) {
     val th = LocalLauncherTheme.current
     val look = LocalLook.current
@@ -135,7 +136,7 @@ internal fun HomeDock(
     val motion = motionOn()
 
     // How grown the dock is: 0 slim, 1 full. Can be pulled a little past either end and springs back.
-    val grow = remember { Animatable(if (repo.dockOpen()) 1f else 0f) }
+    val grow = remember(bar) { Animatable(if (repo.dockOpen() && !bar) 1f else 0f) }
     val g = grow.value.coerceIn(0f, 1f)
     val rangePx = with(density) { 90.dp.toPx() }
     var lastDy by remember { mutableFloatStateOf(0f) }
@@ -185,17 +186,18 @@ internal fun HomeDock(
         // No clip: a lifted icon can be carried up out of the dock to take it out.
         .background(Brush.verticalGradient(listOf(look.fg.copy(alpha = 0.085f), look.fg.copy(alpha = 0.045f))), shape)
         .border(1.dp, Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.32f), th.b.copy(alpha = 0.20f))), shape).sheen(LocalTilt.current, (24f + 6f * g).dp)
-        .pointerInput(Unit) {
-            detectVerticalDragGestures(onDragStart = { lastDy = 0f }, onDragEnd = { settle() }, onDragCancel = { settle() }) { c, dy ->
+        .pointerInput(bar) {
+            // A taskbar stays one size.
+            if (!bar) detectVerticalDragGestures(onDragStart = { lastDy = 0f }, onDragEnd = { settle() }, onDragCancel = { settle() }) { c, dy ->
                 c.consume(); lastDy = dy
                 scope.launch { grow.snapTo((grow.value - dy / rangePx).coerceIn(-0.15f, 1.15f)) }
             }
         }
-        .semantics { contentDescription = "Dock. Swipe down to shrink, up to grow." }
+        .semantics { contentDescription = if (bar) "Taskbar" else "Dock. Swipe down to shrink, up to grow." }
         .padding(vertical = (4f + 6f * g).dp)) {
         Row(Modifier.fillMaxWidth().height((iconDp + 22f + 22f * g).dp), verticalAlignment = Alignment.CenterVertically) {
             // Slim: the way into Ultimate sits at the start of the row (it's in the search bar when the dock is grown).
-            if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) { UltimateOrb(onOpenUltimate, 30.dp) }
+            if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) { UltimateOrb(onStart, onOpenUltimate, if (bar) 34.dp else 30.dp) }
             Box(Modifier.weight(1f).fillMaxHeight().onSizeChanged { viewport = it.width }
                 // Only watches: taps, holds, scrolling and dragging go on as they are.
                 .pointerInput(motion) {
@@ -298,8 +300,9 @@ internal fun HomeDock(
                 if (removing) Text(if (dragging in mine) "Let go to unpin" else "Let go to remove", color = look.fg, fontSize = 12.sp, fontFamily = look.face,
                     modifier = Modifier.align(Alignment.TopCenter).clip(RoundedCornerShape(50)).background(look.fg.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 3.dp))
             }
-            // Slim: search is one tap at the end.
-            if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) {
+            // A taskbar ends in the time and battery (search is in Start). Slim: search is one tap at the end.
+            if (bar) TaskTray(onTray)
+            else if (g < 0.99f) Box(Modifier.width((46f * (1f - g)).dp).alpha(1f - g), contentAlignment = Alignment.Center) {
                 Box(Modifier.size(36.dp).clip(CircleShape).background(look.fg.copy(alpha = 0.08f)).clickable(onClick = onSearch).semantics { contentDescription = "Search" }, contentAlignment = Alignment.Center) {
                     androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
                 }
@@ -309,7 +312,7 @@ internal fun HomeDock(
         if (g > 0.01f) Row(Modifier.padding(horizontal = 10.dp).padding(top = (2f * g).dp).fillMaxWidth().height((46f * g).dp).alpha(g)
             .clip(RoundedCornerShape(23.dp)).background(look.fg.copy(alpha = 0.07f)).clickable(onClick = onSearch)
             .semantics { contentDescription = "Search or ask" }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            UltimateOrb(onOpenUltimate, 32.dp)
+            UltimateOrb(onStart, onOpenUltimate, 32.dp)
             Spacer(Modifier.width(12.dp))
             androidx.compose.material3.Icon(Icons.Rounded.Search, null, tint = look.fg.copy(alpha = 0.55f), modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
@@ -322,12 +325,18 @@ internal fun HomeDock(
     }
 }
 
-/** The way into Ultimate: a small orb in the accent colours. */
+/** Start: a small orb in the accent colours. Tap for the Start menu, hold for Ultimate itself. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun UltimateOrb(onOpen: () -> Unit, size: Dp) {
+private fun UltimateOrb(onStart: () -> Unit, onUltimate: () -> Unit, size: Dp) {
+    Box(Modifier.size(size).clip(CircleShape).combinedClickable(onClickLabel = "Open the Start menu", onLongClickLabel = "Open Ultimate", onLongClick = onUltimate, onClick = onStart)
+        .semantics { contentDescription = "Start" }, contentAlignment = Alignment.Center) { OrbDot(size) }
+}
+
+@Composable
+internal fun OrbDot(size: Dp) {
     val th = LocalLauncherTheme.current
-    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(th.a, th.b))).clickable(onClick = onOpen)
-        .semantics { contentDescription = "Open Ultimate" }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(Brush.linearGradient(listOf(th.a, th.b))), contentAlignment = Alignment.Center) {
         Box(Modifier.size(size * 0.36f).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)))
     }
 }

@@ -5,7 +5,7 @@ P=app.ultimate.face; B="adb shell am broadcast -a com.google.android.wearable.ap
 adb shell dumpsys battery unplug; adb shell dumpsys battery set level 72; adb shell settings put system screen_off_timeout 1800000
 adb shell input keyevent KEYCODE_WAKEUP; sleep 20
 bad=0
-for i in 1 2 3 4 5 6 7; do
+for i in 1 2 3 4 5 6 7 8; do
   adb uninstall $P > /dev/null 2>&1; adb install -r shots/face-$i.apk || bad=1; sleep 3
   adb logcat -c; $B --es operation set-watchface --es watchFaceId $P; sleep 8
   adb shell input keyevent KEYCODE_WAKEUP; sleep 5
@@ -16,11 +16,11 @@ done
 adb shell input keyevent KEYCODE_SLEEP; sleep 6; adb exec-out screencap -p > shots/ambient.png
 # The watch app's own screens: Wave while it learns, and where you get the face.
 adb root > /dev/null; sleep 4; adb wait-for-device; adb install -r -g shots/watch.apk || bad=1
-for a in Main Wave Face Pad Devices; do
+for a in Main Wave Face Pad Devices Glance; do
   adb shell input keyevent KEYCODE_WAKEUP; adb shell am start -W -n app.ultimate.plus/app.ultimate.wear.${a}Activity | grep -E "Status|Error"; sleep 5
   adb exec-out screencap -p > shots/screen-$a.png
 done
 adb logcat -d | grep -A12 "FATAL EXCEPTION" > shots/crashes.txt; [ -s shots/crashes.txt ] && { cat shots/crashes.txt; bad=1; }
 # Two pictures of a living face can't be the same.
-for i in 1 2 3 4 5 6 7; do cmp -s shots/style-$i-a.png shots/style-$i-b.png && { echo "style $i did not move"; bad=1; }; done
+for i in 1 2 3 4 5 6 7 8; do cmp -s shots/style-$i-a.png shots/style-$i-b.png && { echo "style $i did not move"; bad=1; }; done
 exit $bad

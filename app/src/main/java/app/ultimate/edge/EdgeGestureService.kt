@@ -113,7 +113,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, f, RECEIVER_NOT_EXPORTED) else registerReceiver(screenReceiver, f)
         torch = Torch(this).also { it.start() }
-        running.value = true
+        running.value = true; live = this
         addStrips()
     }
 
@@ -163,7 +163,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         // The pill's own removal is one of the callbacks cleared below, so take it down here or its window would stay.
         pill?.let { runCatching { wm.removeViewImmediate(it) } }; pill = null
         main.removeCallbacksAndMessages(null)
-        running.value = false; handleWindows.value = -1
+        running.value = false; handleWindows.value = -1; live = null
     }
 
     private fun reload() {
@@ -613,6 +613,9 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         private const val PICTURE_MS = 220L
         const val EXTRA_OPEN = "app.ultimate.edge.OPEN_SETTINGS"
         internal val running = MutableStateFlow(false)
+        @Volatile private var live: EdgeGestureService? = null
+        /** Locks the phone, as the power button does. False when Edge gestures are off. */
+        fun lock(): Boolean = android.os.Build.VERSION.SDK_INT >= 28 && live?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
         internal val handleWindows = MutableStateFlow(-1)
         /** True while Android has the service switched on and connected. */
         val isRunning: StateFlow<Boolean> get() = running

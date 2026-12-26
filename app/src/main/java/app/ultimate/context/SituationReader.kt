@@ -31,10 +31,21 @@ object SituationReader {
         c.getSystemService(AudioManager::class.java).getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in headphoneTypes }
     }.getOrDefault(false)
 
+    /** Home, work, the gym or the car, only when Places is on and sure. A word, never where that is. */
+    fun place(c: Context): String? = runCatching {
+        if (!app.ultimate.BuildConfig.HAS_SENSORS) return null
+        val s = (c.applicationContext as? app.ultimate.UltimateApp)?.identitiesManager?.state?.value ?: return null
+        val d = s.decision
+        if (!s.config.enabled || d.ambiguous || d.thinEvidence || d.confidence < 0.6) null else when (d.identity.kind) {
+            app.ultimate.identities.IdentityKind.Home -> "at home"; app.ultimate.identities.IdentityKind.Work -> "at work"
+            app.ultimate.identities.IdentityKind.Gym -> "at the gym"; app.ultimate.identities.IdentityKind.Car -> "driving"; else -> null
+        }
+    }.getOrNull()
+
     /** [prev] is the tool opened just before, if it was recent. Wi-Fi is left out: offline editions don't ask to see the network. */
     fun now(c: Context, prev: String?, at: Long = System.currentTimeMillis(), motion: String? = null): Situation {
         val cal = Calendar.getInstance().apply { timeInMillis = at }
-        return Situation.of(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.DAY_OF_WEEK), charging(c), headphones(c), wifi = null, prev = prev, motion = motion)
+        return Situation.of(cal.get(Calendar.HOUR_OF_DAY), cal.get(Calendar.DAY_OF_WEEK), charging(c), headphones(c), wifi = null, prev = prev, motion = motion, place = place(c))
     }
 }
 

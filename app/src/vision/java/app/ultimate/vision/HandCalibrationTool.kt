@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.Context
@@ -123,7 +124,7 @@ class HandCalibrationTool(private val app: UltimateApp) : Tool {
         var tried by remember { mutableStateOf(false) }
         val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
 
-        DisposableEffect(Unit) { onDispose { echo?.sonar?.stop() } }
+        LifecycleStartEffect(Unit) { onStopOrDispose { echo?.sonar?.stop() } }
         // While a session runs: every time the camera and Echo both see the hand (palm flat), keep the pair.
         LaunchedEffect(frame, sonarState, recording) {
             val f = frame ?: return@LaunchedEffect
@@ -150,7 +151,7 @@ class HandCalibrationTool(private val app: UltimateApp) : Tool {
                     Button({ ask.launch(arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO)) }) { Text("Allow the camera and microphone") }
                     return@Column
                 }
-                LaunchedEffect(Unit) { if (!echo.sonar.running) echo.sonar.start() }
+                LifecycleStartEffect(Unit) { if (!echo.sonar.running) echo.sonar.start(); onStopOrDispose { } }
                 Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(24.dp)).background(Color.Black)) {
                     CameraWithHands(app, palmCm.toDouble(), hand)
                     frame?.takeIf { System.currentTimeMillis() - it.at < 400 }?.let { f ->

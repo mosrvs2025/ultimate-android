@@ -79,9 +79,10 @@ data class PlacedWidget(val id: Int, val heightDp: Int)
  */
 class HomeWidgets private constructor(context: Context) {
     private val app = context.applicationContext
+    private val who = People.who(app)
     val manager: AppWidgetManager? = runCatching { AppWidgetManager.getInstance(app) }.getOrNull()
     val host = AppWidgetHost(app, HOST_ID)
-    private val prefs = app.getSharedPreferences("launcher_widgets", Context.MODE_PRIVATE)
+    private val prefs = app.getSharedPreferences(PeopleMath.file("launcher_widgets", who), Context.MODE_PRIVATE)
     private val _placed = MutableStateFlow(decode(prefs.getString("placed", null)))
     val placed: StateFlow<List<PlacedWidget>> = _placed
 
@@ -170,7 +171,10 @@ class HomeWidgets private constructor(context: Context) {
     companion object {
         const val HOST_ID = 0x0517
         private var one: HomeWidgets? = null
-        fun get(context: Context): HomeWidgets = synchronized(this) { one?.takeIf { it.app === context.applicationContext } ?: HomeWidgets(context).also { one = it } }
+        /** Lets go of the widgets of somebody who is taken off the phone. */
+        internal fun forget(c: Context, who: String) { val a = c.applicationContext
+            decode(a.getSharedPreferences(PeopleMath.file("launcher_widgets", who), Context.MODE_PRIVATE).getString("placed", null)).forEach { w -> runCatching { AppWidgetHost(a, HOST_ID).deleteAppWidgetId(w.id) } } }
+        fun get(context: Context): HomeWidgets = synchronized(this) { one?.takeIf { it.app === context.applicationContext && it.who == People.who(context) } ?: HomeWidgets(context).also { one = it } }
 
         /** "12:180,14:96" back into widgets; anything unreadable is dropped. */
         fun decode(s: String?): List<PlacedWidget> = s.orEmpty().split(',').mapNotNull { part ->

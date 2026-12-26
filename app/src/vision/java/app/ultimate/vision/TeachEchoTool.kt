@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.glassFill
 import android.Manifest
 import androidx.activity.compose.BackHandler
@@ -138,7 +139,7 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
         val sensing = step !is Step.Choose && step !is Step.Result && step !is Step.Training
         val view = LocalView.current
         // The sonar runs while teaching and trying; its frames go into the short history the camera labels from.
-        DisposableEffect(sensing) {
+        LifecycleStartEffect(sensing) {
             // Only stop the sonar on the way out if teaching started it; Echo may have been running already.
             var startedHere = false
             if (sensing) {
@@ -146,7 +147,7 @@ class TeachEchoTool(private val app: UltimateApp) : Tool {
                 echo.sonar.onFeatures = { t, f -> history.add(t, f) }
                 if (!echo.sonar.running) { echo.sonar.start(); startedHere = true }
             }
-            onDispose { echo.sonar.onFeatures = null; view.keepScreenOn = false; if (startedHere) echo.sonar.stop() }
+            onStopOrDispose { echo.sonar.onFeatures = null; view.keepScreenOn = false; if (startedHere) echo.sonar.stop() }
         }
 
         LaunchedEffect(sensing) { if (sensing) echo.sonar.state.collect { (it as? SonarState.Running)?.let { r -> sight.add(r.frame) } } }

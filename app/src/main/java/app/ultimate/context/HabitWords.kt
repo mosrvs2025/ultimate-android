@@ -8,6 +8,7 @@ object HabitWords {
         "charging" -> "while it charges"; "not charging" -> "on battery"
         "headphones" -> "with headphones in"; "not headphones" -> "without headphones"
         "wifi" -> "on Wi-Fi"; "not wifi" -> "away from Wi-Fi"
+        "at home" -> "at home"; "at work" -> "at work"; "at the gym" -> "at the gym"
         "walking" -> "on a walk"; "running" -> "on a run"; "driving" -> "in the car"
         else -> if (reason.startsWith("after ")) name(reason.removePrefix("after "))?.takeIf { it.isNotBlank() }?.let { "after $it" } else null
     }

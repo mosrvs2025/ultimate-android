@@ -1,4 +1,4 @@
-# Walk with friends: "Maurice is going for a walk. Join them!"
+# Walk with friends: "Alex is going for a walk. Join them!"
 
 Ultimate+ can tell friends when you start a walk, so they can walk with you from anywhere. It uses a chat your friends are already in,
 so there is nothing to host and no account or card to set up. Everything is opt-in.
@@ -7,7 +7,7 @@ so there is nothing to host and no account or card to set up. Everything is opt-
 1. Your watch tells the phone you have started walking (the same signal that offers "Record this walk").
 2. After you have walked steadily for the time you chose, Ultimate checks every rule you set (switched on, not private, outside quiet
    hours, someone chosen who has not been told recently) and either asks you or posts a short message.
-3. The message goes to the chat you picked: "🚶 Maurice is going for a walk. Join them!". Friends get Discord's or Telegram's own
+3. The message goes to the chat you picked: "🚶 Alex is going for a walk. Join them!". Friends get Discord's or Telegram's own
    notification.
 
 ## What is sent

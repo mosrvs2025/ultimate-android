@@ -5,7 +5,7 @@ modules fit together, and how the remaining modules from the unified brief will 
 
 ## What exists today
 
-Ultimate already has 30-odd modules. Each implements `core/Tool.kt` and is listed in `UltimateApp.tools`, gated by
+Ultimate has more than 40 modules. Each implements `core/Tool.kt` and is listed in `UltimateApp.tools`, gated by
 `BuildConfig.HAS_*`, so smaller editions build from the same code. They include:
 
 - **Ultimate Orb:** a floating overlay that shows what the app is working on, with drop targets.
@@ -64,7 +64,7 @@ Echo is sonar made from the speaker and microphone:
 - Echo records and keeps no audio.
 - It runs only after you press Start, under a microphone foreground service. That service shows a notification with
   Stop the whole time.
-- When you leave the screen, it stops unless a rule is listening.
+- When you leave the screen it stops, unless a rule listens for Echo or you chose to keep a dial on (that one stops after 20 minutes without a hand).
 
 **Fallbacks:**
 
@@ -84,16 +84,16 @@ Echo is sonar made from the speaker and microphone:
 5. **Failure stays contained.** A module catches its own errors into its own state, and the bus never lets one
    module stall another.
 6. **One look, distinct interactions.** Modules share the theme, the gooey motion and the orb. Each has its own
-   interaction: Echo is a field of sound you move through, not a dashboard.
+   interaction: Echo is a sky your hand moves through, not a dashboard.
 
-## Next increments (not built yet)
+## What came of the next increments
 
-| Module | Plan | Talks to the bus as |
-|---|---|---|
-| **Vision** | CameraX analysis on demand: scene and text labels, QR codes, motion in frame. ML Kit on-device models where the edition allows. A session while the camera is open. | `vision:text`, `vision:qr`, `vision:person` |
-| **Local AI** | A small on-device model (MediaPipe LLM inference or ML Kit GenAI where the phone supports it) that reads the recent signals and the You timeline and suggests or drafts rules. It never acts without a rule you approved. Falls back to the existing bring-your-own-key AI in Ultimate+. | Listens to everything; publishes `ai:suggestion` |
-| **Mesh** | Explicit pairing between your own devices: QR code with a shared key, then LAN or Wi-Fi Direct. Once paired, devices exchange signals so a rule on one phone can act on a signal from another. Every paired link is a session with Stop. | Forwards the signals you choose, tagged with the device |
-| **Echo, stage 2** | Gestures (wave and push patterns) and presence over time, built on the same detector. | `echo:wave`, `echo:presence` |
+All four plans that stood here are built: **Vision** (`src/vision`: hands, face, road, signs), **Local AI** (`ai/`, see [LOCAL_AI.md](LOCAL_AI.md)),
+**Mesh** (`mesh/`, see [MESH.md](MESH.md)) and **Echo gestures** (`echo/EchoGestures`, `NeuralGestures`).
+
+Modules added since, and where they are described: Alfie (`orb/`, [HELPER.md](HELPER.md)), talking to him (`voice/`, [VOICE.md](VOICE.md)), Places (`identities/`,
+[IDENTITIES.md](IDENTITIES.md)), Moments (`moments/`, [MOMENTS.md](MOMENTS.md)), Drive (`drive/`, [DRIVE.md](DRIVE.md)), Capture (`capture/`, [CAPTURE.md](CAPTURE.md)), edge gestures
+(`edge/`, [EDGE_GESTURES.md](EDGE_GESTURES.md)), and what it learns about you ([ADAPTIVE_INTELLIGENCE_RESEARCH.md](ADAPTIVE_INTELLIGENCE_RESEARCH.md)). `shared/java` is compiled into both the phone and the watch app.
 
 A new experiment needs only these steps:
 
@@ -123,8 +123,3 @@ Rules for these layers:
 5. **Combinations come from the bus, not from modules knowing each other**: a rule can react to a lap, to a phone coming within arm's reach, or to a new device joining, because those are ordinary signals.
 
 Known structural debt (not fixed in 2.12.0): two spatial stores (`room/` and `worldscan/`) with different map models; `context/Motion.kt` duplicates part of `fusion/Pdr` for the live "walking" UI bend; the mesh has no forward secrecy and the pairing code is the only secret.
-
-## Related repositories (inspected for 2.12.0, kept independent)
-* **ghostnode**: local Needle tool proposals with approval for every action, plus an unimplemented plan for "authenticated encrypted transport, revocation and replay tests". Ultimate's mesh now has the sealed transport and replay tests that plan describes; ghostnode's envelope idea of an explicit `expiresAt` per request is equivalent to `MeshWire.MAX_SKEW_MS`. Its rule that even read-only tool calls need a visible approval matches lending being off by default. No code was copied: its JNI/Needle integration duplicates what `ai/` already has.
-* **ShatterOS**: several screens as windows onto one world, laid out by hand in millimetres. The reusable idea is the layout: the mesh can now measure the distance between two phones by sound, which could place ShatterOS viewports automatically. That is a feature for ShatterOS to consume, so nothing was merged.
-* **videocompress**: a README for a Needle-driven media assistant; Ultimate's Squeeze and palette already cover it. Nothing to integrate.

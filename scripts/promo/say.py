@@ -15,6 +15,8 @@ for vid in('littlepuck','pip'):
         r=int(24000*v['pitch']);x=np.interp(np.arange(int(len(a)*44100/r))*r/44100,np.arange(len(a)),a);np.save(f'v_{vid}_{n}.npy',x);al+=[x,np.zeros(22050)]
         if vid=='littlepuck':print(n,round(len(x)/44100,2),miss)
     w=wave.open(f'{vid}.wav','wb');w.setnchannels(1);w.setsampwidth(2);w.setframerate(44100);w.writeframes((np.concatenate(al)*32000).astype('<i2').tobytes());w.close()
+import sys
+if '--check' not in sys.argv:raise SystemExit # listening back to it needs faster_whisper
 from faster_whisper import WhisperModel
 m=WhisperModel('small.en',device='cpu',compute_type='int8',cpu_threads=2)
 for vid in('littlepuck','pip'):

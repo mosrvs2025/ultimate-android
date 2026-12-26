@@ -48,6 +48,17 @@ def alfie():
     second = group("second", tr("angle", "6 * " + S), draw(dot(225, 7, 3.5, "#FFFFFFFF")), pivotX=0.5, pivotY=0.5)
     return [glow(225, 160, 200, B, 120), second, faces, clock(196, 108, 100, weight="MEDIUM")]
 
+def galaxy():
+    """Alfie in space. The gas turns once an hour with the minute hand, the stars the other way; near ones move more than far ones as the wrist turns."""
+    pic = lambda name, *kids, **a: el("PartImage", [*kids, el("Image", resource=name)], x=-15, y=-15, width=480, height=480, pivotX=0.5, pivotY=0.5, **a)
+    lean = lambda ax, n: "%d * clamp([ACCELEROMETER_ANGLE_%s], -45, 45) / 45" % (n, ax)
+    sky = [pic("galaxy", tr("angle", "6 * [MINUTE_SECOND]")), pic("stars_far", tr("angle", "360 - 6 * [MINUTE_SECOND]"), el("Gyro", x=lean("X", 5), y=lean("Y", 5))),
+           pic("stars_near", tr("alpha", "round(205 + 50 * sin(%s * %f))" % (S, PI2 * 12 / 60)), el("Gyro", x=lean("X", 14), y=lean("Y", 14)))]
+    # A shooting star three times a minute, in under a second.
+    f = "fract(%s / 20)" % S
+    fall = el("PartImage", [tr("x", "-60 + 9000 * %s" % f), tr("y", "20 + 3600 * %s" % f), tr("alpha", "round(255 * clamp((0.05 - %s) * 60, 0, 1))" % f), el("Image", resource="meteor")], x=-120, y=20, width=120, height=10, angle=21.8, pivotX=0.5, pivotY=0.5)
+    return [*sky, fall, *alfie()[1:]]
+
 def weather(cx, cy):
     """The sky as Android's own weather on the watch has it: a small drawing for each kind."""
     p = lambda *k: draw(*k)
@@ -134,12 +145,12 @@ def neon():
     return smaller([glow(120, 225, 190, A, 130), glow(330, 225, 190, B, 130), draw(arc(218, 0, 360, "#1EFFFFFF", 3)), soft("tail_n", 0, 0, 450, 450, C, tr("angle", "6 * " + S)), digits("hh", 13, A, "0"), digits("mm", 227, B, "1.6")])
 
 # 0 was Alfie without the corners; it isn't used again. A style keeps its number for good, since watches remember the number. The order is how they are offered.
-STYLES = [("alfie", alfie, 5), ("orbit", orbit, 1), ("rings", rings, 2), ("liquid", liquid, 3), ("neon", neon, 4)]
+STYLES = [("galaxy", galaxy, 6), ("alfie", alfie, 5), ("orbit", orbit, 1), ("rings", rings, 2), ("liquid", liquid, 3), ("neon", neon, 4)]
 COLORS = [("ocean", "#FF39D0C3 #FF4F8DFF #FF8E7CFF"), ("sunset", "#FFFFB347 #FFFF5E7E #FFB04CFF"), ("neon", "#FFFF2FD0 #FF7B5CFF #FF19E3FF"), ("gold", "#FFFFE7A3 #FFFFB800 #FFFF7A00"),
           ("mint", "#FF9CF5C4 #FF3ED598 #FF13A3A3"), ("ember", "#FFFF8A5C #FFFF4242 #FFC2185B"), ("ice", "#FFE8F6FF #FF9CCBFF #FF5B8DEF"), ("mono", "#FFFFFFFF #FFB8BEC9 #FF7C8592")]
 
 # "--first 3" writes a face that starts with that style, for taking its picture.
-FIRST = sys.argv[sys.argv.index("--first") + 1] if "--first" in sys.argv else "5"
+FIRST = sys.argv[sys.argv.index("--first") + 1] if "--first" in sys.argv else "6"
 
 FULL = "--filled" in sys.argv  # Only for a picture: every place holds something you could pick yourself.
 PICS = ("SMALL_IMAGE", "MONOCHROMATIC_IMAGE")

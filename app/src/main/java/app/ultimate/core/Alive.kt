@@ -146,7 +146,7 @@ class AliveField {
     private var next = 0; private var left = 0f; private var finger: Offset = Offset.Unspecified; private var held = false
 
     fun wake(seconds: Float = AliveMath.STAYS) { if (!beating) return; left = maxOf(left, seconds); awake = true }
-    fun press(at: Offset) { began = at; if (!beating) return; finger = at; held = true; if (!light.isSpecified) light = at; drop(at); wake() }
+    fun press(at: Offset, ring: Boolean = true) { began = at; if (!beating) return; finger = at; held = true; if (!light.isSpecified) light = at; if (ring) drop(at); wake() }
     fun move(at: Offset) { if (beating) { finger = at; wake() } }
     fun release() { held = false; wake() }
     /** The light of the tool with this [id], or the app's own for null. It changes slowly; at once if nothing [moves]. */
@@ -206,9 +206,9 @@ fun AliveBars(activity: androidx.activity.ComponentActivity) {
 }
 
 /** Lets the field see every touch in the window. It only watches: buttons, lists and drags work as before. */
-fun Modifier.aliveTouch(field: AliveField?): Modifier = if (field == null) this else onSizeChanged { field.room = Size(it.width.toFloat(), it.height.toFloat()) }.pointerInput(field) {
+fun Modifier.aliveTouch(field: AliveField?, rings: Boolean = true): Modifier = if (field == null) this else onSizeChanged { field.room = Size(it.width.toFloat(), it.height.toFloat()) }.pointerInput(field) {
     awaitEachGesture {
-        field.press(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position)
+        field.press(awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial).position, rings)
         do { val e = awaitPointerEvent(PointerEventPass.Initial); e.changes.firstOrNull { it.pressed }?.let { field.move(it.position) } } while (e.changes.any { it.pressed })
         field.release()
     }

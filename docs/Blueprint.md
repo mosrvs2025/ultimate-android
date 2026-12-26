@@ -40,3 +40,21 @@ A .ubp file is a ZIP archive. Exports are unencrypted. Use a trusted destination
 ## Device verification
 
 Exercise denial, revocation, Bluetooth off, rotation, screen lock, interrupted camera, audio disabled, expired GPS, storage pressure and export to a document provider. Check for clean handoff between Drive and Blueprint. Test replay with a visible motion cue and compare the exported trigger to camera startup before relying on timing.
+
+## Audio with the readings
+
+**Record audio + signals** records sound and every reading together, for as long as you stay on the screen. Stop & save, or leaving the screen,
+ends it. A take that is cut off by the phone closing the app can be lost. The sound is `capture.m4a` in the same `.ubp` file. If the readings
+come faster than they can be written, recording stops rather than leaving holes without saying so: `streamDropped`, `audioSaved` and `reason` in
+`manifest.json` tell. Loudness is relative, not calibrated, and the replay shows the highest value in each of 360 equal steps.
+
+## Other devices' sensors (Ultimate+)
+
+**Use another device's sensors** adds the readings of up to five phones on your [mesh](MESH.md), and of a watch nearby. Each one has to choose
+Share there first, and nothing is shared after either screen closes. The watch stops by itself after five minutes.
+
+- Up to two readings a second each. Late or stale ones are thrown away, so a gap means nothing arrived. The time shown is the measured round trip,
+  not a distance, and the dots in the picture don't show where the devices are.
+- Never another device's microphone, camera, location, health or identity.
+- **Spectrum** compares each phone's Wi-Fi strength with its own a little earlier. A change of 8 dB is called a change, which is a rule of thumb:
+  moving to another access point does it too. It can't tell whether someone is in the room.

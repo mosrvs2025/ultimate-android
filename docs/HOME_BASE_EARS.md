@@ -1,6 +1,6 @@
 # Alfie’s ears · December 23, 2026
 
-This PR accepts synthetic scores only. No microphone, models, dependencies, permissions, storage, assistant calls or network. The [voice helper](VOICE.md), [Needle](LOCAL_AI.md) and [live camera](LIVE_VIDEO.md) stay separate. Never forward ambient audio to any of them. HELPER.md was absent on main.
+This PR accepts synthetic scores only. No microphone, models, dependencies, permissions, storage, assistant calls or network. The [voice helper](VOICE.md), [Needle](LOCAL_AI.md) and [live camera](MESH.md) stay separate. Never forward ambient audio to any of them. HELPER.md was absent on main.
 
 ## Setup contract for the Home base screen
 

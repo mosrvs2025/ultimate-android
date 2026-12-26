@@ -146,6 +146,9 @@ object Looks {
     private fun LauncherSettings.parts(accent: Accent, backdrop: Backdrop, face: Face, clock: ClockLayout, fav: FavLayout, rail: RailStyle, icons: IconShape, style: HomeStyle = HomeStyle.Lists) =
         copy(accent = accent, backdrop = backdrop, face = face, clockLayout = clock, favLayout = fav, rail = rail, iconShape = icons, homeStyle = style)
 
+    val galaxy = LookPreset("galaxy", "Galaxy", "A living sky: gas swirling round a bright core, stars that shift as you tilt, ripples where you touch") {
+        it.parts(Accent.Aurora, Backdrop.Galaxy, Face.Default, ClockLayout.Day, FavLayout.List, RailStyle.Liquid, IconShape.AsIs).copy(drawerShowIcons = true)
+    }
     val aurora = LookPreset("aurora", "Aurora", "The original: a soft glow and a liquid rail that swells round your thumb") {
         it.parts(Accent.Aurora, Backdrop.Aurora, Face.Default, ClockLayout.Day, FavLayout.List, RailStyle.Liquid, IconShape.AsIs).copy(drawerShowIcons = true, favouritesShown = 5)
     }
@@ -204,7 +207,7 @@ object Looks {
         it.parts(Accent.Wallpaper, Backdrop.Wallpaper, Face.Clean, ClockLayout.Hidden, FavLayout.Grid, RailStyle.Hidden, IconShape.AsIs, HomeStyle.Desktop).copy(drawerShowIcons = true, favouritesShown = 5, suggestions = false)
     }
 
-    val all = listOf(aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt, sketch, bubbles, shelves, desktop)
+    val all = listOf(galaxy, aurora, terminal, paper, zen, tiles, dusk, mirror, pulse, pages, hive, dial, metro, prompt, sketch, bubbles, shelves, desktop)
 
     private fun LauncherSettings.sameLook(o: LauncherSettings) =
         accent == o.accent && backdrop == o.backdrop && face == o.face && clockLayout == o.clockLayout && favLayout == o.favLayout && rail == o.rail && iconShape == o.iconShape && homeStyle == o.homeStyle

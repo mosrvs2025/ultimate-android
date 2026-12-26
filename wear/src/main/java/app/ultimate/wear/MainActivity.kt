@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
         val link = PhoneLink(this)
         // Say which version is here, so the phone can offer an update.
         link.send(WatchUpdateService.hello(this))
-        setContent { MaterialTheme { WatchScreen(link) } }
+        setContent { WatchPage { WatchScreen(link) } }
     }
 
     override fun onResume() {
@@ -193,6 +193,7 @@ private fun WatchScreen(link: PhoneLink) {
     LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(context, mine) } }
     Scaffold(timeText = { TimeText() }) {
         ScalingLazyColumn(Modifier.fillMaxWidth(), state = list, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            item { AlfieEyes(Modifier.size(46.dp)) }
             item {
                 Text(phone?.let { "Linked to $it" } ?: "Looking for your phone…", style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center,
                     color = if (phone != null) MaterialTheme.colors.secondary else MaterialTheme.colors.onSurfaceVariant)
@@ -213,52 +214,57 @@ private fun WatchScreen(link: PhoneLink) {
             item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, KeepActivity::class.java)) },
                     label = { Text("Save this moment") }, secondaryLabel = { Text("Time, place, song, heart") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = litChip(), modifier = Modifier.fillMaxWidth())
+            }
+            item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, GlanceActivity::class.java)) },
+                    label = { Text("Who needs me") }, secondaryLabel = { Text("Feel how many matter") },
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             if (FaceActivity.here) item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, FaceActivity::class.java)) },
                     label = { Text("Alfie watch face") }, secondaryLabel = { Text(FaceActivity.state(context).short) },
                     icon = { AlfieEyes(Modifier.size(30.dp)) },
-                    colors = androidx.wear.compose.material.ChipDefaults.secondaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, SceneActivity::class.java)) },
                     label = { Text("Blueprint") }, secondaryLabel = { Text("Share wrist motion") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 ToggleChip(waves, { on -> waves = on; tried = System.currentTimeMillis(); WaveService.set(context, on) }, label = { Text("Wave at Alfie") },
                     secondaryLabel = { Text(if (!waves) "He waves back on your phone" else if (tried > 0 && waved < tried) "Try it: wave now" else if (waved > 0 && waved >= tried) "He saw you!" else "On while your phone is") },
-                    toggleControl = { androidx.wear.compose.material.Switch(waves) }, modifier = Modifier.fillMaxWidth())
+                    toggleControl = { androidx.wear.compose.material.Switch(waves) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 // Your other phones and devices: ring, flashlight, start a camera.
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, DevicesActivity::class.java)) },
                     label = { Text("My devices") }, secondaryLabel = { Text("Ring, light, start a camera") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 // Your cameras, live, from the phone (also its own icon in the app list).
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, CamsActivity::class.java)) },
                     label = { Text("Cameras") }, secondaryLabel = { Text("See your cameras live") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, WaveActivity::class.java)) },
                     label = { Text("Air pointer") }, secondaryLabel = { Text("Point your arm, move the cursor") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 // The water trackpad: the phone's liquid cursor follows your finger here.
                 androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, PadActivity::class.java)) },
                     label = { Text("Trackpad") }, secondaryLabel = { Text("Move a cursor on your phone") },
-                    colors = androidx.wear.compose.material.ChipDefaults.primaryChipColors(), modifier = Modifier.fillMaxWidth())
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 ToggleChip(gestures, { gestures = it }, label = { Text("Wrist gestures") },
                     secondaryLabel = { Text(if (gestures) "On while this is open" else "Off") },
                     toggleControl = { androidx.wear.compose.material.Switch(gestures) }, modifier = Modifier.fillMaxWidth(),
-                    colors = ToggleChipDefaults.toggleChipColors())
+                    colors = glassToggle())
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -285,19 +291,19 @@ private fun WatchScreen(link: PhoneLink) {
             }
             item {
                 ToggleChip(shareWalking, ::toggleWalking, label = { Text("Share walking") }, secondaryLabel = { Text(if (shareWalking) "Phone knows when you walk" else "Off") },
-                    toggleControl = { androidx.wear.compose.material.Switch(shareWalking) }, modifier = Modifier.fillMaxWidth())
+                    toggleControl = { androidx.wear.compose.material.Switch(shareWalking) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 ToggleChip(shareHeart, ::toggleHeart, label = { Text("Share heart rate") }, secondaryLabel = { Text(if (shareHeart) "With the phone, every 5 min" else "Off") },
-                    toggleControl = { androidx.wear.compose.material.Switch(shareHeart) }, modifier = Modifier.fillMaxWidth())
+                    toggleControl = { androidx.wear.compose.material.Switch(shareHeart) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 ToggleChip(beacon, ::toggleBeacon, label = { Text("Proximity beacon") }, secondaryLabel = { Text(if (beacon) "Phone can feel how close" else "Off") },
-                    toggleControl = { androidx.wear.compose.material.Switch(beacon) }, modifier = Modifier.fillMaxWidth())
+                    toggleControl = { androidx.wear.compose.material.Switch(beacon) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 ToggleChip(rightWrist, { rightWrist = it; prefs.edit().putBoolean("right_wrist", it).apply() }, label = { Text("Worn on the right wrist") },
-                    toggleControl = { androidx.wear.compose.material.Switch(rightWrist) }, modifier = Modifier.fillMaxWidth())
+                    toggleControl = { androidx.wear.compose.material.Switch(rightWrist) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 Text((if (calibrated) "Calibrated to your wrist. " else "Not calibrated yet: on the phone, Ultimate+ → Watch → Calibrate. ") +

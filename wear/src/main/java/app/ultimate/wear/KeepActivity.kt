@@ -67,7 +67,7 @@ class KeepActivity : ComponentActivity(), SensorEventListener {
         main.postDelayed({ lost() }, 9_000)
         val sm = getSystemService(SensorManager::class.java)
         if (mayMeasure(this)) sm?.getDefaultSensor(Sensor.TYPE_HEART_RATE)?.let { sm.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
-        setContent { MaterialTheme { KeepFace(state.value) } }
+        setContent { WatchPage(0.15f) { KeepFace(state.value) } }
     }
     private fun kept() { state.value = state.value.copy(step = KeepState.Step.Kept); buzz(longArrayOf(0, 40, 110, 28)); heart(); main.postDelayed({ finish() }, 9_000) }
     private fun lost(why: KeepState.Step = KeepState.Step.Lost) { if (state.value.step == KeepState.Step.Sending && !isFinishing) { state.value = state.value.copy(step = why); buzz(longArrayOf(0, 160)); main.postDelayed({ finish() }, 5_000) } }

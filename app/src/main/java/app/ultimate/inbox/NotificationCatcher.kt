@@ -88,7 +88,7 @@ class NotificationCatcher : NotificationListenerService() {
         if (LogRules.skip(sbn.packageName, packageName, standing, title, text, log.excluded)) return null
         val rank = Ranking(); if (currentRanking?.getRanking(sbn.key, rank) == true && rank.importance < android.app.NotificationManager.IMPORTANCE_DEFAULT) return null
         val app = runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(sbn.packageName, 0)).toString() }.getOrDefault(sbn.packageName)
-        return Waiting(sbn.key, sbn.packageName, app, title, text, sbn.postTime)
+        return Waiting(sbn.key, sbn.packageName, app, title, text, sbn.postTime, n.category)
     }
 
     // How it left: tapped (you opened it), swiped, cleared with the rest, or taken back by the app itself (for example
@@ -106,6 +106,9 @@ class NotificationCatcher : NotificationListenerService() {
 
     companion object {
         private var current: java.lang.ref.WeakReference<NotificationCatcher>? = null
+
+        /** Android is telling us what is in the shade, so an empty list really is empty. */
+        val listening get() = current?.get() != null
 
         // Only act on the precise live version that was shown, never a replacement or history row.
         fun actOnAlert(item: Waiting, snooze: Boolean): Boolean = runCatching {

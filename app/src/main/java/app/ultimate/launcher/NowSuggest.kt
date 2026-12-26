@@ -1,6 +1,8 @@
 package app.ultimate.launcher
 
+import app.ultimate.context.HabitScore
 import app.ultimate.context.HabitWords
+import app.ultimate.context.Situation
 import app.ultimate.core.orSay
 import app.ultimate.drive.MusicApp
 import android.content.Context
@@ -17,7 +19,7 @@ import java.io.File
 sealed interface Now {
     val label: String
     val because: String
-    data class App(val pkg: String, override val label: String, override val because: String) : Now
+    data class App(val pkg: String, override val label: String, override val because: String, /** Offered from what you usually do, so "not now" can teach it. */ val learned: Boolean = false) : Now
     data class Action(val id: String, override val label: String, override val because: String) : Now
 }
 
@@ -52,7 +54,7 @@ object NowSuggest {
             if (out.size >= 3) break
             if (p.tool !in c.installed || p.tool in shown || out.any { it is Now.App && it.pkg == p.tool }) continue
             val name = label(p.tool) ?: continue
-            out += Now.App(p.tool, name, HabitWords.first(p.because, label)?.let { "you often open it $it" } ?: "you often open it now")
+            out += Now.App(p.tool, name, HabitWords.first(p.because, label)?.let { "you often open it $it" } ?: "you often open it now", learned = true)
         }
         return out.take(3)
     }
@@ -66,26 +68,39 @@ object NowSuggest {
  */
 class LauncherHabits(context: Context) {
     private val app = context.applicationContext
-    private val file = File(app.filesDir, "launcher_habits.json")
+    private val store = People.file(app, "launcher")
+    private val file = File(app.filesDir, People.file(app, "launcher_habits") + ".json")
     private val model: HabitModel = runCatching { HabitModel.fromJson(file.readText()) }.getOrDefault(HabitModel())
-    private var launches = app.getSharedPreferences("launcher", Context.MODE_PRIVATE).getInt("launches", 0)
+    private var launches = app.getSharedPreferences(store, Context.MODE_PRIVATE).getInt("launches", 0)
     private var last: String? = null
 
     private fun situation() = (app as? UltimateApp)?.habits?.situation() ?: SituationReader.now(app, last)
 
     @Synchronized fun record(pkg: String) {
-        val now = System.currentTimeMillis()
-        model.observe(pkg, situation(), now)
+        val now = System.currentTimeMillis(); val s = situation(); val prefs = app.getSharedPreferences(store, Context.MODE_PRIVATE)
+        // Marked before it learns from this one, so the score is about guessing and not about remembering.
+        val marks = if (launches < MIN_LAUNCHES) null else HabitScore.add(prefs.getString("marks", "").orEmpty(), pkg, guess(s, now, null).map { it.tool }, model.mostOpened(2))
+        model.observe(pkg, s, now)
         last = pkg; launches++
-        app.getSharedPreferences("launcher", Context.MODE_PRIVATE).edit().putInt("launches", launches).apply()
+        prefs.edit().putInt("launches", launches).apply { if (marks != null) putString("marks", marks) }.apply()
         runCatching { file.writeText(model.toJson()) }
     }
 
     @Synchronized fun likely(installed: Collection<String>): List<Prediction> {
         if (launches < MIN_LAUNCHES) return emptyList()
-        val r = model.rank(situation(), System.currentTimeMillis(), installed)
-        return r.filter { it.probability >= 0.25 }.take(2)
+        return guess(situation(), System.currentTimeMillis(), installed)
     }
+    private fun guess(s: Situation, now: Long, installed: Collection<String>?) =
+        model.rank(s, now, installed).filter { it.probability >= 0.25 }.take(2).filterNot { model.vetoed(it.tool, s, now) }
+
+    /** "Not now": not offered again for two weeks at this part of the day. [undo] takes that back. */
+    @Synchronized fun notNow(pkg: String, undo: Boolean = false) {
+        if (undo) model.unveto(pkg) else model.veto(pkg, situation(), System.currentTimeMillis())
+        runCatching { file.writeText(model.toJson()) }
+    }
+
+    /** How its guesses have done, on your own opens. */
+    fun score() = HabitScore.read(app.getSharedPreferences(store, Context.MODE_PRIVATE).getString("marks", "").orEmpty())
 
     companion object { const val MIN_LAUNCHES = 12 }
 }

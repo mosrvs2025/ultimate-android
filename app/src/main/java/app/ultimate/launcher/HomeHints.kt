@@ -43,7 +43,7 @@ internal data class HintMemory(val done: Set<HomeHint> = emptySet(), val lastDay
 }
 
 internal class HomeHints(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("launcher", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences(People.file(context, "launcher"), Context.MODE_PRIVATE)
     private val _memory = MutableStateFlow(HintMemory.decode(prefs.getString("hints", null)))
     val memory: StateFlow<HintMemory> = _memory
     fun finish(h: HomeHint) { val m = _memory.value.finish(h, today()); if (m != _memory.value) { _memory.value = m; prefs.edit().putString("hints", m.encode()).apply() } }

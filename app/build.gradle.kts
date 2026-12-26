@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 264
-        versionName = "3.56.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 267
+        versionName = "3.59.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -300,6 +300,8 @@ android {
 
 // Editions without the AI assistant get a stub, so the code that calls Anthropic exists only in Ultimate+.
 android.sourceSets {
+    // The galaxy, drawn the same on the phone and the watch.
+    getByName("main").java.srcDir("../shared/java")
     // SSH tests live in the requested common test directory but compile only for Ultimate+.
     (getByName("test").java as org.gradle.api.tasks.util.PatternFilterable).exclude("app/ultimate/ssh/**")
     getByName("testUltimateplus").java.srcDir("src/test/java/app/ultimate/ssh")

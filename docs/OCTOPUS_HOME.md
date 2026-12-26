@@ -5,7 +5,7 @@ explicitly armed, private to your own network, and revocable per viewer. Step 2 
 multi-camera grid and a registry. Neither is built here; the seams are listed at the end.
 
 > **Nothing in this document has been verified on a physical phone.** The build host has no device and no emulator. What was run: JVM unit
-> tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`/`PROJECT_STATUS.md`. The hardware
+> tests, Robolectric/Compose tests, real loopback sockets, and the Gradle builds listed in `CHANGELOG.md`. The hardware
 > checklist below is for the owner to run.
 
 ## 2.69.0: connect by scanning, manage from the watch

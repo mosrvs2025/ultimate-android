@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.together
 import app.ultimate.context.HabitWords
 import app.ultimate.identities.HereTalk
 import app.ultimate.identities.IdentityManager
@@ -113,7 +114,7 @@ import androidx.compose.runtime.collectAsState
 @Composable
 fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
     val shell = app.shell
-    val libraries = remember { combine(app.tools.map { it.library }) { it.toList().flatten() } }
+    val libraries = remember { combine(app.tools.map { it.library }) { it.toList().together() } }
     val all by libraries.collectAsStateWithLifecycle(emptyList())
     val saved = all.sumOf { it.savedBytes }
     val running by remember {

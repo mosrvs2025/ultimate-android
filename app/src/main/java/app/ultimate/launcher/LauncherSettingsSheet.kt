@@ -89,6 +89,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 
@@ -155,7 +156,7 @@ internal fun LauncherSettingsSheet(
             when (current) {
                 SettingsPage.Colours -> colourItems(repo, s, shown, edit)
                 SettingsPage.Wallpaper -> wallpaperItems(repo, shown, edit)
-                SettingsPage.Home -> homeItems(repo, shown, edit)
+                SettingsPage.Home -> homeItems(repo, shown, people = canPeek, edit)
                 SettingsPage.Dock -> dockItems(shown, edit)
                 SettingsPage.Drawer -> drawerItems(allApps, shown, edit)
                 SettingsPage.Gestures -> gestureItems(onPage, shown, edit)
@@ -569,13 +570,26 @@ private fun androidx.compose.foundation.lazy.LazyListScope.wallpaperItems(repo: 
 }
 
 @OptIn(ExperimentalLayoutApi::class)
-private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: LauncherRepo, s: LauncherSettings, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: LauncherRepo, s: LauncherSettings, people: Boolean, edit: ((LauncherSettings) -> LauncherSettings) -> Unit) {
     item {
         GlassCard(title = "Clock", accent = s.inkB) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 ClockStyle.values().forEach { c -> Chip(c.label, c == s.clock, s.ink) { edit { it.copy(clock = c) } } }
             }
             Toggle("Show the date", null, s.showDate) { v -> edit { it.copy(showDate = v) } }
+        }
+    }
+    if (people) item {
+        GlassCard(title = "People", accent = s.inkB) {
+            Text("Let someone else have their own home screen on this phone, or hand it to a guest with only the apps you pick.", color = Liquid.dim, fontSize = 13.sp)
+            LiquidButton("Switch or add someone", { PeopleAsk.open.value = true }, Modifier.fillMaxWidth())
+        }
+    }
+    if (TwinApps.possible()) item {
+        val c = LocalContext.current
+        GlassCard(title = "A second copy of an app", accent = s.ink) {
+            Text("Two WhatsApps, two accounts. Samsung makes the copy, under Dual Messenger, and it shows up here with a 2 after its name.", color = Liquid.dim, fontSize = 13.sp)
+            LiquidButton("Make one", { if (!TwinApps.make(c)) android.widget.Toast.makeText(c, "Open Advanced features, then Dual Messenger", android.widget.Toast.LENGTH_LONG).show() }, Modifier.fillMaxWidth())
         }
     }
     item {
@@ -613,10 +627,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
                     LiquidButton("Show them again", { repo.moments.wake() }, Modifier.fillMaxWidth())
                 }
             }
-            Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
+            Toggle("Suggestions", "Apps and actions offered for this moment, above your favourites. Hold one to say not now.", s.suggestions) { v -> edit { it.copy(suggestions = v) } }
+            if (s.suggestions) remember { repo.habits.score().line }?.let { Text(it, color = Liquid.dim, fontSize = 12.sp) }
             Toggle("Tick on each letter", "A light tick under your thumb while you slide the letters.", s.railTicks) { v -> edit { it.copy(railTicks = v) } }
             Toggle("Smart dock", "A dock along the bottom with search, your own apps and the ones you open most (learned on this phone). Hold an icon and drag to rearrange it, or drag it up to remove it. Swipe the dock down to shrink it, up to grow it.", s.smartDock) { v -> edit { it.copy(smartDock = v) } }
             if (s.smartDock) {
+                Toggle("Taskbar", "The dock as one slim row, like on a computer: Start on the left, your apps, then the time and battery. Tap Start for the menu, hold it for Ultimate.", s.taskbar) { v -> edit { it.copy(taskbar = v) } }
                 val allowed = remember { repo.usageAllowed() }
                 if (!allowed) LiquidButton("Let the dock see apps opened elsewhere", { repo.openUsageAccess() }, Modifier.fillMaxWidth())
                 Text(if (allowed) "It counts every app you open, however you open it (Usage access is on). Nothing leaves the phone."
