@@ -38,8 +38,8 @@ He's useful too. Hold him and talk: "where did I park?", "play something", "send
 ## See him move
 
 <table><tr>
-<td width="50%" align="center"><a href="docs/readme/alfie-short.mp4"><img src="docs/readme/alfie-short.webp" width="100%" alt="Alfie begs not to be thrown, gets thrown, splats on the glass and asks for another go"></a><br><a href="docs/readme/alfie-short.mp4"><b>Please don't throw me</b></a><br>17 seconds, sound on: that's his own voice</td>
-<td width="50%" align="center"><a href="docs/readme/ultimate-tour.mp4"><img src="docs/readme/ultimate-tour.webp" width="100%" alt="Alfie on the home screen, splatting, playing pool with your apps, lighting up while charging, and the home styles with their toys"></a><br><a href="docs/readme/ultimate-tour.mp4"><b>What if your phone was alive?</b></a><br>23 seconds with music</td>
+<td width="50%" align="center"><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@a3965edb25b5a60cab2c578e310f04efe8c1ff1d/docs/readme/alfie-short.mp4"><img src="docs/readme/alfie-short.webp" width="100%" alt="Alfie begs not to be thrown, gets thrown, splats on the glass and asks for another go"></a><br><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@a3965edb25b5a60cab2c578e310f04efe8c1ff1d/docs/readme/alfie-short.mp4"><b>Please don't throw me</b></a><br>17 seconds, sound on: that's his own voice</td>
+<td width="50%" align="center"><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@a3965edb25b5a60cab2c578e310f04efe8c1ff1d/docs/readme/ultimate-tour.mp4"><img src="docs/readme/ultimate-tour.webp" width="100%" alt="Alfie on the home screen, splatting, playing pool with your apps, lighting up while charging, and the home styles with their toys"></a><br><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@a3965edb25b5a60cab2c578e310f04efe8c1ff1d/docs/readme/ultimate-tour.mp4"><b>What if your phone was alive?</b></a><br>23 seconds with music</td>
 </tr></table>
 
 ## It can feel the room
