@@ -35,7 +35,10 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Off only while the screenshot tests draw: they have no graphics chip and paint shaders black. A phone never sets this property. */
-internal object AliveShader { val on = System.getProperty("screenshots.dir") == null }
+internal object AliveShader {
+    val on = System.getProperty("screenshots.dir") == null
+    /** Only for those tests: the same shader's picture, drawn beforehand by scripts/galaxy/galaxy.js. */ var picture: androidx.compose.ui.graphics.ImageBitmap? = null
+}
 
 @RequiresApi(33)
 private class Sky {
@@ -85,7 +88,9 @@ fun Modifier.sky(field: AliveField, how: SkyLook): Modifier = composed {
     // Shaders need the graphics chip. A window drawn into a picture (for a screenshot or an effect) gets the gradients instead.
     val sky = remember { if (AliveShader.on && Build.VERSION.SDK_INT >= 33) runCatching { Sky() }.getOrNull() else null }
     Modifier.onGloballyPositioned { val o = it.positionInRoot(); if (o != origin) origin = o }
-        .drawBehind { if (sky != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) sky.draw(this, field, origin, how) else plainSky(field, origin, how) }
+        .drawBehind { val still = AliveShader.picture; if (still != null) { val room = if (field.room.height > 0f) field.room else size
+            drawImage(still, dstOffset = androidx.compose.ui.unit.IntOffset(-origin.x.toInt(), -origin.y.toInt()), dstSize = androidx.compose.ui.unit.IntSize(room.width.toInt(), room.height.toInt())); drawRect(AliveColors.night, alpha = 0.55f * how.quiet) }
+            else if (sky != null && Build.VERSION.SDK_INT >= 33 && drawContext.canvas.nativeCanvas.isHardwareAccelerated) sky.draw(this, field, origin, how) else plainSky(field, origin, how) }
 }
 
 /** The moving light by itself, for behind a page. Nothing in the phone's own look. */
