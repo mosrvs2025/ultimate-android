@@ -120,6 +120,9 @@ private fun WatchScreen(link: PhoneLink) {
     var waves by remember { mutableStateOf(WaveService.on(context)) }
     val waved by WaveService.seen.collectAsState(); var tried by remember { mutableStateOf(0L) }
     LaunchedEffect(Unit) { if (waves) WaveService.start(context) }
+    var wand by remember { mutableStateOf(WandService.on(context)) }
+    val spell by WandService.state.collectAsState()
+    LaunchedEffect(Unit) { if (wand) WandService.start(context) }
     var calibrated by remember { mutableStateOf(prefs.getString("calibration", null) != null) }
     // The phone asks for the live sensor stream while its Watch screen shows it, and renews the ask every few seconds.
     var streamUntil by remember { mutableStateOf(0L) }
@@ -236,6 +239,11 @@ private fun WatchScreen(link: PhoneLink) {
                 ToggleChip(waves, { on -> waves = on; tried = System.currentTimeMillis(); WaveService.set(context, on) }, label = { Text("Wave at Alfie") },
                     secondaryLabel = { Text(if (!waves) "He waves back on your phone" else if (tried > 0 && waved < tried) "Try it: wave now" else if (waved > 0 && waved >= tried) "He saw you!" else "On while your phone is") },
                     toggleControl = { androidx.wear.compose.material.Switch(waves) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
+            }
+            item {
+                ToggleChip(wand, { on -> wand = on; WandService.set(context, on) }, label = { Text("Magic wand") },
+                    secondaryLabel = { Text(if (!wand) "Cast spells at your phone" else spell?.text ?: "Twist there, back, there: it wakes", maxLines = 2) },
+                    toggleControl = { androidx.wear.compose.material.Switch(wand) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
             }
             item {
                 // Your other phones and devices: ring, flashlight, start a camera.

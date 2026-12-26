@@ -45,6 +45,11 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (cmd == Cmd.PING) { notifyPing(from.name); return mapOf("model" to Build.MODEL) }
         if (cmd in Cmd.FLING) return fling.handle(from, cmd, args)
+        if (cmd == Cmd.WAND) {
+            check(accepts()) { "it isn't taking anything from your devices" }
+            val action = args["do"].orEmpty(); check(app.ultimate.air.AirActions.CHOICES.any { it.first == action }) { "this phone doesn't know that spell" }
+            app.ultimate.watch.WatchWand.perform(app as UltimateApp, action); return mapOf("ok" to "1")
+        }
         if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return Travel.receive(app, from.id, from.name, args) }
         if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed

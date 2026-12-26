@@ -245,7 +245,7 @@ class OrbService : Service() {
             prefs.edit().putBoolean("tucked", false).apply()
             if (Travel.away.value != null) callBack() else back()
         }
-        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
+        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); SPELL -> spell(intent.getStringExtra("did")); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
         // One you keep around comes back when Android has closed the app to make room.
@@ -403,6 +403,12 @@ class OrbService : Service() {
     private fun loose() = Travel.away.value == null && leaving == null && orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
         Buddy.voice.value == null && !DayReader.hushed(this)
     private val waver = Waver()
+    /** The wand on your wrist: he lights up when it wakes, and throws stars when a spell lands. */
+    private fun spell(did: String?) {
+        if (orbView == null || Travel.away.value != null || DayReader.hushed(this)) return
+        orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        bits { at -> if (did == null) shine() else stars(at) }
+    }
     /** You waved: it waves back, and says hi unless it is told to be quiet. */
     internal fun wave() {
         if (Travel.away.value != null || going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
@@ -1416,6 +1422,11 @@ class OrbService : Service() {
         const val CLOSE = "app.ultimate.orb.CLOSE"
         const val NEWS = "app.ultimate.orb.NEWS"
         private const val WAVE = "app.ultimate.orb.WAVE"
+        private const val SPELL = "app.ultimate.orb.SPELL"
+        /** The watch's wand woke ([did] is null) or cast something. Never starts him. */
+        fun spell(c: Context, did: String?) { if (running) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(SPELL).putExtra("did", did)) } }
+        /** Opens him up, if he is out. */
+        fun open(c: Context) { if (running) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(BLOOM)) } }
         private const val WALK = "app.ultimate.orb.WALK"
         /** Home is in front: he may ask about a walk your watch noticed. */
         fun walk(c: Context) { if (NowReader.moving(c) != null && WalkAsk.due(c, System.currentTimeMillis())) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(WALK)) } }

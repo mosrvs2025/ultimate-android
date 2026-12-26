@@ -105,6 +105,8 @@ object Cmd {
     const val CAM_ASK = "cam.ask"
     /** The helper comes over from one of the owner's phones, or is called back. Follows "Accept what my devices send". */
     const val BUDDY = "buddy"
+    /** A spell from the wand on the owner's wrist, cast at this device ("do" is one of AirActions.CHOICES). Follows "Accept what my devices send". */
+    const val WAND = "wand"
     /** The longest message [SAY] will speak. */
     const val SAY_MAX = 300
 }

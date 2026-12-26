@@ -912,6 +912,14 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         }
     }
 
+    /** The other device you are surely standing at right now, for the wand; null for this phone, or when it can't tell. */
+    fun standingAt(): String? = _state.value.you?.takeIf { it.sure }?.nearest?.takeIf { it != node?.id }
+
+    /** Casts a spell at another of your phones; [done] says whether it took it. */
+    fun wand(peerId: String, action: String, done: (Boolean) -> Unit) = scope.launch {
+        done(runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.WAND, mapOf("do" to action), timeoutMs = 1_500) } }.getOrNull()?.get("ok") == "1")
+    }
+
     /** The last map, solved again from the distances kept from last time (shown before measuring anew). */
     fun loadHouse() {
         if (_state.value.house !is HouseState.Idle) return

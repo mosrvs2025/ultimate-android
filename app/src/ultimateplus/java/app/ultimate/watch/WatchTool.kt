@@ -79,7 +79,7 @@ class WatchTool(private val app: UltimateApp) : Tool {
     init {
         // After the phone was updated: does the watch have the new version too? Its answer is handled in WatchLink.
         Thread { runCatching { Thread.sleep(8_000); WatchUpdater.ask(app) } }.apply { isDaemon = true }.start()
-        WatchWave.start(app)
+        WatchWave.start(app); WatchWand.load(app)
         // Lets other tools (Gesture Studio) ask the watch for its live motion.
         WatchFeed.request = { on -> WatchLink.sendToWatch(app, if (on) "stream:on" else "stream:off") }
     }
@@ -127,6 +127,7 @@ class WatchTool(private val app: UltimateApp) : Tool {
                 Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     UpdateCard(version)
                     TrackpadCard(enabled)
+                    WandCard(enabled)
                     WaveCard(WatchWave.on.collectAsStateWithLifecycle().value)
                     LiveSensorsCard()
                     CalibrateCard()
