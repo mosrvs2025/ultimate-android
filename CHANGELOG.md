@@ -8,6 +8,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Your taps show in the recording. A dot follows your finger in Ultimate, and in other apps what you press gets a ring. Never on a keyboard, a password or a private page.
 - Draw on your screen while you record. A small pen waits at the edge: circle something, point with an arrow, take it back, then tap the tick.
 - My watch face has five places around me: heart, battery, date and weather, your next event, and steps under the time. Hold the face to put anything you like in each, like recent apps.
+- The app's icon is me now, glancing up at you. On the watch too.
 - You always see that a recording is running: how long, and Stop, on home and in the shade.
 - Tap what's playing and it takes you back to that very song or video, right where it was.
 - Edge gestures has one switch at the top, and can take over from One Hand Operation +: uninstall it from here, then see your battery before and since.

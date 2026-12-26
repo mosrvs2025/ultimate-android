@@ -304,8 +304,8 @@ android.sourceSets {
     (getByName("test").java as org.gradle.api.tasks.util.PatternFilterable).exclude("app/ultimate/ssh/**")
     getByName("testUltimateplus").java.srcDir("src/test/java/app/ultimate/ssh")
     listOf("ultimate", "studio", "traffic", "squeeze", "audio", "pluck").forEach { getByName(it).java.srcDir("src/noai/java") }
-    // Vision (camera hand tracking) in the two full editions only: it carries MediaPipe's native code and model.
-    listOf("ultimate", "ultimateplus").forEach { getByName(it).java.srcDir("src/vision/java"); getByName(it).assets.srcDir("src/vision/assets"); getByName(it).assets.srcDir("src/keys/assets"); getByName(it).assets.srcDir("src/speech/assets") }
+    // Vision (camera hand tracking) in the two full editions only: it carries MediaPipe's native code and model. Alfie's icon too, as only they have him.
+    listOf("ultimate", "ultimateplus").forEach { getByName(it).java.srcDir("src/vision/java"); getByName(it).assets.srcDir("src/vision/assets"); getByName(it).res.srcDir("src/vision/res"); getByName(it).assets.srcDir("src/keys/assets"); getByName(it).assets.srcDir("src/speech/assets") }
 }
 
 dependencies {
