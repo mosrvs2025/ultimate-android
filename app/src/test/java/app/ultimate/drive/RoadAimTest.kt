@@ -16,10 +16,10 @@ class RoadAimTest {
     @Test fun aHolderThatPointsSidewaysIsLearnedFromTheLines() {
         val a = RoadAim()
         // Before: the car in front of you looks like next lane's.
-        assertFalse(a.mine(0, car(15f, 0f, ahead = 0.62f), 15f))
+        assertFalse(a.mine(0, car(25f, 0f, ahead = 0.62f), 25f))
         for (i in 0..60) a.lanes(i * 250L, lines(.62f), 0f)
         assertEquals(.62f, a.ahead, .01f)
-        val later = 60_000L; assertTrue(a.mine(later, car(15f, 0f, .62f), 15f)); assertFalse(a.mine(later, car(15f, -3.5f, .62f), 15f))
+        val later = 60_000L; assertTrue(a.mine(later, car(25f, 0f, .62f), 25f)); assertFalse(a.mine(later, car(15f, -3.5f, .62f), 15f))
         // Lines on a bend teach nothing, and a knock forgets.
         for (i in 0..60) a.lanes(later + i * 250L, lines(.4f), .2f); assertEquals(.62f, a.ahead, .01f)
         a.reset(); assertEquals(.5f, a.ahead, 0f)

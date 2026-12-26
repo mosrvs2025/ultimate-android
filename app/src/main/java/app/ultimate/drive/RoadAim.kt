@@ -75,6 +75,7 @@ class BoxSteady {
 
     companion object {
         const val HOLD_MS = 600L
-        private fun ease(a: Seen, b: Seen): Seen { fun m(x: Float, y: Float) = x + (y - x) * 0.6f; return b.copy(left = m(a.left, b.left), top = m(a.top, b.top), right = m(a.right, b.right), bottom = m(a.bottom, b.bottom)) }
+        private fun ease(a: Seen, b: Seen): Seen { fun m(x: Float, y: Float): Float { return x + (y - x) * 0.6f }
+            return b.copy(left = m(a.left, b.left), top = m(a.top, b.top), right = m(a.right, b.right), bottom = m(a.bottom, b.bottom)) }
     }
 }

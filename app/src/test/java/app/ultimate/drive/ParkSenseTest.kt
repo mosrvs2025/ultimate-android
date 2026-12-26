@@ -22,6 +22,8 @@ class ParkSenseTest {
         go(60, 15f); assertTrue(go(120, 0f, traffic = true).isEmpty())
         // Picking it up at a red light says nothing for a good while.
         assertTrue(go(20, 0f, hand, traffic = true).isEmpty())
+        // The light is out of its sight now, but it was red: it only asks, and late.
+        assertEquals(listOf(Say.Maybe), go(60, 0f, hand))
         assertTrue(go(30, 10f).none { it == Say.Parked || it == Say.Maybe })
     }
 

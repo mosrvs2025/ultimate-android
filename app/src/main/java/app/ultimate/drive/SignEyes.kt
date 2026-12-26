@@ -28,7 +28,9 @@ object SignMath {
     data class Spot(val left: Int, val top: Int, val right: Int, val bottom: Int, val score: Float)
 
     /** A size the finder takes: both sides a multiple of 32, about as wide as [width]. */
-    fun size(w: Int, h: Int, width: Int): Pair<Int, Int> { fun r(v: Float) = ((v / 32f).roundToInt() * 32).coerceAtLeast(32); return r(width.toFloat()) to r(h * width.toFloat() / w) }
+    fun size(w: Int, h: Int, width: Int): Pair<Int, Int> {
+        fun r(v: Float) = ((v / 32f).roundToInt() * 32).coerceAtLeast(32)
+        return r(width.toFloat()) to r(h * width.toFloat() / w) }
 
     /** Patches of the finder's map that are text: joined-up points over [on], grown a little (it marks only the core of the letters). */
     fun spots(map: FloatArray, w: Int, h: Int, on: Float = 0.3f, sure: Float = 0.5f): List<Spot> {

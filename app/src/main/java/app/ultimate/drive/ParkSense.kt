@@ -17,6 +17,7 @@ class ParkSense {
     private var stillSince = -1L; private var fastSince = -1L
     private var lastFix = -1L
     private var hold: FloatArray? = null; private var tiltSince = -1L; private var slipped = false; private var steadySince = -1L; private var recent: FloatArray? = null
+    private var liftedInTraffic = false
     private var offered = false; private var done = false
     private var busyAt = Long.MIN_VALUE / 2; private var car: Boolean? = null; private var carLeft = -1L
 
@@ -43,7 +44,8 @@ class ParkSense {
         if (h == null) { if (moving && steadySince >= 0 && atMs - steadySince >= 1_500) hold = g; return null }
         val off = angle(h, g) > TILT
         if (!off) { tiltSince = -1L; if (slipped) { slipped = false; return Say.Settled }; if (moving) for (i in 0..2) h[i] += (g[i] - h[i]) * 0.01f; return settle(atMs) }
-        if (tiltSince < 0) tiltSince = atMs
+        // Out of its holder it can't see the light any more, so what it last saw counts until you drive on.
+        if (tiltSince < 0) { tiltSince = atMs; liftedInTraffic = atMs - busyAt < BUSY_MS }
         if (moving) {
             if (!slipped && atMs - tiltSince >= 400) { slipped = true; return Say.Slipped }
             // Back in the holder, a little differently.
@@ -58,13 +60,13 @@ class ParkSense {
 
     private fun settle(atMs: Long): Say? {
         if (!drove || done) return null
-        val still = if (stillSince >= 0) atMs - stillSince else 0L; val traffic = atMs - busyAt < BUSY_MS
+        val still = if (stillSince >= 0) atMs - stillSince else 0L; val traffic = atMs - busyAt < BUSY_MS || (tiltSince >= 0 && liftedInTraffic)
         // A phone that fell while you drove hasn't been taken out.
         val lifted = !slipped && tiltSince >= 0 && atMs - tiltSince >= 1_200
         // Bluetooth went: also believed when GPS has gone quiet (a garage).
         if (carLeft >= 0 && atMs - carLeft >= 2_000 && (still > 0 || lastFix < 0 || atMs - lastFix > 5_000)) return sure(Why.CarLeft)
         if (still >= 4_000 && lifted && !traffic) return sure(Why.Lifted)
-        if (!offered && still >= (if (traffic && !lifted) LONG_WAIT else if (traffic) LIFTED_WAIT else SHORT_WAIT)) { offered = true; why = if (lifted) Why.Lifted else Why.Still; return Say.Maybe }
+        if (!offered && if (traffic && lifted) atMs - tiltSince >= LIFTED_WAIT else still >= (if (traffic) LONG_WAIT else SHORT_WAIT)) { offered = true; why = if (lifted) Why.Lifted else Why.Still; return Say.Maybe }
         return null
     }
     private fun sure(w: Why): Say { done = true; offered = false; why = w; return Say.Parked }
