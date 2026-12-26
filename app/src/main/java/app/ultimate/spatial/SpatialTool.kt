@@ -1,5 +1,6 @@
 package app.ultimate.spatial
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.glassFill
 import android.Manifest
 import android.os.Build
@@ -93,7 +94,7 @@ class SpatialTool(private val app: UltimateApp) : Tool {
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { granted = needed.all { eng.ok(it) }; eng.stop(); eng.start() }
         var keep by remember { mutableStateOf(SpatialService.on(c)) }
         // Sensing runs while this screen is open, unless "Keep sensing" keeps it going.
-        DisposableEffect(Unit) { eng.start(); onDispose { if (!SpatialService.on(c)) eng.stop() } }
+        LifecycleStartEffect(Unit) { eng.start(); onStopOrDispose { if (!SpatialService.on(c)) eng.stop() } }
         Scaffold(topBar = { TopAppBar(title = { Text("Spatial") }, navigationIcon = { ToolBackButton(onExit) }) }) { pad ->
             Column(Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (!granted) Card("Let Spatial sense") {

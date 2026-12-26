@@ -36,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.core.AliveColors
@@ -100,14 +101,13 @@ fun RoomCloud(shape: CloudShape, room: SavedRoom, things: List<RoomObject>, eye:
     }
     // With something to find, it is the middle of the picture.
     val pivot = if (target != null && !eye.touched) target.at else shape.centre
-    Box(modifier.pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> eye.touched = true; eye.yaw += pan.x * 0.3f; eye.pitch = (eye.pitch + pan.y * 0.3f).coerceIn(-10f, 89f); eye.zoom = (eye.zoom * z).coerceIn(20f, 2000f) } }
+    Box(modifier.onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }.pointerInput(Unit) { detectTransformGestures { _, pan, z, _ -> eye.touched = true; eye.yaw += pan.x * 0.3f; eye.pitch = (eye.pitch + pan.y * 0.3f).coerceIn(-10f, 89f); eye.zoom = (eye.zoom * z).coerceIn(20f, 2000f) } }
         .pointerInput(things, pivot) { detectTapGestures { o -> val t = Turn(eye.yaw, eye.pitch, pivot, eye.zoom, Offset(size.width / 2, size.height / 2))
             things.map { it to (t.at(it.at) - o).getDistance() }.minByOrNull { it.second }?.takeIf { it.second < 40.dp.toPx() }?.let { onThing(it.first) } } }) {
         Spacer(Modifier.matchParentSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.sky(field, remember { SkyLook(quiet = 0.78f) }))
         val paint = remember { Paint().apply { strokeCap = Paint.Cap.ROUND } }; val buffer = remember(shape) { FloatArray(shape.count * 2) }
         val name = remember { Paint().apply { color = android.graphics.Color.WHITE; isAntiAlias = true; setShadowLayer(6f, 0f, 0f, android.graphics.Color.BLACK) } }
         Canvas(Modifier.matchParentSize().graphicsLayer()) {
-            if (size != this.size) size = this.size
             val zoom = if (eye.zoom > 0f) eye.zoom else return@Canvas
             val t = Turn(eye.yaw, eye.pitch, pivot, zoom, center); val fy = shape.floorY
             // A faint half-metre grid on the floor, so the room stands on something and has a scale.

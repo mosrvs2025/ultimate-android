@@ -1,5 +1,6 @@
 package app.ultimate.echo
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.nightFill
 import app.ultimate.core.glassFill
 import android.Manifest
@@ -112,7 +113,8 @@ class EchoTool(private val app: UltimateApp) : Tool {
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { engine.stop(); sonar.start() } }
         var lab by rememberSaveable { mutableStateOf(false) }
         fun leave() { engine.stop(); sonar.stop() }
-        DisposableEffect(Unit) { onDispose { if (!EchoHands.needed(app.rules.rules.value) && !hands.stay.value) leave() } }
+        // Leaving is Back, Home, another app or the screen going dark.
+        LifecycleStartEffect(Unit) { onStopOrDispose { if (!EchoHands.needed(app.rules.rules.value) && !hands.stay.value) leave() } }
         Scaffold(topBar = {
             TopAppBar(title = { Text("Echo") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
         }) { pad ->

@@ -80,7 +80,7 @@ object Changelog {
             "Ask \u201cwhere's my backpack?\u201d. If you scanned the room with Room scan, you get the room, what it's next to and when it was last seen there.",
             "Open that answer and the room turns to show you, with the thing lit up. Scanned rooms are drawn like stars now, and turn without stuttering.",
             "The sky on home answers what your phone senses: a ring runs in when your watch comes near or you save a walk. Never more than one in ten seconds.",
-            "Fixed: Echo could keep the microphone on after you left it, if you had a rule about something else, like your watch.",
+            "Fixed: going home from Echo, Gesture Studio, Teach Echo, Spatial, Sensors or Hologram left what they sense with running, the microphone included. It stops with the screen now, unless you asked it to stay.",
         ), tries = listOf("echo", "roomscan")),
         Entry("3.58.0", listOf(
             "When you pick up your phone after a while, I tell you who needs you and how many can wait. Nothing is held back or hidden.",

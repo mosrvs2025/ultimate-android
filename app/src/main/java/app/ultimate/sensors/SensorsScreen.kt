@@ -1,5 +1,6 @@
 package app.ultimate.sensors
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
@@ -167,7 +168,11 @@ private fun rememberSensors(recorder: Recorder? = null): List<Live> {
             .distinctBy { it.type to it.name }
             .map { Live(it) }
     }
-    DisposableEffect(Unit) {
+    // Only while you can see it, or while a recording you started is running.
+    var shown by remember { mutableStateOf(true) }
+    LifecycleStartEffect(Unit) { shown = true; onStopOrDispose { shown = false } }
+    val listening = shown || recorder?.on == true
+    if (listening) DisposableEffect(Unit) {
         val listeners = live.map { l ->
             object : SensorEventListener {
                 override fun onSensorChanged(e: SensorEvent) {

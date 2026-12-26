@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import androidx.lifecycle.compose.LifecycleStartEffect
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -165,7 +166,7 @@ class HologramTool(private val app: UltimateApp) : Tool {
         var micAllowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
         var handOn by remember { mutableStateOf(false) }
         val askMic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { micAllowed = it; if (it) { handOn = true; sonar?.start() } }
-        DisposableEffect(Unit) { onDispose { if (handOn) sonar?.stop() } }
+        LifecycleStartEffect(Unit) { onStopOrDispose { if (handOn) { handOn = false; sonar?.stop() } } }
         var breathe by remember { mutableStateOf(false) }
         var squeeze by remember { mutableStateOf(false) }
         var mood by remember { mutableStateOf(InkMind.Mood.CALM) }
@@ -384,7 +385,7 @@ private fun ChordPads(box: SqueezeBox, hasHinge: Boolean, modifier: Modifier) {
 @Composable
 internal fun rememberLux(context: Context): androidx.compose.runtime.State<Float?> {
     val state = remember { mutableStateOf<Float?>(null) }
-    DisposableEffect(Unit) {
+    LifecycleStartEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_LIGHT)
         val listener = object : SensorEventListener {
@@ -392,7 +393,7 @@ internal fun rememberLux(context: Context): androidx.compose.runtime.State<Float
             override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
         }
         if (sensor != null) sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        onDispose { sm?.unregisterListener(listener) }
+        onStopOrDispose { sm?.unregisterListener(listener) }
     }
     return state
 }
@@ -401,7 +402,7 @@ internal fun rememberLux(context: Context): androidx.compose.runtime.State<Float
 @Composable
 internal fun rememberHinge(context: Context): androidx.compose.runtime.State<Float?> {
     val state = remember { mutableStateOf<Float?>(null) }
-    DisposableEffect(Unit) {
+    LifecycleStartEffect(Unit) {
         val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
         val sensor = sm?.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE)
         val listener = object : SensorEventListener {
@@ -409,7 +410,7 @@ internal fun rememberHinge(context: Context): androidx.compose.runtime.State<Flo
             override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
         }
         if (sensor != null) { state.value = 90f; sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI) }
-        onDispose { sm?.unregisterListener(listener) }
+        onStopOrDispose { sm?.unregisterListener(listener) }
     }
     return state
 }
