@@ -52,6 +52,10 @@ import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
 import app.ultimate.orb.Again
+import app.ultimate.orb.Buddy
+import app.ultimate.orb.Called
+import app.ultimate.orb.Dress
+import app.ultimate.orb.DressTalk
 import app.ultimate.orb.Fresh
 import app.ultimate.orb.NightActivity
 import app.ultimate.orb.OrbService
@@ -113,6 +117,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Tell -> tell(s.what)
         is Say.Buddy -> buddy(s.show)
         is Say.Hop -> hop(s.to)
+        is Say.Dress -> dress(s.what)
         is Say.Film -> film(s.what)
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
@@ -184,6 +189,11 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     }
 
     // ---- music
+
+    private fun dress(d: Dress): VoiceReply {
+        d.name?.let { Called.set(app, it) }; val was = Buddy.style(app); val s = d.on(was); if (s != was) Buddy.setStyle(app, s); if (d.name == null) Fresh.did(app, "wardrobe")
+        val (t, more) = DressTalk.said(d); return VoiceReply(t, more, listOf(AskRow("Open the wardrobe", "") { tool("orb") }), done = true)
+    }
 
     private suspend fun play(s: Say.Play): VoiceReply {
         val audio = repo.apps.value.map { it.pkg }.toSet() - hidden
@@ -347,16 +357,16 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         // No chat model here and nothing to say: passing it on stays the quick answer, as it was.
         if (line == null && !installed && !Conversation.direct(text)) return VoiceReply(external.title, external.detail, external.rows + entry(false, input), spoken = external.spoken, pass = true)
         val rows = listOf(entry(installed, input)) + if (setup) emptyList() else external.rows
-        if (line != null) return VoiceReply(if (answer == null) "Alfie" else "Alfie · AI chat · no actions",line,rows,spoken=line)
+        if (line != null) return VoiceReply(if (answer == null) Called.now else "${Called.now} · AI chat · no actions",line,rows,spoken=line)
         val hint = when {
             setup && installed -> "Open chat to talk or manage the model."
             installed -> "Local chat couldn't answer. Try a shorter question or check the model."
             else -> "Set up offline chat once and we can talk right here."
         }
-        return VoiceReply("Chat with Alfie",hint,rows,spoken=hint)
+        return VoiceReply("Chat with ${Called.now}",hint,rows,spoken=hint)
     }
 
-    private fun entry(installed: Boolean, draft: String) = AskRow(if (installed) "Chat with Alfie" else "Set up offline chat",
+    private fun entry(installed: Boolean, draft: String) = AskRow(if (installed) "Chat with ${Called.now}" else "Set up offline chat",
         if (installed) "New conversation · manage model" else "One-time model import", null) {
         open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("draft", draft))
     }

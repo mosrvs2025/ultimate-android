@@ -784,7 +784,7 @@ class OrbService : Service() {
         if (!Buddy.banter(this) || look.value == BuddyLook.Plain || !PlayTalk.speaks(p, streak) || app?.inApp?.value == true || bloomView != null || Buddy.voice.value != null) return
         // Something that matters is being said: that stays.
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
-        val line = PlayTalk.line(p, streak, lately); lately += line; while (lately.size > 12) lately.removeAt(0)
+        val line = PlayTalk.line(p, streak, lately, temper = Buddy.style(this).temper); lately += line; while (lately.size > 12) lately.removeAt(0)
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
         speak(line)
     }
@@ -1534,7 +1534,7 @@ internal const val HOLD_OVER = 450L
 @Composable
 internal fun AwayCard(onBack: () -> Unit, onHour: () -> Unit) {
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Color(0xFF171B22)).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Text("Alfie's off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Text("${Called.now} is off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
         androidx.compose.material3.TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
         androidx.compose.material3.TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
     }

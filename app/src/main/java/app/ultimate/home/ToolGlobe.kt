@@ -180,7 +180,7 @@ internal fun ToolGlobe(tools: List<Tool>, onOpen: (Tool) -> Unit, modifier: Modi
             // The helper sits on top of the world. Tap to bring the floating helper back.
             if (tools.any { it.id == "orb" }) BuddyFace(
                 Buddy.look(androidx.compose.ui.platform.LocalContext.current), if (glad > 0) Mood.Happy else Mood.Calm,
-                Modifier.offset(y = 2.dp).size(58.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.semantics { contentDescription = "Bring Alfie back" }.clickable {
+                Modifier.offset(y = 2.dp).size(58.dp).graphicsLayer { translationY = -hop.value * 26.dp.toPx(); scaleY = 1f + 0.10f * hop.value; scaleX = 1f - 0.07f * hop.value }.semantics { contentDescription = "Bring ${app.ultimate.orb.Called.now} back" }.clickable {
                     if (!OrbService.recall(recallContext)) tools.firstOrNull { it.id == "orb" }?.let { open(it) }
                     glad++; haptics.performHapticFeedback(HapticFeedbackType.LongPress); if (motion) scope.launch { hop.animateTo(1f, tween(170)); hop.animateTo(0f, spring(0.35f, 420f)) }
                 },

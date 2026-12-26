@@ -1,5 +1,6 @@
 package app.ultimate.voice
 
+import app.ultimate.orb.Called
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFocusRequest
@@ -81,7 +82,7 @@ class VoiceMouth private constructor(private val app: Context) {
     }
 
     /** How [v] sounds, from the recordings. */
-    fun hear(v: AlfieVoice) = say(Spoken.HELLO, voice = v)
+    fun hear(v: AlfieVoice) = say(if (Called.own) "Oh, you want to play, huh?" else Spoken.HELLO, voice = v)
 
     private fun begin(then: () -> Unit) { audio.requestAudioFocus(duck); after = then; speaking.value = true }
 

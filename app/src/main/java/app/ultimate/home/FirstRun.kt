@@ -76,7 +76,7 @@ enum class FirstStep(val title: String, val why: String, val button: String) {
 data class FirstRunState(val done: Set<FirstStep> = emptySet(), val passed: Set<FirstStep> = emptySet()) {
     val next: FirstStep? get() = FirstStep.entries.firstOrNull { it !in done && it !in passed }
     val title: String get() = when {
-        next == FirstStep.Alfie -> "Hi, I'm Alfie."
+        next == FirstStep.Alfie -> "Hi, I'm ${app.ultimate.orb.Called.now}."
         next == FirstStep.Home && FirstStep.Alfie in done -> "I'm here now!"
         next == FirstStep.Home -> "One more thing."
         done.isEmpty() -> "Whenever you like."

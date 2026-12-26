@@ -128,7 +128,11 @@ object DialMath {
     /** The height in the card it leans about: its middle at rest, the shared edge while it folds. */
     fun hinge(d: Float) = 0.5f + (if (d < 0f) 0.5f else -0.5f) * fold(d)
     /** Past an end it gives a little, less and less, and is let go of softly. */
-    fun pull(to: Float, n: Int): Float { val end = (n - 1).coerceAtLeast(0).toFloat(); fun give(x: Float) = 0.45f * x / (x + 0.45f); return when { to < 0f -> -give(-to); to > end -> end + give(to - end); else -> to } }
+    fun pull(to: Float, n: Int): Float {
+        val end = (n - 1).coerceAtLeast(0).toFloat()
+        return when { to < 0f -> -give(-to); to > end -> end + give(to - end); else -> to }
+    }
+    private fun give(x: Float) = 0.45f * x / (x + 0.45f)
 
     /** Where it comes to rest: flung on by its speed (cards a second), at most three further, always on a card. With [loops] off, never past an end. */
     fun rest(at: Float, speed: Float, n: Int, loops: Boolean): Int {

@@ -61,13 +61,13 @@ class ChatActivity : ComponentActivity() {
             verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment=Alignment.CenterVertically) {
                 TextButton({ finish() }) { Text("Back") }
-                Text("Alfie",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
+                Text(app.ultimate.orb.Called.now,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                 if (ready) TextButton({ manage = !manage },enabled=busy.isEmpty()) { Text(if (manage) "Chat" else "Settings") }
             }
             if (!ready || manage) {
                 LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                     item { Text(if (ready) "Gemma 3 · on this phone" else "Let’s talk offline",style=MaterialTheme.typography.headlineMedium) }
-                    item { Text("Say “Chat about…” to skip commands. Here, Alfie only chats. No app actions or access to your records. AI can be wrong.") }
+                    item { Text("Say “Chat about…” to skip commands. Here, ${app.ultimate.orb.Called.now} only chats. No app actions or access to your records. AI can be wrong.") }
                     if (!ready) {
                         item { Text("1   Get gemma3-1b-it-int4.task (555 MB) from the publisher. The site may require sign-in and acceptance of Gemma’s terms. You can also copy it from a computer.") }
                         item { OutlinedButton({
@@ -105,7 +105,7 @@ class ChatActivity : ComponentActivity() {
                         }
                     }
                 }
-                OutlinedTextField(text,{ text=it.take(800) },modifier=Modifier.fillMaxWidth(),maxLines=4,placeholder={ Text("Talk to Alfie") })
+                OutlinedTextField(text,{ text=it.take(800) },modifier=Modifier.fillMaxWidth(),maxLines=4,placeholder={ Text("Talk to ${app.ultimate.orb.Called.now}") })
                 Button({
                     val question = text.trim()
                     text = ""

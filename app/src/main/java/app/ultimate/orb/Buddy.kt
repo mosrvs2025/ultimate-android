@@ -117,6 +117,11 @@ object Buddy {
     fun setDresses(c: Context, on: Boolean) { prefs(c).edit().putBoolean("dresses", on).apply(); dress(c) }
     fun dress(c: Context) { outfit.value = outfit.value.copy(hat = if (dresses(c)) Hat.of(java.time.LocalDate.now()) else Hat.None) }
 
+    /** What you dressed him in, and how he talks. */
+    val style = MutableStateFlow<Style?>(null)
+    fun style(c: Context): Style = style.value ?: Style.decode(prefs(c).getString("style", null)).also { style.value = it }
+    fun setStyle(c: Context, s: Style) { prefs(c).edit().putString("style", s.encode()).apply(); style.value = s }
+
     /** He waved back just now. */
     val waved = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -171,14 +176,15 @@ private val INK = Color(0xFF11151F); private val GLOW = Color(0xFF7DF3E6)
  * [level] is how loud you or it are (0..1), for the mouth and the eyes. [body] false draws only the face, for a body that is already there.
  */
 @Composable
-fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, outfit: Outfit = Outfit(), level: () -> Float = { 0f }) {
+fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, outfit: Outfit = Outfit(), style: Style? = null, level: () -> Float = { 0f }) {
+    val chosen by Buddy.style.collectAsState(); val context = LocalContext.current; val wear = style ?: chosen ?: remember { Buddy.style(context) }
     val to = BuddyMind.face(mood); val soft = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
     val open by animateFloatAsState(to.open, soft, label = "open"); val bend by animateFloatAsState(to.bend, soft, label = "bend"); val size by animateFloatAsState(to.size, soft, label = "size")
     val gx by animateFloatAsState(to.gazeX, soft, label = "gx"); val gy by animateFloatAsState(to.gazeY, soft, label = "gy"); val quirk by animateFloatAsState(to.quirk, soft, label = "quirk")
     val smile by animateFloatAsState(to.smile, soft, label = "smile"); val mouth by animateFloatAsState(to.mouth, soft, label = "mouth"); val tilt by animateFloatAsState(to.tilt, soft, label = "tilt")
     val lid = remember { Animatable(1f) }; val lookX = remember { Animatable(0f) }; val sway = remember { Animatable(0f) }; val talk = remember { Animatable(0f) }; val roll = remember { Animatable(0f) }
     val vigor by animateFloatAsState(pep.vigor, tween(900), label = "vigor"); val charge by animateFloatAsState(if (pep.charging) 1f else 0f, spring(0.45f, 200f), label = "charge")
-    val lamp by animateFloatAsState(if (outfit.lamp) 1f else 0f, tween(900), label = "lamp"); val cool by animateFloatAsState(if (outfit.shades) 1f else 0f, spring(0.55f, 180f), label = "shades"); val hide by animateFloatAsState(if (mood == Mood.Hiding) 1f else 0f, spring(0.6f, 600f), label = "hide")
+    val lamp by animateFloatAsState(if (outfit.lamp) 1f else 0f, tween(900), label = "lamp"); val cool by animateFloatAsState(if (outfit.shades || wear.specs == Specs.Shades) 1f else 0f, spring(0.55f, 180f), label = "shades"); val hide by animateFloatAsState(if (mood == Mood.Hiding) 1f else 0f, spring(0.6f, 600f), label = "hide")
     val hand = remember { Animatable(if (mood == Mood.Waving) 1f else 0f) }; val shake = remember { Animatable(0f) }
     val yawn = remember { Animatable(0f) }; val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }; val awake by Buddy.awake.collectAsState(); val worn = pep.vigor < 0.6f
     if (motionOn()) {
@@ -222,7 +228,7 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
             // Its head turns to you. Asleep, dizzy or flat on a wall it doesn't, flying it looks where it goes, and thinking it looks away a bit.
             val heed = when (mood) { Mood.Sleepy, Mood.Dizzy, Mood.Splat -> 0f; Mood.Thinking -> 0.5f; else -> 1f } * (1f - fast) * (if (look == BuddyLook.Bot) 0.42f else 1f) * if (body) 1f else 0f
             val yaw = turned.headX * Turned.FAR * heed; val pitch = turned.headY * Turned.FAR * heed
-            if (body) body(look, d, c, 1f - vigor, Offset(yaw, pitch))
+            if (body) { cape(wear.neck, d, c); body(look, d, c, 1f - vigor, Offset(yaw, pitch), wear.paint) }
             if (body && charge > 0f) charged(look, d, c, pep.colors, charge.coerceIn(0f, 1f), pep.level ?: 100, clock.floatValue)
             // The moods that show nothing else show how tired it is.
             val slump = if (mood == Mood.Calm || mood == Mood.Peeking || mood == Mood.Curious || mood == Mood.Working) 1f - vigor else 0f
@@ -230,7 +236,10 @@ fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
                 size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile - 0.65f * slump, maxOf(mouth, fast, yawn.value), cross = to.cross)
             rotate(tilt + sway.value, c) { face(look, d, c, f, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f))
                 val turn = Offset(yaw, pitch) * (d * 0.36f)
-                if (cool > 0.01f) shades(d, c + turn, cool); if (body && outfit.hat != Hat.None) hat(outfit.hat, d, c + turn * 0.35f); if (hide > 0.01f) hiding(look, d, c + turn, hide) }
+                // The sun wins from other glasses, and your own hat from the day's.
+                if (cool > 0.01f) shades(d, c + turn, cool) else specs(wear.specs, d, c + turn)
+                if (body) { neck(wear.neck, d, c + turn * 0.2f); if (wear.top != Topper.None) topper(wear.top, d, c + turn * 0.35f) else if (outfit.hat != Hat.None) hat(outfit.hat, d, c + turn * 0.35f) }
+                if (hide > 0.01f) hiding(look, d, c + turn, hide) }
         }
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
@@ -311,10 +320,10 @@ private fun DrawScope.charged(look: BuddyLook, d: Float, c: Offset, colors: List
 }
 
 /** [worn] is how far down its battery is, 0..1: its colours go dull, and then red. */
-private fun DrawScope.body(look: BuddyLook, d: Float, c: Offset, worn: Float, to: Offset = Offset.Zero) {
+private fun DrawScope.body(look: BuddyLook, d: Float, c: Offset, worn: Float, to: Offset = Offset.Zero, paint: Paint = Paint.Sky) {
     // Turned, more of its side shows on the far side of the black, and the shine moves over the ball.
     val dark = c + to * (d * 0.024f); val shine = to * (d * 0.10f)
-    val all = Brush.linearGradient(listOf(lerp(Color(0xFF8E7CFF), Color(0xFFB04A5C), worn * 0.85f), lerp(Color(0xFF4FC3F7), Color(0xFF7A5566), worn * 0.85f)), c - Offset(d / 2, d / 2), c + Offset(d / 2, d / 2))
+    val all = Brush.linearGradient(listOf(lerp(Color(paint.a), Color(0xFFB04A5C), worn * 0.85f), lerp(Color(paint.b), Color(0xFF7A5566), worn * 0.85f)), c - Offset(d / 2, d / 2), c + Offset(d / 2, d / 2))
     when (look) {
         BuddyLook.Dots -> { drawCircle(all, d * 0.47f, c); drawCircle(INK, d * 0.435f, dark); drawCircle(Color.White.copy(alpha = 0.10f), d * 0.16f, c + shine + Offset(-d * 0.17f, -d * 0.24f)) }
         BuddyLook.Bot -> {

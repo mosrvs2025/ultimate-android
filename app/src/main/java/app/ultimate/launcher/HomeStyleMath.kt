@@ -60,6 +60,17 @@ object StyleMath {
 
     fun dialVisible(angle: Float): Boolean = angle >= START - 0.01f && angle <= END + 0.01f
 
+    /** How much of an app shows at [angle]: all of it on the arc, and less and less just past either end, so it comes and goes softly. */
+    fun dialFade(angle: Float): Float { val out = max(START - angle, angle - END).coerceAtLeast(0f); val t = (1f - out / FADE).coerceIn(0f, 1f); return t * t * (3 - 2 * t) }
+    const val FADE = 10f
+    /** How much bigger the one in the middle is; its neighbours a little, so the size runs along the arc as it turns. */
+    fun dialSwell(angle: Float, stepDeg: Float = STEP): Float { val t = (1f - kotlin.math.abs(angle - (START + END) / 2f) / stepDeg).coerceIn(0f, 1f); return 1f + 0.35f * t * t * (3 - 2 * t) }
+    /** Where it comes to rest after a flick of [speed] degrees a second: further on, with an app in the middle. */
+    fun dialRest(offsetDeg: Float, speed: Float, count: Int, stepDeg: Float = STEP): Float {
+        val mid = (START + END) / 2f - START; val to = dialClamp(offsetDeg + (speed * 0.22f).coerceIn(-140f, 140f), count, stepDeg)
+        return dialClamp(((to + mid) / stepDeg).roundToInt() * stepDeg - mid, count, stepDeg)
+    }
+
     /** The ring can't be turned past its first or last app. */
     fun dialClamp(offsetDeg: Float, count: Int, stepDeg: Float = STEP): Float = offsetDeg.coerceIn(0f, max(0, count - 1) * stepDeg)
 

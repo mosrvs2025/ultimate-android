@@ -9,7 +9,9 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Let a spell land on the phone you're standing at. It needs a map of your phones in Octopus Mesh, and when it isn't sure, your own phone answers.
 - New in Echo, and still an experiment: See in the dark. Hold the phone out, turn once around slowly, and it draws the walls it hears. No camera, no light.
 - Echo has a bat now, tells left from right better once it is calibrated, and waits when you slide the phone instead of mistaking that for a hand.
-- The dial on home turns in one smooth move. The cards above and below used to vanish for a moment on the way; now they fade out gently.
+- Dress me up. There are 14 outfits, and hats, glasses, capes and colors to mix, all under Floating helper. Or just say “dress up as a pirate”.
+- Call me whatever you like: say “your name is Max” or type it in. And pick how I talk to you: cheeky, sweet, chill, hype, grumpy or fancy.
+- The dial on home turns in one smooth move. The cards above and below used to vanish for a moment on the way; now they fade out gently. The ring of apps glides on after a flick too.
 
 ## 3.59.0
 - Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.
