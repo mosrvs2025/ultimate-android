@@ -19,6 +19,7 @@ object Fresh {
         FreshThing("park", "3.55.0", "Start the dash cam on your next drive. When you've parked, just take me out of the holder and I'll finish up.", "drive", uses = "drive"),
         FreshThing("that", "3.58.0", "Take a photo, then tell me \u201csend that\u201d. I know which one you mean.", "orb"),
         FreshThing("glance", "3.58.0", "Open Who needs me on your watch. You feel how many matter, without looking.", "watch", uses = "watch"),
+        FreshThing("notnow", "3.58.0", "Hold a suggestion above your favourites and say not now. I won't offer it at that time for two weeks.", "launcher"),
         FreshThing("start", "3.57.0", "Tap the round button in the bottom left of home. There's a whole Start menu in there now.", "launcher"),
         FreshThing("dig", "3.53.0", "Slide the clock on home, then pull down. You can go back through your last four weeks.", "launcher"),
         FreshThing("peek", "3.53.0", "Cover the top of your phone for a second, then take your hand away.", "orb"),

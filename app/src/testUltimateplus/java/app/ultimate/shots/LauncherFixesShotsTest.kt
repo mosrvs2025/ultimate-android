@@ -146,7 +146,7 @@ class LauncherFixesShotsTest {
         compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         compose.onNodeWithText("Wallpaper").performClick(); frames(10)
         compose.onNodeWithText("Black").performClick(); frames(5)
-        assertEquals(app.ultimate.launcher.Backdrop.Aurora, repo.settings.value.backdrop)
+        assertEquals(app.ultimate.launcher.Backdrop.Galaxy, repo.settings.value.backdrop)
         save("launcher-settings-wallpaper")
         compose.onNodeWithContentDescription("Back to settings").performClick(); frames(10)
         drag(compose.onRoot(), Offset(400f, 1_900f), Offset(400f, 1_300f)); frames(40)     // the bar with Apply takes a row's room

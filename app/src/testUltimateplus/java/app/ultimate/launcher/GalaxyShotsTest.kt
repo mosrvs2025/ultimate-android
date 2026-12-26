@@ -58,7 +58,7 @@ class GalaxyShotsTest {
         repo.update { it.copy(clockLayout = ClockLayout.Digital, taskbar = taskbar) }
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { LauncherHome(repo, 0, {}, autoLoad = false, onPerson = {}) } }
-        repeat(4) { settle(500); Thread.sleep(120) }
+        repeat(4) { settle(500); java.lang.Thread.sleep(120) }
         return repo
     }
 

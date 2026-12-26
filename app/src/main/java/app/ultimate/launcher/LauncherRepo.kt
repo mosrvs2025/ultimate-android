@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.orb.Fresh
 import app.ultimate.core.orSay
 import app.ultimate.moments.DriveFacts
 import app.ultimate.moments.MomentFacts
@@ -261,7 +262,7 @@ class LauncherRepo(context: Context) {
     }
 
     /** "Not now" on a suggestion, or taking that back. */
-    fun notNow(pkg: String, undo: Boolean = false) { habits.notNow(pkg, undo); if (!undo) app.ultimate.orb.Fresh.did(app, "notnow") }
+    fun notNow(pkg: String, undo: Boolean = false) { habits.notNow(pkg, undo); if (!undo) Fresh.did(app, "notnow") }
 
     /** Where the finger was, so the app opens out of what you tapped. */
     internal val touched = TouchedAt()
