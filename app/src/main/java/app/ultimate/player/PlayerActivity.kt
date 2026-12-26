@@ -1,5 +1,7 @@
 package app.ultimate.player
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 import android.content.ComponentName
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -97,10 +99,15 @@ import kotlinx.coroutines.guava.await
 class PlayerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val uri = intent?.data ?: run { finish(); return }
-        val type = intent.type ?: contentResolver.getType(uri) ?: ""
-        setContent { UltimateTheme { PlayerScreen(uri, type, onClose = { finish() }) } }
+        if (intent?.data == null) { finish(); return }
+        asked = intent
+        setContent { UltimateTheme { asked?.let { i -> val uri = i.data ?: return@let; val type = i.type ?: contentResolver.getType(uri) ?: ""
+            androidx.compose.runtime.key(uri) { PlayerScreen(uri, type, i.getBooleanExtra(Reopen.BACK, false), onClose = { finish() }) } } } }
     }
+
+    /** What to show: the same page is used again when you come back to it from its card. */
+    private var asked by mutableStateOf<Intent?>(null)
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); if (intent.data != null) { setIntent(intent); asked = intent } }
 }
 
 private fun nameOf(c: android.content.Context, uri: Uri) = runCatching {
@@ -121,8 +128,14 @@ private fun art(c: android.content.Context, uri: Uri): android.graphics.Bitmap? 
     MediaMetadataRetriever().run { setDataSource(c, uri); embeddedPicture.also { release() } }?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
 }.getOrNull()
 
+/** A small picture of a video for its card and the lock screen. */
+private fun still(c: android.content.Context, uri: Uri): ByteArray? = runCatching {
+    val b = c.contentResolver.loadThumbnail(uri, android.util.Size(480, 480), null)
+    java.io.ByteArrayOutputStream().also { b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, it) }.toByteArray()
+}.getOrNull()
+
 @Composable
-private fun PlayerScreen(uri: Uri, type: String, onClose: () -> Unit) {
+private fun PlayerScreen(uri: Uri, type: String, back: Boolean, onClose: () -> Unit) {
     val c = LocalContext.current
     if (type.startsWith("image")) {
         Column(Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding()) {
@@ -135,14 +148,20 @@ private fun PlayerScreen(uri: Uri, type: String, onClose: () -> Unit) {
     LaunchedEffect(uri) {
         val ctl = runCatching { MediaController.Builder(c, SessionToken(c, ComponentName(c, PlaybackService::class.java))).buildAsync().await() }.getOrNull() ?: return@LaunchedEffect
         val video = type.startsWith("video")
+        // Coming back to what is on already: leave it exactly where it is.
+        if (back && ctl.mediaItemCount > 0 && ctl.currentMediaItem?.mediaId == uri.toString()) { controller = ctl; return@LaunchedEffect }
+        val thumb = if (video) withContext(Dispatchers.IO) { still(c, uri) } else null
         val queue = if (video) listOf(uri) else queueFor(c, uri)
         val start = queue.indexOfFirst { it == uri }.coerceAtLeast(0)
-        ctl.setMediaItems(queue.map { u -> MediaItem.Builder().setUri(u).setMediaMetadata(MediaMetadata.Builder().setTitle(nameOf(c, u)).build()).build() }, if (queue[start] == uri) start else 0, 0)
+        ctl.setMediaItems(queue.map { u -> MediaItem.Builder().setUri(u).setMediaId(u.toString()).setMediaMetadata(MediaMetadata.Builder().setTitle(Reopen.title(nameOf(c, u))).setExtras(Bundle().apply { putString(PlaybackService.TYPE, type) }).apply { if (thumb != null) setArtworkData(thumb, MediaMetadata.PICTURE_TYPE_OTHER) }.build()).build() }, if (queue[start] == uri) start else 0, 0)
         ctl.prepare(); ctl.play(); controller = ctl
     }
     DisposableEffect(Unit) { onDispose { controller?.release() } }
     val ctl = controller
-    if (type.startsWith("video")) VideoPlayer(ctl, nameOf(c, uri), uri, type, onClose) else MusicPlayer(ctl, uri, type, onClose)
+    // Closing a video ends it. Going Home instead keeps it, with its card there to come back by.
+    val done = { ctl?.stop(); ctl?.clearMediaItems(); onClose() }
+    if (type.startsWith("video")) androidx.activity.compose.BackHandler { done() }
+    if (type.startsWith("video")) VideoPlayer(ctl, Reopen.title(nameOf(c, uri)), uri, type, done) else MusicPlayer(ctl, uri, type, onClose)
 }
 
 @Composable

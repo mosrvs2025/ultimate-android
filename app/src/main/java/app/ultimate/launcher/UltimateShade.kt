@@ -1,5 +1,10 @@
 package app.ultimate.launcher
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
+import app.ultimate.capture.CaptureMath
+import app.ultimate.capture.RecordingLine
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -121,13 +126,15 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
     val track = rememberTrack()
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun away(then: () -> Unit) { pull.close(); then() }
+    // His face is in here, so the one that floats steps aside until it is up again.
+    DisposableEffect(Unit) { Buddy.shade.value = true; onDispose { Buddy.shade.value = false } }
 
     CompositionLocalProvider(LocalLook provides look, LocalLauncherTheme provides th) {
         BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { pull.sized(it.height.toFloat()) }
             .graphicsLayer { translationY = (pull.at - 1f) * size.height }
             .drawBehind {
                 val deep = look.sheet.copy(alpha = 1f)
-                val a = if (host.blurred) 0.74f else 0.965f
+                val a = if (host.blurred) 0.74f else 1f
                 drawRect(Brush.verticalGradient(listOf(th.b.copy(alpha = 0.16f).compositeOver(deep), deep, th.a.copy(alpha = 0.10f).compositeOver(deep))), alpha = a)
                 drawRect(Brush.radialGradient(listOf(th.a.copy(alpha = 0.26f), Color.Transparent), Offset(size.width * 0.12f, 0f), size.maxDimension * 0.5f))
                 // The lower edge glows while it is on its way.
@@ -141,6 +148,7 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
             val controls: @Composable () -> Unit = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Part(pull, 0) { Top(now, hidden) { hidden = !hidden; prefs.edit().putBoolean("private", hidden).apply() } }
+                    RecordingLine(look.fg, look.face) { pull.close() }
                     Part(pull, 1) { Controls(host, app, ink, ::away) }
                     if (track != null) Part(pull, 2) { Playing(track, ink) { away { openPlayer(context, track, null) } } }
                 }
@@ -176,7 +184,7 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
             val gap = Arrangement.spacedBy(10.dp)
             Row(Modifier.fillMaxSize().nestedScroll(pull.scroll), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
                 if (wide) LazyColumn(Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(top = 14.dp, bottom = 26.dp)) { item { controls() } }
-                LazyColumn(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = gap, contentPadding = PaddingValues(top = 14.dp)) {
+                LazyColumn(Modifier.weight(1f).fillMaxHeight().fadeBelow(34.dp), verticalArrangement = gap, contentPadding = PaddingValues(top = 14.dp)) {
                     if (!wide) item(key = "controls") { controls() }
                     alerts()
                 }
@@ -185,6 +193,10 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
         }
     }
 }
+
+/** What scrolls past fades out before it meets the little bar at the bottom. */
+private fun Modifier.fadeBelow(h: Dp): Modifier = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent { drawContent(); drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - h.toPx(), size.height - h.toPx() * 0.25f), blendMode = BlendMode.DstIn) }
 
 /** Each part grows into its place a little after the one above it (it never leaves its place, so nothing overlaps), all from how far the finger has pulled. */
 @Composable
@@ -248,7 +260,7 @@ private fun Controls(host: ShadeHost, app: UltimateApp, ink: Color, away: (() ->
         })
         add(ShadeTile("Rotate", Icons.Rounded.ScreenRotation, turns) { if (mayWrite) { EdgeControls.toggleRotation(context); tick++ } else page(EdgeControls.writeSettingsIntent(context)) })
         host.screenshot?.let { shot -> add(ShadeTile("Picture", Icons.Rounded.Screenshot) { away(shot) }) }
-        if (app.tools.any { it.id == "capture" }) add(ShadeTile("Record", Icons.Rounded.FiberManualRecord, recording.takeIf { it }) { away(host.record) })
+        if (app.tools.any { it.id == "capture" }) add(ShadeTile(if (filming.busy) CaptureMath.clock(filming.ms) else if (recording) "Recording" else "Record", Icons.Rounded.FiberManualRecord, recording.takeIf { it }) { away(host.record) })
         if (app.tools.any { it.id == "mesh" }) add(ShadeTile("Mesh", Icons.Rounded.Hub) { away { host.tool("mesh") } })
         host.lock?.let { lock -> add(ShadeTile("Lock", Icons.Rounded.Lock) { away(lock) }) }
         add(ShadeTile("Settings", Icons.Rounded.Settings) { page(Intent(Settings.ACTION_SETTINGS)) })

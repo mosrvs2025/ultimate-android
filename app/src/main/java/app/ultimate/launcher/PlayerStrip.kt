@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.player.openFrom
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -164,7 +165,7 @@ internal fun sendTransport(context: Context, track: Track?, action: Transport) {
 internal fun openPlayer(context: Context, track: Track?, fallback: String?, launch: ((String) -> Boolean)? = null) {
     val c = track?.controller
     val pkg = c?.packageName ?: fallback
-    val opened = runCatching { c?.sessionActivity?.let { it.send(); true } ?: false }.getOrDefault(false)
+    val opened = runCatching { c?.sessionActivity?.openFrom(context) ?: false }.getOrDefault(false)
     if (opened) return
     if (pkg != null && runCatching { launch?.invoke(pkg) }.getOrNull() == true) return
     runCatching {

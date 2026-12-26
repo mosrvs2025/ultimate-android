@@ -57,20 +57,30 @@ class ScreenTape(
     @Volatile private var pausedAt = 0L
 
     fun start() {
-        val codec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC); video = codec
-        codec.configure(MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, CaptureMath.bitrate(width, height, fps)); setInteger(MediaFormat.KEY_FRAME_RATE, fps); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 2)
-            // A still screen sends nothing by itself; without this a quiet moment would be a hole in the video.
-            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)
-            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
-        }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        // The newer format first. A phone that can't do it at this size gets the old one, which needs more room.
+        val codec = if (small(width, height)) runCatching { encoder(MediaFormat.MIMETYPE_VIDEO_HEVC) }.getOrNull() ?: encoder(MediaFormat.MIMETYPE_VIDEO_AVC) else encoder(MediaFormat.MIMETYPE_VIDEO_AVC)
+        video = codec
         input = codec.createInputSurface(); codec.start()
         if (hear != Hear.Nothing) openSound()
         t0 = nowUs()
         display = projection.createVirtualDisplay("Ultimate capture", width, height, dpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, input, null, null)
         pictures = thread(name = "tape-picture") { guard("picture") { drain(codec, 0) { !stopping } } }
         audio?.let { a -> sounds = thread(name = "tape-sound") { guard("sound") { listen(a) } } }
+    }
+
+    /** Ready to start. It spends bits only where something moves, when the phone's encoder can. */
+    private fun encoder(mime: String): MediaCodec {
+        val codec = MediaCodec.createEncoderByType(mime)
+        val vary = runCatching { codec.codecInfo.getCapabilitiesForType(mime).encoderCapabilities.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR) }.getOrDefault(false)
+        try { codec.configure(MediaFormat.createVideoFormat(mime, width, height).apply {
+            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+            setInteger(MediaFormat.KEY_BIT_RATE, CaptureMath.bitrate(width, height, fps, mime == MediaFormat.MIMETYPE_VIDEO_HEVC)); setInteger(MediaFormat.KEY_FRAME_RATE, fps); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+            if (vary) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
+            // A still screen sends nothing by itself; without this a quiet moment would be a hole in the video.
+            setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)
+            setFloat(MediaFormat.KEY_MAX_FPS_TO_ENCODER, fps.toFloat())
+        }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE) } catch (t: Throwable) { codec.release(); throw t }
+        return codec
     }
 
     private fun guard(what: String, block: () -> Unit) { try { block() } catch (t: Throwable) { if (!stopping) onBroken("The $what stopped: ${t.message ?: t.javaClass.simpleName}") } }
@@ -88,7 +98,7 @@ class ScreenTape(
         if (mic == null && phone == null) return
         audio = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
             configure(MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, RATE, 2).apply {
-                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, 160_000); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CHUNK * 4)
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC); setInteger(MediaFormat.KEY_BIT_RATE, CaptureMath.soundRate(hear)); setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, CHUNK * 4)
             }, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
             start()
         }
@@ -181,6 +191,9 @@ class ScreenTape(
         private const val CHUNK = 1024
         private const val LATE_US = 120_000L
         const val HOLD_US = 1_800_000L
+
+        /** Whether the phone has a chip for the newer format at this size; doing it in software would be slow and warm. */
+        private fun small(w: Int, h: Int) = runCatching { MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.any { it.isEncoder && it.isHardwareAccelerated && MediaFormat.MIMETYPE_VIDEO_HEVC in it.supportedTypes && it.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC).videoCapabilities?.isSizeSupported(w, h) == true } }.getOrDefault(false)
 
         /** The largest size this phone's encoder takes for [w] x [h]. */
         fun fit(w: Int, h: Int, short: Int): Pair<Int, Int> {

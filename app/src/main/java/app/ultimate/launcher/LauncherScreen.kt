@@ -514,6 +514,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { if (clockOpen) closeMonth() else clockOpen = true; repo.hints.finish(HomeHint.Month) } },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
+                                if (!clockOpen && !travel.on) app.ultimate.capture.RecordingLine(LocalLook.current.fg, LocalLook.current.face, Modifier.padding(top = 14.dp))
                                 if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && !travel.on && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
                                 androidx.compose.animation.AnimatedVisibility(travel.on,
                                     enter = if (motion) androidx.compose.animation.expandVertically(spring(0.8f, Spring.StiffnessMedium), expandFrom = Alignment.Top) + androidx.compose.animation.fadeIn() else androidx.compose.animation.EnterTransition.None,

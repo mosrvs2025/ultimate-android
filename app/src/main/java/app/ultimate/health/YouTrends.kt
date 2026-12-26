@@ -1,5 +1,7 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseTitle
+import app.ultimate.core.alive.housePane
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
@@ -150,7 +152,7 @@ internal fun YouTrendsView(
             title = "Trends",
             look = look,
             trailing = {
-                Text(range.label, color = look.dim, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                Text(range.label, color = look.dim, fontSize = 11.sp, fontFamily = houseTitle(look))
             },
         ) {
             RangeSelectorBar(
@@ -287,9 +289,7 @@ private fun RangeSelectorBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(barBg)
-            .border(BorderStroke(1.dp, look.grid.copy(alpha = 0.55f)), RoundedCornerShape(14.dp))
+            .housePane(barBg, look.grid.copy(alpha = 0.55f), 24.dp)
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
@@ -372,7 +372,7 @@ private fun TrendInsightsCard(
                     "${insights.size} noted",
                     color = look.dim,
                     fontSize = 11.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = houseTitle(look),
                 )
             }
         },
@@ -434,7 +434,7 @@ private fun TrendInsightsCard(
                                     factor,
                                     color = look.dim,
                                     fontSize = 11.sp,
-                                    fontFamily = FontFamily.Monospace,
+                                    fontFamily = houseTitle(look),
                                 )
                             }
                         }
@@ -522,9 +522,7 @@ private fun TrendChartCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(bg)
-            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(20.dp))
+            .housePane(bg, borderColor, 24.dp)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -568,7 +566,7 @@ private fun TrendChartCard(
                     color = accent,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = houseTitle(look),
                 )
             }
             Box(
@@ -668,21 +666,21 @@ private fun TrendChartCard(
                     LocalDate.ofEpochDay(firstDay).format(shortFmt),
                     color = look.dim.copy(alpha = 0.78f),
                     fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = houseTitle(look),
                 )
                 if (overlay != null) {
                     Text(
                         "— ${summary.series.label}   ┄ ${overlay.signal.shortLabel}",
                         color = look.dim.copy(alpha = 0.85f),
                         fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
+                        fontFamily = houseTitle(look),
                     )
                 }
                 Text(
                     "Today",
                     color = look.dim.copy(alpha = 0.78f),
                     fontSize = 10.sp,
-                    fontFamily = FontFamily.Monospace,
+                    fontFamily = houseTitle(look),
                 )
             }
         }

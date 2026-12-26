@@ -1,5 +1,10 @@
 package app.ultimate.timeline
 
+import app.ultimate.health.YouCapture
+import app.ultimate.capture.Mode
+import app.ultimate.capture.Capture
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.collectAsState
 import app.ultimate.core.glassFill
 import app.ultimate.health.ActivityScreen
 import app.ultimate.health.SecureWindowEffect
@@ -162,6 +167,12 @@ internal fun YouScreen(app: UltimateApp, query: String?, onExit: () -> Unit, sou
         })
     }) { pad ->
         Column(Modifier.padding(pad)) {
+            val filming by Capture.state.collectAsState()
+            if (filming.busy && filming.mode == Mode.Screen && !YouCapture.allowed(context))
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("You is private, so it's black in your recording.", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton({ YouCapture.set(context, true) }) { Text("Show it") }
+                }
             if (tabs.size > 1) GooeyTabs(tabs, tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
             when (tabs[tab]) {
                 "Today" -> YouToday(app, initialFocusFullCheckIn = target == YouTarget.CheckIn,

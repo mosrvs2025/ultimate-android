@@ -1,5 +1,7 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseTitle
+import app.ultimate.core.alive.housePane
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -335,9 +337,7 @@ internal fun GlowingOrbControl(
     Row(
         modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(cardBg)
-            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(18.dp))
+            .housePane(cardBg, borderColor, 20.dp, edge = borderColor)
             .padding(horizontal = if (compact) 10.dp else 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(if (compact) 10.dp else 12.dp),
@@ -421,7 +421,7 @@ internal fun GlowingOrbControl(
                 },
                 fontSize = if (compact) 16.sp else 18.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace,
+                fontFamily = houseTitle(look),
             )
         }
 
@@ -645,7 +645,7 @@ private fun OrbStepRail(
                             color = if (active) accent else if (filled) look.fg else look.dim,
                             fontSize = if (active) 12.sp else 11.sp,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            fontFamily = FontFamily.Monospace,
+                            fontFamily = houseTitle(look),
                         )
                     }
                 }

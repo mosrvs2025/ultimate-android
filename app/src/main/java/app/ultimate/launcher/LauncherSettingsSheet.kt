@@ -148,7 +148,7 @@ internal fun LauncherSettingsSheet(
             if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
             val stage = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.27f).coerceIn(180f, 250f)
             Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp)) { FxStage(shown.effects, shown.accent.a, shown.accent.b, stage.dp) }
-        } else if (current != null && current.launcherOnly && current != SettingsPage.Charging) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
+        } else if (current != null && current.launcherOnly && current != SettingsPage.Charging && current != SettingsPage.EdgeGestures) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
         if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher, hubList) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {

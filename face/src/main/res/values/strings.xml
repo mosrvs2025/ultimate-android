@@ -2,9 +2,11 @@
     <string name="app_name">Alfie</string>
     <string name="colors">Colours</string>
     <string name="styles">Style</string>
-    <string name="slot_1">Top</string>
-    <string name="slot_2">Bottom</string>
-    <string name="style_info">Info</string>
+    <string name="slot_11">Top left</string>
+    <string name="slot_12">Top right</string>
+    <string name="slot_13">Bottom left</string>
+    <string name="slot_14">Bottom right</string>
+    <string name="slot_15">Under the time</string>
     <string name="style_alfie">Alfie</string>
     <string name="style_orbit">Orbit</string>
     <string name="style_rings">Rings</string>

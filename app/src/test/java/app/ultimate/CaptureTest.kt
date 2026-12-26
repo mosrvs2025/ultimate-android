@@ -54,4 +54,20 @@ class CaptureTest {
         assertEquals("0:07", CaptureMath.clock(7_900)); assertEquals("1:01:01", CaptureMath.clock(3_661_000)); assertEquals("48 MB", CaptureMath.size(48_300_000)); assertEquals("1.5 GB", CaptureMath.size(1_500_000_000))
         assertEquals(0f, CaptureMath.loud(ShortArray(64)), 0f); assertEquals(1f, CaptureMath.loud(ShortArray(64) { 30_000 }), 0f)
     }
+
+    @Test fun aScreenRecordingIsSmallFromTheStart() {
+        val normal = CaptureMath.minute(1080, 2652, 30, Hear.Me); assertTrue("$normal", normal in 10_000_000..20_000_000)
+        assertTrue("the old format needs more", CaptureMath.bitrate(1080, 2652, 30, small = false) > CaptureMath.bitrate(1080, 2652, 30))
+        val smooth = CaptureMath.bitrate(1080, 2652, 60).toDouble() / CaptureMath.bitrate(1080, 2652, 30); assertEquals(1.5, smooth, 0.01)
+        assertEquals("a tiny picture still gets enough to read", 700_000, CaptureMath.bitrate(320, 480, 30))
+        assertEquals("no sound, no bytes for it", CaptureMath.minute(1080, 2400, 30, Hear.Me) - 480_000, CaptureMath.minute(1080, 2400, 30, Hear.Nothing))
+    }
+
+    @Test fun anArrowPointsWhereItEnds() {
+        fun at(x: Int, y: Int) = androidx.compose.ui.geometry.Offset(x.toFloat(), y.toFloat())
+        val (l, r) = app.ultimate.capture.InkMath.head(at(0, 0), at(200, 0), 40f)
+        assertTrue(l.x < 200 && r.x < 200); assertEquals(l.x, r.x, 0.01f); assertEquals(-l.y, r.y, 0.01f)
+        val ink = app.ultimate.capture.Ink(androidx.compose.ui.graphics.Color.Red, true, listOf(at(5, 5), at(8, 5)))
+        assertTrue("a slip is no arrow", !app.ultimate.capture.InkMath.keep(ink, 16f)); assertTrue("but it is a dot", app.ultimate.capture.InkMath.keep(ink.copy(arrow = false), 16f))
+    }
 }

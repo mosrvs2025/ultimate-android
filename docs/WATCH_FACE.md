@@ -7,14 +7,23 @@ It needs Wear OS 5 or newer.
 
 | Style | What moves |
 |---|---|
-| Info | Heart rate top left, battery top right, steps bottom right, date and weather bottom left, each with its own arc. Tap the heart, the battery or the date to open it. The weather is the watch's own; without it, the day stands there alone |
-| Alfie | Blinks, looks around, and his eyes follow the tilt of your wrist. Asleep from 11 at night, droopy at 15% battery, happy when you reach your step goal. The ring is the battery |
+| Alfie | Blinks, looks around, and his eyes follow the tilt of your wrist. Asleep from 11 at night, droopy at 15% battery, happy when you reach your step goal. He stands above the time |
 | Orbit | Hours, minutes and seconds circle as three lights |
 | Rings | Steps, battery and seconds, with your heart rate |
 | Liquid | Stands as high as the watch's battery |
 | Neon | Big digits that breathe |
 
-Hold the face and tap the pencil to change the style, one of eight sets of colours, and what the two small places show: your next event, sunrise, recent apps, whatever your watch offers.
+Every style has five places, one in each corner and one under the time:
+
+| Place | Left alone, it shows |
+|---|---|
+| Top left | Your heart rate, on an arc from 40 to 180 |
+| Top right | The watch's battery |
+| Bottom left | The date, the sky now, and today's highest and lowest. Without weather, the date alone |
+| Bottom right | Your next event |
+| Under the time | Steps |
+
+Hold the face and tap the pencil to change the style, one of eight sets of colours, and any of the five: recent apps, sunrise, the timer, whatever your watch offers. What has a scale becomes an arc, words run along the edge, and a picture stands in the corner. To get what the face shows by itself back, choose Empty.
 
 When the wrist is down it is a thin clock on black, and nothing moves.
 

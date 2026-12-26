@@ -37,10 +37,19 @@ data class ZoneSplit(val start: Float = 0.15f, val topEnd: Float = 0.38f, val bo
         else -> Zone.BOTTOM
     }
 
+    val length get() = end - start
+    val centre get() = (start + end) / 2f
+
+    /** The handle as long and as high up as asked, its three zones in the same proportions. Kept on the screen. */
+    fun placed(length: Float, centre: Float): ZoneSplit {
+        val l = length.coerceIn(0.2f, 1f); val s = (centre - l / 2f).coerceIn(0f, 1f - l); val now = sane(); val k = l / now.length
+        return ZoneSplit(s, s + (now.topEnd - now.start) * k, s + (now.bottomStart - now.start) * k, s + l).sane()
+    }
+
     /** The same split, kept in order and inside the screen whatever was typed or dragged. */
     fun sane(): ZoneSplit {
-        val s = start.coerceIn(0f, 0.45f); val e = end.coerceIn(0.55f, 1f).coerceAtLeast(s + 0.2f)
-        val t = topEnd.coerceIn(s + 0.05f, e - 0.10f); val b = bottomStart.coerceIn(t + 0.05f, e - 0.05f)
+        val s = start.coerceIn(0f, 0.8f); val e = end.coerceIn(0.2f, 1f).coerceAtLeast(s + 0.2f)
+        val t = topEnd.coerceIn(s + 0.05f, e - 0.10f); val b = bottomStart.coerceAtLeast(t + 0.05f).coerceAtMost(e - 0.05f)
         return ZoneSplit(s, t, b, e)
     }
 }

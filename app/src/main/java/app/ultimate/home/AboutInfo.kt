@@ -73,6 +73,18 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.56.0", listOf(
+            "Screen recordings are small from the start. They aim for about a quarter of the size they had, so there's nothing to compress before you send one.",
+            "Your taps show in the recording. A dot follows your finger in Ultimate, and in other apps what you press gets a ring. Never on a keyboard, a password or a private page.",
+            "Draw on your screen while you record. A small pen waits at the edge: circle something, point with an arrow, take it back, then tap the tick.",
+            "My watch face has five places around me: heart, battery, date and weather, your next event, and steps under the time. Hold the face to put anything you like in each, like recent apps.",
+            "The app's icon is me now, glancing up at you. On the watch too.",
+            "You always see that a recording is running: how long, and Stop, on home and in the shade.",
+            "Tap what's playing and it takes you back to that very song or video, right where it was.",
+            "Edge gestures has one switch at the top, and can take over from One Hand Operation +: uninstall it from here, then see your battery before and since.",
+            "You looks like the rest of the app all the way down, and Chakras fits on its button.",
+            "Smaller things: recordings have names like Video from 7:34 PM, suggestions say when in plain words, and I step aside when the shade is down.",
+        ), tries = listOf("capture", "watch")),
         Entry("3.55.0", listOf(
             "The dash cam knows when you've parked. Take the phone out of its holder, or switch the car off, and I save the spot, stop filming and tell you how the drive went. You get a few seconds to say no.",
             "A red light or a queue isn't parking, so it waits. If you're just still for a while, I ask.",

@@ -1,5 +1,8 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.houseTitle
+import app.ultimate.core.LocalAlive
+import app.ultimate.core.alive.housePane
 import app.ultimate.core.alive.houseBackdrop
 import app.ultimate.core.alive.houseContainer
 import app.ultimate.core.alive.houseLook
@@ -571,7 +574,8 @@ fun YouTodayContent(
     val look = houseLook()
     val motion = motionOn()
     CompositionLocalProvider(LocalLook provides look) {
-        val bgColors = if (look.light) Backdrop.Paper.colors else Backdrop.Pulse.colors
+        // The app's own light is behind this page; only a page with its own backdrop gets ruled lines.
+        val ruled = LocalAlive.current == null
         val ruleColor = look.grid.copy(alpha = if (look.light) 0.30f else 0.35f)
         val todayEntries = remember(state.entries, state.today) { YouJournalMath.forDayNewestFirst(state.entries, state.today) }
         val latestMood = remember(state.entries, state.today) { YouJournalMath.latestMoodForDay(state.entries, state.today) }
@@ -585,7 +589,7 @@ fun YouTodayContent(
         BoxWithConstraints(
             modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(bgColors))
+                .houseBackdrop(look)
                 .drawBehind {
                     // Restrained, hand-inked background tint wash derived from today's reflective ratings
                     if (atmosphere.hasReadings && atmosphere.washAlpha > 0f) {
@@ -600,6 +604,7 @@ fun YouTodayContent(
                                 endY = size.height * 0.85f,
                             ),
                         )
+                        if (!ruled) return@drawBehind
                         // Subtle hand-inked meridian arc along the upper margin
                         val arcR = size.width * 0.68f
                         drawArc(
@@ -615,6 +620,7 @@ fun YouTodayContent(
                             ),
                         )
                     }
+                    if (!ruled) return@drawBehind
                     val step = 44.dp.toPx()
                     val tintedRule = if (atmosphere.hasReadings) {
                         atmosphere.lineTint.copy(alpha = ruleColor.alpha * 0.34f)
@@ -641,7 +647,6 @@ fun YouTodayContent(
                 YouLensBar(
                     lens = state.lens,
                     todayCount = todayEntries.size,
-                    chakraReadings = chakraReadings,
                     look = look,
                     compact = compact,
                     onSelect = onSelectLens,
@@ -820,153 +825,30 @@ fun YouTodayContent(
 private fun YouLensBar(
     lens: YouTodayLens,
     todayCount: Int,
-    chakraReadings: List<ChakraReading>,
     look: LookTokens,
     compact: Boolean,
     onSelect: (YouTodayLens) -> Unit,
 ) {
     val tick = rememberLightTick()
-    val barBg = if (look.light) Color(0xFFEDE6D8) else Color(0xFF0A111A)
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(barBg)
-            .border(BorderStroke(1.dp, look.grid.copy(alpha = 0.6f)), RoundedCornerShape(18.dp))
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val todaySelected = lens == YouTodayLens.Today
-        Row(
-            Modifier
-                .weight(0.95f)
-                .heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (todaySelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
-                .border(
-                    BorderStroke(1.dp, if (todaySelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
-                    RoundedCornerShape(14.dp),
-                )
-                .clickable(role = Role.Tab, onClickLabel = "Today check-in view") { tick(); onSelect(YouTodayLens.Today) }
-                .semantics { selected = todaySelected }
-                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                if (todayCount > 0 && !compact) "Today · $todayCount" else "Today",
-                color = if (todaySelected) look.fg else look.dim,
-                fontSize = if (compact) 11.sp else 12.sp,
-                fontWeight = if (todaySelected) FontWeight.SemiBold else FontWeight.Medium,
-                fontFamily = look.face,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        val chakraSelected = lens == YouTodayLens.Chakra
-        Row(
-            Modifier
-                .weight(1.08f)
-                .heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (chakraSelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
-                .border(
-                    BorderStroke(1.dp, if (chakraSelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
-                    RoundedCornerShape(14.dp),
-                )
-                .clickable(role = Role.Tab, onClickLabel = "Chakra day reflection view") { tick(); onSelect(YouTodayLens.Chakra) }
-                .semantics { selected = chakraSelected }
-                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (!compact) {
-                // Tiny 7-light preview bar
-                Row(horizontalArrangement = Arrangement.spacedBy(1.5.dp), verticalAlignment = Alignment.CenterVertically) {
-                    chakraReadings.forEach { r ->
-                        Box(
-                            Modifier
-                                .size(3.5.dp)
-                                .clip(CircleShape)
-                                .background(chakraColor(r.center, look).copy(alpha = if (r.level != null) r.brightness else 0.35f)),
-                        )
-                    }
-                }
+    // Lighter than the tabs above it: these four are ways to look at the same day.
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        for ((l, name, says) in listOf(
+            Triple(YouTodayLens.Today, if (todayCount > 0 && !compact) "Check in \u00b7 $todayCount" else "Check in", "Today check-in view"),
+            Triple(YouTodayLens.Chakra, "Chakras", "Chakra day reflection view"),
+            Triple(YouTodayLens.Constellation, "Sky", "Weekly constellation sky view"),
+            Triple(YouTodayLens.Trends, "Trends", "Trends and insights view"),
+        )) {
+            val on = l == lens
+            Box(
+                Modifier.weight(name.length.coerceAtLeast(5).toFloat() + 3f).heightIn(min = 48.dp).padding(vertical = 3.dp).clip(CircleShape)
+                    .background(if (on) look.pulse.copy(alpha = if (look.light) 0.16f else 0.18f) else look.fg.copy(alpha = 0.05f))
+                    .border(BorderStroke(1.dp, if (on) look.pulse.copy(alpha = 0.6f) else Color.Transparent), CircleShape)
+                    .clickable(role = Role.Tab, onClickLabel = says) { tick(); onSelect(l) }
+                    .semantics { selected = on },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(name, color = if (on) look.fg else look.dim, fontSize = if (compact) 13.sp else 14.sp, fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium, fontFamily = houseTitle(look), maxLines = 1, softWrap = false)
             }
-            Text(
-                "Chakras",
-                color = if (chakraSelected) look.fg else look.dim,
-                fontSize = if (compact) 11.sp else 12.sp,
-                fontWeight = if (chakraSelected) FontWeight.SemiBold else FontWeight.Medium,
-                fontFamily = look.face,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        val skySelected = lens == YouTodayLens.Constellation
-        Row(
-            Modifier
-                .weight(0.85f)
-                .heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (skySelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
-                .border(
-                    BorderStroke(1.dp, if (skySelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
-                    RoundedCornerShape(14.dp),
-                )
-                .clickable(role = Role.Tab, onClickLabel = "Weekly constellation sky view") { tick(); onSelect(YouTodayLens.Constellation) }
-                .semantics { selected = skySelected }
-                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "✦",
-                color = if (skySelected) look.pulse else look.dim,
-                fontSize = 10.sp,
-                // Decorative; keep TalkBack from reading the glyph name before "Sky".
-                modifier = Modifier.clearAndSetSemantics {},
-            )
-            Text(
-                "Sky",
-                color = if (skySelected) look.fg else look.dim,
-                fontSize = if (compact) 11.sp else 12.sp,
-                fontWeight = if (skySelected) FontWeight.SemiBold else FontWeight.Medium,
-                fontFamily = look.face,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-
-        val trendsSelected = lens == YouTodayLens.Trends
-        Row(
-            Modifier
-                .weight(1.02f)
-                .heightIn(min = 42.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (trendsSelected) look.pulse.copy(alpha = if (look.light) 0.16f else 0.22f) else Color.Transparent)
-                .border(
-                    BorderStroke(1.dp, if (trendsSelected) look.pulse.copy(alpha = 0.65f) else Color.Transparent),
-                    RoundedCornerShape(14.dp),
-                )
-                .clickable(role = Role.Tab, onClickLabel = "Trends and insights view") { tick(); onSelect(YouTodayLens.Trends) }
-                .semantics { selected = trendsSelected }
-                .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "Trends",
-                color = if (trendsSelected) look.fg else look.dim,
-                fontSize = if (compact) 11.sp else 12.sp,
-                fontWeight = if (trendsSelected) FontWeight.SemiBold else FontWeight.Medium,
-                fontFamily = look.face,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
     }
 }
@@ -995,7 +877,7 @@ private fun TodayCheckInsCard(
             ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(timeText, color = look.pulse, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = FontFamily.Monospace)
+                        Text(timeText, color = look.pulse, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, fontFamily = houseTitle(look))
                         Text(
                             YouJournalMath.entrySummary(entry),
                             color = look.fg,
@@ -1171,19 +1053,17 @@ internal fun YouSurfaceCard(
     Column(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(bg)
-            .border(BorderStroke(1.dp, borderColor), RoundedCornerShape(22.dp))
+            .housePane(bg, borderColor, 24.dp)
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 title,
-                color = look.pulse,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                fontFamily = look.face,
+                color = look.fg,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = houseTitle(look),
                 modifier = Modifier.weight(1f),
             )
             trailing?.invoke()
@@ -1209,7 +1089,7 @@ internal fun RowScope.YouStat(
             color = look.fg,
             fontSize = 21.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace,
+            fontFamily = houseTitle(look),
         )
         Text(label, color = look.dim, fontSize = 11.sp, lineHeight = 14.sp, fontFamily = look.face)
     }

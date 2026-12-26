@@ -80,6 +80,20 @@ class EdgeGestureShotsTest {
         }
     }
 
+    private fun swap(name: String, v: app.ultimate.edge.SwapView, same: Boolean, says: String, tap: String? = null, does: app.ultimate.edge.SwapDo? = null) {
+        val did = mutableListOf<app.ultimate.edge.SwapDo>()
+        still {
+            compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Liquid.bg).padding(16.dp)) { app.ultimate.edge.SwapCard(v, ice, same, {}) { did += it } } } }
+            compose.onNodeWithText(says).assertExists()
+            if (tap != null) { compose.onNodeWithText(tap).performClick(); org.junit.Assert.assertEquals(listOf(does), did) }
+            if (dir != null) save(name)
+        }
+    }
+
+    @Test fun oneHandStillThere() = swap("edge-swap-there", app.ultimate.edge.SwapView(app.ultimate.edge.SwapStage.There, was = app.ultimate.edge.Pace(11.4f, 1.1f, 4f, 14f, 60f)), false, "Use its swipes on the right edge", "Uninstall it", app.ultimate.edge.SwapDo.Remove)
+    @Test fun oneHandAsked() = swap("edge-swap-asked", app.ultimate.edge.SwapView(app.ultimate.edge.SwapStage.Asked, was = app.ultimate.edge.Pace(null, null, null, 0f, 0f)), true, "Did you switch it off?", "Yes, it's off", app.ultimate.edge.SwapDo.ItIsOff)
+    @Test fun oneHandGone() = swap("edge-swap-gone", app.ultimate.edge.SwapView(app.ultimate.edge.SwapStage.Gone, app.ultimate.edge.Pace(11.4f, 1.1f, 4f, 14f, 60f), app.ultimate.edge.Pace(9.2f, 0.9f, 3f, 6f, 20f), System.currentTimeMillis() - 3 * 86_400_000L), true, "Saving 2.2% an hour with the screen on")
+
     private fun gooShot(name: String, hold: Float, label: String?) {
         assumeTrue(dir != null)
         compose.setContent { UltimateTheme {

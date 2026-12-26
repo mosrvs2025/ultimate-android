@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.context.HabitWords
 import app.ultimate.core.orSay
 import app.ultimate.drive.MusicApp
 import android.content.Context
@@ -51,7 +52,7 @@ object NowSuggest {
             if (out.size >= 3) break
             if (p.tool !in c.installed || p.tool in shown || out.any { it is Now.App && it.pkg == p.tool }) continue
             val name = label(p.tool) ?: continue
-            out += Now.App(p.tool, name, p.because.firstOrNull()?.let { "you often open it $it" } ?: "you often open it now")
+            out += Now.App(p.tool, name, HabitWords.first(p.because, label)?.let { "you often open it $it" } ?: "you often open it now")
         }
         return out.take(3)
     }

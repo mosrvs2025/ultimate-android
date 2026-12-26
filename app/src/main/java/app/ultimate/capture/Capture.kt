@@ -35,11 +35,11 @@ object Capture {
         val d = CaptureLook()
         fun <T : Enum<T>> one(key: String, all: List<T>, def: T) = getString(key, null)?.let { n -> all.firstOrNull { it.name == n } } ?: def
         CaptureLook(one("hear", Hear.entries, d.hear), one("sharp", Sharp.entries, d.sharp), getBoolean("smooth", d.smooth), getBoolean("face", d.face), getBoolean("tidy", d.tidy),
-            getBoolean("front", d.front), getBoolean("camSound", d.cameraSound), one("camSharp", Sharp.entries, d.cameraSharp))
+            getBoolean("front", d.front), getBoolean("camSound", d.cameraSound), one("camSharp", Sharp.entries, d.cameraSharp), getBoolean("taps", d.taps), getBoolean("pen", d.pen))
     }
     fun keep(c: Context, l: CaptureLook) = prefs(c).edit {
         putString("hear", l.hear.name); putString("sharp", l.sharp.name); putBoolean("smooth", l.smooth); putBoolean("face", l.face); putBoolean("tidy", l.tidy)
-        putBoolean("front", l.front); putBoolean("camSound", l.cameraSound); putString("camSharp", l.cameraSharp.name)
+        putBoolean("front", l.front); putBoolean("camSound", l.cameraSound); putString("camSharp", l.cameraSharp.name); putBoolean("taps", l.taps); putBoolean("pen", l.pen)
     }
 
     /** Asks what is needed, counts down and starts. Only ever from a tap or your own words. */

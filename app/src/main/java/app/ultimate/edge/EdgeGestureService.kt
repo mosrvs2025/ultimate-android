@@ -1,5 +1,8 @@
 package app.ultimate.edge
 
+import app.ultimate.capture.PressRing
+import app.ultimate.capture.TapLook
+import app.ultimate.capture.Taps
 import android.accessibilityservice.AccessibilityService
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
@@ -64,7 +67,7 @@ import kotlin.math.roundToInt
  *
  * Built to cost as close to nothing as an always-on helper can:
  * - It is an accessibility service only so it can press Back/Home/Recents, take screenshots and lock, and draw its handles
- *   without the "display over other apps" permission. It subscribes to no screen events ([onAccessibilityEvent] is empty).
+ *   without the "display over other apps" permission. It hears no screen events, except presses while a screen recording shows your taps ([onAccessibilityEvent]).
  * - At rest it is just a few transparent strip windows a few dp wide. Nothing draws, nothing ticks, no wakelocks.
  * - The goo lives in a separate untouchable window that is added on the first move and removed a moment after you let go.
  * - Hold is one Handler.postDelayed, reset as the finger moves. No loops.
@@ -104,6 +107,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         super.onServiceConnected()
         tornDown = false
         settings = EdgeStore.load(this)
+        followTaps()
+        Thread { runCatching { EdgeSwap.look(applicationContext) } }.start()
         EdgeStore.prefs(this).registerOnSharedPreferenceChangeListener(prefsListener)
         val f = IntentFilter().apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT) }
         if (Build.VERSION.SDK_INT >= 33) registerReceiver(screenReceiver, f, RECEIVER_NOT_EXPORTED) else registerReceiver(screenReceiver, f)
@@ -112,7 +117,28 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         addStrips()
     }
 
-    override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
+    /** Hears nothing, except while a screen recording shows taps: then what was pressed gets a ring. Never a keyboard's keys or a password. */
+    override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event == null || !Taps.watching.value || event.packageName == packageName || event.isPassword) return
+        if (event.eventType != AccessibilityEvent.TYPE_VIEW_CLICKED && event.eventType != AccessibilityEvent.TYPE_VIEW_LONG_CLICKED) return
+        val keys = runCatching { android.provider.Settings.Secure.getString(contentResolver, android.provider.Settings.Secure.DEFAULT_INPUT_METHOD)?.substringBefore('/') }.getOrNull()
+        if (event.packageName?.toString() == keys) return
+        val at = android.graphics.Rect().also { r -> event.source?.getBoundsInScreen(r) }
+        val (w, h) = measureScreen(); val r = TapLook.around(at, w, h, (6 * resources.displayMetrics.density).toInt()) ?: return
+        unring(); if (tornDown) return
+        val v = PressRing(this) { unring() }
+        val p = overlay(r.width(), r.height(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE).apply { x = r.left; y = r.top }
+        if (runCatching { wm.addView(v, p) }.isSuccess) ring = v
+    }
+    private var ring: View? = null
+    private fun unring() { ring?.let { runCatching { wm.removeViewImmediate(it) } }; ring = null }
+    private var tapJob: kotlinx.coroutines.Job? = null
+    private fun followTaps() { tapJob?.cancel(); tapJob = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+        Taps.watching.collect { on ->
+            serviceInfo = serviceInfo?.apply { eventTypes = if (on) AccessibilityEvent.TYPE_VIEW_CLICKED or AccessibilityEvent.TYPE_VIEW_LONG_CLICKED else AccessibilityEvent.TYPE_ANNOUNCEMENT; notificationTimeout = if (on) 0 else 1000 } ?: return@collect
+            if (!on) unring()
+        }
+    } }
     override fun onInterrupt() = Unit
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -127,7 +153,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
     /** True until Android connects the service, and again once it is torn down: no windows may be added then (BadToken). */
     private var tornDown = true
-    private fun tearDown() {
+    private fun tearDown() { tapJob?.cancel(); unring();
         if (tornDown) return
         tornDown = true
         runCatching { EdgeStore.prefs(this).unregisterOnSharedPreferenceChangeListener(prefsListener) }
@@ -143,7 +169,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     private fun reload() {
         val old = settings
         settings = EdgeStore.load(this)
-        val relayout = old.leftOn != settings.leftOn || old.rightOn != settings.rightOn || old.zonesOn != settings.zonesOn ||
+        val relayout = old.on != settings.on || old.leftOn != settings.leftOn || old.rightOn != settings.rightOn || old.zonesOn != settings.zonesOn ||
             old.split != settings.split || old.handleWidthDp != settings.handleWidthDp || old.top != settings.top
         // Only re-add the windows when where they go changed; a new colour or "Show handles" just redraws them.
         if (relayout) { cancelGesture(); if (screenOn) addStrips() } else strips.forEach { it.invalidate() }
@@ -172,7 +198,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         val w = (settings.handleWidthDp * density).roundToInt()
         val spans = EdgeLayout.spans(settings.zonesOn, settings.split)
         for (edge in Edge.entries) {
-            if (!settings.edgeOn(edge)) continue
+            if (!settings.live(edge)) continue
             for ((a, b) in spans) {
                 val v = Strip(this, edge)
                 val p = overlay(w, ((b - a) * sh).roundToInt(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE).apply {
@@ -181,7 +207,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 if (runCatching { wm.addView(v, p) }.isSuccess) strips.add(v)
             }
         }
-        EdgeLayout.top(settings.top, sw, sh, density)?.let { wide ->
+        EdgeLayout.top(settings.liveTop, sw, sh, density)?.let { wide ->
             val v = TopStrip(this)
             if (runCatching { wm.addView(v, overlay(wide, barHeight(), WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)) }.isSuccess) strips.add(v)
         }

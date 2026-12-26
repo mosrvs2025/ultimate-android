@@ -30,6 +30,10 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.font.FontFamily
 import app.ultimate.capture.*
 import app.ultimate.watch.UpdateLook
 import app.ultimate.watch.WatchStep
@@ -56,6 +60,23 @@ class CaptureShotsTest {
         compose.onNodeWithContentDescription("Start recording the screen").performClick(); compose.onNodeWithText("Video").performClick(); compose.onNodeWithText("Voice").performClick(); assertEquals(listOf("main", "Video", "Voice"), did)
         compose.onNodeWithText("My voice").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(Hear.Me, look.hear)
         compose.onNodeWithContentDescription("My face in a bubble").assertExists()
+    }
+    @Test fun tapsPenAndSizeAreThere() {
+        page(CaptureState(), Mode.Screen); compose.onNodeWithText("a minute", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Show my taps").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(false, look.taps)
+    }
+    @Test @Config(qualifiers = "w384dp-h1500dp-notnight-xxhdpi") fun theOptionsWhole() { page(CaptureState(), Mode.Screen); save("capture-options") }
+    @Test fun drawingOnTheScreen() {
+        compose.mainClock.autoAdvance = false; var done = false
+        val round = List(40) { i -> val a = i / 39.0 * 6.5; Offset((560 + 300 * Math.cos(a)).toFloat(), (820 + 150 * Math.sin(a)).toFloat()) }
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFF4F6FA), Color(0xFF243447))))) {
+            InkPad(listOf(Ink(InkMath.colors[0], false, round), Ink(InkMath.colors[1], true, listOf(Offset(240f, 1500f), Offset(520f, 1010f))))) { done = true }
+            Box(Modifier.align(Alignment.CenterEnd)) { PenButton() }
+            Box(Modifier.align(Alignment.TopCenter).padding(16.dp)) { RecordingPill(CaptureState(Phase.Rolling, Mode.Screen, ms = 36_000), Color(0xFF10151C), FontFamily.Default, onStop = { did += "stop" }) }
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(300); save("capture-draw")
+        compose.onNodeWithContentDescription("Take the last one back").performClick(); compose.onNodeWithContentDescription("Stop and save").performClick(); assertEquals(listOf("stop"), did)
+        compose.onNodeWithContentDescription("Done drawing").performClick(); compose.mainClock.advanceTimeBy(600); compose.waitForIdle(); assertEquals(true, done)
     }
     @Test fun readyToFilm() { page(CaptureState(mode = Mode.Camera), Mode.Camera); save("capture-camera"); compose.onNodeWithText("Front").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(true, look.front) }
     @Test fun recording() {

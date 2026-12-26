@@ -1164,16 +1164,19 @@ class OrbService : Service() {
      */
     private fun watchApp() {
         scope.launch { Buddy.playing.collect { show() } }
+        scope.launch { Buddy.shade.collect { show() } }
         val a = app ?: return
         scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
+    /** Already on screen in some other way: in a game, or in the shade. */
+    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
-    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || Buddy.playing.value)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
-        if (inside || Buddy.voice.value != null || Buddy.playing.value) tailView?.visibility = View.GONE
-        orbView?.visibility = if (away || inside || Buddy.voice.value != null || Buddy.playing.value) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
+    private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || elsewhere)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
+        if (inside || Buddy.voice.value != null || elsewhere) tailView?.visibility = View.GONE
+        orbView?.visibility = if (away || inside || Buddy.voice.value != null || elsewhere) View.GONE else if (bloomView != null) View.INVISIBLE else View.VISIBLE
         Buddy.shown.value = orbView?.visibility == View.VISIBLE
         settleSoon(200) }
 

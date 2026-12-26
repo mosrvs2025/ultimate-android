@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.context.HabitWords
 import app.ultimate.identities.HereTalk
 import app.ultimate.identities.IdentityManager
 import app.ultimate.core.LocalAlive
@@ -210,7 +211,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                     Icon(t.icon, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer); Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
                         Text("Suggested now: ${t.title}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        suggestion?.because?.takeIf { it.isNotEmpty() }?.let { Text("Because: " + it.joinToString(", "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)) }
+                        suggestion?.because?.mapNotNull { r -> HabitWords.say(r) { id -> app.tools.firstOrNull { it.id == id }?.title } }?.takeIf { it.isNotEmpty() }?.let { Text("You often open it " + it.first(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)) }
                     }
                     TextButton({ app.habits.veto(t.id); app.insights.count("home.suggest.no"); turnedDown++ }) { Text("Not now") }
                 }
