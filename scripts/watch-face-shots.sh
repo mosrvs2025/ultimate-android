@@ -16,7 +16,7 @@ done
 adb shell input keyevent KEYCODE_SLEEP; sleep 6; adb exec-out screencap -p > shots/ambient.png
 # The watch app's own screens: Wave while it learns, and where you get the face.
 adb root > /dev/null; sleep 4; adb wait-for-device; adb install -r -g shots/watch.apk || bad=1
-for a in Main Wave Face Pad Devices; do
+for a in Main Wave Face Pad Devices Glance; do
   adb shell input keyevent KEYCODE_WAKEUP; adb shell am start -W -n app.ultimate.plus/app.ultimate.wear.${a}Activity | grep -E "Status|Error"; sleep 5
   adb exec-out screencap -p > shots/screen-$a.png
 done

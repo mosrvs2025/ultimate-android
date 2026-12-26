@@ -40,7 +40,7 @@ class GlanceActivity : ComponentActivity() {
         stop = link.listen { t -> if (state.value == GlanceState.Asking) { if (t == Glance.OFF) told(GlanceState.Off) else Glance.read(t)?.let { told(GlanceState.Told(it)) } } }
         link.send(Glance.ASK) { ok -> if (!ok) told(GlanceState.Lost) }
         main.postDelayed({ told(GlanceState.Lost) }, 9_000)
-        setContent { WatchPage(0.15f) { GlanceFace(state.value) } }
+        setContent { WatchPage(0.6f) { GlanceFace(state.value) } }
     }
     private fun told(s: GlanceState) {
         if (state.value != GlanceState.Asking || isFinishing) return

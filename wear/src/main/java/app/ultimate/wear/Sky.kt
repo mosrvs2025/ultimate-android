@@ -60,7 +60,7 @@ internal val Violet = Color(0xFF8E7CFF)
 private val night = Color(0xFF060912)
 
 private val colours = Colors(primary = Teal, primaryVariant = Color(0xFF39D0C3), secondary = Color(0xFFB3A7FF), secondaryVariant = Violet, background = night, surface = Color(0xFF19243B),
-    error = Color(0xFFFF8F98), onPrimary = Color(0xFF03201E), onSecondary = Color(0xFF160C48), onBackground = Color(0xFFEEF3FF), onSurface = Color(0xFFEEF3FF), onSurfaceVariant = Color(0xFFB8C4E0))
+    error = Color(0xFFFF8F98), onPrimary = Color(0xFF03201E), onSecondary = Color(0xFF160C48), onBackground = Color(0xFFEEF3FF), onSurface = Color(0xFFEEF3FF), onSurfaceVariant = Color(0xFFD5DEF2))
 
 /** The one lit thing on a screen: what you most likely came for. */
 @Composable internal fun litChip(): ChipColors = ChipDefaults.gradientBackgroundChipColors(Color(0xE61C7F8C), Color(0xE64A3AA8), contentColor = Color.White, secondaryContentColor = Color(0xFFD3E6FF))
@@ -122,7 +122,7 @@ private fun DrawScope.plain(sky: WatchSky, quiet: Float) {
  * rests; with animations off or while saving battery it is a still picture.
  */
 @Composable
-internal fun WatchPage(quiet: Float = 0.5f, sky: WatchSky = remember { WatchSky() }, rings: Boolean = true, content: @Composable BoxScope.() -> Unit) = MaterialTheme(colours) {
+internal fun WatchPage(quiet: Float = 0.8f, sky: WatchSky = remember { WatchSky() }, rings: Boolean = true, content: @Composable BoxScope.() -> Unit) = MaterialTheme(colours) {
     val context = LocalContext.current; val owner = LocalLifecycleOwner.current
     val moves = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f && context.getSystemService(PowerManager::class.java)?.isPowerSaveMode != true }
     LaunchedEffect(moves) {
