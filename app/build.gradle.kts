@@ -312,8 +312,8 @@ android.sourceSets {
 
 dependencies {
     // Hand tracking for camera-assisted Echo calibration (Apache-2.0). Model fetched by scripts/fetch-models.sh.
-    "ultimateImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
-    "ultimateplusImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
+    // Alfie's brain: runs a language model on the phone (Apache-2.0). 0.19.1 is the newest our build tools can read. It is built with a newer Kotlin than ours, so only Java (LmBridge) speaks to it and its Kotlin parts stay out.
+    listOf("ultimate", "ultimateplus").forEach { e -> "${e}Implementation"("com.google.ai.edge.litertlm:litertlm-android:0.19.1") { exclude(group = "org.jetbrains.kotlin"); exclude(group = "org.jetbrains.kotlinx") } }
     "ultimateImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     "ultimateplusImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     // Runs the helper's voice (Kokoro 82M) on the phone (MIT). The model is downloaded only when you ask for it.

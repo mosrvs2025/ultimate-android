@@ -26,6 +26,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateFormat
 import app.ultimate.alfie.Conversation
+import app.ultimate.alfie.Known
 import app.ultimate.alfie.LocalChat
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
@@ -96,6 +97,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     /** The likeliest of what the recogniser heard: the first one that is something to do, else the first. */
     fun understand(heard: List<String>): Say {
         // "Who liked my video" and "chat about…" are for answering, not songs or apps.
+        heard.firstOrNull()?.takeIf { BuildConfig.HAS_LOCAL_AI }?.let(Known::read)?.let { return Say.Fact(it) }
         heard.firstOrNull()?.takeIf { Cheers.asks(it) || Conversation.direct(it) }?.let { return Say.Question(it) }
         val p = VoiceParser(names); val all = heard.map(p::parse)
         return all.firstOrNull() .takeIf { it !is Say.Question } ?: all.drop(1).firstOrNull { it is Say.Play && it.app != null || it is Say.Open || it is Say.Dash || it is Say.Media } ?: all.firstOrNull() ?: Say.Stop
@@ -117,6 +119,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Tell -> tell(s.what)
         is Say.Buddy -> buddy(s.show)
         is Say.Hop -> hop(s.to)
+        is Say.Fact -> { Known.keep(app, Known.add(Known.all(app), s.text)); VoiceReply("Got it, I'll remember", s.text, listOf(AskRow("What I know about you", "") { openChat("") }), spoken = "Got it, I'll remember.") }
         is Say.Dress -> dress(s.what)
         is Say.Film -> film(s.what)
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
@@ -346,30 +349,34 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     }
 
     private suspend fun chat(text: String): VoiceReply {
-        val setup = text.trim().equals("chat with alfie",true)
+        val setup = Conversation.opens(text)
         val input = if (setup) "" else text.trim().replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE),"")
         val external = elsewhere(input)
         if (!BuildConfig.HAS_LOCAL_AI) return external
-        val installed = java.io.File(app.noBackupFilesDir,"alfie.task").isFile
+        val brain = LocalChat.engine; val installed = brain?.ready(app) == true
+        if (setup && installed) return VoiceReply("I'm all ears", done = true) { openChat("") }
+        // You hinted at something he can do: the same command as if you had said it plainly, and never one he doesn't have.
+        if (installed && !routed && !Conversation.direct(text)) brain?.meant(app, input)?.let { c ->
+            routed = true
+            try { val s = VoiceParser(names).parse(c); if (s !is Say.Stop && (s !is Say.Question || ask.read(c, names).answers)) return run(s) } finally { routed = false }
+        }
         if (Conversation.needsLiveSource(input)) return external
-        val answer = if (input.isBlank()) null else LocalChat.engine?.answer(app,input,history)
+        val answer = if (input.isBlank() || !installed) null else brain?.answer(app, input, history) { growing.value = it }.also { growing.value = "" }
         val line = answer ?: Conversation.starter(input)
         // No chat model here and nothing to say: passing it on stays the quick answer, as it was.
         if (line == null && !installed && !Conversation.direct(text)) return VoiceReply(external.title, external.detail, external.rows + entry(false, input), spoken = external.spoken, pass = true)
-        val rows = listOf(entry(installed, input)) + if (setup) emptyList() else external.rows
-        if (line != null) return VoiceReply(if (answer == null) Called.now else "${Called.now} · AI chat · no actions",line,rows,spoken=line)
-        val hint = when {
-            setup && installed -> "Open chat to talk or manage the model."
-            installed -> "Local chat couldn't answer. Try a shorter question or check the model."
-            else -> "Set up offline chat once and we can talk right here."
-        }
-        return VoiceReply("Chat with ${Called.now}",hint,rows,spoken=hint)
+        val rows = listOf(entry(installed, if (answer == null) input else "")) + if (setup || answer != null) emptyList() else external.rows
+        if (line != null) return VoiceReply("", line, rows, spoken = line)
+        val hint = if (installed) "I lost my train of thought. Say that again?" else "Give me a brain once, and we can talk about anything right here."
+        return VoiceReply(if (installed) "Hmm" else "Chat with ${Called.now}", hint, rows, spoken = hint)
     }
+    private var routed = false
+    /** The answer so far, while he is still thinking of the rest. */
+    val growing = kotlinx.coroutines.flow.MutableStateFlow("")
 
-    private fun entry(installed: Boolean, draft: String) = AskRow(if (installed) "Chat with ${Called.now}" else "Set up offline chat",
-        if (installed) "New conversation · manage model" else "One-time model import", null) {
-        open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("draft", draft))
-    }
+    private fun openChat(draft: String) = open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("draft", draft))
+    private fun entry(installed: Boolean, draft: String) = AskRow(if (installed) "Keep talking" else "Give ${Called.now} a brain",
+        if (installed) "Opens the chat" else "Free, private, works offline", null) { openChat(draft) }
 
     /** Not on this phone: an AI app you have can take it from here. Nothing leaves the phone until you send it there. */
     private fun elsewhere(text: String): VoiceReply {

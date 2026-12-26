@@ -53,9 +53,10 @@
 # Started by name, only in Ultimate+: looks for a new version when you allow it.
 -keep class app.ultimate.files.UpdateFetchWorker { *; }
 
-# Alfie's chat (the genai library ships no rules): its native code reaches these by name, and its options travel as protobuf lite.
--keep class com.google.mediapipe.tasks.genai.** { *; }
--keep class app.ultimate.alfie.Gemma { public <init>(); }
+# Alfie's brain (the library ships no rules): its native code reaches these by name.
+-keep class com.google.ai.edge.litertlm.** { *; }
+-dontwarn kotlin.reflect.**
+-keep class app.ultimate.alfie.Brain { public <init>(); }
 -keepclassmembers class * extends com.google.protobuf.GeneratedMessageLite { <fields>; }
 
 # The Health screen's camera workout counter registers itself by name.

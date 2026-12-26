@@ -1,129 +1,221 @@
 package app.ultimate.alfie
 
-import android.content.Intent
-import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.*
+import app.ultimate.UltimateApp
+import app.ultimate.core.UltimateTheme
+import app.ultimate.launcher.LauncherRepo
+import app.ultimate.orb.Buddy
+import app.ultimate.orb.BuddyFace
+import app.ultimate.orb.BuddyLook
+import app.ultimate.orb.Called
+import app.ultimate.orb.Mood
+import app.ultimate.voice.VoiceHelper
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
+/** Talking with him, typed. What you hint at he offers to do, and it happens when you tap. */
 class ChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
-        setContent {
-            MaterialTheme(colorScheme=darkColorScheme(primary=Color(0xff8ce5cf))) {
-                Surface { Chat() }
+        super.onCreate(savedInstanceState); enableEdgeToEdge()
+        // What you talk about doesn't show in the list of recent apps.
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
+        setContent { UltimateTheme { Surface(Modifier.fillMaxSize()) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800)) { finish() } } } }
+    }
+}
+
+internal enum class Step { Missing, Getting, Waiting, Checking, Trying, Ready }
+
+/** One thing said. [offer] is something he can do about it. */
+internal data class Line(val mine: Boolean, val words: String, val offer: String? = null)
+
+@Composable
+private fun ChatHome(draft: String, onExit: () -> Unit) {
+    val c = LocalContext.current; val scope = rememberCoroutineScope()
+    var step by remember { mutableStateOf(if (BrainFile.ready(c)) Step.Ready else Step.Missing) }; var part by remember { mutableStateOf(0f) }; var wrong by remember { mutableStateOf<String?>(null) }; var manage by remember { mutableStateOf(false) }
+    suspend fun settle() {
+        step = Step.Checking; part = 0f
+        if (!BrainFile.ready(c) && !BrainFile.check(c) { part = it }) { BrainGet.stop(c); BrainFile.forget(c); wrong = "The file didn't arrive whole. Try again."; step = Step.Missing; return }
+        BrainGet.done(c); step = Step.Trying
+        if (Brain.tryOut(c)) { wrong = null; step = Step.Ready } else { wrong = "This phone couldn't run it."; step = Step.Missing }
+    }
+    // Follows the download while you look; without you it goes on by itself.
+    LaunchedEffect(step == Step.Missing || step == Step.Getting || step == Step.Waiting) {
+        while (isActive && step != Step.Ready) {
+            when (val a = BrainGet.at(c)) {
+                is BrainGet.At.Going -> { part = a.part; step = if (a.waits) Step.Waiting else Step.Getting }
+                BrainGet.At.Here -> { settle(); break }
+                is BrainGet.At.Broke -> { BrainGet.stop(c); wrong = a.why; step = Step.Missing }
+                BrainGet.At.None -> if (step != Step.Missing) step = Step.Missing
             }
+            delay(700)
         }
     }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) scope.launch {
+        step = Step.Checking; wrong = null
+        try { if (BrainFile.bring(c, uri) { part = it }) settle() else { wrong = "That isn't the right file."; step = Step.Missing } } catch (e: CancellationException) { throw e } catch (e: Exception) { wrong = "That file couldn't be read."; step = Step.Missing }
+    } }
+    when {
+        step != Step.Ready -> BrainSetup(step, part, wrong ?: BrainFile.cant(c) ?: if (step == Step.Missing && !BrainFile.room(c)) "Free up 3 GB on the phone first." else null, BrainFile.cant(c) == null && (step != Step.Missing || BrainFile.room(c)), BrainGet.CAN,
+            { any -> wrong = null; BrainGet.start(c, any); step = Step.Getting; part = 0f }, { pick.launch(arrayOf("*/*")) }, { BrainGet.stop(c); BrainFile.forget(c); step = Step.Missing }, onExit)
+        manage -> { var facts by remember { mutableStateOf(Known.all(c)) }
+            BrainManage(facts, { f -> facts = facts - f; Known.keep(c, facts) }, { scope.launch { Brain.remove(c); manage = false; step = Step.Missing } }) { manage = false } }
+        else -> Talk(draft, { manage = true }, onExit)
+    }
+}
 
-    @Composable private fun Chat() {
-        val scope = rememberCoroutineScope()
-        val memory = remember { Conversation() }
-        val rows = remember { mutableStateListOf<Pair<Boolean,String>>() }
-        val list = rememberLazyListState()
-        var text by remember { mutableStateOf(intent.getStringExtra("draft").orEmpty().take(800)) }
-        var ready by remember { mutableStateOf(Gemma.file(this).isFile) }
-        var busy by remember { mutableStateOf("") }
-        var error by remember { mutableStateOf("") }
-        var manage by remember { mutableStateOf(false) }
-        val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) scope.launch {
-                busy = "Checking model…"
-                error = ""
-                try {
-                    Gemma.install(this@ChatActivity,uri)
-                    ready = true
-                    manage = false
-                } catch (e: CancellationException) { throw e }
-                catch (e: Exception) { error = "Import failed. Check free space and use the 555 MB int4 .task file." }
-                catch (e: LinkageError) { error = "This build cannot run local chat on this device." }
-                finally { busy = "" }
-            }
+@Composable
+private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
+    val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation() }; val lines = remember { mutableStateListOf<Line>() }
+    val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
+    var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
+    fun say(text: String) {
+        val said = text.trim(); if (said.isEmpty() || growing != null) return
+        lines += Line(true, said); growing = ""
+        work = scope.launch {
+            try {
+                Known.read(said)?.let { f -> Known.keep(c, Known.add(Known.all(c), f)) }
+                val offer = if (Conversation.direct(said)) null else LocalChat.engine?.meant(c, said)
+                if (offer != null) lines += Line(false, "Want me to do that?", offer)
+                else { val a = LocalChat.engine?.answer(c, said.replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE), ""), memory) { growing = it }; lines += Line(false, a ?: "I lost my train of thought. Say that again?") }
+                while (lines.size > 80) lines.removeAt(0)
+            } finally { growing = null }
         }
-        LaunchedEffect(rows.size,busy) { if (rows.isNotEmpty()) list.scrollToItem(rows.lastIndex) }
-        Column(Modifier.fillMaxSize().background(Color(0xff10151f)).systemBarsPadding().imePadding().padding(16.dp),
-            verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment=Alignment.CenterVertically) {
-                TextButton({ finish() }) { Text("Back") }
-                Text(app.ultimate.orb.Called.now,Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
-                if (ready) TextButton({ manage = !manage },enabled=busy.isEmpty()) { Text(if (manage) "Chat" else "Settings") }
-            }
-            if (!ready || manage) {
-                LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                    item { Text(if (ready) "Gemma 3 · on this phone" else "Let’s talk offline",style=MaterialTheme.typography.headlineMedium) }
-                    item { Text("Say “Chat about…” to skip commands. Here, ${app.ultimate.orb.Called.now} only chats. No app actions or access to your records. AI can be wrong.") }
-                    if (!ready) {
-                        item { Text("1   Get gemma3-1b-it-int4.task (555 MB) from the publisher. The site may require sign-in and acceptance of Gemma’s terms. You can also copy it from a computer.") }
-                        item { OutlinedButton({
-                            runCatching { startActivity(Intent(Intent.ACTION_VIEW,Uri.parse("https://huggingface.co/litert-community/Gemma3-1B-IT/blob/main/gemma3-1b-it-int4.task"))) }
-                                .onFailure { error = "No browser found. Transfer the file from a computer." }
-                        },enabled=busy.isEmpty()) { Text("Open model page ↗") } }
-                        item { Text("2   Import only the trusted original. Allow space for a private copy. Model compatibility is checked, authenticity is not.") }
-                        item { Button({ picker.launch(arrayOf("*/*")) },enabled=busy.isEmpty()) { Text("Choose model file") } }
-                    } else {
-                        item { Text("Recent turns stay in memory while this chat is open. After five minutes idle, the next answer starts fresh. Clear removes the displayed turns too.") }
-                        item { OutlinedButton({ memory.clear(); rows.clear(); text = ""; manage = false; error = "" }) { Text("Clear conversation") } }
-                        item { TextButton({ scope.launch {
-                            busy = "Removing…"
-                            if (Gemma.remove(this@ChatActivity)) {
-                                ready = false; manage = false; memory.clear(); rows.clear(); error = ""
-                            } else error = "Could not remove model."
-                            busy = ""
-                        } },enabled=busy.isEmpty()) { Text("Remove private model copy") } }
-                    }
-                }
-            } else {
-                Text("On device · AI can be wrong · chat only",color=MaterialTheme.colorScheme.primary)
-                LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=list,verticalArrangement=Arrangement.spacedBy(10.dp)) {
-                    if (rows.isEmpty()) item {
-                        Column {
-                            Text("What’s on your mind?",style=MaterialTheme.typography.headlineSmall)
-                            listOf("Could a rock ever be conscious?", "Give me a wild idea for a music video", "I need to talk through something").forEach { prompt ->
-                                TextButton({ text = prompt }) { Text(prompt) }
-                            }
-                        }
-                    }
-                    items(rows) { (mine,words) ->
-                        Box(Modifier.fillMaxWidth(),contentAlignment=if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
-                            Text(words,Modifier.fillMaxWidth(.9f).background(if (mine) Color(0xff184641) else Color(0xff252c3c),RoundedCornerShape(20.dp)).padding(14.dp))
-                        }
-                    }
-                }
-                OutlinedTextField(text,{ text=it.take(800) },modifier=Modifier.fillMaxWidth(),maxLines=4,placeholder={ Text("Talk to ${app.ultimate.orb.Called.now}") })
-                Button({
-                    val question = text.trim()
-                    text = ""
-                    rows.add(true to question)
-                    busy = "Thinking on this phone…"
-                    error = ""
-                    scope.launch {
-                        try {
-                            val response = LocalChat.engine?.answer(this@ChatActivity,question,memory)
-                            if (response == null) error = "No reply. Try a shorter message or check the model."
-                            else rows.add(false to response)
-                            while (rows.size > 60) rows.removeAt(0)
-                        } finally { busy = "" }
-                    }
-                },Modifier.fillMaxWidth(),enabled=text.isNotBlank() && busy.isEmpty()) { Text("Send") }
-            }
-            if (busy.isNotEmpty()) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text(busy) }
-            if (error.isNotEmpty()) Text(error,color=MaterialTheme.colorScheme.error)
+    }
+    fun act(l: Line) { scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
+    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit)
+}
+
+@Composable
+private fun Face(mood: Mood, size: Int) { val c = LocalContext.current; val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, mood, Modifier.size(size.dp)) }
+
+@Composable
+internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit) {
+    var text by remember { mutableStateOf(draft) }; val list = rememberLazyListState(); val name by Called.flow.collectAsState()
+    LaunchedEffect(lines.size, growing) { val n = lines.size + if (growing != null) 1 else 0; if (n > 0) list.scrollToItem(n - 1, 100_000) }
+    fun send() { onSay(text); text = "" }
+    Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+            Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 56)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("On this phone only. He can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onManage) { Icon(Icons.Rounded.Settings, "What he knows, and his brain") }
         }
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
+            if (lines.isEmpty() && growing == null) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("I had a long day", "Give me a wild idea for a music video", "Remember that my favorite color is green", "Tell me something I don't know").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
+            items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } } } }
+            if (growing != null) item { Bubble(false, growing.ifEmpty { "…" }) }
+        }
+        Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlinedTextField(text, { text = it.take(800) }, Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(26.dp), placeholder = { Text("Say anything") },
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }))
+            if (growing != null) FilledIconButton(onStop, Modifier.size(54.dp)) { Icon(Icons.Rounded.Stop, "Stop") }
+            else FilledIconButton({ send() }, Modifier.size(54.dp), enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
+        }
+    }
+}
+
+@Composable
+private fun Bubble(mine: Boolean, words: String, more: @Composable () -> Unit = {}) = Box(Modifier.fillMaxWidth(), if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
+    Column(Modifier.widthIn(max = 420.dp).padding(start = if (mine) 48.dp else 0.dp, end = if (mine) 0.dp else 48.dp).clip(RoundedCornerShape(22.dp, 22.dp, if (mine) 6.dp else 22.dp, if (mine) 22.dp else 6.dp))
+        .background(if (mine) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh).animateContentSize().padding(horizontal = 16.dp, vertical = 12.dp)) { Text(words, color = if (mine) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface); more() }
+}
+
+@Composable
+internal fun BrainSetup(step: Step, part: Float, wrong: String?, able: Boolean, online: Boolean, onGet: (Boolean) -> Unit, onPick: () -> Unit, onStop: () -> Unit, onExit: () -> Unit) {
+    val name by Called.flow.collectAsState()
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth()) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }
+        Face(when (step) { Step.Missing -> Mood.Curious; Step.Getting -> Mood.Happy; Step.Waiting -> Mood.Calm; else -> Mood.Thinking }, 150)
+        Text(when (step) { Step.Missing -> "Give $name a brain"; Step.Getting -> "It's on its way"; Step.Waiting -> "Waiting for Wi-Fi"; Step.Checking -> "Making sure it's the real one"; Step.Trying -> "Waking up"; Step.Ready -> "Ready" }, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        when (step) {
+            Step.Missing -> {
+                Text("Talk about anything, and hint at what you want instead of saying it just right. It all happens on this phone: no account, no internet, nobody listening.", textAlign = TextAlign.Center)
+                wrong?.let { Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center) }
+                if (online) { Button({ onGet(false) }, Modifier.fillMaxWidth().widthIn(max = 420.dp), enabled = able) { Text("Download on Wi-Fi · 2.6 GB", Modifier.padding(vertical = 6.dp)) }; TextButton({ onGet(true) }, enabled = able) { Text("Use mobile data too") } }
+                else { Text("This edition never goes online. On a computer or in your browser, get ${BrainFile.NAME} from huggingface.co (litert-community, Gemma 4 E2B), then pick it here.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center); Button(onPick, enabled = able) { Text("Pick the file") } }
+                Text("The model is Gemma 4 by Google, free to use (Apache 2.0).", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+            Step.Trying -> { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("The first time takes the longest.") }
+            else -> { LinearProgressIndicator({ part }, Modifier.fillMaxWidth()); Text("${(part * 100).toInt()}%"); if (step != Step.Checking) { Text("You can leave. It carries on, and you'll see it in your notifications.", style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center); TextButton(onStop) { Text("Cancel") } } }
+        }
+    }
+}
+
+@Composable
+internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemove: () -> Unit, onExit: () -> Unit) {
+    val name by Called.flow.collectAsState(); var sure by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }; Text("What $name knows about you", style = MaterialTheme.typography.titleLarge) }
+        if (facts.isEmpty()) Text("Nothing yet. Tell him something like \u201cremember that my dog is called Rex\u201d.")
+        facts.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); IconButton({ onForget(f) }) { Icon(Icons.Rounded.Close, "Forget this") } } }
+        Text("Only what you ask him to remember is kept, and only on this phone. The chat itself is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
+        TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }
 }

@@ -161,7 +161,7 @@ class VoiceActivity : ComponentActivity() {
     private fun listen() {
         work?.cancel(); ear?.cancel(); mouth.hush()
         if (prefs.getBoolean("talk", true)) mouth.warm()
-        helper.look()
+        helper.look(); app.ultimate.alfie.LocalChat.engine?.wake(this)
         audio.requestAudioFocus(hold)
         screen = VoiceScreen(VoiceMode.Listening); level = 0f
         ear = VoiceEar(this, { level = it }, { screen = screen.copy(heard = it) }) { r ->
@@ -184,7 +184,8 @@ class VoiceActivity : ComponentActivity() {
     private fun carry(say: Say) {
         lastSay = say
         work = lifecycleScope.launch {
-            val r = helper.run(say)
+            val grows = launch { helper.growing.collect { g -> if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) screen = screen.copy(note = g) } }
+            val r = try { helper.run(say) } finally { grows.cancel() }
             if (r.done && r.title.isEmpty()) { finish(); return@launch }
             screen = screen.copy(mode = VoiceMode.Answer, reply = r, note = null)
             val words = r.spoken ?: VoiceWords.of(r.title, r.detail)
@@ -239,8 +240,8 @@ internal fun VoiceCard(
             val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
                 s.reply?.let { r ->
-                    Big(r.title, 26, Fg)
-                    if (r.detail.isNotBlank()) Big(r.detail, 16, Dim)
+                    if (r.title.isNotBlank()) Big(r.title, 26, Fg)
+                    if (r.detail.isNotBlank()) Big(r.detail, if (r.title.isBlank()) 20 else 16, if (r.title.isBlank()) Fg else Dim)
                     r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
                     r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
                 }

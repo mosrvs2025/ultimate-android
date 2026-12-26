@@ -1,0 +1,117 @@
+package app.ultimate.alfie
+
+import android.app.ActivityManager
+import android.content.Context
+import android.net.Uri
+import android.os.BatteryManager
+import android.os.SystemClock
+import androidx.annotation.Keep
+import app.ultimate.orb.Buddy
+import app.ultimate.orb.Called
+import java.io.File
+import java.io.InputStream
+import java.security.MessageDigest
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.Executors
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Gemma 4 E2B by Google (Apache 2.0), packed for phones by litert-community. The exact file it was tried with, and no other. */
+internal object BrainFile {
+    const val URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/cccc664ea93091c52eeb7867ad4e5466357e14f3/gemma-4-E2B-it.litertlm"
+    const val NAME = "gemma-4-E2B-it.litertlm"; const val BYTES = 2_588_147_712L; const val SHA = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("brain", Context.MODE_PRIVATE)
+    /** Where only this app can reach it. */
+    fun file(c: Context) = File(c.getExternalFilesDir("brain") ?: File(c.noBackupFilesDir, "brain"), NAME)
+    fun ready(c: Context) = prefs(c).getBoolean("whole", false) && file(c).length() == BYTES
+    /** Null when it will run; else why it won't. */
+    fun cant(c: Context): String? {
+        if ("arm64-v8a" !in android.os.Build.SUPPORTED_64_BIT_ABIS) return "This phone's processor can't run it."
+        val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
+        return if (m.totalMem < 5_300_000_000L) "It needs a phone with 6 GB of memory or more." else null
+    }
+    fun room(c: Context) = (file(c).parentFile?.usableSpace ?: 0L) > BYTES + 500_000_000L
+    /** Reads all of it once. Only ever the exact file this was made for. */
+    suspend fun check(c: Context, f: File = file(c), part: (Float) -> Unit = {}): Boolean = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        if (f.length() != BYTES) return@withContext false
+        val sum = MessageDigest.getInstance("SHA-256"); f.inputStream().use { i -> pour(i, part) { b, n -> sum.update(b, 0, n) } }
+        (sum.digest().joinToString("") { "%02x".format(it) } == SHA).also { if (it) { prefs(c).edit().putBoolean("whole", true).apply(); File(c.noBackupFilesDir, "alfie.task").delete() } }
+    }
+    private suspend fun pour(i: InputStream, part: (Float) -> Unit, to: (ByteArray, Int) -> Unit) {
+        val b = ByteArray(1 shl 18); var got = 0L; var said = 0
+        while (true) { currentCoroutineContext().ensureActive(); val n = i.read(b); if (n < 0) break; got += n; require(got <= BYTES) { "That's a different file." }; to(b, n); val p = (got * 100 / BYTES).toInt(); if (p != said) { said = p; part(p / 100f) } }
+    }
+    /** From a file you have, for the edition that never goes online. */
+    suspend fun bring(c: Context, from: Uri, part: (Float) -> Unit): Boolean = withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val f = file(c); f.parentFile?.mkdirs(); prefs(c).edit().putBoolean("whole", false).apply(); var good = false
+        try { c.contentResolver.openInputStream(from)!!.use { i -> f.outputStream().use { o -> pour(i, { part(it * 0.7f) }) { b, n -> o.write(b, 0, n) } } }; good = check(c) { part(0.7f + it * 0.3f) }; good } finally { if (!good) f.delete() }
+    }
+    fun forget(c: Context) { prefs(c).edit().putBoolean("whole", false).apply(); file(c).delete() }
+
+    /** The graphics chip is several times quicker, but on a few phones its driver takes the app down with it. If that happened, the processor does it from then on. */
+    fun mayGpu(c: Context) = when (prefs(c).getString("gpu", null)) { null, "fine" -> true; else -> false }
+    @android.annotation.SuppressLint("ApplySharedPref")
+    fun gpu(c: Context, s: String) { if (prefs(c).getString("gpu", null) != s) prefs(c).edit().putString("gpu", s).commit() }
+}
+
+@Keep
+internal class Brain : LocalChat {
+    companion object {
+        private val lane = Executors.newSingleThreadExecutor { r -> Thread(null, r, "alfie-brain", 8L shl 20) }.asCoroutineDispatcher()
+        private val timer = CoroutineScope(SupervisorJob() + lane)
+        private var idle: Job? = null
+        private var mind: LmBridge? = null
+        private fun let() { runCatching { mind?.close() }; mind = null }
+        /** It takes about a gigabyte and a half while loaded, so it doesn't stay for nothing. */
+        private fun rest() { idle?.cancel(); idle = timer.launch { delay(150_000); let() } }
+        private fun load(c: Context): LmBridge {
+            mind?.let { return it }
+            val path = BrainFile.file(c).absolutePath; val cache = File(c.cacheDir, "brain").apply { mkdirs() }.absolutePath
+            if (BrainFile.mayGpu(c)) {
+                BrainFile.gpu(c, "trying")
+                val on = try { LmBridge(path, true, cache, ROOM).also { it.ask("Say hi.", emptyList(), "hi", true, 4, 60_000) { true } } } catch (e: Exception) { null } catch (e: LinkageError) { null }
+                if (on != null) { BrainFile.gpu(c, "fine"); mind = on; return on }
+                BrainFile.gpu(c, "no")
+            }
+            return LmBridge(path, false, cache, ROOM).also { mind = it }
+        }
+        private const val ROOM = 4096
+        suspend fun remove(c: Context) = withContext(lane) { idle?.cancel(); let(); BrainFile.forget(c); File(c.cacheDir, "brain").deleteRecursively() }
+        /** Loads and answers once, so you know at once whether this phone can. */
+        suspend fun tryOut(c: Context): Boolean = withContext(lane) { idle?.cancel(); try { load(c).ask("Say hi.", emptyList(), "hi", true, 8, 90_000) { true }.isNotBlank() } catch (e: Exception) { let(); false } catch (e: LinkageError) { let(); false } finally { rest() } }
+    }
+
+    override fun ready(context: Context) = BrainFile.ready(context)
+    override fun wake(context: Context) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
+
+    private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, grows: (String) -> Unit): Pair<String, Boolean>? {
+        if (!ready(c)) return null
+        return withContext(lane) {
+            val here = currentCoroutineContext(); idle?.cancel(); val all = StringBuilder(); val t = SystemClock.elapsedRealtime(); var pieces = 0
+            try {
+                val a = load(c).ask(self, turns, said, cool, most, patience) { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
+                a to (pieces >= most - 2 || SystemClock.elapsedRealtime() - t >= patience)
+            } catch (e: CancellationException) { throw e } catch (e: Exception) { let(); null } catch (e: LinkageError) { let(); null } finally { rest() }
+        }.also { currentCoroutineContext().ensureActive() }
+    }
+
+    override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000) {}?.let { BrainTalk.command(it.first) }
+
+    override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
+        val now = SystemClock.elapsedRealtime(); val said = history.said(input)
+        val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, Known.all(context))
+        val (raw, cut) = ask(context, self, history.before(now), said, false, 260, 60_000) { grows(BrainTalk.tidy(it)) } ?: return null
+        return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.record(input, it, SystemClock.elapsedRealtime()) }
+    }
+}
