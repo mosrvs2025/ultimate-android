@@ -59,6 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.core.nightFill
 import app.ultimate.core.LiquidButton
 import app.ultimate.core.LiquidInput
 import app.ultimate.orb.BuddyFace
@@ -198,7 +199,7 @@ internal fun GuestHome(repo: LauncherRepo, picked: List<String>, onBack: () -> U
     var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
     LaunchedEffect(Unit) { while (true) { now = System.currentTimeMillis(); delay(60_000 - now % 60_000) } }
     val look = LocalLook.current
-    Column(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF0E1A2E), Color(0xFF05070D)))).safeDrawingPadding().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().nightFill(Color(0xFF0B1424)).safeDrawingPadding().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Spacer(Modifier.height(28.dp))
         if (app.ultimate.BuildConfig.HAS_ORB) BuddyFace(BuddyLook.Dots, Mood.Happy, Modifier.size(76.dp))
         Text(DateFormat.getTimeFormat(c).format(Date(now)), color = Color.White, fontSize = 60.sp, fontWeight = FontWeight.Light, fontFamily = look.face, modifier = Modifier.padding(top = 10.dp))
