@@ -406,7 +406,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             }
         }
         ) {
-        if (galaxy != null) GalaxyHome(galaxy, LocalLauncherTheme.current, tilt, homePresses)
+        if (galaxy != null) GalaxyHome(galaxy, LocalLauncherTheme.current, tilt, homePresses, fxNow.drift)
         // Double tap and press-and-hold on empty space: a layer behind everything, so an app row's own hold (its menu), the rail and the
         // buttons keep their touches and only the bare background reaches this.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {

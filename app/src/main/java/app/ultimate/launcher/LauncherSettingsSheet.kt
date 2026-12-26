@@ -750,6 +750,13 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
             Toggle("Water", "Ripples where you tap, and softly when you come home", e.water) { on -> set(e.copy(water = on)) }
             Toggle("Wobble", "Things bend like jelly when you move them around", e.wobble) { on -> set(e.copy(wobble = on)) }
             Toggle("Night sky", "With the lights off, home turns to stars and fireflies come to your finger", e.night) { on -> set(e.copy(night = on)) }
+            if (s.backdrop == Backdrop.Galaxy) {
+                Toggle("Drifting galaxy", "It keeps moving slowly while you look at home. It rests when home is covered or the phone saves battery.", e.drift) { on -> set(e.copy(drift = on)) }
+                val c = androidx.compose.ui.platform.LocalContext.current; var testing by remember { mutableStateOf(false) }; var cost by remember { mutableStateOf<String?>(null) }
+                Chip("What does it cost?", false, s.ink) { if (SkyCost.plugged(c)) cost = "Unplug the phone first, and try again." else testing = true }
+                cost?.let { Text(it, color = Liquid.dim, fontSize = 12.sp) }
+                if (testing) SkyCostScreen(s.accent) { r -> testing = false; if (r != null) cost = r }
+            }
         }
     }
     item {

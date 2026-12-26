@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -24,11 +25,12 @@ import kotlin.math.roundToInt
 internal fun starStep(tilt: Offset): Offset = Offset((tilt.x * 40).roundToInt() / 40f, (tilt.y * 40).roundToInt() / 40f)
 
 /**
- * The living sky behind home. It drifts for a few seconds after you come home or touch it and then rests, holding its picture, so a home you only
- * look at costs nothing. Its gas takes [accent]'s two colours and its stars move apart with [tilt].
+ * The living sky behind home. It moves freely for a few seconds after you come home or touch it. After that it drifts, ten pictures a second, or with [drifts]
+ * off it rests and costs nothing. Its gas takes [accent]'s two colours and its stars move apart with [tilt].
  */
 @Composable
-internal fun GalaxyHome(field: AliveField, accent: Palette, tilt: Tilt?, homePresses: Int) {
+internal fun GalaxyHome(field: AliveField, accent: Palette, tilt: Tilt?, homePresses: Int, drifts: Boolean = false) {
+    SideEffect { if (field.drifts != drifts) field.drifts = drifts }
     AliveHeart(field)
     LaunchedEffect(homePresses) { field.wake() }
     Ripples(field)
