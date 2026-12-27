@@ -7,7 +7,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.asImageBitmap
 import app.ultimate.air.NowWire
+import app.ultimate.air.SpellBook
 import java.io.File
 import java.time.Duration
 import org.junit.Assert.*
@@ -27,6 +29,7 @@ class RingTest {
     @Test fun itGoesTheShortWay() { assertEquals(9f, Ring.to(0, 8f, n), 0.001f); assertEquals(-1f, Ring.to(8, 0f, n), 0.001f); assertEquals(3f, Ring.to(3, 2.6f, n), 0.001f); for (t in -12..12) for (i in 0 until n) { val to = Ring.to(i, t.toFloat(), n); assertEquals(i, Ring.front(to, n)); assertTrue(kotlin.math.abs(to - t) <= n / 2f) } }
     @Test fun theRingFollowsYourFinger() { assertEquals(n / 4f, Ring.swept(0f, -1f, 1f, 0f, n), 0.001f); assertEquals("over the left side, where angles jump", 0.5f, kotlin.math.abs(Ring.swept(-1f, -0.176f, -1f, 0.176f, n)), 0.02f) }
     @Test fun whatYouNeedComesFirst() { val u = mapOf(Planet.Cameras to 5, Planet.Music to 4, Planet.Update to 9); assertEquals(Planet.Update, Front.pick(true, true, u)); assertEquals(Planet.Music, Front.pick(false, true, u)); assertEquals(Planet.Cameras, Front.pick(false, false, u)); assertEquals("not from one try", Planet.Moment, Front.pick(false, false, mapOf(Planet.Cameras to 2))) }
+    @Test fun theSpellBookSurvivesTheTrip() { val b = SpellBook.Book(false, mapOf("cast" to "Open\tAlfie", "up" to "a=b")); val r = SpellBook.read(SpellBook.write(b))!!; assertFalse(r.able); assertEquals("Open Alfie", r.does("cast")); assertEquals("a=b", r.does("up")); assertNull(SpellBook.read("wand:done")); assertNull(SpellBook.read("spellbook:")) }
     @Test fun theMiddleSaysOneThing() { assertEquals("Looking for your phone…", news(true, PhoneRecording(5.0, 5, 0), true)); assertEquals("Phone is recording, 1.2 km, 10:05", news(false, PhoneRecording(1200.0, 605, 0), false)); assertNull(news(false, null, false)) }
     @Test fun whatIsPlayingSurvivesTheTrip() { val a = NowWire.Now(true, 7, 15, true, "A song\twith a tab", "Somebody: me"); val b = NowWire.read(NowWire.write(a))!!; assertEquals("A song with a tab", b.title); assertEquals("Somebody: me", b.artist); assertEquals(7 / 15f, b.level, 0.001f); assertNull(NowWire.read("now?")); assertNull(NowWire.read("now:1\t2")); assertEquals(0f, NowWire.Now(false, 0, 0, true).level, 0f) }
 }
@@ -50,4 +53,11 @@ class WatchPagesTest {
     @Test fun musicNotAllowed() = page("watch-music-off") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(false, 4, 15, false), sky) {} } }
     @Test fun magic() = Trick.entries.forEachIndexed { i, t -> page("watch-magic-${t.name.lowercase()}", 1_500) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { MagicPages(sky, { if (it == Trick.Point) null else it == Trick.Wand }, { null }, i) {} } } }
     @Test fun yours() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.28.0", "On your watch", { _, _ -> }, {}, {}) } }
+    private val book = SpellBook.Book(true, mapOf("cast" to "Open Alfie", "right" to "Next track", "circle_right" to "Play / pause", "up" to "Volume up"))
+    @Test fun wandFirstStep() = page("watch-wand", 2_800) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(null, book, sky, {}, {}) } }
+    @Test fun wandAwake() = page("watch-wand-awake") { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(WandService.Shown("", WandService.Step.Awake), book, sky, {}, {}) } }
+    @Test fun wandDid() = page("watch-wand-did") { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(WandService.Shown("", WandService.Step.Did, Wand.Spell.Right), book, sky, {}, {}) } }
+    @Test fun spells() = page("watch-spells") { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { SpellList(book, sky) } }
+    @Test fun noCameras() = page("watch-cams") { WatchPage { NoCams("A spare phone can be one too: Octopus Mesh › Use this phone as a camera.", true) {} } }
+    @Test fun phoneCamera() = page("watch-eye") { val b = remember { Bitmap.createBitmap(270, 360, Bitmap.Config.ARGB_8888).apply { Canvas(this).drawPaint(android.graphics.Paint().apply { shader = android.graphics.LinearGradient(0f, 0f, 270f, 360f, 0xFF2A6B8C.toInt(), 0xFFE0A060.toInt(), android.graphics.Shader.TileMode.CLAMP) }) }.asImageBitmap() }; WatchPage { PhoneEye(b, "My phone", "Saved on your phone", {}, {}) } }
 }

@@ -5,6 +5,12 @@ import app.ultimate.air.Finger
 import app.ultimate.air.TapModel
 import app.ultimate.air.TapWire
 import app.ultimate.air.NowWire
+import app.ultimate.air.SpellBook
+import app.ultimate.air.WandSpells
+import app.ultimate.mesh.MeshDevices
+import app.ultimate.mesh.WatchDeviceList
+import app.ultimate.watch.WatchDevices
+import app.ultimate.watch.WatchWand
 import app.ultimate.watch.WatchLink
 import app.ultimate.watch.WatchNow
 import app.ultimate.watch.WatchTaps
@@ -33,5 +39,12 @@ class WatchTapsTest {
     @Test fun theWatchHearsWhatIsPlayingOnlyWhenItAsks() {
         val sent = ArrayList<String>(); WatchLink.setEnabled(app, false); assertFalse(WatchNow.receive(app, "button:next") { sent += it }); assertTrue(sent.isEmpty())
         assertTrue(WatchNow.receive(app, "now?") { sent += it }); val n = NowWire.read(sent.single())!!; assertFalse(n.playing); assertFalse("it says the buttons won't work", n.able); assertEquals("", n.title)
+    }
+    @Test fun theWatchLearnsWhatEachSpellDoes() {
+        WatchLink.setEnabled(app, true); val sent = ArrayList<String>(); assertTrue(WatchWand.receive(app, SpellBook.ASK) { sent += it }); val b = SpellBook.read(sent.single())!!
+        assertTrue(b.able); assertEquals(WandSpells.ALL.map { it.key }.toSet(), b.spells.keys); assertEquals("Next track", b.does("right"))
+    }
+    @Test fun thePhoneItselfIsTheFirstDeviceWithoutAMesh() {
+        val list = WatchDeviceList.encode(emptyList(), WatchDevices.phone(app)); assertTrue(list, list.startsWith("devices:phone\t")); assertTrue(list, "Your phone" in list); assertEquals("phone" to MeshDevices.Action.Ring, WatchDeviceList.parse("device:ring:phone"))
     }
 }

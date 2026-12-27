@@ -43,10 +43,10 @@ class WandService : Service() {
             if (e.sensor.type == Sensor.TYPE_LINEAR_ACCELERATION) { wand.accel(e.values[0]); return }
             when (val s = wand.gyro(e.values[0], e.values[1], e.values[2], e.timestamp / 1_000_000)) {
                 null -> Unit
-                Wand.Said.Awake -> { state.value = Shown("Ready: cast now"); feel(this@WandService, VibrationEffect.EFFECT_DOUBLE_CLICK); link.send("wand:awake") }
-                Wand.Said.Faded -> { state.value = Shown("It went back to sleep"); link.send("wand:faded") }
-                is Wand.Said.Did -> { state.value = Shown(s.spell.label); feel(this@WandService, VibrationEffect.EFFECT_CLICK)
-                    link.send("wand:${s.spell.key}") { ok -> if (!ok) state.value = Shown("Your phone is out of reach") } }
+                Wand.Said.Awake -> { state.value = Shown("Ready: cast now", Step.Awake); feel(this@WandService, VibrationEffect.EFFECT_DOUBLE_CLICK); link.send("wand:awake") }
+                Wand.Said.Faded -> { state.value = Shown("It went back to sleep", Step.Faded); link.send("wand:faded") }
+                is Wand.Said.Did -> { state.value = Shown(s.spell.label, Step.Did, s.spell); feel(this@WandService, VibrationEffect.EFFECT_CLICK)
+                    link.send("wand:${s.spell.key}") { ok -> if (!ok) state.value = Shown("Your phone is out of reach", Step.Trouble) } }
             }
         }
     }
@@ -56,7 +56,7 @@ class WandService : Service() {
         val sm = getSystemService(SensorManager::class.java) ?: return
         if (lit && !listening) {
             val gyro = sm.getDefaultSensor(Sensor.TYPE_GYROSCOPE); val push = sm.getDefaultSensor(Sensor.TYPE_LINEAR_ACCELERATION)
-            if (gyro == null) { state.value = Shown("This watch has no turn sensor"); return }
+            if (gyro == null) { state.value = Shown("This watch has no turn sensor", Step.Trouble); return }
             listening = sm.registerListener(listener, gyro, SensorManager.SENSOR_DELAY_GAME)
             push?.let { sm.registerListener(listener, it, SensorManager.SENSOR_DELAY_GAME) }
         } else if (!lit && listening) { sm.unregisterListener(listener); listening = false; wand.sleep() }
@@ -86,7 +86,8 @@ class WandService : Service() {
 
     override fun onDestroy() { runCatching { unregisterReceiver(screen) }; handler.removeCallbacksAndMessages(null); follow(false); super.onDestroy() }
 
-    data class Shown(val text: String, val at: Long = System.currentTimeMillis())
+    enum class Step { Awake, Did, Faded, Trouble }
+    data class Shown(val text: String, val step: Step, val spell: Wand.Spell? = null, val at: Long = System.currentTimeMillis())
 
     companion object {
         private const val CHANNEL = "wand"; private const val ID = 10; private const val STOP = "app.ultimate.wear.WAND_STOP"
@@ -105,7 +106,7 @@ class WandService : Service() {
         fun fromPhone(c: Context, text: String) {
             when (text) {
                 "wand:done" -> feel(c, VibrationEffect.EFFECT_TICK)
-                "wand:locked" -> { state.value = Shown("Turn on the switch in Watch, on your phone"); feel(c, VibrationEffect.EFFECT_HEAVY_CLICK) }
+                "wand:locked" -> { state.value = Shown("Turn on Watch controls the phone, in Watch on your phone", Step.Trouble); feel(c, VibrationEffect.EFFECT_HEAVY_CLICK) }
             }
         }
         private fun feel(c: Context, effect: Int) { runCatching { c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(effect)) } }

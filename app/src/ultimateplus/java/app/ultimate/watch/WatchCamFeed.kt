@@ -21,13 +21,18 @@ import java.io.ByteArrayOutputStream
  */
 object WatchCamFeed {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var until = 0L
+    val watching get() = System.currentTimeMillis() < until
     private var job: Job? = null
 
     fun receive(app: UltimateApp, text: String): Boolean {
         when (text) {
             WatchCams.ON -> { until = System.currentTimeMillis() + WatchCams.KEEP_MS; start(app) }
             WatchCams.OFF -> until = 0L
+            WatchCams.PHONE -> { until = System.currentTimeMillis() + WatchCams.KEEP_MS; start(app); WatchLink.sendToWatch(app, WatchCams.status(WatchEye.open(app))) }
+            WatchCams.FLIP -> main.post { WatchEyeActivity.here?.flip() }
+            WatchCams.SNAP -> main.post { val say = { ok: Boolean -> WatchLink.sendToWatch(app, WatchCams.status(if (ok) WatchCams.Status.SAVED else WatchCams.Status.NOT_SAVED)) }; WatchEyeActivity.here?.snap(say) ?: say(false) }
             else -> return false
         }
         return true
@@ -46,9 +51,12 @@ object WatchCamFeed {
                     if (now - nodesAt > 5_000) { nodesAt = now; nodes = runCatching { com.google.android.gms.tasks.Tasks.await(Wearable.getNodeClient(app).connectedNodes).map { it.id } }.getOrDefault(emptyList()) }
                     val s = mesh.state.value
                     if (s.running) s.peers.filter { it.id in s.alive && it.profile.camOn && it.id !in s.viewing }.forEach { opened += it.id; mesh.viewCamera(it.id) }
+                    // This phone's own camera, while its screen is open. Its pictures are already watch size.
+                    val eye = WatchEye.frame?.takeIf { now - it.at < 3_000 }
+                    if (eye != null && sent[WatchCams.PHONE_ID] != eye.at) { sent[WatchCams.PHONE_ID] = eye.at; val msg = WatchCams.encode(WatchCams.PHONE_ID, WatchEye.name(app), eye.jpeg); nodes.forEach { Wearable.getMessageClient(app).sendMessage(it, WatchCams.FRAME_PATH, msg) } }
                     val cams = app.sendServer.cams.list().takeLast(WatchCams.MAX_CAMS)
                     if (cams.isEmpty()) {
-                        if (now - statusAt > 2_000) {
+                        if (eye == null && WatchEyeActivity.here == null && now - statusAt > 2_000) {
                             statusAt = now
                             val st = when { !s.running -> WatchCams.Status.MESH_OFF; s.peers.any { it.id in s.alive && it.profile.camOn } -> WatchCams.Status.CONNECTING; else -> WatchCams.Status.NONE }
                             nodes.forEach { Wearable.getMessageClient(app).sendMessage(it, WatchLink.TO_WATCH, WatchCams.status(st).toByteArray()) }

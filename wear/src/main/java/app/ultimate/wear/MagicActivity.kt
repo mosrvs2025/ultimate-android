@@ -60,9 +60,9 @@ import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 /** The things you do with your hand, one to a page, each showing how it goes. */
-internal enum class Trick(val label: String, val hint: String) {
-    Wave("Wave at Alfie", "Wave, and he waves back on your phone"), Wand("Magic wand", "Twist there, back, there to wake it. Then cast"), Taps("Finger taps", "Tap one finger twice, on a table"),
-    Flick("Flicks", "Flick, twist or shake while this is open"), Point("Air pointer", "Point your arm to move a cursor"),
+internal enum class Trick(val label: String, val hint: String, /** Once it is on: what to do now. */ val now: String = hint) {
+    Wave("Wave at Alfie", "Wave, and he waves back on your phone", "Lift your arm and wave. Watch your phone."), Wand("Magic wand", "Wake it with a twist, then cast a spell"), Taps("Finger taps", "Tap one finger twice, on a table", "Hand on a table. Tap one finger twice."),
+    Flick("Flicks", "Flick, twist or shake while this is open", "Flick your wrist left or right, now"), Point("Air pointer", "Point your arm to move a cursor"),
 }
 
 class MagicActivity : ComponentActivity() {
@@ -75,8 +75,9 @@ class MagicActivity : ComponentActivity() {
             fun state(t: Trick) = when (t) { Trick.Wave -> wave; Trick.Wand -> wand; Trick.Taps -> if (known == null) null else taps; Trick.Flick -> flicks; Trick.Point -> null }
             // Try it right here: what it felt takes the place of the hint.
             fun news(t: Trick) = when (t) { Trick.Wave -> if (wave && waved > since) "He saw you!" else null; Trick.Wand -> if (wand) spell?.text else null; Trick.Taps -> if (taps) tapped else null; Trick.Flick -> felt?.takeIf { flicks && it.second > since }?.first; Trick.Point -> null }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) { wand = WandService.on(this@MagicActivity); onPauseOrDispose { } }
             WatchPage(0.6f, sky) { MagicPages(sky, ::state, ::news) { t -> since = System.currentTimeMillis(); when (t) {
-                Trick.Wave -> { wave = !wave; WaveService.set(this@MagicActivity, wave) }; Trick.Wand -> { wand = !wand; WandService.set(this@MagicActivity, wand) }
+                Trick.Wave -> { wave = !wave; WaveService.set(this@MagicActivity, wave) }; Trick.Wand -> startActivity(Intent(this@MagicActivity, WandActivity::class.java))
                 Trick.Taps -> if (known == null) startActivity(Intent(this@MagicActivity, TapsActivity::class.java)) else { taps = !taps; TapsService.set(this@MagicActivity, taps) }
                 Trick.Flick -> Wrist.flicks.value = !flicks; Trick.Point -> startActivity(Intent(this@MagicActivity, WaveActivity::class.java)) } } }
         }
@@ -92,9 +93,9 @@ internal fun MagicPages(sky: WatchSky, state: (Trick) -> Boolean?, news: (Trick)
             Column(Modifier.fillMaxSize().padding(horizontal = 26.dp), Arrangement.spacedBy(3.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                 Canvas(Modifier.size(96.dp, 72.dp)) { show(t, sky.clock) }
                 Text(t.label, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(said ?: t.hint, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, minLines = 2, textAlign = TextAlign.Center, color = if (said != null) Teal else Color(0xFFB8C4E0))
+                Text(said ?: if (on == true) t.now else t.hint, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, minLines = 2, textAlign = TextAlign.Center, color = if (said != null) Teal else Color(0xFFB8C4E0))
                 val back by animateColorAsState(if (on == true) Color(0xE61C8F9C) else Color(0xB3263358), label = "pill")
-                Text(when (on) { null -> if (t == Trick.Taps) "Teach it" else "Open"; true -> "On"; false -> "Turn on" }, Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(back).clickable { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); sky.wake(); onTap(t) }.semantics { role = if (on == null) Role.Button else Role.Switch; if (on != null) stateDescription = if (on) "On" else "Off" }.padding(horizontal = 26.dp, vertical = 11.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
+                Text(when (on) { null -> if (t == Trick.Taps) "Teach it" else "Open"; true -> if (t == Trick.Wand) "Practice" else "On"; false -> "Turn on" }, Modifier.padding(top = 4.dp).clip(RoundedCornerShape(50)).background(back).clickable { view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); sky.wake(); onTap(t) }.semantics { role = if (on == null) Role.Button else Role.Switch; if (on != null) stateDescription = if (on) "On" else "Off" }.padding(horizontal = 26.dp, vertical = 11.dp), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             } }
         // Where you are, on the right edge.
         Canvas(Modifier.fillMaxSize()) { val n = Trick.entries.size; val r = size.minDimension / 2 - 8f * u; for (k in 0 until n) { val a = (k - (n - 1) / 2f) * 0.095f; val near = 1 - abs(k - (pages.currentPage + pages.currentPageOffsetFraction)).coerceAtMost(1f); drawCircle(Color.White.copy(alpha = 0.3f + 0.7f * near), (2.4f + 1.4f * near) * u, center + Offset(cos(a), sin(a)) * r) } }

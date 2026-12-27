@@ -11,6 +11,10 @@ object WatchCams {
     const val FRAME_PATH = "/ultimate/cam"
     const val ON = "cams:on"
     const val OFF = "cams:off"
+    /** This phone's own camera: open it, turn it round, take a photo. */
+    const val PHONE = "cams:phone"; const val FLIP = "cams:flip"; const val SNAP = "cams:snap"
+    /** The id its pictures go by. */
+    const val PHONE_ID = "phone"
     const val STATUS_PREFIX = "camstatus:"
     /** How long one "cams:on" keeps the phone sending. The watch repeats it well within this. */
     const val KEEP_MS = 10_000L
@@ -20,8 +24,12 @@ object WatchCams {
     const val MAX_CAMS = 4
 
     enum class Status(val key: String, val text: String) {
-        MESH_OFF("meshoff", "Octopus Mesh is off on your phone. Open it there to reach your cameras."),
-        NONE("none", "No cameras on. On a spare phone: Octopus Mesh › Use this phone as a camera."),
+        MESH_OFF("meshoff", "Octopus Mesh is off on your phone. Open it there to reach your other cameras."),
+        NONE("none", "No other cameras on. On a spare phone: Octopus Mesh › Use this phone as a camera."),
+        TAP_PHONE("tapphone", "Look at your phone and tap the notification"),
+        BUSY("busy", "Your phone's camera is already in use"),
+        SAVED("saved", "Photo saved on your phone"),
+        NOT_SAVED("notsaved", "That photo didn't work"),
         CONNECTING("connecting", "Connecting to your cameras…"),
     }
 

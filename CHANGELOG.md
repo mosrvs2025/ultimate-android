@@ -8,6 +8,9 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - What you probably want is in front: music while it plays, or what you open most at this time of day.
 - Music has its own page on the watch, with the song's name. Turn the edge for volume.
 - Magic shows each trick with a small moving picture, so you see how to wave, cast, tap or flick. What the watch shares is on Your watch.
+- My devices on the watch now starts with your own phone: ring it, light it, or see through its camera. It needs no Octopus Mesh.
+- See through my phone turns the watch into a viewfinder with a shutter. The phone shows what the watch sees and stops when you leave.
+- The magic wand teaches you: it shows the twist, tells you when to cast, and says what each spell does.
 - Opening the watch app no longer keeps the screen lit, unless it is reading your movement.
 
 ## 3.73.0

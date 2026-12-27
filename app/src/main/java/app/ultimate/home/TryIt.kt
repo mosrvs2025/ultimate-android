@@ -23,7 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
-        "3.74.0" to listOf("watch#orbit|Update the watch app at the top, then open Ultimate+ on your watch", "", "watch|Play something, then open Ultimate+ on your watch", "watch|On your watch, tap Magic and turn the edge", ""),
+        "3.74.0" to listOf("watch#orbit|Update the watch app at the top, then open Ultimate+ on your watch", "", "watch|Play something, then open Ultimate+ on your watch", "watch|On your watch, tap Magic and turn the edge", "watch|On your watch, open My devices and ring your phone", "watch|On your watch, open Cameras, then See through my phone", "watch|On your watch, open Magic, then Magic wand", ""),
         "3.73.0" to listOf("health#ghost|Workouts, Count a set with the camera, then Race my best", "", "health|Workouts, Count a set with the camera, then Count on my watch", "", ""),
         "3.72.0" to listOf("watch#taps|Scroll to Finger taps, then Teach my watch", "", "", "watch|Update the watch first, at the top"),
         "3.71.0" to listOf("identities#stays|Tap Yes, remember", "", "alfie|Ask: What did I do yesterday?", ""),

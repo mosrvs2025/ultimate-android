@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
 import app.ultimate.air.AirActions
 import app.ultimate.air.PhoneActions
+import app.ultimate.air.SpellBook
 import app.ultimate.launcher.Whirls
 import app.ultimate.air.WandSpells
 import app.ultimate.core.GlassCard
@@ -57,6 +58,7 @@ object WatchWand {
 
     fun receive(app: UltimateApp, text: String, now: Long = System.currentTimeMillis(), send: (String) -> Unit = { WatchLink.sendToWatch(app, it) }): Boolean {
         if (!text.startsWith("wand:")) return false
+        if (text == SpellBook.ASK) { send(SpellBook.write(SpellBook.Book(WatchLink.enabled(app), WandSpells.ALL.associate { s -> val a = action(app, s); s.key to (AirActions.CHOICES.firstOrNull { it.first == a }?.second ?: "Nothing") }))); return true }
         val word = WandSpells.parse(text) ?: return true
         if (word == "on" || word == "off") { on.value = word == "on"; prefs(app).edit().putBoolean("wand", on.value).apply(); return true }
         if (!WatchLink.enabled(app)) { if (word != "faded") send("wand:locked"); return true }

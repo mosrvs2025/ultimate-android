@@ -14,10 +14,15 @@ object WatchDeviceList {
     /** Mesh is off and this phone has no code yet, so it can only be started on the phone. */
     const val NO_CODE = "devices:nocode"
 
+    /** The phone the watch is linked to, always first in the list. */
+    const val PHONE = "phone"
+    /** Sent before the list: whether Octopus Mesh, which brings your other devices, is on. An older watch ignores it. */
+    const val MESH_ON = "mesh:on"; const val MESH_OFF = "mesh:off"; const val MESH_NEW = "mesh:new"
+
     private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ')
     private fun b(v: Boolean) = if (v) "1" else "0"
 
-    fun encode(list: List<MeshDevices.Device>): String = LIST + MeshDevices.forCard(list, max = 8).joinToString("\n") { d ->
+    fun encode(list: List<MeshDevices.Device>, phone: MeshDevices.Device? = null): String = LIST + (listOfNotNull(phone) + MeshDevices.forCard(list, max = 8)).joinToString("\n") { d ->
         listOf(clean(d.id), clean(d.name), b(d.online), b(d.camOn), b(d.torchOn), b(d.ringing), b(d.lends), clean(d.line)).joinToString("\t")
     }
 
