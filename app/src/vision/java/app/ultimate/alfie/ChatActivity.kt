@@ -34,6 +34,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
@@ -90,7 +91,7 @@ class ChatActivity : ComponentActivity() {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
         // What you talk about doesn't show in the list of recent apps.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800), intent.getLongExtra("chat", 0L)) { finish() } } } }
+        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800), intent.getLongExtra("chat", 0L), intent.getStringExtra("diary")) { finish() } } } }
     }
 }
 
@@ -100,7 +101,7 @@ internal enum class Step { Missing, Getting, Waiting, Checking, Trying, Ready }
 internal data class Line(val mine: Boolean, val words: String, val offer: String? = null, val from: List<Note> = emptyList())
 
 @Composable
-private fun ChatHome(draft: String, going: Long, onExit: () -> Unit) {
+private fun ChatHome(draft: String, going: Long, opened: String?, onExit: () -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(if (BrainFile.ready(c)) Step.Ready else Step.Missing) }; var part by remember { mutableStateOf(0f) }; var wrong by remember { mutableStateOf<String?>(null) }; var manage by remember { mutableStateOf(false) }
     suspend fun settle() {
@@ -140,7 +141,7 @@ private fun Talk(draft: String, going: Long, onManage: () -> Unit, onExit: () ->
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
-    var lab by remember { mutableStateOf<String?>(null) }; var past by remember { mutableStateOf(false) }; val saved by ChatStore.all.collectAsState()
+    var lab by remember { mutableStateOf<String?>(null) }; var past by remember { mutableStateOf(false) }; var diary by remember { mutableStateOf(opened) }; val saved by ChatStore.all.collectAsState()
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.load(c); ScreenDays.runCatching { note(c) } } }
     fun pickUp(x: Chat) { memory.resume(x, android.os.SystemClock.elapsedRealtime()); lines.clear(); x.lines.takeLast(80).forEach { l -> lines += Line(l.mine, l.text, from = l.from.map { Note(it, it.sees) }) } }
     // Out of his card and into the chat: what you just said to him is here.
@@ -184,6 +185,19 @@ private fun Talk(draft: String, going: Long, onManage: () -> Unit, onExit: () ->
         OrbitLab(page, { lab = null; say(it) }, { lab = null })
         return
     }
+    if (diary != null) {
+        androidx.activity.compose.BackHandler { if (opened != null) onExit() else diary = null }
+        val pages by DiaryStore.all.collectAsState(); var on by remember { mutableStateOf(DiaryStore.on(c)) }; var busy by remember { mutableStateOf(false) }; var note by remember { mutableStateOf<String?>(null) }; val today = java.time.LocalDate.now()
+        LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DiaryStore.load(c) } }
+        fun off(f: () -> Unit) { scope.launch(kotlinx.coroutines.Dispatchers.IO) { f() } }
+        // Behind the lock it may not be you.
+        val shut = remember { c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }
+        val l = pages
+        if (l != null && !shut) DiaryPage(l, on, busy, note, DiaryStore.cost(c), diary?.takeIf { it.isNotEmpty() }?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }, today, { on = it; DiaryStore.set(c, it); if (it) app.ultimate.orb.Fresh.did(c, "diary") },
+            { busy = true; note = null; scope.launch { try { if (Nights.write(c.applicationContext as app.ultimate.UltimateApp, today.minusDays(1)) == null) note = "I couldn't find anything about yesterday that I'm allowed to see. If You is locked, unlock it first." } finally { busy = false } } },
+            { p -> off { DiaryStore.put(c, p) } }, { p -> off { DiaryStore.delete(c, p.day) } }, { off { DiaryStore.clear(c) } }, { if (opened != null) onExit() else diary = null })
+        return
+    }
     if (past) {
         androidx.activity.compose.BackHandler { past = false }; var saves by remember { mutableStateOf(ChatStore.saves(c)) }
         fun fresh() { work?.cancel(); lines.clear(); memory.clear() }
@@ -193,7 +207,7 @@ private fun Talk(draft: String, going: Long, onManage: () -> Unit, onExit: () ->
             { fresh(); past = false }, { x -> off { ChatStore.star(c, x.id, !x.star) } }, { x -> if (x.id == memory.id) fresh(); off { ChatStore.delete(c, x.id) } }, { fresh(); off { ChatStore.clear(c) } }, { saves = it; ChatStore.setSaves(c, it) }, { past = false })
         return
     }
-    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit, onHear = { got -> hearing(c, got) }) { past = true }
+    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit, onHear = { got -> hearing(c, got) }, onDiary = { diary = "" }) { past = true }
 }
 
 /** Listens once, for the chat. [got] hears the words as they come, and at the end what you said, or null. Returns how to stop it: true to send what it has, false to drop it. */
@@ -209,7 +223,7 @@ private fun hearing(c: android.content.Context, got: (String, Boolean) -> Unit):
 private fun Face(mood: Mood, size: Int) { val c = LocalContext.current; val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, mood, Modifier.size(size.dp)) }
 
 @Composable
-internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit, onHear: (((String, Boolean) -> Unit) -> ((Boolean) -> Unit))? = null, onPast: () -> Unit = {}) {
+internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit, onHear: (((String, Boolean) -> Unit) -> ((Boolean) -> Unit))? = null, onDiary: () -> Unit = {}, onPast: () -> Unit = {}) {
     var text by remember { mutableStateOf(draft) }; val list = rememberLazyListState(); val name by Called.flow.collectAsState()
     LaunchedEffect(lines.size, growing) { val n = lines.size + if (growing != null) 1 else 0; if (n > 0) list.scrollToItem(n - 1, 100_000) }
     fun send() { onSay(text); text = "" }
@@ -223,6 +237,7 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 48)
             Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("Private. Can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onDiary) { Icon(Icons.AutoMirrored.Rounded.MenuBook, "Diary") }
             IconButton(onPast) { Icon(Icons.Rounded.History, "Your chats") }
             IconButton({ onSay("alfie lab") }, enabled = growing == null) { Icon(Icons.Rounded.Science, "Lab") }
             IconButton(onManage) { Icon(Icons.Rounded.Settings, "What he knows, and his brain") }

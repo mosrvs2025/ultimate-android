@@ -85,9 +85,12 @@ internal object NotesReader {
         return out.filter { it.text.isNotBlank() }.distinct()
     }
 
+    /** What was in [day], for his diary. He reads it for himself, at night; the page is only shown when the phone is unlocked. */
+    suspend fun day(app: UltimateApp, day: java.time.LocalDate): List<Note> = withContext(Dispatchers.IO) { val z = ZoneId.systemDefault(); then(app, day.atStartOfDay(z).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli(), "") }
+
     /** One day or evening you asked about, from its own records. */
     private suspend fun then(app: UltimateApp, from: Long, to: Long, label: String): List<Note> {
-        val out = ArrayList<Note>(); fun add(k: NoteKind, t: String) { if (sees(app, k)) out += Note(k, "$label: $t") }; val clock = SimpleDateFormat("h:mm a", Locale.US)
+        val out = ArrayList<Note>(); fun add(k: NoteKind, t: String) { if (sees(app, k)) out += Note(k, if (label.isEmpty()) t else "$label: $t") }; val clock = SimpleDateFormat("h:mm a", Locale.US)
         if (ScheduleReader.allowed(app)) quietly(Unit) { ScheduleReader.between(app, from, to).orEmpty().take(3).forEach { add(NoteKind.Plans, "${it.title.ifBlank { "Busy" }} was on the calendar" + if (it.allDay) "" else " at ${clock.format(Date(it.startMs))}") } }
         if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked) return out
         val l = quietly(emptyList()) { TimelineReader.read(app, from).filter { it.at in from until to } }
