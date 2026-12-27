@@ -78,6 +78,7 @@ import app.ultimate.orb.BuddyFace
 import app.ultimate.orb.BuddyLook
 import app.ultimate.orb.Called
 import app.ultimate.orb.Mood
+import app.ultimate.voice.Say
 import app.ultimate.voice.VoiceHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -160,6 +161,12 @@ private fun Talk(draft: String, going: Long, opened: String?, onManage: () -> Un
                 while (lines.size > 80) lines.removeAt(0)
                 return
             }
+        }
+        // His own news and his wardrobe are answered from the app itself, never guessed.
+        when (helper.understand(listOf(said))) {
+            Say.News -> { lines += Line(true, said); scope.launch { val r = helper.run(Say.News); lines += Line(false, r.title + "\n\n" + r.detail, tools.firstOrNull { t -> r.rows.any { it.title == "Try " + t.title } }?.let { "open " + it.title }) }; return }
+            Say.Wardrobe -> tools.firstOrNull { it.id == "orb" }?.let { t -> lines += Line(true, said); lines += Line(false, "Outfits, colors, my name and how I talk are all on my page.", "open " + t.title); return }
+            else -> Unit
         }
         lines += Line(true, said); growing = ""
         work = scope.launch {

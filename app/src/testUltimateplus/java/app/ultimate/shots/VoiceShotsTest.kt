@@ -105,6 +105,11 @@ class VoiceShotsTest {
                 ais = AiShelf(ais, AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it }), before = before, brainy = true, onChat = { chats++ }) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700) }
 
+    @Test fun hisWardrobeIsOneTapAway() { var dressed = 0; compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF24486B))) { VoiceCard(VoiceScreen(VoiceMode.Answer, heard = "what's new", reply = VoiceReply("New in 3.75.0", "Two of your phones can now see you in 3D.", listOf(AskRow("Try Room tracking") {}, AskRow("Everything that's new") {}))), { 0.5f }, talk = true, typing = false, carButton = false, onMic = {}, onClose = {}, onSay = {}, onRow = {}, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, brainy = true, onSight = {}, onDress = { dressed++ }) } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(700); save("voice-news"); compose.onNodeWithContentDescription("Dress ", substring = true).performClick(); assertEquals(1, dressed)
+        kotlinx.coroutines.runBlocking { val r = VoiceHelper(app, app.ultimate.launcher.LauncherRepo.shared(app)).run(Say.News); val e = app.ultimate.home.Changelog.entries.first(); assertEquals("New in ${e.version}", r.title); assertEquals(true, r.detail.startsWith(e.notes.first())); assertEquals(true, r.rows.any { it.title == "Everything that's new" }) } }
+
     @Test fun theChatIsInTheCard() {
         val before = listOf(Said(true, "I had a long day"), Said(false, "Want to talk about it, or shall I put some music on?"))
         showWithAis(VoiceScreen(VoiceMode.Listening), before); save("voice-chat"); compose.onNodeWithText("I had a long day").assertIsDisplayed(); compose.onNodeWithText("Take me home").assertDoesNotExist()

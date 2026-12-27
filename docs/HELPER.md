@@ -1,6 +1,6 @@
 # The floating helper
 
-A small face over your apps and on home. Switch it on in **Floating helper**, or on the voice card's settings (*Keep me on your screen*). Android asks for *Display over other apps*.
+A small face over your apps and on home. Switch it on on **Alfie**'s page (All tools → Smart, or the hanger on his card), or on the voice card's settings (*Keep me on your screen*). Android asks for *Display over other apps*.
 
 ![Its three looks and all its moods](screenshots/buddy-faces.png)
 
@@ -120,7 +120,7 @@ Measured on a computer, not on a phone (`scripts/brain/route.py`): 19 of 22 loos
 
 ## His name, clothes and manners (3.60.0)
 
-Floating helper has a wardrobe: 14 outfits, or mix 9 colors, 14 hats, 9 things for his face and 8 for his neck (`Style`, `Wardrobe.kt`). He wears it everywhere he is shown. The day's own hat
+His page has a wardrobe, one tap away with the hanger on his card, by asking "where do I customize you?", or by searching for "outfit": 14 outfits, or mix 9 colors, 14 hats, 9 things for his face and 8 for his neck (`Style`, `Wardrobe.kt`). He wears it everywhere he is shown. The day's own hat
 (Santa, party, witch) shows only when you gave him none, and sunglasses still come out in the sun.
 
 His name is yours to choose (`Called`, 14 letters at most, Alfie until you change it), and he has six ways of talking (`Temper`) for when you play with him. You can say all of it too:

@@ -46,6 +46,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
+import app.ultimate.MainActivity
+import androidx.compose.material.icons.rounded.Checkroom
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
@@ -178,7 +181,7 @@ class VoiceActivity : ComponentActivity() {
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
                 onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = prefs.getBoolean("flow", true), onFlow = { prefs.edit().putBoolean("flow", it).apply(); vain = 0; if (!it) cutIn.stop() },
-                ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
+                ais = shelf(), onDress = if (app.tools.any { it.id == "orb" }) ({ finish(); startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "orb")) }) else null, onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
         lifecycleScope.launch { mouth.sounds.collect { on ->
@@ -283,6 +286,7 @@ internal fun VoiceCard(
     sight: (@Composable (Boolean) -> Unit)? = null, onSight: (() -> Unit)? = null,
     /** Whether it hears you if you talk over him now, and whether the talk goes on by itself. */
     cutIn: Boolean = false, flow: Boolean = true, onFlow: (Boolean) -> Unit = {},
+    /** To his wardrobe; null where he has none. */ onDress: (() -> Unit)? = null,
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -292,10 +296,12 @@ internal fun VoiceCard(
             .clickable(remember { MutableInteractionSource() }, null) {}.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
+                val dress = onDress?.takeIf { look != BuddyLook.Plain }; if (dress != null) Round(Icons.Rounded.Checkroom, "Dress ${app.ultimate.orb.Called.now} up", dress)
                 Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> if (cutIn) "Just cut in" else "One moment"; else -> if (cutIn) "Just cut in" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                Round(Icons.Rounded.Close, "Close", onClose)
+                // The words stay in the middle.
+                if (dress != null) Spacer(Modifier.size(48.dp)); Round(Icons.Rounded.Close, "Close", onClose)
             }
-            if (options) { Options(talk, flow, onFlow, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais); return@Column }
+            if (options) { Options(talk, flow, onFlow, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais, onDress); return@Column }
             val scroll = rememberScrollState(); var now by remember { mutableStateOf(0) }
             // A long answer is read from its beginning; a short one sits under what came before.
             LaunchedEffect(before.size, s.heard, s.reply, scroll.maxValue) { scroll.animateScrollTo(now.coerceAtMost(scroll.maxValue)) }
@@ -358,6 +364,7 @@ internal fun VoiceCard(
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> LookTile(l, l == look, Modifier.weight(1f)) { onLook(l) } } }
+        if (onDress != null && look != BuddyLook.Plain) Wide("Dress ${app.ultimate.orb.Called.now} up", "Outfits, colors, name and personality", false, onDress)
         ais?.let { AiPicker(it) }
         Toggle("Answer out loud", "In the voice you choose", a) { a = it; onTalk(it) }
         if (a) app.ultimate.voice.say.VoicePick(Fg, Dim, Teal, Color(0xFF06201D), Color.White.copy(alpha = 0.06f))

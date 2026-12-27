@@ -64,8 +64,9 @@ import app.ultimate.core.GooeySwitch
 
 class OrbTool : Tool {
     override val id = "orb"
-    override val title = "Floating helper"
-    override val tagline = "Ultimate on top of every app"
+    /** Called what you call him. */
+    override val title get() = Called.now
+    override val tagline = "His outfits, name and personality, and what he does over your apps"
     override val icon = Icons.Rounded.BubbleChart
     override val acceptedMimePrefixes = emptyList<String>()
     override val headline: StateFlow<String> = MutableStateFlow("Tools over any app").asStateFlow()
@@ -87,7 +88,7 @@ private fun OrbScreen(onExit: () -> Unit) {
         // Coming back from the permission screen with it granted finishes what the switch started.
         if (allowed && on) OrbService.resume(context)
     }
-    Scaffold(topBar = { BackBar(onExit, "Floating helper") }) { pad ->
+    Scaffold(topBar = { BackBar(onExit, Called.flow.collectAsState().value) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             var look by remember { mutableStateOf(Buddy.look(context)) }
             // Tap it to see its moods: each one is what it looks like when that is really going on.

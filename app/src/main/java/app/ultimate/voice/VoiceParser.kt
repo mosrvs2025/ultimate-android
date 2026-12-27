@@ -41,6 +41,10 @@ sealed interface Say {
     /** Off to bed. */
     data object Night : Say
     data object Help : Say
+    /** What the newest version of this app can do. */
+    data object News : Say
+    /** Where he is dressed, named and given his manners. */
+    data object Wardrobe : Say
     data object Stop : Say
     /** None of the above: a question. The phone's own records are tried first, then an AI app is offered. */
     data class Question(val text: String) : Say
@@ -71,6 +75,8 @@ class VoiceParser(apps: List<AskName>) {
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
         if (NIGHT.matches(t)) return Say.Night
+        if (NEWS.matches(t)) return Say.News
+        if (WARDROBE.matches(t)) return Say.Wardrobe
         if (app.ultimate.lens.Lens.asked(t)) return Say.Look
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
         if (Regex("(?:start |begin )?(?:record|recording|film|filming|take|shoot)(?: a| the| some)?(?: background)? video(?: in the background| with the screen off)?|(?:start |begin )?filming(?: this| in the background| with the screen off)|film (?:this|in the background|with the screen off)|(?:start |open )?(?:the |a )?background (?:video|camera)(?: recorder| recording)?").matches(t)) return Say.Film(app.ultimate.capture.Mode.Camera)
@@ -269,6 +275,8 @@ class VoiceParser(apps: List<AskName>) {
         private val EASY = Regex("^(?:(?:i|we) (?:really )?(?:need|want|have|got|wanna|gotta|would like|d like)(?: to)?|i m gonna|let s|lets|let me|show me how to|you can|you should|it s time to|time to|(?:can|could) (?:we|you)|how about(?: we)?|why don t (?:we|you)|oh|oh my god|omg|whoa|wow|yeah|yes|sure|gimme|give me)(?: |$)")
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
         private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
+        private val NEWS = Regex("(?:so )?(?:what s|what is|whats|anything|tell me what s|show me what s) new(?: (?:with you|in (?:here|the app|this app|this version|this update|the (?:new|latest|last) (?:version|update)|ultimate)|with (?:the app|this app|ultimate|this update)|today|now))?|what (?:changed|did you (?:learn|get)|can you do now)(?: in (?:the|this)(?: new| latest| last)? (?:update|version))?|what s in (?:the|this)(?: new| latest| last)? (?:update|version)|(?:what are|show me|tell me about) (?:the |your )?(?:new|latest) (?:features|things|stuff|updates?)|what version (?:are you|is this|am i on)|release notes")
+        private val WARDROBE = Regex("(?:(?:where|how) (?:can|do|could|would) i|(?:can|could|let me|let s|i want to|i wanna|i d like to)(?: i)?) (?:customi[sz]e|dress(?: up)?|style|redesign|change) (?:you|him|alfie|(?:your|his|alfie s) (?:look|looks|outfit|outfits|clothes|style|hat|color|colour|face|personality|appearance))(?: up)?|(?:open |show me |show |go to |where is |where s )?(?:your|his|the|alfie s) (?:wardrobe|closet|outfits|clothes)|customi[sz]e (?:you|yourself|him|alfie)|(?:open )?wardrobe")
         private val HELP = Regex("help(?: me)?|what can (?:you|i) (?:do|say|ask)(?: (?:you|for me))?|what do you do|how do you work")
         private val HEARD = mapOf("com.suno.android" to setOf("suno", "sue no", "soon oh", "su no", "sunoh", "sono", "suna", "soono", "sue know", "soon o", "sooner", "suno ai", "uno", "sudo", "sumo", "tsuno", "juno", "sue now"),
             "com.google.android.youtube" to setOf("you tube", "u tube", "youtube", "yt"), "com.google.android.apps.youtube.music" to setOf("you tube music", "youtube music", "yt music"),
