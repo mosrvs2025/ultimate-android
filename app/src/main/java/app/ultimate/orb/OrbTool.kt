@@ -138,6 +138,11 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Column(Modifier.weight(1f)) { Text("Tap to talk", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tapTalks) "Hold for tools" else "Tap for tools, hold to talk", style = MaterialTheme.typography.bodySmall) }
                 GooeySwitch(tapTalks, { tapTalks = it; Buddy.setTapTalks(context, it) })
             }
+            var steers by remember { mutableStateOf(Buddy.steers(context)) }
+            if (look != BuddyLook.Plain) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Be the cursor", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Steer this phone from your watch or with your hand in the air, and it's him you drive", style = MaterialTheme.typography.bodySmall) }
+                GooeySwitch(steers, { steers = it; Buddy.setSteers(context, it) })
+            }
             var tosses by remember { mutableStateOf(Buddy.tosses(context)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text("Throw it around", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (tosses) "Let go fast and it bounces off the sides" else "Letting go puts it down", style = MaterialTheme.typography.bodySmall) }

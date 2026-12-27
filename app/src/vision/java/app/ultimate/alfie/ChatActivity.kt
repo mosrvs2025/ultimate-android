@@ -34,6 +34,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
@@ -133,11 +135,12 @@ private fun ChatHome(draft: String, onExit: () -> Unit) {
 
 @Composable
 private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
-    val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation() }; val lines = remember { mutableStateListOf<Line>() }
+    val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation(stays = true) }; val lines = remember { mutableStateListOf<Line>() }
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
-    var lab by remember { mutableStateOf<String?>(null) }
+    var lab by remember { mutableStateOf<String?>(null) }; var past by remember { mutableStateOf(false) }; val saved by ChatStore.all.collectAsState()
+    LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.load(c); ScreenDays.runCatching { note(c) } } }
     val tools = remember { (c.applicationContext as UltimateApp).tools }
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
@@ -177,28 +180,38 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
         OrbitLab(page, { lab = null; say(it) }, { lab = null })
         return
     }
-    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit)
+    if (past) {
+        androidx.activity.compose.BackHandler { past = false }; var saves by remember { mutableStateOf(ChatStore.saves(c)) }
+        fun fresh() { work?.cancel(); lines.clear(); memory.clear() }
+        // Writing happens off the screen's thread, one after the other.
+        fun off(f: () -> Unit) { scope.launch(kotlinx.coroutines.Dispatchers.IO) { f() } }
+        ChatHistory(saved.orEmpty(), saves, { x -> fresh(); memory.resume(x, android.os.SystemClock.elapsedRealtime()); x.lines.takeLast(80).forEach { l -> lines += Line(l.mine, l.text, from = l.from.map { Note(it, it.sees) }) }; past = false; app.ultimate.orb.Fresh.did(c, "chats") },
+            { fresh(); past = false }, { x -> off { ChatStore.star(c, x.id, !x.star) } }, { x -> if (x.id == memory.id) fresh(); off { ChatStore.delete(c, x.id) } }, { fresh(); off { ChatStore.clear(c) } }, { saves = it; ChatStore.setSaves(c, it) }, { past = false })
+        return
+    }
+    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit) { past = true }
 }
 
 @Composable
 private fun Face(mood: Mood, size: Int) { val c = LocalContext.current; val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, mood, Modifier.size(size.dp)) }
 
 @Composable
-internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit) {
+internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit, onPast: () -> Unit = {}) {
     var text by remember { mutableStateOf(draft) }; val list = rememberLazyListState(); val name by Called.flow.collectAsState()
     LaunchedEffect(lines.size, growing) { val n = lines.size + if (growing != null) 1 else 0; if (n > 0) list.scrollToItem(n - 1, 100_000) }
     fun send() { onSay(text); text = "" }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
-            Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 56)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("On this phone only. He can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            TextButton(onClick = { onSay("alfie lab") }, enabled = growing == null) { Text("Lab") }
+            Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 48)
+            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("Private. Can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            IconButton(onPast) { Icon(Icons.Rounded.History, "Your chats") }
+            IconButton({ onSay("alfie lab") }, enabled = growing == null) { Icon(Icons.Rounded.Science, "Lab") }
             IconButton(onManage) { Icon(Icons.Rounded.Settings, "What he knows, and his brain") }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
             if (lines.isEmpty() && growing == null) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("What do you know about me?", "How have I been sleeping lately?", "I had a long day", "Remember that my favorite color is green").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
+                listOf("What do you know about me?", "Do I sleep better on days I walk more?", "I had a long day", "Remember that my favorite color is green").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
             items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } }; From(l.from) } }
             if (growing != null) item { Bubble(false, growing.ifEmpty { "…" }) }
         }
@@ -265,7 +278,7 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
         val found = facts.filter { find.isBlank() || OrbitRules.matches(find, it) }
         if (facts.isNotEmpty() && found.isEmpty()) Text("Nothing like that.")
         found.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
-        Text("All of this stays on the phone. He keeps only what you ask him to remember, never on the lock screen or his page on a computer, and the chat is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
+        Text("All of this stays on the phone. He keeps only what you ask him to remember, never on the lock screen or his page on a computer, and you can look back at your chats, or stop saving them, from the clock at the top of the chat.", style = MaterialTheme.typography.bodySmall)
         TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }
 }

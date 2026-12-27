@@ -188,6 +188,26 @@ class IdentityScorerTest {
         assertTrue("Work confidence should be high (got ${workDecision.confidence})", workDecision.confidence in 0.78..0.98)
     }
 
+    @Test fun aCartIsNotACar() {
+        val shaking = parseFixture("car_highway_vibration.csv").motion.copy(magStdUt = 6.0); val watch = "w1"
+        val car = LearnedPlace(id = "c", identityKind = IdentityKind.Car, label = "Car", confirmed = true, sampleCount = 5, bluetoothHashes = setOf(watch, "mitsu"), carBluetoothHashes = setOf(watch, "mitsu"))
+        fun kind(f: SignalFrame) = IdentityScorer.score(f, listOf(car)).identity.kind
+        // Shaking and metal alone, or with the watch that was once with you in the car.
+        assertTrue(kind(SignalFrame(timestampMs = 1L, motion = shaking)) != IdentityKind.Car)
+        assertTrue(kind(SignalFrame(timestampMs = 1L, motion = shaking, radio = RadioSnapshot(connectedBluetoothHashes = setOf(watch), bluetoothHints = mapOf(watch to BtHint.Wearable)))) != IdentityKind.Car)
+        assertTrue(kind(SignalFrame(timestampMs = 1L, motion = shaking, radio = RadioSnapshot(connectedBluetoothHashes = setOf(watch), bluetoothHints = mapOf(watch to BtHint.CarAudio), personalBluetoothHashes = setOf(watch)))) != IdentityKind.Car)
+        // The car itself, or real speed, still is.
+        assertEquals(IdentityKind.Car, kind(SignalFrame(timestampMs = 1L, motion = shaking, radio = RadioSnapshot(connectedBluetoothHashes = setOf("mitsu")))))
+        assertEquals(IdentityKind.Car, kind(SignalFrame(timestampMs = 1L, motion = shaking, coarseGps = CoarseLocationSnapshot(speedMps = 14.0, cellHash = null, accuracyM = 20.0))))
+        assertTrue(kind(SignalFrame(timestampMs = 1L, motion = shaking, onFoot = true, radio = RadioSnapshot(connectedBluetoothHashes = setOf("mitsu")))) != IdentityKind.Car)
+    }
+    @Test fun workIsKnownByItsLocation() {
+        val work = LearnedPlace(id = "w", identityKind = IdentityKind.Work, label = "Work", confirmed = true, sampleCount = 5, bluetoothHashes = setOf("watch"), coarseCellHashes = setOf("cell"))
+        val home = LearnedPlace(id = "h", identityKind = IdentityKind.Home, label = "Home", confirmed = true, sampleCount = 50, bluetoothHashes = setOf("watch"))
+        val f = SignalFrame(timestampMs = 1L, time = TimeSnapshot(hourOfDay = 22, dayOfWeek = 6), radio = RadioSnapshot(connectedBluetoothHashes = setOf("watch"), personalBluetoothHashes = setOf("watch")), coarseGps = CoarseLocationSnapshot(speedMps = null, cellHash = "cell", accuracyM = 30.0))
+        assertEquals(IdentityKind.Work, IdentityScorer.score(f, listOf(home, work)).identity.kind)
+    }
+
     @Test fun scoresCarGymSleepingWalkingAndCustomIdentities() {
         val places = learnedPlacesFromFixtures()
         val p = traces.getJSONObject("places")

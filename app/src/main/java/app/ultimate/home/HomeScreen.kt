@@ -16,6 +16,7 @@ import app.ultimate.health.ActivityLoaded
 import app.ultimate.health.BodyPulse
 import app.ultimate.health.rememberActivityFeed
 import app.ultimate.BuildConfig
+import app.ultimate.orb.LivingSky
 import app.ultimate.insights.InsightsSheet
 import app.ultimate.core.appear
 import app.ultimate.core.pressScale
@@ -193,6 +194,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
         if (running.isNotEmpty()) items(running, key = { "run-${it.first.workId}" }, span = { GridItemSpan(maxLineSpan) }) { (source, snap) ->
             RunningBanner(source, snap, app.tools.firstOrNull { it.id == source.workId }, onView = { app.tools.firstOrNull { it.id == source.workId }?.let(shell::open) })
         }
+        if (BuildConfig.HAS_ORB && app.tools.size > 12) item(key = "living-sky", span = { GridItemSpan(maxLineSpan) }) { LivingSky(app) }
         if (alive && app.tools.size > 12) {
             item(key = "globe-header", span = { GridItemSpan(maxLineSpan) }) { FoldHeader("All ${globeTools.size} tools", "Spin the globe", "Globe" in shut) { fold("Globe") } }
             if ("Globe" !in shut) item(key = "globe", span = { GridItemSpan(maxLineSpan) }) { ToolGlobe(globeTools, onOpen = { app.insights.count("home.globe"); shell.open(it) }) }

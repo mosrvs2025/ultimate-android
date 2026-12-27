@@ -61,4 +61,23 @@ class ChatShotsTest {
         compose.onNodeWithText("Find something you told him").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("key spare")) }; compose.mainClock.advanceTimeBy(500)
         compose.onNodeWithText("the spare key is with Kim").assertExists(); compose.onNodeWithText("I like green").assertDoesNotExist()
     }
+    private val hour = 3_600_000L
+    private fun chats(now: Long) = listOf(Chat(1, now - hour, listOf(Said(true, "Do I sleep better on days I walk more?"), Said(false, "You sleep more on days with more steps: about 7 h 40 min against 6 h 50 min, over 14 and 13 days.", listOf(NoteKind.Body)))),
+        Chat(2, now - 26 * hour, listOf(Said(true, "What should I cook tonight?"), Said(false, "How about tacos?"))), Chat(3, now - 400 * hour, listOf(Said(true, "Tell me about owls"), Said(false, "They can turn their heads very far.")), star = true), Chat(4, now - 90 * hour, listOf(Said(true, "I had a long day"), Said(false, "Want to talk about it?"))))
+    @Test fun lookingBack() {
+        val now = System.currentTimeMillis(); val gone = mutableListOf<Long>(); val open = mutableListOf<Long>(); var cleared = 0
+        show { ChatHistory(chats(now), true, { open += it.id }, {}, {}, { gone += it.id }, { cleared++ }, {}, {}) }; save("chat-history")
+        compose.onNodeWithText("Starred").assertExists(); compose.onNodeWithText("Tell me about owls").performClick(); assertEquals(listOf(3L), open)
+        compose.onNodeWithText("Find something you talked about").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("tacos")) }; compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("Tell me about owls").assertDoesNotExist(); press(compose.onNodeWithContentDescription("Delete this chat")); assertEquals("asks first", 0, gone.size); press(compose.onNodeWithText("Delete")); assertEquals(listOf(2L), gone)
+        press(compose.onNodeWithText("Delete them all")); assertEquals(0, cleared)
+    }
+    @Test fun theyAreKeptAndGoAgain() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(); ChatStore.clear(c); val a = chats(System.currentTimeMillis()); assertEquals(a, ChatStore.read(ChatStore.text(a)))
+        ChatStore.add(c, 9, "hello there", "Hi!", emptyList()); ChatStore.add(c, 9, "how are you", "Great.", listOf(NoteKind.Body)); assertEquals(4, ChatStore.load(c).single().lines.size)
+        ChatStore.all.value = null; assertEquals("still there after a restart", "hello there", ChatStore.load(c).single().title)
+        ChatStore.setSaves(c, false); ChatStore.add(c, 10, "secret", "ok", emptyList()); assertEquals(1, ChatStore.load(c).size); ChatStore.setSaves(c, true)
+        ChatStore.delete(c, 9); ChatStore.all.value = null; assertEquals(0, ChatStore.load(c).size)
+    }
+    @Test fun aSavedChatGoesOn() { val m = Conversation(stays = true); val x = chats(1_000_000_000L)[1]; m.resume(x, 5_000); assertEquals(2L, m.id); assertEquals(listOf("What should I cook tonight?", "How about tacos?"), m.before(6_000)); m.before(900_000); assertEquals("however long you think", 2L, m.id) }
 }

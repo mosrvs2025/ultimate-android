@@ -176,7 +176,7 @@ object PlaceLearner {
         val r = frame.radio
         if (place.radioSignatureCount == 0) return true
         return (r.connectedWifiHash != null && r.connectedWifiHash in place.connectedWifiHashes) || bestWifiSimilarity(r.wifiScanHashes, place) >= 0.3 ||
-            (place.identityKind == IdentityKind.Car && r.connectedBluetoothHashes.any { it in place.carBluetoothHashes || it in place.bluetoothHashes })
+            (place.identityKind == IdentityKind.Car && r.carCandidates.any { it in place.carBluetoothHashes || it in place.bluetoothHashes })
     }
 
     /** The place that sounds like [frame], named or not, or null when none is close enough. */
@@ -521,10 +521,11 @@ object PlaceLearner {
             nextConnected += it
             nextExcluded -= it
         }
-        val nextBt = place.bluetoothHashes + frame.radio.connectedBluetoothHashes
+        // Your watch is with you in the car as well, but it isn't the car.
+        val nextBt = place.bluetoothHashes + if (place.identityKind == IdentityKind.Car) frame.radio.carCandidates else frame.radio.connectedBluetoothHashes
         val nextCarBt = place.carBluetoothHashes + frame.radio.bluetoothHints
-            .filterValues { it == BtHint.CarAudio }.keys +
-            if (place.identityKind == IdentityKind.Car) frame.radio.connectedBluetoothHashes else emptySet()
+            .filterValues { it == BtHint.CarAudio }.keys - frame.radio.personalBluetoothHashes +
+            if (place.identityKind == IdentityKind.Car) frame.radio.carCandidates else emptySet()
 
         val nextCoarse = place.coarseCellHashes + listOfNotNull(frame.coarseGps?.cellHash)
 

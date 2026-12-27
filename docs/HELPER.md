@@ -102,7 +102,9 @@ What you say goes through three steps:
    Typed in the chat, it is offered as a button first.
 3. Otherwise he answers, in the personality you picked, knowing the time, the battery and what you asked him to remember.
 
-"Remember that my dog is called Rex" is kept on the phone (`Known`); the settings button in the chat shows all of it. The chat itself is forgotten after five quiet minutes, or when you leave it.
+"Remember that my dog is called Rex" is kept on the phone (`Known`); the settings button in the chat shows all of it. Chats are saved on the phone (`ChatStore`, one file in the app's own storage, in no backup, nothing written while the phone is locked): the clock at the top of the chat opens them, to read, search, star, carry on with or delete, and to switch saving off. What you ask him by voice after five quiet minutes starts a new one.
+
+**Two things at once** ("Do I sleep better on days I walk more?"). `TwoTalk` notices the question, the model only names the two things, `DaysReader` makes one row for each of the last 30 finished days, and `TwoThings` does the comparing: at least five days on each side, and a check that days dealt out at random wouldn't show the same. If it can't tell, he says so. Kinds of records you switched off for him are left out. Android forgets screen time after about a week, so `ScreenDays` writes down one number a day from now on.
 
 Measured on a computer, not on a phone (`scripts/brain/route.py`): 19 of 22 loosely worded requests understood, 2 of 21 chatty lines mistaken for a command. `scripts/brain/talk.py` prints how he talks. He can be wrong.
 

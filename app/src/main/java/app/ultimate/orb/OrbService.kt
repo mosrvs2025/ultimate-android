@@ -452,7 +452,7 @@ class OrbService : Service() {
         hangT = 0f; quartersOff = quarters; spin.angle = Spin.hang(quarters, 0f); feels.value = Mood.Whoa; run(Going.Hanging); return true
     }
 
-    override fun onDestroy() {
+    override fun onDestroy() { Buddy.where = null;
         running = false
         Buddy.awake.value = true; runCatching { sensors.unregisterListener(moves) }; runCatching { unregisterReceiver(screenOnOff) }
         halt()
@@ -1077,7 +1077,7 @@ class OrbService : Service() {
         scope.launch { senses.signals.collect { s -> when (s.key) {
             "watch:walking", "watch:running" -> askWalk(s.kind, home = false)
             "movement:failed" -> tellWalk(WalkAsk.failed(s.label), 8_000)
-            "movement:saved" -> tellWalk(WalkAsk.saved(), 8_000)
+            "movement:saved" -> if ("seen" !in s.data) tellWalk(WalkAsk.saved(), 8_000)
             "movement:short" -> tellWalk(WalkAsk.short(), 4_500)
             // A hand pushed at the phone while Echo listens is a hand pushed at him.
             "echo:push", "echo:learned_push" -> if (loose() && SystemClock.elapsedRealtime() - pushed > 8_000) { pushed = SystemClock.elapsedRealtime(); hop(Play.Waved, 380f) }
@@ -1205,14 +1205,17 @@ class OrbService : Service() {
         scope.launch { Buddy.playing.collect { show() } }
         scope.launch { Buddy.shade.collect { show() } }
         scope.launch { Buddy.looking.collect { show() } }
+        scope.launch { Buddy.driven.collect { show() } }
+        // The cursor flies from where he is.
+        Buddy.where = { if (orbView?.visibility == View.VISIBLE) orbParams.x + orbPx / 2f to orbParams.y + orbPx / 2f else null }
         val a = app ?: return
         scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
-    /** Already on screen in some other way: in a game, in the shade, or in his camera. */
-    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value || Buddy.looking.value
+    /** Already on screen in some other way: in a game, in the shade, in his camera, or as the cursor. */
+    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value || Buddy.looking.value || Buddy.driven.value
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || elsewhere)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
         if (inside || Buddy.voice.value != null || elsewhere) tailView?.visibility = View.GONE

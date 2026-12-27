@@ -49,7 +49,9 @@ internal object NotesReader {
     private suspend fun <T> quietly(none: T, f: suspend () -> T): T = try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { none }
     private fun hm(ms: Long) = if (ms >= 3_600_000) "${ms / 3_600_000} h ${ms / 60_000 % 60} min" else "${ms / 60_000} min"
     private val CHAT = Regex("messag|mms|whatsapp|discord|telegram|signal|orca|instagram|snapchat|slack|teams", RegexOption.IGNORE_CASE)
-    private fun writers(all: List<Moment>) = all.filter { it.source == Source.Notification && it.title.isNotBlank() && CHAT.containsMatchIn(it.pkg.orEmpty()) && !it.title.equals(it.app, true) }.groupingBy { it.title.take(30) }.eachCount().entries.sortedByDescending { it.value }
+    /** Messages from people, as far as their notifications say who wrote. */
+    fun wrote(all: List<Moment>) = all.filter { it.source == Source.Notification && it.title.isNotBlank() && CHAT.containsMatchIn(it.pkg.orEmpty()) && !it.title.equals(it.app, true) }
+    private fun writers(all: List<Moment>) = wrote(all).groupingBy { it.title.take(30) }.eachCount().entries.sortedByDescending { it.value }
 
     private suspend fun all(app: UltimateApp, now: Long): List<Note> {
         val on = NoteKind.entries.filter { sees(app, it) }.toSet(); val out = ArrayList<Note>()

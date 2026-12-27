@@ -116,13 +116,15 @@ class MovementTool(private val host: UltimateApp) : Tool {
         var loaded by remember { mutableStateOf(false) }
         var confirm by remember { mutableStateOf<MovementStore.Entry?>(null) }
         var bump by remember { mutableIntStateOf(0) }
-        LaunchedEffect(bump) { entries = withContext(Dispatchers.IO) { store.list() }; loaded = true; _headline.value = if (entries.isEmpty()) "Record a walk or a run" else "${entries.size} recording${if (entries.size == 1) "" else "s"}" }
+        var back by remember { mutableIntStateOf(0) }
+        LaunchedEffect(bump) { entries = withContext(Dispatchers.IO) { back += recorder.rescue(); store.list() }; loaded = true; _headline.value = if (entries.isEmpty()) "Record a walk or a run" else "${entries.size} recording${if (entries.size == 1) "" else "s"}" }
         val perms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
             if (r[Manifest.permission.ACCESS_FINE_LOCATION] == true || context.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED) { if (recorder.start()) onRecord() }
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Card("Start") {
-                Text("Walk or run with the phone in a pocket, hand or armband. It records its motion sensors and GPS, and afterwards tells you the distance, pace, laps and turns, and whether its own sensors agree.", color = WorldColors.dim, fontSize = 13.sp)
+            if (back > 0) Card("Found ${if (back == 1) "a walk" else "$back walks"} that got cut off", accent = WorldColors.green) { Text("The app was updated or closed while it was recording. Everything up to then is saved below.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp) }
+            Card("Record a walk or a run") {
+                Text("Put the phone in a pocket, or keep it in your hand. You'll see your route, distance, steps and pace.", color = WorldColors.dim, fontSize = 13.sp)
                 Spacer(Modifier.height(8.dp))
                 LiquidButton("Start recording", {
                     val need = buildList { add(Manifest.permission.ACCESS_FINE_LOCATION); if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS) }
@@ -130,14 +132,14 @@ class MovementTool(private val host: UltimateApp) : Tool {
                 }, Modifier.fillMaxWidth())
                 live2()?.let { Text(it, color = WorldColors.red, fontSize = 12.sp) }
             }
-            CalibrationSummary(onTeach)
-            WatchCard()
             if (!loaded) Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = WorldColors.teal) }
             else if (entries.isEmpty()) Text("Nothing recorded yet. World Scan walks and motion recorded on your other devices (Octopus Mesh) show up here too.", color = WorldColors.dim, fontSize = 13.sp)
             // Real walks first. Very short ones and ones from another phone are nearly always a test, so they wait behind a button.
             val (tests, walks) = entries.partition { it.durationS < 60 }
             if (walks.isNotEmpty()) Recordings("Your recordings", walks, 5, onOpen) { confirm = it }
             if (tests.isNotEmpty()) Recordings("Under a minute", tests, 0, onOpen) { confirm = it }
+            WatchCard()
+            CalibrationSummary(onTeach)
             PlacesAsk()
         }
         confirm?.let { e -> AlertDialog({ confirm = null }, confirmButton = { TextButton({ store.delete(e); confirm = null; bump++ }) { Text("Delete") } },
@@ -206,7 +208,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Open") { onOpen(e.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(if (e.name.startsWith("Movement \u00b7")) java.text.SimpleDateFormat("EEE d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(e.startedAt)) else e.name, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                        Text(listOf(fmtTime(e.durationS), e.origin.label, e.note).filter { it.isNotBlank() }.joinToString(" \u00b7 "), color = WorldColors.dim, fontSize = 12.sp)
+                        Text(listOf(fmtTime(e.durationS), e.place?.let { "at $it" }.orEmpty(), if (e.origin == MovementStore.Origin.Recorded) "" else e.origin.label, if (e.cut) "cut off, saved" else "", e.note).filter { it.isNotBlank() }.joinToString(" \u00b7 "), color = WorldColors.dim, fontSize = 12.sp)
                     }
                     if (e.origin != MovementStore.Origin.Walk) IconButton({ onDelete(e) }) { Icon(Icons.Rounded.DeleteOutline, "Delete ${e.name}", tint = WorldColors.dim) }
                     Icon(Icons.Rounded.ChevronRight, null, tint = WorldColors.dim)
@@ -316,22 +318,23 @@ class MovementTool(private val host: UltimateApp) : Tool {
             Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 val course by recorder.course.collectAsState()
                 course?.let { Text("Teaching it: walk exactly ${CalibrationWords.length(it)}, then press Stop.", color = WorldColors.green, fontSize = 15.sp, fontWeight = FontWeight.SemiBold) }
-                Text(clock, color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Bold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Metric("Distance", d?.let { fmtDist(it.value) } ?: "—", d?.let { "± ${fmtDist(2 * it.sigma)}" } ?: "waiting", Modifier.weight(1f))
-                    Metric("Speed", r?.speeds?.lastOrNull()?.let { "%.1f km/h".format(it.metresPerSecond * 3.6) } ?: "—", r?.gait?.lastOrNull()?.gait?.label ?: "", Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(clock, Modifier.weight(1f), color = Color.White, fontSize = 52.sp, fontWeight = FontWeight.Bold)
+                    live.place?.let { Text("at $it", Modifier.padding(bottom = 10.dp), color = WorldColors.dim, fontSize = 16.sp) }
                 }
+                // Your route first, then the numbers people look for. How it all works is folded away at the end.
+                Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))) { LiveMap(r?.path, live.fix, live = true, modifier = Modifier.fillMaxWidth().height(if (Liquid.compact()) 320.dp else 380.dp)) }
+                val told = app.ultimate.fusion.WalkStory.of(nowS, d?.value, r?.steps?.value, false, live.earlySeconds, live.earlyWatchSteps, null)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Metric("Steps", r?.steps?.let { "%.0f".format(it.value) } ?: "—", r?.cadence?.let { "%.0f a minute".format(it.value) } ?: "", Modifier.weight(1f))
-                    Metric("Laps", "${r?.laps?.size ?: 0}", "${r?.turns?.size ?: 0} turns", Modifier.weight(1f))
+                    Metric("Distance", told.metres?.let { (if (told.guessed) "~" else "") + fmtDist(it) } ?: "\u2014", r?.speeds?.lastOrNull()?.let { "%.1f km/h now".format(it.metresPerSecond * 3.6) } ?: "finding you", Modifier.weight(1f))
+                    Metric("Steps", told.steps?.let { "%,d".format(it) } ?: "\u2014", r?.cadence?.let { "%.0f a minute".format(it.value) } ?: "", Modifier.weight(1f))
                 }
+                live.fix?.let { f -> live.id?.let { ConditionsCard(it, f, System.currentTimeMillis() - (nowS * 1000).toLong()) } }
                 WatchSyncLive(live)
+                More("How it's going") {
                 app.ultimate.fusion.WatchBout.note(live.earlySeconds, live.earlyWatchSteps)?.let { Text(it, color = WorldColors.dim, fontSize = 12.sp, lineHeight = 16.sp) }
-                Card("Where you are") {
-                    LiveMap(r?.path, live.fix, live = true, modifier = Modifier.fillMaxWidth().height(if (Liquid.compact()) 300.dp else 360.dp))
-                    Text("Glows by pace: teal easy, violet steady, amber fast. Pinch, drag and twist; double-tap to follow you again; 3D lifts the route by height.",
-                        color = WorldColors.dim, fontSize = 11.sp, lineHeight = 15.sp)
-                }
+                Text("Laps: ${r?.laps?.size ?: 0} \u00b7 turns: ${r?.turns?.size ?: 0}", color = Color.White, fontSize = 13.sp)
+                Text("On the map: teal is easy, violet steady, amber fast. Pinch, drag and twist; double-tap to follow you again; 3D lifts the route by height.", color = WorldColors.dim, fontSize = 12.sp, lineHeight = 16.sp)
                 Card("Sensors") {
                     val g = live.gps
                     Text("GPS: " + if (!g.enabled) "off or no signal" else g.accuracyM?.let { "±${"%.0f".format(it)} m, ${g.fixes} fixes" } ?: "searching…", color = Color.White, fontSize = 13.sp)
@@ -340,6 +343,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
                     Text("Numbers here are live and rough; the review after you stop uses everything recorded.", color = WorldColors.dim, fontSize = 12.sp)
                 }
                 WatchMeCard()
+                }
             }
             androidx.compose.animation.AnimatedVisibility(bigClockGone, Modifier.align(Alignment.TopCenter), enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInVertically { -it }, exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.slideOutVertically { -it }) {
                 Row(Modifier.fillMaxWidth().background(Liquid.bg.copy(alpha = 0.94f)).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -353,8 +357,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
             // Stop never scrolls away: it is right here however far down the sensors you have looked.
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Liquid.bg))).padding(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (!bigClockGone) Column { Text(clock, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold); heart?.let { Text("♥ $it", color = WorldColors.amber, fontSize = 12.sp) } }
-                LiquidButton("Stop and review", { onSaved(recorder.stop()) }, Modifier.weight(1f), danger = true)
+                LiquidButton("Stop and review", { onSaved(recorder.stop(looking = true)) }, Modifier.weight(1f), danger = true)
             }
         }
     }
@@ -407,25 +410,35 @@ class MovementTool(private val host: UltimateApp) : Tool {
         Column(Modifier.fillMaxSize().nightFill(Liquid.bg).verticalScroll(rememberScrollState()).padding(pad), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             entry?.let { WasItRight(it.id, onTeach) }
             Headline(entry, r)
-            PlaceCard(entry, r)
-            ConditionsCard(entry, r)
             r.path?.let { p -> Card("Where you went") {
                 LiveMap(p, null, live = false, modifier = Modifier.fillMaxWidth().height(if (Liquid.compact()) 280.dp else 340.dp), scrub = scrub)
                 Legend()
-                Text("Frame: ${p.frame}" + (p.registrationRms?.let { " · camera and GPS fit to ${"%.1f".format(it)} m" } ?: ""), color = WorldColors.dim, fontSize = 11.sp)
             } }
             Card("Timeline") { Timeline(r, scrub) { scrub = it }; ScrubReadout(r, scrub) }
+            r.path?.anchor?.let { at -> entry?.let { ConditionsCard(it.id, at, it.startedAt) } }
+            PlaceCard(entry, r)
+            AskCard(r)
+            More("Every number, and how sure it is") {
             AgreementCard(r)
             FactsGrid(r)
             if (r.failures.isNotEmpty()) Card("What went wrong", accent = WorldColors.amber) { r.failures.forEach { Text("• " + it.text, color = WorldColors.amber, fontSize = 13.sp) } }
-            AskCard(r)
             TeachCard(onTeach)
             Card("Facts for an AI", accent = WorldColors.violet) {
                 Text("A plain list of this recording's measurements, each marked observed, derived or inferred. Copy it to ask any assistant about the recording; nothing is sent from here.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 19.sp)
                 LiquidButton("Copy the facts", { (context.getSystemService(android.content.ClipboardManager::class.java)).setPrimaryClip(android.content.ClipData.newPlainText("movement facts", MotionQA.factsBlock(r))); android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show() }, Modifier.fillMaxWidth())
             }
+            }
             Spacer(Modifier.height(24.dp))
         }
+    }
+
+    /** The rest, for when you want it. */
+    @Composable private fun More(title: String, content: @Composable ColumnScope.() -> Unit) {
+        var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Liquid.glass).clickable(onClickLabel = if (open) "Hide" else "Show") { open = !open }.padding(horizontal = 18.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Medium); Text(if (open) "Hide" else "Show", color = WorldColors.teal, fontSize = 14.sp)
+        }
+        androidx.compose.animation.AnimatedVisibility(open) { Column(verticalArrangement = Arrangement.spacedBy(14.dp), content = content) }
     }
 
     private fun motionOf(t: Trace): String {
@@ -516,27 +529,25 @@ class MovementTool(private val host: UltimateApp) : Tool {
     }
 
     /** The weather and air quality for the hour of the walk, added only if the owner has allowed asking for it. */
-    @Composable private fun ConditionsCard(entry: MovementStore.Entry?, r: MovementReport) {
-        val e = entry ?: return
-        val anchor = r.path?.anchor ?: return
+    @Composable private fun ConditionsCard(id: String, anchor: DoubleArray, startedAt: Long) {
         val ctx = LocalContext.current
         val store = remember { ConditionsStore(ctx) }
         var allowed by remember { mutableStateOf(store.allowed) }
-        var snap by remember(e.id) { mutableStateOf(store.saved(e.id)) }
-        var state by remember(e.id) { mutableStateOf(if (snap != null) "done" else "idle") }
-        LaunchedEffect(e.id, allowed) {
+        var snap by remember(id) { mutableStateOf(store.saved(id)) }
+        var state by remember(id) { mutableStateOf(if (snap != null) "done" else "idle") }
+        LaunchedEffect(id, allowed) {
             if (allowed == true && snap == null) {
                 state = "loading"
-                snap = withContext(Dispatchers.IO) { store.fetch(e.id, anchor[0], anchor[1], e.startedAt) }
+                snap = withContext(Dispatchers.IO) { store.fetch(id, anchor[0], anchor[1], startedAt) }
                 state = if (snap != null) "done" else "none"
             }
         }
         val s = snap
         when {
             s != null -> Card("In the air", WorldColors.teal) { Text(app.ultimate.fusion.Conditions.words(s), color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
-                Text("From Open-Meteo for roughly where and when you walked. Your phone and watch can't measure this themselves.", color = WorldColors.dim, fontSize = 11.sp) }
+                Text("From Open-Meteo, for about where you were. Added to every walk by itself.", color = WorldColors.dim, fontSize = 11.sp) }
             allowed == null -> Card("Weather and air quality", WorldColors.teal) {
-                Text("Add the temperature, humidity, wind and air quality at the time of this walk? Your phone has no sensor for most of this, so it is looked up from the free Open-Meteo service. Your location is rounded to about a kilometre and sent to them; nothing else is.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 18.sp)
+                Text("Add the temperature, humidity, wind and air quality to this walk and every one after it? Your phone has no sensor for most of this, so it is looked up from the free Open-Meteo service. Your location is rounded to about a kilometre and sent to them; nothing else is.", color = WorldColors.dim, fontSize = 13.sp, lineHeight = 18.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Add it", color = WorldColors.teal, fontSize = 14.sp, modifier = Modifier.clickable { store.allowed = true; allowed = true })
                     Text("No thanks", color = WorldColors.dim, fontSize = 14.sp, modifier = Modifier.clickable { store.allowed = false; allowed = false })
@@ -549,32 +560,28 @@ class MovementTool(private val host: UltimateApp) : Tool {
     }
 
     @Composable private fun Headline(e: MovementStore.Entry?, r: MovementReport) {
-        val d = r.distance
+        val d = r.distance; val runs = r.gait.filter { it.gait == Gait.Running }.sumOf { it.span.length } > r.gait.filter { it.gait == Gait.Walking }.sumOf { it.span.length }
+        val t = app.ultimate.fusion.WalkStory.of(e?.durationS ?: r.durationS, d?.value, r.steps?.value, runs, e?.earlyS ?: 0.0, e?.earlySteps, e?.place)
         GlassCard(live = r.fusion.contradictions.isEmpty() && r.fusion.sources.size >= 2) {
-            Text(e?.name ?: "", color = WorldColors.dim, fontSize = 12.sp)
+            Text(t.title, color = Color.White, fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold)
+            e?.let { Text(java.text.SimpleDateFormat("EEEE d MMM, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(it.startedAt)) + if (it.cut) " \u00b7 cut off when the app closed" else "", color = WorldColors.dim, fontSize = 13.sp) }
+            Spacer(Modifier.height(10.dp))
             Row(verticalAlignment = Alignment.Bottom) {
-                Text(d?.let { fmtDist(it.value) } ?: "No distance", color = Color.White, fontSize = if (Liquid.compact()) 38.sp else 46.sp, fontWeight = FontWeight.Bold)
+                Text(t.metres?.let { (if (t.guessed) "~" else "") + fmtDist(it) } ?: "No distance", color = Color.White, fontSize = if (Liquid.compact()) 38.sp else 46.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.width(10.dp))
-                d?.let { Text("± ${fmtDist(2 * it.sigma)}", color = WorldColors.dim, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp)) }
+                if (!t.guessed) d?.let { Text("\u00b1 ${fmtDist(2 * it.sigma)}", color = WorldColors.dim, fontSize = 16.sp, modifier = Modifier.padding(bottom = 8.dp)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasisChip(Basis.Derived)
-                Text("${fmtTime(r.durationS)} · from ${r.sources.joinToString(", ").ifBlank { "no sensors" }}", color = WorldColors.dim, fontSize = 12.sp)
-            }
-            val n = r.fusion.sources.size
-            val (msg, col) = when {
-                n < 2 -> "Only one sensor saw this, so nothing could check it." to WorldColors.amber
-                r.fusion.contradictions.isEmpty() -> "All $n sensors agree within their uncertainty." to WorldColors.green
-                r.fusion.excluded.isNotEmpty() -> "${r.fusion.excluded.joinToString().replaceFirstChar { it.uppercase() }} disagreed with the others and was left out." to WorldColors.amber
-                else -> "The sensors disagree and nothing can say which is right; the doubt is in the ± above." to WorldColors.red
-            }
-            Spacer(Modifier.height(6.dp)); Text(msg, color = col, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            if (r.fusion.unobservedS > 1) Text("${"%.0f".format(r.fusion.unobservedS)} s were seen by no trusted sensor and are not counted: the real distance is at least this.", color = WorldColors.dim, fontSize = 12.sp)
+            Text(listOfNotNull(t.steps?.let { "%,d steps".format(it) }, r.heart?.let { "heart ${"%.0f".format(it.average.value)}, peak ${"%.0f".format(it.peak.value)}" }, r.topSpeed?.let { "fastest %.1f km/h".format(it.value * 3.6) }).joinToString(" \u00b7 "), color = Color.White, fontSize = 14.sp, lineHeight = 20.sp)
+            t.note?.let { Text(it, Modifier.padding(top = 6.dp), color = WorldColors.dim, fontSize = 12.sp, lineHeight = 17.sp) }
+            if (r.fusion.contradictions.isNotEmpty()) Text("The sensors don't agree about this one. See every number below.", Modifier.padding(top = 6.dp), color = WorldColors.amber, fontSize = 13.sp)
         }
     }
 
     @Composable private fun AgreementCard(r: MovementReport) {
         Card("Do the sensors agree?") {
+            val n = r.fusion.sources.size
+            Text(when { n < 2 -> "Only one sensor saw this, so nothing could check it."; r.fusion.contradictions.isEmpty() -> "All $n agree."; r.fusion.excluded.isNotEmpty() -> "${r.fusion.excluded.joinToString().replaceFirstChar { it.uppercase() }} disagreed with the others and was left out."; else -> "They disagree, and nothing can say which is right." }, color = Color.White, fontSize = 13.sp)
+            if (r.fusion.unobservedS > 1) Text("${"%.0f".format(r.fusion.unobservedS)} s were seen by no trusted sensor and are not counted.", color = WorldColors.dim, fontSize = 12.sp)
             val sources = r.fusion.sources
             if (sources.isEmpty()) { Text("No sensor saw enough movement.", color = WorldColors.dim); return@Card }
             val fused = r.distance?.value

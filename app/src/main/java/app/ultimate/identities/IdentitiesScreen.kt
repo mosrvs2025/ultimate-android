@@ -379,7 +379,8 @@ internal fun IdentitiesHudContent(
                         if (state.config.enabled) {
                             item("here") {
                                 HereCard(state.decision, onRight = { lightTick(); onConfirmCurrent() }, onPlace = { lightTick(); onCorrectCurrent(it, it.defaultLabel) },
-                                    onOther = { lightTick(); showCorrectionPanel = true; onSelectTab(IdentitiesTab.Places) })
+                                    onOther = { lightTick(); showCorrectionPanel = true; onSelectTab(IdentitiesTab.Places) },
+                                    onLocate = if (state.config.coarseGpsEnabled) null else ({ lightTick(); onToggleCoarseGps(true) }))
                             }
                             if (state.decision.identity.kind != IdentityKind.Unknown) item("here-does") { HereDoCard(state.decision.identity, hereDoes, { d, on -> lightTick(); onHereDo(d, on) }, onMoreRules) }
                         }
@@ -844,7 +845,7 @@ internal fun CorrectionCard(
             Column(Modifier.weight(1f)) {
                 Text("NAME THIS PLACE", color = look.dim, fontSize = 11.sp, letterSpacing = 1.3.sp, fontFamily = look.face)
                 Text(
-                    "${HereTalk.title(currentDecision)}. Name it and I'll know it next time.",
+                    if (currentDecision.identity.kind == IdentityKind.Unknown) "Name it and I'll know it next time." else "${HereTalk.title(currentDecision)}. Not right, or want another name?",
                     color = look.dim,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

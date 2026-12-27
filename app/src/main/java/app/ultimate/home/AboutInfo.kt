@@ -73,6 +73,17 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.65.0", listOf(
+            "Ask me about any two things in your life, like whether you sleep better on days you walk more. I compare your last month right here on this phone.",
+            "If I can't tell, I say so. I need at least five days of each, and I check that it isn't just chance.",
+            "Look back at our chats. They're saved on this phone only: search them, star one, or carry on where we stopped.",
+            "I'm the cursor now. Steer your phone from your watch, or with your hand in the air, and it's me you're driving.",
+            "Set a goal for each exercise and watch the ring fill up over the day. You can play your last set back as a moving figure, with no video saved.",
+            "There's a little sky on Ultimate's main page. Every new thing you try lights up a star.",
+            "Pushing carts at work no longer looks like driving. Now it takes your car's Bluetooth or real speed. Turn on location under Places and I'll know Work from Home better, too.",
+            "A walk you're recording isn't lost any more when the app updates or closes. It's saved up to that moment and waiting in Movement.",
+            "Recording a walk is easier to read: your route first, the steps your watch counted before included, and the weather added by itself once you allow it.",
+        ), tries = listOf("orb", "health")),
         Entry("3.64.0", listOf(
             "Ask me what I know about you. With my brain in, I answer from your days, places, health and music, and show you where each part came from.",
             "Someone texts you a plan? I notice, and ask if it should go in your calendar. Nothing is added until you say so.",

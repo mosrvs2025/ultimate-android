@@ -46,12 +46,16 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.64.0**. Change this in the same pull request as the work.
+As of **3.65.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | Ask Alfie about you; plans in messages; his Lab (from `codex/alfie-orbit-lab`); fuller camera answers | `claude/knows-you`, [HELPER.md](docs/HELPER.md), [ALFIE_LAB.md](docs/ALFIE_LAB.md) | 3.64.0, in its checks |
-| Meta glasses | not started | Next, see below |
+| Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
+| Finger taps felt by the watch, taught by the camera (`FingerTaps.kt`: `TapEye`, `Knocks`, `TapLesson`). Missing: the camera screen, a faster motion stream from the watch, spotting on the watch itself, choosing what each finger does. How well a real wrist does is unknown until it is tried | `claude/ask-anything` | Rules tested on made-up hands and knocks only |
+| Squeeze picks the smallest size that still looks the same: try a few seconds at several rates on the phone's own encoder, compare, then do the whole video | none yet | Planned |
+| He is the cursor, and workout goals with a replay and a sky of discoveries (#215, `codex/alfie-living-sky`) | `claude/ask-anything` | 3.65.0, in its checks |
+| Ask about any two things, and chats you can look back at | `claude/ask-anything`, [HELPER.md](docs/HELPER.md) | 3.65.0, in its checks |
 
 Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A picture is answered in a couple of seconds.
 

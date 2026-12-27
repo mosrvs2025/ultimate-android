@@ -1,21 +1,28 @@
 package app.ultimate.alfie
 
 /** [knows] is whether he may use what the phone knows about you here. Not when the words leave the phone, as on his page in a browser. */
-internal class Conversation(val knows: Boolean = true) {
+internal class Conversation(val knows: Boolean = true, /** A chat on screen stays one chat, however long you think. */ private val stays: Boolean = false) {
+    /** Which saved chat this is. */
+    var id = 0L; private set
     /** What his last answer rests on. */
     var used: List<Note> = emptyList()
     private val turns = ArrayDeque<Pair<String,String>>()
     private var last = 0L
     private fun clean(s: String) = s.replace('<','‹').replace('>','›').trim()
     /** What was said lately, you first, then him, and so on. Gone after five quiet minutes. */
-    fun before(now: Long): List<String> { if (now - last !in 0L..300000L) turns.clear(); return turns.flatMap { listOf(it.first, it.second) } }
+    fun before(now: Long): List<String> { if (now - last !in 0L..300000L) { turns.clear(); if (!stays) id = 0L }; return turns.flatMap { listOf(it.first, it.second) } }
     fun said(input: String) = clean(input).take(800)
     fun record(input: String, answer: String, now: Long) {
         if (turns.size >= 8) turns.removeFirst()
         turns.addLast(clean(input).take(300) to clean(answer).take(400))
-        last = now
+        last = now; if (id == 0L) id = System.currentTimeMillis()
     }
-    fun clear() { turns.clear(); used = emptyList() }
+    fun clear() { turns.clear(); used = emptyList(); id = 0L }
+    /** Goes on with a saved chat: he hears the end of it again. */
+    fun resume(c: Chat, now: Long) {
+        clear(); id = c.id; last = now
+        c.lines.zipWithNext().filter { (a, b) -> a.mine && !b.mine }.takeLast(6).forEach { (a, b) -> turns.addLast(clean(a.text).take(300) to clean(b.text).take(400)) }
+    }
 
     companion object {
         private val live = Regex("""\b(weather|forecast|current price|stock price|live score|latest news|breaking news|who won|scores? (today|tonight|last night)|is .+ open (now|today))\b""", RegexOption.IGNORE_CASE)

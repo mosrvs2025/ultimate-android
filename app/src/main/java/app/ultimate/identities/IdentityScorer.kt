@@ -207,7 +207,8 @@ object IdentityScorer {
             }
 
             // 3. Bluetooth paired/connected device hash.
-            val sharedBt = frame.radio.connectedBluetoothHashes intersect bestPlace.bluetoothHashes
+            // What you carry is with you everywhere, so it says nothing about where you are.
+            val sharedBt = (frame.radio.connectedBluetoothHashes - frame.radio.personalBluetoothHashes) intersect bestPlace.bluetoothHashes
             if (sharedBt.isNotEmpty()) {
                 hasRadioOrPlaceWitness = true
                 ev += EvidenceItem(SignalKind.Bluetooth, "paired Bluetooth device from ${identity.label}", 0.52, true)
@@ -217,7 +218,7 @@ object IdentityScorer {
             val cell = frame.coarseGps?.cellHash
             if (cell != null && cell in bestPlace.coarseCellHashes) {
                 hasRadioOrPlaceWitness = true
-                ev += EvidenceItem(SignalKind.CoarseGps, "inside ${identity.label} coarse area", 0.36, true)
+                ev += EvidenceItem(SignalKind.CoarseGps, "your location is around ${identity.label}", 0.56, true)
             }
 
             // 5. Learned light consistency (only reinforces when a place witness exists).
@@ -352,13 +353,13 @@ object IdentityScorer {
         var hasWitness = false
 
         val matchedCarBt = frame.radio.carBluetoothConnected ||
-            carPlaces.any { p -> (frame.radio.connectedBluetoothHashes intersect (p.carBluetoothHashes + p.bluetoothHashes)).isNotEmpty() }
+            carPlaces.any { p -> (frame.radio.carCandidates intersect (p.carBluetoothHashes + p.bluetoothHashes)).isNotEmpty() }
         if (matchedCarBt) {
             hasWitness = true
             ev += EvidenceItem(SignalKind.Bluetooth, "connected to car Bluetooth", 0.76, true)
         }
+        // Shaking and nearby metal only back up a car that something else has seen: a cart, a lift or a shop floor feels the same.
         if (frame.motion.regime == MotionRegime.VehicleVibration) {
-            hasWitness = true
             val freqLabel = if (frame.motion.dominantFreqHz > 0.5) {
                 String.format(Locale.US, " (%.1f Hz)", frame.motion.dominantFreqHz)
             } else {
@@ -367,7 +368,6 @@ object IdentityScorer {
             ev += EvidenceItem(SignalKind.Motion, "vehicle-like vibration$freqLabel", 0.58, true)
         }
         if (frame.motion.magStdUt >= 2.8 && frame.motion.regime != MotionRegime.Walking && frame.motion.stepCadenceSpm < 20.0) {
-            hasWitness = true
             ev += EvidenceItem(
                 SignalKind.Motion,
                 String.format(Locale.US, "shifting magnetic field (%.1f µT)", frame.motion.magStdUt),
@@ -390,7 +390,6 @@ object IdentityScorer {
 
         val exMatch = bestExampleMatch(examples, bestCarPlace?.id, IdentityKind.Car, IdentityKind.Car.defaultLabel, frame)
         if (exMatch >= 0.65) {
-            hasWitness = true
             ev += EvidenceItem(SignalKind.Bluetooth, "matches your saved Car label", 0.52, true)
         }
 
@@ -398,6 +397,7 @@ object IdentityScorer {
         if (frame.motion.regime == MotionRegime.Walking || frame.motion.stepCadenceSpm >= 45.0) {
             ev += EvidenceItem(SignalKind.Steps, "walking steps rule out Car", 0.88, false)
         }
+        if (frame.onFoot) ev += EvidenceItem(SignalKind.Steps, "your watch says you're walking", 0.90, false)
         // Connected to a confirmed Home or Work Wi-Fi with strong RSSI and no car BT argues against Car.
         val connWifi = frame.radio.connectedWifiHash
         if (!matchedCarBt && connWifi != null) {
@@ -581,9 +581,10 @@ object IdentityScorer {
     private fun placeRawRadioScore(place: LearnedPlace, frame: SignalFrame): Double {
         val sim = PlaceLearner.bestWifiSimilarity(frame.radio.wifiScanHashes, place)
         val connBonus = if (frame.radio.connectedWifiHash != null && frame.radio.connectedWifiHash in place.connectedWifiHashes) 0.5 else 0.0
-        val btBonus = if ((frame.radio.connectedBluetoothHashes intersect place.bluetoothHashes).isNotEmpty()) 0.35 else 0.0
+        val btBonus = if (((frame.radio.connectedBluetoothHashes - frame.radio.personalBluetoothHashes) intersect place.bluetoothHashes).isNotEmpty()) 0.35 else 0.0
+        val cellBonus = if (frame.coarseGps?.cellHash?.let { it in place.coarseCellHashes } == true) 0.3 else 0.0
         val confirmedBonus = if (place.confirmed) 0.1 else 0.0
-        return sim + connBonus + btBonus + confirmedBonus
+        return sim + connBonus + btBonus + cellBonus + confirmedBonus
     }
 
     private fun bestExampleMatch(
@@ -598,7 +599,7 @@ object IdentityScorer {
                 (placeId != null && ex.placeId == placeId) ||
                     (ex.targetKind == kind && ex.targetLabel.equals(label, ignoreCase = true))
             }
-            .maxOfOrNull { it.matchScore(frame) }
+            .maxOfOrNull { ex -> if (kind == IdentityKind.Car) ex.copy(bluetoothHashes = ex.bluetoothHashes - (frame.radio.connectedBluetoothHashes - frame.radio.carCandidates)).matchScore(frame) else ex.matchScore(frame) }
             ?: 0.0
     }
 

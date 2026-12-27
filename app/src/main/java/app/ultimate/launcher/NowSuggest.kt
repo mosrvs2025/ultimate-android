@@ -47,7 +47,7 @@ data class NowContext(
 object NowSuggest {
     fun suggest(c: NowContext, label: (String) -> String?, shown: Set<String> = emptySet()): List<Now> {
         val out = ArrayList<Now>()
-        if (c.recording) out += Now.Action("movement.open", "Recording", "tap to see it or stop")
+        if (c.recording) out += Now.Action("movement.open", "Recording your walk", "tap to see it or stop")
         else if (c.moving != null && c.canRecord && !c.helperAsks) out += Now.Action("movement.record", if (c.moving == "running") "Record this run" else "Record this walk", "your watch says you're ${c.moving}")
         if (c.headphones && c.musicApp != null && c.musicApp in c.installed) label(c.musicApp)?.let { out += Now.App(c.musicApp, it, "your headphones are in") }
         for (p in c.habits) {

@@ -177,6 +177,8 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
         // Errors the tools show on screen go into the usage report too, so "it didn't work" comes with a reason.
         val watch = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
         fun follow(tool: String, flow: kotlinx.coroutines.flow.Flow<String?>) = watch.launch { flow.collect { if (!it.isNullOrBlank()) insights.problem(tool, it) } }
+        // Android keeps screen time for about a week, so each finished day's minutes are written down while they are still there.
+        if (BuildConfig.HAS_ORB && getProcessName() == packageName) watch.launch(kotlinx.coroutines.Dispatchers.IO) { while (true) { kotlinx.coroutines.delay(40_000); runCatching { app.ultimate.alfie.ScreenDays.note(this@UltimateApp) }; kotlinx.coroutines.delay(6 * 3_600_000L) } }
         if (BuildConfig.HAS_STUDIO) follow("Studio", studioManager.error)
         if (BuildConfig.HAS_RECORDER) follow("Recorder", recorder.error)
         if (BuildConfig.HAS_SEND) follow("Send to computer", kotlinx.coroutines.flow.flow { sendServer.state.collect { emit(it.error) } })

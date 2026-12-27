@@ -76,7 +76,7 @@ private fun icon(k: IdentityKind) = when (k) { IdentityKind.Home -> Icons.Rounde
 /** The one thing to do here: say where you are. One tap teaches it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun HereCard(decision: IdentityDecision, onRight: () -> Unit, onPlace: (IdentityKind) -> Unit, onOther: () -> Unit) {
+internal fun HereCard(decision: IdentityDecision, onRight: () -> Unit, onPlace: (IdentityKind) -> Unit, onOther: () -> Unit, onLocate: (() -> Unit)? = null) {
     val look = LocalLook.current; val known = decision.identity.kind != IdentityKind.Unknown
     var wrong by rememberSaveable(decision.identity.slug) { mutableStateOf(false) }; var said by rememberSaveable(decision.identity.slug) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.pulse.copy(alpha = 0.14f)).border(1.dp, look.pulse.copy(alpha = 0.4f), RoundedCornerShape(26.dp)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -96,6 +96,10 @@ internal fun HereCard(decision: IdentityDecision, onRight: () -> Unit, onPlace: 
                 for (k in listOf(IdentityKind.Home, IdentityKind.Work, IdentityKind.Car, IdentityKind.Gym)) if (k != decision.identity.kind) Tap(k.defaultLabel) { onPlace(k) }
                 Tap("Another place") { onOther() }
             }
+        }
+        if (onLocate != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onLocate).padding(vertical = 6.dp)) {
+            Text("Use my location too", color = look.pulse, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+            Text("Tells Work from Home even without Wi-Fi. Rounded to about 500 m, scrambled, and kept on this phone.", color = look.dim, fontSize = 13.sp, lineHeight = 18.sp, fontFamily = look.face)
         }
     }
 }
