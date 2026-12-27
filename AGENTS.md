@@ -46,11 +46,11 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.65.0**. Change this in the same pull request as the work.
+As of **3.66.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
-| Ask Alfie about you; plans in messages; his Lab (from `codex/alfie-orbit-lab`); fuller camera answers | `claude/knows-you`, [HELPER.md](docs/HELPER.md), [ALFIE_LAB.md](docs/ALFIE_LAB.md) | 3.64.0, in its checks |
+| **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
 | Finger taps felt by the watch, taught by the camera (`FingerTaps.kt`: `TapEye`, `Knocks`, `TapLesson`). Missing: the camera screen, a faster motion stream from the watch, spotting on the watch itself, choosing what each finger does. How well a real wrist does is unknown until it is tried | `claude/ask-anything` | Rules tested on made-up hands and knocks only |
 | Squeeze picks the smallest size that still looks the same: try a few seconds at several rates on the phone's own encoder, compare, then do the whole video | none yet | Planned |
