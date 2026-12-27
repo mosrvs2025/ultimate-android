@@ -55,7 +55,7 @@ internal fun BodyCamera(front: Boolean, filter: FloatArray, body: MutableStateFl
     val fingers = remember(hands != null) {
         if (hands == null) null else runCatching {
             com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker.createFromOptions(context, com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                .setBaseOptions(HandModel.base(context))
                 .setRunningMode(RunningMode.LIVE_STREAM).setNumHands(2)
                 .setResultListener { result, _ -> hands.value = result.landmarks().filter { it.size >= 21 }.map { h -> h.map { it.x() to it.y() } } }
                 .setErrorListener { hands.value = emptyList() }.build())

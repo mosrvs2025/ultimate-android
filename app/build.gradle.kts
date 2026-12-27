@@ -292,6 +292,8 @@ android {
     androidResources { noCompress += listOf("task", "tflite", "pack") }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Tables for a signature nothing here uses.
+        resources.excludes += "/org/bouncycastle/pqc/crypto/picnic/**"
         // Keep MINA's license notices and combine its filesystem-provider registrations.
         resources.merges += setOf("META-INF/DEPENDENCIES", "META-INF/LICENSE", "META-INF/NOTICE", "META-INF/services/**")
         // MediaPipe's x86 builds (about 40 MB) serve only emulators; on a phone that lacks them, camera calibration
@@ -441,6 +443,8 @@ val bundleWatchApp = tasks.register<BundleWatchApp>("bundleWatchApp") {
     apk.set(rootProject.layout.projectDirectory.file("wear/build/outputs/apk/release/wear-release.apk"))
 }
 androidComponents {
+    // No phone or watch has these processors; emulators do, and they run the debug build. This was 32 MB of every download.
+    onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**") }
     onVariants(selector().withFlavor("edition" to "ultimateplus").withBuildType("release")) { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(bundleWatchApp, BundleWatchApp::outputDir)
     }
