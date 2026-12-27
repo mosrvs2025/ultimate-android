@@ -25,7 +25,7 @@ class ConversationTest {
     }
     /** Every command the model may give is one the app really carries out, or a question it can look up. */
     @Test fun theAppUnderstandsEveryCommand() {
-        val p = VoiceParser(listOf(AskName("a", "YouTube", "com.y"), AskName("b", "Spotify", "com.s"))); val asks = setOf("where did I park", "what's my battery", "how did I sleep", "how many steps today", "who needs me")
+        val p = VoiceParser(listOf(AskName("a", "YouTube"), AskName("b", "Spotify"))); val asks = setOf("where did I park", "what's my battery", "how did I sleep", "how many steps today", "who needs me")
         for (s in BrainTalk.EXAMPLES.map { it.second }.filter { it != "CHAT" } + listOf("open YouTube", "play Drake", "record my screen", "turn off flashlight", "take me home") + asks) { assertNotNull(s, BrainTalk.command(s)); val r = p.parse(s); if (s !in asks) assertFalse("$s is $r", r is Say.Question || r is Say.Stop) }
     }
     @Test fun whatYouToldHim() {
