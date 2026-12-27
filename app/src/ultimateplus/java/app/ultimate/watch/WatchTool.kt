@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
+import app.ultimate.health.WorkoutCameraHook
 import app.ultimate.air.WatchFeed
 import app.ultimate.air.AirActions
 import app.ultimate.air.WatchMessages
@@ -65,7 +66,7 @@ import kotlinx.coroutines.flow.StateFlow
  * gesture does, and how to install it.
  */
 class WatchTool(private val app: UltimateApp) : Tool {
-    init { WatchAlfie.start(app); app.ultimate.health.WorkoutCameraHook.wrist = { b -> WatchLink.sendToWatch(app, b.wire()) } }
+    init { WatchAlfie.start(app); WorkoutCameraHook.wrist = { b -> WatchLink.sendToWatch(app, b.wire()) } }
     override val id = "watch"
     override val title = "Watch"
     override val tagline = "Control the phone from your watch: flick, twist and shake, or tap its buttons"
