@@ -310,7 +310,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         SideFace.Battery -> onOpenTool("tune", null)
         else -> Unit
     } }) else null
-    androidx.compose.runtime.CompositionLocalProvider(LocalToys provides toys, LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalGalaxy provides galaxy, LocalToys provides toys, LocalHomeRoom provides (if (settings.homeStyle == HomeStyle.Lists) homeRoom else null), LocalEffects provides fxNow, LocalLeaving provides leaving, LocalTilt provides tilt, LocalFlingDrag provides flingDrag, LocalLauncherTheme provides settings.accent, LocalLook provides look, LocalDrawer provides drawer) {
     val still by androidx.compose.runtime.rememberUpdatedState(fxNow.water && !settingsOpen && !searching && !styles && !notesOpen && !place.on)
     // Coming home lands softly in it.
     val firstPress = remember { homePresses }

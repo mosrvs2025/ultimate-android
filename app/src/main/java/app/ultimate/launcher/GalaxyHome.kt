@@ -9,9 +9,12 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import app.ultimate.UltimateApp
 import app.ultimate.core.AliveField
@@ -37,6 +40,16 @@ internal fun GalaxyHome(field: AliveField, accent: Palette, tilt: Tilt?, homePre
     val lean by remember(tilt) { derivedStateOf { tilt?.let { starStep(it.at) } ?: Offset.Zero } }
     val how = remember(accent, tilt) { SkyLook(quiet = 0.22f, a = accent.a, b = accent.b) { lean } }
     Spacer(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.sky(field, how))
+}
+
+/** The galaxy behind home, for what lies over it as glass. Null with any other background. */
+internal val LocalGalaxy = androidx.compose.runtime.staticCompositionLocalOf<AliveField?> { null }
+
+/** Makes this a pane of glass: the galaxy behind bends towards its edges. It is part of the galaxy's own picture, so it costs no second drawing. [slot]: 0 or 1. */
+internal fun Modifier.pane(slot: Int, round: androidx.compose.ui.unit.Dp): Modifier = composed {
+    val field = LocalGalaxy.current ?: return@composed Modifier; val r = with(androidx.compose.ui.platform.LocalDensity.current) { round.toPx() }
+    androidx.compose.runtime.DisposableEffect(field, slot) { onDispose { field.pane(slot, 0f, 0f, 0f, 0f, 0f) } }
+    Modifier.onGloballyPositioned { val o = it.positionInRoot(); val w = it.size.width / 2f; val h = it.size.height / 2f; field.pane(slot, o.x + w, o.y + h, w, h, minOf(r, w, h)) }
 }
 
 /** Which side of the sky a sense comes in from, or null for one that isn't worth a ripple. Pure. */

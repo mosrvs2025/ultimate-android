@@ -77,3 +77,10 @@ class AliveTest {
         assertNotNull(s.getOrNull(f)); assertTrue(s[f].z > 0.9f); assertEquals(null, GlobeMath.hit(s, 3f, 3f, 0.2f))
     }
 }
+
+class PaneTest {
+    @Test fun `a pane asks for a new picture only when it really moved`() {
+        val f = AliveField(); f.pane(1, 50f, 60f, 20f, 10f, 8f); assertEquals(1, f.paneTurn); f.pane(1, 50f, 60f, 20f, 10f, 8f); assertEquals(1, f.paneTurn)
+        f.pane(1, 0f, 0f, 0f, 0f, 0f); assertEquals(2, f.paneTurn); assertTrue("gone", f.panes.all { it == 0f })
+    }
+}

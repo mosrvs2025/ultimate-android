@@ -17,6 +17,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -147,6 +148,13 @@ class AliveField {
     private var toA = tintA; private var toB = tintB
     var awake by mutableStateOf(false); private set
     /** x, y, age in seconds and strength of each ring of water. */ val rings = FloatArray(AliveMath.RINGS * 4)
+    /** Two panes of glass the sky is seen through: x and y of the middle, half the width and height, and the round of the corners. None while the width is 0. */
+    val panes = FloatArray(PANES * 5); /** Read while drawing, so a pane that moves is drawn again. */ var paneTurn by mutableIntStateOf(0); private set
+    fun pane(i: Int, x: Float, y: Float, halfW: Float, halfH: Float, round: Float) {
+        val k = i * 5; if (panes[k] == x && panes[k + 1] == y && panes[k + 2] == halfW && panes[k + 3] == halfH && panes[k + 4] == round) return
+        panes[k] = x; panes[k + 1] = y; panes[k + 2] = halfW; panes[k + 3] = halfH; panes[k + 4] = round; paneTurn++
+    }
+    companion object { const val PANES = 2 }
     /** Whether something is moving it along. Without that (animations off, saving battery) nothing may start, or it would hang half way. */ internal var beating = false
     private var next = 0; private var left = 0f; private var finger: Offset = Offset.Unspecified; private var held = false
 

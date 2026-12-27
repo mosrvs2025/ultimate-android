@@ -7,12 +7,14 @@ package app.ultimate.sky
  *
  * size and origin: the window and where this part of it is, in pixels. px: pixels per dp. time: seconds it has been moving. light and glow: the
  * light under the finger. lean: how the device is held, -1 to 1. quiet: 0 at full strength to 1, dimmer behind text. tintA and tintB: the two
- * colours of the gas. r0 to r3: rings of water (x, y, age, strength).
+ * colours of the gas. r0 to r3: rings of water (x, y, age, strength). glass0 and glass1: panes of glass the sky is seen through (middle, half the width
+ * and height; nothing when that is 0), with glassR their round corners. The sky bends towards their edges, and the edges catch the light.
  */
 object GalaxyShader {
     const val TEXT = """
 uniform float2 size; uniform float2 origin; uniform float time; uniform float px; uniform float2 light; uniform float glow; uniform float2 lean; uniform float quiet; uniform float3 tintA; uniform float3 tintB;
 uniform float4 r0; uniform float4 r1; uniform float4 r2; uniform float4 r3;
+uniform float4 glass0; uniform float4 glass1; uniform float2 glassR;
 float hash(float2 p) { float3 q = fract(float3(p.x, p.y, p.x) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float2 wave(float2 p, float4 r) {
   if (r.w <= 0.0) return float2(0.0);
@@ -30,8 +32,15 @@ float3 stars(float2 p, float cell, float many, float big, float t) {
   float s = big * (0.55 + 0.9 * b * b); float core = exp(-d * d / (s * s)); float halo = 0.16 * b * b * exp(-d / (s * 3.2));
   return (core + halo) * b * tw * mix(float3(1.0, 0.86, 0.74), float3(0.74, 0.86, 1.0), hash(k + 29.0));
 }
+float4 pane(float2 p, float4 g, float r) {
+  if (g.z <= 0.0) return float4(0.0);
+  float2 k = p - g.xy; float2 b = abs(k) - g.zw + r; float2 o = max(b, float2(0.0)); float far = length(o); float d = far + min(max(b.x, b.y), 0.0) - r;
+  if (d >= 0.0) return float4(0.0);
+  float e = clamp(1.0 + d / (24.0 * px), 0.0, 1.0); float2 n = (far > 0.001 ? o / far : (b.x > b.y ? float2(1.0, 0.0) : float2(0.0, 1.0))) * sign(k); float s = e * e * e;
+  return float4(-n * s * 44.0 * px - k * 0.10, s * 0.5 * (1.0 + dot(n, float2(-0.6, -0.8))), s * dot(n, float2(0.8, -0.6)));
+}
 half4 main(float2 q) {
-  float2 p = q + origin; float2 w = wave(p, r0) + wave(p, r1) + wave(p, r2) + wave(p, r3); p += w * px * 26.0;
+  float2 p = q + origin; float2 w = wave(p, r0) + wave(p, r1) + wave(p, r2) + wave(p, r3); float4 lens = pane(p, glass0, glassR.x) + pane(p, glass1, glassR.y); p += w * px * 26.0 + lens.xy;
   float m = min(size.x, size.y); float2 c = (p - size * mix(float2(0.66, 0.30), float2(0.5, 0.46), step(abs(size.x - size.y), 2.0))) / m + lean * 0.018; float t = time * 0.02;
   float2 e2 = float2(c.x * 0.86 + c.y * 0.50, (c.y * 0.86 - c.x * 0.50) * 1.75); float r = length(e2);
   float turn = 2.6 * exp(-r * 1.5) + 0.9 * log(r + 0.12) + t; float cs = cos(turn); float sn = sin(turn);
@@ -57,6 +66,7 @@ half4 main(float2 q) {
   }
   float g = length(p - light) / px; col += mix(tintA, float3(0.31, 0.76, 0.97), 0.5) * 0.20 * glow * exp(-g * g / 9000.0);
   col += mix(tintA, float3(0.8, 1.0, 1.0), 0.3) * (0.16 * length(w) + 0.42 * pow(max(dot(w, float2(-0.6, -0.8)), 0.0), 1.5));
+  col = max(col * (1.0 + lens.w * float3(0.55, 0.0, -0.55)) + mix(tintA, float3(1.0), 0.5) * 0.16 * lens.z, float3(0.0));
   col *= 1.0 - 0.55 * quiet;
   col = col / (1.0 + 0.35 * col); col = pow(col, float3(0.92)); col += (hash(q) - 0.5) / 160.0;
   return half4(half3(col), 1.0);
