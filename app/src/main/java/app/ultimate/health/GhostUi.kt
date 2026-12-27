@@ -18,11 +18,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,14 +44,17 @@ internal fun GhostLayer(g: Ghost, t: Long, you: Stand?, modifier: Modifier) {
         val unit = at.torso * size.height; if (shown <= 0f) return@Canvas
         fun mid(a: Offset?, b: Offset?) = if (a != null && b != null) (a + b) / 2f else a ?: b
         val ls = pt(BodyPose.L_SHOULDER); val rs = pt(BodyPose.R_SHOULDER); val lh = pt(BodyPose.L_HIP); val rh = pt(BodyPose.R_HIP); val neck = mid(ls, rs); val hip = mid(lh, rh)
-        for (pass in 0..1) {
-            val c = (if (pass == 0) GLOW.copy(alpha = 0.22f * shown) else EDGE.copy(alpha = 0.55f * shown)); val w = unit * (if (pass == 0) 0.34f else 0.13f)
-            if (pass == 1 && ls != null && rs != null && lh != null && rh != null) drawPath(Path().apply { moveTo(ls.x, ls.y); lineTo(rs.x, rs.y); lineTo(rh.x, rh.y); lineTo(lh.x, lh.y); close() }, EDGE.copy(alpha = 0.3f * shown))
-            BodyPose.BONES.filter { it.first <= BodyPose.R_ANKLE && it.second <= BodyPose.R_ANKLE }.forEach { (a, b) -> val p = pt(a); val q = pt(b); if (p != null && q != null) drawLine(c, p, q, w, StrokeCap.Round) }
-        }
         // The head goes on in the direction of the back: faces aren't kept.
-        if (neck != null && hip != null) { val up = (neck - hip); val l = up.getDistance().coerceAtLeast(1f); val head = neck + up / l * unit * 0.42f
-            drawCircle(Brush.radialGradient(listOf(GLOW.copy(alpha = 0.6f * shown), Color.Transparent), head, unit * 0.5f), unit * 0.5f, head, blendMode = BlendMode.Plus); drawCircle(EDGE.copy(alpha = 0.6f * shown), unit * 0.2f, head) }
+        val head = if (neck != null && hip != null) { val up = neck - hip; neck + up / up.getDistance().coerceAtLeast(1f) * unit * 0.42f } else null
+        val lines = BodyPose.BONES.filter { it.first <= BodyPose.R_ANKLE && it.second <= BodyPose.R_ANKLE }.mapNotNull { (a, b) -> val p = pt(a); val q = pt(b); if (p != null && q != null) p to q else null }
+        val chest = if (ls != null && rs != null && lh != null && rh != null) Path().apply { moveTo(ls.x, ls.y); lineTo(rs.x, rs.y); lineTo(rh.x, rh.y); lineTo(lh.x, lh.y); close() } else null
+        val all = lines.flatMap { listOf(it.first, it.second) } + listOfNotNull(head); if (all.isEmpty()) return@Canvas; val top = all.minOf { it.y } - unit * 0.4f; val foot = all.maxOf { it.y } + unit * 0.2f
+        /** One shape in one go, so that where an arm crosses the chest it isn't twice as bright. It thins out towards the feet. */
+        fun shape(c: Color, alpha: Float, grow: Float) { drawContext.canvas.saveLayer(Rect(Offset.Zero, size), Paint().apply { this.alpha = alpha * shown })
+            chest?.let { drawPath(it, c); drawPath(it, c, style = Stroke(unit * (0.2f + grow), join = StrokeJoin.Round)) }
+            lines.forEach { (p, q) -> drawLine(c, p, q, unit * (0.2f + grow), StrokeCap.Round) }; head?.let { drawCircle(c, unit * (0.21f + grow / 2), it) }
+            drawRect(Brush.verticalGradient(0f to Color.Black, 0.55f to Color.Black, 1f to Color.Black.copy(alpha = 0.25f), startY = top, endY = foot), blendMode = BlendMode.DstIn); drawContext.canvas.restore() }
+        for (n in 4 downTo 1) shape(GLOW, 0.09f, 0.07f * n); shape(GLOW, 0.45f, 0f); shape(EDGE, 0.35f, -0.12f)
     }
 }
 
