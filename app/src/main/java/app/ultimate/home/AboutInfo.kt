@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.71.0", listOf(
+            "I can remember when you get to a place and when you leave. Open Places, say yes, and it shows how long you've been there and your day as one bar.",
+            "After a few days it also says when you usually leave and where you go next. Arrows take you back through earlier days.",
+            "Ask me about it in our chat, like when you got to work yesterday. I look in my diary now, too, when you ask about a day.",
+            "It stays on this phone for 90 days, and only starts once you say yes. You can stop it and delete it in the same place.",
+        ), tries = listOf("identities", "orb")),
         Entry("3.70.0", listOf(
             "Squeeze has a new choice, Smart. It tries a few seconds of your video at several sizes, compares them with the original, and uses the smallest that still looks the same.",
             "A calm video gets much smaller than with Balanced. A busy one keeps what it needs.",

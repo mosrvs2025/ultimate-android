@@ -245,6 +245,7 @@ class IdentityShotsTest {
         showRationale: Boolean = false,
         showCorrection: Boolean = false,
         scan: app.ultimate.identities.ScanState = app.ultimate.identities.ScanState(),
+        now: Long = System.currentTimeMillis(),
     ) {
         assumeTrue(dir != null)
         withAnimatorScale(animScale) {
@@ -277,7 +278,7 @@ class IdentityShotsTest {
                             onExit = {},
                             showShellActions = false,
                             initiallyShowCorrection = showCorrection,
-                            scan = scan,
+                            scan = scan, now = now,
                             hereDoes = setOf(app.ultimate.identities.HereDo.Vibrate),
                         )
                     }
@@ -303,6 +304,16 @@ class IdentityShotsTest {
     @Test fun identityScanAgainstItsBlueprint() {
         val kept = app.ultimate.identities.Blueprints.merge(null, "p", "Work", around().filter { it.name != "Coffee cart" } + app.ultimate.identities.Heard(app.ultimate.identities.RadioKind.Wifi, "w:9", "Old printer", -70), System.currentTimeMillis() - 7_200_000)
         render("identity-scan-blueprint", sampleConfidentState(), IdentitiesTab.Scan, scan = app.ultimate.identities.ScanState(heard = around(), at = 1, place = "p", label = "Work", blueprint = kept))
+    }
+
+    /** Made-up days: at home, at work, home again. */
+    @Test fun identityNowKnowsHowLong() {
+        val z = java.time.ZoneId.systemDefault(); fun t(d: Int, h: Int, m: Int = 0) = java.time.LocalDate.of(2026, 1, 5).plusDays(d.toLong()).atTime(h, m).atZone(z).toInstant().toEpochMilli()
+        val past = (0..3).flatMap { d -> listOf(app.ultimate.identities.Stay("place_home", t(d, 0), t(d, 7, 40), t(d, 7, 41), true), app.ultimate.identities.Stay("place_work", t(d, 8, 5), t(d, 16, 35), t(d, 16, 36), true),
+            app.ultimate.identities.Stay("place_gym", t(d, 17), t(d, 18, 10), t(d, 18, 11), true), app.ultimate.identities.Stay("place_home", t(d, 18, 30), t(d + 1, 0) - 1, t(d + 1, 0) - 1)) }
+        val today = listOf(app.ultimate.identities.Stay("place_home", t(4, 0), t(4, 7, 45), t(4, 7, 46), true), app.ultimate.identities.Stay("place_work", t(4, 8, 5), t(4, 14, 30)))
+        val s = sampleConfidentState(); val work = s.copy(stays = past + today, decision = s.decision.copy(identity = IdentityId(IdentityKind.Work, "Work", "place_work")))
+        render("identity-stays", work, IdentitiesTab.Overview, now = t(4, 14, 35))
     }
 
     @Test fun identityOverviewPulse() =

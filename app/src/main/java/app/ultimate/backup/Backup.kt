@@ -28,7 +28,7 @@ object Contents {
         Part("home", "Home screen, look and gestures", listOf("launcher", "app_look", "home", "shell", "launcher_hints", "edge_gestures", "edge_notes", "habits", "kept_controls", "air_actions", "schedule", "music"), listOf("home_notes.json", "launcher_habits.json", "replacements.json", "declutter_kept.json")),
         Part("keys", "Keyboard and the words it learned", listOf("keys"), listOf("keys/words.json", "keys/photo.jpg")),
         Part("shift", "Shifts and jobs", listOf("shift"), listOf("shifts.json")),
-        Part("places", "Places", listOf("identities_meta", "left_things"), listOf("identities.json", "place-blueprints.json")),
+        Part("places", "Places", listOf("identities_meta", "left_things", "stays"), listOf("identities.json", "place-blueprints.json", "stays.txt")),
         Part("movement", "Walks, runs and steps", listOf("movement", "activity", "workouts"), listOf("movement", "footprint-steps.json")),
         Part("food", "Food journal", listOf("food-journal")),
         Part("drive", "Drives and Drive settings", listOf("drive", "drive_places", "drive_visuals"), listOf("trips.txt", "road.txt")),

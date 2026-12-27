@@ -140,7 +140,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
     }
 
     val scan by manager.scan.collectAsStateWithLifecycle()
-    var asked by rememberSaveable { mutableStateOf(false) }
+    var asked by rememberSaveable { mutableStateOf(false) }; var forgot by remember { mutableStateOf(0) }
     val scanPerms = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { asked = true; manager.scanNow() }
     val startScan = { val need = manager.scanner.needed(); if (need.isEmpty() || asked) manager.scanNow() else scanPerms.launch(need.toTypedArray()) }
     androidx.compose.runtime.DisposableEffect(tab) { onDispose { if (tab == IdentitiesTab.Scan) manager.stopScan() } }
@@ -195,6 +195,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             onRenamePlace = { id, newName -> manager.renamePlace(id, newName) },
             onForgetPlace = { manager.forgetPlace(it) },
             onJoinPlaces = manager::joinPlaces, onForgetDetails = manager::forgetDetails, onKeepDetails = manager::setKeepDetails,
+            onKeepStays = { if (it) app.ultimate.orb.Fresh.did(context, "stays"); manager.keepStays(it) }, onForgetStays = if (forgot >= 0 && state.stays == null && manager.keptStays) ({ manager.forgetStays(); forgot++ }) else null,
             onExport = {
                 val json = manager.exportData()
                 clipboard.setText(AnnotatedString(json))
@@ -257,6 +258,9 @@ internal fun IdentitiesHudContent(
     onForgetDetails: (String) -> Unit = {},
     onKeepDetails: (Boolean) -> Unit = {},
     initiallyOpen: String? = null,
+    onKeepStays: (Boolean) -> Unit = {},
+    onForgetStays: (() -> Unit)? = null,
+    now: Long = System.currentTimeMillis(),
 ) {
     // Places with a name come first. Ones it only noticed on its own can pile up (a week of errands), so just the few seen most are shown until asked.
     var allPlaces by rememberSaveable { mutableStateOf(false) }
@@ -382,6 +386,7 @@ internal fun IdentitiesHudContent(
                                     onOther = { lightTick(); showCorrectionPanel = true; onSelectTab(IdentitiesTab.Places) },
                                     onLocate = if (state.config.coarseGpsEnabled) null else ({ lightTick(); onToggleCoarseGps(true) }))
                             }
+                            item("stays") { StaysCard(state.stays, state.places, state.details, state.stays?.let { Stays.at(it, state.decision.identity) }, now, { lightTick(); onKeepStays(it) }, onForgetStays) }
                             if (state.decision.identity.kind != IdentityKind.Unknown) item("here-does") { HereDoCard(state.decision.identity, hereDoes, { d, on -> lightTick(); onHereDo(d, on) }, onMoreRules) }
                         }
                     }
@@ -1010,6 +1015,7 @@ internal fun PrivacyPromiseCard() {
         FactRow("Wi-Fi & Bluetooth IDs", "Salted codes only. Names only if you switch on Keep what it picks up, or save a blueprint. On this phone")
         FactRow("Microphone", "Off by default · 4 bands only, PCM zeroed immediately")
         FactRow("Location / GPS", "A coded ~550 m cell if you allow it. The spot itself only with Keep what it picks up")
+        FactRow("When you come and go", "Only if you ask it to remember. 90 days, on this phone")
         FactRow("Health Connect", "Read only if already granted in Health (never prompted)")
     }
 }

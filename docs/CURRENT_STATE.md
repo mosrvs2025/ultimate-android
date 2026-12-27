@@ -4,14 +4,14 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.70.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.71.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.70.0**, versionCode **278** (`app/build.gradle.kts`) |
+| Version | **3.71.0**, versionCode **279** (`app/build.gradle.kts`) |
 | Watch app | **1.25.0**, versionCode **26** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
@@ -210,6 +210,8 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**Stays** (3.71.0): when you came and went, off until you say yes on Places → Now. `identities/Stays.kt` is pure: each look adds to the list (a walk under 45 min or 9 quiet hours stay one stay, a drive over 10 min ends it), and says when you usually leave (four alike days) and where to. `StaysStore` keeps 90 days in `stays.txt` under the place's code, not its name. `StaysCard` shows it; `NotesReader` gives it to Alfie, and `Notes.recall` adds the diary page of a day you ask about.
+
 **Smart sizes** (3.70.0): Squeeze's `Preset.Smart` starts from Balanced's plan. `SameLookTrial` encodes three 1.5 s pieces on the phone's own encoder, once at a very high bitrate and then at up to four lower ones, and compares nine frames of each (SSIM of 8x8 blocks, `model/SameLook.kt`, pure). The smallest passes when it loses under 2.2%, or at most 1.3 times and 1.2 points more than Balanced does. Down to 30% of Balanced, never above it. 90 s at most, and anything that fails means Balanced. `SameLookDeviceTest` runs it on the CI emulator. How long it takes on a phone isn't measured; the job's log says it.
 
 **Weeks** (3.69.0): `alfie/Weeks.kt` is pure: `Weeks.facts` (Sunday to Saturday, compared a day at a time, at least four known days), `Weeks.songs`, `Weeks.spread` for the photos, and `Wonder`, which decides when he asks "why?" (a day that stood out, not a run, at most every third day, never when an earlier answer fits). `Nights.week` tells it, `DiaryStore` keeps weeks in a second file, `WeekPhotos` shows thumbnails of `DCIM/Camera` without copying. Your answer is `Page.why`.

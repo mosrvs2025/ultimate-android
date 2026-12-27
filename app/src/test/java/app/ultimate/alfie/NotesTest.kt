@@ -30,4 +30,13 @@ class NotesTest {
         assertEquals("a year stays", "Since 2024 (a while) you walk.", Notes.read("Since 2024 (a while) you walk.", all).first)
     }
     @Test fun thePromptIsNumberedAndShort() { val p = Notes.prompt(all.take(3)); assertTrue("\n2. Health: You sleep less" in p); assertTrue(Notes.prompt(List(14) { Note(NoteKind.Phone, "x".repeat(900)) }).length < 4_600); assertTrue("no notes" in Notes.prompt(emptyList())) }
+
+    @Test fun hisDiaryAddsWhatTheRecordsDoNotSay() {
+        val d = java.time.LocalDate.of(2026, 1, 5); val p = Page(d, listOf(Note(NoteKind.Body, "Steps: 9,300"), Note(NoteKind.Road, "2 drives, 14 miles")), "A good day.", why = "a long shift")
+        val had = listOf(Note(NoteKind.Road, "yesterday: 2 drives, 14 miles"))
+        assertEquals(listOf("yesterday: Steps: 9,300", "yesterday: you said a long shift"), Notes.recall(listOf(p), had, "yesterday") { true }.map { it.text })
+        assertEquals(listOf("yesterday: you said a long shift"), Notes.recall(listOf(p), had, "yesterday") { it != NoteKind.Body }.map { it.text })
+        // Over several days only what you said yourself, or it would be a wall of numbers. His own words are never a fact.
+        assertEquals(listOf("Monday, Jan 5: you said a long shift", "Tuesday, Jan 6, you wrote: Slept in."), Notes.recall(listOf(Page(d.plusDays(1), p.facts, "Slept in.", mine = true), p), had, "last week") { true }.map { it.text })
+    }
 }
