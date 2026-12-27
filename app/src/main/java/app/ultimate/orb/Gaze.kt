@@ -21,23 +21,6 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.math.tanh
 
-/** Which way its head and eyes are turned across the screen, -1 to 1 each way, right and down. Read only while drawing. */
-class Turned {
-    var eyeX by mutableFloatStateOf(0f); var eyeY by mutableFloatStateOf(0f); var headX by mutableFloatStateOf(0f); var headY by mutableFloatStateOf(0f)
-    private var going = false
-    /** One step towards looking at ([x], [y]): the eyes first, the head after them. False when there is nothing to do, and then nothing is drawn. */
-    fun step(x: Float, y: Float, dt: Float): Boolean {
-        // A hand always trembles a little. That is not worth a move.
-        if (!going && hypot(x - headX, y - headY) < STILL) return false
-        val e = 1f - exp(-dt / 0.045f); val h = 1f - exp(-dt / 0.13f)
-        eyeX += (x - eyeX) * e; eyeY += (y - eyeY) * e; headX += (x - headX) * h; headY += (y - headY) * h
-        going = hypot(x - headX, y - headY) > STILL / 4; return true
-    }
-    fun front() { eyeX = 0f; eyeY = 0f; headX = 0f; headY = 0f; going = false }
-    companion object { const val STILL = 0.03f
-        /** How far it can turn its head, in radians. */ const val FAR = 0.42f }
-}
-
 /**
  * Where you are, as seen from the phone. You hardly move when the phone tilts: so it is the phone that turned, and you are where you were. Kept
  * that way, you'd be left behind when you turn round yourself, so that place slowly goes back to where people usually are. For a phone held up
@@ -77,18 +60,6 @@ class Facing {
             val (a, b, c, w) = q; val tx = 2 * (b * z - c * y); val ty = 2 * (c * x - a * z); val tz = 2 * (a * y - b * x)
             return Triple(x + w * tx + b * tz - c * ty, y + w * ty + c * tx - a * tz, z + w * tz + a * ty - b * tx)
         }
-    }
-}
-
-/** Where a face is on a ball that is turned: how far each part of it moves and how narrow it gets. Shares of the ball's radius. Pure. */
-object Ball {
-    class Spot(val x: Float, val y: Float, val wide: Float, val high: Float)
-    /** A point at ([x], [y]) on the front, once the ball is turned [yaw] to the right and [pitch] down, in radians. */
-    fun at(x: Float, y: Float, yaw: Float, pitch: Float): Spot {
-        val z = sqrt((1f - x * x - y * y).coerceAtLeast(0.05f))
-        val x1 = x * cos(yaw) + z * sin(yaw); val z1 = z * cos(yaw) - x * sin(yaw); val y1 = y * cos(pitch) + z1 * sin(pitch)
-        fun flat(now: Float, then: Float) = (sqrt((1f - now * now).coerceAtLeast(0f)) / sqrt((1f - then * then).coerceAtLeast(0.05f))).coerceIn(0.35f, 1.15f)
-        return Spot(x1, y1, flat(x1, x), flat(y1, y))
     }
 }
 

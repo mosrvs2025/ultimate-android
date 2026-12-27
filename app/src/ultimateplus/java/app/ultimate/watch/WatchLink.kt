@@ -67,6 +67,7 @@ object WatchLink {
         if (WatchDevices.receive(app, text)) return
         if (WatchWave.receive(app, text)) return
         if (WatchWand.receive(app, text)) return
+        if (WatchAlfie.receive(app, text)) return
         if (WatchGlance.receive(app, text)) return
         if (WatchActivity.receive(app, text)) return
         // The watch as a trackpad: allowed by the same "Watch controls the phone" switch as gestures and buttons.

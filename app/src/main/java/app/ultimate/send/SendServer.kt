@@ -267,6 +267,8 @@ class SendServer(private val context: Context) {
                 ?: respond(out, 404, "application/json", "{\"error\":\"no map yet\"}".toByteArray())
             // The "Walk with friends" dashboard (Ultimate+): a page for a computer or phone, and the small JSON interface it uses.
             req.method == "GET" && (rest == "/friends" || rest == "/friends/") -> respond(out, 200, "text/html; charset=utf-8", context.assets.open("friends.html").use { it.readBytes() })
+            // Him, on a computer: the page, and the little it asks for.
+            rest == "/alfie" || rest.startsWith("/alfie/") -> { val r = app.ultimate.web.AlfieWeb.handle(context, req.method, rest.removePrefix("/alfie").trimStart('/'), req.query, req.headers["x-ultimate"] == "1", req.headers["content-length"]?.toIntOrNull() ?: 0, input); respond(out, r.status, r.type, r.body) }
             rest.startsWith("/friends/api/") -> friends(req, rest.removePrefix("/friends/api"), input, out)
             rest.startsWith("/api/") -> api.handle(req, rest.removePrefix("/api"), input, out)
             req.method == "GET" && rest == "/status" -> respond(out, 200, "application/json", status().toByteArray())

@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.63.0" to listOf("watch|Update the watch app first, then open Alfie on your watch", "watch|On your watch, throw him hard at the edge", "orb#screens|Find Visits my other screens, then Get the link", "identities#world|Tap See it all on a map", "identities|Open the map, then Map this place", "identities|Open the map, then Give it to an AI"),
         "3.62.0" to listOf("camera|Point it at a Wi-Fi code or any QR code", "camera#lens|Tap his face at the bottom right", "camera|Tap his face, then Remember where this is", "home|Tilt your phone and watch the edge of the dock", "home|Wait for the minute to turn", "watch|Turn on Magic wand, go home, wake the wand and draw a circle"),
         "3.61.0" to listOf("orb#brain|Tap Give him a brain. It needs Wi-Fi and 3 GB of free space", "alfie|Tap your helper and say: it's way too loud in here", "alfie|Tap your helper and say: remember that my favorite color is green", "home|Just watch it for a moment", "set:Effects|Find Drifting galaxy"),
         "3.60.0" to listOf("watch#wand|Update the watch app from here, turn on Magic wand on your watch, then twist your wrist three times and cast", "watch|Open Your spells under Magic wand and pick what each one does",

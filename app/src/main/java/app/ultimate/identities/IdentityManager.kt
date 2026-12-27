@@ -2,6 +2,7 @@ package app.ultimate.identities
 
 import android.os.SystemClock
 import app.ultimate.UltimateApp
+import app.ultimate.world.WorldStore
 import app.ultimate.orb.Fresh
 import app.ultimate.tune.IdentitiesBudgetSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -348,7 +349,7 @@ class IdentityManager(private val app: UltimateApp) {
     fun deleteAllData() {
         stopEngine()
         store.deleteAll(rotateSalt = true)
-        scanJob?.cancel(); scanned.value = ScanState(); blueprints.value = emptyMap(); runCatching { blueprintStore.save(emptyMap()) }
+        scanJob?.cancel(); scanned.value = ScanState(); blueprints.value = emptyMap(); runCatching { blueprintStore.save(emptyMap()) }; runCatching { WorldStore(app).save(emptyList()) }
         data = IdentityStorageData(config = IdentityConfig.DEFAULT, updatedAtMs = System.currentTimeMillis())
         powerMeter.reset()
         tracker.reset()

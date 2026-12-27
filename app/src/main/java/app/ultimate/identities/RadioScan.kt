@@ -197,6 +197,44 @@ class RadioScanner(context: Context, private val hasher: () -> RadioHasher) {
         found.values.sortedByDescending { Nearness.of(it.kind, it.dbm) }
     }
 
+    /**
+     * Listens until it is cancelled, for walking around a place: each thing heard, with when it was heard on the phone's own clock (elapsedRealtime).
+     * Android allows about four Wi-Fi looks in two minutes, so Wi-Fi comes in steps while Bluetooth keeps coming.
+     */
+    suspend fun follow(onHeard: (Heard, Long) -> Unit): Unit = withContext(Dispatchers.Default) {
+        val h = hasher(); val wifi = app.getSystemService(WifiManager::class.java)
+        val blue = app.getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled && (Build.VERSION.SDK_INT < 31 || ok(Manifest.permission.BLUETOOTH_SCAN)) }
+        val mine = if (Build.VERSION.SDK_INT < 31 || ok(Manifest.permission.BLUETOOTH_CONNECT)) runCatching { blue?.bondedDevices.orEmpty().associate { it.address to it.name.orEmpty() } }.getOrDefault(emptyMap()) else emptyMap()
+        val ear = object : ScanCallback() {
+            override fun onScanResult(type: Int, r: ScanResult) {
+                val address = r.device?.address ?: return
+                // Only what gives a name or is yours: other people's phones and watches passing by stay out of your map.
+                val name = mine[address]?.ifBlank { null } ?: r.scanRecord?.deviceName?.trim()?.ifBlank { null } ?: return
+                onHeard(Heard(RadioKind.Bluetooth, h.hashBluetoothAddress(address) ?: return, name, r.rssi, yours = address in mine), r.timestampNanos / 1_000_000)
+            }
+        }
+        val told = HashMap<String, Long>()
+        try {
+            runCatching { blue?.bluetoothLeScanner?.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), ear) }
+            var n = 0
+            while (true) {
+                if (ok(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    @Suppress("DEPRECATION") if (n % 31 == 0) runCatching { wifi?.startScan() }
+                    @Suppress("DEPRECATION") val on = runCatching { wifi?.connectionInfo?.bssid }.getOrNull()
+                    runCatching { wifi?.scanResults.orEmpty() }.getOrDefault(emptyList()).forEach { r ->
+                        val at = r.timestamp / 1000
+                        // The same result is handed out again and again; each is told once.
+                        if (SystemClock.elapsedRealtime() - at < 20_000 && told.put(r.BSSID, at) != at) {
+                            @Suppress("DEPRECATION") val name = r.SSID.orEmpty()
+                            h.hashWifiBssid(r.BSSID)?.let { k -> onHeard(Heard(RadioKind.Wifi, k, name.ifBlank { "Hidden network" }, r.level, band(r.frequency), yours = r.BSSID == on), at) }
+                        }
+                    }
+                }
+                n++; delay(1_000)
+            }
+        } finally { runCatching { blue?.bluetoothLeScanner?.stopScan(ear) } }
+    }
+
     private fun band(mhz: Int) = when { mhz < 3000 -> "2.4 GHz"; mhz < 5925 -> "5 GHz"; else -> "6 GHz" }
 
     /** A device that gives no name still says who made its radio. */

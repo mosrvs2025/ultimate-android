@@ -133,3 +133,14 @@ have it read, and what it reads becomes buttons too (call, email, open, add to c
 left out of backups; asking "where's my ..." finds it again, and Forget this deletes it. He can be wrong about what he sees. The camera itself has not been tried on a phone yet.
 
 "Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.
+
+## On your watch and your computer (3.63.0, watch app 1.24.0)
+
+There is one of him. When he is on the watch or in a browser, the phone shows the hole he left through; tap it to call him back.
+
+* **Watch**: opening Alfie there calls him over, closing it sends him home. He has the phone's look, clothes, name and temper (`AlfieFace` in `shared/`, `WatchAlfie`). The wrist's tilt is his gravity
+  (`Bowl`), the crown winds him up, and a hard throw goes through the edge to the phone. The sensor listens only while his page is up. What he would have said on the phone he says there.
+* **Computer**: the phone serves `/alfie` with "Send to computer", on your own Wi-Fi (`AlfieWeb`, `alfie.html`). The newest page has him. Typed questions are answered by his brain on the phone, so
+  he needs one. A dropped file goes to Downloads; a dropped link waits for a tap on the phone. Reminders and messages are never sent to that page. The connection is not encrypted, so use a network you trust.
+
+The page was tried in a browser here against a stand-in for the phone. Neither has been tried with a real phone and watch yet.

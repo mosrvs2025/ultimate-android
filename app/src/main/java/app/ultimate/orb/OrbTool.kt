@@ -1,5 +1,7 @@
 package app.ultimate.orb
 
+import app.ultimate.UltimateApp
+import app.ultimate.BuildConfig
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.clickable
 import android.content.Intent
@@ -295,12 +297,27 @@ private fun TravelCard() {
     androidx.compose.runtime.LaunchedEffect(Unit) { while (true) { phones = Travel.phones(); kotlinx.coroutines.delay(3_000) } }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) { Text("Visits my other phones", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Throw him through the edge and he comes out on the other one", style = MaterialTheme.typography.bodySmall) }
+            Column(Modifier.weight(1f)) { Text("Visits my other screens", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Phones, watch, computer. Throw him through the edge and he comes out on the other one", style = MaterialTheme.typography.bodySmall) }
             GooeySwitch(on, { on = it; Travel.set(context, it) })
         }
         val gone = away
         if (gone != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("He's on your ${gone.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.home(context) }) { Text("Call him back") } }
         else if (on && phones.isEmpty()) Text("No other phone is connected now. Turn on Octopus Mesh on both, with the same code.", style = MaterialTheme.typography.bodyMedium)
         else if (on && OrbService.on(context)) phones.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.go(context, p.id, p.name) }) { Text("Send him") } } }
+        if (on && BuildConfig.HAS_SEND) Computer()
+    }
+}
+
+/** The page he can live on in a browser: your phone serves it to your own Wi-Fi. */
+@Composable
+private fun Computer() {
+    val server = (LocalContext.current.applicationContext as UltimateApp).sendServer; val st by server.state.collectAsState(); val at = st.address
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.weight(1f)) {
+            Text("My computer", style = MaterialTheme.typography.bodyMedium)
+            if (at == null) Text(st.error ?: "He can live in its browser. Your phone makes the page, on this Wi-Fi only.", style = MaterialTheme.typography.bodySmall)
+            else androidx.compose.foundation.text.selection.SelectionContainer { Text("Open there: ${at.removePrefix("http://")}/alfie", style = MaterialTheme.typography.bodySmall) }
+        }
+        if (at == null) androidx.compose.material3.FilledTonalButton({ server.start() }) { Text("Get the link") }
     }
 }
