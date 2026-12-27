@@ -49,8 +49,13 @@ object WhisperCode {
     sealed interface Look { data object Nothing : Look; /** One has begun at [from], and its end isn't here yet. */ data class Wait(val from: Int) : Look; data class Got(val heard: Heard) : Look; /** One was there and couldn't be read. */ data class Lost(val from: Int, val to: Int) : Look }
 
     fun read(rec: FloatArray): Look {
-        if (rec.size < CHIRP * 3) return Look.Nothing; val d = PeerRange.detect(rec, mark) ?: return Look.Nothing; if (d.snr < 9) return Look.Nothing
-        val from = d.position.toInt(); val start = from + CHIRP + GAP; val headEnd = start + symbols(HEAD) * STEP; if (headEnd > rec.size) return Look.Wait(from)
+        val from = find(rec) ?: return Look.Nothing; return readAt(rec, from)
+    }
+    /** Where a frame begins in [rec], if one does. */
+    fun find(rec: FloatArray): Int? { if (rec.size < CHIRP * 3) return null; val d = PeerRange.detect(rec, mark) ?: return null; return if (d.snr < 9) null else d.position.toInt() }
+    /** Reads the frame that begins at [from]. */
+    fun readAt(rec: FloatArray, from: Int): Look {
+        val start = from + CHIRP + GAP; val headEnd = start + symbols(HEAD) * STEP; if (headEnd > rec.size) return Look.Wait(from)
         val (h, _) = Solomon.read(bytes(rec, start, HEAD), HEAD - 2) ?: return Look.Lost(from, start); val n = h[0].toInt() and 255; val kind = (h[1].toInt() shr 4) and 15
         if (n !in 1..MOST || (h[1].toInt() and 15) != (kind xor 0xA)) return Look.Lost(from, start)
         val par = parity(n + 2); val end = headEnd + symbols(n + 2 + par) * STEP; if (end - PAUSE > rec.size) return Look.Wait(from)
