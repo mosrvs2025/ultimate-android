@@ -48,4 +48,37 @@ class FingerTapsTest {
     }
     @Test fun movingTheArmIsNoKnock() { val k = Knocks(); var n = 0; for (t in 0L..20_000L step 10) { val s = wrist(t, emptyList()); if (k.feed(WristCalibration.Sample(t, sin(t / 200.0).toFloat() * 3, s.gy, s.gz, s.ax + 4 * sin(t / 250.0).toFloat(), s.ay, s.az)) != null) n++ }; assertEquals(0, n) }
     @Test fun withoutAgreementNothingIsLearned() { val l = TapLesson(); repeat(12) { l.saw(TapEye.Tap(Finger.Index, 1_000L * it, 0.4f)); l.felt(Knocks.Knock(1_000L * it + rnd.nextInt(900), 1f), FloatArray(72)) }; assertTrue(l.takes.size <= 4) }
+
+    /** A whole lesson, as the screen runs it: taps the camera misses, then moving about, then the watch alone. */
+    @Test fun aWholeLessonAndThenTheWatchAlone() {
+        val shift = 420L; val c = TapCourse(); val order = ArrayList<Finger>(); repeat(16) { order += Finger.entries }; var at = 1_500L
+        val taps = order.map { f -> (at to f).also { at += 700 + rnd.nextInt(400) } }; val bumps = List(24) { at + 2_000 + it * 800L }; val k = Knocks(1_200); var i = 0
+        val all = taps.map { it.first + shift to it.second as Finger? } + bumps.map { it + shift to null }; assertEquals(Finger.Thumb, c.next)
+        for (t in 0L..bumps.last() + 2_000 step 5) { val near = all.filter { t + shift - it.first in 0..250 }
+            k.feed(wrist(t + shift, near))?.let { n -> k.print(n.at)?.let { c.felt(n.at, it) } }
+            while (i < taps.size && taps[i].first + 120 < t) { if (i % 9 != 4) c.saw(TapEye.Tap(taps[i].second, taps[i].first + rnd.nextInt(30), 0.4f)); i++ } }
+        assertEquals(TapCourse.Stage.Done, c.stage); val v = c.view(); assertTrue("${v.result}", v.result!!.size == 5 && v.result!!.values.all { it.first * 10 >= it.second * 8 })
+        // Over to the watch as text, and from there on its own.
+        val m = TapWire.readModel(TapWire.model(c.model!!))!!; assertEquals(5, m.fingers.size); assertTrue(TapWire.model(m).length < 60_000)
+        val alone = Knocks(1_200); val twice = TapTwice(); val did = ArrayList<Finger>(); val test = Finger.entries.flatMapIndexed { n, f -> listOf(1_000L + n * 2_000 to f as Finger?, 1_350L + n * 2_000 to f) } + List(6) { 12_000L + it * 400 to null }
+        for (t in 0L..16_000L step 5) alone.feed(wrist(t, test.filter { t - it.first in 0..250 }))?.let { n -> alone.print(n.at)?.let { x -> twice.feed(m.which(x), n.at)?.let { did += it } } }
+        assertTrue("$did", did.size >= 4 && did == did.sortedBy { it.ordinal } && did.distinct().size == did.size)
+    }
+    @Test fun fingersLeftOutAreNotAskedFor() {
+        val c = TapCourse(); c.skip(Finger.Thumb); assertEquals(Finger.Index, c.next); assertFalse(c.tooFew); Finger.entries.forEach { c.skip(it) }; assertTrue(c.tooFew); assertEquals(TapCourse.Stage.Taps, c.stage); assertNull(c.model)
+    }
+    @Test fun aFingerItMixesUpDoesNothing() {
+        fun x(a: Float) = FloatArray(6) { a + rnd.nextGaussian().toFloat() * 0.1f }
+        val m = TapModel(List(10) { "tap_index" to x(0f) } + List(10) { "tap_middle" to x(5f) } + List(10) { "none" to x(-5f) }); assertEquals(Finger.Index, m.which(x(0f))); assertNull(m.which(x(-5f))); assertEquals(10 to 10, m.tried()[Finger.Middle])
+        val less = m.only(setOf(Finger.Index)); assertEquals(listOf(Finger.Index), less.fingers); assertNull(less.which(x(5f))); assertNull(TapModel(emptyList()).which(x(0f)))
+    }
+    @Test fun oneTapDoesNothingTwoOfTheSameDo() {
+        val t = TapTwice(); assertNull(t.feed(Finger.Index, 1_000)); assertNull(t.feed(Finger.Middle, 1_300)); assertEquals(Finger.Middle, t.feed(Finger.Middle, 1_600)); assertNull(t.feed(Finger.Middle, 1_900))
+        assertNull(t.feed(Finger.Ring, 3_000)); assertNull(t.feed(null, 3_200)); assertNull(t.feed(Finger.Ring, 3_400)); assertNull(t.feed(Finger.Ring, 5_000))
+    }
+    @Test fun whatTheySayToEachOtherSurvivesTheTrip() {
+        val x = FloatArray(72) { (it - 36) / 7f }; val k = TapWire.readKnock(TapWire.knock(1_795_000_000_123, x, 104.7f))!!; assertEquals(1_795_000_000_123, k.at); assertEquals(104, k.rate); assertArrayEquals(x, k.x, 0.001f)
+        assertNull(TapWire.readKnock("taps:knock:x:1:%%")); assertNull(TapWire.readKnock("taps:open")); assertEquals(Finger.Ring, TapWire.readDid(TapWire.did(Finger.Ring))); assertNull(TapWire.readDid("taps:did:toe")); assertEquals(Finger.Thumb, TapWire.readSaw(TapWire.saw(Finger.Thumb)))
+        assertTrue(TapWire.readModel(TapWire.model(TapModel(emptyList())))!!.fingers.isEmpty()); assertNull(TapWire.readModel("taps:model:tap_index,!!")); assertNull(TapWire.readModel("wand:on"))
+    }
 }

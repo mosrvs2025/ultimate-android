@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.72.0
+- Your watch can learn your fingers. Tap a table with one finger, twice, and your phone does what you chose for it.
+- The camera teaches it. Tap in front of your phone, and it matches the finger it sees with what the watch feels, in about three minutes.
+- Then it guesses every tap and shows how many it got right. A finger it mixes up does nothing until you practise more.
+- It needs the new watch app. The watch feels for taps only while its screen is lit, and no picture is kept.
+
 ## 3.71.0
 - I can remember when you get to a place and when you leave. Open Places, say yes, and it shows how long you've been there and your day as one bar.
 - After a few days it also says when you usually leave and where you go next. Arrows take you back through earlier days.

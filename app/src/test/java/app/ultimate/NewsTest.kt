@@ -6,6 +6,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
@@ -89,11 +90,14 @@ class NewsTest {
     }
 
     @Test fun theVersionPageHasTheNewsAndTakesYouThere() {
-        // The newest note that is tried on home, whichever version that is: older ones drop off the page.
-        val (note, hint) = Changelog.entries.take(5).firstNotNullOf { v -> v.notes.zip(TryIt.of(v)).firstOrNull { (_, g) -> g?.to == "home" && g.hint != null }?.let { (n, g) -> n to g!!.hint } }
+        // The newest note that is tried on home, whichever version that is: past the newest five, its version is folded in the history.
+        fun home(v: Changelog.Entry) = v.notes.zip(TryIt.of(v)).any { (_, g) -> g?.to == "home" && g.hint != null }
+        val at = Changelog.entries.indexOfFirst { home(it) }
+        val (note, hint) = Changelog.entries.firstNotNullOf { v -> v.notes.zip(TryIt.of(v)).firstOrNull { (_, g) -> g?.to == "home" && g.hint != null }?.let { (n, g) -> n to g!!.hint } }
         page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
+        if (at >= 5) { val row = hasText(Changelog.entries[at].version) and hasClickAction(); to(row); compose.onNode(row).performClick(); settle() }
         to(hasContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true)); save("news-try")
         compose.onNodeWithContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true).performClick(); settle()
         var i: Intent? = shadowOf(me).nextStartedActivity; while (i != null && i.component?.className != HomeActivity::class.java.name) i = shadowOf(me).nextStartedActivity

@@ -1,0 +1,31 @@
+package app.ultimate
+
+import androidx.test.core.app.ApplicationProvider
+import app.ultimate.air.Finger
+import app.ultimate.air.TapModel
+import app.ultimate.air.TapWire
+import app.ultimate.watch.WatchLink
+import app.ultimate.watch.WatchTaps
+import org.junit.Assert.*
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34], application = UltimateApp::class)
+class WatchTapsTest {
+    private val app get() = ApplicationProvider.getApplicationContext<UltimateApp>()
+    @Test fun nothingHappensUntilTheWatchMayControlThePhone() {
+        val sent = ArrayList<String>(); val did = ArrayList<String>(); fun say(t: String) = WatchTaps.receive(app, t, { sent += it }, { did += it })
+        WatchLink.setEnabled(app, false); assertTrue(say(TapWire.did(Finger.Index))); assertEquals(listOf(TapWire.LOCKED), sent); assertTrue(did.isEmpty())
+        WatchLink.setEnabled(app, true); assertTrue(say(TapWire.did(Finger.Index))); assertEquals(TapWire.DONE, sent.last()); assertEquals(listOf("playpause"), did); assertEquals("watch:tap_index", app.senses.recent.value.firstOrNull { it.source == "watch" }?.let { "${it.source}:${it.kind}" })
+        say(TapWire.did(Finger.Thumb)); assertEquals(1, did.size); WatchTaps.setAction(app, Finger.Thumb, "torch"); say(TapWire.did(Finger.Thumb)); assertEquals("torch", did.last())
+        assertTrue(say("taps:did:toe")); assertEquals(2, did.size); assertFalse(say("wand:on"))
+    }
+    @Test fun whatWasTaughtIsKeptAndForgotten() {
+        val m = TapModel(List(8) { "tap_index" to FloatArray(6) { 1f } }); WatchTaps.keep(app, m); WatchTaps.model.value = null; WatchTaps.load(app); assertEquals(listOf(Finger.Index), WatchTaps.model.value?.fingers)
+        WatchTaps.keep(app, null); WatchTaps.load(app); assertNull(WatchTaps.model.value)
+    }
+    @Test fun thePageOnTheWatchIsNoticed() { WatchTaps.receive(app, TapWire.OPEN, {}, {}); assertTrue(WatchTaps.open.value); WatchTaps.receive(app, TapWire.CLOSE, {}, {}); assertFalse(WatchTaps.open.value) }
+}

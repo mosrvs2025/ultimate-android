@@ -123,7 +123,7 @@ private fun WatchScreen(link: PhoneLink) {
     LaunchedEffect(Unit) { if (waves) WaveService.start(context) }
     var wand by remember { mutableStateOf(WandService.on(context)) }
     val spell by WandService.state.collectAsState()
-    LaunchedEffect(Unit) { if (wand) WandService.start(context) }
+    LaunchedEffect(Unit) { if (wand) WandService.start(context); if (TapsService.on(context)) TapsService.start(context) }
     var calibrated by remember { mutableStateOf(prefs.getString("calibration", null) != null) }
     // The phone asks for the live sensor stream while its Watch screen shows it, and renews the ask every few seconds.
     var streamUntil by remember { mutableStateOf(0L) }
@@ -245,6 +245,11 @@ private fun WatchScreen(link: PhoneLink) {
                 ToggleChip(wand, { on -> wand = on; WandService.set(context, on) }, label = { Text("Magic wand") },
                     secondaryLabel = { Text(if (!wand) "Cast spells at your phone" else spell?.text ?: "Twist there, back, there: it wakes", maxLines = 2) },
                     toggleControl = { androidx.wear.compose.material.Switch(wand) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle())
+            }
+            item {
+                androidx.wear.compose.material.Chip(onClick = { context.startActivity(android.content.Intent(context, TapsActivity::class.java)) },
+                    label = { Text("Finger taps") }, secondaryLabel = { Text("Tap two times, your phone does it") },
+                    colors = glassChip(), modifier = Modifier.fillMaxWidth())
             }
             item {
                 // Your other phones and devices: ring, flashlight, start a camera.
