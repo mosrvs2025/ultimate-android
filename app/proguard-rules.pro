@@ -48,6 +48,7 @@
 -assumenosideeffects class com.google.mediapipe.tasks.core.logging.TasksStatsProtoLogger { void log*(...); void record*(...); }
 # Tools loaded by name, kept explicitly like the others (R8 also recognises the Class.forName constants).
 -keep class app.ultimate.vision.TeachEchoTool { public <init>(app.ultimate.UltimateApp); }
+-keep class app.ultimate.room.RoomEyesTool { public <init>(app.ultimate.UltimateApp); }
 -keep class app.ultimate.watch.WatchTool { public <init>(app.ultimate.UltimateApp); }
 
 # Started by name, only in Ultimate+: looks for a new version when you allow it.

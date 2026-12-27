@@ -107,6 +107,8 @@ object Cmd {
     const val BUDDY = "buddy"
     /** A spell from the wand on the owner's wrist, cast at this device ("do" is one of AirActions.CHOICES). Follows "Accept what my devices send". */
     const val WAND = "wand"
+    /** The joints this phone sees, while its own Room tracking page is open and helping. Never a picture. */
+    const val EYES = "eyes"
     /** The longest message [SAY] will speak. */
     const val SAY_MAX = 300
 }
