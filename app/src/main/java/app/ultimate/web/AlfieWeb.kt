@@ -70,7 +70,7 @@ object AlfieWeb : Travel.Place {
         if (!ours) return no("Open this from his page.", 403)
         val mine = q["id"] != null && q["id"] == page
         return when (path) {
-            "open" -> { val n = inbox.hello(q["id"], "", "", 0, 0); if (page != null && page != n.id) tell("moved"); page = n.id; Travel.calledTo(c, id, label); json(JSONObject().put("id", n.id)) }
+            "open" -> { val n = inbox.hello(q["id"], "", "", 0, 0); if (page != null && page != n.id) tell("moved"); page = n.id; app.ultimate.orb.Fresh.did(c, "screens"); Travel.calledTo(c, id, label); json(JSONObject().put("id", n.id)) }
             "home" -> { if (mine) { page = null; Travel.closed(c, id) }; json(JSONObject()) }
             "hop" -> if (!mine) no("he is on another page") else Travel.hop(c, id, label, q["wall"], q["y"])?.let { no(it) } ?: json(JSONObject())
             "link" -> { val u = body(length, input)?.trim().orEmpty(); if (!mine) no("he is on another page") else if (!link(u)) no("I can only carry web links") else { parcel(c, u); json(JSONObject()) } }

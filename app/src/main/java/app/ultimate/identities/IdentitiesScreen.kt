@@ -404,7 +404,7 @@ internal fun IdentitiesHudContent(
                         item("usual-day") { UsualDay(state.places.usual(), java.time.LocalTime.now().hour) }
                         item("world") {
                             val c = androidx.compose.ui.platform.LocalContext.current; val map = remember { app.ultimate.world.World.page(c) }
-                            if (map != null) HudActionButton("See it all on a map", Icons.Rounded.Place, onClick = { lightTick(); runCatching { c.startActivity(map) } })
+                            if (map != null) HudActionButton("See it all on a map", Icons.Rounded.Place, onClick = { lightTick(); app.ultimate.orb.Fresh.did(c, "world"); runCatching { c.startActivity(map) } })
                         }
                         item("places-header") {
                             SectionHeader(

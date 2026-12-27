@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.63.0
+- I can live on your watch now. Open me there and I hop over from your phone, in the same clothes. Tilt your wrist, throw me, or wind me up with the crown.
+- Throw me hard enough at the edge of your watch and I come out on your phone. Close my page on the watch and I go home by myself.
+- I can live in your computer's browser too, with the same sky. Play with me, type to me, or drop a file or a link on me and I carry it to your phone.
+- All your places are on one map now. Slide through the hours of a day and see where you usually are.
+- Map a place by walking around it. The Wi-Fi and Bluetooth around you appear as you go, each with a circle for how sure it is.
+- Give your places to an AI as one file. You choose what goes in, exact locations stay out unless you add them, and nothing leaves your phone until you share it.
+
 ## 3.62.0
 - I have a camera now. Point it at a code and one tap joins the Wi-Fi or opens the link. It takes normal photos too, into your gallery.
 - Tap my face in the camera and I look with you. With my brain in, ask me anything about it, or let me read a poster and put the date in your calendar.
