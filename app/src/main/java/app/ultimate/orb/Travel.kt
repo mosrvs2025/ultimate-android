@@ -85,7 +85,7 @@ object Travel {
         return Away(p[0], p[4], p[1].toLongOrNull() ?: return null, Wall.entries.firstOrNull { it.name == p[2] } ?: return null, p[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null) }
 
     /** Phones he can go to now, the nearest first. Screens in a browser and computers have no place for him. */
-    fun phones(): List<DeviceFling.Target> { val p = places.values.filter { it.known }.map { it to DeviceFling.Target(it.id, it.label, it.id) }; return p.filter { it.first.open }.map { it.second } + others() + p.filter { !it.first.open }.map { it.second } }
+    fun phones(): List<DeviceFling.Target> { val p = places.values.filter { it.known }.map { it to DeviceFling.Target(it.id, it.label, it.id, it.open) }; return p.filter { it.first.open }.map { it.second } + others() + p.filter { !it.first.open }.map { it.second } }
     private fun others(): List<DeviceFling.Target> = DeviceFling.targets().filter { !it.id.startsWith("web:") && it.kind != "pc" && it.kind != "other" }.map { it.copy(name = DeviceNames.friendly(it.name)) }
     /** The one you mean by "my Flip", "the fold" or a name you gave it. "My other phone" is the nearest. */
     fun match(said: String, all: List<DeviceFling.Target>): DeviceFling.Target? {
