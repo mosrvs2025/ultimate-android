@@ -87,6 +87,6 @@ private fun FaceScreen(resumed: Int) {
 /** Him, small, in the clothes he wears. */
 @Composable
 internal fun AlfieEyes(m: Modifier) {
-    val me by Alfie.me.collectAsState(); val c = LocalContext.current; remember { Alfie.load(c) }
+    val me by Alfie.me.collectAsState(); val c = LocalContext.current; LaunchedEffect(Unit) { Alfie.load(c) }
     AlfieFace(me.look, Mood.Calm, m, style = me.style)
 }
