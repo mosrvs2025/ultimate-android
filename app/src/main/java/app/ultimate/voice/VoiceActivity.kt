@@ -359,7 +359,7 @@ internal fun VoiceCard(
         if (sub.isNotBlank()) Text(sub, color = c.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
-@Composable private fun Options(talk: Boolean, flow: Boolean, onFlow: (Boolean) -> Unit, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?, ais: AiShelf?) {
+@Composable private fun Options(talk: Boolean, flow: Boolean, onFlow: (Boolean) -> Unit, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?, ais: AiShelf?, onDress: (() -> Unit)? = null) {
     var a by remember { mutableStateOf(talk) }; var b by remember { mutableStateOf(typing) }; var c by remember { mutableStateOf(carButton) }
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }

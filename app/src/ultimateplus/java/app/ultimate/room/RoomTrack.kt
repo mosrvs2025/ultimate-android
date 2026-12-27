@@ -34,12 +34,12 @@ class RoomTrack(private val app: UltimateApp) {
     enum class Phase { Alone, Walk, On }
     data class Helper(val id: String, val name: String, val seesYou: Boolean)
     data class State(val phase: Phase = Phase.Alone, val helpers: List<Helper> = emptyList(), val others: List<String> = emptyList(), val mesh: Boolean = true, val walk: WalkSoFar = WalkSoFar(0f, 0f, 0f), val places: Map<String, EyePlace> = emptyMap(), val seesYou: Boolean = false,
-        val body: RoomBody? = null, val floor: Double = -1.0, val spots: List<AirSpot> = emptyList(), val near: String? = null, val filling: Float = 0f, val pointing: String? = null, val said: String? = null, val moved: Boolean = false, val hand: P3? = null)
+        val body: RoomBody? = null, val floor: Double = -1.0, val spots: List<AirSpot> = emptyList(), val near: String? = null, val filling: Float = 0f, val pointing: String? = null, val said: String? = null, val moved: Boolean = false, val hand: V3? = null)
     val state = MutableStateFlow(State())
     private val prefs = app.getSharedPreferences("room_eyes", Context.MODE_PRIVATE)
     private val mesh = MeshManager.get(app); private var scope: CoroutineScope? = null
     private val mine = ArrayDeque<EyeLook>(); private val theirs = HashMap<String, ArrayDeque<EyeLook>>(); private val drift = HashMap<String, EyeDrift>(); private val fits = HashMap<String, EyeFit>()
-    private val touch = SpotTouch(); private val point = PointAt(); private var saidAt = 0L; private var smooth: List<P3?> = emptyList(); private var smoothAt = 0L; private val lows = ArrayDeque<Double>(); private var hold: Triple<Long, ArrayList<P3>, (P3?) -> Unit>? = null
+    private val touch = SpotTouch(); private val point = PointAt(); private var saidAt = 0L; private var smooth: List<V3?> = emptyList(); private var smoothAt = 0L; private val lows = ArrayDeque<Double>(); private var hold: Triple<Long, ArrayList<V3>, (V3?) -> Unit>? = null
 
     fun start() {
         if (scope != null) return; val s = CoroutineScope(SupervisorJob() + Dispatchers.Main); scope = s; here = this
@@ -98,10 +98,10 @@ class RoomTrack(private val app: UltimateApp) {
         // The hand that is out furthest from the body is the one that means something.
         val out = listOf(11 to 0, 12 to 1).mapNotNull { (s, h) -> val a = smooth[s]; val q = hands.getOrNull(h); if (a == null || q == null) null else a to q }.maxByOrNull { (a, q) -> (q - a).length }
         val st = state.value; val held = hold
-        if (held != null) { out?.second?.let { if (b.at >= held.first) held.second += it }; if (b.at > held.first + 1_200) { hold = null; val v = held.second; val mid = if (v.size < 5) null else P3(v.map { it.x }.sorted()[v.size / 2], v.map { it.y }.sorted()[v.size / 2], v.map { it.z }.sorted()[v.size / 2]); held.third(mid?.takeIf { m -> v.count { (it - m).length < 0.12 } > v.size * 0.7 }) } }
+        if (held != null) { out?.second?.let { if (b.at >= held.first) held.second += it }; if (b.at > held.first + 1_200) { hold = null; val v = held.second; val mid = if (v.size < 5) null else V3(v.map { it.x }.sorted()[v.size / 2], v.map { it.y }.sorted()[v.size / 2], v.map { it.z }.sorted()[v.size / 2]); held.third(mid?.takeIf { m -> v.count { (it - m).length < 0.12 } > v.size * 0.7 }) } }
         else if (!st.moved) {
             touch.update(hands, st.spots, b.at)?.let { act(it) }
-            val phones = mapOf(ME to P3.ZERO) + st.places.mapValues { it.value.at }
+            val phones = mapOf(ME to V3.ZERO) + st.places.mapValues { it.value.at }
             if (touch.near == null) point.update(eyes, out?.first, out?.second, phones, b.at)?.let { id -> say("${name(id)} it is"); if (id == ME) WatchWand.perform(app, "none") else mesh.wand(id, "none") { } } }
         state.update { it.copy(body = RoomBody(b.at, smooth, b.shared, b.miss), floor = floor, near = touch.near, filling = touch.filling, pointing = point.chosen, hand = out?.second) }
     }
@@ -110,7 +110,7 @@ class RoomTrack(private val app: UltimateApp) {
     private fun say(t: String) { state.update { it.copy(said = t) }; val now = System.currentTimeMillis(); saidAt = now; scope?.launch { delay(3_500); if (saidAt == now) state.update { it.copy(said = null) } } }
 
     /** Where you hold your hand, [after] a few seconds to get there. Null when it wasn't held still or wasn't seen. */
-    fun holdHere(after: Long, done: (P3?) -> Unit) { val from = System.currentTimeMillis() + after; hold = Triple(from, ArrayList(), done); scope?.launch { delay(after + 4_000); if (hold?.first == from) { hold = null; done(null) } } }
+    fun holdHere(after: Long, done: (V3?) -> Unit) { val from = System.currentTimeMillis() + after; hold = Triple(from, ArrayList(), done); scope?.launch { delay(after + 4_000); if (hold?.first == from) { hold = null; done(null) } } }
     fun spots(l: List<AirSpot>) { prefs.edit().putString("spots", SpotStore.write(l)).putFloat("floor", state.value.floor.toFloat()).apply(); state.update { it.copy(spots = l) } }
 
     companion object { const val ME = "me"

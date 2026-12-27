@@ -43,9 +43,9 @@ internal object EyeLens {
         x.get(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)!!.first() / x.get(CameraCharacteristics.SENSOR_INFO_PHYSICAL_SIZE)!!.width.toDouble() }.getOrNull()?.takeIf { it in 0.4..2.5 } ?: 0.75
 
     /** The way up in the picture's own axes (right, down, ahead), from the gravity sensor, however the phone is held. */
-    fun up(gx: Float, gy: Float, gz: Float, turned: Int, front: Boolean): P3 { val (sx, sy) = when (turned) { Surface.ROTATION_90 -> -gy to gx; Surface.ROTATION_180 -> -gx to -gy; Surface.ROTATION_270 -> gy to -gx; else -> gx to gy }
+    fun up(gx: Float, gy: Float, gz: Float, turned: Int, front: Boolean): V3 { val (sx, sy) = when (turned) { Surface.ROTATION_90 -> -gy to gx; Surface.ROTATION_180 -> -gx to -gy; Surface.ROTATION_270 -> gy to -gx; else -> gx to gy }
         // The back camera looks out behind the screen; the front one looks out of it, with left and right the other way round.
-        return (if (front) P3(-sx.toDouble(), -sy.toDouble(), gz.toDouble()) else P3(sx.toDouble(), -sy.toDouble(), -gz.toDouble())).unit() }
+        return (if (front) V3(-sx.toDouble(), -sy.toDouble(), gz.toDouble()) else V3(sx.toDouble(), -sy.toDouble(), -gz.toDouble())).unit() }
 }
 
 /** This phone's camera as an eye on the room. Pictures are read for joints and dropped. Runs only while it is on the screen. */
@@ -53,7 +53,7 @@ internal object EyeLens {
 @Composable
 internal fun EyeCamera(front: Boolean, modifier: Modifier, onTrouble: (String?) -> Unit, onLook: (EyeLook?) -> Unit) = key(front) {
     val c = LocalContext.current; val owner = LocalLifecycleOwner.current; val tell by rememberUpdatedState(onLook); val trouble by rememberUpdatedState(onTrouble); val main = remember { ContextCompat.getMainExecutor(c) }; val work = remember { Executors.newSingleThreadExecutor() }
-    val focal = remember { EyeLens.focal(c, front) }; val g = remember { FloatArray(4) }; val shape = remember { IntArray(2) }; val ups = remember { java.util.concurrent.ConcurrentHashMap<Long, P3>() }
+    val focal = remember { EyeLens.focal(c, front) }; val g = remember { FloatArray(4) }; val shape = remember { IntArray(2) }; val ups = remember { java.util.concurrent.ConcurrentHashMap<Long, V3>() }
     DisposableEffect(Unit) { val sm = c.getSystemService(SensorManager::class.java); val s = sm.getDefaultSensor(Sensor.TYPE_GRAVITY) ?: sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val l = object : SensorEventListener { override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit; override fun onSensorChanged(e: SensorEvent) { for (i in 0..2) g[i] = if (g[3] == 0f) e.values[i] else g[i] * 0.8f + e.values[i] * 0.2f; g[3] = 1f } }
         if (s == null) trouble("This phone can't tell which way is up, so it can't help here") else sm.registerListener(l, s, SensorManager.SENSOR_DELAY_UI); onDispose { sm.unregisterListener(l) } }
@@ -62,7 +62,7 @@ internal fun EyeCamera(front: Boolean, modifier: Modifier, onTrouble: (String?) 
         .setResultListener { r, _ -> val p = r.landmarks().firstOrNull(); val w = r.worldLandmarks().firstOrNull(); val up = ups.remove(r.timestampMs()); val wide = shape[0]; val high = shape[1]; val f = focal * maxOf(wide, high)
             val look = if (p == null || w == null || up == null || p.size != 33 || w.size != 33 || wide == 0) null else EyeLook(r.timestampMs(), up, List(33) { i -> val a = p[i]; val b = w[i]
                 // Outside the picture it is only a guess.
-                val inside = a.x() in 0f..1f && a.y() in 0f..1f; EyeJoint((a.x() - 0.5) * wide / f, (a.y() - 0.5) * high / f, if (inside) a.visibility().orElse(0f).toDouble() else 0.0, P3(b.x().toDouble(), b.y().toDouble(), b.z().toDouble())) })
+                val inside = a.x() in 0f..1f && a.y() in 0f..1f; EyeJoint((a.x() - 0.5) * wide / f, (a.y() - 0.5) * high / f, if (inside) a.visibility().orElse(0f).toDouble() else 0.0, V3(b.x().toDouble(), b.y().toDouble(), b.z().toDouble())) })
             main.execute { tell(look) } }.setErrorListener { main.execute { tell(null) } }.build()) }.getOrNull() }
     var provider by remember { mutableStateOf<ProcessCameraProvider?>(null) }; val mine = remember { ArrayList<UseCase>() }
     DisposableEffect(Unit) { if (pose == null) trouble("The body model didn't load"); onDispose { runCatching { if (mine.isNotEmpty()) provider?.unbind(*mine.toTypedArray()) }; tell(null); work.execute { runCatching { pose?.close() } }; work.shutdown() } }

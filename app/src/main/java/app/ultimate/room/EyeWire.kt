@@ -7,8 +7,8 @@ object EyeWire {
     private const val JOINTS = 33
     fun write(l: EyeLook): String { val s = StringBuilder(); s.append(l.at); for (v in listOf(l.up.x, l.up.y, l.up.z)) s.append(',').append((v * 10_000).roundToInt())
         for (j in l.joints) { s.append(';').append((j.a * 4_000).roundToInt()).append(',').append((j.b * 4_000).roundToInt()).append(',').append((j.seen * 9).roundToInt().coerceIn(0, 9)); for (v in listOf(j.body.x, j.body.y, j.body.z)) s.append(',').append((v * 200).roundToInt()) }; return s.toString() }
-    fun read(text: String): EyeLook? = runCatching { val p = text.split(';'); if (p.size != JOINTS + 1) return null; val h = p[0].split(','); val up = P3(h[1].toInt() / 1e4, h[2].toInt() / 1e4, h[3].toInt() / 1e4); if (up.length !in 0.9..1.1) return null
-        EyeLook(h[0].toLong(), up.unit(), p.drop(1).map { q -> val v = q.split(',').map(String::toInt); require(v.size == 6); EyeJoint(v[0] / 4e3, v[1] / 4e3, v[2] / 9.0, P3(v[3] / 200.0, v[4] / 200.0, v[5] / 200.0)) }) }.getOrNull()
+    fun read(text: String): EyeLook? = runCatching { val p = text.split(';'); if (p.size != JOINTS + 1) return null; val h = p[0].split(','); val up = V3(h[1].toInt() / 1e4, h[2].toInt() / 1e4, h[3].toInt() / 1e4); if (up.length !in 0.9..1.1) return null
+        EyeLook(h[0].toLong(), up.unit(), p.drop(1).map { q -> val v = q.split(',').map(String::toInt); require(v.size == 6); EyeJoint(v[0] / 4e3, v[1] / 4e3, v[2] / 9.0, V3(v[3] / 200.0, v[4] / 200.0, v[5] / 200.0)) }) }.getOrNull()
     fun write(l: List<EyeLook>) = l.joinToString("|") { write(it) }
     fun readAll(text: String) = text.split('|').mapNotNull(::read)
 }
@@ -17,9 +17,9 @@ object EyeWire {
 object SpotStore {
     private fun clean(s: String) = s.replace('\t', ' ').replace('\n', ' ').trim().take(40)
     fun write(l: List<AirSpot>) = l.joinToString("\n") { listOf(it.id, clean(it.name), it.at.x, it.at.y, it.at.z, it.action).joinToString("\t") }
-    fun read(text: String) = text.lines().mapNotNull { l -> val p = l.split('\t'); if (p.size != 6) null else runCatching { AirSpot(p[0], p[1], P3(p[2].toDouble(), p[3].toDouble(), p[4].toDouble()), p[5]) }.getOrNull() }
+    fun read(text: String) = text.lines().mapNotNull { l -> val p = l.split('\t'); if (p.size != 6) null else runCatching { AirSpot(p[0], p[1], V3(p[2].toDouble(), p[3].toDouble(), p[4].toDouble()), p[5]) }.getOrNull() }
     fun write(p: EyePlace) = listOf(p.turn, p.at.x, p.at.y, p.at.z).joinToString(",")
-    fun place(text: String?) = text?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 4 }?.let { EyePlace(it[0], P3(it[1], it[2], it[3])) }
+    fun place(text: String?) = text?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 4 }?.let { EyePlace(it[0], V3(it[1], it[2], it[3])) }
 }
 
 /** How the walk is going: how long you were seen by both, and how much of the floor you used each way. */
