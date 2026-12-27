@@ -67,7 +67,7 @@ internal fun FindLayer(f: Finding, view: FloatArray?, proj: FloatArray?, onSound
         val inside = spot != null && spot.x in r..(w - r) && spot.y in (h * 0.17f)..(h * 0.74f)
         // Not in the picture: he waits at the edge on the side it is, with an arrow.
         val aim = f.aim
-        val him = when { aim == null -> Offset(w / 2, h * 0.42f); inside -> spot!!; else -> { val a = Math.toRadians(aim.right.toDouble().coerceIn(-150.0, 150.0)); Offset(w / 2 + (Math.sin(a) * w * 0.40f).toFloat(), (h * 0.45f - (Math.cos(a) * h * 0.24f).toFloat()).coerceIn(h * 0.2f, h * 0.7f)) } }
+        val him = when { aim == null -> Offset(w / 2, h * 0.42f); inside -> spot!!; else -> { val a = Math.toRadians(aim.right.toDouble().coerceIn(-150.0, 150.0)); Offset(w / 2 + (Math.sin(a) * w * 0.31f).toFloat(), (h * 0.45f - (Math.cos(a) * h * 0.24f).toFloat()).coerceIn(h * 0.2f, h * 0.7f)) } }
         Canvas(Modifier.fillMaxSize()) {
             if (view != null && proj != null) {
                 val dots = f.way.mapNotNull { p -> Depth.toScreen(p, view, proj)?.let { Offset(it.first * w, it.second * h) to Guide.eye(view).dist(p) } }
@@ -87,7 +87,7 @@ internal fun FindLayer(f: Finding, view: FloatArray?, proj: FloatArray?, onSound
         Column(Modifier.align(UiAlign.TopCenter).padding(12.dp).clip(RoundedCornerShape(24.dp)).background(Color.Black.copy(alpha = 0.62f)).padding(horizontal = 20.dp, vertical = 12.dp), horizontalAlignment = UiAlign.CenterHorizontally) {
             Text(f.name.replaceFirstChar { it.uppercase() }, color = gold, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             Text(f.lead?.words() ?: if (f.lost) "Hold on, I lost my place" else "Look slowly around ${f.room}", color = Color.White, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            (if (aim == null) f.help ?: "Walls and furniture, so I can tell where we are" else f.lead?.far())?.let { Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.Center) }
+            (if (aim == null) f.help ?: if (f.lost) "Point me at the walls again" else "Walls and furniture, so I can tell where we are" else f.lead?.far())?.let { Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 15.sp, lineHeight = 20.sp, textAlign = TextAlign.Center) }
             if (aim == null && !f.lost) Box(Modifier.padding(top = 10.dp).size(150.dp, 6.dp).clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.2f))) { Box(Modifier.fillMaxWidth(f.seen.coerceIn(0.03f, 1f)).size(150.dp, 6.dp).background(teal)) }
         }
         Column(Modifier.align(UiAlign.BottomCenter).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.7f)))).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
