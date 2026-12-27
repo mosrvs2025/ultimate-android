@@ -90,10 +90,21 @@ When your watch notices a walk or a run (Ultimate+, with location allowed), he a
 in Do Not Disturb, silently, because the card would have been there anyway. He says when it is recording, when it is saved, and why if it couldn't start. The switch in Movement for the watch's offer turns this off too. When he isn't out, home shows
 the card as before.
 
-## Chatting offline
+## His brain (3.61.0)
 
-"Chat with Alfie" opens a chat that runs on the phone, once you have added Gemma 3 1B (`gemma3-1b-it-int4.task`, 555 MB) from its publisher yourself. It only chats: it can't open, read or change anything. After five minutes idle the next
-answer starts fresh. Without the model nothing changes: questions the phone can't answer are passed on with a tap, as before.
+Optional: Gemma 4 E2B by Google (Apache 2.0, 2.6 GB), run on the phone by LiteRT-LM. Ultimate+ downloads it when you tap, on Wi-Fi unless you say otherwise, and checks it against a fixed SHA-256 before it is used. Ultimate has no
+internet, so there you pick the file yourself. It needs a 64-bit phone with about 6 GB of memory. It loads when you talk to him and leaves memory after two and a half quiet minutes.
+
+What you say goes through three steps:
+
+1. The ordinary commands, as before. Fast, and the only thing that ever acts.
+2. If none fits, the model turns your words into one of those commands, or says it is just chat (`BrainTalk.ROUTE`). The app then checks that the answer really is a command it knows (`BrainTalk.command`). The model itself can do nothing.
+   Typed in the chat, it is offered as a button first.
+3. Otherwise he answers, in the personality you picked, knowing the time, the battery and what you asked him to remember.
+
+"Remember that my dog is called Rex" is kept on the phone (`Known`); the settings button in the chat shows all of it. The chat itself is forgotten after five quiet minutes, or when you leave it.
+
+Measured on a computer, not on a phone (`scripts/brain/route.py`): 19 of 22 loosely worded requests understood, 2 of 21 chatty lines mistaken for a command. `scripts/brain/talk.py` prints how he talks. He can be wrong.
 
 ## Goodnight (3.52.0)
 

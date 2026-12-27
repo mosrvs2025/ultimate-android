@@ -40,6 +40,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.ultimate.R
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -117,6 +118,10 @@ internal val AliveShapes = Shapes(extraSmall = RoundedCornerShape(12.dp), small 
 object AliveMath {
     /** How long it keeps moving after the last touch, and how long it takes to come to rest, in seconds. */
     const val STAYS = 7f; const val SETTLES = 2.5f
+    /** At rest with somewhere to drift: how fast time still runs, and how long a picture stays, in milliseconds. A twelfth of what a 120 Hz screen can show. */
+    const val DRIFT = 0.7f; const val DRIFT_MS = 100L
+    /** Whether a shooting star is crossing at [clock]: it needs quicker pictures. The seventeen seconds are GalaxyShader's. */
+    fun streak(clock: Float): Boolean = clock % 17f < 1f
     const val RINGS = 4; const val RING_LIFE = 1.8f
     /** How fast time runs with [left] seconds to go: full speed, then gently to a stop. */
     fun pace(left: Float): Float = (left / SETTLES).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -158,12 +163,15 @@ class AliveField {
     fun drop(at: Offset, strength: Float = 1f) { if (!beating) return; val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % AliveMath.RINGS; wake() }
 
     /** Comes to rest at once: the screen is gone, or nothing may move. */
+    /** Keeps going slowly when nothing touches it, for a sky you look at. Off, it holds its picture. */
+    var drifts by mutableStateOf(false)
+    /** One slow frame, [dt] seconds later. */ internal fun drift(dt: Float) { if (!awake && beating) clock += dt * AliveMath.DRIFT }
     internal fun stop() { beating = false; held = false; left = 0f; glow = 0f; awake = false; rings.fill(0f); tintA = toA; tintB = toB }
 
     /** One frame, [dt] seconds later. */
     fun step(dt: Float) {
         if (!awake) return
-        left -= dt; clock += dt * AliveMath.pace(left)
+        left -= dt; clock += dt * maxOf(AliveMath.pace(left), if (drifts) AliveMath.DRIFT else 0f)
         if (finger.isSpecified) light = if (light.isSpecified) light + (finger - light) * AliveMath.ease(dt, 9f) else finger
         glow += ((if (held) 1f else 0f) - glow) * AliveMath.ease(dt, if (held) 10f else 2.2f)
         val turn = AliveMath.ease(dt, 2.4f); if (tintA != toA) tintA = lerp(tintA, toA, turn); if (tintB != toB) tintB = lerp(tintB, toB, turn)
@@ -182,13 +190,16 @@ internal fun AliveHeart(field: AliveField) {
     val context = LocalContext.current.applicationContext; val owner = LocalLifecycleOwner.current
     LaunchedEffect(field, owner) {
         owner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            if ((context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true) return@repeatOnLifecycle
+            fun saving() = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+            if (saving()) return@repeatOnLifecycle
             field.beating = true; field.wake()
             try {
-                snapshotFlow { field.awake }.collectLatest { on ->
-                    if (!on) return@collectLatest
+                snapshotFlow { field.awake to field.drifts }.collectLatest { (on, drifts) ->
                     var last = 0L
-                    while (field.awake) withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last)) { field.step(HudFrameCap.dtSeconds(now, last)); last = now } }
+                    if (on) while (field.awake) withInfiniteAnimationFrameNanos { now -> if (HudFrameCap.shouldEmit(now, last)) { field.step(HudFrameCap.dtSeconds(now, last)); last = now } }
+                    // Between two slow pictures nothing asks the screen for a frame, so it can drop to its lowest rate.
+                    else while (drifts) { delay(if (AliveMath.streak(field.clock)) 33L else AliveMath.DRIFT_MS); if (saving()) continue
+                        withInfiniteAnimationFrameNanos { now -> field.drift(HudFrameCap.dtSeconds(now, last, 0.2f)); last = now } }
                 }
             } finally { field.stop() }
         }

@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 268
-        versionName = "3.60.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 269
+        versionName = "3.61.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -278,7 +278,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // The library behind Alfie's brain carries notes for a newer Kotlin than ours. No Kotlin here uses it (only LmBridge.java does), so its notes needn't be readable.
+        freeCompilerArgs += "-Xskip-metadata-version-check"
+    }
     buildFeatures {
         compose = true
         buildConfig = true
@@ -312,8 +316,8 @@ android.sourceSets {
 
 dependencies {
     // Hand tracking for camera-assisted Echo calibration (Apache-2.0). Model fetched by scripts/fetch-models.sh.
-    "ultimateImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
-    "ultimateplusImplementation"("com.google.mediapipe:tasks-genai:0.10.27")
+    // Alfie's brain: runs a language model on the phone (Apache-2.0). 0.19.1 is the newest our build tools can read. It is built with a newer Kotlin than ours, so only Java (LmBridge) speaks to it and its Kotlin parts stay out.
+    listOf("ultimate", "ultimateplus").forEach { e -> "${e}Implementation"("com.google.ai.edge.litertlm:litertlm-android:0.19.1") { exclude(group = "org.jetbrains.kotlin"); exclude(group = "org.jetbrains.kotlinx") } }
     "ultimateImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     "ultimateplusImplementation"("com.google.mediapipe:tasks-vision:0.10.20")
     // Runs the helper's voice (Kokoro 82M) on the phone (MIT). The model is downloaded only when you ask for it.

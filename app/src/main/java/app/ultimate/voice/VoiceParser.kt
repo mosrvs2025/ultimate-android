@@ -28,6 +28,8 @@ sealed interface Say {
     data class Tell(val what: TellMe) : Say
     /** The helper itself: put it away, or have it stay on screen. */
     data class Buddy(val show: Boolean) : Say
+    /** Something about you that he should know. */
+    data class Fact(val text: String) : Say
     /** What he wears, how he talks and what he is called. */
     data class Dress(val what: app.ultimate.orb.Dress) : Say
     /** The helper goes over to your other phone, the one called [to]. */

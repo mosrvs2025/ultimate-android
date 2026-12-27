@@ -1,0 +1,53 @@
+package app.ultimate.alfie
+
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import app.ultimate.core.UltimateTheme
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.RoborazziTaskType
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Talking with him: what each step looks like and what its buttons do. The model itself needs a phone. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
+class ChatShotsTest {
+    @get:Rule val compose = createComposeRule()
+    private fun save(name: String) { val dir = System.getProperty("screenshots.dir") ?: return; compose.onRoot().captureRoboImage(File(dir, "$name.png"), RoborazziOptions(taskType = RoborazziTaskType.Record)) }
+    private fun show(what: @androidx.compose.runtime.Composable () -> Unit) { compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { Surface(Modifier.fillMaxSize()) { what() } } }; compose.mainClock.advanceTimeBy(1_000) }
+
+    @Test fun givingHimABrain() {
+        var asked: Boolean? = null
+        show { BrainSetup(Step.Missing, 0f, null, true, true, { asked = it }, {}, {}, {}) }
+        compose.onNodeWithText("Download on Wi-Fi · 2.6 GB").performClick(); assertEquals("Wi-Fi only", false, asked)
+        compose.onNodeWithText("Use mobile data too").performClick(); assertEquals(true, asked); save("chat-brain")
+    }
+    @Test fun aPhoneThatCant() { show { BrainSetup(Step.Missing, 0f, "This phone has too little memory for it.", false, true, {}, {}, {}, {}) }; compose.onNodeWithText("Download on Wi-Fi · 2.6 GB").assertIsNotEnabled() }
+    @Test fun onItsWay() { show { BrainSetup(Step.Getting, 0.42f, null, true, true, {}, {}, {}, {}) }; compose.onNodeWithText("42%").assertExists(); save("chat-brain-coming") }
+    @Test fun talking() {
+        val did = mutableListOf<String>(); val lines = listOf(Line(true, "I had a long day"), Line(false, "Oh, I hear you. Long days can really drain you. What kind of day was it?"), Line(true, "ugh, it's way too loud in here"), Line(false, "Want me to do that?", "volume down"))
+        show { ChatPage(lines, null, "", {}, { did += it.offer!! }, {}, {}, {}) }
+        assertEquals("nothing happens by itself", emptyList<String>(), did); save("chat"); compose.onNodeWithText("Volume down").performClick(); assertEquals(listOf("volume down"), did)
+    }
+    @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
+    @Test fun whatHeKnows() {
+        val gone = mutableListOf<String>(); var removed = 0; show { BrainManage(listOf("my dog is called Rex"), { gone += it }, { removed++ }) {} }
+        compose.onNodeWithContentDescription("Forget this").performClick(); assertEquals(listOf("my dog is called Rex"), gone); save("chat-knows")
+        compose.onNodeWithText("Remove his brain").performClick(); assertEquals("asks first", 0, removed); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Tap again to remove his brain (2.6 GB)").performClick(); assertEquals(1, removed)
+    }
+}

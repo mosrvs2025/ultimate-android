@@ -41,6 +41,13 @@ class AliveTest {
         val still = f.clock; f.step(1f); assertEquals(still, f.clock, 0f)
     }
 
+    @Test fun `a sky that drifts goes on slowly after a touch and never stands still`() {
+        val f = AliveField().apply { beating = true; drifts = true }; f.wake(); var last = 0f
+        while (f.awake) { f.step(1 / 30f); assertTrue(f.clock - last >= AliveMath.DRIFT / 30f - 1e-4f); last = f.clock }
+        f.drift(0.1f); assertEquals(last + 0.07f, f.clock, 1e-3f); f.beating = false; val at = f.clock; f.drift(0.1f); assertEquals("asleep with the screen", at, f.clock, 0f)
+        assertTrue(AliveMath.streak(17.5f)); assertFalse(AliveMath.streak(12f))
+    }
+
     @Test fun `with nothing moving it a touch leaves no trace but where it was`() {
         val f = AliveField(); f.press(Offset(10f, 20f)); f.move(Offset(30f, 20f)); f.release()
         assertEquals(Offset(10f, 20f), f.began); assertFalse(f.awake); assertTrue(f.rings.all { it == 0f })

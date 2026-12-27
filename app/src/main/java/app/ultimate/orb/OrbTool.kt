@@ -95,6 +95,15 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
             if (look != BuddyLook.Plain) WardrobeCard(look) { mood = Mood.Happy }
+            // Talking about anything: his own page, where he gets his brain first.
+            app.ultimate.alfie.LocalChat.engine?.let { mind ->
+                var has by remember { mutableStateOf(mind.ready(context)) }; val name by Called.flow.collectAsState()
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { has = mind.ready(context) }
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable { runCatching { context.startActivity(Intent().setClassName(context, "app.ultimate.alfie.ChatActivity")) } }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) { Text(if (has) "Talk with $name" else "Give $name a brain", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (has) "About anything. It all stays on this phone." else "Then you can talk about anything, with no internet. A 2.6 GB download.", style = MaterialTheme.typography.bodySmall) }
+                    Icon(Icons.Rounded.AutoAwesome, null)
+                }
+            }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep it on screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)

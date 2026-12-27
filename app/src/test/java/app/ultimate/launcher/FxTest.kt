@@ -44,6 +44,8 @@ class FxTest {
     @Test fun choicesAreKept() {
         for (e in listOf(Effects.Calm, Effects.Fun, Effects.Wild, Effects(water = false, pages = PageTurn.Cards, goodbye = Goodbye.Shatter))) assertEquals(e, Effects.decode(e.encode()))
         assertEquals("saved before there was a main switch", Effects(water = false), Effects.decode("false,true,Cube,Lamp")); assertEquals(Effects.Calm, Effects.Wild.copy(on = false).now); assertEquals(Effects.Wild.copy(on = false), Effects.decode(Effects.Wild.copy(on = false).encode()))
+        assertEquals("saved before the sky could drift", Effects(night = false), Effects.decode("true,true,Cube,Lamp,true,true,false"))
+        assertEquals(Effects(drift = false), Effects.decode(Effects(drift = false).encode()))
         assertNull(Effects.decode("")); assertNull(Effects.decode("true,true,Cube,Explode"))
         val s = LauncherSettings(effects = Effects.Wild); val x = SettingsCodec.extras(s); assertEquals(s, SettingsCodec.withExtras(LauncherSettings()) { x[it] })
         assertEquals(Goodbye.Lamp, Goodbye.Burn.possible(32)); assertEquals(Goodbye.Burn, Goodbye.Burn.possible(33)); assertEquals(Goodbye.Shatter, Goodbye.Shatter.possible(29))
@@ -56,5 +58,12 @@ class FxTest {
         for (t in listOf(0.1f, 0.3f)) assertEquals("it waits in the middle", box.center, FxMath.flight(box, a, t).at)
         for (i in 0..100) { val f = FxMath.flight(box, a, i / 100f); assertTrue("it only leans", f.lean in -17f..17f); assertTrue(f.size in 99f..281f); assertTrue(f.at.x in 539f..951f) }
         val end = FxMath.flight(box, a, 1f); assertEquals(a.center.x, end.at.x, 0.5f); assertEquals(a.center.y, end.at.y, 0.5f); assertEquals(100f, end.size, 0.5f)
+    }
+
+    @Test fun `what the sky costs is only told when it stands out`() {
+        val still = List(18) { 200.0 + it % 3 }
+        assertTrue(SkyCost.verdict(still, still.map { it * 1.08 }).contains("8% more"))
+        assertTrue(SkyCost.verdict(still, still).startsWith("Too little")); assertTrue(SkyCost.verdict(List(18) { if (it % 2 == 0) 100.0 else 300.0 }, List(18) { if (it % 2 == 0) 110.0 else 310.0 }).contains("rough"))
+        assertTrue(SkyCost.verdict(emptyList(), still).startsWith("This phone doesn't"))
     }
 }

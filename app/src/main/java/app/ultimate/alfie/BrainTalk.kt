@@ -1,0 +1,57 @@
+package app.ultimate.alfie
+
+import app.ultimate.orb.Temper
+
+/** What the model is told, and what is made of its answer. Pure. Measured with scripts/brain/route.py: change the words there first. */
+object BrainTalk {
+    const val ROUTE = """You turn what a person says to their phone into one command, or into CHAT. People hint instead of ordering. Reply with one line only.
+Commands: play <what>; pause; next song; volume up; volume down; take me to <place>; open <app>; call <person>; remind me to <what> at <time>; set a timer for <time>; wake me at <time>; note <text>; turn on flashlight; turn off flashlight; record my screen; goodnight; where did I park; what's my battery; how did I sleep; how many steps today; who needs me
+CHAT is for questions about the world, ideas, writing, math, feelings, advice, news, weather, and anything no command fits."""
+    val EXAMPLES = listOf("turn it up, this is my song" to "volume up", "my ears hurt from this" to "volume down", "it's pitch black in this garage" to "turn on flashlight", "tell me a joke" to "CHAT",
+        "I need to be at Walmart" to "take me to Walmart", "eggs, 6 minutes" to "set a timer for 6 minutes", "get me up at 5:30" to "wake me at 5:30", "I'm so sad today" to "CHAT", "nah, not this song" to "next song",
+        "silence please" to "pause", "I forgot where I left the truck" to "where did I park", "how far is the moon" to "CHAT", "ring my brother" to "call my brother", "write down milk and bread" to "note milk and bread",
+        "ok I'm going to sleep" to "goodnight", "send my wife 50 bucks" to "CHAT", "how active was I" to "how many steps today", "did I miss anything" to "who needs me",
+        "make sure I go to the dentist at 3" to "remind me to go to the dentist at 3", "write a poem about rain" to "CHAT")
+    val TURNS = EXAMPLES.flatMap { listOf(it.first, it.second) }
+    private val KNOWN = Regex("play .+|pause|next song|volume (?:up|down)|take me .+|open .+|call .+|remind me .+|set a timer .+|wake me .+|note .+|turn (?:on|off) (?:the )?flashlight|record my screen|goodnight|where did i park|what's my battery|how did i sleep|how many steps today|who needs me", RegexOption.IGNORE_CASE)
+
+    /** Only a command from the list counts. A blank left open, or two lines, is talk. */
+    fun command(said: String): String? = said.trim().trim('"', '.').takeIf { it.length < 200 && '\n' !in it && '<' !in it && KNOWN.matches(it) }
+
+    private fun manner(t: Temper) = when (t) {
+        Temper.Cheeky -> "witty, a little cheeky, never mean"; Temper.Sweet -> "warm, kind and encouraging"; Temper.Chill -> "laid back and calm, few words"
+        Temper.Hype -> "excited and full of energy, a hype friend"; Temper.Grumpy -> "comically grumpy on the outside, caring underneath"; Temper.Fancy -> "politely over the top, like a charming old butler"
+    }
+    /** [now] is the day and time in words, [facts] what you told him about you. */
+    fun self(name: String, temper: Temper, now: String, battery: Int?, facts: List<String>) = buildString {
+        append("You are $name, a small companion who lives on the user's phone. Your manner: ${manner(temper)}. Talk like a good friend: natural, specific, 1 to 3 short sentences, no lists, no emoji, because it is read aloud. If they ask for something longer, like a story or steps, give it, up to about 120 words.\n")
+        append("It is $now."); if (battery != null) append(" The phone's battery is at $battery percent."); append('\n')
+        if (facts.isNotEmpty()) append("What the user told you about themselves: ${facts.joinToString("; ")}. Use it when it fits, don't recite it.\n")
+        append("You can't look anything up online, so for news, weather, scores, prices or anything happening now, say so. You can't send money, texts or emails. Never say you did something. Never make up memories or facts about the user. If you aren't sure, say so.")
+    }
+    /** Read aloud and in a bubble: without the marks models like, and ending at a whole sentence if it was cut off. */
+    fun tidy(text: String, cut: Boolean = false): String {
+        val t = text.replace(Regex("[*#`]+"), "").replace(Regex("[ \\t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
+        if (!cut || t.isEmpty() || t.last() in ".!?…”\"") return t
+        val end = t.indexOfLast { it in ".!?…" }; return if (end > t.length / 3) t.take(end + 1) else "$t…"
+    }
+}
+
+/** What you told him to remember about you. On this phone only, and you can read and remove every one. */
+object Known {
+    const val MOST = 24
+    private val TOLD = Regex("(?:please )?(?:remember|don'?t forget|know) (?:that )?((?:my|i|i'?m|i am|i'?ve|we|our) .+)", RegexOption.IGNORE_CASE)
+    private val MINE = Regex("(my name is .+|(?:you can )?call me [\\p{L}'’ -]{2,24})", RegexOption.IGNORE_CASE)
+    /** A fact about you, or null. Things to do go to reminders and notes, as before. */
+    fun read(said: String): String? {
+        val t = said.trim().trimEnd('.', '!'); val f = TOLD.matchEntire(t)?.groupValues?.get(1) ?: MINE.matchEntire(t)?.groupValues?.get(1)?.takeIf { it.split(' ').size <= 6 && !it.contains(Regex("\\b(back|later|when|at|if|tomorrow|a|an)\\b", RegexOption.IGNORE_CASE)) } ?: return null
+        if (Regex("^i (?:need|have|want|got|gotta) to\\b|^i parked\\b|^i left\\b", RegexOption.IGNORE_CASE).containsMatchIn(f)) return null
+        return f.replace(';', ',').take(160)
+    }
+    fun add(all: List<String>, fact: String): List<String> = (all.filterNot { it.equals(fact, true) || topic(it) != null && topic(it) == topic(fact) } + fact).takeLast(MOST)
+    /** "My name is Sam" takes the place of "my name is Max". */
+    private fun topic(f: String) = Regex("^(my [\\p{L}'’ ]+?) (?:is|are|was)\\b", RegexOption.IGNORE_CASE).find(f)?.groupValues?.get(1)?.lowercase() ?: if (f.contains("call me ", true)) "my name" else null
+    private fun prefs(c: android.content.Context) = c.applicationContext.getSharedPreferences("known", android.content.Context.MODE_PRIVATE)
+    fun all(c: android.content.Context): List<String> = prefs(c).getString("facts", "").orEmpty().split('\n').filter { it.isNotBlank() }
+    fun keep(c: android.content.Context, facts: List<String>) { prefs(c).edit().putString("facts", facts.joinToString("\n") { it.replace('\n', ' ') }).apply() }
+}

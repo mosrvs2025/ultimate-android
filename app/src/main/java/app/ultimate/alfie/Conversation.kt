@@ -4,20 +4,12 @@ internal class Conversation {
     private val turns = ArrayDeque<Pair<String,String>>()
     private var last = 0L
     private fun clean(s: String) = s.replace('<','‹').replace('>','›').trim()
-    fun prompt(input: String, now: Long): String {
-        if (now-last !in 0L..300000L) turns.clear()
-        val context = turns.joinToString("\n") { (q,a) -> "User: $q\n${app.ultimate.orb.Called.now}: $a" }.takeLast(650)
-        return """You're ${app.ultimate.orb.Called.now}, a warm, curious, playful pocket companion. Talk naturally in the user's language.
-Answer in 1-3 short sentences. Be specific. Occasionally ask one interesting question.
-You're in conversation only. No tools, senses, device data or live facts. Never claim to have taken an action.
-Admit uncertainty. Distinguish speculation from facts. Never invent memories.
-$context
-User: ${clean(input).take(800)}
-${app.ultimate.orb.Called.now}:"""
-    }
+    /** What was said lately, you first, then him, and so on. Gone after five quiet minutes. */
+    fun before(now: Long): List<String> { if (now - last !in 0L..300000L) turns.clear(); return turns.flatMap { listOf(it.first, it.second) } }
+    fun said(input: String) = clean(input).take(800)
     fun record(input: String, answer: String, now: Long) {
-        if (turns.size >= 4) turns.removeFirst()
-        turns.addLast(clean(input).take(200) to clean(answer).take(260))
+        if (turns.size >= 8) turns.removeFirst()
+        turns.addLast(clean(input).take(300) to clean(answer).take(400))
         last = now
     }
     fun clear() = turns.clear()
@@ -26,8 +18,9 @@ ${app.ultimate.orb.Called.now}:"""
         private val live = Regex("""\b(weather|forecast|current price|stock price|live score|latest news|breaking news|who won|scores? (today|tonight|last night)|is .+ open (now|today))\b""", RegexOption.IGNORE_CASE)
         fun needsLiveSource(s: String) = live.containsMatchIn(s) &&
             !s.startsWith("imagine ",true) && !s.startsWith("write ",true)
-        fun direct(s: String) = s.trim().startsWith("chat about ",true) ||
-            s.trim().equals("chat with alfie",true) || s.trim().equals("forget our chat",true)
+        fun direct(s: String) = s.trim().startsWith("chat about ",true) || opens(s)
+        /** Just the wish to talk, about nothing yet. */
+        fun opens(s: String) = s.trim().trimEnd('.','!','?').let { it.equals("chat with alfie",true) || it.equals("chat with ${app.ultimate.orb.Called.now}",true) || it.equals("let's talk",true) || it.equals("let's chat",true) }
         fun starter(s: String): String? {
             val text = s.lowercase().replace("’","'").trim().trimEnd('.','!','?')
             return when {
