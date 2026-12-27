@@ -28,10 +28,10 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Science
-import androidx.compose.material.icons.rounded.Waves
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -85,7 +85,7 @@ class EchoTool(private val app: UltimateApp) : Tool {
     override val id = "echo"
     override val title = "Echo"
     override val tagline = "Feel movement near the phone, with sound you can't hear"
-    override val icon = Icons.Rounded.Waves
+    override val icon = EchoBat
     override val acceptedMimePrefixes = emptyList<String>()
     override val headline: StateFlow<String> = MutableStateFlow("Sonar for your phone")
     override val library: StateFlow<List<LibraryItem>> = MutableStateFlow(emptyList())
@@ -111,12 +111,13 @@ class EchoTool(private val app: UltimateApp) : Tool {
         val sight = remember(on) { Sight() }; val trail = remember(on) { HandTrail() }
         LaunchedEffect(sight) { sonar.state.collect { s -> (s as? SonarState.Running)?.frame?.takeIf { it !== sight.frame }?.let { trail.add(it); sight.add(it) } } }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) { engine.stop(); sonar.start() } }
-        var lab by rememberSaveable { mutableStateOf(false) }
+        var lab by rememberSaveable { mutableStateOf(false) }; var dark by rememberSaveable { mutableStateOf(false) }
+        if (dark) { DarkScreen(sonar, before = { engine.stop() }) { dark = false }; return }
         fun leave() { engine.stop(); sonar.stop() }
         // Leaving is Back, Home, another app or the screen going dark.
         LifecycleStartEffect(Unit) { onStopOrDispose { if (!EchoHands.needed(app.rules.rules.value) && !hands.stay.value) leave() } }
         Scaffold(topBar = {
-            TopAppBar(title = { Text("Echo") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
+            TopAppBar(title = { Row(verticalAlignment = Alignment.CenterVertically) { Icon(EchoBat, null, Modifier.size(32.dp)); Text("  Echo") } }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
         }) { pad ->
             LazyColumn(Modifier.fillMaxSize().padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 item(key = "scene") { EchoScene(sight, trail, on, job, dial, note, maxOf(gesture?.second ?: 0L, learned?.second ?: 0L).takeIf { it > 0 && System.currentTimeMillis() - it < 1_500 }, Modifier.fillMaxWidth().height(400.dp)) }
@@ -125,6 +126,7 @@ class EchoTool(private val app: UltimateApp) : Tool {
                     if (on) FilledTonalButton(::leave, Modifier.fillMaxWidth().height(54.dp)) { Text("Stop") }
                     else Button({ ask.launch(Manifest.permission.RECORD_AUDIO) }, Modifier.fillMaxWidth().height(54.dp)) { Text("Start") }
                 }
+                item(key = "dark") { LinkRow(Icons.Rounded.DarkMode, "See in the dark", "Turn round once and Echo draws the walls around you") { leave(); dark = true } }
                 item(key = "jobs") { HandJobs(job, hands, stay, on) }
                 app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach -> item(key = "teach") {
                     val known = sonar.learned
@@ -243,7 +245,7 @@ private fun FieldView(state: EchoState, modifier: Modifier) {
             val alpha = if (on) (1f - phase) * (0.35f + 0.65f * motion) else 0.12f * (1f - i / rings.toFloat())
             drawCircle(tint.copy(alpha = alpha.coerceIn(0f, 1f)), r.coerceAtLeast(1f), origin, style = Stroke(width = (2f + 10f * motion) * density))
         }
-        drawCircle(tint, 10.dp.toPx() * (1f + motion), origin)
+
     }
 }
 
@@ -255,6 +257,12 @@ private fun MotionView(engine: EchoEngine) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Box {
             FieldView(state, Modifier.fillMaxWidth().height(260.dp).clip(RoundedCornerShape(28.dp)))
+            val reading = (state as? EchoState.Sensing)?.reading
+            Icon(EchoBat, null, Modifier.align(Alignment.Center).size(112.dp), tint = when (reading?.direction) {
+                EchoReading.Direction.Approach -> ApproachColor
+                EchoReading.Direction.Recede -> RecedeColor
+                else -> MaterialTheme.colorScheme.primary
+            })
             TruthTag(Truth.Illustration, Modifier.padding(10.dp))
         }
         // Talking can look like movement; say when Echo is ignoring it.
@@ -300,13 +308,40 @@ private fun DistanceView(tool: EchoTool) {
         }
     }
     val frame = (state as? SonarState.Running)?.frame
+    val visible = frame?.takeUnless { it.phoneMoving || it.fix.interference }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         androidx.compose.material3.SecondaryTabRow(view) {
             listOf("Echogram", "Space", "Spectrum").forEachIndexed { i, t -> androidx.compose.material3.Tab(view == i, { view = i }, text = { Text(t, maxLines = 1, softWrap = false, style = MaterialTheme.typography.labelLarge) }) }
         }
+        val status = when {
+            state is SonarState.Warming -> "Learning the room"
+            state is SonarState.Failed -> "Signal unavailable"
+            frame == null -> "Sonar off"
+            frame.phoneMoving -> "Paused · steady the phone"
+            frame.fix.interference -> "Paused · interference"
+            !frame.fix.rangeM.isFinite() -> "Listening for motion"
+            else -> if (frame.stereo) "Tracking · stereo" else "Tracking · mono"
+        }
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(Color(0xFF10152B)).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            val ink = when {
+                frame != null && visible == null -> Color(0xFFFFBB78)
+                visible?.fix?.rangeM?.isFinite() == true -> Color(0xFF61F2DA)
+                else -> Color(0xFFA89CFF)
+            }
+            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) {
+                val strength = (visible?.fix?.confidence ?: 0.0).toFloat().coerceIn(0f, 1f)
+                Canvas(Modifier.fillMaxSize()) {
+                    for (i in 1..3) drawCircle(ink.copy(alpha = 0.12f + strength * 0.18f),
+                        (18 + i * 5).dp.toPx(), style = Stroke(1.dp.toPx()))
+                }
+                Icon(EchoBat, null, Modifier.size(48.dp), tint = ink)
+            }
+            Text(status, color = ink, style = MaterialTheme.typography.titleSmall)
+        }
         val mod = Modifier.fillMaxWidth().height(280.dp)
         when (view) {
-            0 -> Echogram(echoFall, tick, frame?.fix?.rangeM ?: Double.NaN, mod)
+            0 -> Echogram(echoFall, tick, visible?.fix?.rangeM ?: Double.NaN, mod)
             1 -> SpaceMap(trail, tick, frame?.stereo == true, mod)
             else -> Spectrogram(specFall, tick, mod)
         }
@@ -318,7 +353,7 @@ private fun DistanceView(tool: EchoTool) {
                 val f = s.frame
                 if (f.phoneMoving) Text("The phone is moving, so readings are paused: everything seems to move when the phone does.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
                 if (f.fix.interference) Text("Other sound in Echo's band (talking, music, a hiss), so this moment is ignored rather than mistaken for a hand.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                if (visible != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Readout(if (f.calibrated) "distance · calibrated" else "distance", if (f.fix.rangeM.isNaN()) "—" else "%.0f cm".format(f.fix.rangeM * 100), Truth.Measured)
                     Readout("speed", if (f.fix.velocity.isNaN()) "—" else "%+.2f m/s".format(f.fix.velocity), Truth.Estimate)
                     Readout("direction", f.bearingDeg?.let { "%+.0f°".format(it) } ?: f.lean?.let { when (it) { -1 -> "left"; 1 -> "right"; else -> "centre" } } ?: if (f.stereo) "—" else "1 mic", Truth.Estimate)

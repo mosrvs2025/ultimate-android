@@ -109,4 +109,4 @@ class WaveService : Service() {
 }
 
 /** After the watch restarts, carries on if it was left on. */
-class WaveBoot : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action == Intent.ACTION_BOOT_COMPLETED && WaveService.on(c)) WaveService.start(c) } }
+class WaveBoot : BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) { if (i.action != Intent.ACTION_BOOT_COMPLETED) return; if (WaveService.on(c)) WaveService.start(c); if (WandService.on(c)) WandService.start(c) } }

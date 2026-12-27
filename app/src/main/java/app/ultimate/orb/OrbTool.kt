@@ -91,9 +91,10 @@ private fun OrbScreen(onExit: () -> Unit) {
             var mood by remember { mutableStateOf(Mood.Calm) }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
-                else { BuddyFace(look, mood, Modifier.size(120.dp).clip(CircleShape).clickable { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
+                else { BuddyFace(look, mood, Modifier.size(140.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
+            if (look != BuddyLook.Plain) WardrobeCard(look) { mood = Mood.Happy }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Keep it on screen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
@@ -264,7 +265,7 @@ private fun CheckIns() {
     if (days.isNotEmpty()) Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("How your days went", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         days.entries.sortedByDescending { it.key }.take(7).forEach { (d, f) -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            BuddyFace(BuddyLook.Dots, when (f) { Feeling.Good -> Mood.Happy; Feeling.Okay -> Mood.Calm; Feeling.Rough -> Mood.Tired }, Modifier.size(32.dp))
+            BuddyFace(BuddyLook.Dots, when (f) { Feeling.Good -> Mood.Happy; Feeling.Okay -> Mood.Calm; Feeling.Rough -> Mood.Tired }, Modifier.size(32.dp), style = Style())
             Text(java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d")), Modifier.weight(1f)); Text(f.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
         Text("Kept only on this phone.", style = MaterialTheme.typography.bodySmall); androidx.compose.material3.TextButton({ ThoughtStore.forget(context); days = emptyMap() }) { Text("Forget these") }

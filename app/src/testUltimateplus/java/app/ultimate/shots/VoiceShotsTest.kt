@@ -269,6 +269,21 @@ class VoiceShotsTest {
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_500); save("helper-outfits")
     }
 
+    /** Every outfit and every thing he can put on, on all three bodies; and the card you pick them from. */
+    @Test fun hisWardrobe() {
+        compose.mainClock.autoAdvance = false; val all = Style.SETS.map { it.second } + Topper.entries.drop(1).map { Style(top = it) } + Specs.entries.drop(1).map { Style(specs = it) } + Neck.entries.drop(1).map { Style(neck = it) } + Paint.entries.drop(1).map { Style(it) }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(6.dp)) {
+            all.chunked(7).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { s -> BuddyFace(BuddyLook.Dots, Mood.Calm, Modifier.size(56.dp).padding(3.dp), style = s) } } }
+            for (l in listOf(BuddyLook.Bot, BuddyLook.Drop)) Style.SETS.drop(1).chunked(7).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { (_, s) -> BuddyFace(l, Mood.Happy, Modifier.size(56.dp).padding(3.dp), style = s) } } }
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("alfie-wardrobe")
+    }
+    @Test fun whereYouDressHim() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(12.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp)) { WardrobeCard(BuddyLook.Dots) {}; WardrobeCard(BuddyLook.Dots, Rack.Hat) {}; WardrobeCard(BuddyLook.Dots, Rack.Manner) {} } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("alfie-wardrobe-card")
+    }
+
     private val helper by lazy { VoiceHelper(app, LauncherRepo.shared(app)) }
     private fun run(s: Say) = runBlocking { helper.run(s) }
     private fun next(): Intent? = shadowOf(app).nextStartedActivity

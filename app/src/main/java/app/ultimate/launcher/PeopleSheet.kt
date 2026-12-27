@@ -167,7 +167,7 @@ private fun ColumnScope.GuestApps(people: People, repo: LauncherRepo, apps: List
     val mine = LocalContext.current.packageName
     val list = remember(apps) { apps.filter { it.pkg != mine } }
     val on = picked.filter { p -> list.any { it.pkg == p } }
-    Title("What may a guest open?", "They see only these. Ultimate, Alfie and your home stay shut until you unlock. Android's own notifications and recent apps still work, so it's for lending your phone, not for hiding things.")
+    Title("What may a guest open?", "They see only these. Ultimate, ${app.ultimate.orb.Called.now} and your home stay shut until you unlock. Android's own notifications and recent apps still work, so it's for lending your phone, not for hiding things.")
     LazyVerticalGrid(GridCells.Adaptive(84.dp), Modifier.weight(1f, fill = false).heightIn(max = 420.dp)) {
         items(list, key = { it.pkg }) { a ->
             val yes = a.pkg in picked

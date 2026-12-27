@@ -100,7 +100,7 @@ class NightActivity : ComponentActivity() {
     private fun read(after: Long = 0) { reading?.cancel(); reading = lifecycleScope.launch { delay(after); while (true) { facts = withContext(Dispatchers.IO) { night(this@NightActivity) }; screenOn(); delay(30_000) } } }
 
     private fun alarm(t: LocalTime) {
-        runCatching { startActivity(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, t.hour).putExtra(AlarmClock.EXTRA_MINUTES, t.minute).putExtra(AlarmClock.EXTRA_MESSAGE, "Alfie").putExtra(AlarmClock.EXTRA_SKIP_UI, true)) }
+        runCatching { startActivity(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_HOUR, t.hour).putExtra(AlarmClock.EXTRA_MINUTES, t.minute).putExtra(AlarmClock.EXTRA_MESSAGE, Called.now).putExtra(AlarmClock.EXTRA_SKIP_UI, true)) }
             .onFailure { Toast.makeText(this, "No clock app here can set one", Toast.LENGTH_SHORT).show() }
         // The clock is asked what it now has, so what is shown is really set.
         read(1_200)
@@ -177,7 +177,7 @@ private fun Tidy(f: NightFacts, quiet: Boolean, able: Boolean, look: BuddyLook, 
                 else { Text("Android asks you to allow this once.", color = Soft, fontSize = 14.sp); NightPill("Allow", onAllow) }
             }
             NightTalk.battery(f)?.let { Text(it, color = Color(0xFFFFB86B), fontSize = 15.sp, textAlign = TextAlign.Center) }
-            Button(onSleep, Modifier.widthIn(max = 520.dp).fillMaxWidth()) { Text("Goodnight, Alfie") }
+            Button(onSleep, Modifier.widthIn(max = 520.dp).fillMaxWidth()) { Text("Goodnight, ${Called.now}") }
             TextButton(onClose) { Text("Not yet", color = Soft) }
         }
     }

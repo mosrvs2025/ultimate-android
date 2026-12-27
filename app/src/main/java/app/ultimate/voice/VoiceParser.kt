@@ -28,6 +28,8 @@ sealed interface Say {
     data class Tell(val what: TellMe) : Say
     /** The helper itself: put it away, or have it stay on screen. */
     data class Buddy(val show: Boolean) : Say
+    /** What he wears, how he talks and what he is called. */
+    data class Dress(val what: app.ultimate.orb.Dress) : Say
     /** The helper goes over to your other phone, the one called [to]. */
     data class Hop(val to: String) : Say
     /** Record the screen or film with the camera; null stops it. */
@@ -71,6 +73,7 @@ class VoiceParser(apps: List<AskName>) {
         if (Regex("(?:what are|show|show me|list|read|read me|do i have any) ?(?:all )?(?:my )?reminders|my reminders").matches(t)) return Say.Reminders
         if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)
         if (Regex("(?:come back|come here|stay(?: here| with me| on (?:my|the) screen)?|show yourself|come out|wake up|don t (?:go|hide))").matches(t)) return Say.Buddy(true)
+        app.ultimate.orb.DressTalk.read(t)?.let { return Say.Dress(it) }
         HOP.find(t)?.let { m -> return Say.Hop(m.groupValues.drop(1).first { it.isNotEmpty() }) }
         val a = first(said, t)
         if (a !is Say.Question) return a

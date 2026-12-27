@@ -245,7 +245,7 @@ class OrbService : Service() {
             prefs.edit().putBoolean("tucked", false).apply()
             if (Travel.away.value != null) callBack() else back()
         }
-        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
+        when (intent?.action) { BLOOM -> if (orbView != null) bloom(); CLOSE -> bloomClose?.invoke(); NEWS -> if (orbView != null) news(); WAVE -> if (loose()) wave(); SPELL -> spell(intent.getStringExtra("did")); WALK -> askWalk(NowReader.moving(this), home = true); HOME -> callBack(); GO -> sendTo(intent.getStringExtra("id").orEmpty(), intent.getStringExtra("name").orEmpty()) }
         // Asked for again (by voice, say) while its goodbye was still up.
         if (away && on(this)) back()
         // One you keep around comes back when Android has closed the app to make room.
@@ -403,6 +403,12 @@ class OrbService : Service() {
     private fun loose() = Travel.away.value == null && leaving == null && orbView?.isAttachedToWindow == true && orbView?.visibility == View.VISIBLE && Buddy.senses(this) && ValueAnimator.areAnimatorsEnabled() && going != Going.Finger && !fingerOnSplat && !tucked.value && bloomView == null &&
         Buddy.voice.value == null && !DayReader.hushed(this)
     private val waver = Waver()
+    /** The wand on your wrist: he lights up when it wakes, and throws stars when a spell lands. */
+    private fun spell(did: String?) {
+        if (orbView == null || Travel.away.value != null || DayReader.hushed(this)) return
+        orbView?.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+        bits { at -> if (did == null) shine() else stars(at) }
+    }
     /** You waved: it waves back, and says hi unless it is told to be quiet. */
     internal fun wave() {
         if (Travel.away.value != null || going != Going.Nowhere || thought.value?.let { it.kind != ThoughtKind.Play } == true) return
@@ -778,7 +784,7 @@ class OrbService : Service() {
         if (!Buddy.banter(this) || look.value == BuddyLook.Plain || !PlayTalk.speaks(p, streak) || app?.inApp?.value == true || bloomView != null || Buddy.voice.value != null) return
         // Something that matters is being said: that stays.
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
-        val line = PlayTalk.line(p, streak, lately); lately += line; while (lately.size > 12) lately.removeAt(0)
+        val line = PlayTalk.line(p, streak, lately, temper = Buddy.style(this).temper); lately += line; while (lately.size > 12) lately.removeAt(0)
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
         speak(line)
     }
@@ -1416,6 +1422,11 @@ class OrbService : Service() {
         const val CLOSE = "app.ultimate.orb.CLOSE"
         const val NEWS = "app.ultimate.orb.NEWS"
         private const val WAVE = "app.ultimate.orb.WAVE"
+        private const val SPELL = "app.ultimate.orb.SPELL"
+        /** The watch's wand woke ([did] is null) or cast something. Never starts him. */
+        fun spell(c: Context, did: String?) { if (running) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(SPELL).putExtra("did", did)) } }
+        /** Opens him up, if he is out. */
+        fun open(c: Context) { if (running) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(BLOOM)) } }
         private const val WALK = "app.ultimate.orb.WALK"
         /** Home is in front: he may ask about a walk your watch noticed. */
         fun walk(c: Context) { if (NowReader.moving(c) != null && WalkAsk.due(c, System.currentTimeMillis())) runCatching { c.startService(Intent(c, OrbService::class.java).setAction(WALK)) } }
@@ -1523,7 +1534,7 @@ internal const val HOLD_OVER = 450L
 @Composable
 internal fun AwayCard(onBack: () -> Unit, onHour: () -> Unit) {
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Color(0xFF171B22)).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.Text("Alfie's off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
+        androidx.compose.material3.Text("${Called.now} is off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
         androidx.compose.material3.TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
         androidx.compose.material3.TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
     }

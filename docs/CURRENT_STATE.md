@@ -4,15 +4,15 @@
 > physical device, it says so. Read this first; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.59.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.60.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.59.0**, versionCode **267** (`app/build.gradle.kts`) |
-| Watch app | **1.22.0**, versionCode **23** (`wear/build.gradle.kts`) |
+| Version | **3.60.0**, versionCode **268** (`app/build.gradle.kts`) |
+| Watch app | **1.23.0**, versionCode **24** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -148,7 +148,8 @@ phones whose microphone is always processed), `EchoService` (foreground service)
 UI (3.59.0): one picture (`EchoScene`) of your hand among measured distances, one button, and what the hand does (`EchoHands`): just look, volume,
 brightness, or play notes. `AirDial` takes hold of a hand that stays still, turns with it and lets go when it stays still again or leaves; both are pure and
 tested. The echogram, space map, spectrum, bench and camera calibration are under The lab. Leaving stops the microphone unless a rule listens for
-Echo or you keep a dial on. "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo" (`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
+Echo or you keep a dial on. "See in the dark" (3.60.0, `DarkSight`, `DarkScreen`): you turn once around with the phone held out, and the way each wall's echo
+comes and goes places it; tested on made-up rooms only. "Camera calibration" (`vision/HandCalibrationTool`) and "Teach Echo" (`vision/TeachEchoTool`) are separate tools. Teaching (`echo/Teaching.kt`, `echo/EchoSight.kt`): the
 camera says when the gesture was done, the 0.6 s of sound before that is kept, and only if a hand was heard in it. Echo guesses each
 one from what it knew before it is told, which is the score on the screen. New examples are added to the old ones (150 each at most). Research notes: `docs/ECHO_RESEARCH.md`.
 
@@ -174,9 +175,9 @@ Watch app (`wear/`): `MainActivity` (Wear Compose; toggles for gestures, Share h
 `PhoneLink` (Wearable MessageClient to the phone), `WristGestures` (flick, twist, shake from gyroscope and linear
 acceleration; refractory time and rebound absorption), `HeartService` (foreground service: a measurement burst about every
 5 minutes, closely only while heart rate is 110 or more), `BeaconService` (BLE advertisement carrying only Ultimate's
-UUID), `WatchUpdate` (receives an updated watch APK from the phone).
+UUID), `Wand` and `WandService` (3.60.0: nine moves, asleep until three quick twists wake it, listening only while the watch's screen is lit), `WatchUpdate` (receives an updated watch APK from the phone).
 Phone (`ultimateplus/.../watch/`): `WatchLink` (receives messages; publishes `watch:*` signals; debounces flick
-rebounds), `WatchTool`, `WatchSensors` (live graph, pause and scrub, Pattern Studio), `WatchInstaller` (pairs and installs
+rebounds), `WatchWand` (what each spell does; `Cmd.WAND` sends one to the phone `WhereAmI` is sure you stand at), `WatchTool`, `WatchSensors` (live graph, pause and scrub, Pattern Studio), `WatchInstaller` (pairs and installs
 the watch app over wireless debugging with an embedded `libadb`), `WatchUpdater` (updates it over the Data Layer).
 Shared in `main/.../air/`: `WatchFeed` (live motion for other tools), `WatchMessages`, `WristCalibration` (learns which
 axis a flick turns about on this watch), `WatchPatterns` (teach-your-own motion patterns).

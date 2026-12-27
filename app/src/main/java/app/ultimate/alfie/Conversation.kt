@@ -6,14 +6,14 @@ internal class Conversation {
     private fun clean(s: String) = s.replace('<','‹').replace('>','›').trim()
     fun prompt(input: String, now: Long): String {
         if (now-last !in 0L..300000L) turns.clear()
-        val context = turns.joinToString("\n") { (q,a) -> "User: $q\nAlfie: $a" }.takeLast(650)
-        return """You're Alfie, a warm, curious, playful pocket companion. Talk naturally in the user's language.
+        val context = turns.joinToString("\n") { (q,a) -> "User: $q\n${app.ultimate.orb.Called.now}: $a" }.takeLast(650)
+        return """You're ${app.ultimate.orb.Called.now}, a warm, curious, playful pocket companion. Talk naturally in the user's language.
 Answer in 1-3 short sentences. Be specific. Occasionally ask one interesting question.
 You're in conversation only. No tools, senses, device data or live facts. Never claim to have taken an action.
 Admit uncertainty. Distinguish speculation from facts. Never invent memories.
 $context
 User: ${clean(input).take(800)}
-Alfie:"""
+${app.ultimate.orb.Called.now}:"""
     }
     fun record(input: String, answer: String, now: Long) {
         if (turns.size >= 4) turns.removeFirst()

@@ -36,7 +36,7 @@ below it (Goertzel filters at ±47–188 Hz).
 | Complex (phase) background subtraction on the chirp profile | Sub-millimetre changes at each distance | Sensitivity, not a new dimension | Built: inside the tracker |
 | Two microphones, time difference of arrival | Left/right of the reflector | Yes, coarsely, only where two distinct mics are accessible | Built: lean or angle |
 | Several simultaneous tones (OFDM-style) | Phase per tone, so finer distance tracking | Same dimension as the chirp, finer | Not built: next experiment |
-| Phone swept by hand (synthetic aperture) with the gyroscope | Bearing by moving one mic | Possibly | Not built: see §6 |
+| Phone swept by hand (synthetic aperture) with the gyroscope | Bearing by moving one mic | **Yes, in simulation** | Built in 3.60.0: See in the dark (`DarkSight`). Not yet measured on a phone |
 
 ### Chirp parameters (`Sonar.kt`)
 
@@ -268,7 +268,10 @@ Android reports the following, and the in-app panel shows them labelled REPORTED
 3. **Gyroscope-assisted synthetic aperture.**
    - Sweep the phone slowly in an arc. The gyroscope gives the mic's path, which yields a larger virtual aperture.
    - This is the only route to more than a lean on a single-mic phone.
-   - It depends on the audio-to-sensor timestamp alignment, which must be measured first.
+   - Built in 3.60.0 as a full turn at arm's length (`DarkSight`): a wall at distance D is heard at D - arm * cos(turn - direction), and the
+     profile is summed along that curve. In made-up rooms walls come out within about 2 cm and 3 degrees, 10 cm with a shaky arm; a
+     weak microphone with dull walls can miss one. Nothing nearer than 0.8 m is shown, because your own body echoes there.
+   - It still depends on the audio-to-sensor timestamp alignment, which has not been measured on a phone.
 4. **Two paired phones as a wide-baseline array**, through Mesh.
    - With explicit pairing, two phones a metre apart form an aperture large enough to localise a reflector in 2D.
    - It requires clock-offset estimation from each phone's chirp heard by the other, which needs no network timing.

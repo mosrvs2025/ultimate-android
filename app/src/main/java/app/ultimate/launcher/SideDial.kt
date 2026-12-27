@@ -38,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -112,7 +115,24 @@ object DialMath {
     fun y(d: Float) = sin(angle(d).coerceIn(-90f, 90f) * PI.toFloat() / 180f)
     fun front(d: Float) = cos(angle(d).coerceIn(-90f, 90f) * PI.toFloat() / 180f)
     fun scale(d: Float) = 0.62f + 0.38f * front(d)
-    fun alpha(d: Float) = front(d)
+    /** Full in front, half gone beside it, and all the way gone before it is taken away, so a card never just stops being there. */
+    fun alpha(d: Float) = front(d) * (1f - ((abs(d) - 1f) / (GONE - 1f)).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) })
+    /** How many cards from the front there is nothing left to see. */
+    const val GONE = 1.6f
+    fun seen(d: Float) = abs(d) < GONE
+
+    /** How far a card has folded round the edge it shares with the front one: none at rest, most of the way between two cards. */
+    fun fold(d: Float) = abs(d).coerceAtMost(1f).let { 4f * it * (1f - it) }
+    /** Its lean in degrees. At rest it follows the wheel; on the way it folds like the side of a box, and never so far that it is seen edge-on. */
+    fun lean(d: Float) = -(angle(d) * 0.75f).let { it + (90f * d - it) * fold(d) * 0.9f }
+    /** The height in the card it leans about: its middle at rest, the shared edge while it folds. */
+    fun hinge(d: Float) = 0.5f + (if (d < 0f) 0.5f else -0.5f) * fold(d)
+    /** Past an end it gives a little, less and less, and is let go of softly. */
+    fun pull(to: Float, n: Int): Float {
+        val end = (n - 1).coerceAtLeast(0).toFloat()
+        return when { to < 0f -> -give(-to); to > end -> end + give(to - end); else -> to }
+    }
+    private fun give(x: Float) = 0.45f * x / (x + 0.45f)
 
     /** Where it comes to rest: flung on by its speed (cards a second), at most three further, always on a card. With [loops] off, never past an end. */
     fun rest(at: Float, speed: Float, n: Int, loops: Boolean): Int {
@@ -221,7 +241,9 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
     var front by remember { mutableStateOf(cards[pos.value.roundToInt().coerceIn(0, n - 1)].face) }
     LaunchedEffect(cards.map { it.face }) { val i = cards.indexOfFirst { it.face == front }; if (i >= 0 && !pos.isRunning && cards[Math.floorMod(pos.value.roundToInt(), n)].face != front) pos.snapTo(i.toFloat()) }
     val dialDensity = LocalDensity.current
-    val radius = with(dialDensity) { 104.dp.toPx() }
+    var tall by remember { mutableStateOf(0) }
+    // In a low space the wheel is smaller, so the cards above and below still fit.
+    val radius = with(dialDensity) { val full = 104.dp.toPx(); if (tall == 0) full else ((tall / 2f - 36.dp.toPx()) / DialMath.y(1f)).coerceIn(60.dp.toPx(), full) }
     val perCard = with(dialDensity) { 74.dp.toPx() }
     val tilt = LocalTilt.current
     // The home that adapts turns it to a card, and back to the one you had when it is over. Turning it yourself always wins, and only that is remembered.
@@ -236,10 +258,13 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
         val by = Math.floorMod(i - here, cardsNow.size).let { if (loops && it > cardsNow.size / 2) it - cardsNow.size else it }
         turnTo(if (loops) here + by else i, keep = false)
     }
-    val at = pos.value.roundToInt()
+    // Only a card coming to the front, or one coming or going, composes anything; the turning itself is drawing alone.
+    val at by remember { derivedStateOf { pos.value.roundToInt() } }
+    val round by remember(n, loops) { derivedStateOf { val p = pos.value; (p.roundToInt() - 2..p.roundToInt() + 2).filter { (loops || it in 0 until n) && DialMath.seen(it - p) } } }
     LaunchedEffect(at) { if (pos.isRunning || abs(pos.value - at) > 0.01f) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
     val shown = cards[Math.floorMod(at, n)]
-    Box(modifier.fillMaxSize().floats(tilt, 5.dp)
+    var held by remember { mutableStateOf(0f) }
+    Box(modifier.fillMaxSize().onSizeChanged { tall = it.height }.floats(tilt, 5.dp)
         .semantics {
             contentDescription = "Dial, on ${shown.face.label}: ${shown.title}. Swipe up or down to turn it."
             if (n > 1) customActions = listOf(CustomAccessibilityAction("Next card") { turnTo(at + 1); true }, CustomAccessibilityAction("Card before") { turnTo(at - 1); true })
@@ -247,31 +272,22 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
         .pointerInput(loops) {
             val v = androidx.compose.ui.input.pointer.util.VelocityTracker()
             fun end(speed: Float) = turnTo(DialMath.rest(pos.value, speed, cardsNow.size, loops))
-            detectVerticalDragGestures(onDragStart = { v.resetTracking() }, onDragEnd = { end(-v.calculateVelocity().y / perCard) }, onDragCancel = { end(0f) }) { c, dy ->
+            detectVerticalDragGestures(onDragStart = { v.resetTracking(); held = pos.value }, onDragEnd = { end(-v.calculateVelocity().y / perCard) }, onDragCancel = { end(0f) }) { c, dy ->
                 c.consume(); v.addPosition(c.uptimeMillis, c.position)
-                val to = pos.value - dy / perCard
-                scope.launch { pos.snapTo(if (loops) to else to.coerceIn(-0.4f, cardsNow.size - 0.6f)) }
+                held -= dy / perCard; val to = held
+                scope.launch { pos.snapTo(if (loops) to else DialMath.pull(to, cardsNow.size)) }
             }
         }, contentAlignment = Alignment.Center) {
-        for (i in at - 2..at + 2) {
-            if (!loops && i !in 0 until n) continue
-            val d = i - pos.value
-            if (abs(d) * DialMath.STEP >= 88f) continue
+        for (i in round) {
             val c = cards[Math.floorMod(i, n)]
             val isFront = i == at
             key(i) {
-                Column(Modifier.zIndex(DialMath.front(d)).fillMaxWidth().height(94.dp).graphicsLayer {
-                    translationY = DialMath.y(d) * radius; val s = DialMath.scale(d); scaleX = s; scaleY = s; alpha = DialMath.alpha(d)
-                    if (motion && abs(d) < 1f && n > 1) {
-                        // Rotate adjacent faces around the shared edge during a swipe.
-                        val turn = abs(d)
-                        val blend = 4f * turn * (1f - turn)
-                        transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0.5f, if (d < 0f) 1f else 0f)
-                        rotationX = -90f * d
-                        translationY += (d * size.height - translationY) * blend
-                        scaleX += (1f - s) * blend
-                        scaleY = scaleX
-                    } else rotationX = if (motion) -DialMath.angle(d) * 0.75f else 0f
+                Column(Modifier.zIndex(-abs(i - at).toFloat()).fillMaxWidth().height(94.dp).graphicsLayer {
+                    val d = i - pos.value; val fold = if (motion && n > 1) DialMath.fold(d) else 0f; val wheel = DialMath.y(d) * radius; val s = DialMath.scale(d)
+                    alpha = DialMath.alpha(d)
+                    translationY = wheel + (d * size.height - wheel) * fold
+                    scaleX = s + (1f - s) * fold; scaleY = scaleX
+                    if (motion) { rotationX = if (n > 1) DialMath.lean(d) else 0f; transformOrigin = TransformOrigin(0.5f, DialMath.hinge(d)) }
                     cameraDistance = 14f * dialDensity.density
                 }.clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(listOf(th.a.copy(alpha = if (c.lit) 0.55f else 0.20f), th.b.copy(alpha = if (c.lit) 0.35f else 0.08f))))
                     .border(1.dp, th.a.copy(alpha = if (isFront) 0.45f else 0.2f), RoundedCornerShape(24.dp)).sheen(tilt.takeIf { isFront }, 24.dp)

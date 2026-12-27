@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.orb.Called
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
@@ -159,7 +160,7 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
                         val hasBuddy = remember { app.tools.any { it.id == "orb" } }
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 2.dp)) {
                             if (hasBuddy) BuddyFace(Buddy.look(context), if (groups.isEmpty()) Mood.Calm else Mood.Curious, Modifier.size(46.dp).clip(CircleShape)
-                                .clickable { away { if (!OrbService.recall(context)) host.tool("orb") } }.semantics { contentDescription = "Bring Alfie out" }, pep = Buddy.pep.collectAsState().value)
+                                .clickable { away { if (!OrbService.recall(context)) host.tool("orb") } }.semantics { contentDescription = "Bring ${Called.now} out" }, pep = Buddy.pep.collectAsState().value)
                             Text(status ?: ShadeMath.line(groups, hidden), color = look.fg, fontFamily = look.face, fontSize = 16.sp, lineHeight = 21.sp, modifier = Modifier.weight(1f))
                             if (groups.isNotEmpty()) Word("Clear", ink) { val left = groups.flatMap { it.items }.count { !NotificationCatcher.actOnAlert(it, false) }; if (left > 0) say("$left wouldn't go") }
                             if (status != null) Word("Open", ink) { away { host.tool("inbox") } }

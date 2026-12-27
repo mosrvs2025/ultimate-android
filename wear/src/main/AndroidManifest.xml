@@ -98,6 +98,7 @@
         <activity android:name=".UpdateActivity" android:exported="false" android:launchMode="singleTask" android:taskAffinity="" />
         <service android:name=".BeaconService" android:exported="false" android:foregroundServiceType="connectedDevice" />
         <service android:name=".WaveService" android:exported="false" android:foregroundServiceType="health" />
+        <service android:name=".WandService" android:exported="false" android:foregroundServiceType="health" />
         <receiver android:name=".WaveBoot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <service android:name=".HeartService" android:exported="false" android:foregroundServiceType="health" />
     </application>

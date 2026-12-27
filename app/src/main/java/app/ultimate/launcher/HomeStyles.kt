@@ -51,7 +51,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.graphicsLayer
+import kotlinx.coroutines.launch
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -218,7 +219,8 @@ private fun DialStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
         val half = with(density) { 28.dp.toPx() }
         val centre = Offset(w - half, h - half)
         val radius = min(w, h) * 0.86f
-        var offset by remember { mutableFloatStateOf(0f) }
+        val ring = remember { androidx.compose.animation.core.Animatable(0f) }; val offset = ring.value
+        val scope = androidx.compose.runtime.rememberCoroutineScope(); val motion = app.ultimate.core.motionOn()
         var last by remember { mutableFloatStateOf(0f) }
         val selected = StyleMath.dialSelected(offset, apps.size)
         val knob = if (LocalToys.current != null) rememberVolume() else null
@@ -228,12 +230,19 @@ private fun DialStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
         LaunchedEffect(notch) { if (turning) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         LaunchedEffect(selected) { if (selected >= 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
         Box(Modifier.fillMaxSize().pointerInput(apps.size, knob) {
+            // How fast it is being turned, in degrees a second, evened out over a few touches.
+            var speed = 0f; var at = 0L
+            fun let() { if (!turning && motion) scope.launch { ring.animateTo(StyleMath.dialRest(ring.value, speed, apps.size), androidx.compose.animation.core.spring(0.82f, 110f)) }; turning = false }
             detectDragGestures(
-                onDragStart = { p -> last = StyleMath.angleOf(p.x, p.y, centre.x, centre.y); turning = knob != null && kotlin.math.hypot(p.x - centre.x, p.y - centre.y) < inner },
-                onDragEnd = { turning = false }, onDragCancel = { turning = false },
+                onDragStart = { p -> speed = 0f; at = 0L; last = StyleMath.angleOf(p.x, p.y, centre.x, centre.y); turning = knob != null && kotlin.math.hypot(p.x - centre.x, p.y - centre.y) < inner },
+                onDragEnd = { let() }, onDragCancel = { speed = 0f; let() },
                 onDrag = { change, _ ->
                     val a = StyleMath.angleOf(change.position.x, change.position.y, centre.x, centre.y)
-                    if (turning) knob?.set(ToyMath.turned(knob.now, StyleMath.turn(last, a))) else offset = StyleMath.dialClamp(offset - StyleMath.turn(last, a), apps.size)
+                    if (turning) knob?.set(ToyMath.turned(knob.now, StyleMath.turn(last, a))) else {
+                        val by = -StyleMath.turn(last, a); val t = change.uptimeMillis
+                        if (at > 0 && t > at) speed += (by * 1000f / (t - at) - speed) * 0.35f; at = t
+                        scope.launch { ring.snapTo(StyleMath.dialClamp(ring.value + by, apps.size)) }
+                    }
                     last = a; change.consume()
                 },
             )
@@ -242,11 +251,11 @@ private fun DialStyle(repo: LauncherRepo, apps: List<HomeApp>, settings: Launche
             Canvas(Modifier.fillMaxSize()) { drawArc(look.fg.copy(alpha = 0.12f), 180f, 90f, false, Offset(centre.x - radius, centre.y - radius), Size(radius * 2, radius * 2), style = Stroke(1.5.dp.toPx())) }
             if (knob != null) VolumeRing(knob, centre, knobR, turning)
             val iconPx = with(density) { 48.dp.toPx() }
-            apps.indices.filter { StyleMath.dialVisible(StyleMath.dialAngle(it, offset)) }.forEach { i ->
+            apps.indices.filter { StyleMath.dialFade(StyleMath.dialAngle(it, offset)) > 0f }.forEach { i ->
                 val ang = Math.toRadians(StyleMath.dialAngle(i, offset).toDouble())
                 val x = centre.x + radius * cos(ang).toFloat(); val y = centre.y + radius * sin(ang).toFloat()
-                val on = i == selected
-                AppCell(repo, apps[i], 48.dp * settings.drawerIcons.scale, look.iconShape, Modifier.offset { IntOffset((x - iconPx / 2f).roundToInt(), (y - iconPx / 2f).roundToInt()) }.scale(if (on) 1.35f else 1f), label = false)
+                val shows = StyleMath.dialFade(StyleMath.dialAngle(i, offset)); val swell = StyleMath.dialSwell(StyleMath.dialAngle(i, offset))
+                AppCell(repo, apps[i], 48.dp * settings.drawerIcons.scale, look.iconShape, Modifier.offset { IntOffset((x - iconPx / 2f).roundToInt(), (y - iconPx / 2f).roundToInt()) }.graphicsLayer { scaleX = swell; scaleY = swell; alpha = shows }, label = false)
             }
             // The name of the app in the middle of the arc, in the corner under it.
             if (turning && knob != null) Column(Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 6.dp), horizontalAlignment = Alignment.End) {

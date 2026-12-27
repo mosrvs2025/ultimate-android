@@ -73,6 +73,16 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.60.0", listOf(
+            "Your watch is a magic wand now. Lift your wrist, twist it there, back and there again, and it buzzes: your next move is the spell. Your phone's screen can be off.",
+            "Nine spells: cast your hand forward, draw a circle either way, flick left, right, up or down, twist right or left. You choose what each one does.",
+            "Let a spell land on the phone you're standing at. It needs a map of your phones in Octopus Mesh, and when it isn't sure, your own phone answers.",
+            "New in Echo, and still an experiment: See in the dark. Hold the phone out, turn once around slowly, and it draws the walls it hears. No camera, no light.",
+            "Echo has a bat now, tells left from right better once it is calibrated, and waits when you slide the phone instead of mistaking that for a hand.",
+            "Dress me up. There are 14 outfits, and hats, glasses, capes and colors to mix, all under Floating helper. Or just say \u201cdress up as a pirate\u201d.",
+            "Call me whatever you like: say \u201cyour name is Max\u201d or type it in. And pick how I talk to you: cheeky, sweet, chill, hype, grumpy or fancy.",
+            "The dial on home turns in one smooth move. The cards above and below used to vanish for a moment on the way; now they fade out gently. The ring of apps glides on after a flick too.",
+        ), tries = listOf("watch", "echo")),
         Entry("3.59.0", listOf(
             "Turn the volume with your hand in the air. Open Echo, hold your hand still over the phone to take hold, raise it, then hold still again. No camera, just sound you can't hear.",
             "Brightness works the same way, and you can play notes on the air. The higher your hand, the higher the note, and none of them are wrong.",
