@@ -110,7 +110,7 @@ object StaysWords {
     /** What else is worth knowing about being here, only what there is enough to say. [name] is null for a place without a name. */
     fun more(all: List<Stay>, s: Stay, now: Long, z: ZoneId, clock: (Long) -> String, name: (String) -> String?): List<String> = buildList {
         Stays.leaves(all, s, z)?.let { t -> val to = Stays.next(all, s, z)?.let(name)
-            add(if (t > now) "You usually leave around ${clock(t)}" + (if (to == null) "" else ", for $to") else "You've usually left by ${clock(t)}") }
+            add(if (t > now) "You usually leave around ${clock(t)}" + (if (to == null) "" else ", then $to") else "You've usually left by ${clock(t)}") }
         Stays.before(all, s)?.let { b -> add("Last time: ${day(b.from, now, z)}, for ${long(b.ms)}") }
         val w = Stays.week(all, s.place, now); if (w > s.ms + 60 * 60_000L) add("${Math.round(w / 3_600_000.0)} h here in the last seven days")
     }

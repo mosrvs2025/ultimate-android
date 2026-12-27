@@ -47,7 +47,7 @@ class StaysTest {
         assertNull(today(l).let { Stays.leaves(it, it.last(), z) })
         val all = today(third); val s = Stays.here(all, "w")!!; assertEquals("16:30", clock(Stays.leaves(all, s, z)!!)); assertEquals("h", Stays.next(all, s, z))
         val more = StaysWords.more(all, s, now, z, ::clock) { names[it] }
-        assertEquals("You usually leave around 16:30, for Home", more[0]); assertEquals("Last time: yesterday, for 8 h 30 min", more[1]); assertEquals("38 h here in the last seven days", more[2])
+        assertEquals("You usually leave around 16:30, then Home", more[0]); assertEquals("Last time: yesterday, for 8 h 30 min", more[1]); assertEquals("38 h here in the last seven days", more[2])
         assertEquals("You've usually left by 16:30", StaysWords.more(all, s, t(4, 18), z, ::clock) { names[it] }[0])
     }
     @Test fun daysThatDifferSayNothing() {

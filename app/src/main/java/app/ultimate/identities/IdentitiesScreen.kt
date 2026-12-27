@@ -80,6 +80,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -359,19 +360,21 @@ internal fun IdentitiesHudContent(
             }
 
             LazyColumn(
-                Modifier.fillMaxSize(),
+                Modifier.fillMaxSize().testTag("places-list"),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 when (selectedTab) {
                     IdentitiesTab.Overview -> {
-                        item("opt-in-toggle") {
+                        // Off, it is the one thing to do here. On, it is out of the way at the end.
+                        val switch: @Composable () -> Unit = {
                             OptInToggleCard(
                                 enabled = state.config.enabled,
                                 modeLabel = state.powerBudget.modeLabel,
                                 onToggle = { lightTick(); onToggleEnabled(it) },
                             )
                         }
+                        if (!state.config.enabled) item("opt-in-toggle") { switch() }
                         if (showOptInRationale) {
                             item("rationale") {
                                 PermissionRationaleCard(
@@ -389,6 +392,7 @@ internal fun IdentitiesHudContent(
                             }
                             item("stays") { StaysCard(state.stays, state.places, state.details, state.stays?.let { Stays.at(it, state.decision.identity) }, now, { lightTick(); onKeepStays(it) }, onForgetStays) }
                             if (state.decision.identity.kind != IdentityKind.Unknown) item("here-does") { HereDoCard(state.decision.identity, hereDoes, { d, on -> lightTick(); onHereDo(d, on) }, onMoreRules) }
+                            item("opt-in-toggle") { switch() }
                         }
                     }
 

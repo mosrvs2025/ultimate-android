@@ -2,6 +2,11 @@ package app.ultimate.shots
 
 import android.provider.Settings
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -314,6 +319,8 @@ class IdentityShotsTest {
         val today = listOf(app.ultimate.identities.Stay("place_home", t(4, 0), t(4, 7, 45), t(4, 7, 46), true), app.ultimate.identities.Stay("place_work", t(4, 8, 5), t(4, 14, 30)))
         val s = sampleConfidentState(); val work = s.copy(stays = past + today, decision = s.decision.copy(identity = IdentityId(IdentityKind.Work, "Work", "place_work")))
         render("identity-stays", work, IdentitiesTab.Overview, now = t(4, 14, 35))
+        assumeTrue(dir != null); compose.onNodeWithTag("places-list").performScrollToKey("stays"); compose.mainClock.advanceTimeBy(600); save("identity-stays-day")
+        compose.onNodeWithContentDescription("The day before").performClick(); compose.mainClock.advanceTimeBy(600); compose.onNodeWithText("Yesterday").assertExists(); compose.onNodeWithText("Gym").assertExists()
     }
 
     @Test fun identityOverviewPulse() =
