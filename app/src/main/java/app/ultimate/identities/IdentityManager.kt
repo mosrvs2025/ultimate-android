@@ -5,6 +5,7 @@ import app.ultimate.UltimateApp
 import app.ultimate.world.WorldStore
 import app.ultimate.orb.Fresh
 import app.ultimate.tune.IdentitiesBudgetSnapshot
+import app.ultimate.launcher.NowReader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -465,7 +466,7 @@ class IdentityManager(private val app: UltimateApp) {
                 0L
             }
             // Whatever stays connected while you walk is something you carry. Three times is enough to be sure.
-            val foot = app.ultimate.launcher.NowReader.moving(app) != null; val onFoot = foot || collected.frame.motion.regime == MotionRegime.Walking
+            val foot = NowReader.moving(app) != null; val onFoot = foot || collected.frame.motion.regime == MotionRegime.Walking
             val prefs = app.getSharedPreferences("carried", android.content.Context.MODE_PRIVATE)
             if (onFoot && (collected.frame.coarseGps?.speedMps ?: 0.0) < 4.0) prefs.edit().apply { collected.frame.radio.connectedBluetoothHashes.forEach { h -> val n = prefs.getInt(h, 0); if (n < 3) putInt(h, n + 1) } }.apply()
             val carried = collected.frame.radio.connectedBluetoothHashes.filterTo(HashSet()) { prefs.getInt(it, 0) >= 3 }
