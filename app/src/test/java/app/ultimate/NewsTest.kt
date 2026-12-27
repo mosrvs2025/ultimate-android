@@ -94,8 +94,8 @@ class NewsTest {
         page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
-        to(hasContentDescription("Try it: ${note.take(24)}", substring = true)); save("news-try")
-        compose.onNodeWithContentDescription("Try it: ${note.take(24)}", substring = true).performClick(); settle()
+        to(hasContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true)); save("news-try")
+        compose.onNodeWithContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true).performClick(); settle()
         var i: Intent? = shadowOf(me).nextStartedActivity; while (i != null && i.component?.className != HomeActivity::class.java.name) i = shadowOf(me).nextStartedActivity
         assertNotNull("it goes home", i); assertEquals(hint, org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
