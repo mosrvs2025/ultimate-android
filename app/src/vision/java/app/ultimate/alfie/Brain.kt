@@ -93,7 +93,9 @@ internal class Brain : LocalChat {
     }
 
     override fun ready(context: Context) = BrainFile.ready(context)
-    override fun wake(context: Context) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
+    override fun wake(context: Context) = rouse(context, false)
+    override fun wakeEyes(context: Context) = rouse(context, true)
+    private fun rouse(context: Context, eyes: Boolean) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context, eyes) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
 
     private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, picture: String? = null, grows: (String) -> Unit): Pair<String, Boolean>? {
         if (!ready(c)) return null

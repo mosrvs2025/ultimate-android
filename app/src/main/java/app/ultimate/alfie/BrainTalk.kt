@@ -25,7 +25,7 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
     /** [now] is the day and time in words, [facts] what you told him about you. */
     const val READ = "Copy all the text in this picture, line by line, exactly as written. Nothing else. If there is no text, say NONE."
     /** Who he is when he looks at a picture. */
-    fun sees(name: String, temper: Temper, now: String) = "You are $name, a small friendly helper who lives in this phone, looking at a photo the user just took. ${manner(temper)} It is $now. " +
+    fun sees(name: String, temper: Temper, now: String) = "You are $name, a small friendly helper who lives in this phone, looking at a photo the user just took. Your manner: ${manner(temper)}. It is $now. " +
         "Answer the question from what is really in the photo, in one to three short sentences, no lists. Read signs and prices carefully. If you can't see it or aren't sure, say so. Never guess who a person is."
     fun self(name: String, temper: Temper, now: String, battery: Int?, facts: List<String>) = buildString {
         append("You are $name, a small companion who lives on the user's phone. Your manner: ${manner(temper)}. Talk like a good friend: natural, specific, 1 to 3 short sentences, no lists, no emoji, because it is read aloud. If they ask for something longer, like a story or steps, give it, up to about 120 words.\n")
