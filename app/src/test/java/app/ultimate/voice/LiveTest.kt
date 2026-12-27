@@ -32,4 +32,10 @@ class LiveTest {
     }
     @Test fun youCutIn() { assertTrue(cuts(-50f, -28f, 700)); assertTrue(cuts(-34f, -16f, 700)); assertTrue("through earbuds", cuts(-75f, -38f, 700)) }
     @Test fun aCoughIsNotTalking() { assertFalse(cuts(-50f, -15f, 150)) }
+
+    @Test fun whatIsAboutThePicture() {
+        for (t in listOf("What is this?", "what's that", "how many carts are there", "Read this for me", "is it safe to eat", "what color is the car", "and what about the one on the left", "does this match my shirt", "Alfie, what do you see?", "which one is bigger, this or that")) assertTrue(t, Seeing.about(t))
+        for (t in listOf("what song is this", "what time is it", "how did I sleep", "is it raining", "call mom", "open YouTube", "play it louder", "set a timer for ten minutes", "how are you", "who messaged me", "tell me a joke")) assertFalse(t, Seeing.about(t))
+    }
+    @Test fun askedToLook() { for (t in listOf("look at this", "Can you look at this?", "What do you see?", "let me show you something")) assertTrue(t, Seeing.starts(t)); for (t in listOf("look up pizza", "what is this", "see my calendar")) assertFalse(t, Seeing.starts(t)) }
 }

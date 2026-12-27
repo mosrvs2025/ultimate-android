@@ -46,6 +46,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -114,6 +116,15 @@ class VoiceActivity : ComponentActivity() {
     private val flows get() = prefs.getBoolean("flow", true) && prefs.getBoolean("talk", true)
     /** He has finished: your turn, without a tap, when there is something to go on about. */
     private fun yourTurn() { val r = screen.reply ?: return; if (flows && !isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && screen.mode == VoiceMode.Answer && !r.done && !r.pass && r.need == null) listen(true) }
+    /** His camera in this card. Opened by you, and gone with the card. */
+    private var sight by mutableStateOf<Sight?>(null)
+    private val camera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) see(true) else screen = VoiceScreen(note = "I need the camera to see. I only look when you ask, and no picture is kept.") }
+    private fun see(on: Boolean) {
+        if (!on) { sight = null; helper.sight = null; return }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { camera.launch(Manifest.permission.CAMERA); return }
+        sight = Sight(this).also { helper.sight = it }; LocalChat.engine?.wakeEyes(this); app.ultimate.orb.Fresh.did(this, "sight")
+        if (screen.mode != VoiceMode.Listening && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen(true)
+    }
     private var work: Job? = null
     private var again = 0
     private val app get() = application as UltimateApp
@@ -165,7 +176,7 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, cutIn = open && speaking, flow = prefs.getBoolean("flow", true), onFlow = { prefs.edit().putBoolean("flow", it).apply(); vain = 0; if (!it) cutIn.stop() },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = prefs.getBoolean("flow", true), onFlow = { prefs.edit().putBoolean("flow", it).apply(); vain = 0; if (!it) cutIn.stop() },
                 ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
@@ -198,6 +209,7 @@ class VoiceActivity : ComponentActivity() {
         ear = VoiceEar(this, { level = it }, { if (screen.reply != null) { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; screen = screen.copy(heard = it) }) { r ->
             audio.abandonAudioFocusRequest(hold); level = 0f
             if (cuts) { cuts = false; vain = if (r is VoiceEar.Result.Heard) 0 else vain + 1 }
+            if (on && r is VoiceEar.Result.Heard) app.ultimate.orb.Fresh.did(this, "talk")
             if (on && r !is VoiceEar.Result.Heard && r !is VoiceEar.Result.Again) { screen = if (screen.reply != null) screen.copy(mode = VoiceMode.Answer) else VoiceScreen(); return@VoiceEar }
             when (r) {
                 is VoiceEar.Result.Heard -> hear(r.all)
@@ -212,7 +224,9 @@ class VoiceActivity : ComponentActivity() {
         moveUp()
         screen = VoiceScreen(VoiceMode.Thinking, heard = all.first())
         work?.cancel()
-        carry(helper.understand(all))
+        val said = all.first(); val may = brainy == true && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (sight == null && may && Seeing.starts(said)) { see(true); screen = VoiceScreen(VoiceMode.Listening, note = "I'm looking. What do you want to know?"); return }
+        carry(if (sight != null && Seeing.about(said)) Say.Question(said) else helper.understand(all))
     }
 
     private fun carry(say: Say) {
@@ -235,7 +249,7 @@ class VoiceActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
-        cutIn.stop()
+        cutIn.stop(); see(false)
         if (ear != null) { ear?.cancel(); ear = null; audio.abandonAudioFocusRequest(hold) }
         if (screen.reply?.done != true) mouth.hush()
         if (!isFinishing && screen.mode == VoiceMode.Listening) finish()
@@ -264,6 +278,8 @@ internal fun VoiceCard(
     mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {}, ais: AiShelf? = null,
     /** The chat so far, and whether he has his brain; null where there is no chat. */
     before: List<Said> = emptyList(), brainy: Boolean? = null, onChat: () -> Unit = {},
+    /** What his camera sees, while it is open, and the button for it. */
+    sight: (@Composable (Boolean) -> Unit)? = null, onSight: (() -> Unit)? = null,
     /** Whether it hears you if you talk over him now, and whether the talk goes on by itself. */
     cutIn: Boolean = false, flow: Boolean = true, onFlow: (Boolean) -> Unit = {},
 ) {
@@ -300,13 +316,18 @@ internal fun VoiceCard(
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
             } } }
+            sight?.invoke(!flat)
             if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, look, mood, onMic); words(Modifier.weight(1f)) }
             // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
             else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, look, mood, onMic) }
             // He comes first: his chat is right here, and the other AIs are under it.
             brainy?.let { has -> val name by app.ultimate.orb.Called.flow.collectAsState()
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) }
+                onSight?.let { f -> Box(Modifier.size(54.dp).clip(CircleShape).background(if (sight != null) Teal else Color.White.copy(alpha = 0.08f)).clickable(onClick = f), contentAlignment = Alignment.Center) {
+                    Icon(if (sight != null) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (sight != null) "Stop looking" else "Let $name see", tint = if (sight != null) Color(0xFF06201D) else Teal, modifier = Modifier.size(24.dp)) } }
+                } }
             ais?.let { AiRow(it, s.heard.isNotBlank(), s.reply?.pass == true) { options = true } }
         }
     }

@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.67.0
+- We can really talk now. After I answer, I listen again by myself, so just keep going. If you say nothing, I stop listening.
+- Cut me off any time. Start talking while I talk, and I'll stop and listen. My card says "Just cut in" when I can hear you over myself.
+- Tap the eye on my card, or say "look at this", and I see what your camera sees while we talk. I look once for each question, and no picture is kept.
+- I start answering sooner: my first sentence comes while I'm still thinking of the next one.
+- I'm about a fifth smaller. Parts only a computer could use, and a hand model that was in here twice, are gone.
+- Your phone can now get my home screen, search and voice ready ahead of time, so they open quicker. It does that while it's charging.
+
 ## 3.66.0
 - I can take you to your things now. Scan a room once, ask me where your backpack is, and I'll stand on it in the camera and light up the way there.
 - Put earbuds in and you'll hear where it is: a ping from its side, faster as you get closer.
