@@ -8,6 +8,9 @@ import app.ultimate.squeeze.engine.VideoProbe
 import app.ultimate.squeeze.model.Plan
 import app.ultimate.squeeze.model.Calibration
 import app.ultimate.squeeze.model.Planner
+import app.ultimate.squeeze.model.Mode
+import app.ultimate.squeeze.model.Preset
+import app.ultimate.orb.Fresh
 import app.ultimate.squeeze.model.Settings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -86,6 +89,7 @@ class SqueezeController(private val app: UltimateApp) {
             val plan = Planner.plan(src, config, capabilities, calibration.value)
             CompressionManager.Pending(video.uri, video.name, src, plan)
         }
+        if (config.mode == Mode.Preset && config.preset == Preset.Smart) Fresh.did(app, "smart")
         if (manager.submit(pending, config)) clear()
         else android.widget.Toast.makeText(app, "Already queued or stopping. Check the queue and try again.", android.widget.Toast.LENGTH_SHORT).show()
     }

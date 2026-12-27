@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.70.0
+- Squeeze has a new choice, Smart. It tries a few seconds of your video at several sizes, compares them with the original, and uses the smallest that still looks the same.
+- A calm video gets much smaller than with Balanced. A busy one keeps what it needs.
+- It takes a little longer to start, and if it can't try, it does what Balanced does. Balanced is still there, next to it.
+
 ## 3.69.0
 - I write down the story of your week. When it's over I put it in my diary, with a few of your own photos, and tell you it's there.
 - It says how your days compare with the week before, what was in your calendar, and the songs that kept coming back.

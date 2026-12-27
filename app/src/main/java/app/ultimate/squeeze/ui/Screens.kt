@@ -260,7 +260,7 @@ private fun ConfigureScreen(
         },
     ) { pad ->
         LazyColumn(Modifier.padding(pad), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            item { EstimateCard(before, after, ready.isNotEmpty()) }
+            item { EstimateCard(before, after, ready.isNotEmpty(), settings.mode == Mode.Preset && settings.preset == Preset.Smart) }
             item { ModeSection(settings, entries, onChange) }
             item { EditSection(settings, onChange) }
             item {
@@ -280,14 +280,14 @@ private fun ConfigureScreen(
                     AnimatedVisibility(advanced) { AdvancedSection(settings, hevc, av1, onChange) }
                 }
             }
-            items(entries, key = { it.probed.uri.toString() }) { VideoRow(it, onRemove = { onRemove(it.probed.uri) }) }
+            items(entries, key = { it.probed.uri.toString() }) { VideoRow(it, settings.mode == Mode.Preset && settings.preset == Preset.Smart, onRemove = { onRemove(it.probed.uri) }) }
             if (probing) item { Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp)) } }
         }
     }
 }
 
 @Composable
-private fun EstimateCard(before: Long, after: Long, show: Boolean) {
+private fun EstimateCard(before: Long, after: Long, show: Boolean, smart: Boolean) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer), shape = RoundedCornerShape(28.dp)) {
         Column(Modifier.fillMaxWidth().padding(24.dp)) {
             Text("Estimated result", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimaryContainer)
@@ -297,7 +297,7 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
                 return@Column
             }
             Column {
-                Text("≈ ${formatBytes(after)}", style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
+                Text((if (smart) "Under " else "≈ ") + formatBytes(after), style = MaterialTheme.typography.headlineLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer)
                 Text("from ${formatBytes(before)}", Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
             Spacer(Modifier.height(14.dp))
@@ -311,6 +311,7 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
             Spacer(Modifier.height(8.dp))
             Text(
                 if (after > before) "About ${((after - before) * 100.0 / before.coerceAtLeast(1L)).roundToInt()}% larger than the original. Real size varies with how busy the footage is."
+                else if (smart) "Saves at least about ${percentSaved(before, after)}%. How much more depends on the video, and it finds that out first."
                 else "Saves about ${percentSaved(before, after)}%. Real size varies with how busy the footage is.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
@@ -322,6 +323,7 @@ private fun EstimateCard(before: Long, after: Long, show: Boolean) {
 private fun ModeSection(settings: Settings, entries: List<Entry>, onChange: ((Settings) -> Settings) -> Unit) {
     data class Choice(val label: String, val mode: Mode, val preset: Preset?)
     val choices = listOf(
+        Choice("Smart", Mode.Preset, Preset.Smart),
         Choice("Balanced", Mode.Preset, Preset.Balanced),
         Choice("Small", Mode.Preset, Preset.Small),
         Choice("Tiny", Mode.Preset, Preset.Tiny),
@@ -486,7 +488,7 @@ private fun ChipRow(content: @Composable () -> Unit) =
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
 @Composable
-private fun VideoRow(entry: Entry, onRemove: () -> Unit) {
+private fun VideoRow(entry: Entry, smart: Boolean, onRemove: () -> Unit) {
     val src = entry.probed.source
     val plan = entry.plan
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -502,7 +504,7 @@ private fun VideoRow(entry: Entry, onRemove: () -> Unit) {
                     Text(plan.skipReason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.tertiary)
                 } else {
                     Text(
-                        "≈ ${formatBytes(plan.estimatedBytes)}  ·  −${percentSaved(src.sizeBytes, plan.estimatedBytes)}%",
+                        (if (smart) "Under " else "≈ ") + "${formatBytes(plan.estimatedBytes)}  ·  −${percentSaved(src.sizeBytes, plan.estimatedBytes)}%",
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold,
                     )
                     Text(planSummary(plan), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -54,6 +54,8 @@ class VideoCompressor(private val context: Context) {
         plan: Plan,
         sourceIsHdr: Boolean,
         muteAudio: Boolean,
+        /** Only these parts, as start and end in milliseconds, one after the other. Empty is the whole video. */
+        pieces: List<Pair<Long, Long>> = emptyList(),
         onProgress: (Float) -> Unit,
     ): ExportFacts = withContext(Dispatchers.Main.immediate) {
         suspendCancellableCoroutine { cont ->
@@ -103,11 +105,9 @@ class VideoCompressor(private val context: Context) {
             // Sound is copied untouched unless it has to change: sped up, or shrunk from a far bigger original. A processor in the list is
             // what makes the transformer re-encode it (at normal speed this one passes the sound through as it is).
             val audio = if (!muteAudio && (plan.speed != 1f || plan.reencodeAudio)) listOf<AudioProcessor>(SonicAudioProcessor().apply { setSpeed(plan.speed); setPitch(1f) }) else emptyList()
-            val item = EditedMediaItem.Builder(MediaItem.fromUri(input))
-                .setRemoveAudio(muteAudio)
-                .setEffects(Effects(audio, effects))
-                .build()
-            val composition = Composition.Builder(EditedMediaItemSequence.Builder(item).build())
+            fun item(m: MediaItem) = EditedMediaItem.Builder(m).setRemoveAudio(muteAudio).setEffects(Effects(audio, effects)).build()
+            val items = if (pieces.isEmpty()) listOf(item(MediaItem.fromUri(input))) else pieces.map { (a, b) -> item(MediaItem.Builder().setUri(input).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(a).setEndPositionMs(b).build()).build()) }
+            val composition = Composition.Builder(EditedMediaItemSequence.Builder(items).build())
                 .apply { if (sourceIsHdr) setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL) }
                 .build()
 

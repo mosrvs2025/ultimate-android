@@ -22,6 +22,7 @@ import app.ultimate.squeeze.model.CropShape
 import app.ultimate.squeeze.model.Mode
 import app.ultimate.squeeze.model.Plan
 import app.ultimate.squeeze.model.Planner
+import app.ultimate.squeeze.model.Preset
 import app.ultimate.squeeze.model.Settings
 import app.ultimate.squeeze.model.Source
 import java.io.File
@@ -46,7 +47,7 @@ import kotlinx.coroutines.withContext
 
 sealed interface Status {
     data object Queued : Status
-    data class Running(val progress: Float, val etaMs: Long?, val speedX: Float?) : Status
+    data class Running(val progress: Float, val etaMs: Long?, val speedX: Float?, /** Still trying what size to use. */ val trying: Boolean = false) : Status
     data class Done(val output: Uri, val outputBytes: Long, val libraryId: String?) : Status
     data class Skipped(val reason: String) : Status
     data class Failed(val message: String) : Status
@@ -74,6 +75,7 @@ data class QueueState(val jobs: List<Item> = emptyList(), val active: Boolean = 
 class CompressionManager(private val app: Context, private val library: LibraryStore, private val hub: WorkHub) : WorkSource {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val compressor = VideoCompressor(app)
+    private val trial = SameLookTrial(app, compressor)
     private val _state = MutableStateFlow(QueueState())
     val state: StateFlow<QueueState> = _state.asStateFlow()
 
@@ -196,7 +198,8 @@ class CompressionManager(private val app: Context, private val library: LibraryS
         }
     }
 
-    private suspend fun runOne(job: Item, settings: Settings): Status {
+    private suspend fun runOne(asked: Item, settings: Settings): Status {
+        val job = if (settings.mode == Mode.Preset && settings.preset == Preset.Smart) smart(asked) ?: return Status.Skipped("Already as small as it gets without looking worse") else asked
         val tmp = File(workDir, "job${job.id}.mp4")
         val started = SystemClock.elapsedRealtime()
         ticker.reset()
@@ -228,6 +231,15 @@ class CompressionManager(private val app: Context, private val library: LibraryS
         } finally {
             withContext(NonCancellable) { tmp.delete() }
         }
+    }
+
+    /** The job with the bitrate a few seconds of the video turned out to need. Null when a new file isn't worth it. */
+    private suspend fun smart(job: Item): Item? {
+        setStatus(job.id, Status.Running(0f, null, null, trying = true)); val started = SystemClock.elapsedRealtime()
+        val bps = trial.bitrate(job.uri, job.plan, job.source.durationMs, job.source.videoBitrate, job.source.isHdr, workDir, log::detail)
+        log.detail("  smart   " + (if (bps == null) "couldn't try, so as Balanced" else "${formatMbps(bps)} of ${formatMbps(job.plan.videoBitrate)}") + " · took ${formatDuration(SystemClock.elapsedRealtime() - started)}")
+        val plan = Planner.tuned(job.plan, bps ?: job.plan.videoBitrate, job.source) ?: return null
+        return job.copy(plan = plan).also { j -> _state.update { s -> s.copy(jobs = s.jobs.map { if (it.id == j.id) it.copy(plan = plan) else it }) } }
     }
 
     /** Library bookkeeping must never turn a successful compression into a failure. */

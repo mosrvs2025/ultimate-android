@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.70.0" to listOf("squeeze#smart|Pick a video, then Smart", "", ""),
         "3.69.0" to listOf("alfie#week|Open the chat, tap the book, write yesterday, then Tell me about last week", "", "", ""),
         "3.68.0" to listOf("alfie#diary|Open the chat, tap the book, then turn it on", "", "alfie|Open the chat, tap the book, then tap a page", "", "alfie|Open the chat, tap the book, then Write yesterday now"),
         "3.67.0" to listOf("alfie#talk|Tap your helper and ask something, then just keep talking", "alfie|Ask for a story, then talk over it", "alfie#sight|Tap your helper, then the eye beside Message", "", "", "home|Open search and look around. It gets quicker after a night on the charger"),
