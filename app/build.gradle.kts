@@ -278,10 +278,10 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions {
-        jvmTarget = "17"
+    kotlin.compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
         // The library behind Alfie's brain carries notes for a newer Kotlin than ours. No Kotlin here uses it (only LmBridge.java does), so its notes needn't be readable.
-        freeCompilerArgs += "-Xskip-metadata-version-check"
+        freeCompilerArgs.add("-Xskip-metadata-version-check")
     }
     buildFeatures {
         compose = true
