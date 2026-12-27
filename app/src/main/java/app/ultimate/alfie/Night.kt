@@ -9,9 +9,9 @@ data class Clue(val key: String, val text: String, val kinds: List<NoteKind>, va
 
 /**
  * A page of his diary: what happened, worked out from your records, and [words], how he tells it. [mine]: you rewrote it, so he leaves it alone.
- * [say] is the one thing for the morning, or null when nothing stood out.
+ * [say] is the one thing for the morning, or null when nothing stood out. [why] is what you said it came from.
  */
-data class Page(val day: LocalDate, val facts: List<Note>, val words: String = "", val mine: Boolean = false, val say: Clue? = null)
+data class Page(val day: LocalDate, val facts: List<Note>, val words: String = "", val mine: Boolean = false, val say: Clue? = null, val why: String = "")
 
 /** What he makes of your days at night. All the counting and comparing is done here; his brain only puts it into words, and those are checked. Pure. */
 object Night {
@@ -76,5 +76,5 @@ object Diary {
     /** One you rewrote is never written over, and one you threw away doesn't come back. */
     fun put(all: List<Page>, p: Page, gone: Set<LocalDate> = emptySet()): List<Page> = if (p.day in gone || all.any { it.day == p.day && it.mine } && !p.mine) all else (all.filter { it.day != p.day } + p).sortedByDescending { it.day }.take(MOST)
     fun text(p: Page) = p.words.ifBlank { p.facts.joinToString("\n") { it.text } }
-    fun find(all: List<Page>, words: String): List<Page> { val w = words.lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotBlank() }; if (w.isEmpty()) return all; return all.filter { p -> val t = (text(p) + "\n" + p.facts.joinToString("\n") { it.text }).lowercase(Locale.ROOT); w.all { it in t } } }
+    fun find(all: List<Page>, words: String): List<Page> { val w = words.lowercase(Locale.ROOT).split(Regex("\\s+")).filter { it.isNotBlank() }; if (w.isEmpty()) return all; return all.filter { p -> val t = (text(p) + "\n" + p.why + "\n" + p.facts.joinToString("\n") { it.text }).lowercase(Locale.ROOT); w.all { it in t } } }
 }

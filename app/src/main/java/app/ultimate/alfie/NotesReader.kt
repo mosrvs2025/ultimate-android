@@ -88,6 +88,12 @@ internal object NotesReader {
     /** What was in [day], for his diary. He reads it for himself, at night; the page is only shown when the phone is unlocked. */
     suspend fun day(app: UltimateApp, day: java.time.LocalDate): List<Note> = withContext(Dispatchers.IO) { val z = ZoneId.systemDefault(); then(app, day.atStartOfDay(z).toInstant().toEpochMilli(), day.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli(), "") }
 
+    /** What you played on each day from [a] to [b], by title. */
+    suspend fun played(app: UltimateApp, a: java.time.LocalDate, b: java.time.LocalDate): Map<java.time.LocalDate, List<String>> = withContext(Dispatchers.IO) {
+        if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked || !sees(app, NoteKind.Music)) return@withContext emptyMap(); val z = ZoneId.systemDefault(); val from = a.atStartOfDay(z).toInstant().toEpochMilli(); val to = b.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()
+        quietly(emptyList()) { TimelineReader.read(app, from) }.filter { it.source == Source.Watched && it.at in from until to }.groupBy({ java.time.Instant.ofEpochMilli(it.at).atZone(z).toLocalDate() }, { it.title + if (it.detail.isBlank()) "" else " by ${it.detail}" })
+    }
+
     /** One day or evening you asked about, from its own records. */
     private suspend fun then(app: UltimateApp, from: Long, to: Long, label: String): List<Note> {
         val out = ArrayList<Note>(); fun add(k: NoteKind, t: String) { if (sees(app, k)) out += Note(k, if (label.isEmpty()) t else "$label: $t") }; val clock = SimpleDateFormat("h:mm a", Locale.US)

@@ -112,7 +112,7 @@ internal class Brain : LocalChat {
 
     override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
 
-    override suspend fun page(context: Context, facts: List<Note>): String? = ask(context, Night.ASK, Night.TURNS, Night.ask(facts).take(2_400), true, 170, 90_000) {}?.let { (t, cut) -> BrainTalk.tidy(t, cut) }
+    override suspend fun page(context: Context, facts: List<Note>, week: Boolean): String? = ask(context, if (week) Weeks.ASK else Night.ASK, if (week) Weeks.TURNS else Night.TURNS, Night.ask(facts).take(2_400), true, if (week) 220 else 170, 90_000) {}?.let { (t, cut) -> BrainTalk.tidy(t, cut) }
 
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
