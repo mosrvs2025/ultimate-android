@@ -51,7 +51,8 @@ As of **3.64.0**. Change this in the same pull request as the work.
 | What | Where | State |
 | --- | --- | --- |
 | Ask Alfie about you; plans in messages; his Lab (from `codex/alfie-orbit-lab`); fuller camera answers | `claude/knows-you`, [HELPER.md](docs/HELPER.md), [ALFIE_LAB.md](docs/ALFIE_LAB.md) | 3.64.0, in its checks |
-| Meta glasses | not started | Next, see below |
+| Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
+| Ask about any two things (`TwoThings`), and chats you can look back at (`Chats`) | `claude/ask-anything` | Rules written and tested; his brain reads such questions (`scripts/brain/two.py`). Screens, storage and the reader of days are missing |
 
 Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A picture is answered in a couple of seconds.
 
