@@ -42,6 +42,10 @@ class WorldShotsTest {
         compose.onNodeWithContentDescription("Hour of the day").performSemanticsAction(SemanticsActions.SetProgress) { it(14f) }; compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("2 pm · Work").assertExists(); save("world-hour")
     }
     @Test fun walkingAround() { show(walking = true, you = Step(1, 10.0, -30.0, 9)); compose.onNodeWithText("4 things so far", substring = true).assertExists(); save("world-walk") }
+    @Test fun noNameCoversAnother() {
+        val all = (0 until 12).map { Name("Speaker $it", androidx.compose.ui.geometry.Offset(300f + it % 4 * 30, 300f + it / 4 * 25), it % 3, 255) }; val got = spread(all, { it.length * 16f }, 30f, 24f)
+        assertTrue("some fit", got.size >= 4); for (a in got) for (b in got) if (a !== b) assertFalse("${a.first.text} on ${b.first.text}", a.second.overlaps(b.second)); assertEquals("the important one is placed first", 0, got.first().first.rank)
+    }
     @Test fun nothingYet() { var walks = 0; show(p = emptyList(), onWalk = { walks++ }); compose.onNodeWithText("Map this place").performClick(); assertEquals(1, walks); save("world-empty") }
     @Test fun streetsAreAskedForFirst() { var said: Boolean? = null; show(streets = null, onTiles = { said = it }); compose.onNodeWithText("No thanks").performClick(); assertEquals(false, said) }
     @Test fun theFileLeavesOutWhereYouLive() {

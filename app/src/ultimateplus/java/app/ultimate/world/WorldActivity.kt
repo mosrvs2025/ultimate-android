@@ -53,6 +53,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,6 +128,23 @@ private val Glass = Color(0xE6101824)
 
 /** How much of the time at [hour] was spent at a place, 0 to 1 against its busiest hour. */
 internal fun lit(p: WorldPlace, hour: Int): Float { val most = p.hours.maxOrNull() ?: 0; return if (most == 0 || p.hours.size != 24) 0f else p.hours[hour].toFloat() / most }
+/** A name on the map; the lower [rank] gets its place first. */
+internal class Name(val text: String, val at: Offset, val rank: Int, val alpha: Int)
+
+/** Where each name goes so none covers another: under its dot, else over it, else beside it, else not at all. */
+internal fun spread(names: List<Name>, wide: (String) -> Float, tall: Float, gap: Float, taken: List<Rect> = emptyList()): List<Pair<Name, Rect>> {
+    val used = ArrayList(taken); val out = ArrayList<Pair<Name, Rect>>(); val h = tall * 1.3f
+    for (q in names.sortedBy { it.rank }) { val w = wide(q.text); val x = q.at.x; val y = q.at.y
+        val spot = listOf(Rect(x - w / 2, y + gap, x + w / 2, y + gap + h), Rect(x - w / 2, y - gap - h, x + w / 2, y - gap), Rect(x + gap, y - h / 2, x + gap + w, y + h / 2), Rect(x - gap - w, y - h / 2, x - gap, y + h / 2)).firstOrNull { r -> used.none { it.overlaps(r) } } ?: continue
+        used += spot; out += q to spot }
+    return out
+}
+
+/** The night behind the map when no streets are shown. The stars slide a little as you move over it, the near ones more. */
+private fun DrawScope.night(e: Double, n: Double, scale: Double) {
+    drawRect(Brush.radialGradient(listOf(Color(0xFF12303A), Color.Transparent), Offset(size.width * 0.15f, size.height * 0.12f), size.width * 0.9f)); drawRect(Brush.radialGradient(listOf(Color(0xFF241C48), Color.Transparent), Offset(size.width * 0.95f, size.height * 0.5f), size.width * 0.9f))
+    val r = kotlin.random.Random(7); repeat(90) { val deep = 0.02f + 0.06f * r.nextFloat(); val x = (r.nextFloat() * size.width - (e * scale * deep).toFloat()).mod(size.width); val y = (r.nextFloat() * size.height + (n * scale * deep).toFloat()).mod(size.height); drawCircle(Color.White.copy(alpha = 0.12f + 0.45f * r.nextFloat()), (0.5f + deep * 14f).dp.toPx() * 0.8f, Offset(x, y)) }
+}
 internal fun clockHour(h: Int) = when { h == 0 -> "12 am"; h < 12 -> "$h am"; h == 12 -> "noon"; else -> "${h - 12} pm" }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -146,7 +165,9 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
         return Triple((w + x) / 2, (s + t) / 2, min(room.width / max(160.0, (x - w) * 1.5), room.height * 0.55 / max(160.0, (t - s) * 1.5))) }
     LaunchedEffect(anchor, room, placed.size) { if (scale <= 0) all()?.let { e = it.first; n = it.second; scale = it.third } }
     // While you walk, the map stays with you.
-    LaunchedEffect(walking, you) { if (walking && you != null && anchor != null) { val p = local(you.lat, you.lon); go(p[0], p[1], max(scale, 4.0)) } }
+    // It comes in close once; after that the zoom is yours.
+    var close by remember(walking) { mutableStateOf(false) }
+    LaunchedEffect(walking, you, room.width > 0) { if (walking && you != null && anchor != null && room.width > 0) { val p = local(you.lat, you.lon); go(p[0], p[1], if (close) scale else max(scale, room.width / 60.0)); close = true } }
     BackHandler(picked != null && !walking) { picked = null; all()?.let { go(it.first, it.second, it.third) } }
 
     Box(Modifier.fillMaxSize().background(Color(0xFF080B10)).onSizeChanged { room = Size(it.width.toFloat(), it.height.toFloat()) }) {
@@ -154,6 +175,7 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
         val picture = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
         fun cam() = MapCamera(e, n, scale.coerceAtLeast(1e-6))
         val cx = room.width / 2; val cy = room.height * 0.40f; val depth = room.height * 1.6
+        if (streets != true) Canvas(Modifier.fillMaxSize()) { night(e, n, scale) }
         if (anchor != null) Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Map of ${placed.size} places" }
             .pointerInput(Unit) { detectTransformGestures { _, pan, zoom, _ -> if (scale > 0) { scale = (scale * zoom).coerceIn(0.0005, 60.0); e -= pan.x / scale; n += pan.y / scale } } }
             .pointerInput(placed) { detectTapGestures(onDoubleTap = { picked = null; all()?.let { go(it.first, it.second, it.third) } }) { at ->
@@ -167,14 +189,17 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
                 drawIntoCanvas { k -> for (g in WebMercator.tilesFor(w, s, x, t, anchor.first, anchor.second, WebMercator.zoomFor(scale, anchor.first), cap = 64)) { val b = tile(g) ?: continue
                     WebMercator.corners(g, anchor.first, anchor.second).forEachIndexed { i, q -> val o = m.project(q[0], q[1], 0.0, cx, cy, depth)!!; to[i * 2] = o[0]; to[i * 2 + 1] = o[1] }
                     val z = b.width.toFloat(); mx.setPolyToPoly(floatArrayOf(0f, 0f, z, 0f, z, z, 0f, z), 0, to, 0, 4); k.nativeCanvas.drawBitmap(b, mx, picture) } } }
+            val names = ArrayList<Name>()
             // Signals: only near enough to tell apart. The circle is how far off each may be.
             if (scale > 0.6) pins.forEach { p -> val o = at(p.lat, p.lon) ?: return@forEach; if (o.x !in -200f..size.width + 200 || o.y !in -200f..size.height + 200) return@forEach
                 val c = ink(p.kind); drawCircle(c.copy(alpha = 0.06f), (p.within * scale).toFloat(), o); drawCircle(c.copy(alpha = 0.28f), (p.within * scale).toFloat(), o, style = Stroke(1f)); drawCircle(c, (if (p.yours) 6.dp else 4.dp).toPx(), o)
-                if (scale > 2.5 && (p.yours || p.best > -62) && p.name.isNotBlank()) drawIntoCanvas { it.nativeCanvas.drawText(p.name.take(22), o.x, o.y - 10.dp.toPx(), label) } }
+                if (scale > 2.5 && (p.yours || p.best > -62) && p.name.isNotBlank()) names += Name(p.name.take(22), o, if (p.yours) 1 else 2, 255) }
             placed.forEach { p -> val o = at(p.lat!!, p.lon!!) ?: return@forEach; val on = hour?.let { lit(p, it) } ?: 0.6f; val r = max(26.dp.toPx() * (0.7f + 0.8f * on), ((p.within ?: 0) * scale).toFloat().coerceAtMost(size.width))
                 val c = if (p === picked) Color.White else Color(0xFF7DF3E6); drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.12f + 0.5f * on), Color.Transparent), o, r), r, o); drawCircle(c.copy(alpha = 0.35f + 0.65f * on), 6.dp.toPx(), o)
-                label.alpha = (110 + 145 * on).toInt().coerceAtMost(255); drawIntoCanvas { it.nativeCanvas.drawText(p.name, o.x, o.y + 24.dp.toPx(), label) }; label.alpha = 255 }
+                names += Name(p.name, o, if (walking) 3 else 0, (110 + 145 * on).toInt().coerceAtMost(255)) }
             if (walking && you != null) at(you.lat, you.lon)?.let { drawCircle(Color.White.copy(alpha = 0.12f), (you.within * scale).toFloat(), it); drawCircle(Color.White, 8.dp.toPx(), it) }
+            val taken = ArrayList<Rect>(); if (walking && you != null) at(you.lat, you.lon)?.let { taken += Rect(it, 10.dp.toPx()) }
+            drawIntoCanvas { k -> for (q in spread(names, { label.measureText(it) }, 13.sp.toPx(), 12.dp.toPx(), taken)) { label.alpha = q.first.alpha; k.nativeCanvas.drawText(q.first.text, q.second.center.x, q.second.bottom - 3.dp.toPx(), label) } }; label.alpha = 255
         }
         Row(Modifier.fillMaxWidth().systemBarsPadding().padding(12.dp), Arrangement.SpaceBetween) {
             IconButton(onExit, Modifier.background(Glass, CircleShape)) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
