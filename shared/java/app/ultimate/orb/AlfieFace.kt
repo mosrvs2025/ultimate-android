@@ -328,6 +328,11 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
     }
 }
 
+/** What of him doesn't move by itself, [d] wide round [c], for a place that only gets pictures of him: his body and what hangs behind it. */
+fun DrawScope.alfieBack(look: BuddyLook, style: Style, d: Float, c: Offset) { cape(style.neck, d, c); body(look, d, c, 0f, paint = style.paint) }
+/** The rest of his clothes, which go over his face. */
+fun DrawScope.alfieFront(style: Style, d: Float, c: Offset) { if (style.specs == Specs.Shades) shades(d, c, 1f) else specs(style.specs, d, c); neck(style.neck, d, c); topper(style.top, d, c) }
+
 /** A mitten at its side, up by [out] and turned by [turn] degrees about the wrist. */
 private fun DrawScope.hand(look: BuddyLook, d: Float, c: Offset, out: Float, turn: Float) {
     val wrist = c + Offset(d * 0.33f, d * (0.42f - 0.10f * out)); val s = d * 0.24f * out.coerceIn(0f, 1.15f)

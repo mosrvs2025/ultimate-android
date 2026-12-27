@@ -336,7 +336,7 @@ class OrbService : Service() {
     /** This phone was tapped against something. Your other phones are asked whether that was them. */
     internal fun knocked(hard: Float) {
         val now = SystemClock.elapsedRealtime(); if (!Travel.on(this) || DayReader.hushed(this) || now - askedFive < 1_200) return
-        val all = Travel.phones().filter { it.id != Travel.WATCH }.take(3); if (all.isEmpty()) return
+        val all = Travel.phones().filter { !Travel.isPlace(it.id) }.take(3); if (all.isEmpty()) return
         askedFive = now; val m = fives.felt(now, hard)
         scope.launch { all.forEach { p -> launch { Travel.ask(p.id, mapOf("do" to Travel.FIVE, "hard" to "%.2f".format(java.util.Locale.ROOT, hard))) } } }
         m?.let(::highFive)
@@ -1099,8 +1099,8 @@ class OrbService : Service() {
     } }
 
     private fun think(t: Thought, forMs: Long) {
-        // While he is away only what matters is said here. On the watch he says it there.
-        if (Travel.away.value?.id == Travel.WATCH && !t.key.startsWith("away:")) Travel.watch?.say(t.text, t.mood)
+        // While he is away only what matters is said here. On the watch or in a browser he says it there.
+        if (!t.key.startsWith("away:")) Travel.at(Travel.away.value?.id)?.say(t)
         if (Travel.away.value != null && (t.kind == ThoughtKind.Play || t.kind == ThoughtKind.Vibe) && !t.key.startsWith("away:")) return
         thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
         if (thoughtView == null) {

@@ -43,10 +43,22 @@ object Travel {
     /** After this long he has found his own way home. */
     const val HOME_MS = 12 * 3_600_000L
 
-    /** The watch, where this edition talks to one. [open]: his page is on its screen right now, so a throw can land there. */
-    interface Wrist { val known: Boolean; val open: Boolean; suspend fun ask(args: Map<String, String>): String?; fun say(text: String, mood: Mood) }
-    const val WATCH = "watch"
-    @Volatile var watch: Wrist? = null
+    /** Somewhere he can go that isn't a phone: the watch, a page in a browser. [open]: it is in front of you right now, so a throw can land there. */
+    interface Place { val id: String; val label: String; val known: Boolean; val open: Boolean; suspend fun ask(args: Map<String, String>): String?; /** Something he has to say while he is there. */ fun say(t: Thought) }
+    const val WATCH = "watch"; const val WEB = "browser"
+    private val places = java.util.concurrent.ConcurrentHashMap<String, Place>()
+    fun place(p: Place) { places[p.id] = p }
+    fun at(id: String?): Place? = id?.let { places[it] }
+    fun isPlace(id: String) = places.containsKey(id)
+
+    /** In from [id] through [wall]: home if this is where he came from, else as a visitor. Null when he is in, else why not. */
+    fun hop(c: Context, id: String, name: String, wall: String?, y: String?): String? =
+        if (away.value?.id == id && OrbService.running) { events.tryEmit(Event.Home(id)); null }
+        else runCatching { receive(c, id, name, mapOf("do" to COME, "wall" to (wall ?: "Left"), "y" to (y ?: "0.4"), "awake" to "1")) }.exceptionOrNull()?.let { it.message ?: "he can't" }
+    /** A place opened: he goes there if he is on this phone and free. */
+    fun calledTo(c: Context, id: String, name: String) { if (on(c) && OrbService.running && away.value == null) events.tryEmit(Event.Go(name, id)) }
+    /** A place closed: he goes home. */
+    fun closed(c: Context, id: String) { if (away.value?.id == id) { if (OrbService.running) events.tryEmit(Event.Home(id)) else gone(c, null) } }
 
     sealed interface Event {
         /** He comes in here, from [from]. */ data class Come(val trip: Trip, val from: String, val fromId: String) : Event
@@ -73,7 +85,7 @@ object Travel {
         return Away(p[0], p[4], p[1].toLongOrNull() ?: return null, Wall.entries.firstOrNull { it.name == p[2] } ?: return null, p[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null) }
 
     /** Phones he can go to now, the nearest first. Screens in a browser and computers have no place for him. */
-    fun phones(): List<DeviceFling.Target> = watch?.takeIf { it.known }.let { w -> val t = DeviceFling.Target(WATCH, "watch", "watch"); (if (w?.open == true) listOf(t) else emptyList()) + others() + (if (w != null && !w.open) listOf(t) else emptyList()) }
+    fun phones(): List<DeviceFling.Target> { val p = places.values.filter { it.known }.map { it to DeviceFling.Target(it.id, it.label, it.id) }; return p.filter { it.first.open }.map { it.second } + others() + p.filter { !it.first.open }.map { it.second } }
     private fun others(): List<DeviceFling.Target> = DeviceFling.targets().filter { !it.id.startsWith("web:") && it.kind != "pc" && it.kind != "other" }.map { it.copy(name = DeviceNames.friendly(it.name)) }
     /** The one you mean by "my Flip", "the fold" or a name you gave it. "My other phone" is the nearest. */
     fun match(said: String, all: List<DeviceFling.Target>): DeviceFling.Target? {
@@ -85,7 +97,7 @@ object Travel {
     private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
     /** Asks phone [id]; null when it said yes, else why not. */
-    suspend fun ask(id: String, args: Map<String, String>): String? = if (id == WATCH) watch?.ask(args) ?: "no watch in reach".takeIf { watch == null } else runCatching { val p = DeviceFling.provider; if (p == null) "not connected" else p.buddy(id, args) }.getOrElse { it.message ?: "it didn't answer" }
+    suspend fun ask(id: String, args: Map<String, String>): String? = runCatching { at(id)?.let { return@runCatching it.ask(args) }; val p = DeviceFling.provider; if (p == null) "not connected" else p.buddy(id, args) }.getOrElse { it.message ?: "it didn't answer" }
 
     /** Another of your phones asks. Throws, in words for its screen, when he can't come in. Any thread. */
     fun receive(c: Context, fromId: String, fromName: String, args: Map<String, String>): Map<String, String> {

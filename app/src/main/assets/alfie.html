@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#060912">
+<title>Alfie</title>
+<style>
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:#060912;color:#EEF3FF;font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+#sky{position:fixed;inset:0;width:100%;height:100%;background:radial-gradient(60% 50% at 70% 30%,rgba(125,243,230,.18),transparent),radial-gradient(60% 60% at 25% 80%,rgba(142,124,255,.28),transparent)}
+#him{position:fixed;left:0;top:0;width:220px;height:220px;margin:-110px;border:0;padding:0;background:none;touch-action:none;cursor:grab;will-change:transform}
+#him:active{cursor:grabbing}#him:focus-visible{outline:2px solid #7DF3E6;border-radius:50%}
+#him canvas{width:100%;height:100%;display:block;pointer-events:none}
+#says{position:fixed;left:0;top:0;max-width:min(340px,80vw);padding:10px 16px;border-radius:20px;background:rgba(20,28,48,.88);border:1px solid rgba(255,255,255,.12);opacity:0;transition:opacity .25s;pointer-events:none;white-space:pre-wrap}
+#says.on{opacity:1}
+form{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);width:min(560px,calc(100vw - 32px));display:flex;gap:8px;padding:8px;border-radius:28px;background:rgba(20,28,48,.62);border:1px solid rgba(255,255,255,.14);backdrop-filter:blur(14px)}
+input{flex:1;min-width:0;border:0;background:none;color:inherit;font:inherit;padding:10px 14px;outline:none}form:focus-within{border-color:#7DF3E6}
+form button,#gone button{border:0;border-radius:22px;padding:10px 20px;font:inherit;font-weight:600;color:#03201E;background:#7DF3E6;cursor:pointer}
+#hint{position:fixed;left:0;right:0;top:max(20px,env(safe-area-inset-top));text-align:center;color:#B8C4E0;font-size:14px;padding:0 16px}
+#gone{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;text-align:center}
+.hole{width:150px;height:150px;border-radius:50%;background:radial-gradient(circle,#05060C 0 42%,rgba(142,124,255,.75) 46%,rgba(79,195,247,.4) 60%,transparent 70%)}
+body.drop::after{content:"Drop it on me";position:fixed;inset:14px;border:2px dashed #7DF3E6;border-radius:28px;display:grid;place-content:center;font-size:24px;background:rgba(6,9,18,.5)}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<p id="hint">Drag him, throw him, talk to him. Throw him hard out of the side and he's back on your phone.</p>
+<button id="him" aria-label="Alfie. Press to say hello"><canvas width="440" height="440"></canvas></button>
+<div id="says" role="status" aria-live="polite"></div>
+<form id="talk"><input id="words" autocomplete="off" maxlength="800" aria-label="Talk to him" placeholder="Say something"><button>Say</button></form>
+<div id="gone" hidden><div class="hole"></div><div id="where">He's on your phone.</div><button id="call">Call him over</button></div>
+<script>
+'use strict';
+const base = location.pathname.replace(/\/$/, '') + '/', $ = i => document.getElementById(i), still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const him = $('him'), g = him.firstElementChild.getContext('2d'), R = 74, G = 1900, BOUNCE = .66, THROUGH = 2300;
+let me = {name: 'Alfie', look: 'Dots', brain: false}, id = sessionStorage.alfie || '', here = false, back = new Image(), front = new Image();
+let x = innerWidth / 2, y = innerHeight * .4, vx = 0, vy = 0, held = null, hop = 0, mood = 'Calm', moodUntil = 0, flat = 0, dizzy = 0, lid = 1, blinkAt = 2, mouse = null, talkUntil = 0, sayTimer = 0;
+const post = (p, body, more = '') => fetch(base + p + '?id=' + id + more, {method: 'POST', headers: {'X-Ultimate': '1'}, body, keepalive: p === 'home'}).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'My phone didn’t answer'); return j; });
+const pick = a => a[Math.random() * a.length | 0];
+const SAY = {hi: ['Whoa, big screen!', 'Hi! I came over from your phone', 'So much room in here!'], poke: ['Hey, that tickles!', 'Hi hi!', 'Yes? I’m listening'], bump: ['Oof!', 'Again, again!', 'Wheee!', 'I counted every wall. Twice.']};
+function feel(m, s = 2.5) { mood = m; moodUntil = now() + s; }
+const now = () => performance.now() / 1000;
+function say(t, m = 'Talking') { const s = $('says'); s.textContent = t; s.classList.add('on'); const len = Math.min(14, 2.5 + t.length / 18); feel(m, len); talkUntil = now() + Math.min(len, t.length / 14); clearTimeout(sayTimer); sayTimer = setTimeout(() => s.classList.remove('on'), len * 1000); }
+function show(on, where) { here = on; him.hidden = !on; $('talk').hidden = !on; $('gone').hidden = on; $('hint').hidden = !on; if (!on) { $('says').classList.remove('on'); $('where').textContent = where || me.name + ' is on your phone.'; } }
+function enter(wall = 'Left', at = .4) { show(true); held = null; hop = 0; vy = -500; if (wall === 'Right') { x = innerWidth - R; vx = -900; } else { x = R; vx = 900; } y = Math.max(R, Math.min(innerHeight - R, at * innerHeight)); if (still) { x = innerWidth / 2; y = innerHeight * .4; vx = vy = 0; } drop(x, y, 1); feel('Dizzy', 1.2); setTimeout(() => say(pick(SAY.hi), 'Happy'), 900); }
+
+// ---- the phone ----
+async function open() {
+  me = await (await fetch(base + 'me')).json(); document.title = me.name; him.setAttribute('aria-label', me.name + '. Press to say hello'); $('call').textContent = 'Call ' + me.name + ' over';
+  const v = '?' + encodeURIComponent(me.look + me.style); back.src = base + 'back.png' + v; front.src = base + 'front.png' + v;
+  id = (await post('open')).id; sessionStorage.alfie = id;
+}
+async function listen() {
+  let lost = 0;
+  for (;;) try {
+    const r = await fetch(base + 'poll?id=' + id); if (r.status === 404) { await open(); continue; } if (!r.ok) throw 0; lost = 0;
+    for (const m of (await r.json()).items) {
+      if (m.type === 'come') enter(m.wall, +m.y); else if (m.type === 'back') show(false);
+      else if (m.type === 'moved') { show(false, 'He went to another window.'); return; }
+      else if (m.type === 'say' && here) say(m.text, m.mood);
+    }
+  } catch (e) { if (++lost === 3 && here) say('I can’t reach your phone. Same Wi-Fi?', 'Puzzled'); await new Promise(f => setTimeout(f, Math.min(8000, 1000 * lost))); }
+}
+$('call').onclick = () => open().then(() => { enter(); listen.on || start(); }).catch(() => { $('where').textContent = 'I can’t reach your phone. Is it on this Wi-Fi?'; });
+function start() { listen.on = true; listen().finally(() => listen.on = false); }
+addEventListener('pagehide', () => { if (here) post('home').catch(() => {}); });
+addEventListener('pageshow', e => { if (e.persisted) location.reload(); });
+$('talk').onsubmit = async e => { e.preventDefault(); const w = $('words'), t = w.value.trim(); if (!t || w.disabled) return; w.value = ''; w.disabled = true; $('says').classList.remove('on'); feel('Thinking', 120); try { say((await post('ask', t)).text); } catch (x) { say(x.message, 'Puzzled'); } w.disabled = false; w.focus(); };
+
+// ---- things he carries ----
+for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); if (here) document.body.classList.add('drop'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); });
+addEventListener('drop', async e => {
+  e.preventDefault(); document.body.classList.remove('drop'); if (!here) return; const f = [...e.dataTransfer.files], u = e.dataTransfer.getData('text/uri-list').split('\n').find(l => l && l[0] !== '#') || e.dataTransfer.getData('text/plain');
+  try {
+    if (f.length) { feel('Working', 600); for (const x of f) { const r = await fetch(base.replace(/alfie\/$/, '') + 'upload?name=' + encodeURIComponent(x.name), {method: 'PUT', headers: {'Content-Type': x.type || 'application/octet-stream'}, body: x}); if (!r.ok) throw new Error('I dropped ' + x.name); } say(f.length > 1 ? 'All ' + f.length + ' are in Downloads on your phone' : 'Got it! It’s in Downloads on your phone', 'Happy'); }
+    else if (u) { await post('link', u.trim()); say('I’ll have it ready on your phone', 'Happy'); }
+  } catch (x) { say(x.message, 'Puzzled'); }
+});
+
+// ---- your hand ----
+him.addEventListener('pointerdown', e => { him.setPointerCapture(e.pointerId); held = {dx: x - e.clientX, dy: y - e.clientY, far: 0, path: []}; vx = vy = 0; feel('Whoa', 60); });
+him.addEventListener('pointermove', e => { if (!held) return; const nx = e.clientX + held.dx, ny = e.clientY + held.dy; held.far += Math.hypot(nx - x, ny - y); x = Math.max(R, Math.min(innerWidth - R, nx)); y = Math.max(R, Math.min(innerHeight - R, ny)); held.path.push([e.timeStamp, nx, ny]); });
+const let_ = e => { if (!held) return; const h = held; held = null; if (h.far < 8) return; moodUntil = 0; const p = h.path.filter(q => e.timeStamp - q[0] < 100); if (p.length > 1) { const a = p[0], b = p[p.length - 1], t = Math.max(.016, (b[0] - a[0]) / 1000); vx = Math.max(-4500, Math.min(4500, (b[1] - a[1]) / t)); vy = Math.max(-4500, Math.min(4500, (b[2] - a[2]) / t)); } him.moved = true; };
+him.addEventListener('pointerup', let_); him.addEventListener('pointercancel', let_);
+him.addEventListener('click', () => { if (him.moved) { him.moved = false; return; } vy = -620; say(pick(SAY.poke), 'Happy'); });
+addEventListener('pointermove', e => { mouse = [e.clientX, e.clientY]; });
+addEventListener('resize', () => { x = Math.min(x, innerWidth - R); y = Math.min(y, innerHeight - R); fit(); });
+
+function hit(v, wall) {
+  if (v > 250) { drop(x, y, Math.min(1, v / 2200)); flat = Math.min(1, v / 2600); }
+  if (v > THROUGH && (wall === 'Left' || wall === 'Right') && !hop) { hop = 1; him.style.opacity = 0; post('hop', null, '&wall=' + (wall === 'Left' ? 'Right' : 'Left') + '&y=' + (y / innerHeight).toFixed(2)).then(() => { him.style.opacity = 1; hop = 0; show(false); }).catch(e => { him.style.opacity = 1; hop = 0; vx = wall === 'Left' ? 700 : -700; say('I bounced off: ' + e.message, 'Dizzy'); }); }
+  else if (v > 1500) { feel('Dizzy', 1.4); setTimeout(() => here && !hop && say(pick(SAY.bump), 'Happy'), 1300); }
+}
+function move(dt) {
+  if (held || hop) return; const n = Math.max(1, Math.round(dt * 240)), h = dt / n;
+  for (let i = 0; i < n; i++) {
+    vy += G * h; x += vx * h; y += vy * h; const floor = innerHeight - 110 - R;
+    if (x < R) { x = R; hit(-vx, 'Left'); vx = Math.abs(vx) * BOUNCE; } if (x > innerWidth - R) { x = innerWidth - R; hit(vx, 'Right'); vx = -Math.abs(vx) * BOUNCE; } if (hop) return;
+    if (y < R) { y = R; hit(-vy, 'Up'); vy = Math.abs(vy) * BOUNCE; } if (y > floor) { y = floor; hit(vy, 'Down'); vy = vy < 160 ? 0 : -vy * BOUNCE; vx *= .9; if (!vy) vx *= Math.exp(-4 * h); }
+  }
+}
+// ---- his face: the same measures as on the phone (AlfieFace.kt), in shares of his width ----
+const FACE = {Calm: [1, 0, 1, .5, .6], Listening: [1, 0, 1.25, .2, .35], Thinking: [.8, 0, 1, 0, .35], Talking: [1, 0, 1, .6, 1], Happy: [1, 1, 1, 1, 1], Waving: [1, 1, 1, 1, 1], Puzzled: [.9, 0, 1, -.35, .6], Working: [.55, 0, 1, 0, .4], Curious: [1, 0, 1.12, .6, .6], Music: [1, .8, 1, .8, .8], Tired: [.35, 0, 1, -.3, .5], Sleepy: [1, -1, 1, .2, .3], Dizzy: [.8, 0, 1.1, -.2, .7], Whoa: [1, 0, 1.5, 0, 1]};
+let f = FACE.Calm.slice(), gx = 0, gy = 0;
+function face(t, dt) {
+  const to = FACE[mood] || FACE.Calm, k = 1 - Math.exp(-dt * 12); for (let i = 0; i < 5; i++) f[i] += (to[i] - f[i]) * k;
+  if (t > blinkAt) { lid = Math.max(.08, 1 - (t - blinkAt) * 14); if (t > blinkAt + .08) lid = Math.min(1, .08 + (t - blinkAt - .08) * 9); if (t > blinkAt + .2) { lid = 1; blinkAt = t + 2.6 + Math.random() * 4; } }
+  let lx = 0, ly = 0; if (mood === 'Thinking') { lx = .6; ly = -.9; } else if (mouse) { const dx = mouse[0] - x, dy = mouse[1] - y, l = Math.hypot(dx, dy) || 1, s = Math.min(1, l / 260); lx = dx / l * s; ly = dy / l * s; }
+  if (mood === 'Dizzy') { lx = Math.cos(t * 9); ly = Math.sin(t * 9); } gx += (lx - gx) * k; gy += (ly - gy) * k;
+  const D = 220, c = 220; g.clearRect(0, 0, 440, 440); g.save(); const s = Math.min(1, Math.hypot(vx, vy) / 2600), a = Math.atan2(vy, vx); flat *= Math.exp(-dt * 7);
+  g.translate(c, c); if (!held && s > .03) { g.rotate(a); g.scale(1 + .13 * s, 1 - .17 * s); g.rotate(-a); } g.scale(1 + .1 * flat, 1 - .16 * flat); g.translate(-c, -c);
+  if (back.complete && back.naturalWidth) g.drawImage(back, 0, 0, 440, 440);
+  const bot = me.look === 'Bot', drop = me.look === 'Drop', eye = bot ? '#7DF3E6' : '#fff', r = D * .085 * f[2], mx = c + gx * D * .075, my = c + gy * D * .075 - D * .035; g.fillStyle = g.strokeStyle = eye; g.lineCap = 'round';
+  for (const side of [-1, 1]) { const ex = mx + side * D * .155, curve = Math.abs(f[1]);
+    if (curve < .6) { const h = Math.max(r * .16, r * (drop ? 1.25 : 1.15) * f[0] * lid * (1 - curve)); g.beginPath(); g.roundRect(ex - r, my - h, 2 * r, 2 * h, Math.min(r, h)); g.fill(); if (drop && f[0] * lid > .4) { g.fillStyle = '#11151F'; g.beginPath(); g.arc(ex + gx * r * .35, my + gy * r * .35, r * .58, 0, 7); g.fill(); g.fillStyle = eye; g.beginPath(); g.arc(ex + r * .2, my - r * .25, r * .2, 0, 7); g.fill(); } }
+    else { const up = -Math.sign(f[1]) * r * 1.1 * curve; g.lineWidth = D * .045; g.beginPath(); g.moveTo(ex - r, my - up / 2); g.quadraticCurveTo(ex, my + up * 1.3, ex + r, my - up / 2); g.stroke(); } }
+  const talk = mood === 'Whoa' ? 1 : t < talkUntil ? .35 + .65 * Math.abs(Math.sin(t * 13) * Math.sin(t * 7.3)) : 0, w = D * .075 * f[4], qy = my + D * .165; g.beginPath();
+  if (talk > .12) { g.ellipse(mx, qy, w * .75, D * .05 * talk, 0, 0, 7); g.fill(); } else { g.lineWidth = D * .03; g.moveTo(mx - w, qy - f[3] * D * .015); g.quadraticCurveTo(mx, qy + f[3] * D * .06, mx + w, qy - f[3] * D * .015); g.stroke(); }
+  if (front.complete && front.naturalWidth) g.drawImage(front, 0, 0, 440, 440); g.restore();
+}
+
+// ---- the sky: the phone's own ----
+const rings = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]; let nextRing = 0, paint = null, fit = () => {}, lean = [0, 0];
+function drop(a, b, s) { rings[nextRing] = [a, b, 0, s]; nextRing = (nextRing + 1) % 4; }
+async function sky() {
+  const c = $('sky'), gl = c.getContext('webgl', {antialias: false, powerPreference: 'low-power'}); if (!gl) return;
+  const text = (await (await fetch(base + 'sky')).text()).replace(/float([234])/g, 'vec$1').replace(/half([34])/g, 'vec$1').replace('vec4 main(vec2 q)', 'vec4 sky(vec2 q)');
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; }, p = gl.createProgram();
+  gl.attachShader(p, sh(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}')); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, 'precision highp float;\n' + text + '\nuniform float tall;void main(){gl_FragColor=vec4(sky(vec2(gl_FragCoord.x,tall-gl_FragCoord.y)).rgb,1.);}'));
+  gl.bindAttribLocation(p, 0, 'a'); gl.linkProgram(p); gl.useProgram(p); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const u = {}, set = (n, ...v) => { const l = n in u ? u[n] : u[n] = gl.getUniformLocation(p, n); if (l) gl['uniform' + v.length + 'f'](l, ...v); }; let k = 1;
+  // Drawn at no more than about a megapixel, and stretched: soft gas doesn't need more.
+  fit = () => { k = Math.min(devicePixelRatio || 1, Math.sqrt(1.1e6 / (innerWidth * innerHeight))); c.width = innerWidth * k; c.height = innerHeight * k; gl.viewport(0, 0, c.width, c.height); }; fit();
+  paint = t => { set('size', c.width, c.height); set('tall', c.height); set('time', 60 + t); set('px', Math.max(1, 1.4 * k)); set('light', here ? x * k : -9999, here ? y * k : -9999); set('glow', here ? .8 : 0); set('lean', ...lean); set('tintA', .24, .86, .82); set('tintB', .56, .49, 1); rings.forEach((r, i) => set('r' + i, r[0] * k, r[1] * k, r[2], r[3])); gl.drawArrays(gl.TRIANGLES, 0, 3); };
+  paint(0);
+}
+let last = 0, skyAt = 0;
+function frame(ms) {
+  requestAnimationFrame(frame); const t = ms / 1000, dt = Math.min(.05, t - last); last = t; for (const r of rings) if (r[3] && (r[2] += dt) > 1.8) r[3] = 0;
+  if (mouse) { lean[0] += ((mouse[0] / innerWidth - .5) - lean[0]) * dt * 3; lean[1] += ((mouse[1] / innerHeight - .5) - lean[1]) * dt * 3; }
+  if (paint && !still && t - skyAt > .03) { skyAt = t; paint(t); }
+  if (!here) return; if (now() > moodUntil) mood = 'Calm'; if (!still) move(dt); face(t, dt); him.style.transform = `translate(${x}px,${y}px)`;
+  const s = $('says'), sx = Math.max(12, Math.min(innerWidth - s.offsetWidth - 12, x - s.offsetWidth / 2)), over = y - R - 18 - s.offsetHeight; s.style.transform = `translate(${sx}px,${over > 50 ? over : y + R + 18}px)`;
+}
+sky().catch(() => {}); requestAnimationFrame(frame); show(false, 'Finding your phone…');
+open().then(() => { enter(); start(); }).catch(() => { show(false, 'I can’t reach your phone. Is it on this Wi-Fi?'); });
+</script>
+</body>
+</html>
