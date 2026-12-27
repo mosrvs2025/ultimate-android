@@ -236,7 +236,7 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 48)
-            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("Private. Can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("Can be wrong", maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             IconButton(onDiary) { Icon(Icons.AutoMirrored.Rounded.MenuBook, "Diary") }
             IconButton(onPast) { Icon(Icons.Rounded.History, "Your chats") }
             IconButton({ onSay("alfie lab") }, enabled = growing == null) { Icon(Icons.Rounded.Science, "Lab") }

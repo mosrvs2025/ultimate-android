@@ -11,7 +11,7 @@ class NightTest {
 
     @Test fun anUnusualDayStandsOut() {
         val r = rows(last = mapOf(Measure.Steps to 16_400.0)) { _, x -> mapOf(Measure.Steps to 6_000.0 + x.nextInt(2_500)) }; val c = Night.pick(day, r, emptyList())!!
-        assertEquals("Steps yesterday: 16,400 steps, more than on 28 of the 28 days before.", c.text); assertEquals(listOf(NoteKind.Body), c.kinds); assertNull("only once", Night.pick(day, r, listOf(c.key)))
+        assertEquals("Steps: 16,400 steps, more than on any of the 28 days before.", c.text); assertEquals("Yesterday stood out. " + c.text, Night.morning(Page(day, emptyList(), say = c))); assertEquals(listOf(NoteKind.Body), c.kinds); assertNull("only once", Night.pick(day, r, listOf(c.key)))
     }
     @Test fun anOrdinaryDayIsLeftAlone() { assertNull(Night.pick(day, rows(last = mapOf(Measure.Steps to 7_100.0, Measure.Sleep to 7.2)) { _, x -> mapOf(Measure.Steps to 6_000.0 + x.nextInt(2_500), Measure.Sleep to 6.8 + x.nextDouble()) }, emptyList())) }
     @Test fun notWithoutKnowingYou() { assertNull(Night.pick(day, rows(n = 6, last = mapOf(Measure.Steps to 20_000.0)) { _, _ -> mapOf(Measure.Steps to 5_000.0) }, emptyList())) }

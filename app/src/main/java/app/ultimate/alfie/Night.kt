@@ -28,8 +28,8 @@ object Night {
             val mid = l.middle(); val gap = abs(v - mid); if (gap < least(m)) continue
             val over = l.count { it < v }; val under = l.count { it > v }
             // Beyond nine of ten of your days, and not by a hair.
-            if (over >= l.size * 0.9 && gap >= mid * 0.2) out += Clue("high:$m:$day", "${cap(m.label)} yesterday: ${m.say(v)}, more than on $over of the ${l.size} days before.", listOf(m.kind), 1f + over.toFloat() / l.size)
-            else if (under >= l.size * 0.9 && gap >= mid * 0.2) out += Clue("low:$m:$day", "${cap(m.label)} yesterday: ${m.say(v)}, less than on $under of the ${l.size} days before.", listOf(m.kind), 1f + under.toFloat() / l.size)
+            if (over >= l.size * 0.9 && gap >= mid * 0.2) out += Clue("high:$m:$day", "${cap(m.label)}: ${m.say(v)}, more than on ${among(over, l.size)}.", listOf(m.kind), 1f + over.toFloat() / l.size)
+            else if (under >= l.size * 0.9 && gap >= mid * 0.2) out += Clue("low:$m:$day", "${cap(m.label)}: ${m.say(v)}, less than on ${among(under, l.size)}.", listOf(m.kind), 1f + under.toFloat() / l.size)
             // Several days the same way.
             fun run(side: (Double) -> Boolean): Int { var n = 0; var d = day; while (true) { val x = rows.firstOrNull { it.day == d }?.values?.get(m) ?: break; if (!side(x)) break; n++; d = d.minusDays(1) }; return n }
             val up = run { it > mid + least(m) / 2 }; val down = run { it < mid - least(m) / 2 }; val n = maxOf(up, down)
@@ -37,6 +37,7 @@ object Night {
         }
         return out.sortedByDescending { it.weight }
     }
+    private fun among(n: Int, of: Int) = if (n == of) "any of the $of days before" else "$n of the $of days before"
     /** A smaller difference than this is nothing to bring up. */
     private fun least(m: Measure) = when (m) { Measure.Sleep -> 0.75; Measure.Steps -> 1_500.0; Measure.Screen, Measure.Music -> 30.0; Measure.Pings -> 20.0; Measure.Focus -> 20.0; Measure.Photos -> 5.0; Measure.Driving -> 20.0 }
 
@@ -66,7 +67,7 @@ object Night {
     private val COUNT = Regex("\\b(?:three|four|five|six|seven|eight|nine|ten|eleven|twelve|dozens?|hundreds?|thousands?)\\b", RegexOption.IGNORE_CASE)
 
     /** What he says in the morning. Asked "why?", the page has what it rests on. */
-    fun morning(p: Page): String? = p.say?.let { c -> if (c.key.startsWith("link:")) "I noticed something. ${c.text}" else c.text }
+    fun morning(p: Page): String? = p.say?.let { c -> if (c.key.startsWith("link:")) "I noticed something. ${c.text}" else if (c.key.startsWith("run:")) c.text else "Yesterday stood out. ${c.text}" }
 }
 
 /** The pages, newest first. Pure; [DiaryStore] keeps them, on the phone only. */

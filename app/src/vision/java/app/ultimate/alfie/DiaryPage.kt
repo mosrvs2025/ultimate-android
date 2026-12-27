@@ -68,7 +68,7 @@ internal fun DiaryPage(all: List<Page>, on: Boolean, busy: Boolean, note: String
                     if (editing == p.day) { OutlinedTextField(text, { text = it.take(2_000) }, Modifier.fillMaxWidth()); Row { Button({ onSave(p.copy(words = text.trim(), mine = true)); editing = null }, enabled = text.isNotBlank()) { Text("Save") }; TextButton({ editing = null }) { Text("Cancel") } } }
                     else {
                         Text(Diary.text(p)); p.say?.let { Text(it.text, fontWeight = FontWeight.Medium) }
-                        if (wide) { if (p.words.isNotBlank()) { Text(if (p.mine) "In your words. The records say:" else "What this is from:", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = dim); p.facts.forEach { Text("${it.kind.label}: ${it.text}", style = MaterialTheme.typography.bodySmall, color = dim) } }
+                        if (wide) { if (p.words.isNotBlank()) { Text(if (p.mine) "In your words. The records say:" else "What this is from:", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = dim); p.facts.forEach { Text(it.text.replaceFirstChar { x -> x.uppercase() }, style = MaterialTheme.typography.bodySmall, color = dim) } }
                             Row { TextButton({ text = Diary.text(p); editing = p.day }) { Text("Rewrite") }; TextButton({ if (asked == p.day) { onDelete(p); asked = null } else asked = p.day }) { Text(if (asked == p.day) "Tap again to throw it away" else "Throw away", color = MaterialTheme.colorScheme.error) } } }
                     }
                 } }
