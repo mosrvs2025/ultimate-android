@@ -72,8 +72,9 @@ dependencies {
 
 // The Android framework for those tests comes through Gradle, as in the phone app.
 val robolectricAndroid14: Configuration by configurations.creating
-dependencies { robolectricAndroid14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
-val robolectricJars = tasks.register<Copy>("robolectricJars") { from(robolectricAndroid14); into(layout.buildDirectory.dir("robolectric")) }
+val robolectricAndroid15: Configuration by configurations.creating
+dependencies { robolectricAndroid14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7"); robolectricAndroid15("org.robolectric:android-all-instrumented:15-robolectric-12650502-i7") }
+val robolectricJars = tasks.register<Copy>("robolectricJars") { from(robolectricAndroid14, robolectricAndroid15); into(layout.buildDirectory.dir("robolectric")) }
 tasks.withType<Test>().configureEach {
     dependsOn(robolectricJars); maxHeapSize = "2g"
     systemProperty("robolectric.offline", "true"); systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)

@@ -71,7 +71,7 @@ import kotlinx.coroutines.launch
 internal enum class Planet(val label: String, val line: String, val hue: Color, val page: Class<*>?) {
     Update("Update", "A new version is ready", Color(0xFF3DDCD0), UpdateActivity::class.java),
     Music("Music", "Play, skip, louder", Color(0xFFFF7AB8), MusicActivity::class.java),
-    Moment("Save this moment", "Time, place, song, heart", Color(0xFFFFC46B), KeepActivity::class.java),
+    Moment("Save moment", "Time, place, song, heart", Color(0xFFFFC46B), KeepActivity::class.java),
     People("Who needs me", "Feel how many matter", Color(0xFF7DB8FF), GlanceActivity::class.java),
     Cameras("Cameras", "See them live", Color(0xFF6BE3C6), CamsActivity::class.java),
     Devices("My devices", "Ring, light, camera", Color(0xFFA68CFF), DevicesActivity::class.java),
@@ -168,7 +168,8 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
     val w = Stroke(s * 0.24f, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
     fun at(x: Float, y: Float) = Offset(c.x + x * s, c.y + y * s)
     fun line(vararg v: Float, close: Boolean = false, fill: Boolean = false) { val path = androidx.compose.ui.graphics.Path().apply { moveTo(at(v[0], v[1]).x, at(v[0], v[1]).y); for (k in 2 until v.size step 2) lineTo(at(v[k], v[k + 1]).x, at(v[k], v[k + 1]).y); if (close) close() }; if (fill) drawPath(path, ink, alpha); drawPath(path, ink, alpha, w) }
-    fun dot(x: Float, y: Float, r: Float) = drawCircle(ink, r * s, at(x, y), alpha); fun ring(x: Float, y: Float, r: Float) = drawCircle(ink, r * s, at(x, y), alpha, w)
+    fun dot(x: Float, y: Float, r: Float) = drawCircle(ink, r * s, at(x, y), alpha)
+    fun ring(x: Float, y: Float, r: Float) = drawCircle(ink, r * s, at(x, y), alpha, w)
     fun star(x: Float, y: Float, r: Float) = line(x, y - r, x + r * .28f, y - r * .28f, x + r, y, x + r * .28f, y + r * .28f, x, y + r, x - r * .28f, y + r * .28f, x - r, y, x - r * .28f, y - r * .28f, close = true, fill = true)
     when (p) {
         Planet.Update -> { line(0f, -0.9f, 0f, 0.4f); line(-0.5f, -0.05f, 0f, 0.45f, 0.5f, -0.05f); line(-0.8f, 0.95f, 0.8f, 0.95f) }
