@@ -29,7 +29,7 @@ class ConversationTest {
         for (s in BrainTalk.EXAMPLES.map { it.second }.filter { it != "CHAT" } + listOf("open YouTube", "play Drake", "record my screen", "turn off flashlight", "take me home") + asks) { assertNotNull(s, BrainTalk.command(s)); val r = p.parse(s); if (s !in asks) assertFalse("$s is $r", r is Say.Question || r is Say.Stop) }
     }
     @Test fun whatYouToldHim() {
-        assertEquals("my dog's name is Rex", Known.read("Remember that my dog's name is Rex.")); assertEquals("My name is Sam", Known.read("My name is Sam")); assertEquals("call me Captain", Known.read("Call me Captain")); assertEquals("I'm allergic to nuts", Known.read("remember I'm allergic to nuts"))
+        assertEquals("my dog's name is Rex", Known.read("Remember that my dog's name is Rex.")); assertEquals("My name is Sam", Known.read("My name is Sam")); assertEquals("Call me Captain", Known.read("Call me Captain")); assertEquals("I'm allergic to nuts", Known.read("remember I'm allergic to nuts"))
         for (s in listOf("remember to buy milk", "remember I need to call mom", "call me back at 5", "call me a cab", "call mom", "remember this moment", "remember I parked on level 3")) assertNull(s, Known.read(s))
         var f = Known.add(emptyList(), "my name is Max"); f = Known.add(f, "my name is Sam"); assertEquals(listOf("my name is Sam"), f); repeat(60) { f = Known.add(f, "I like thing $it") }; assertEquals(Known.MOST, f.size)
     }

@@ -65,6 +65,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.ultimate.UltimateApp
 import app.ultimate.core.UltimateTheme
+import app.ultimate.core.nightFill
 import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
@@ -84,7 +85,7 @@ class ChatActivity : ComponentActivity() {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
         // What you talk about doesn't show in the list of recent apps.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        setContent { UltimateTheme { Surface(Modifier.fillMaxSize()) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800)) { finish() } } } }
+        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800)) { finish() } } } }
     }
 }
 
