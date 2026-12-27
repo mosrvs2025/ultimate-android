@@ -16,6 +16,9 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateUtils
 import android.widget.Toast
+import app.ultimate.lens.Lens
+import app.ultimate.lens.Spot as Shown
+import app.ultimate.lens.Spots
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
@@ -392,8 +395,8 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
 
     private fun things(q: AskQuery): AskAnswer? {
         // What you showed the camera on purpose comes first.
-        val shown = app.ultimate.lens.Spots.let { it.find(q.text, it.all(app)) }
-        shown.firstOrNull()?.let { x -> fun see(y: app.ultimate.lens.Spot) = AskRow(if (y === x) "Show me" else y.what, if (y === x) "" else "${day(y.at)} at ${clock(y.at)}") { start(Intent().setClassName(app, "app.ultimate.lens.LensActivity").putExtra("spot", y.at)) }
+        val shown = Spots.let { it.find(q.text, it.all(app)) }
+        shown.firstOrNull()?.let { x -> fun see(y: Shown) = AskRow(if (y === x) "Show me" else y.what, if (y === x) "" else "${day(y.at)} at ${clock(y.at)}") { start(Lens.page(app, y.at)) }
             return AskAnswer(x.what.replaceFirstChar { it.uppercase() }, "You showed me ${day(x.at).lowercase()} at ${clock(x.at)}. It may have moved since", shown.take(3).map(::see)) }
         val room = inRooms(q)
         if (!LeftStore.here) return room
