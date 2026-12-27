@@ -45,6 +45,7 @@ internal fun WorkoutCard(store: WorkoutStore, sets: List<WorkoutSet>, onChanged:
     val week = WorkoutLog.totals(sets, today - 6, today); val now = WorkoutLog.totals(sets, today, today)
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Workouts", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        TrainingHub(store, sets, today)
         WorkoutLog.summary(sets, today)?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary) }
         if (now.isEmpty()) Text(if (sets.isEmpty()) "Count squats, push-ups, sit-ups and more from the camera, or log a set by hand." else "Nothing yet today.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -67,7 +68,7 @@ internal fun WorkoutCard(store: WorkoutStore, sets: List<WorkoutSet>, onChanged:
         }
         if (onCamera != null) Button(onCamera, Modifier.fillMaxWidth()) { Text("Count a set with the camera") }
         FilledTonalButton({ adding = true }, Modifier.fillMaxWidth()) { Text("Log a set by hand") }
-        Text("Kept on this phone only. The camera picture is used to find your joints and then dropped; nothing is saved or sent.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Text("Kept on this phone only. The camera picture is used to find your joints and then dropped; optional replays store joint coordinates only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
 }
 
