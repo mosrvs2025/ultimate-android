@@ -83,7 +83,7 @@ class RoomTrack(private val app: UltimateApp) {
         state.update { it.copy(seesYou = l != null) }; if (scope == null || l == null) return; mine.addLast(l); while (mine.size > 700) mine.removeFirst()
         val st = state.value; if (st.phase != Phase.On) return
         // The others' newest look is a little older than ours, so all are matched to the time the slowest has reached.
-        val fresh = st.places.mapNotNull { (id, p) -> theirs[id]?.lastOrNull()?.takeIf { l.at - it.at < 600 }?.let { Triple(id, p, it) } }; val at = (fresh.map { it.third.at } + l.at).min(); val own = mine.minByOrNull { kotlin.math.abs(it.at - at) } ?: l
+        val fresh = st.places.mapNotNull { (id, p) -> val off = fits[id]?.offset ?: 0L; theirs[id]?.lastOrNull()?.let { EyeLook(it.at + off, it.up, it.joints) }?.takeIf { l.at - it.at < 600 }?.let { Triple(id, p, it) } }; val at = (fresh.map { it.third.at } + l.at).min(); val own = mine.minByOrNull { kotlin.math.abs(it.at - at) } ?: l
         val b = RoomMeet.body(at, listOf(EyePlace.FIRST to own) + fresh.map { (_, p, k) -> p to k }) ?: return
         if (fresh.size == 1 && drift[fresh[0].first]?.update(b) == true && !st.moved) { state.update { it.copy(moved = true) }; say("One of the phones was moved. Walk around again so I know where it is.") }
         follow(b)
