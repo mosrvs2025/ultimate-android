@@ -4,14 +4,14 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.75.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.76.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.75.0**, versionCode **283** (`app/build.gradle.kts`) |
+| Version | **3.76.0**, versionCode **284** (`app/build.gradle.kts`) |
 | Watch app | **1.28.0**, versionCode **29** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
@@ -210,6 +210,8 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**Whisper** (3.76.0, Ultimate+ only): `WhisperCode` turns up to 96 bytes into tones between 17 and 19.8 kHz with error correction, `WhisperEar` listens on and on, `WhisperTalk` proves who is speaking with the Octopus Mesh code (a challenge and an answer, so a recording of an old answer is worthless) and seals private messages, `Birdcall` gives every device its song, `Lower` brings high sounds down and `Hums` knows steady sounds by what you named them. `WhisperEngine` has the microphone and speaker, only while `WhisperTool` is showing. Tested with made-up rooms, noise and echoes, not yet on real phones: range depends on each phone's speaker and microphone.
+
 **Room tracking** (3.75.0, Ultimate+ only): `RoomEyesTool` has a main phone and helpers. `EyeCamera` reads joints with MediaPipe pose (seen and body joints), the lens from Camera2 and up from gravity. A helper answers `Cmd.EYES` from `EyeHelp`, only while its page is showing, with joints in `EyeWire` and never a picture. `RoomTrack` on the main phone asks about nine times a second, solves where the phones stand with `RoomFit` (walk about 20 seconds, places kept per phone), meets joints with `RoomMeet`, and notices a moved phone with `EyeDrift`. `SpotTouch` is a hand resting in a spot, `PointAt` an arm at a phone, which the wand then prefers (`RoomTrack.pointed`). Drawn by `RoomView`. Tested with made-up cameras, not yet with real phones.
 
 **The watch app** (watch 1.28.0, 3.74.0): `Orbit.kt` is the first screen, Alfie with `Planet`s round him; `Ring` is its geometry, `Front` and `Habit` (kept on the watch) choose what comes first. `MusicActivity` asks the phone with `NowWire` ("now?", answered by `WatchNow`) while it is showing. `MagicActivity` has the hand tricks, one to a page. `MoreActivity` has the switches. `WristEngine` reads flicks and the live stream for whichever page shows. `WatchPagesTest` draws the real pages; run with `-Pscreenshots` to look at them. My devices always starts with the linked phone (`WatchDevices.phone`), mesh or not. `WatchEyeActivity` is that phone's camera for the watch: a visible screen, never a service, open only while the watch asks. `WandActivity` teaches the wand, with `SpellBook` saying what each spell does. A new watch feature is a `Planet`, a `Trick` or a row in `MoreList`, never a new list.

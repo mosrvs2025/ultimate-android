@@ -30,7 +30,7 @@ class WhisperEngine(private val app: UltimateApp) {
     data class Said(val from: String?, val text: String, val at: Long, val mine: Boolean = false, val open: Boolean = false, val sos: Boolean = false)
     enum class Check { Not, Running, Good, Weak, Deaf }
     data class State(val on: Boolean = false, val why: String? = null, val linked: Boolean = false, val birds: List<Bird> = emptyList(), val said: List<Said> = emptyList(), val sky: List<FloatArray> = emptyList(), val hum: Hum? = null, val humName: String? = null, val named: Map<String, List<Hum>> = emptyMap(),
-        val speaking: Boolean = false, val asking: Boolean = false, val strangers: Int = 0, val check: Check = Check.Not, val music: Boolean = true, val lower: Boolean = false, val singing: Pair<String, Long>? = null)
+        val speaking: Boolean = false, val asking: Boolean = false, val strangers: Int = 0, val check: Check = Check.Not, val music: Boolean = true, val lower: Boolean = false, val singing: Pair<String, Long>? = null, /** This phone's own song. */ val mine: Birdcall? = null)
     private val prefs = app.getSharedPreferences("whisper", Context.MODE_PRIVATE); private val mesh = MeshManager.get(app)
     private val _state = MutableStateFlow(State(named = Hums.read(prefs.getString("hums", "").orEmpty()), music = prefs.getBoolean("music", true))); val state: StateFlow<State> = _state.asStateFlow()
     private var scope: CoroutineScope? = null; private val ear = WhisperEar(); private val mouth = Mutex(); @Volatile private var deafUntil = 0L; @Volatile private var self = false; private var talk: WhisperTalk? = null; private var me = ""
@@ -39,7 +39,7 @@ class WhisperEngine(private val app: UltimateApp) {
 
     fun start() {
         if (scope != null) return; val s = CoroutineScope(SupervisorJob() + Dispatchers.Default); scope = s; me = mesh.store.nodeId; val code = mesh.store.loadCode(); talk = code?.let { WhisperTalk(it, me) }
-        _state.update { it.copy(linked = talk != null, why = null, birds = emptyList(), strangers = 0) }; s.launch(Dispatchers.IO) { listen() }
+        _state.update { it.copy(mine = Birdcall.of(me, android.os.Build.MODEL), linked = talk != null, why = null, birds = emptyList(), strangers = 0) }; s.launch(Dispatchers.IO) { listen() }
     }
     fun stop() { scope?.cancel(); scope = null; ear.clear(); _state.update { it.copy(on = false, asking = false, speaking = false, sky = emptyList(), lower = false, hum = null, humName = null) } }
 
@@ -87,7 +87,10 @@ class WhisperEngine(private val app: UltimateApp) {
     fun sos(text: String) { val s = Call.Sos(WhisperTalk.cut(text, WhisperCode.MOST)); hear(Said(null, s.text, System.currentTimeMillis(), mine = true, open = true, sos = true)); repeat(3) { say(s) } }
     /** Says something and listens for it with its own ear: does this phone reach that high? */
     fun check() { _state.update { it.copy(check = Check.Running) }; ear.clear(); say(Call.Open("test"), testing = true) { scope?.launch { delay(900); self = false; _state.update { it.copy(check = if (it.check == Check.Running) Check.Deaf else it.check) } } } }
-    fun aloud(call: Birdcall) { scope?.launch { val x = Choir.mix(listOf(Choir.Part(call, 0.02)), call.seconds + 1.2, false); val t = track(x.size, stream = false, rate = Choir.RATE, stereo = true) ?: return@launch; try { t.write(ShortArray(x.size) { (x[it] * 32_000).toInt().toShort() }, 0, x.size); t.play(); delay(x.size * 500L / Choir.RATE + 100) } finally { runCatching { t.stop() }; t.release() } } }
+    fun aloud(call: Birdcall) = play(listOf(Choir.Part(call, 0.02)), call.seconds + 1.2)
+    /** Everyone who is here, one after the other and then over each other: the more there are, the richer it gets. */
+    fun choir() { val b = _state.value.birds.map { it.call } + listOfNotNull(_state.value.mine); if (b.isEmpty()) return; var at = 0.02; val parts = ArrayList<Choir.Part>(); repeat(3) { for (c in b) { parts += Choir.Part(c, at); at += c.seconds * 0.55 } }; play(parts, parts.maxOf { it.at + it.call.seconds } + 1.6) }
+    private fun play(parts: List<Choir.Part>, long: Double) { scope?.launch { val x = Choir.mix(parts, long, false); val t = track(x.size, stream = false, rate = Choir.RATE, stereo = true) ?: return@launch; try { t.write(ShortArray(x.size) { (x[it] * 32_000).toInt().toShort() }, 0, x.size); t.play(); delay(x.size * 500L / Choir.RATE + 100) } finally { runCatching { t.stop() }; t.release() } } }
 
     fun music(on: Boolean) { prefs.edit().putBoolean("music", on).apply(); _state.update { it.copy(music = on) } }
     fun lower(on: Boolean) = _state.update { it.copy(lower = on) }
