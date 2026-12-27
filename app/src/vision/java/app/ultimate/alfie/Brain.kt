@@ -59,9 +59,9 @@ internal object BrainFile {
     fun forget(c: Context) { prefs(c).edit().putBoolean("whole", false).apply(); file(c).delete() }
 
     /** The graphics chip is several times quicker, but on a few phones its driver takes the app down with it. If that happened, the processor does it from then on. */
-    fun mayGpu(c: Context) = when (prefs(c).getString("gpu", null)) { null, "fine" -> true; else -> false }
+    fun mayGpu(c: Context, eyes: Boolean = false) = when (prefs(c).getString(if (eyes) "gpu-eyes" else "gpu", null)) { null, "fine" -> true; else -> false }
     @android.annotation.SuppressLint("ApplySharedPref")
-    fun gpu(c: Context, s: String) { if (prefs(c).getString("gpu", null) != s) prefs(c).edit().putString("gpu", s).commit() }
+    fun gpu(c: Context, s: String, eyes: Boolean = false) { val k = if (eyes) "gpu-eyes" else "gpu"; if (prefs(c).getString(k, null) != s) prefs(c).edit().putString(k, s).commit() }
 }
 
 @Keep
@@ -71,35 +71,36 @@ internal class Brain : LocalChat {
         private val timer = CoroutineScope(SupervisorJob() + lane)
         private var idle: Job? = null
         private var mind: LmBridge? = null
+        /** Whether the loaded one can see. That takes more memory, so it is loaded that way only for a picture. */ private var sees = false
         private fun let() { runCatching { mind?.close() }; mind = null }
         /** It takes about a gigabyte and a half while loaded, so it doesn't stay for nothing. */
         private fun rest() { idle?.cancel(); idle = timer.launch { delay(150_000); let() } }
-        private fun load(c: Context): LmBridge {
-            mind?.let { return it }
+        private fun load(c: Context, eyes: Boolean = false): LmBridge {
+            mind?.let { if (sees || !eyes) return it }; let(); sees = eyes
             val path = BrainFile.file(c).absolutePath; val cache = File(c.cacheDir, "brain").apply { mkdirs() }.absolutePath
-            if (BrainFile.mayGpu(c)) {
-                BrainFile.gpu(c, "trying")
-                val on = try { LmBridge(path, true, cache, ROOM).also { it.ask("Say hi.", emptyList(), "hi", true, 4, 60_000) { true } } } catch (e: Exception) { null } catch (e: LinkageError) { null }
-                if (on != null) { BrainFile.gpu(c, "fine"); mind = on; return on }
-                BrainFile.gpu(c, "no")
+            if (BrainFile.mayGpu(c, eyes)) {
+                BrainFile.gpu(c, "trying", eyes)
+                val on = try { LmBridge(path, true, cache, ROOM, eyes).also { it.ask("Say hi.", emptyList(), "hi", null, true, 4, 60_000) { true } } } catch (e: Exception) { null } catch (e: LinkageError) { null }
+                if (on != null) { BrainFile.gpu(c, "fine", eyes); mind = on; return on }
+                BrainFile.gpu(c, "no", eyes)
             }
-            return LmBridge(path, false, cache, ROOM).also { mind = it }
+            return LmBridge(path, false, cache, ROOM, eyes).also { mind = it }
         }
         private const val ROOM = 4096
         suspend fun remove(c: Context) = withContext(lane) { idle?.cancel(); let(); BrainFile.forget(c); File(c.cacheDir, "brain").deleteRecursively() }
         /** Loads and answers once, so you know at once whether this phone can. */
-        suspend fun tryOut(c: Context): Boolean = withContext(lane) { idle?.cancel(); try { load(c).ask("Say hi.", emptyList(), "hi", true, 8, 90_000) { true }.isNotBlank() } catch (e: Exception) { let(); false } catch (e: LinkageError) { let(); false } finally { rest() } }
+        suspend fun tryOut(c: Context): Boolean = withContext(lane) { idle?.cancel(); try { load(c).ask("Say hi.", emptyList(), "hi", null, true, 8, 90_000) { true }.isNotBlank() } catch (e: Exception) { let(); false } catch (e: LinkageError) { let(); false } finally { rest() } }
     }
 
     override fun ready(context: Context) = BrainFile.ready(context)
     override fun wake(context: Context) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
 
-    private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, grows: (String) -> Unit): Pair<String, Boolean>? {
+    private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, picture: String? = null, grows: (String) -> Unit): Pair<String, Boolean>? {
         if (!ready(c)) return null
         return withContext(lane) {
             val here = currentCoroutineContext(); idle?.cancel(); val all = StringBuilder(); val t = SystemClock.elapsedRealtime(); var pieces = 0
             try {
-                val a = load(c).ask(self, turns, said, cool, most, patience) { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
+                val a = load(c, picture != null).ask(self, turns, said, picture, cool, most, patience) { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
                 a to (pieces >= most - 2 || SystemClock.elapsedRealtime() - t >= patience)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { let(); null } catch (e: LinkageError) { let(); null } finally { rest() }
         }.also { currentCoroutineContext().ensureActive() }
@@ -114,4 +115,14 @@ internal class Brain : LocalChat {
         val (raw, cut) = ask(context, self, history.before(now), said, false, 260, 60_000) { grows(BrainTalk.tidy(it)) } ?: return null
         return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.record(input, it, SystemClock.elapsedRealtime()) }
     }
+
+    override suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit): String? {
+        val now = SystemClock.elapsedRealtime(); val said = history.said(question)
+        val self = BrainTalk.sees(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)))
+        val (raw, cut) = ask(context, self, history.before(now), said, true, 260, 90_000, picture) { grows(BrainTalk.tidy(it)) } ?: return null
+        return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.record(question, it, SystemClock.elapsedRealtime()) }
+    }
+
+    override suspend fun read(context: Context, picture: String): String? =
+        ask(context, "You copy text from pictures.", emptyList(), BrainTalk.READ, true, 400, 90_000, picture) {}?.first?.trim()?.takeUnless { it.equals("NONE", true) || it.isBlank() }?.take(3_000)
 }
