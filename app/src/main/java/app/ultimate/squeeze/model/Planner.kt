@@ -45,11 +45,11 @@ enum class Preset(
     val maxShortSide: Int,
     val fpsCap: Int,
 ) {
+    /** Starts from Balanced, then [SameLook] looks for less on the video itself. */
+    Smart("Smart", "Tries a few seconds of your video first, then uses the smallest size that still looks the same. Starts a little later.", 0.100, 2160, 60),
     Balanced("Balanced", "Looks like the original. Keeps resolution.", 0.100, 2160, 60),
     Small("Small", "Great for sharing. Up to 1080p, 30 fps.", 0.065, 1080, 30),
     Tiny("Tiny", "Smallest. Up to 720p, 30 fps.", 0.040, 720, 30),
-    /** Starts from Balanced, then [SameLook] looks for less on the video itself. */
-    Smart("Smart", "Tries a few seconds of your video first, then uses the smallest size that still looks the same. Starts a little later.", 0.100, 2160, 60),
 }
 
 data class Settings(

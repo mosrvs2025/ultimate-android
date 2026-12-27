@@ -74,7 +74,9 @@ class PlannerTest {
     }
 
     @Test fun presetsAreOrderedBySize() {
-        val sizes = Preset.entries.map { Planner.plan(phoneClip(), Settings(preset = it), hevc).estimatedBytes }
+        fun size(p: Preset) = Planner.plan(phoneClip(), Settings(preset = p), hevc).estimatedBytes
+        // Smart starts where Balanced does, and only gets smaller once it has tried the video.
+        assertEquals(size(Preset.Balanced), size(Preset.Smart)); val sizes = (Preset.entries - Preset.Smart).map(::size); assertEquals(3, sizes.size)
         assertTrue(sizes.zipWithNext().all { (a, b) -> a > b })
     }
 
