@@ -1,10 +1,11 @@
 # Every tool
 
-**59** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**60** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
 | **Air control** | Control your phone with hand gestures, from across the room | yes |
+| **Alfie** | His outfits, name and personality, and what he does over your apps | yes |
 | **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |
 | **Back up and restore** | Everything you'd miss, in one locked file | yes |
 | **Blueprint** | Record sound, video and changes in your surroundings | yes |
@@ -17,7 +18,6 @@
 | **Echo** | Feel movement near the phone, with sound you can't hear | yes |
 | **Echo camera calibration** | Let the camera teach Echo how far your hand really is | yes |
 | **Files** | Browse, organise and install from your storage | yes |
-| **Floating helper** | Ultimate on top of every app | yes |
 | **Focus** | A little companion that keeps you on task | yes |
 | **Gesture Studio** | Every sense on one screen: teach a gesture once and the phone, watch and Echo all learn it | yes |
 | **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
@@ -39,6 +39,7 @@
 | **Recipes** | Chain tools together and automate them | yes |
 | **Recorder** | Record voice or music, even with the screen off | yes |
 | **Room scan** | Scan a room in 3D, measure it, and remember it |  |
+| **Room tracking** | Two phones see you in 3D: point at a phone, or put buttons in the air |  |
 | **Ruler** | A true-size ruler on your screen | yes |
 | **Rules** | When this happens, do that | yes |
 | **Schedule** | Your work hours and what's next today, from your phone's calendar | yes |

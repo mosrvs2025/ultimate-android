@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -48,6 +49,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -119,13 +122,14 @@ internal fun RoomStart(mesh: Boolean, onExit: () -> Unit, onMesh: () -> Unit, on
     Text("The cameras run only while this page is open. Your phones share where your joints are, never a picture. Plug them in if you use it for long.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-@Composable private fun Lens(modifier: Modifier, sees: Boolean, trouble: String?, camera: @Composable (Modifier) -> Unit) = Box(modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black)) { camera(Modifier.fillMaxSize())
-    Text(trouble ?: if (sees) "Sees you" else "Can't see you", Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0xB3000000), RoundedCornerShape(50)).padding(12.dp, 5.dp), color = if (sees && trouble == null) Color(0xFF7FF0DC) else Color(0xFFFFC46B), style = MaterialTheme.typography.labelLarge) }
+@Composable private fun Lens(modifier: Modifier, sees: Boolean, trouble: String?, small: Boolean = false, camera: @Composable (Modifier) -> Unit) = Box(modifier.clip(RoundedCornerShape(24.dp)).background(Color.Black)) { camera(Modifier.fillMaxSize())
+    val ink = if (sees && trouble == null) Color(0xFF7FF0DC) else Color(0xFFFFC46B)
+    if (small && trouble == null) Box(Modifier.align(Alignment.BottomEnd).padding(8.dp).size(12.dp).background(ink, RoundedCornerShape(50)).semantics { contentDescription = if (sees) "Sees you" else "Can't see you" }) else Text(trouble ?: if (sees) "Sees you" else "Can't see you", Modifier.align(Alignment.BottomStart).padding(8.dp).background(Color(0xB3000000), RoundedCornerShape(50)).padding(12.dp, 5.dp), color = ink, style = MaterialTheme.typography.labelLarge) }
 
 @Composable
 internal fun RoomHelping(mesh: Boolean, by: String?, sees: Boolean, trouble: String?, onBack: () -> Unit, onFlip: () -> Unit, onMesh: () -> Unit, camera: @Composable (Modifier) -> Unit) = Page(onBack, onFlip) {
     Big(if (by != null) "Helping $by" else "Ready to help", if (by != null) "Leave this page open. Don't move this phone." else if (mesh) "Now open Room tracking on your main phone." else "It needs Octopus Mesh to reach your main phone.")
-    if (!mesh) Button(onMesh) { Text("Turn on Octopus Mesh") }; Lens(Modifier.fillMaxWidth().aspectRatio(3f / 4f), sees, trouble, camera)
+    if (!mesh) Button(onMesh) { Text("Turn on Octopus Mesh") }; Lens(Modifier.fillMaxWidth().aspectRatio(3f / 4f), sees, trouble, camera = camera)
 }
 
 @Composable
@@ -146,7 +150,7 @@ internal fun RoomMain(st: RoomTrack.State, trouble: String?, count: Int, missed:
     // The camera is one and the same in both places, so changing phase never restarts it.
     Box(Modifier.fillMaxWidth()) {
         if (on) RoomView(st.body, st.floor, listOf(RoomPhone("This phone", EyePlace.FIRST, st.pointing == RoomTrack.ME)) + st.places.map { (id, p) -> RoomPhone(st.helpers.firstOrNull { it.id == id }?.name ?: "Other phone", p, st.pointing == id) }, st.spots, st.near, st.filling, Modifier.fillMaxWidth().aspectRatio(0.86f).clip(RoundedCornerShape(28.dp)).background(Color(0xFF080D1F)))
-        Lens(if (on) Modifier.align(Alignment.TopEnd).padding(10.dp).width(84.dp).aspectRatio(3f / 4f) else Modifier.fillMaxWidth().aspectRatio(3f / 4f), st.seesYou, trouble, camera) }
+        Lens(if (on) Modifier.align(Alignment.TopEnd).padding(10.dp).width(84.dp).aspectRatio(3f / 4f) else Modifier.fillMaxWidth().aspectRatio(3f / 4f), st.seesYou, trouble, on, camera) }
     if (on) { Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Button(onSpot, enabled = count == 0 && !st.moved) { Text("Put a button in the air") }; TextButton(onWalk) { Text("Walk again") } }
         st.spots.forEach { s -> Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Text(s.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium); IconButton({ onDrop(s) }) { Icon(Icons.Rounded.Close, "Remove ${s.name}") } } }
         Text("The wand works on the phone you point at.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
