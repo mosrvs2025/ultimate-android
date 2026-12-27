@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -55,8 +56,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.air.BodyPose
+import app.ultimate.air.CoachBuzz
 import app.ultimate.health.Exercise
 import app.ultimate.health.RepTracker
+import app.ultimate.health.GapPill
+import app.ultimate.health.GhostLayer
+import app.ultimate.health.GhostLine
+import app.ultimate.health.GhostRace
+import app.ultimate.health.GhostRecorder
+import app.ultimate.health.Stand
 import app.ultimate.health.WorkoutCameraHook
 import app.ultimate.health.WorkoutLog
 import app.ultimate.health.WorkoutSet
@@ -116,12 +124,18 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
     var record by remember { mutableStateOf(false) }
     var strip by remember { mutableStateOf(MotionStrip()) }
     val pose by body.collectAsState()
+    var racing by remember { mutableStateOf(store.racing) }; var wrist by remember { mutableStateOf(store.wrist) }
+    var ghost by remember(exercise) { mutableStateOf(store.ghosts.of(exercise)) }; var race by remember { mutableStateOf<GhostRace?>(null) }; var recorder by remember { mutableStateOf<GhostRecorder?>(null) }
+    var into by remember { mutableLongStateOf(0L) }; var gap by remember { mutableStateOf<String?>(null) }; var spot by remember { mutableStateOf<Stand?>(null) }; var beat by remember { mutableStateOf(false) }
+    fun buzz(b: CoachBuzz) { if (wrist) WorkoutCameraHook.wrist?.invoke(b) }
 
     fun say(t: String) { if (voiceOn) voice.say(t) }
     fun finish() {
         val secs = if (exercise.timed) (holdMs / 1000).toInt() else 0
         if (reps > 0 || secs >= 3) { val s = WorkoutSet(java.util.UUID.randomUUID().toString(), exercise.name, System.currentTimeMillis(), LocalDate.now().toEpochDay(), if (exercise.timed) 0 else reps, secs, tracker.averagePeak, true); store.add(s); saved = s
+            beat = recorder?.let { r -> store.ghosts.offer(r.done(s.id, s.at, if (exercise.timed) holdMs else into)) } == true
             if (record) store.saveReplay(s.id, strip.data())
+            buzz(CoachBuzz.Done)
             say(if (exercise.timed) "Set done. ${WorkoutLog.mmss(secs)}." else "Set done. $reps reps.") }
         else { saved = null; say("No reps counted.") }
         phase = Phase.DONE
@@ -131,6 +145,9 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
         if (phase == Phase.COUNTDOWN) { strip = MotionStrip(); saved = null; before = Training.total(store.all(), LocalDate.now().toEpochDay(), exercise); tracker.reset(); reps = 0; holdMs = 0; cue = null; progress = 0f; for (n in 3 downTo 1) { count = n; say("$n"); delay(1000) }; say("Go"); startedAt = System.currentTimeMillis(); phase = Phase.RUNNING }
         if (phase == Phase.RUNNING) {
             var lastSec = 0
+            val from = System.currentTimeMillis(); into = 0L; beat = false; spot = null; gap = null
+            race = ghost?.takeIf { racing }?.let(::GhostRace); recorder = if (racing) GhostRecorder(exercise, from) else null
+            if (race != null) app.ultimate.orb.Fresh.did(context, "ghost")
             while (true) {
                 val now = System.currentTimeMillis(); val p = body.value?.takeIf { now - it.at < 600 }
                 if (record) strip.sample(android.os.SystemClock.elapsedRealtime(), p, front)
@@ -138,7 +155,14 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
                 val rep = tracker.feed(p, now)
                 reps = tracker.reps; holdMs = tracker.holdMs; cue = tracker.cue; progress = tracker.progress ?: 0f; tracking = tracker.tracking
                 val current = before + if (exercise.timed) (holdMs / 1000).toInt() else reps
+                val mine = if (exercise.timed) (holdMs / 1000).toInt() else reps; into = now - from
+                recorder?.let { r -> r.sample(now, p, front); if (rep) r.rep(now, tracker.peaks.lastOrNull() ?: 0f) }
+                // Where you are, a little slower than you move, so your ghost stands beside you and does its own squats.
+                p?.let { Stand.of(it, front) }?.let { n -> val o = spot; spot = if (o == null || o.lying != n.lying) n else Stand(o.x + (n.x - o.x) * 0.03f, o.y + (n.y - o.y) * 0.03f, o.torso + (n.torso - o.torso) * 0.03f, n.lying) }
+                val told = race?.feed(mine, into, if (rep) tracker.peaks.lastOrNull() else null); gap = race?.gap()
+                if (told?.buzz != null) buzz(told.buzz) else if (rep && !exercise.timed) buzz(CoachBuzz.Rep)
                 if (Training.crossed(previous, current, goal)) say("Daily goal reached!")
+                else if (told != null) say(if (rep && !exercise.timed) "$reps. ${told.words}" else told.words)
                 else if (rep && !exercise.timed) say(if (reps % 10 == 0) "$reps. Nice." else "$reps")
                 if (exercise.timed) { val s = (holdMs / 1000).toInt(); if (!Training.crossed(previous, current, goal) && s != lastSec && s % 10 == 0 && s > 0) say("$s seconds"); lastSec = s }
                 delay(40)
@@ -147,9 +171,12 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        if (phase != Phase.DONE) androidx.compose.runtime.key(front) { BodyCamera(front, CLEAR, body, null) }
+        // The picture is three wide for four high. The lines are drawn over exactly that, or they would be stretched past you on a tall screen.
+        val picture = Modifier.align(Alignment.Center).aspectRatio(Stand.WIDE)
+        if (phase != Phase.DONE) Box(picture) { androidx.compose.runtime.key(front) { BodyCamera(front, CLEAR, body, null) } }
+        if (phase == Phase.RUNNING) race?.let { r -> GhostLayer(r.ghost, into, spot, picture) }
         // Your joints, so you can see the phone has you: green while it is counting, white while you're getting in position.
-        Canvas(Modifier.fillMaxSize()) {
+        Canvas(picture) {
             if (phase == Phase.DONE) return@Canvas
             val p = pose?.takeIf { System.currentTimeMillis() - it.at < 600 } ?: return@Canvas
             fun pt(i: Int) = p.at(i, front)?.let { Offset(it.first * size.width, it.second * size.height) }
@@ -167,6 +194,11 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
             Phase.SETUP -> Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().fillMaxHeight(0.62f).verticalScroll(rememberScrollState()).clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { Exercise.entries.forEach { e -> FilterChip(exercise == e, { exercise = e }, { Text("${e.emoji} ${e.label}", style = MaterialTheme.typography.labelMedium) }) } }
                 GoalEditor(exercise, goal) { goal = it; store.target(exercise, it) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    FilterChip(racing, { racing = !racing; store.racing = racing }, { Text("Race my best") })
+                    if (WorkoutCameraHook.wrist != null) FilterChip(wrist, { wrist = !wrist; store.wrist = wrist; if (wrist) buzz(CoachBuzz.Rep) }, { Text("Count on my watch") })
+                }
+                if (racing) GhostLine(ghost) { store.ghosts.forget(exercise); ghost = null }
                 FilterChip(record, { record = !record }, { Text("Save motion replay" + if (record) " · on" else " · off") })
                 if (record) Text("Replaces the last replay with up to 750 samples of body joints. No video or sound.", style = MaterialTheme.typography.bodySmall)
                 Text(exercise.tip, style = MaterialTheme.typography.bodyMedium)
@@ -178,6 +210,7 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
                 Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 56.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(if (exercise.timed) WorkoutLog.mmss((holdMs / 1000).toInt()) else "$reps", color = Color.White, fontSize = 110.sp, fontWeight = FontWeight.Bold)
                     Text("${exercise.emoji} ${exercise.label}", color = Color.White.copy(alpha = 0.85f), fontSize = 16.sp)
+                    gap?.let { g -> GapPill(g) }
                     val advice = cue ?: if (!tracking) "Get in position" else null
                     advice?.let { Text(it, Modifier.padding(top = 10.dp).clip(RoundedCornerShape(50)).background(Color(0xCCFF9800)).padding(horizontal = 16.dp, vertical = 8.dp), color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center) }
                 }
@@ -196,13 +229,15 @@ internal fun WorkoutScreen(store: WorkoutStore, onExit: () -> Unit) {
                     s.quality?.let { q -> Text("Average depth ${(q * 100).toInt()}%" + when { q >= 0.9f -> " · full range"; q >= 0.8f -> " · good"; else -> " · go deeper next time" }, style = MaterialTheme.typography.bodyMedium) }
                     val prev = remember(s.id) { WorkoutLog.best(store.all().filter { it.id != s.id }, exercise, s.at) }; val v = if (exercise.timed) s.seconds else s.reps
                     if (prev > 0 && v > prev) Text("🏅 New best (was $prev)", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    if (beat) Text(if (race == null) "This is the one to race next time." else "You beat your ghost. Next time you race this set.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+                    else race?.let { r -> Text("Your best is still ${if (exercise.timed) WorkoutLog.mmss(r.ghost.score) else "${r.ghost.score}"}.", style = MaterialTheme.typography.bodyMedium) }
                     val total = remember(s.id) { Training.total(store.all(), s.day, exercise) }
                     OrbitGoal(total, goal, Training.units(exercise))
                     if (record) MotionPlayer(remember(s.id) { store.replay(s.id) })
                     SetReview(s, prev, total, goal)
                     Text("Saved to your Health screen.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ phase = Phase.SETUP }) { Text("Another set") }; Button(onExit) { Text("Done") } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FilledTonalButton({ ghost = store.ghosts.of(exercise); phase = Phase.SETUP }) { Text("Another set") }; Button(onExit) { Text("Done") } }
             }
         }
     }

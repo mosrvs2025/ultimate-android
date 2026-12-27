@@ -65,7 +65,7 @@ import kotlinx.coroutines.flow.StateFlow
  * gesture does, and how to install it.
  */
 class WatchTool(private val app: UltimateApp) : Tool {
-    init { WatchAlfie.start(app) }
+    init { WatchAlfie.start(app); app.ultimate.health.WorkoutCameraHook.wrist = { b -> WatchLink.sendToWatch(app, b.wire()) } }
     override val id = "watch"
     override val title = "Watch"
     override val tagline = "Control the phone from your watch: flick, twist and shake, or tap its buttons"

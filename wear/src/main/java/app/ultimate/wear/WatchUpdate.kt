@@ -27,6 +27,7 @@ class WatchUpdateService : WearableListenerService() {
         // The phone started or stopped a movement recording: the watch screen shows it, and the sharing service follows more closely.
         StepActivity.fromPhone(text)
         app.ultimate.find.FindWire.read(text)?.let { (way, _) -> runCatching { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(app.ultimate.find.FindWire.buzz(way), -1)) } }
+        app.ultimate.air.CoachBuzz.read(text)?.let { b -> runCatching { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(b.wave, -1)) } }
         WaveService.fromPhone(this, text)
         WandService.fromPhone(this, text)
         TapsService.fromPhone(this, text)

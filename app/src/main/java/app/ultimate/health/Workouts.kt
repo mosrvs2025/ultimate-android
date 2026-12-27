@@ -211,6 +211,10 @@ object WorkoutLog {
 /** Workouts kept on the phone and nowhere else. */
 class WorkoutStore(context: Context) {
     private val prefs = context.getSharedPreferences("workouts", Context.MODE_PRIVATE)
+    internal val ghosts = GhostStore(java.io.File(context.filesDir, "ghosts"))
+    /** Race your best set, and count on the watch: kept as you left them. */
+    internal var racing: Boolean get() = prefs.getBoolean("racing", false); set(v) { prefs.edit().putBoolean("racing", v).apply() }
+    internal var wrist: Boolean get() = prefs.getBoolean("wrist", false); set(v) { prefs.edit().putBoolean("wrist", v).apply() }
     internal fun target(ex: Exercise) = prefs.getInt("target." + ex.name, 0)
     internal fun target(ex: Exercise, value: Int) {
         prefs.edit().putInt("target." + ex.name, value.coerceIn(0, 9999)).apply()
@@ -225,12 +229,14 @@ class WorkoutStore(context: Context) {
         val a = JSONArray(prefs.getString("sets", "[]")); (0 until a.length()).map { i -> a.getJSONObject(i).let { WorkoutSet(it.getString("id"), it.getString("ex"), it.getLong("at"), it.getLong("day"), it.getInt("reps"), it.getInt("sec"), if (it.has("q")) it.getDouble("q").toFloat() else null, it.getBoolean("cam")) } }
     }.getOrDefault(emptyList())
     fun add(s: WorkoutSet): List<WorkoutSet> = (all() + s).takeLast(5000).also { save(it) }
-    fun remove(id: String): List<WorkoutSet> = all().filterNot { it.id == id }.also { save(it) }
-    fun clear() { prefs.edit().clear().apply() }
+    fun remove(id: String): List<WorkoutSet> = all().filterNot { it.id == id }.also { save(it); ghosts.forget(id) }
+    fun clear() { prefs.edit().clear().apply(); ghosts.clear() }
     private fun save(l: List<WorkoutSet>) { replayId()?.let { id -> if (l.none { it.id == id }) eraseReplay() }; prefs.edit().putString("sets", JSONArray().also { a -> l.forEach { s -> a.put(JSONObject().put("id", s.id).put("ex", s.exercise).put("at", s.at).put("day", s.day).put("reps", s.reps).put("sec", s.seconds).put("cam", s.camera).also { o -> s.quality?.let { o.put("q", it.toDouble()) } }) } }.toString()).apply() }
 }
 
 /** Set by the build that carries body tracking, so the Health screen can offer counting from the camera. Null in builds without it (hand-logging still works). */
 object WorkoutCameraHook {
+    /** Sends a word to the watch, in the edition that has one. */
+    @Volatile var wrist: ((app.ultimate.air.CoachBuzz) -> Unit)? = null
     @Volatile var content: (@androidx.compose.runtime.Composable (store: WorkoutStore, onExit: () -> Unit) -> Unit)? = null
 }

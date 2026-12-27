@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.73.0
+- Race your best workout. Your best set stands beside you in the camera as a ghost and does it again at the pace you did it.
+- It tells you when you're ahead, two behind, or past your best. A better set becomes the next one to race.
+- Your watch can count too: a tick for every rep, and a different buzz when you pass your ghost. It needs the new watch app.
+- The lines over your body in the workout camera now sit on you, not stretched past you on a tall screen.
+- A ghost is only where your joints were, on your phone. No picture or sound is kept, and you can forget it.
+
 ## 3.72.0
 - Your watch can learn your fingers. Tap a table with one finger, twice, and your phone does what you chose for it.
 - The camera teaches it. Tap in front of your phone, and it matches the finger it sees with what the watch feels, in about three minutes.

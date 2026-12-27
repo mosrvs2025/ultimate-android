@@ -46,7 +46,7 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.72.0**. Change this in the same pull request as the work.
+As of **3.73.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -54,7 +54,8 @@ As of **3.72.0**. Change this in the same pull request as the work.
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
-| **Finger taps**: the camera teaches the watch which finger tapped (`shared/java/app/ultimate/air/Knocks.kt`, `air/TapCourse.kt`, `watch/TeachTaps.kt`, wear `TapsService.kt`). Missing: a real wrist. How well it does is unknown until it is tried | `claude/finger-taps` | Tested on made-up hands and knocks only |
+| **Race your best**: a ghost of your best set beside you in the workout camera, and the watch counts (`health/Ghost.kt`, `GhostUi.kt`, `vision/WorkoutCamera.kt`, `shared/.../air/CoachBuzz.kt`). Could follow: the same for spells you teach the watch | `claude/ghost-coach` | Tested on made-up bodies only |
+| **Finger taps**: the camera teaches the watch which finger tapped (`shared/java/app/ultimate/air/Knocks.kt`, `air/TapCourse.kt`, `watch/TeachTaps.kt`, wear `TapsService.kt`). Missing: a real wrist. How well it does is unknown until it is tried | Released in 3.72 | Tested on made-up hands and knocks only |
 | **Stays**: when you came and went, on Places and for Alfie (`identities/Stays.kt`, `StaysCard.kt`). Missing: telling you when it is about time to leave, on the watch | `claude/places-now` |
 | **Smart sizes in Squeeze**: a few seconds tried on the phone's own encoder, then the smallest that still looks the same (`squeeze/model/SameLook.kt`, `engine/SameLookTrial.kt`). Missing: making it the default, once it is tried on phones | `claude/squeeze-same` | 3.70.0, in its checks |
 
