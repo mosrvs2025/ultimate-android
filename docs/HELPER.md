@@ -136,6 +136,21 @@ left out of backups; asking "where's my ..." finds it again, and Forget this del
 
 "Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.
 
+## He takes you to your things (3.66.0, watch app 1.25.0)
+
+Ask "where's my backpack?" about a room you scanned and tap **Take me to it**. Look slowly around until he recognises the room (walls and furniture; the picture stays on the phone). Then he stands on the thing in the camera, a trail
+of light shows a way round the furniture the scan saw, and the words say which way and about how many steps. With earbuds the ping comes from its side and hurries as you get closer. The watch gives one long buzz for right, two short for
+left, a tap for straight on. In the dark the phone's own light comes on: without light the camera can't know where it is, and you shouldn't walk without it either. The scan can't see a new chair or a bag on the floor, so look where you walk.
+
+Keys, a wallet or medicine are not things the camera can recognise. During a scan, put the dot on them, tap the pin and say what they are. They stay where you showed them until you show them somewhere else.
+
+After another scan he says what moved, and where it was before. Everything is in the app's private storage, on this phone only.
+
+## Tap him: talk, with the chat right there (3.66.0)
+
+A tap opens his card, already listening. If you talked or typed in the last half hour, the end of that chat is on the card and he goes on from it. **Message** opens the whole chat with the same conversation in it; the chat has a microphone too. Your other AI apps
+are in the row under him. Behind the lock screen the card shows nothing from before. Commands he just carries out, like "take me home", are on the card but not in the saved chats.
+
 ## On your watch and your computer (3.63.0, watch app 1.24.0)
 
 There is one of him. When he is on the watch or in a browser, the phone shows the hole he left through; tap it to call him back.

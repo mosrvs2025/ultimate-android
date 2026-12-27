@@ -382,14 +382,15 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
     /** Out of the rooms you scanned: where it was, and one tap to see it there. */
     private fun inRooms(q: AskQuery): AskAnswer? {
         if (!has("roomscan")) return null
-        val what = WhereIs.asked(q.text).ifEmpty { return null }
+        val what = WhereIs.asked(app, q.text).ifEmpty { return null }
         val seen = WhereIs.find(what, WhereIs.rooms(app))
         val s = seen.firstOrNull() ?: return null
         val at = s.thing.lastAt.takeIf { it > 0 } ?: s.room.updatedAt
         val when_ = "${day(at).lowercase()} at ${clock(at)}"
         fun show(x: Seen) = AskRow("Show it in ${x.room.name}", if (x === s) "" else WhereIs.place(x)) { tool("roomscan", source = WhereIs.link(x)) }
-        val rows = listOf(show(s)) + seen.drop(1).filter { it.thing.state == "here" }.take(3).map(::show)
-        return if (s.thing.state == "here") AskAnswer(WhereIs.place(s), "That's where your scan saw ${if (seen.size > 1) "one" else "it"} $when_. It may have moved since", rows)
+        val lead = AskRow("Take me to it", "In ${s.room.name}, through the camera") { tool("roomscan", source = WhereIs.lead(s)) }
+        val rows = (if (s.thing.state == "here") listOf(lead, show(s)) else listOf(show(s))) + seen.drop(1).filter { it.thing.state == "here" }.take(3).map(::show)
+        return if (s.thing.state == "here") AskAnswer(WhereIs.place(s), (if (s.thing.pin) "You showed me $when_" else "That's where your scan saw ${if (seen.size > 1) "one" else "it"} $when_") + ". It may have moved since" + WhereIs.habit(s.thing)?.let { ". $it" }.orEmpty(), rows)
         else AskAnswer("Not where it was", "It was ${WhereIs.place(s).replaceFirstChar { it.lowercase() }}, last seen $when_, and gone when you scanned again", rows)
     }
 
@@ -407,7 +408,7 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
         val need = if (!LeftAndroid.location(app) || !LeftAndroid.always(app)) AskNeed("Make it work in your pocket", open = page) else null
         val more = AskRow("See all your things") { start(page) }
         val all = store.now()
-        if (has("roomscan") && WhereIs.asked(q.text).isNotEmpty() && LeftThings.find(q.text, all, q.topic).isNullOrEmpty())
+        if (has("roomscan") && WhereIs.asked(app, q.text).isNotEmpty() && LeftThings.find(q.text, all, q.topic).isNullOrEmpty())
             return AskAnswer("I haven't seen it yet", "Scan a room once, and I'll remember what's in it and where", more = AskRow("Scan a room") { tool("roomscan") })
         val found = LeftThings.find(q.text, all, q.topic) ?: return AskAnswer("I haven't seen that connect", "It only knows things that connect to this phone by Bluetooth, since you turned this on", need = need, more = more)
         if (found.isEmpty()) return AskAnswer("Nothing has disconnected yet", "It starts from when you turned it on", need = need, more = more)

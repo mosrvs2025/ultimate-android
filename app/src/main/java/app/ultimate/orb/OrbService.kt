@@ -544,7 +544,7 @@ class OrbService : Service() {
                     if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count()
                         if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
-                        if (body.knock > 420f) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        if (!sticks) Thump.hit(body.knock)?.let { feel(it) }
                         if (body.knock > 420f && !sticks) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
                     }
                     if (going == Going.Gone) Unit else if (sticks) stick(v)
@@ -602,10 +602,16 @@ class OrbService : Service() {
     private var after: Play? = null
     private var streak = 0; private var threwAt = 0L; private val lately = ArrayList<String>()
 
+    /** Plays [t] as touch feedback, so your phone's own switch and strength for that still decide. */
+    private fun feel(t: Thump) { runCatching {
+        val m = getSystemService(android.os.Vibrator::class.java)?.takeIf { it.hasVibrator() } ?: return; val e = android.os.VibrationEffect.createWaveform(t.ms, t.hard, -1)
+        if (Build.VERSION.SDK_INT >= 33) m.vibrate(e, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_TOUCH))
+        else if (android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) m.vibrate(e)
+    } }
+
     @SuppressLint("ClickableViewAccessibility")
     private fun stick(v: View) {
-        body.vx = 0f; body.vy = 0f; thrown = false; splat.wall = body.wall; splat.seed = (0..999).random(); splat.t = 0f; going = Going.Stuck
-        v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
+        feel(Thump.splat(body.knock)); body.vx = 0f; body.vy = 0f; thrown = false; splat.wall = body.wall; splat.seed = (0..999).random(); splat.t = 0f; going = Going.Stuck
         tail.clear(); goo.stick(splat.wall, atWall(splat.wall), splat.seed); atWall(splat.wall).let { bump(it.x, it.y, 1.5f); goo.spray(it, splat.wall, splat.seed) }; removeSplat()
         val s = (orbPx * SplatMath.ROOM).roundToInt(); val p = overlayParams(s, s); splatParams = p
         val f = FrameLayout(this).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); contentDescription = "Ultimate helper, stuck. Tap to get it off." }
@@ -656,7 +662,7 @@ class OrbService : Service() {
         val hard = (body.knock * density).coerceAtLeast(1f); val (sw, sh) = screen(); smash.behind = null; smash.along = 0f; smash.floor = (sh - navBar()).toFloat()
         route = Smash.behind(outAt, at, (if (outAt.side) body.vy else body.vx) / hard, sw.toFloat(), sh.toFloat())
         body.halt(); smash.burst(outAt, at, (0..999).random()); bump(at.x, at.y, 2f)
-        v.alpha = 0f; v.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) android.view.HapticFeedbackConstants.REJECT else android.view.HapticFeedbackConstants.LONG_PRESS)
+        v.alpha = 0f; feel(Thump.shatter)
     }
     /** Which way he goes behind the glass, this time. */
     private var route = Smash.Behind(Offset.Zero, Offset.Zero, Offset.Zero)
@@ -671,15 +677,15 @@ class OrbService : Service() {
         fun past(at: Float) = was < at && goneT >= at
         if (past(Smash.QUIET)) { smash.behind = route; smash.close() }
         val q = ((goneT - Smash.QUIET) / (Smash.THERE - Smash.QUIET)).coerceIn(0f, 1f); smash.along = q * q * (3 - 2 * q)
-        for ((k, at) in Smash.BUMPS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); route.at(smash.along).let { smash.bumped(it, 60 + k); bump(it.x, it.y, 0.35f) } }
-        for ((k, at) in Smash.KNOCKS.withIndex()) if (past(at)) { v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); smash.burst(into, atWall(into), 40 + k, 0.2f + 0.16f * k, 4 + 3 * k); bump(atWall(into).x, atWall(into).y, 0.5f) }
+        for ((k, at) in Smash.BUMPS.withIndex()) if (past(at)) { feel(Thump.behind(k)); route.at(smash.along).let { smash.bumped(it, 60 + k); bump(it.x, it.y, 0.35f) } }
+        for ((k, at) in Smash.KNOCKS.withIndex()) if (past(at)) { feel(Thump.knocking(k)); smash.burst(into, atWall(into), 40 + k, 0.2f + 0.16f * k, 4 + 3 * k); bump(atWall(into).x, atWall(into).y, 0.5f) }
         if (goneT < Smash.AWAY) return
         smash.behind = null; smash.holes.removeAll { it.size < 1f && !it.star }; after = Play.Broke; burstIn(v, into)
     }
     /** In through [into], pieces flying. */
     private fun burstIn(v: View, into: Wall) {
         smash.floor = (screen().second - navBar()).toFloat(); smash.burst(into, atWall(into), (0..999).random()); atWall(into).let { bump(it.x, it.y, 1.6f) }
-        v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); v.alpha = 1f; feels.value = Mood.Dizzy; going = Going.Flying; jolted = true; spin.v = 420f
+        feel(Thump.burst); v.alpha = 1f; feels.value = Mood.Dizzy; going = Going.Flying; jolted = true; spin.v = 420f
         when (into) { Wall.Left -> body.throwIt(1_300 * density, -700 * density); Wall.Right -> body.throwIt(-1_300 * density, -700 * density)
             Wall.Ceiling -> body.throwIt((-260..260).random() * density, 300 * density); Wall.Floor -> body.throwIt((-260..260).random() * density, -kotlin.math.sqrt(2 * Body.GRAVITY * 0.55f * screen().second / density) * density) }
     }

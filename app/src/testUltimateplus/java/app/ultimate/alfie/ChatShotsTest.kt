@@ -5,6 +5,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -44,6 +45,15 @@ class ChatShotsTest {
         val did = mutableListOf<String>(); val lines = listOf(Line(true, "I had a long day"), Line(false, "Oh, I hear you. Long days can really drain you. What kind of day was it?"), Line(true, "ugh, it's way too loud in here"), Line(false, "Want me to do that?", "volume down"))
         show { ChatPage(lines, null, "", {}, { did += it.offer!! }, {}, {}, {}) }
         assertEquals("nothing happens by itself", emptyList<String>(), did); save("chat"); compose.onNodeWithText("Volume down").performClick(); assertEquals(listOf("volume down"), did)
+    }
+    @Test fun talkingInTheChat() {
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        fun next(what: () -> Unit) { compose.runOnIdle(what); compose.mainClock.advanceTimeBy(300) }
+        val said = ArrayList<String>(); var got: ((String, Boolean) -> Unit)? = null; var sent = false
+        show { ChatPage(emptyList(), null, "", { said += it }, {}, {}, {}, {}, { g -> got = g; { send -> sent = send } }) }
+        compose.onNodeWithContentDescription("Talk").performClick(); next {}; next { got!!("how did I", false) }; compose.onNodeWithText("how did I").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done talking").performClick(); assertEquals(true, sent); next { got!!("How did I sleep?", true) }; assertEquals(listOf("How did I sleep?"), said)
+        compose.onNodeWithContentDescription("Talk").assertIsDisplayed()
     }
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
     @Test fun hisLab() { show { OrbitLab("Tools", {}, {}) }; save("lab-tools"); compose.onNodeWithText("Memory").assertDoesNotExist(); compose.onNodeWithText("Alfie\u2019s Lab").assertExists() }

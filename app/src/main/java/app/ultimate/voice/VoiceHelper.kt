@@ -96,6 +96,10 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     /** The last few turns of a chat with Alfie: in memory only, gone after five quiet minutes. */
     private val history = Conversation()
+    /** Which saved chat this talk is, or 0 when nothing was said yet. */
+    val chatId get() = history.id
+    /** Goes on where you were, typed or spoken. */
+    internal fun goOn(c: app.ultimate.alfie.Chat) = history.resume(c, android.os.SystemClock.elapsedRealtime())
 
     /** The likeliest of what the recogniser heard: the first one that is something to do, else the first. */
     fun understand(heard: List<String>): Say {
@@ -381,7 +385,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     /** The answer so far, while he is still thinking of the rest. */
     val growing = kotlinx.coroutines.flow.MutableStateFlow("")
 
-    private fun openChat(draft: String) = open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("draft", draft))
+    /** The whole chat, with what was just said in it. */
+    fun openChat(draft: String) = open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("draft", draft).putExtra("chat", history.id))
     private fun entry(installed: Boolean, draft: String) = AskRow(if (installed) "Keep talking" else "Give ${Called.now} a brain",
         if (installed) "Opens the chat" else "Free, private, works offline", null) { openChat(draft) }
 

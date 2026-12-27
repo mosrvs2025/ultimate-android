@@ -59,7 +59,7 @@ class RoomStore(private val dir: File) {
         if (snapshot && cur.exists() && curMeta.exists()) { cur.copyTo(File(d, "map.prev.gz"), true); curMeta.copyTo(File(d, "room.prev.json"), true) }
         val tmp = File(d, "map.tmp"); GZIPOutputStream(tmp.outputStream()).use { map.write(it) }
         if (!tmp.renameTo(cur)) { tmp.copyTo(cur, true); tmp.delete() }
-        curMeta.writeText(json(room))
+        curMeta.writeText(json(room)); changes++
         return room
     }
 
@@ -68,14 +68,15 @@ class RoomStore(private val dir: File) {
     /** Puts the space back as it was before its last update. */
     fun undo(id: String): Boolean {
         val d = File(dir, id); val pm = File(d, "map.prev.gz"); val pj = File(d, "room.prev.json"); if (!pm.exists() || !pj.exists()) return false
-        pm.copyTo(File(d, "map.bin.gz"), true); pj.copyTo(File(d, "room.json"), true); pm.delete(); pj.delete(); return true
+        pm.copyTo(File(d, "map.bin.gz"), true); pj.copyTo(File(d, "room.json"), true); pm.delete(); pj.delete(); changes++; return true
     }
-    private fun edit(id: String, f: (SavedRoom) -> SavedRoom) { list().firstOrNull { it.id == id }?.let { File(File(dir, id), "room.json").writeText(json(f(it))) } }
+    private fun edit(id: String, f: (SavedRoom) -> SavedRoom) { list().firstOrNull { it.id == id }?.let { File(File(dir, id), "room.json").writeText(json(f(it))); changes++ } }
     fun rename(id: String, name: String) = edit(id) { it.copy(name = name.trim().take(40).ifBlank { it.name }) }
     fun describe(id: String, kind: String, place: String) = edit(id) { it.copy(kind = kind, place = place.trim().take(40)) }
     /** Changes the things in a space (relabel or remove one). */
     fun editObjects(id: String, f: (List<RoomObject>) -> List<RoomObject>) = edit(id) { it.copy(objects = f(it.objects)) }
-    fun delete(id: String) { File(dir, id).deleteRecursively() }
+    fun delete(id: String) { File(dir, id).deleteRecursively(); changes++ }
+    companion object { /** Goes up whenever any room changes, so what is worked out from them isn't read again for nothing. */ @Volatile var changes = 0; private set }
     fun bytes(id: String): Long = File(dir, id).listFiles().orEmpty().sumOf { it.length() }
 
     private fun span(s: Span?) = s?.let { JSONObject().put("lo", it.lo.toDouble()).put("hi", it.hi.toDouble()).put("ok", it.complete) }
@@ -83,7 +84,7 @@ class RoomStore(private val dir: File) {
         val s = JSONObject().put("heading", r.stats.headingDeg.toDouble()).put("seen", r.stats.floorSeen.toDouble()).put("voxels", r.stats.voxels).put("conf", r.stats.confidence.name).put("src", r.stats.floorSource).put("csrc", r.stats.ceilingSource).put("notes", JSONArray(r.stats.notes)).put("walls", JSONArray().also { w -> r.stats.walls.forEach { x -> w.put(JSONArray().put(x.axis).put(x.pos.toDouble()).put(x.from.toDouble()).put(x.to.toDouble())) } })
         r.stats.floorY?.let { s.put("floor", it.toDouble()) }; r.stats.ceilingY?.let { s.put("ceil", it.toDouble()) }; span(r.stats.u)?.let { s.put("u", it) }; span(r.stats.v)?.let { s.put("v", it) }
         return JSONObject().put("v", 2).put("id", r.id).put("name", r.name).put("at", r.at).put("updated", r.updatedAt).put("kind", r.kind).put("place", r.place).put("stats", s).also { o -> r.heightM?.let { o.put("height", it.toDouble()) } }
-            .put("objects", JSONArray().also { a -> r.objects.forEach { o -> a.put(JSONObject().put("id", o.id).put("label", o.label).put("x", o.at.x.toDouble()).put("y", o.at.y.toDouble()).put("z", o.at.z.toDouble()).put("seen", o.seen).put("best", o.best.toDouble()).put("first", o.firstAt).put("last", o.lastAt).put("state", o.state).put("missed", o.missed)) } })
+            .put("objects", JSONArray().also { a -> r.objects.forEach { o -> a.put(JSONObject().put("id", o.id).put("label", o.label).put("x", o.at.x.toDouble()).put("y", o.at.y.toDouble()).put("z", o.at.z.toDouble()).put("seen", o.seen).put("best", o.best.toDouble()).put("first", o.firstAt).put("last", o.lastAt).put("state", o.state).put("missed", o.missed).also { x -> if (o.pin) x.put("pin", true); if (o.was.isNotEmpty()) x.put("was", JSONArray().also { w -> o.was.forEach { b -> w.put(JSONObject().put("x", b.at.x.toDouble()).put("y", b.at.y.toDouble()).put("z", b.at.z.toDouble()).put("by", b.by ?: "").put("from", b.from).put("to", b.to)) } }) }) } })
             .put("sessions", JSONArray().also { a -> r.sessions.forEach { x -> a.put(JSONObject().put("at", x.at).put("added", x.added).put("reinforced", x.reinforced).put("removed", x.removed).put("score", x.score.toDouble()).put("rms", x.rmsCm.toDouble()).put("voxels", x.voxels)) } }).toString()
     }
 
@@ -94,7 +95,7 @@ class RoomStore(private val dir: File) {
             RoomStats(if (s.has("floor")) s.getDouble("floor").toFloat() else null, if (s.has("ceil")) s.getDouble("ceil").toFloat() else null, s.getDouble("heading").toFloat(), span("u"), span("v"), s.getDouble("seen").toFloat(), s.getInt("voxels"),
                 runCatching { Confidence.valueOf(s.getString("conf")) }.getOrDefault(Confidence.LOW), List(n.length()) { n.getString(it) }, s.optString("src"), s.optString("csrc"),
                 (s.optJSONArray("walls") ?: JSONArray()).let { w -> List(w.length()) { i -> w.getJSONArray(i).let { x -> WallSeg(x.getInt(0), x.getDouble(1).toFloat(), x.getDouble(2).toFloat(), x.getDouble(3).toFloat()) } } }),
-            List(a.length()) { i -> a.getJSONObject(i).let { o -> RoomObject(o.getString("label"), P3(o.getDouble("x").toFloat(), o.getDouble("y").toFloat(), o.getDouble("z").toFloat()), o.getInt("seen"), o.getDouble("best").toFloat(), o.optString("id"), o.optLong("first"), o.optLong("last"), o.optString("state", "here"), o.optInt("missed")) } },
+            List(a.length()) { i -> a.getJSONObject(i).let { o -> RoomObject(o.getString("label"), P3(o.getDouble("x").toFloat(), o.getDouble("y").toFloat(), o.getDouble("z").toFloat()), o.getInt("seen"), o.getDouble("best").toFloat(), o.optString("id"), o.optLong("first"), o.optLong("last"), o.optString("state", "here"), o.optInt("missed"), o.optBoolean("pin"), (o.optJSONArray("was") ?: JSONArray()).let { w -> List(w.length()) { k -> w.getJSONObject(k).let { b -> Stood(P3(b.getDouble("x").toFloat(), b.getDouble("y").toFloat(), b.getDouble("z").toFloat()), b.optString("by").ifEmpty { null }, b.optLong("from"), b.optLong("to")) } } }) } },
             j.optString("kind", "room"), j.optString("place"),
             List(ss.length()) { i -> ss.getJSONObject(i).let { x -> ScanSession(x.getLong("at"), x.getInt("added"), x.getInt("reinforced"), x.getInt("removed"), x.getDouble("score").toFloat(), x.getDouble("rms").toFloat(), x.getInt("voxels")) } },
             j.optLong("updated", j.getLong("at")), if (j.has("height")) j.getDouble("height").toFloat() else null)

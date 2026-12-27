@@ -37,6 +37,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledIconButton
@@ -89,7 +90,7 @@ class ChatActivity : ComponentActivity() {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
         // What you talk about doesn't show in the list of recent apps.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800)) { finish() } } } }
+        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800), intent.getLongExtra("chat", 0L)) { finish() } } } }
     }
 }
 
@@ -99,7 +100,7 @@ internal enum class Step { Missing, Getting, Waiting, Checking, Trying, Ready }
 internal data class Line(val mine: Boolean, val words: String, val offer: String? = null, val from: List<Note> = emptyList())
 
 @Composable
-private fun ChatHome(draft: String, onExit: () -> Unit) {
+private fun ChatHome(draft: String, going: Long, onExit: () -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(if (BrainFile.ready(c)) Step.Ready else Step.Missing) }; var part by remember { mutableStateOf(0f) }; var wrong by remember { mutableStateOf<String?>(null) }; var manage by remember { mutableStateOf(false) }
     suspend fun settle() {
@@ -129,18 +130,21 @@ private fun ChatHome(draft: String, onExit: () -> Unit) {
             { any -> wrong = null; BrainGet.start(c, any); step = Step.Getting; part = 0f }, { pick.launch(arrayOf("*/*")) }, { BrainGet.stop(c); BrainFile.forget(c); step = Step.Missing }, onExit)
         manage -> { var facts by remember { mutableStateOf(Known.all(c)) }
             BrainManage(facts, { f -> facts = facts - f; Known.keep(c, facts) }, { scope.launch { Brain.remove(c); manage = false; step = Step.Missing } }) { manage = false } }
-        else -> Talk(draft, { manage = true }, onExit)
+        else -> Talk(draft, going, { manage = true }, onExit)
     }
 }
 
 @Composable
-private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
+private fun Talk(draft: String, going: Long, onManage: () -> Unit, onExit: () -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation(stays = true) }; val lines = remember { mutableStateListOf<Line>() }
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
     var lab by remember { mutableStateOf<String?>(null) }; var past by remember { mutableStateOf(false) }; val saved by ChatStore.all.collectAsState()
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.load(c); ScreenDays.runCatching { note(c) } } }
+    fun pickUp(x: Chat) { memory.resume(x, android.os.SystemClock.elapsedRealtime()); lines.clear(); x.lines.takeLast(80).forEach { l -> lines += Line(l.mine, l.text, from = l.from.map { Note(it, it.sees) }) } }
+    // Out of his card and into the chat: what you just said to him is here.
+    LaunchedEffect(Unit) { if (going != 0L) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.load(c) }.firstOrNull { it.id == going }?.let { if (lines.isEmpty()) pickUp(it) } }
     val tools = remember { (c.applicationContext as UltimateApp).tools }
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
@@ -185,21 +189,35 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
         fun fresh() { work?.cancel(); lines.clear(); memory.clear() }
         // Writing happens off the screen's thread, one after the other.
         fun off(f: () -> Unit) { scope.launch(kotlinx.coroutines.Dispatchers.IO) { f() } }
-        ChatHistory(saved.orEmpty(), saves, { x -> fresh(); memory.resume(x, android.os.SystemClock.elapsedRealtime()); x.lines.takeLast(80).forEach { l -> lines += Line(l.mine, l.text, from = l.from.map { Note(it, it.sees) }) }; past = false; app.ultimate.orb.Fresh.did(c, "chats") },
+        ChatHistory(saved.orEmpty(), saves, { x -> fresh(); pickUp(x); past = false; app.ultimate.orb.Fresh.did(c, "chats") },
             { fresh(); past = false }, { x -> off { ChatStore.star(c, x.id, !x.star) } }, { x -> if (x.id == memory.id) fresh(); off { ChatStore.delete(c, x.id) } }, { fresh(); off { ChatStore.clear(c) } }, { saves = it; ChatStore.setSaves(c, it) }, { past = false })
         return
     }
-    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit) { past = true }
+    ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit, onHear = { got -> hearing(c, got) }) { past = true }
+}
+
+/** Listens once, for the chat. [got] hears the words as they come, and at the end what you said, or null. Returns how to stop it: true to send what it has, false to drop it. */
+private fun hearing(c: android.content.Context, got: (String, Boolean) -> Unit): (Boolean) -> Unit {
+    val audio = c.getSystemService(android.media.AudioManager::class.java); val hold = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE).build(); audio.requestAudioFocus(hold)
+    val ear = app.ultimate.voice.VoiceEar(c, {}, { got(it, false) }) { r -> audio.abandonAudioFocusRequest(hold)
+        when (r) { is app.ultimate.voice.VoiceEar.Result.Heard -> null; is app.ultimate.voice.VoiceEar.Result.Failed -> r.why; else -> "I didn't hear anything. Try again." }?.let { android.widget.Toast.makeText(c, it, android.widget.Toast.LENGTH_LONG).show() }
+        got((r as? app.ultimate.voice.VoiceEar.Result.Heard)?.text.orEmpty(), true) }
+    ear.start(c.getSharedPreferences("voice", android.content.Context.MODE_PRIVATE).getBoolean("typing", false)); return { send -> if (send) ear.done() else { ear.cancel(); audio.abandonAudioFocusRequest(hold) } }
 }
 
 @Composable
 private fun Face(mood: Mood, size: Int) { val c = LocalContext.current; val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, mood, Modifier.size(size.dp)) }
 
 @Composable
-internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit, onPast: () -> Unit = {}) {
+internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay: (String) -> Unit, onDo: (Line) -> Unit, onStop: () -> Unit, onManage: () -> Unit, onExit: () -> Unit, onHear: (((String, Boolean) -> Unit) -> ((Boolean) -> Unit))? = null, onPast: () -> Unit = {}) {
     var text by remember { mutableStateOf(draft) }; val list = rememberLazyListState(); val name by Called.flow.collectAsState()
     LaunchedEffect(lines.size, growing) { val n = lines.size + if (growing != null) 1 else 0; if (n > 0) list.scrollToItem(n - 1, 100_000) }
     fun send() { onSay(text); text = "" }
+    // Talking instead of typing: it listens only while the button glows, and what you said is sent when you stop.
+    var ear by remember { mutableStateOf<((Boolean) -> Unit)?>(null) }; androidx.compose.runtime.DisposableEffect(Unit) { onDispose { ear?.invoke(false) } }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_STOP) { ear?.let { it(false); ear = null; text = "" } }
+    val talk = { onHear?.let { h -> var over = false; val stop = h { words, end -> if (end) { over = true; ear = null; if (words.isNotBlank()) text = words; if (text.isNotBlank()) send() } else text = words }; if (!over) ear = stop }; Unit }
+    val here = LocalContext.current; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) talk() }
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
@@ -216,9 +234,11 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             if (growing != null) item { Bubble(false, growing.ifEmpty { "…" }) }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(text, { text = it.take(800) }, Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(26.dp), placeholder = { Text("Say anything") },
+            OutlinedTextField(text, { text = it.take(800) }, Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(26.dp), placeholder = { Text(if (ear != null) "Listening" else "Say anything") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }))
             if (growing != null) FilledIconButton(onStop, Modifier.size(54.dp)) { Icon(Icons.Rounded.Stop, "Stop") }
+            else if (ear != null) FilledIconButton({ ear?.invoke(true) }, Modifier.size(54.dp)) { Icon(Icons.Rounded.Stop, "Done talking") }
+            else if (text.isBlank() && onHear != null) FilledIconButton({ if (here.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) talk() else ask.launch(android.Manifest.permission.RECORD_AUDIO) }, Modifier.size(54.dp)) { Icon(Icons.Rounded.Mic, "Talk") }
             else FilledIconButton({ send() }, Modifier.size(54.dp), enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
         }
     }

@@ -73,6 +73,16 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.66.0", listOf(
+            "I can take you to your things now. Scan a room once, ask me where your backpack is, and I'll stand on it in the camera and light up the way there.",
+            "Put earbuds in and you'll hear where it is: a ping from its side, faster as you get closer.",
+            "Point at your keys, wallet or medicine during a scan and tell me what they are. The camera can't recognize those, but I'll remember where you showed me.",
+            "I notice what moved. Scan again and I'll say your backpack used to be by the bed, and where it usually is once I know.",
+            "Your watch leads you too: one long buzz means right, two short ones mean left. Update the watch app first.",
+            "If the room is too dark for the camera, I turn the phone's light on.",
+            "Tap me and our chat is right there. Talk, or tap Message to type, and it stays one conversation. The chat has a microphone now too.",
+            "Throw me and you feel how hard I hit: a light tap, a heavy thud, a wet splat. Break the glass and it shatters in your hand.",
+        ), tries = listOf("roomscan", "watch")),
         Entry("3.65.0", listOf(
             "Ask me about any two things in your life, like whether you sleep better on days you walk more. I compare your last month right here on this phone.",
             "If I can't tell, I say so. I need at least five days of each, and I check that it isn't just chance.",
