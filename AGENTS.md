@@ -46,16 +46,16 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.69.0**. Change this in the same pull request as the work.
+As of **3.70.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0. Not tried on a phone yet |
-| **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`). Missing: answering about a past day from the diary in the chat | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0, in its checks |
+| **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`). Missing: answering about a past day from the diary in the chat | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
 | Finger taps felt by the watch, taught by the camera (`FingerTaps.kt`: `TapEye`, `Knocks`, `TapLesson`). Missing: the camera screen, a faster motion stream from the watch, spotting on the watch itself, choosing what each finger does. How well a real wrist does is unknown until it is tried | `claude/ask-anything` | Rules tested on made-up hands and knocks only |
-| Squeeze picks the smallest size that still looks the same: try a few seconds at several rates on the phone's own encoder, compare, then do the whole video | none yet | Planned |
+| **Smart sizes in Squeeze**: a few seconds tried on the phone's own encoder, then the smallest that still looks the same (`squeeze/model/SameLook.kt`, `engine/SameLookTrial.kt`). Missing: making it the default, once it is tried on phones | `claude/squeeze-same` | 3.70.0, in its checks |
 
 Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A picture is answered in a couple of seconds.
 

@@ -18,7 +18,9 @@ class SameLookTest {
     }
     @Test fun itLooksAllOver() { for ((w, h) in listOf(1920 to 1080, 1080 to 1920, 3840 to 2160, 64 to 48)) { val s = SameLook.spots(w, h); assertTrue(s.size in 1..3_000); assertEquals(s.size, s.toSet().size); assertTrue(s.all { it.first + 8 <= w && it.second + 8 <= h }); if (w > 100) for (q in 0..1) assertTrue(s.count { it.second * 2 / h == q } > 1_000 && s.count { it.first * 2 / w == q } > 1_000) } }
     @Test fun moreChangedIsMoreLost() {
-        val r = Random(1); val a = IntArray(64 * 200) { 60 + (it % 64) * 2 }; assertEquals(0.0, SameLook.lost(a, a), 1e-9); fun off(n: Int) = SameLook.lost(a, IntArray(a.size) { (a[it] + r.nextInt(2 * n + 1) - n).coerceIn(0, 255) }); assertTrue(off(4) in 0.0001..0.1); assertTrue(off(20) > off(4) * 3)
+        val r = Random(1); val a = IntArray(64 * 200) { 60 + (it % 64) * 2 }; assertEquals(0.0, SameLook.lost(a, a), 1e-9)
+        fun off(n: Int) = SameLook.lost(a, IntArray(a.size) { (a[it] + r.nextInt(2 * n + 1) - n).coerceIn(0, 255) })
+        assertTrue(off(4) in 0.0001..0.1); assertTrue(off(20) > off(4) * 3)
         assertEquals(255, SameLook.luma(-1)); assertEquals(0, SameLook.luma(0xFF000000.toInt()))
     }
     private val src = Source(42_000_000, 20_000, 1920, 1080, 30f, 16_600_000, 128_000, true, false, "video/avc"); private val caps = Capabilities(hevc = true, av1 = false)
