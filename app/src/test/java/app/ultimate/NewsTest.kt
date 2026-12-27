@@ -89,13 +89,15 @@ class NewsTest {
     }
 
     @Test fun theVersionPageHasTheNewsAndTakesYouThere() {
-        page("3.56.0"); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
+        // The newest note that is tried on home, whichever version that is: older ones drop off the page.
+        val (note, hint) = Changelog.entries.take(5).firstNotNullOf { v -> v.notes.zip(TryIt.of(v)).firstOrNull { (_, g) -> g?.to == "home" && g.hint != null }?.let { (n, g) -> n to g!!.hint } }
+        page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
-        to(hasContentDescription("Try it: Home is a galaxy now", substring = true)); save("news-try")
-        compose.onNodeWithContentDescription("Try it: Home is a galaxy now", substring = true).performClick(); settle()
+        to(hasContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true)); save("news-try")
+        compose.onNodeWithContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true).performClick(); settle()
         var i: Intent? = shadowOf(me).nextStartedActivity; while (i != null && i.component?.className != HomeActivity::class.java.name) i = shadowOf(me).nextStartedActivity
-        assertNotNull("it goes home", i); assertEquals("Tilt your phone, then touch an empty spot", org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
+        assertNotNull("it goes home", i); assertEquals(hint, org.robolectric.shadows.ShadowToast.getTextOfLatestToast())
     }
 
     @Test fun theHistoryOpensAndIsSearched() {

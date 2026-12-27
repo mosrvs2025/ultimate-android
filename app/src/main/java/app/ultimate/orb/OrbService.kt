@@ -4,6 +4,7 @@ import app.ultimate.drive.ParkTalk
 
 import app.ultimate.core.orSay
 import app.ultimate.capture.Record
+import app.ultimate.lens.Lens
 import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateLook
 import app.ultimate.keeps.KeepTalk
@@ -28,6 +29,7 @@ import app.ultimate.voice.VoiceActivity
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.ui.draw.drawBehind
 import app.ultimate.home.HomeLayout
 
@@ -1267,6 +1269,7 @@ class OrbService : Service() {
             OrbAction("clips", "Clipboard", tools.firstOrNull { it.id == "clips" }?.icon ?: Icons.Rounded.AutoAwesome, "clips"),
             OrbAction("recorder", "Record", tools.firstOrNull { it.id == "recorder" }?.icon ?: Icons.Rounded.AutoAwesome, "recorder"),
             OrbAction("voice", "Talk", Icons.Rounded.Mic, null),
+            OrbAction("lens", "Camera", Icons.Rounded.PhotoCamera, null),
             OrbAction("keep", "Save moment", Icons.Rounded.Favorite, null),
             chakraAction,
             OrbAction("terminal", "Terminal", tools.firstOrNull { it.id == "terminal" }?.icon ?: Icons.Rounded.AutoAwesome, "terminal"),
@@ -1323,7 +1326,7 @@ class OrbService : Service() {
                 onPin = { pinned.value = togglePin(it).toSet() }, onPick = { a ->
                 prefs.edit().putInt("use.${a.key}", prefs.getInt("use.${a.key}", 0) + 1).apply()
                 // Record asks which: voice, video or the screen. The next tap starts it.
-                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
+                close { if (a.key == "voice") VoiceActivity.open(this) else if (a.key == "lens") Lens.open(this) else if (a.key == "keep") Keeps.get(this).saveSeen() else if (a.key == "recorder") runCatching { startActivity(Record.ask(this)) }.orSay(this) else launch(a.toolId, a.source) }
             }) { close() }
         }
         orbView?.visibility = View.INVISIBLE

@@ -1,6 +1,7 @@
 package app.ultimate.alfie;
 
 import com.google.ai.edge.litertlm.Backend;
+import com.google.ai.edge.litertlm.Content;
 import com.google.ai.edge.litertlm.Contents;
 import com.google.ai.edge.litertlm.Conversation;
 import com.google.ai.edge.litertlm.ConversationConfig;
@@ -22,20 +23,21 @@ public final class LmBridge implements AutoCloseable {
 
     private final Engine engine;
 
-    public LmBridge(String model, boolean gpu, String cache, int room) {
-        engine = new Engine(new EngineConfig(model, gpu ? new Backend.GPU() : new Backend.CPU(), null, null, room, null, cache));
+    /** [eyes]: whether it can be shown pictures too, which takes more memory. */
+    public LmBridge(String model, boolean gpu, String cache, int room, boolean eyes) {
+        engine = new Engine(new EngineConfig(model, gpu ? new Backend.GPU() : new Backend.CPU(), eyes ? (gpu ? new Backend.GPU() : new Backend.CPU()) : null, null, room, eyes ? 1 : null, cache));
         engine.initialize();
     }
 
-    /** [turns]: you, him, you, him. [cool]: always the likeliest word. */
-    public String ask(String system, List<String> turns, String said, boolean cool, int most, long patience, Heard heard) throws Exception {
+    /** [turns]: you, him, you, him. [picture]: the path of one to look at, or null. [cool]: always the likeliest word. */
+    public String ask(String system, List<String> turns, String said, String picture, boolean cool, int most, long patience, Heard heard) throws Exception {
         List<Message> before = new ArrayList<>();
         for (int i = 0; i < turns.size(); i++) before.add(i % 2 == 0 ? Message.Companion.user(turns.get(i)) : Message.Companion.model(turns.get(i)));
         SamplerConfig how = cool ? new SamplerConfig(1, 1.0, 0.01, 1) : new SamplerConfig(40, 0.9, 0.7, (int) (System.nanoTime() & 0x7fffffff));
         ConversationConfig set = new ConversationConfig(Contents.Companion.of(system), before, Collections.emptyList(), how, false, null, Collections.<String, Object>singletonMap("enable_thinking", false), null, false, most);
         StringBuilder all = new StringBuilder(); CountDownLatch end = new CountDownLatch(1); Throwable[] bad = new Throwable[1]; boolean[] enough = new boolean[1];
         try (Conversation c = engine.createConversation(set)) {
-            c.sendMessageAsync(said, new MessageCallback() {
+            c.sendMessageAsync(picture == null ? Contents.Companion.of(said) : Contents.Companion.of(new Content.ImageFile(picture), new Content.Text(said)), new MessageCallback() {
                 @Override public void onMessage(Message m) {
                     if (enough[0]) return;
                     String t = m.toString(); if (t.isEmpty()) return;

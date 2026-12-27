@@ -101,11 +101,12 @@ internal fun Modifier.squish(to: Float = 0.93f) = composed {
 @Composable
 internal fun RollingTime(time: String, style: TextStyle, modifier: Modifier = Modifier) {
     if (!motionOn()) { Text(time, modifier, style = style); return }
+    val stars = LocalGalaxy.current != null && LocalEffects.current.stars
     Row(modifier.clearAndSetSemantics { text = AnnotatedString(time) }) {
         time.forEachIndexed { i, ch ->
             // Counted from the end, so 9:59 to 10:00 keeps each digit in its own column.
             key(time.length - i) {
-                AnimatedContent(ch, transitionSpec = {
+                if (stars) StarDigit(ch, style) else AnimatedContent(ch, transitionSpec = {
                     (slideInVertically(spring(0.7f, Spring.StiffnessLow)) { it / 2 } + fadeIn(tween(220))) togetherWith (slideOutVertically(tween(220)) { -it / 2 } + fadeOut(tween(160)))
                 }, label = "digit") { Text(it.toString(), style = style) }
             }

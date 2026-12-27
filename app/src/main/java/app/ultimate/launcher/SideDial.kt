@@ -278,6 +278,8 @@ internal fun SideDial(cards: List<SideCard>, start: SideFace?, onRest: (SideFace
                 scope.launch { pos.snapTo(if (loops) to else DialMath.pull(to, cardsNow.size)) }
             }
         }, contentAlignment = Alignment.Center) {
+        // The glass stays where it is and the cards turn through it.
+        androidx.compose.foundation.layout.Spacer(Modifier.fillMaxWidth().height(94.dp).pane(1, 24.dp))
         for (i in round) {
             val c = cards[Math.floorMod(i, n)]
             val isFront = i == at

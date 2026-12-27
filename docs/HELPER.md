@@ -124,3 +124,12 @@ Floating helper has a wardrobe: 14 outfits, or mix 9 colors, 14 hats, 9 things f
 His name is yours to choose (`Called`, 14 letters at most, Alfie until you change it), and he has six ways of talking (`Temper`) for when you play with him. You can say all of it too:
 "your name is Max", "wear a wizard hat", "dress up as a pirate", "take off your hat", "be grumpy", "change your outfit" (`DressTalk`). The recorded voice lines were made for the name Alfie and the
 cheeky manner; other lines are spoken by the voice model if you downloaded it, else by the phone's own voice.
+
+## His camera (3.62.0)
+
+Opens from his menu (Camera), his page, or "look at this". It runs only while it is on the screen and never films. The shutter saves an ordinary photo to the gallery. Codes are read on
+the phone as you point; each one becomes a button and nothing happens until you tap it. Tapping his face holds one picture, which is not saved: with his brain in you can ask about it or
+have it read, and what it reads becomes buttons too (call, email, open, add to calendar, copy). "Remember where this is" keeps a small picture and your words in the app's private storage,
+left out of backups; asking "where's my ..." finds it again, and Forget this deletes it. He can be wrong about what he sees. The camera itself has not been tried on a phone yet.
+
+"Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.

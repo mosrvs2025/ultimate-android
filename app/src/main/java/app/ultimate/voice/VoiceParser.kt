@@ -36,6 +36,8 @@ sealed interface Say {
     data class Hop(val to: String) : Say
     /** Record the screen or film with the camera; null stops it. */
     data class Film(val what: app.ultimate.capture.Mode?) : Say
+    /** Look at something with his camera. */
+    data object Look : Say
     /** Off to bed. */
     data object Night : Say
     data object Help : Say
@@ -69,6 +71,7 @@ class VoiceParser(apps: List<AskName>) {
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
         if (NIGHT.matches(t)) return Say.Night
+        if (app.ultimate.lens.Lens.asked(t)) return Say.Look
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
         if (Regex("(?:start |begin )?(?:record|recording|film|filming|take|shoot)(?: a| the| some)?(?: background)? video(?: in the background| with the screen off)?|(?:start |begin )?filming(?: this| in the background| with the screen off)|film (?:this|in the background|with the screen off)|(?:start |open )?(?:the |a )?background (?:video|camera)(?: recorder| recording)?").matches(t)) return Say.Film(app.ultimate.capture.Mode.Camera)
         if (Regex("(?:stop|end|finish) (?:filming|(?:the |my )?(?:screen|video|background)(?: video)? ?(?:recording|recorder)?|recording (?:the |my )?(?:screen|video))").matches(t)) return Say.Film(null)

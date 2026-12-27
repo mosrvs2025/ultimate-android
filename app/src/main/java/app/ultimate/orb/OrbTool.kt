@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.BubbleChart
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.Icon
@@ -103,6 +104,10 @@ private fun OrbScreen(onExit: () -> Unit) {
                     Column(Modifier.weight(1f)) { Text(if (has) "Talk with $name" else "Give $name a brain", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text(if (has) "About anything. It all stays on this phone." else "Then you can talk about anything, with no internet. A 2.6 GB download.", style = MaterialTheme.typography.bodySmall) }
                     Icon(Icons.Rounded.AutoAwesome, null)
                 }
+            }
+            if (app.ultimate.lens.Lens.here) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).clickable { app.ultimate.lens.Lens.open(context) }.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) { Text("Camera", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Takes photos, reads codes and text, and remembers where you put things.", style = MaterialTheme.typography.bodySmall) }
+                Icon(Icons.Rounded.PhotoCamera, null)
             }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

@@ -28,6 +28,7 @@ import android.text.format.DateFormat
 import app.ultimate.alfie.Conversation
 import app.ultimate.alfie.Known
 import app.ultimate.alfie.LocalChat
+import app.ultimate.lens.Lens
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
@@ -122,6 +123,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Fact -> { Known.keep(app, Known.add(Known.all(app), s.text)); VoiceReply("Got it, I'll remember", s.text, listOf(AskRow("What I know about you", "") { openChat("") }), spoken = "Got it, I'll remember.") }
         is Say.Dress -> dress(s.what)
         is Say.Film -> film(s.what)
+        Say.Look -> if (!Lens.here) VoiceReply("My camera isn't part of this app") else VoiceReply("Show me", spoken = "", done = true) { open(Lens.page(app)) }
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)

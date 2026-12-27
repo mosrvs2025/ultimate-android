@@ -185,7 +185,7 @@ internal fun HomeDock(
         }
         // No clip: a lifted icon can be carried up out of the dock to take it out.
         .background(Brush.verticalGradient(listOf(look.fg.copy(alpha = 0.085f), look.fg.copy(alpha = 0.045f))), shape)
-        .border(1.dp, Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.32f), th.b.copy(alpha = 0.20f))), shape).sheen(LocalTilt.current, (24f + 6f * g).dp)
+        .border(1.dp, Brush.horizontalGradient(listOf(th.a.copy(alpha = 0.32f), th.b.copy(alpha = 0.20f))), shape).pane(0, (24f + 6f * g).dp).sheen(LocalTilt.current, (24f + 6f * g).dp)
         .pointerInput(bar) {
             // A taskbar stays one size.
             if (!bar) detectVerticalDragGestures(onDragStart = { lastDy = 0f }, onDragEnd = { settle() }, onDragCancel = { settle() }) { c, dy ->

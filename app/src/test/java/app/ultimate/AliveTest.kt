@@ -77,3 +77,21 @@ class AliveTest {
         assertNotNull(s.getOrNull(f)); assertTrue(s[f].z > 0.9f); assertEquals(null, GlobeMath.hit(s, 3f, 3f, 0.2f))
     }
 }
+
+class PaneTest {
+    @Test fun `a pane asks for a new picture only when it really moved`() {
+        val f = AliveField(); f.pane(1, 50f, 60f, 20f, 10f, 8f); assertEquals(1, f.paneTurn); f.pane(1, 50f, 60f, 20f, 10f, 8f); assertEquals(1, f.paneTurn)
+        f.pane(1, 0f, 0f, 0f, 0f, 0f); assertEquals(2, f.paneTurn); assertTrue("gone", f.panes.all { it == 0f })
+    }
+}
+
+class WhirlTest {
+    @Test fun `a circle swings the sky round, and it comes to rest by itself`() {
+        val f = AliveField(); f.whirl(1); assertEquals("nothing moves while it may not", 0f, f.swing, 0f)
+        f.beating = true; f.whirl(1); var fast = 0f
+        repeat(600) { f.step(1 / 60f); fast = maxOf(fast, kotlin.math.abs(f.swing)) }
+        assertTrue("$fast", fast in 2f..4.2f); assertTrue("${f.swung}", kotlin.math.abs(f.swung) in 3f..6f); assertEquals(0f, f.swing, 0f)
+        val g = AliveField(); g.beating = true; g.whirl(-1); repeat(600) { g.step(1 / 60f) }; assertEquals("the other way", -f.swung, g.swung, 0.01f)
+    }
+    @Test fun `only circles reach the sky`() { assertEquals(1, app.ultimate.launcher.Whirls.way("circle_right")); assertEquals(-1, app.ultimate.launcher.Whirls.way("circle_left")); assertEquals(null, app.ultimate.launcher.Whirls.way("cast")) }
+}

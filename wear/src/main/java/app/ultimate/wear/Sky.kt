@@ -100,6 +100,7 @@ private class Galaxy {
         fun f(n: String, a: Float, b: Float) = shader.setFloatUniform(n, a, b)
         f("size", size.width, size.height); f("origin", 0f, 0f); f("time", sky.clock + 60f); f("px", density); f("light", -9_999f, -9_999f); f("glow", 0f); f("lean", sky.lean.x, sky.lean.y); f("quiet", quiet)
         shader.setFloatUniform("tintA", 0.24f, 0.86f, 0.82f); shader.setFloatUniform("tintB", 0.56f, 0.49f, 1f)
+        shader.setFloatUniform("glass0", 0f, 0f, 0f, 0f); shader.setFloatUniform("glass1", 0f, 0f, 0f, 0f); shader.setFloatUniform("glassR", 0f, 0f); f("spin", 0f, 0f)
         for (i in 0 until 4) shader.setFloatUniform("r$i", sky.rings[i * 4], sky.rings[i * 4 + 1], sky.rings[i * 4 + 2], sky.rings[i * 4 + 3])
         drawRect(ShaderBrush(shader))
     }

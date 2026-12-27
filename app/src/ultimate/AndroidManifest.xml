@@ -92,6 +92,7 @@
         <!-- Ultimate's home screen. Android only uses it after you choose it as your home app (Home screen tool), and you can switch back any time. -->
         <!-- The voice helper: a card over whatever is open. It uses the microphone only while it is on screen. It becomes the phone's
              assistant only if the user picks it in Android's settings. -->
+        <activity android:name="app.ultimate.lens.LensActivity" android:exported="false" android:label="Camera" android:launchMode="singleTop" android:windowSoftInputMode="adjustResize" />
         <activity android:name="app.ultimate.alfie.ChatActivity" android:exported="false" android:label="Chat" android:windowSoftInputMode="adjustResize" />
         <!-- The graphics chip, for his brain. Phones without these use the processor. -->
         <uses-native-library android:name="libOpenCL.so" android:required="false" />
