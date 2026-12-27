@@ -79,7 +79,7 @@ internal fun TapsCard(enabled: Boolean, onTeach: () -> Unit) {
         val m = model
         Text(if (m == null) "Tap a table with one finger, twice, and your phone does something. Your camera teaches your watch what each finger feels like. It takes about three minutes." else "Lift your wrist so the watch lights up, then tap the same finger twice.", style = MaterialTheme.typography.bodyMedium)
         if (m != null) {
-            Text(when { !on -> "Now turn on Finger taps in Ultimate+ on your watch."; !enabled -> "Turn on the switch at the top of this page, so your watch may control the phone."; last != null -> "Last: ${last!!.words}"; else -> "Ready." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            Text(when { !on -> "Now turn on Finger taps on your watch: Ultimate+, Magic."; !enabled -> "Turn on the switch at the top of this page, so your watch may control the phone."; last != null -> "Last: ${last!!.words}"; else -> "Ready." }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
             m.fingers.forEach { f -> var menu by remember { mutableStateOf(false) }; var act by remember { mutableStateOf(WatchTaps.action(c, f)) }
                 Row(Modifier.fillMaxWidth().clickable { menu = true }.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(f.words, Modifier.weight(1f), fontWeight = FontWeight.Medium); Text(AirActions.CHOICES.firstOrNull { it.first == act }?.second ?: "Nothing", color = MaterialTheme.colorScheme.primary)

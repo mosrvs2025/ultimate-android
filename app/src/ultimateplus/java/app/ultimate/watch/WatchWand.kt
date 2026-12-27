@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
 import app.ultimate.air.AirActions
 import app.ultimate.air.PhoneActions
+import app.ultimate.air.SpellBook
 import app.ultimate.launcher.Whirls
 import app.ultimate.air.WandSpells
 import app.ultimate.core.GlassCard
@@ -57,6 +58,7 @@ object WatchWand {
 
     fun receive(app: UltimateApp, text: String, now: Long = System.currentTimeMillis(), send: (String) -> Unit = { WatchLink.sendToWatch(app, it) }): Boolean {
         if (!text.startsWith("wand:")) return false
+        if (text == SpellBook.ASK) { send(SpellBook.write(SpellBook.Book(WatchLink.enabled(app), WandSpells.ALL.associate { s -> val a = action(app, s); s.key to (AirActions.CHOICES.firstOrNull { it.first == a }?.second ?: "Nothing") }))); return true }
         val word = WandSpells.parse(text) ?: return true
         if (word == "on" || word == "off") { on.value = word == "on"; prefs(app).edit().putBoolean("wand", on.value).apply(); return true }
         if (!WatchLink.enabled(app)) { if (word != "faded") send("wand:locked"); return true }
@@ -95,7 +97,7 @@ internal fun WandCard(enabled: Boolean) {
     GlassCard(title = "Magic wand", live = on && enabled, accent = Liquid.teal) {
         Text("Lift your wrist and twist it there, back and there again. It buzzes twice: your next move is the spell. Works with this screen off.", style = MaterialTheme.typography.bodyMedium)
         Text(when {
-            !on -> "Turn on Magic wand in Ultimate+ on your watch."
+            !on -> "Turn on Magic wand on your watch: Ultimate+, Magic."
             !enabled -> "Turn on the switch at the top of this page, so your watch may control the phone."
             last != null -> "Last spell: ${last!!.first}"
             else -> "Ready."

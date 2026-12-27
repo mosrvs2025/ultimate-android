@@ -64,6 +64,6 @@ internal fun WaveCard(on: Boolean) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(14.dp)) {
         Text(if (on) "Wave at ${app.ultimate.orb.Called.now} is on" else "Wave at ${app.ultimate.orb.Called.now}", fontWeight = FontWeight.SemiBold)
         Text(if (on) "Lift your watch hand and wave. He waves back, and you feel it on your wrist. Your watch looks for it only while this screen is on and he is out."
-        else "Lift your watch hand and wave, and he waves back. Turn it on in Ultimate+ on your watch.", style = MaterialTheme.typography.bodySmall)
+        else "Lift your watch hand and wave, and he waves back. Turn it on on your watch: Ultimate+, Magic.", style = MaterialTheme.typography.bodySmall)
     }
 }

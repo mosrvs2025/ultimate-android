@@ -417,6 +417,9 @@
         <!-- Movement recording: keeps the sensors and GPS running with the screen off; shown with Stop the whole time. -->
         <service android:name=".movement.MovementService" android:exported="false" android:foregroundServiceType="location" />
         <service android:name=".mesh.MeshService" android:exported="false" android:foregroundServiceType="connectedDevice|microphone" />
+        <!-- This phone's camera on the owner's watch: a screen that shows what the watch sees, only while it is open. Not exported. -->
+        <activity android:name=".watch.WatchEyeActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" android:taskAffinity="app.ultimate.watcheye"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
         <!-- Starts camera mode when one of the owner's own phones asks and the owner allowed that phone on this one. Not exported. -->
         <activity android:name="app.ultimate.mesh.CameraArmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="app.ultimate.camarm" android:theme="@android:style/Theme.Translucent.NoTitleBar" />

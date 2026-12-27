@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.74.0
+- Your watch app is new. Alfie sits in the middle and everything circles him, so you turn the ring instead of scrolling a list.
+- What you probably want is in front: music while it plays, or what you open most at this time of day.
+- Music has its own page on the watch, with the song's name. Turn the edge for volume.
+- Magic shows each trick with a small moving picture, so you see how to wave, cast, tap or flick. What the watch shares is on Your watch.
+- My devices on the watch now starts with your own phone: ring it, light it, or see through its camera. It needs no Octopus Mesh.
+- See through my phone turns the watch into a viewfinder with a shutter. The phone shows what the watch sees and stops when you leave.
+- The magic wand teaches you: it shows the twist, tells you when to cast, and says what each spell does.
+- Opening the watch app no longer keeps the screen lit, unless it is reading your movement.
+
 ## 3.73.0
 - Race your best workout. Your best set stands beside you in the camera as a ghost and does it again at the pace you did it.
 - It tells you when you're ahead, two behind, or past your best. A better set becomes the next one to race.

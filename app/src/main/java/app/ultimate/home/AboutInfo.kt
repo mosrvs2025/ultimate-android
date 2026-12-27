@@ -73,6 +73,16 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.74.0", listOf(
+            "Your watch app is new. Alfie sits in the middle and everything circles him, so you turn the ring instead of scrolling a list.",
+            "What you probably want is in front: music while it plays, or what you open most at this time of day.",
+            "Music has its own page on the watch, with the song's name. Turn the edge for volume.",
+            "Magic shows each trick with a small moving picture, so you see how to wave, cast, tap or flick. What the watch shares is on Your watch.",
+            "My devices on the watch now starts with your own phone: ring it, light it, or see through its camera. It needs no Octopus Mesh.",
+            "See through my phone turns the watch into a viewfinder with a shutter. The phone shows what the watch sees and stops when you leave.",
+            "The magic wand teaches you: it shows the twist, tells you when to cast, and says what each spell does.",
+            "Opening the watch app no longer keeps the screen lit, unless it is reading your movement.",
+        ), tries = listOf("watch")),
         Entry("3.73.0", listOf(
             "Race your best workout. Your best set stands beside you in the camera as a ghost and does it again at the pace you did it.",
             "It tells you when you're ahead, two behind, or past your best. A better set becomes the next one to race.",

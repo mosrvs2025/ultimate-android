@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.73.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.74.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.73.0**, versionCode **281** (`app/build.gradle.kts`) |
-| Watch app | **1.27.0**, versionCode **28** (`wear/build.gradle.kts`) |
+| Version | **3.74.0**, versionCode **282** (`app/build.gradle.kts`) |
+| Watch app | **1.28.0**, versionCode **29** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -210,6 +210,8 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**The watch app** (watch 1.28.0, 3.74.0): `Orbit.kt` is the first screen, Alfie with `Planet`s round him; `Ring` is its geometry, `Front` and `Habit` (kept on the watch) choose what comes first. `MusicActivity` asks the phone with `NowWire` ("now?", answered by `WatchNow`) while it is showing. `MagicActivity` has the hand tricks, one to a page. `MoreActivity` has the switches. `WristEngine` reads flicks and the live stream for whichever page shows. `WatchPagesTest` draws the real pages; run with `-Pscreenshots` to look at them. My devices always starts with the linked phone (`WatchDevices.phone`), mesh or not. `WatchEyeActivity` is that phone's camera for the watch: a visible screen, never a service, open only while the watch asks. `WandActivity` teaches the wand, with `SpellBook` saying what each spell does. A new watch feature is a `Planet`, a `Trick` or a row in `MoreList`, never a new list.
+
 **Race your best** (3.73.0, watch 1.27.0): Health → Workouts → camera → Race my best. `health/Ghost.kt`: `GhostRecorder` writes the joints eight times a second and when each rep was done, `GhostStore` keeps one per exercise (`files/ghosts`, only a better set replaces it), `GhostPlace` sizes it to you and puts it at your side (above you on the floor), `GhostRace` says the few things worth hearing. `GhostUi.kt` draws it. `CoachBuzz` (shared) is what the watch feels. Tried on made-up bodies only.
 
 **Finger taps** (3.72.0, watch 1.26.0): Watch → Finger taps. `shared/.../air/Knocks.kt` is on both: the watch finds each knock (`Knocks`), sends its 72 numbers and time (`TapWire`), never the movement around it. `TeachTaps` (camera) names the finger with `TapEye`; `TapCourse` runs the lesson: ten taps a finger, ten ordinary knocks, then every tap guessed from the rest, and fingers under 7 in 10 are left out. The watch keeps the result (`TapModel`, five nearest) and `TapsService` works alone while its screen is lit; two taps of one finger (`TapTwice`) send its name. Tried on made-up knocks only.

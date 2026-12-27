@@ -65,6 +65,7 @@ object WatchLink {
         // Cameras on the watch: read-only, so not behind "Watch controls the phone".
         if (WatchCamFeed.receive(app, text)) return
         if (WatchDevices.receive(app, text)) return
+        if (WatchNow.receive(app, text)) return
         if (WatchWave.receive(app, text)) return
         if (WatchWand.receive(app, text)) return
         if (WatchTaps.receive(app, text)) return

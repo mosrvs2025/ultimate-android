@@ -90,7 +90,8 @@ internal fun TeachTaps(onDone: () -> Unit) {
     val open by WatchTaps.open.collectAsStateWithLifecycle(); var go by remember { mutableIntStateOf(0) }; var front by rememberSaveable { mutableStateOf(true) }
     val course = remember(go) { TapCourse(WatchTaps.model.value?.taught.orEmpty().map { (l, x) -> GestureModel.Sample(l, x) }) }; val eye = remember(go, front) { TapEye() }
     var view by remember(go) { mutableStateOf(course.view()) }; var look by remember { mutableStateOf<HandLook?>(null) }; var saw by remember { mutableStateOf<Pair<Finger, Int>?>(null) }
-    DisposableEffect(Unit) { screen.keepScreenOn = true; WatchTaps.load(c); WatchLink.sendToWatch(c, "taps:hello?"); onDispose { screen.keepScreenOn = false } }
+    DisposableEffect(Unit) { screen.keepScreenOn = true; WatchTaps.load(c); onDispose { screen.keepScreenOn = false } }
+    LaunchedEffect(open) { while (!open) { WatchLink.sendToWatch(c, "taps:hello?"); kotlinx.coroutines.delay(3_000) } }
     fun seen() { val was = view.stage; view = course.view(); if (was != TapCourse.Stage.Done && view.stage == TapCourse.Stage.Done) course.model?.let { WatchTaps.keep(c, it); Fresh.did(c, "taps") } }
     DisposableEffect(course) { WatchTaps.ear = { k -> course.felt(k.at, k.x); seen() }; onDispose { WatchTaps.ear = null } }
     TeachTapsPage(view, course.tooFew, allowed, open, look, front, saw, onDone, { ask.launch(Manifest.permission.CAMERA) }, { front = !front; look = null }, { course.skip(it); seen() }, { course.enough(); seen() }, { go++; saw = null }) {
@@ -108,8 +109,8 @@ internal fun TeachTapsPage(v: TapCourseView, tooFew: Boolean, allowed: Boolean, 
             if (!allowed) { Text("The camera has to see your fingers", style = say.titleLarge, fontWeight = FontWeight.SemiBold); Text("It looks for which finger comes down, only while this page is open. No picture is kept or sent.", style = say.bodyLarge); Button(onAllow) { Text("Allow the camera") }; return@Column }
             val next = v.next; val hand = look?.points != null
             Column(Modifier.heightIn(min = 92.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(when { !open -> "Open Finger taps on your watch"; v.stage == TapCourse.Stage.Moving -> "Now move around"; tooFew -> "Two fingers are the least"; !hand -> "Show me your watch hand"; else -> next?.words.orEmpty() }, style = say.headlineMedium, fontWeight = FontWeight.SemiBold)
-                Text(when { !open -> "It's in Ultimate+, a little way down. Keep it open, and wear the watch snugly."
+                Text(when { !open -> "Open Ultimate+ on your watch"; v.stage == TapCourse.Stage.Moving -> "Now move around"; tooFew -> "Two fingers are the least"; !hand -> "Show me your watch hand"; else -> next?.words.orEmpty() }, style = say.headlineMedium, fontWeight = FontWeight.SemiBold)
+                Text(when { !open -> "Finger taps comes up there by itself. Wear the watch snugly."
                     v.stage == TapCourse.Stage.Moving -> "Type, clap, put things down, scratch your head. No finger taps. That's how it learns what to ignore."
                     tooFew -> "Go back and start again to use more of them."
                     !hand -> "Lean the phone on something, and lay your hand on the table in front of it, flat and with all five fingers in the picture."
