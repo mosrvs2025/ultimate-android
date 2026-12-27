@@ -1,0 +1,66 @@
+# Start here (any AI or person working on Ultimate)
+
+Read this, then [docs/CURRENT_STATE.md](docs/CURRENT_STATE.md) (what works, what doesn't, what was never tried on a phone). Every feature has its own page: [docs/README.md](docs/README.md). Every version: [CHANGELOG.md](CHANGELOG.md).
+
+## What it is
+
+An Android launcher and toolbox in Kotlin and Compose, with Alfie, a small companion who lives on the phone, the watch and in a browser. One code base, seven editions. **Ultimate+** (`ultimateplus`) has the internet permission; **Ultimate** (`ultimate`) must never have it.
+
+## Rules that are never traded away
+
+- No ads, no analytics, no accounts, no automatic uploads. The cloud is never needed.
+- Nothing records secretly. Camera and microphone always show it, and start from a tap or a switch the person turned on.
+- No made-up data and no control that does nothing. What can't be known is left out, and said.
+- Ask for a permission only on an explicit tap.
+- A voice never proves who is speaking.
+- Alfie's model can't act. It suggests; the app checks; the person taps.
+- Tests, screenshots and docs use made-up people. Never commit anyone's real recordings, messages, places, names or addresses. This repository is public.
+- Say what was tried on a real phone and what wasn't.
+
+## Build and check
+
+[docs/DEVELOPING.md](docs/DEVELOPING.md) has the details. Java 21, `scripts/fetch-models.sh` first.
+
+```
+gradle :wear:lintRelease :wear:testReleaseUnitTest                      # a minute, so first
+gradle :app:testUltimateplusDebugUnitTest :app:testUltimateDebugUnitTest :app:testSqueezeDebugUnitTest
+gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
+```
+
+- `src/main` has to compile for every edition. Shared phone and watch code is in `shared/java`.
+- Lint is strict and blocks a release. Two builds at once don't fit in 16 GB.
+
+## Working next to each other
+
+- One branch per piece of work: `claude/...`, `codex/...`. Don't push to a branch someone else is on, and never force-push `main`.
+- Open a pull request that says what was checked and what wasn't. Leave version numbers to whoever makes the release.
+- Before starting: `git fetch`, look at the open pull requests and at "Being built" below.
+- When two pieces do the same thing, compare them and keep the better one, not both.
+
+## Before a release
+
+1. Version in `app/build.gradle.kts` (and `wear/` if the watch changed), a note and a Try it for each new thing (`AboutInfo.kt`, `TryIt.kt`, `Fresh.kt`).
+2. `python3 scripts/changelog-md.py`, and `python3 scripts/tools-md.py` after the tests ran.
+3. The feature's page, `docs/CURRENT_STATE.md`, and the list below. `HandoffTest` fails when these still name an older version.
+4. Every check green here and on GitHub, then merge, then run `release.yml`.
+
+## Being built
+
+As of **3.63.0**. Change this in the same pull request as the work.
+
+| What | Where | State |
+| --- | --- | --- |
+| Your world, Alfie on the watch and in a browser | `claude/3.64` | 3.63.0, in its last checks |
+| Ask Alfie about you; plans in messages | `claude/knows-you`, [HELPER.md](docs/HELPER.md) | Written, logic tested, not yet built as an app |
+| Alfie's Lab: routines, voice pad, questions to your own PC | `codex/alfie-orbit-lab`, [ALFIE_LAB.md](docs/ALFIE_LAB.md) | Merged into `claude/knows-you`, to go out together |
+
+## Next, in this order
+
+1. **Spaces**: several homes, each with its own wallpaper, dock, apps and look. Swipe between them on a cube, pinch out to see them all, and let one come by itself with a place, a time or the car.
+2. **Fold to spin**: the hinge turns the cube on a folding phone.
+3. **Drop-down terminal** from the top edge, over any app: this phone, or a computer over SSH.
+4. **Pipes**: tools joined into one step, like `last video | squeeze | send to my computer`, said in words and shown before it runs.
+5. **App pairs**: two apps opened side by side from one icon.
+6. **Snapshots of home**: go back to how it was yesterday.
+7. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
+8. Ray-Ban Meta glasses, through Meta's device access toolkit. Nothing in the repository yet.

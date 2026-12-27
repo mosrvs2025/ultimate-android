@@ -4,6 +4,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 | Start here | |
 | --- | --- |
+| [AGENTS.md](../AGENTS.md) | For any AI or person joining in: the rules, how to check, what is being built and by whom |
 | [CURRENT_STATE.md](CURRENT_STATE.md) | What works, what doesn't, and what nobody has tried on a phone yet |
 | [TOOLS.md](TOOLS.md) | Every tool, counted from the app |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | How the parts fit together, and the rules they keep |
@@ -13,7 +14,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 **Home:** [looks](LAUNCHER_LOOKS.md) · [a home that adapts](HOME_SCENES.md) · [the space on it](HOME_SPACE.md) · [each style's toy](HOME_TOYS.md) · [effects](EFFECTS.md) · [dock and live line](SMART_DOCK.md) · [slide through your day](DAY_SLIDE.md) · [ask your phone](ASK.md)
 
-**Alfie:** [who he is](HELPER.md) · [talking to him](VOICE.md) · [asking him to make things](MAKE.md) · [his ears](HOME_BASE_EARS.md) · [the AI on the phone](LOCAL_AI.md) · [charging](CHARGING_GLOW.md)
+**Alfie:** [who he is](HELPER.md) · [talking to him](VOICE.md) · [asking him to make things](MAKE.md) · [his Lab](ALFIE_LAB.md) · [his ears](HOME_BASE_EARS.md) · [the AI on the phone](LOCAL_AI.md) · [charging](CHARGING_GLOW.md)
 
 **Senses:** [Echo](ECHO_RESEARCH.md) · [Room scan](SPATIAL_SCAN.md) · [World Scan](WORLD_SCAN.md) · [Movement](MOVEMENT.md) · [Places](IDENTITIES.md) · [where did I leave it?](LEFT.md) · [Blueprint](Blueprint.md) · [Hologram](HOLOGRAM.md)
 

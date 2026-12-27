@@ -144,3 +144,14 @@ There is one of him. When he is on the watch or in a browser, the phone shows th
   he needs one. A dropped file goes to Downloads; a dropped link waits for a tap on the phone. Reminders and messages are never sent to that page. The connection is not encrypted, so use a network you trust.
 
 The page was tried in a browser here against a stand-in for the phone. Neither has been tried with a real phone and watch yet.
+
+## What he knows about you (being built)
+
+Ask "what do you know about me?" or "have I been sleeping worse?". `NotesReader` turns what the phone already keeps (places, calendar, health, phone use, music, who writes most, drives, focus) into
+at most 14 short notes, and `Notes.pick` chooses the ones that fit. He answers from those, says which he used, and each opens the records. A note already says which way things went, because the
+model compares numbers badly. Every kind has a switch behind the settings button in his chat. He gets none of it on the lock screen or for his page in a browser. Nothing is stored for this.
+
+**Plans in messages** (`PlanCatch`, `PlanTalk`): a message that names a day wakes the model, at most a few together, and not when memory or battery is short. It copies the plan out; a time or
+place that isn't in the message is dropped. He asks, and "Add it" opens your calendar app filled in. The messages aren't kept for this.
+
+Measured on a computer with made-up messages (`scripts/brain/plan.py`, `know.py`): 10 of 10 read right. Not tried on a phone.

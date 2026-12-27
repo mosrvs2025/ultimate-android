@@ -1,7 +1,7 @@
 # Ultimate: current state
 
 > Written against real source, builds and measurements, not from memory. Where something could not be verified without a
-> physical device, it says so. Read this first; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
+> physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
 > **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.63.0 and say so where it matters.
@@ -290,4 +290,5 @@ None of that has a camera, microphone, speaker or radio in it. What only a phone
 
 ## 10. What is next
 
-[ADAPTIVE_INTELLIGENCE_RESEARCH.md](ADAPTIVE_INTELLIGENCE_RESEARCH.md) keeps the list: what was planned, what was built and what is still open.
+What is being built now, by whom and on which branch, and the order of what comes after: [AGENTS.md](../AGENTS.md). What it learns about you, planned and built:
+[ADAPTIVE_INTELLIGENCE_RESEARCH.md](ADAPTIVE_INTELLIGENCE_RESEARCH.md).
