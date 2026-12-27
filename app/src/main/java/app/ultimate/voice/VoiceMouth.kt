@@ -95,24 +95,42 @@ class VoiceMouth private constructor(private val app: Context) {
         begin(then); p.start(); true
     }.getOrElse { runCatching { clip?.release() }; clip = null; false }
 
-    /** Sentence by sentence: the first is said while the next is being made. */
-    private fun made(text: String, voice: AlfieVoice, lively: Float, then: () -> Unit) {
-        begin(then); val me = turn; val parts = SpeechSounds.split(text); val ready = LinkedBlockingQueue<FloatArray>()
-        // An empty one says that was all, or that it didn't work.
-        parts.forEach { p -> model.later { if (turn == me) ready.put(runCatching { model.say(p, voice) }.getOrDefault(FloatArray(0))) } }
-        thread(name = "alfie-says") {
-            var track: AudioTrack? = null; var written = 0
+    /** Whether he can begin before he knows all he will say: only with a voice made on the phone. */
+    fun flows() = AlfieVoice.chosen(app) != AlfieVoice.Phone && model.speaks
+    /** Something to say that isn't finished yet. */
+    fun flow(): Flow { stop(); main.removeCallbacks(rest); return Flow(AlfieVoice.chosen(app), 1f) }
+
+    /** Sentence by sentence: the first is said while the next is being made, or even thought of. */
+    private fun made(text: String, voice: AlfieVoice, lively: Float, then: () -> Unit) { val f = Flow(voice, lively); f.add(text); f.end(then) }
+
+    inner class Flow internal constructor(private val voice: AlfieVoice, private val lively: Float) {
+        private val me = turn; private val ready = LinkedBlockingQueue<FloatArray>(); private val all = StringBuilder(); @Volatile private var broken = false; private var over = false; private var begun = false
+        fun add(text: String) {
+            if (turn != me || over || text.isBlank()) return
+            all.append(text).append(' '); if (!begun) { begun = true; begin {}; play() }
+            // An empty one didn't work.
+            SpeechSounds.split(text).forEach { p -> model.later { if (turn == me) ready.put(runCatching { model.say(p, voice) }.getOrDefault(FloatArray(0))) } }
+        }
+        /** That was all of it. */
+        fun end(then: () -> Unit) {
+            if (turn != me || over) return
+            over = true; if (!begun) { then(); return }
+            after = then; if (broken) phoneInstead() else model.later { ready.put(LAST) }
+        }
+        // It couldn't make the first one: the phone's voice says it all instead.
+        private fun phoneInstead() { val then = after ?: {}; speaking.value = false; phoneSays(all.toString().trim(), voice.pitch, then) }
+
+        private fun play() = thread(name = "alfie-says") {
+            var track: AudioTrack? = null; var written = 0; val rate = (24_000 * voice.pitch * lively).toInt()
             try {
-                for (i in parts.indices) {
-                    var a: FloatArray? = null; while (a == null && turn == me) a = ready.poll(200, TimeUnit.MILLISECONDS)
-                    if (a == null) return@thread
-                    // It couldn't make the first one: the phone's voice says it all instead.
-                    if (a.isEmpty()) { if (i == 0) { main.post { if (turn == me) { speaking.value = false; phoneSays(text, voice.pitch, then) } }; return@thread }; continue }
-                    val rate = (24_000 * voice.pitch * lively).toInt()
+                while (turn == me) {
+                    val a = ready.poll(200, TimeUnit.MILLISECONDS) ?: continue
+                    if (a === LAST) break
+                    if (a.isEmpty()) { if (track == null) { main.post { if (turn == me) { broken = true; if (over) phoneInstead() } }; return@thread }; continue }
                     val t = track ?: AudioTrack.Builder().setAudioAttributes(how).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
                         .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), rate)).build().also { track = it; it.play() }
-                    val pause = if (i < parts.lastIndex) FloatArray(rate / 9) else FloatArray(rate / 20); val all = a + pause; var o = 0
-                    while (o < all.size && turn == me) { val n = t.write(all, o, minOf(2_048, all.size - o), AudioTrack.WRITE_BLOCKING); if (n <= 0) break; o += n; written += n }
+                    val sound = a + FloatArray(rate / 9); var o = 0
+                    while (o < sound.size && turn == me) { val n = t.write(sound, o, minOf(2_048, sound.size - o), AudioTrack.WRITE_BLOCKING); if (n <= 0) break; o += n; written += n }
                 }
                 // What is still in the buffer is heard out.
                 track?.let { t -> t.stop(); var still = 0; var last = -1; while (turn == me && t.playbackHeadPosition < written && still < 20) { Thread.sleep(30); val h = t.playbackHeadPosition; still = if (h == last) still + 1 else 0; last = h } }
@@ -132,5 +150,5 @@ class VoiceMouth private constructor(private val app: Context) {
     fun hush() { after = null; stop(); finished() }
     private fun finished() { runCatching { clip?.release() }; clip = null; speaking.value = false; audio.abandonAudioFocusRequest(duck); val a = after; after = null; main.removeCallbacks(rest); main.postDelayed(rest, 60_000); a?.invoke() }
 
-    companion object { @Volatile private var one: VoiceMouth? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: VoiceMouth(c.applicationContext).also { one = it } } }
+    companion object { private val LAST = FloatArray(1); @Volatile private var one: VoiceMouth? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: VoiceMouth(c.applicationContext).also { one = it } } }
 }

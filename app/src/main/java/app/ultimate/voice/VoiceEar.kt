@@ -63,11 +63,13 @@ class VoiceEar(private val context: Context, private val onLevel: (Float) -> Uni
     private var over = false
     private var part = ""
     @Volatile private var talked = false
-    private var fed = false
+    private var fed = false; private var lead: ShortArray? = null; private var wait = 6_000L
     private val prefs = context.getSharedPreferences("voice", Context.MODE_PRIVATE)
 
     /** [ownVoiceTyping]: use the phone's usual voice typing, which may use the internet. Only after you chose that. */
-    fun start(ownVoiceTyping: Boolean) {
+    /** [lead] is what was already heard of you, and [wait] how long it waits for you to begin. */
+    fun start(ownVoiceTyping: Boolean, lead: ShortArray? = null, wait: Long = 6_000) {
+        this.lead = lead; this.wait = wait
         val local = onDevice(context)
         if (!local && !ownVoiceTyping) return end(Result.Failed(NEEDS))
         if (!local && !SpeechRecognizer.isRecognitionAvailable(context)) return end(Result.Failed("This phone has no speech recognition."))
@@ -113,10 +115,11 @@ class VoiceEar(private val context: Context, private val onLevel: (Float) -> Uni
         i.putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
             .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1).putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, RATE)
         Thread({
-            val end = Endpoint(); val buf = ShortArray(RATE / 20); val bytes = ByteArray(buf.size * 2)
+            val end = Endpoint(giveUpMs = wait); val buf = ShortArray(RATE / 20); val bytes = ByteArray(buf.size * 2)
             runCatching {
                 mic.startRecording()
                 ParcelFileDescriptor.AutoCloseOutputStream(write).use { out ->
+                    lead?.let { l -> var o = 0; while (o < l.size) { val n = minOf(buf.size, l.size - o); for (k in 0 until n) { val v = l[o + k].toInt(); bytes[k * 2] = v.toByte(); bytes[k * 2 + 1] = (v shr 8).toByte() }; out.write(bytes, 0, n * 2); if (end.hear(Listener.loud(l, n, o), n * 1000L / RATE) == Endpoint.Now.Talking) talked = true; o += n } }
                     while (feeding) {
                         val n = mic.read(buf, 0, buf.size); if (n <= 0) break
                         var sum = 0.0
