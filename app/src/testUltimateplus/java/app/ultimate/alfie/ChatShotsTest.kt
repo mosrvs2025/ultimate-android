@@ -46,6 +46,9 @@ class ChatShotsTest {
         assertEquals("nothing happens by itself", emptyList<String>(), did); save("chat"); compose.onNodeWithText("Volume down").performClick(); assertEquals(listOf("volume down"), did)
     }
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
+    @Test fun hisLab() { show { OrbitLab("Tools", {}, {}) }; save("lab-tools"); compose.onNodeWithText("Memory").assertDoesNotExist(); compose.onNodeWithText("Alfie\u2019s Lab").assertExists() }
+    @Test fun hisLabRoutines() { show { OrbitLab("Routines", {}, {}) }; save("lab-routines"); compose.onNodeWithText("Drive home", substring = true).assertExists() }
+    @Test fun hisLabAndYourComputer() { show { OrbitLab("PC", {}, {}) }; save("lab-pc"); compose.onNodeWithText("Send to my PC").assertIsNotEnabled() }
     @Test fun whatHeKnows() {
         val gone = mutableListOf<String>(); var removed = 0; show { BrainManage(listOf("my dog is called Rex"), { gone += it }, { removed++ }) {} }
         save("chat-knows"); compose.onNodeWithContentDescription("Forget this").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals("asks first", 0, gone.size); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Forget it").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(listOf("my dog is called Rex"), gone)
