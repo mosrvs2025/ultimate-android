@@ -48,6 +48,8 @@ enum class Preset(
     Balanced("Balanced", "Looks like the original. Keeps resolution.", 0.100, 2160, 60),
     Small("Small", "Great for sharing. Up to 1080p, 30 fps.", 0.065, 1080, 30),
     Tiny("Tiny", "Smallest. Up to 720p, 30 fps.", 0.040, 720, 30),
+    /** Starts from Balanced, then [SameLook] looks for less on the video itself. */
+    Smart("Smart", "Tries a few seconds of your video first, then uses the smallest size that still looks the same. Starts a little later.", 0.100, 2160, 60),
 }
 
 data class Settings(
@@ -230,7 +232,13 @@ object Planner {
         // Spend at most what the source spends, translated to the new codec's efficiency.
         val ceiling = if (src.videoBitrate > 0) src.videoBitrate * (codec.efficiency / sourceEfficiency(src.mime)) * SOURCE_BITRATE_CEILING else Double.MAX_VALUE
         val video = min(wanted, ceiling).roundToInt().coerceAtLeast(MIN_VIDEO_BPS)
-        return finish(src, codec, w, h, fps, video, audioBps, seconds, warning = null)
+        return finish(src, codec, w, h, fps, video, audioBps, seconds, warning = null).let { if (p != Preset.Smart || it.skipReason == null) it else it.copy(skipReason = null, estimatedBytes = ((video + audioBps) * seconds / 8).toLong().coerceAtMost(src.sizeBytes)) }
+    }
+
+    /** [plan] at the [bitrate] a try found. Null when that isn't worth a new file. */
+    fun tuned(plan: Plan, bitrate: Int, src: Source): Plan? {
+        val p = plan.copy(videoBitrate = bitrate, estimatedBytes = ((bitrate + plan.audioBitrate) * max(src.durationMs / plan.speed / 1000.0, 0.001) / 8).toLong())
+        return p.takeIf { plan.crop != null || plan.speed != 1f || p.estimatedBytes <= src.sizeBytes * (1 - MIN_SAVING) }
     }
 
     private fun byTarget(src: Source, s: Settings, codec: Codec, audioBps: Int, seconds: Double, calibration: Double = 1.0): Plan {

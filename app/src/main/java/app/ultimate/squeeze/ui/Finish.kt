@@ -113,13 +113,13 @@ fun ProgressHero(queue: QueueState) {
                 }
                 Text("${(shown * 100).roundToInt()}%", Modifier.align(Alignment.TopEnd).padding(10.dp).clip(RoundedCornerShape(50)).background(dark).padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                 AnimatedContent(
-                    targetState = statusLine(shown), modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
+                    targetState = if (live?.trying == true) "Finding the smallest that looks the same…" else statusLine(shown), modifier = Modifier.align(Alignment.BottomStart).padding(10.dp),
                     transitionSpec = { (slideInVertically { it / 2 } + fadeIn()) togetherWith (slideOutVertically { -it / 2 } + fadeOut()) }, label = "message",
                 ) { Text(it, Modifier.clip(RoundedCornerShape(50)).background(dark).padding(horizontal = 12.dp, vertical = 5.dp), color = Color.White, style = MaterialTheme.typography.labelMedium) }
             }
             if (flipbook != null && flipbook.size > 1) FilmStrip(flipbook, flipPosition, videoShown, primary, Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(10.dp)))
             Text("Original · ${formatBytes(before)}", style = MaterialTheme.typography.bodyMedium)
-            Text("Estimated output ≈ ${formatBytes(target)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            Text((if (live?.trying == true) "Under " else "Estimated output ≈ ") + "${formatBytes(target)}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             // One thin bar, the only progress on the screen.
             Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).glassFill(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(shown.coerceAtLeast(0.01f)).fillMaxHeight().clip(CircleShape).background(Brush.linearGradient(listOf(primary, tertiary, primary), start = Offset(-600f + 1800f * shimmer.value, 0f), end = Offset(600f + 1800f * shimmer.value, 200f))))
