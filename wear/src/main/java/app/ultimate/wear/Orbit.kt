@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -145,15 +146,13 @@ internal fun OrbitHome(planets: List<Planet>, front: Planet, clock: String, news
             // He looks at what is on top while it turns.
             LaunchedEffect(turn.isRunning) { if (!turn.isRunning) { move.still(); mood = Mood.Calm } else mood = Mood.Happy }
             LaunchedEffect(turn.value) { move.vx = if (turn.isRunning) ((turn.targetValue - turn.value) * 0.25f).coerceIn(-0.6f, 0.6f) else 0f }
-            val me by Alfie.me.collectAsStateNow(); AlfieFace(me.look, mood, Modifier.size((half * 0.46f).dp).semantics { role = Role.Button; contentDescription = "Play with ${me.name}"; onClick { alfie(); true } }, move = move, style = me.style, awake = sky.awake)
+            val me by Alfie.me.collectAsState(); AlfieFace(me.look, mood, Modifier.size((half * 0.46f).dp).semantics { role = Role.Button; contentDescription = "Play with ${me.name}"; onClick { alfie(); true } }, move = move, style = me.style, awake = sky.awake)
             val p = planets[top]
             Text(p.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, color = lerp(p.hue, Color.White, 0.45f))
             Text(news ?: (if (p == Planet.Music) song else null) ?: p.line, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp, color = if (news != null) Teal else Color(0xFFB8C4E0))
         }
     }
 }
-
-@Composable private fun <T> kotlinx.coroutines.flow.StateFlow<T>.collectAsStateNow() = androidx.compose.runtime.produceState(value, this) { collect { value = it } }
 
 /** A small world: lit from above, darker below, some with a ring, and its sign on it. */
 private fun DrawScope.planet(p: Planet, c: Offset, r: Float, alpha: Float, front: Boolean, clock: Float) {
