@@ -50,6 +50,7 @@ import app.ultimate.voice.AiApps
 import app.ultimate.voice.AiApp
 import app.ultimate.voice.DashDo
 import app.ultimate.voice.SavedPlace
+import app.ultimate.voice.SightFrame
 import app.ultimate.voice.Say
 import app.ultimate.voice.VoiceCard
 import app.ultimate.voice.VoiceHelper
@@ -327,7 +328,7 @@ class VoiceShotsTest {
     @Test fun youCanCutIn() { show(VoiceScreen(VoiceMode.Answer, "how did I sleep", VoiceReply("You slept 7 h 10 min", "That's a bit more than usual.")), cutIn = true); compose.onNodeWithText("Just cut in").assertIsDisplayed(); save("voice-cut-in") }
     @Test fun theAnswerStaysWhileHeListensAgain() { show(VoiceScreen(VoiceMode.Listening, "how did I sleep", VoiceReply("You slept 7 h 10 min", "That's a bit more than usual."))); compose.onNodeWithText("Listening").assertIsDisplayed(); compose.onNodeWithText("You slept 7 h 10 min").assertIsDisplayed(); save("voice-goes-on") }
     @Test fun heSeesWhileYouTalk() {
-        show(VoiceScreen(VoiceMode.Answer, "what is this", VoiceReply("", "That's a houseplant in a clay pot. The leaves droop a bit, so it may want water.")), cutIn = true, onSight = { said += "sight" }, sight = { tall -> app.ultimate.voice.SightFrame(tall, false, {}, {}) { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFB9C7B0), Color(0xFF5E7A55))))) } })
+        show(VoiceScreen(VoiceMode.Answer, "what is this", VoiceReply("", "That's a houseplant in a clay pot. The leaves droop a bit, so it may want water.")), cutIn = true, onSight = { said += "sight" }, sight = { tall -> SightFrame(tall, false, {}, {}) { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFFB9C7B0), Color(0xFF5E7A55))))) } })
         save("voice-sight"); compose.onNodeWithContentDescription("Stop looking").assertIsDisplayed().performClick(); assertEquals(listOf("sight"), said); compose.onNodeWithContentDescription("Other camera").assertIsDisplayed()
     }
 }
