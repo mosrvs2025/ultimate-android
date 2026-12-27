@@ -4,9 +4,7 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Matrix
-import android.view.WindowManager
 import androidx.activity.compose.BackHandler
-import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
@@ -60,6 +58,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -86,12 +85,12 @@ internal data class HandLook(val points: List<Pair<Float, Float>>?, val wide: Fl
 /** The lesson: the camera looks at your hand and names each finger that comes down, the watch feels it at the same moment. Pictures are looked at and dropped. */
 @Composable
 internal fun TeachTaps(onDone: () -> Unit) {
-    val c = LocalContext.current; BackHandler(onBack = onDone); val activity = LocalActivity.current
+    val c = LocalContext.current; BackHandler(onBack = onDone); val screen = LocalView.current
     var allowed by remember { mutableStateOf(ContextCompat.checkSelfPermission(c, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) }; val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     val open by WatchTaps.open.collectAsStateWithLifecycle(); var go by remember { mutableIntStateOf(0) }; var front by rememberSaveable { mutableStateOf(true) }
     val course = remember(go) { TapCourse(WatchTaps.model.value?.taught.orEmpty().map { (l, x) -> GestureModel.Sample(l, x) }) }; val eye = remember(go, front) { TapEye() }
     var view by remember(go) { mutableStateOf(course.view()) }; var look by remember { mutableStateOf<HandLook?>(null) }; var saw by remember { mutableStateOf<Pair<Finger, Int>?>(null) }
-    DisposableEffect(Unit) { activity?.window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); WatchTaps.load(c); WatchLink.sendToWatch(c, "taps:hello?"); onDispose { activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) } }
+    DisposableEffect(Unit) { screen.keepScreenOn = true; WatchTaps.load(c); WatchLink.sendToWatch(c, "taps:hello?"); onDispose { screen.keepScreenOn = false } }
     fun seen() { val was = view.stage; view = course.view(); if (was != TapCourse.Stage.Done && view.stage == TapCourse.Stage.Done) course.model?.let { WatchTaps.keep(c, it); Fresh.did(c, "taps") } }
     DisposableEffect(course) { WatchTaps.ear = { k -> course.felt(k.at, k.x); seen() }; onDispose { WatchTaps.ear = null } }
     TeachTapsPage(view, course.tooFew, allowed, open, look, front, saw, onDone, { ask.launch(Manifest.permission.CAMERA) }, { front = !front; look = null }, { course.skip(it); seen() }, { course.enough(); seen() }, { go++; saw = null }) {
