@@ -71,7 +71,7 @@ internal fun GoalEditor(ex: Exercise, goal: Int, set: (Int) -> Unit) {
 
 @Composable
 internal fun TrainingHub(store: WorkoutStore, sets: List<WorkoutSet>, today: Long) {
-    var ex by remember { mutableStateOf(Exercise.PUSH_UP) }
+    val c = androidx.compose.ui.platform.LocalContext.current; var ex by remember { mutableStateOf(Exercise.PUSH_UP) }
     var goal by remember(ex) { mutableIntStateOf(store.target(ex)) }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Exercise.entries.forEach { e -> FilterChip(ex == e, { ex = e }, { Text(e.label) }) }
