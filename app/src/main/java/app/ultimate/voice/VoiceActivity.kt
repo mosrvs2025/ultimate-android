@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
+import app.ultimate.alfie.LocalChat
 import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
@@ -161,7 +162,7 @@ class VoiceActivity : ComponentActivity() {
     private fun listen() {
         work?.cancel(); ear?.cancel(); mouth.hush()
         if (prefs.getBoolean("talk", true)) mouth.warm()
-        helper.look(); app.ultimate.alfie.LocalChat.engine?.wake(this)
+        helper.look(); LocalChat.engine?.wake(this)
         audio.requestAudioFocus(hold)
         screen = VoiceScreen(VoiceMode.Listening); level = 0f
         ear = VoiceEar(this, { level = it }, { screen = screen.copy(heard = it) }) { r ->
