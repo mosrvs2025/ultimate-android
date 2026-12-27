@@ -52,9 +52,9 @@ internal fun DesktopQuestions() {
     var reply by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    Text("Only the question below goes to your PC. Use your own Tailscale Serve hostname and the key printed by companion.py. Leaving this panel clears the key.")
-    OutlinedTextField(host, { host = it.trim().lowercase().take(253) }, Modifier.fillMaxWidth(), label = { Text("pc.tailnet.ts.net") }, singleLine = true, enabled = !busy)
-    OutlinedTextField(key, { key = it.trim().take(64) }, Modifier.fillMaxWidth(), label = { Text("Session key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy)
+    Text("Ask a bigger AI on your own computer. It needs a one-time setup there: Ollama, Tailscale and our small script, companion.py, which shows you the key. Only the question you type goes to it, and the key is forgotten when you leave this page.")
+    OutlinedTextField(host, { host = it.trim().lowercase().take(253) }, Modifier.fillMaxWidth(), label = { Text("Your computer in Tailscale, like my-pc.tailnet.ts.net") }, singleLine = true, enabled = !busy)
+    OutlinedTextField(key, { key = it.trim().take(64) }, Modifier.fillMaxWidth(), label = { Text("The key it shows") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy)
     OutlinedTextField(prompt, { prompt = it.take(1200); reply = "" }, Modifier.fillMaxWidth(), label = { Text("Question for my PC") }, enabled = !busy)
     val valid = OrbitRules.canSend(host, key, prompt)
     Button(onClick = {

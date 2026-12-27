@@ -260,7 +260,11 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
         Text("What you told him", style = MaterialTheme.typography.titleSmall)
         if (facts.isEmpty()) Text("Nothing yet. Tell him something like \u201cremember that my dog is called Rex\u201d.")
         var asked by remember { mutableStateOf<String?>(null) }
-        facts.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
+        var find by remember { mutableStateOf("") }
+        if (facts.size > 5) OutlinedTextField(find, { find = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(26.dp), placeholder = { Text("Find something you told him") })
+        val found = facts.filter { find.isBlank() || OrbitRules.matches(find, it) }
+        if (facts.isNotEmpty() && found.isEmpty()) Text("Nothing like that.")
+        found.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
         Text("All of this stays on the phone. He keeps only what you ask him to remember, never on the lock screen or his page on a computer, and the chat is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
         TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }

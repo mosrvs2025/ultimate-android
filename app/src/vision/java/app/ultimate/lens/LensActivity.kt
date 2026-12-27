@@ -29,6 +29,7 @@ import androidx.camera.core.TorchState
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -245,6 +246,8 @@ internal fun HeldPage(picture: Bitmap, s: Held, ready: Boolean, onAsk: (String) 
     var keeping by remember { mutableStateOf(false) }; var text by remember { mutableStateOf("") }; val name by Called.flow.collectAsState()
     // From the very top and as wide as the screen, so his panel covers the end of it and not the middle.
     val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    // On a tall screen it ends above the panel: a soft, darker copy goes on behind.
+    Image(picture.asImageBitmap(), null, Modifier.fillMaxSize().blur(36.dp), contentScale = ContentScale.Crop, alpha = 0.45f)
     Image(picture.asImageBitmap(), "The picture you're asking about", Modifier.fillMaxSize(), alignment = if (wide) Alignment.Center else Alignment.TopCenter, contentScale = if (wide) ContentScale.Fit else ContentScale.FillWidth)
     IconButton(onClose, Modifier.systemBarsPadding().padding(16.dp).background(Shade, CircleShape)) { Icon(Icons.Rounded.Close, "Back to the camera", tint = Color.White) }
     Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(12.dp)) {
