@@ -1,6 +1,9 @@
 package app.ultimate.alfie
 
-internal class Conversation {
+/** [knows] is whether he may use what the phone knows about you here. Not when the words leave the phone, as on his page in a browser. */
+internal class Conversation(val knows: Boolean = true) {
+    /** What his last answer rests on. */
+    var used: List<Note> = emptyList()
     private val turns = ArrayDeque<Pair<String,String>>()
     private var last = 0L
     private fun clean(s: String) = s.replace('<','‹').replace('>','›').trim()
@@ -12,7 +15,7 @@ internal class Conversation {
         turns.addLast(clean(input).take(300) to clean(answer).take(400))
         last = now
     }
-    fun clear() = turns.clear()
+    fun clear() { turns.clear(); used = emptyList() }
 
     companion object {
         private val live = Regex("""\b(weather|forecast|current price|stock price|live score|latest news|breaking news|who won|scores? (today|tonight|last night)|is .+ open (now|today))\b""", RegexOption.IGNORE_CASE)

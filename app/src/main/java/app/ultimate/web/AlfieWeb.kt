@@ -39,7 +39,7 @@ object AlfieWeb : Travel.Place {
 
     override val id = Travel.WEB; override val label = "computer"
     private val inbox = WebNodes(); private var page: String? = null; private var app: Context? = null
-    private val memory = Conversation(); private val thinking = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val memory = Conversation(knows = false); private val thinking = java.util.concurrent.atomic.AtomicBoolean(false)
     override val open: Boolean get() = inbox.list().any { it.id == page }
     override val known: Boolean get() = open
 
