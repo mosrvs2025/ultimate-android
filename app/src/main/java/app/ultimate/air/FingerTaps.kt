@@ -1,24 +1,15 @@
 package app.ultimate.air
 
 import app.ultimate.echo.GestureModel
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.ln
-import kotlin.math.sin
-import kotlin.math.sqrt
 
 /**
  * Finger taps felt at the wrist, taught by the camera. The phone looks at your hand and says which finger came down and when ([TapEye]); the watch
- * feels the knock run up through the hand ([Knocks]); [TapLesson] puts the two together. After that the watch is enough. Pure. Nothing is kept as pictures.
+ * feels the knock run up through the hand ([Knocks], in `shared`); [TapLesson] puts the two together. After that the watch is enough. Pure. Nothing is kept as pictures.
+ *
+ * This one sees which finger is lifted and put down again, from the 21 points of a hand. A lifted finger looks longer from above, or shorter from the front: either way it leaves its place and comes back.
  */
-enum class Finger(val label: String, val words: String, internal val tip: Int, internal val knuckle: Int) {
-    Thumb("tap_thumb", "Thumb", 4, 2), Index("tap_index", "Pointing finger", 8, 5), Middle("tap_middle", "Middle finger", 12, 9), Ring("tap_ring", "Ring finger", 16, 13), Little("tap_little", "Little finger", 20, 17);
-    companion object { fun of(label: String?) = entries.firstOrNull { it.label == label } }
-}
-
-/** Sees which finger is lifted and put down again, from the 21 points of a hand. A lifted finger looks longer from above, or shorter from the front: either way it leaves its place and comes back. */
 class TapEye {
     data class Tap(val finger: Finger, /** When it came down. */ val at: Long, /** How far it had moved, in palms. */ val lift: Float)
     private val rest = arrayOfNulls<Pair<Float, Float>>(5); private val top = FloatArray(5); private val upAt = LongArray(5); private var last = 0L; private var before = FloatArray(5)
@@ -53,41 +44,8 @@ class TapEye {
     private companion object { const val UP = 0.16f; const val DOWN = 0.35f; const val LONG = 2_500L; const val SETTLE = 900f }
 }
 
-/** What the watch feels, kept for a few seconds: the knocks in it, and what each one was like. */
-class Knocks(private val keepMs: Long = 6_000) {
-    data class Knock(val at: Long, val strength: Float)
-    private val all = ArrayDeque<WristCalibration.Sample>(); private var floor = 0.15f; private var lastAt = Long.MIN_VALUE / 2; private var prev: WristCalibration.Sample? = null
-    private var peak: Knock? = null
-
-    /** How many readings a second really arrive. */
-    val rate: Float get() = if (all.size < 10) 0f else (all.size - 1) * 1000f / (all.last().t - all.first().t).coerceAtLeast(1)
-
-    /** One reading. A knock, a moment after it happened, or null. */
-    fun feed(s: WristCalibration.Sample): Knock? {
-        val p = prev; prev = s; if (p != null && s.t < p.t) { all.clear(); peak = null; lastAt = Long.MIN_VALUE / 2; return null }
-        all.addLast(s); while (all.size > 2 && s.t - all.first().t > keepMs) all.removeFirst(); if (p == null) return null
-        // The change from one reading to the next: moving the arm is slow, a knock is not.
-        val j = sqrt((s.ax - p.ax) * (s.ax - p.ax) + (s.ay - p.ay) * (s.ay - p.ay) + (s.az - p.az) * (s.az - p.az)); val turning = maxOf(abs(s.gx), abs(s.gy), abs(s.gz)); val now = peak
-        if (now == null) { if (j > maxOf(floor * 4.5f, LEAST) && turning < BUSY && s.t - lastAt > GAP) peak = Knock(s.t, j) else floor += (j.coerceAtMost(floor * 3 + 0.05f) - floor) * 0.02f; return null }
-        if (j > now.strength && s.t - now.at < 60) peak = Knock(s.t, j)
-        if (s.t - peak!!.at < AFTER) return null
-        lastAt = peak!!.at; return peak.also { peak = null }
-    }
-
-    /** What the knock at [at] was like: how strongly it rang on every axis, early and late, and how fast. Loudness is taken out, so a soft tap and a hard one are the same tap. Null when too little was felt. */
-    fun print(at: Long): FloatArray? {
-        val w = all.filter { it.t in at - BEFORE..at + AFTER }; if (w.size < 8 || w.first().t > at - BEFORE + 30 || w.last().t < at + AFTER - 30) return null
-        val n = ((BEFORE + AFTER) / STEP).toInt(); val axes = arrayOf<(WristCalibration.Sample) -> Float>({ it.ax }, { it.ay }, { it.az }, { it.gx }, { it.gy }, { it.gz }); val out = ArrayList<Float>()
-        val waves = axes.map { f -> FloatArray(n) { i -> val t = at - BEFORE + i * STEP; val k = w.indexOfFirst { it.t >= t }.let { if (it < 0) w.size - 1 else it }; if (k == 0) f(w[0]) else { val a = w[k - 1]; val b = w[k]; val d = (b.t - a.t).coerceAtLeast(1); f(a) + (f(b) - f(a)) * ((t - a.t).toFloat() / d).coerceIn(0f, 1f) } } .let { v -> val m = v.average().toFloat(); FloatArray(n) { v[it] - m } } }
-        for (g in listOf(waves.take(3), waves.drop(3))) { val total = g.sumOf { v -> v.sumOf { (it * it).toDouble() } }.toFloat() + 1e-6f
-            for (v in g) { val part = n / PARTS; for (q in 0 until PARTS) { var e = 0f; for (i in q * part until (q + 1) * part) e += v[i] * v[i]; out += ln(e / total + 0.002f) }
-                for (hz in HZ) { var re = 0f; var im = 0f; for (i in 0 until n) { val a = (2 * PI * hz * i * STEP / 1000).toFloat(); re += v[i] * cos(a); im += v[i] * sin(a) }; out += ln((re * re + im * im) / (total * n) + 0.002f) } } }
-        // Which way it went first, on each axis: left and right of the hand push the wrist opposite ways.
-        val b = (BEFORE / STEP).toInt(); for (g in listOf(waves.take(3), waves.drop(3))) { val most = g.maxOf { v -> v.maxOf { abs(it) } } + 1e-6f; for (v in g) { var s = 0f; for (i in b - 2 until b + 6) s += v[i]; out += s / 8 / most } }
-        return out.toFloatArray()
-    }
-    companion object { const val BEFORE = 60L; const val AFTER = 180L; const val STEP = 5L; const val PARTS = 6; val HZ = floatArrayOf(8f, 14f, 22f, 32f, 45f); private const val LEAST = 0.35f; private const val BUSY = 2.5f; private const val GAP = 170L }
-}
+/** The wrist as the rest of the app knows it, for [Knocks]. */
+fun Knocks.feed(s: WristCalibration.Sample) = feed(WristFeel(s.t, s.gx, s.gy, s.gz, s.ax, s.ay, s.az))
 
 /**
  * One go at teaching. The camera names each tap, the watch gives what it felt like, and before it is kept the watch has to guess it from what it knew:
@@ -103,8 +61,10 @@ class TapLesson(private val known: GestureModel? = null) {
 
     fun saw(t: TapEye.Tap) { seen += t; pair() }
     fun felt(k: Knocks.Knock, print: FloatArray) { felt += k to print; pair() }
-    /** Knocks nobody's finger made (the table, the arm) by [now], the watch's time, become "nothing": that is what keeps it from firing by itself. */
-    fun settle(now: Long) { val off = ahead ?: return; for ((k, p) in felt) if (now - k.at > 1_500 && k.at !in used && k.at !in gone && seen.none { abs(it.at + off - k.at) < 250 }) { gone += k.at; if (nothing.size < 40) nothing += GestureModel.Sample(GestureModel.NONE, p) } }
+    /** How many knocks it knows that were no finger. */
+    val idle get() = nothing.size
+    /** Knocks nobody's finger made (the table, the arm) by [now], the watch's time, become "nothing": that is what keeps it from firing by itself. Only those after [since], when taps the camera missed can't be among them. */
+    fun settle(now: Long, since: Long = Long.MIN_VALUE) { val off = ahead ?: return; for ((k, p) in felt) if (k.at > since && now - k.at > 1_500 && k.at !in used && k.at !in gone && seen.none { abs(it.at + off - k.at) < 250 }) { gone += k.at; if (nothing.size < 40) nothing += GestureModel.Sample(GestureModel.NONE, p) } }
 
     private fun pair() {
         val off = offset() ?: return; ahead = off

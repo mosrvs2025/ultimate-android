@@ -88,6 +88,8 @@ class WatchTool(private val app: UltimateApp) : Tool {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     override fun Screen(onExit: () -> Unit, launch: ToolLaunch) {
+        var teach by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        if (teach) { TeachTaps { teach = false }; return }
         BackHandler(onBack = onExit)
         val context = LocalContext.current
         var enabled by remember { mutableStateOf(WatchLink.enabled(context)) }
@@ -129,6 +131,7 @@ class WatchTool(private val app: UltimateApp) : Tool {
                     UpdateCard(version)
                     TrackpadCard(enabled)
                     WandCard(enabled)
+                    TapsCard(enabled) { teach = true }
                     WaveCard(WatchWave.on.collectAsStateWithLifecycle().value)
                     LiveSensorsCard()
                     CalibrateCard()

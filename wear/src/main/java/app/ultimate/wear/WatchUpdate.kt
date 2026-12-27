@@ -29,6 +29,7 @@ class WatchUpdateService : WearableListenerService() {
         app.ultimate.find.FindWire.read(text)?.let { (way, _) -> runCatching { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(app.ultimate.find.FindWire.buzz(way), -1)) } }
         WaveService.fromPhone(this, text)
         WandService.fromPhone(this, text)
+        TapsService.fromPhone(this, text)
         Alfie.fromPhone(this, text)
     }
 
