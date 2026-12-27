@@ -169,7 +169,7 @@ private fun LensHome(onExit: () -> Unit) {
     else Finder(code, torch, said, saved != null, ::use, onTorch = { camera.enableTorch(!torch) },
         onFlip = { camera.cameraSelector = if (camera.cameraSelector == CameraSelector.DEFAULT_BACK_CAMERA) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA },
         onShoot = { snap(c, camera) { u -> saved = u; said = if (u != null) "Saved" else "That photo couldn't be saved" } },
-        onHold = { hold(c, camera) { pic -> if (pic != null) { held = pic; mind?.wakeEyes(c) } else said = "The camera didn't answer. Try again" } },
+        onHold = { app.ultimate.orb.Fresh.did(c, "lens"); hold(c, camera) { pic -> if (pic != null) { held = pic; mind?.wakeEyes(c) } else said = "The camera didn't answer. Try again" } },
         onLast = { saved?.let { u -> runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }.orSay(c) } }, onExit)
 }
 
@@ -227,7 +227,7 @@ internal fun Finder(code: List<Offer>, torch: Boolean, said: String?, last: Bool
             IconButton(onFlip, Modifier.size(56.dp).background(Shade, CircleShape)) { Icon(Icons.Rounded.Cameraswitch, "Other camera", tint = Color.White) }
             Box(Modifier.size(80.dp).border(4.dp, Color.White, CircleShape).padding(8.dp).clip(CircleShape).background(Color.White).clickable(onClickLabel = "Take a photo", onClick = onShoot).semantics { contentDescription = "Take a photo" })
             // His face is the button: tap him and he looks at what you see.
-            Column(Modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onHold), horizontalAlignment = Alignment.CenterHorizontally) { val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, Mood.Curious, Modifier.size(56.dp)); Text("Ask $name", color = Color.White, style = MaterialTheme.typography.labelMedium) }
+            Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Shade).clickable(onClick = onHold).padding(12.dp, 8.dp), horizontalAlignment = Alignment.CenterHorizontally) { val look = Buddy.look(c); BuddyFace(if (look == BuddyLook.Plain) BuddyLook.Dots else look, Mood.Curious, Modifier.size(56.dp)); Text("Ask $name", color = Color.White, style = MaterialTheme.typography.labelMedium) }
         }
     }
 }
