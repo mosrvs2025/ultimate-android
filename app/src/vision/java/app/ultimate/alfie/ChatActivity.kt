@@ -135,8 +135,28 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
+    var lab by remember { mutableStateOf<String?>(null) }
+    val tools = remember { (c.applicationContext as UltimateApp).tools }
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
+        val route = when (said.lowercase()) {
+            "alfie lab", "open lab", "show tools" -> "Tools"
+            "my routine", "show routines" -> "Routines"
+            "show memories", "what do you remember about me" -> "Memory"
+            "voice pad" -> "Voice"
+            "ask my pc" -> if (app.ultimate.BuildConfig.HAS_NETWORK) "PC" else null
+            else -> null
+        }
+        if (route != null) { lab = route; return }
+        if (said.startsWith("open ", true)) {
+            val target = tools.singleOrNull { it.title.equals(said.drop(5).trim(), true) }
+            if (target != null) {
+                lines += Line(true, said)
+                lines += Line(false, "Open this Ultimate tool?", "open " + target.title)
+                while (lines.size > 80) lines.removeAt(0)
+                return
+            }
+        }
         lines += Line(true, said); growing = ""
         work = scope.launch {
             try {
@@ -148,7 +168,19 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
             } finally { growing = null }
         }
     }
-    fun act(l: Line) { scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
+    fun act(l: Line) {
+        val tool = tools.singleOrNull { l.offer == "open " + it.title }
+        if (tool != null) {
+            c.startActivity(android.content.Intent(c, app.ultimate.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(app.ultimate.MainActivity.EXTRA_TOOL, tool.id))
+            return
+        }
+        scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
+    lab?.let { page ->
+        OrbitLab(page, { lab = null; say(it) }, { lab = null }, { lab = null; onManage() })
+        return
+    }
     ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit)
 }
 
@@ -165,6 +197,7 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 56)
             Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("On this phone only. He can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = { onSay("alfie lab") }, enabled = growing == null) { Text("Lab") }
             IconButton(onManage) { Icon(Icons.Rounded.Settings, "What he knows, and his brain") }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
