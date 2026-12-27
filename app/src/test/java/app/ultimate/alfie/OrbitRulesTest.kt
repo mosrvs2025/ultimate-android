@@ -9,6 +9,7 @@ class OrbitRulesTest {
         assertNull(OrbitRules.page("ask my pc", false))
         assertNull(OrbitRules.page("ask my pc to summarize this", true))
         assertEquals("Memory", OrbitRules.page("Show memories", false))
+        assertNull("he answers this himself", OrbitRules.page("What do you remember about me", true))
     }
 
     @Test fun allWordsInAnyOrder() {

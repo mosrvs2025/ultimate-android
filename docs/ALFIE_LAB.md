@@ -4,9 +4,8 @@ Open Alfie chat once the Gemma setup has finished. Tap **Lab**. The tabs scroll 
 
 - **Tools** searches this edition's actual registry. Type "open " followed by an exact tool title in chat for a confirmation button. It opens the normal tool screen. Permissions remain with that screen.
 - **Routines** keeps one ordered list of up to eight tool IDs. Use + Step, or choose a starter when empty. Tap a step and return with Back. No hidden recording, unattended macros or completion detection.
-- **Memory** searches the existing local facts by words in any order. Try "Remember that my favorite color is blue" in chat. Forget requires a second tap. This is the existing 24-fact store, not a semantic index of files.
+- **What he remembers** is behind the settings button in his chat, with everything else he may use. He keeps what you tell him to. Try "Remember that my favorite color is blue" in chat. Forget requires a second tap. He keeps 24 of these.
 - **Voice** uses Android's on-device recognizer on supported Android 12+ phones. Install the language in Android first. Dictate, correct, preview with a local system voice, then explicitly send to chat.
-- **Brain** opens the existing model manager.
 - **PC** appears in Ultimate+ only. Chat shortcuts include "show tools", "my routine", "show memories", "voice pad", "ask my PC". Opening PC never sends a prompt.
 
 ## Optional Windows setup

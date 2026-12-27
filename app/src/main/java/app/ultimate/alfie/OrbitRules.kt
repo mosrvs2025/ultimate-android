@@ -12,7 +12,8 @@ internal object OrbitRules {
     fun page(input: String, network: Boolean): String? = when (input.trim().lowercase()) {
         "alfie lab", "open lab", "show tools" -> "Tools"
         "my routine", "show routines" -> "Routines"
-        "show memories", "what do you remember about me" -> "Memory"
+        // "What do you remember about me?" is a question, and he answers it himself.
+        "show memories" -> "Memory"
         "voice pad" -> "Voice"
         "ask my pc" -> if (network) "PC" else null
         else -> null

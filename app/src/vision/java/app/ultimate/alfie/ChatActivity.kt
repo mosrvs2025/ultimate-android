@@ -142,7 +142,8 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
         val route = OrbitRules.page(said, app.ultimate.BuildConfig.HAS_NETWORK)
-        if (route != null) { lab = route; return }
+        if (route == "Memory") { onManage(); return }
+        if (route != null) { app.ultimate.orb.Fresh.did(c, "lab"); lab = route; return }
         if (said.startsWith("open ", true)) {
             val target = tools.singleOrNull { it.title.equals(said.drop(5).trim(), true) }
             if (target != null) {
@@ -158,7 +159,7 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
                 Known.read(said)?.let { f -> Known.keep(c, Known.add(Known.all(c), f)) }
                 val offer = if (Conversation.direct(said) || Notes.wide(said)) null else LocalChat.engine?.meant(c, said)
                 if (offer != null) lines += Line(false, "Want me to do that?", offer)
-                else { val a = LocalChat.engine?.answer(c, said.replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE), ""), memory) { growing = it }; lines += Line(false, a ?: "I lost my train of thought. Say that again?", from = if (a == null) emptyList() else memory.used) }
+                else { val a = LocalChat.engine?.answer(c, said.replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE), ""), memory) { growing = it }; if (a != null && memory.used.isNotEmpty()) app.ultimate.orb.Fresh.did(c, "aboutme"); lines += Line(false, a ?: "I lost my train of thought. Say that again?", from = if (a == null) emptyList() else memory.used) }
                 while (lines.size > 80) lines.removeAt(0)
             } finally { growing = null }
         }
@@ -173,7 +174,7 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
         }
         scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
     lab?.let { page ->
-        OrbitLab(page, { lab = null; say(it) }, { lab = null }, { lab = null; onManage() })
+        OrbitLab(page, { lab = null; say(it) }, { lab = null })
         return
     }
     ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit)
@@ -258,7 +259,8 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(plans, role = androidx.compose.ui.semantics.Role.Switch) { plans = it; PlanCatch.set(c, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Catch plans in messages"); Text("He reads messages that name a day, here on the phone, and asks before adding anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; androidx.compose.material3.Switch(plans, null) }
         Text("What you told him", style = MaterialTheme.typography.titleSmall)
         if (facts.isEmpty()) Text("Nothing yet. Tell him something like \u201cremember that my dog is called Rex\u201d.")
-        facts.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); IconButton({ onForget(f) }) { Icon(Icons.Rounded.Close, "Forget this") } } }
+        var asked by remember { mutableStateOf<String?>(null) }
+        facts.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
         Text("All of this stays on the phone. He keeps only what you ask him to remember, never on the lock screen or his page on a computer, and the chat is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
         TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }

@@ -46,13 +46,14 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.63.0**. Change this in the same pull request as the work.
+As of **3.64.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
-| Your world, Alfie on the watch and in a browser | `claude/3.64` | 3.63.0, in its last checks |
-| Ask Alfie about you; plans in messages | `claude/knows-you`, [HELPER.md](docs/HELPER.md) | Written, logic tested, not yet built as an app |
-| Alfie's Lab: routines, voice pad, questions to your own PC | `codex/alfie-orbit-lab`, [ALFIE_LAB.md](docs/ALFIE_LAB.md) | Merged into `claude/knows-you`, to go out together |
+| Ask Alfie about you; plans in messages; his Lab (from `codex/alfie-orbit-lab`); fuller camera answers | `claude/knows-you`, [HELPER.md](docs/HELPER.md), [ALFIE_LAB.md](docs/ALFIE_LAB.md) | 3.64.0, in its checks |
+| Spaces | not started | Next |
+
+Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A picture is answered in a couple of seconds.
 
 ## Next, in this order
 

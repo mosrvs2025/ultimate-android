@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -43,7 +44,9 @@ private suspend fun askDesktop(host: String, key: String, prompt: String): Strin
 
 @Composable
 internal fun DesktopQuestions() {
-    var host by remember { mutableStateOf("") }
+    val prefs = LocalContext.current.getSharedPreferences("alfieOrbit", 0)
+    // The address is kept so it is typed once. The key is not.
+    var host by remember { mutableStateOf(prefs.getString("pc", "").orEmpty()) }
     var key by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var reply by remember { mutableStateOf("") }
@@ -58,7 +61,7 @@ internal fun DesktopQuestions() {
         busy = true
         reply = ""
         scope.launch {
-            try { reply = askDesktop(host, key, prompt) }
+            try { reply = askDesktop(host, key, prompt); prefs.edit().putString("pc", host).apply() }
             catch (e: CancellationException) { throw e }
             catch (_: Exception) { reply = "Couldn't reach the companion. Check Tailscale, Serve and the PC." }
             finally { busy = false }

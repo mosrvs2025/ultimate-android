@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import app.ultimate.core.UltimateTheme
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -47,7 +48,7 @@ class ChatShotsTest {
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
     @Test fun whatHeKnows() {
         val gone = mutableListOf<String>(); var removed = 0; show { BrainManage(listOf("my dog is called Rex"), { gone += it }, { removed++ }) {} }
-        compose.onNodeWithContentDescription("Forget this").performClick(); assertEquals(listOf("my dog is called Rex"), gone); save("chat-knows")
+        save("chat-knows"); compose.onNodeWithContentDescription("Forget this").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals("asks first", 0, gone.size); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Forget it").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); assertEquals(listOf("my dog is called Rex"), gone)
         compose.onNodeWithText("Remove his brain").performClick(); assertEquals("asks first", 0, removed); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Tap again to remove his brain (2.6 GB)").performClick(); assertEquals(1, removed)
     }
 }

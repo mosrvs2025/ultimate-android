@@ -145,7 +145,7 @@ There is one of him. When he is on the watch or in a browser, the phone shows th
 
 The page was tried in a browser here against a stand-in for the phone. Neither has been tried with a real phone and watch yet.
 
-## What he knows about you (being built)
+## What he knows about you (3.64.0)
 
 Ask "what do you know about me?" or "have I been sleeping worse?". `NotesReader` turns what the phone already keeps (places, calendar, health, phone use, music, who writes most, drives, focus) into
 at most 14 short notes, and `Notes.pick` chooses the ones that fit. He answers from those, says which he used, and each opens the records. A note already says which way things went, because the

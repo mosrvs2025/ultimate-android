@@ -4,14 +4,14 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.63.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.64.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.63.0**, versionCode **271** (`app/build.gradle.kts`) |
+| Version | **3.64.0**, versionCode **272** (`app/build.gradle.kts`) |
 | Watch app | **1.24.0**, versionCode **25** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
@@ -205,6 +205,12 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 `orb/OrbService.kt` (overlay service: the floating orb, bloom of actions, peek notes, drop target, glance badge),
 `OrbMath.kt`, `OrbTool`. Spatial can open and close it when your watch comes close to or moves away from the phone
 (`OrbService.BLOOM`/`CLOSE`, opt-in). More: [HELPER.md](HELPER.md).
+
+**His brain** (3.61.0): Gemma 4 E2B on the phone through LiteRT-LM, 2.6 GB, downloaded once or picked from a file. `alfie/Brain.kt`, `LmBridge.java`, `Conversation`. It chats, reads
+pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
+**What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
+**His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**On other screens** (3.63.0): the watch (`wear/`, `shared/java/orb`) and a page your phone serves to your computer's browser (`web/AlfieWeb.kt`). He never gets your notes there.
 
 ### 6.9 Spatial
 `spatial/`: `SpatialEngine` (Wi-Fi RSSI of the connected network and a scan list, the watch's BLE beacon through a service

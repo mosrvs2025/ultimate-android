@@ -55,16 +55,17 @@ private fun Sky(page: String) {
                 drawCircle(tint, 4.dp.toPx(), pos)
             }
         }
-        BuddyFace(BuddyLook.Dots, Mood.Curious, Modifier.size(66.dp))
+        BuddyFace(Buddy.look(c).let { if (it == BuddyLook.Plain) BuddyLook.Dots else it }, Mood.Curious, Modifier.size(66.dp))
     }
 }
 
 @Composable
-internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit, manage: () -> Unit) {
+internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit) {
     BackHandler { exit() }
     val c = LocalContext.current
+    val name by Called.flow.collectAsState()
     val tools = remember { (c.applicationContext as UltimateApp).tools }
-    val tabs = listOf("Tools", "Routines", "Memory", "Voice", "Brain") + if (BuildConfig.HAS_NETWORK) listOf("PC") else emptyList()
+    val tabs = listOf("Tools", "Routines", "Voice") + if (BuildConfig.HAS_NETWORK) listOf("PC") else emptyList()
     var page by remember { mutableStateOf(initial.takeIf { it in tabs } ?: "Tools") }
     var search by remember { mutableStateOf("") }
     val prefs = remember { c.getSharedPreferences("alfieOrbit", 0) }
@@ -80,7 +81,7 @@ internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit,
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = exit) { Text("‹ Chat") }
-            Text("Alfie’s Lab", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            Text("$name’s Lab", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEach { tab -> FilterChip(selected = tab == page, onClick = { page = tab }, label = { Text(tab) }) }
@@ -113,31 +114,6 @@ internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit,
                                     TextButton(onClick = { save(queue - id) }) { Text("Remove") }
                                 }
                             }
-                        }
-                        "Memory" -> {
-                            var facts by remember { mutableStateOf(Known.all(c)) }
-                            var query by remember { mutableStateOf("") }
-                            var deleting by remember { mutableStateOf<String?>(null) }
-                            OutlinedTextField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Find a saved fact") })
-                            Text("Saved on this phone · ${facts.size}. In chat, say “Remember that…” to add one.")
-                            val found = facts.filter { fact -> OrbitRules.matches(query, fact) }
-                            if (found.isEmpty() && query.isNotBlank()) Text("No matching facts.")
-                            found.forEach { fact ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Column(Modifier.padding(12.dp)) {
-                                        Text(fact)
-                                        if (deleting == fact) Row {
-                                            TextButton(onClick = { facts = facts - fact; Known.keep(c, facts); deleting = null }) { Text("Forget now") }
-                                            TextButton(onClick = { deleting = null }) { Text("Cancel") }
-                                        } else TextButton(onClick = { deleting = fact }) { Text("Forget") }
-                                    }
-                                }
-                            }
-                        }
-                        "Brain" -> {
-                            Text("Gemma 4 E2B · On this phone", style = MaterialTheme.typography.titleMedium)
-                            Text("Text and camera understanding share a 2.6 GB model. PC questions are separate.")
-                            Button(onClick = manage) { Text("Manage local model") }
                         }
                         "PC" -> if (BuildConfig.HAS_NETWORK) DesktopQuestions()
                         "Voice" -> LocalVoicePad(send)
