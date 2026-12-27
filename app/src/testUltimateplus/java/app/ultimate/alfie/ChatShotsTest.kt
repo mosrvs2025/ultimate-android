@@ -48,10 +48,11 @@ class ChatShotsTest {
     }
     @Test fun talkingInTheChat() {
         org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        fun next(what: () -> Unit) { compose.runOnIdle(what); compose.mainClock.advanceTimeBy(300) }
         val said = ArrayList<String>(); var got: ((String, Boolean) -> Unit)? = null; var sent = false
         show { ChatPage(emptyList(), null, "", { said += it }, {}, {}, {}, {}, { g -> got = g; { send -> sent = send } }) }
-        compose.onNodeWithContentDescription("Talk").performClick(); compose.waitForIdle(); compose.runOnIdle { got!!("how did I", false) }; compose.onNodeWithText("how did I").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Done talking").performClick(); assertEquals(true, sent); compose.runOnIdle { got!!("How did I sleep?", true) }; assertEquals(listOf("How did I sleep?"), said)
+        compose.onNodeWithContentDescription("Talk").performClick(); next {}; next { got!!("how did I", false) }; compose.onNodeWithText("how did I").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done talking").performClick(); assertEquals(true, sent); next { got!!("How did I sleep?", true) }; assertEquals(listOf("How did I sleep?"), said)
         compose.onNodeWithContentDescription("Talk").assertIsDisplayed()
     }
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }

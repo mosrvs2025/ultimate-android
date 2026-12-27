@@ -49,6 +49,7 @@ class FindShotsTest {
     @Test fun thatWay() { assertEquals(1.4f, Guide.eye(view).y, 0.001f); show("find-ahead", lead(P3(-0.3f, 0.4f, -3.4f))); compose.onNodeWithText("Straight ahead").assertIsDisplayed(); compose.onNodeWithText("About 5 steps").assertIsDisplayed()
         compose.onNodeWithText("Found it").performClick(); compose.onNodeWithText("It's not there").performClick(); assertEquals(1 to 1, found to gone) }
     @Test fun turnRound() { show("find-side", lead(P3(3f, 0.4f, -0.5f), false)); compose.onNodeWithText("To your right").assertIsDisplayed() }
+    @Test fun atYourFeet() { show("find-low", lead(P3(0.1f, 0.1f, -0.9f), false)); compose.onNodeWithText("Straight ahead").assertIsDisplayed() }
     @Test @Config(qualifiers = "w352dp-h800dp-night-xxhdpi") fun whereAreWe() { show("find-start", Finding("backpack", "the bedroom", seen = 0.4f)); compose.onNodeWithText("Look slowly around the bedroom").assertIsDisplayed(); compose.onNodeWithText("Found it").assertDoesNotExist() }
     @Test fun lost() { show("find-lost", lead(P3(0f, 0.4f, -3f)).copy(aim = null, lead = null, lost = true), null); compose.onNodeWithText("Hold on, I lost my place").assertIsDisplayed() }
 }

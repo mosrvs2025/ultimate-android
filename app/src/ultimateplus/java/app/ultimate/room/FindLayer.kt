@@ -67,7 +67,9 @@ internal fun FindLayer(f: Finding, view: FloatArray?, proj: FloatArray?, onSound
         val inside = spot != null && spot.x in r..(w - r) && spot.y in (h * 0.17f)..(h * 0.74f)
         // Not in the picture: he waits at the edge on the side it is, with an arrow.
         val aim = f.aim
-        val him = when { aim == null -> Offset(w / 2, h * 0.42f); inside -> spot!!; else -> { val a = Math.toRadians(aim.right.toDouble().coerceIn(-150.0, 150.0)); Offset(w / 2 + (Math.sin(a) * w * 0.31f).toFloat(), (h * 0.45f - (Math.cos(a) * h * 0.24f).toFloat()).coerceIn(h * 0.2f, h * 0.7f)) } }
+        // Ahead of you but under or over the picture: at your feet, or up on a shelf.
+        val tilt = if (aim != null && !inside && spot != null && spot.x in 0f..w && abs(aim.right) < 40) (if (spot.y > h * 0.74f) 1 else if (spot.y < h * 0.17f) -1 else 0) else 0
+        val him = when { aim == null -> Offset(w / 2, h * 0.42f); inside -> spot!!; tilt != 0 -> Offset(spot!!.x.coerceIn(w * 0.19f, w * 0.81f), if (tilt > 0) h * 0.62f else h * 0.30f); else -> { val a = Math.toRadians(aim.right.toDouble().coerceIn(-150.0, 150.0)); Offset(w / 2 + (Math.sin(a) * w * 0.31f).toFloat(), (h * 0.45f - (Math.cos(a) * h * 0.24f).toFloat()).coerceIn(h * 0.2f, h * 0.7f)) } }
         Canvas(Modifier.fillMaxSize()) {
             if (view != null && proj != null) {
                 val dots = f.way.mapNotNull { p -> Depth.toScreen(p, view, proj)?.let { Offset(it.first * w, it.second * h) to Guide.eye(view).dist(p) } }
@@ -77,8 +79,8 @@ internal fun FindLayer(f: Finding, view: FloatArray?, proj: FloatArray?, onSound
             }
             if (aim != null) {
                 drawCircle(Brush.radialGradient(listOf(gold.copy(alpha = 0.55f), Color.Transparent), him, r * 2.3f), r * 2.3f, him)
-                if (!inside) { val a = Math.toDegrees(atan2((him.y - h * 0.45f).toDouble(), (him.x - w / 2).toDouble())).toFloat()
-                    rotate(a, him) { val x = him.x + r * 1.45f; val s = 9 * px; drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x, him.y - s); lineTo(x + s * 1.3f, him.y); lineTo(x, him.y + s); close() }, gold) } }
+                if (!inside) { val a = if (tilt != 0) 90f * tilt else Math.toDegrees(atan2((him.y - h * 0.45f).toDouble(), (him.x - w / 2).toDouble())).toFloat()
+                    rotate(a, him) { val x = him.x + r * 1.45f; val s = 8 * px; drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(x, him.y - s); lineTo(x + s * 2f, him.y); lineTo(x, him.y + s); close() }, gold) } }
             }
         }
         val c = LocalContext.current; val look = Buddy.look(c).takeIf { it != BuddyLook.Plain } ?: BuddyLook.Dots
