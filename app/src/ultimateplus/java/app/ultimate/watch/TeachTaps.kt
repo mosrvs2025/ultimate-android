@@ -118,9 +118,9 @@ internal fun TeachTapsPage(v: TapCourseView, tooFew: Boolean, allowed: Boolean, 
             if (v.stage == TapCourse.Stage.Moving) { LinearProgressIndicator({ (v.idle / TapCourse.IDLE.toFloat()).coerceIn(0f, 1f) }, Modifier.fillMaxWidth()); TextButton(onEnough) { Text("That's enough") } }
             else {
                 Box(Modifier.fillMaxWidth().aspectRatio(3f / 4f).clip(RoundedCornerShape(28.dp)).background(Color.Black)) { lens(); HandLines(look?.points, front, next, saw) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Finger.entries.forEach { f -> val n = v.counts[f] ?: 0; Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (open) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Finger.entries.forEach { f -> val n = v.counts[f] ?: 0; Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     LinearProgressIndicator({ (n / TapCourse.EACH.toFloat()).coerceIn(0f, 1f) }, Modifier.fillMaxWidth()); Text(f.words.substringBefore(' '), style = say.labelMedium, maxLines = 1, color = if (f == next) inks.primary else inks.onSurfaceVariant); Text(if (f in v.left) "left out" else "${minOf(n, TapCourse.EACH)} of ${TapCourse.EACH}", style = say.labelSmall, maxLines = 1, color = inks.onSurfaceVariant) } } }
-                if (next != null) TextButton({ onSkip(next) }) { Text("Leave this finger out") }
+                if (open && next != null) TextButton({ onSkip(next) }) { Text("Leave this finger out") }
             }
         }
     }

@@ -90,8 +90,10 @@ class NewsTest {
 
     @Test fun theVersionPageHasTheNewsAndTakesYouThere() {
         // The newest note that is tried on home, whichever version that is: older ones drop off the page.
-        val (note, hint) = Changelog.entries.take(5).firstNotNullOf { v -> v.notes.zip(TryIt.of(v)).firstOrNull { (_, g) -> g?.to == "home" && g.hint != null }?.let { (n, g) -> n to g!!.hint } }
-        page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
+        fun home(v: Changelog.Entry) = v.notes.zip(TryIt.of(v)).any { (_, g) -> g?.to == "home" && g.hint != null }
+        val since = Changelog.entries.indexOfFirst { home(it) }.coerceAtLeast(4) + 1
+        val (note, hint) = Changelog.entries.take(since).firstNotNullOf { v -> v.notes.zip(TryIt.of(v)).firstOrNull { (_, g) -> g?.to == "home" && g.hint != null }?.let { (n, g) -> n to g!!.hint } }
+        page(Changelog.entries[since].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
         to(hasContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true)); save("news-try")
