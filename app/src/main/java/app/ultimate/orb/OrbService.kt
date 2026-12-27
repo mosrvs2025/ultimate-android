@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.alfie.PlanCatch
 import app.ultimate.drive.ParkTalk
 
 import app.ultimate.core.orSay
@@ -1142,6 +1143,8 @@ class OrbService : Service() {
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
             ThoughtDo.News -> { goAway(); news() }
+            ThoughtDo.Plan -> { goAway(); PlanCatch.by(c.arg)?.let { p -> runCatching { startActivity(PlanCatch.entry(p)) }.orSay(this); PlanCatch.drop(p.key) } }
+            ThoughtDo.NoPlan -> { PlanCatch.drop(c.arg); goAway() }
             ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }

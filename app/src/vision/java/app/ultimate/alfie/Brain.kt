@@ -110,6 +110,8 @@ internal class Brain : LocalChat {
 
     override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000) {}?.let { BrainTalk.command(it.first) }
 
+    override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
+
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
