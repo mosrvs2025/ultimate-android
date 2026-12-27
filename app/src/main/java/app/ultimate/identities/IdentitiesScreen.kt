@@ -101,6 +101,7 @@ import app.ultimate.core.rememberLightTick
 import app.ultimate.launcher.Backdrop
 import app.ultimate.launcher.LocalLook
 import app.ultimate.launcher.LookTokens
+import app.ultimate.orb.Fresh
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -195,7 +196,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             onRenamePlace = { id, newName -> manager.renamePlace(id, newName) },
             onForgetPlace = { manager.forgetPlace(it) },
             onJoinPlaces = manager::joinPlaces, onForgetDetails = manager::forgetDetails, onKeepDetails = manager::setKeepDetails,
-            onKeepStays = { if (it) app.ultimate.orb.Fresh.did(context, "stays"); manager.keepStays(it) }, onForgetStays = if (forgot >= 0 && state.stays == null && manager.keptStays) ({ manager.forgetStays(); forgot++ }) else null,
+            onKeepStays = { if (it) Fresh.did(context, "stays"); manager.keepStays(it) }, onForgetStays = if (forgot >= 0 && state.stays == null && manager.keptStays) ({ manager.forgetStays(); forgot++ }) else null,
             onExport = {
                 val json = manager.exportData()
                 clipboard.setText(AnnotatedString(json))
