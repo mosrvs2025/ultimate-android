@@ -88,6 +88,7 @@ import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
 import app.ultimate.orb.BuddyLook
+import app.ultimate.orb.Fresh
 import app.ultimate.orb.Mood
 import app.ultimate.orb.OrbService
 import kotlinx.coroutines.Job
@@ -122,7 +123,7 @@ class VoiceActivity : ComponentActivity() {
     private fun see(on: Boolean) {
         if (!on) { sight = null; helper.sight = null; return }
         if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { camera.launch(Manifest.permission.CAMERA); return }
-        sight = Sight(this).also { helper.sight = it }; LocalChat.engine?.wakeEyes(this); app.ultimate.orb.Fresh.did(this, "sight")
+        sight = Sight(this).also { helper.sight = it }; LocalChat.engine?.wakeEyes(this); Fresh.did(this, "sight")
         if (screen.mode != VoiceMode.Listening && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen(true)
     }
     private var work: Job? = null
@@ -209,7 +210,7 @@ class VoiceActivity : ComponentActivity() {
         ear = VoiceEar(this, { level = it }, { if (screen.reply != null) { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; screen = screen.copy(heard = it) }) { r ->
             audio.abandonAudioFocusRequest(hold); level = 0f
             if (cuts) { cuts = false; vain = if (r is VoiceEar.Result.Heard) 0 else vain + 1 }
-            if (on && r is VoiceEar.Result.Heard) app.ultimate.orb.Fresh.did(this, "talk")
+            if (on && r is VoiceEar.Result.Heard) Fresh.did(this, "talk")
             if (on && r !is VoiceEar.Result.Heard && r !is VoiceEar.Result.Again) { screen = if (screen.reply != null) screen.copy(mode = VoiceMode.Answer) else VoiceScreen(); return@VoiceEar }
             when (r) {
                 is VoiceEar.Result.Heard -> hear(r.all)
