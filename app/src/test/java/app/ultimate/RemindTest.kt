@@ -85,4 +85,9 @@ class RemindTest {
         assertEquals(ThoughtKind.Noticed, t.kind); assertEquals(ThoughtDo.Diary, t.choices.first().what); assertEquals("2027-01-14", t.choices.first().arg)
         assertTrue("once", Thoughts.pick(f, m.copy(said = m.said + t.key), Chatty.Lots)?.kind != ThoughtKind.Noticed); assertTrue("not in the afternoon", Thoughts.pick(f.copy(hour = 15), m, Chatty.Lots)?.kind != ThoughtKind.Noticed)
     }
+    @Test fun heAsksWhyAndTellsTheWeek() {
+        val f = DayFacts(1_800_000_000_000L, "2027-01-15", 8, noticed = "2027-01-14" to "Yesterday stood out."); val m = ThoughtMemory(said = listOf("morning:2027-01-15"))
+        assertEquals("Yesterday stood out. Do you know why?", Thoughts.pick(f.copy(wonders = true), m, Chatty.Lots)!!.text); assertEquals("Yesterday stood out.", Thoughts.pick(f, m, Chatty.Lots)!!.text)
+        val w = Thoughts.pick(f.copy(noticed = null, week = "2027-01-09"), m, Chatty.Lots)!!; assertEquals("week:2027-01-09", w.choices.first().arg); assertNotEquals(w.key, Thoughts.pick(f.copy(noticed = null, week = "2027-01-09"), m.copy(said = m.said + w.key), Chatty.Lots)?.key)
+    }
 }

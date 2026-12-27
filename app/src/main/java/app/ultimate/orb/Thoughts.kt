@@ -28,6 +28,8 @@ data class DayFacts(
     /** He may be asked to look for versions himself. */ val mayAsk: Boolean = false,
     /** Something new you haven't tried, and the version you are on. */ val fresh: FreshThing? = null, val version: String = "",
     /** What stood out about yesterday, as he worked it out at night, and that day. */ val noticed: Pair<String, String>? = null,
+    /** He can't tell why, and asks. */ val wonders: Boolean = false,
+    /** The last day of the week he just told. */ val week: String? = null,
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -65,7 +67,8 @@ object Thoughts {
             f.back?.takeIf { f.hour >= 9 }?.let { Thought(ThoughtKind.Keep, it.key, it.text, listOf(Choice("Show me", ThoughtDo.Keep, "${it.at}"), Choice("Not now", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 6..10) morning(f) else null,
             // The one thing from last night, once. Most mornings there is none.
-            f.noticed?.takeIf { f.hour in 6..13 }?.let { (day, line) -> Thought(ThoughtKind.Noticed, "noticed:$day", line, listOf(Choice("Show me", ThoughtDo.Diary, day), Choice("Thanks", ThoughtDo.Close)), Mood.Curious) },
+            f.noticed?.takeIf { f.hour in 6..13 }?.let { (day, line) -> Thought(ThoughtKind.Noticed, "noticed:$day", if (f.wonders) "$line Do you know why?" else line, listOf(Choice(if (f.wonders) "I do" else "Show me", ThoughtDo.Diary, day), Choice(if (f.wonders) "No idea" else "Thanks", ThoughtDo.Close)), Mood.Curious) },
+            f.week?.takeIf { f.hour in 8..20 }?.let { Thought(ThoughtKind.Noticed, "week:$it", "I wrote down the story of your week. Want to see it?", listOf(Choice("Show me", ThoughtDo.Diary, "week:$it"), Choice("Not now", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 20..22) evening(f) else null,
             // On the charger that late usually means bed. Asked once, never pressed.
             if (f.hour in 21..22 && f.charging) Thought(ThoughtKind.Evening, "night:${f.date}", "Heading to bed? I can get us ready for tomorrow.", listOf(Choice("Goodnight", ThoughtDo.Night), Choice("Not yet", ThoughtDo.Close)), Mood.Tired) else null,
@@ -131,6 +134,9 @@ object DayReader {
         fun day(d: java.time.LocalDate) = events.orEmpty().filter { !it.allDay && java.time.Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate() == d }.minByOrNull { it.startMs }
         fun of(e: app.ultimate.schedule.CalEvent) = Happening(e.id, e.title.ifBlank { "Something" }, e.startMs, app.ultimate.schedule.ScheduleMath.time(e.startMs, zone, h24), e.location)
         val r = Reminders.get(c); val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+        fun <T> diary(f: app.ultimate.alfie.DiaryStore.() -> T?): T? = runCatching { app.ultimate.alfie.DiaryStore.run { if (on(c)) f() else null } }.getOrNull()
+        val night = diary { val l = load(c); l.firstOrNull { it.day == today.minusDays(1) }?.let { p -> app.ultimate.alfie.Night.morning(p)?.let { line -> val old = app.ultimate.alfie.Wonder.again(p, l)
+            (p.day.toString() to if (old != null) "$line Last time you said: ${old.why}" else line) to app.ultimate.alfie.Wonder.asks(p, l, asked(c)) } } }
         return DayFacts(now, today.toString(), t.hour, plan = app.ultimate.alfie.PlanCatch.next(),
             event = events.orEmpty().filter { !it.allDay && it.startMs > now }.minByOrNull { it.startMs }?.let(::of), firstToday = day(today)?.let(::of), firstTomorrow = day(today.plusDays(1))?.let(::of),
             // An all-day event is on the calendar too, so the day isn't called empty.
@@ -141,6 +147,6 @@ object DayReader {
             arrived = VersionSeen.arrived(c), notes = VersionSeen.notes(), mayAsk = app.ultimate.files.UpdateLook.able && !app.ultimate.files.UpdateLook.asked(c),
             back = runCatching { app.ultimate.keeps.Keeps.get(c).back() }.getOrNull(),
             fresh = runCatching { Fresh.next(c, now) }.getOrNull(), version = app.ultimate.BuildConfig.VERSION_NAME,
-            noticed = runCatching { app.ultimate.alfie.DiaryStore.run { if (on(c)) load(c).firstOrNull { it.day == today.minusDays(1) }?.let { p -> app.ultimate.alfie.Night.morning(p)?.let { p.day.toString() to it } } else null } }.getOrNull())
+            noticed = night?.first, wonders = night?.second == true, week = diary { val end = app.ultimate.alfie.Weeks.end(today); if (today <= end.plusDays(3)) loadWeeks(c).firstOrNull { it.end == end }?.end?.toString() else null })
     }
 }

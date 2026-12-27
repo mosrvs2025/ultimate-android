@@ -187,15 +187,15 @@ private fun Talk(draft: String, going: Long, opened: String?, onManage: () -> Un
     }
     if (diary != null) {
         androidx.activity.compose.BackHandler { if (opened != null) onExit() else diary = null }
-        val pages by DiaryStore.all.collectAsState(); var on by remember { mutableStateOf(DiaryStore.on(c)) }; var busy by remember { mutableStateOf(false) }; var note by remember { mutableStateOf<String?>(null) }; val today = java.time.LocalDate.now()
-        LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DiaryStore.load(c) } }
+        val pages by DiaryStore.all.collectAsState(); val told by DiaryStore.weeks.collectAsState(); var on by remember { mutableStateOf(DiaryStore.on(c)) }; var busy by remember { mutableStateOf(false) }; var note by remember { mutableStateOf<String?>(null) }; val today = java.time.LocalDate.now()
+        LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { DiaryStore.load(c); DiaryStore.loadWeeks(c) } }
         fun off(f: () -> Unit) { scope.launch(kotlinx.coroutines.Dispatchers.IO) { f() } }
         // Behind the lock it may not be you.
         val shut = remember { c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true }
         val l = pages
-        if (l != null && !shut) DiaryPage(l, on, busy, note, DiaryStore.cost(c), diary?.takeIf { it.isNotEmpty() }?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }, today, { on = it; DiaryStore.set(c, it); if (it) app.ultimate.orb.Fresh.did(c, "diary") },
-            { busy = true; note = null; scope.launch { try { if (Nights.write(c.applicationContext as app.ultimate.UltimateApp, today.minusDays(1)) == null) note = "I couldn't find anything about yesterday that I'm allowed to see. If You is locked, unlock it first." } finally { busy = false } } },
-            { p -> off { DiaryStore.put(c, p) } }, { p -> off { DiaryStore.delete(c, p.day) } }, { off { DiaryStore.clear(c) } }, { if (opened != null) onExit() else diary = null })
+        if (l != null && told != null && !shut) DiaryPage(l, on, busy, note, DiaryStore.cost(c), diary?.takeIf { it.isNotEmpty() }, today, told.orEmpty(), DiaryStore.asked(c), { WeekPhotos.of(c, it) }, { on = it; DiaryStore.set(c, it); if (it) app.ultimate.orb.Fresh.did(c, "diary") },
+            { busy = true; note = null; scope.launch { try { val u = c.applicationContext as app.ultimate.UltimateApp; if (l.none { it.day == today.minusDays(1) }) { if (Nights.write(u, today.minusDays(1)) == null) note = "I couldn't find anything about yesterday that I'm allowed to see. If You is locked, unlock it first." } else if (Nights.week(u, Weeks.end(today)) != null) app.ultimate.orb.Fresh.did(c, "week") else note = "I don't know enough about last week yet. I need at least four days of it." } finally { busy = false } } },
+            { p -> off { DiaryStore.put(c, p) } }, { p -> off { DiaryStore.delete(c, p.day) } }, { w -> off { DiaryStore.dropWeek(c, w.end) } }, { off { DiaryStore.clear(c) } }, { if (opened != null) onExit() else diary = null })
         return
     }
     if (past) {

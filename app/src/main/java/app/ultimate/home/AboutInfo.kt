@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.69.0", listOf(
+            "I write down the story of your week. When it's over I put it in my diary, with a few of your own photos, and tell you it's there.",
+            "It says how your days compare with the week before, what was in your calendar, and the songs that kept coming back.",
+            "When a day stands out and I can't tell why, I ask. Tell me, and I'll bring it up the next time it happens.",
+            "The photos are only from your camera, never screenshots or what people sent you. I look them up each time and copy nothing.",
+        ), tries = listOf("orb")),
         Entry("3.68.0", listOf(
             "I can think about your day at night. On the charger, while you sleep, I go over it and write a page in my diary. Turn it on from the book in our chat.",
             "If something stood out, I tell you one thing in the morning, like a run of short nights. Most days there's nothing, and then I keep quiet.",
