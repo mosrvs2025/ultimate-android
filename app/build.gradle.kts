@@ -323,7 +323,7 @@ dependencies {
     // Runs the helper's voice (Kokoro 82M) on the phone (MIT). The model is downloaded only when you ask for it.
     "ultimateplusImplementation"("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
     // ARCore (depth and motion tracking) for Room scan. Ultimate+ only: the offline edition stays free of Google Play Services.
-    "ultimateplusImplementation"("com.google.ar:core:1.44.0")
+    "ultimateplusImplementation"("com.google.ar:core:1.50.0")
     // Watch: Wear OS's own phone-watch link (Bluetooth, Wi-Fi or the internet), for Ultimate+ on a Galaxy Watch.
     "ultimateplusImplementation"("com.google.android.gms:play-services-wearable:18.2.0")
     // "Install on my watch": pairs with the watch over wireless debugging and installs the bundled watch app.

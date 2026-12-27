@@ -41,6 +41,8 @@ data class ScanState(
     val pitchDeg: Float = 0f,
     /** How many walls you have pointed at (for the reset link). */
     val wallMarks: Int = 0,
+    /** How bright the picture is, 0 to 1, when ARCore can say. */
+    val light: Float? = null,
 )
 
 /** What marking the floor or ceiling at the dot did. */
@@ -131,8 +133,14 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
     fun markCeilingHeight(h: Float): Boolean { if (state.value.stats?.floorY == null) return false; userHeight = h; userCeiling = null; lastStats = 0; return true }
     /** The wall at the dot: needs a reading there right now (an estimate will do; plain walls usually only have that). It says which way the wall faces, from where you stood. */
     fun markWall(): MarkResult { val f = fresh() ?: return MarkResult.NO_DEPTH; if (camX.isNaN()) return MarkResult.NO_DEPTH; userWalls = userWalls + WallMark(f.p.x, f.p.z, camX, camZ); lastStats = 0; return MarkResult.SET }
+    /** The spot under the dot right now, for naming what is there. */
+    fun spot(): P3? = fresh()?.p
+    /** The phone's own light while scanning: the camera has to see to know where it is. False when this phone or ARCore can't. */
+    fun light(on: Boolean): Boolean = runCatching { val c = session.config; c.flashMode = if (on) Config.FlashMode.TORCH else Config.FlashMode.OFF; session.configure(c) }.isSuccess
+    /** Things you named before this space was saved. They go in with it. */
+    @Volatile var pins: List<RoomObject> = emptyList()
     fun holdHeight(h: Float?) { heldHeight = h }
-    fun reset() { userFloor = null; userCeiling = null; userHeight = null; userWalls = emptyList(); heldHeight = null; bestStats = null; synchronized(map) { map.clear(); integrator = ScanIntegrator(map) }; synchronized(memory) { memory.clear() }; measured.clear(); points = null; pointCount = 0; state.value = state.value.copy(stats = null, solid = 0, objects = emptyList(), measure = emptyList(), keyFrames = 0) }
+    fun reset() { userFloor = null; userCeiling = null; userHeight = null; userWalls = emptyList(); heldHeight = null; bestStats = null; pins = emptyList(); synchronized(map) { map.clear(); integrator = ScanIntegrator(map) }; synchronized(memory) { memory.clear() }; measured.clear(); points = null; pointCount = 0; state.value = state.value.copy(stats = null, solid = 0, objects = emptyList(), measure = emptyList(), keyFrames = 0) }
     fun close() { worker.shutdown(); fuser.shutdown(); runCatching { detector?.close() } }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
@@ -178,6 +186,7 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
             val skip = lastSkip.takeIf { now - lastSkipAt < 900 }
             state.value = state.value.copy(tracking = tracking, centreM = centre, centreApprox = approx, solid = pointCount, view = if (tracking) view else null, proj = if (tracking) proj else null,
                 objects = synchronized(memory) { memory.confirmed() }, measure = measured.toList(), fps = fps, depthSize = depthSize, keyFrames = integrator.keyFrames, pitchDeg = pitch, wallMarks = userWalls.size,
+                light = frame.lightEstimate.takeIf { it.state == com.google.ar.core.LightEstimate.State.VALID }?.pixelIntensity,
                 coach = if (skip == "fast") "Slow down: moving this fast blurs the depth" else null,
                 why = if (!state.value.depth) state.value.why else if (!tracking) "Move the phone slowly so it can find its place" else null)
         }

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -133,15 +134,17 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         var viewing by remember { mutableStateOf<String?>(null) }
         /** The thing you asked for, to show in its room. */
         var finding by remember { mutableStateOf<String?>(null) }
-        LaunchedEffect(launch) { if (!launch.consumed) WhereIs.unlink(launch.source)?.let { (room, thing) -> launch.consumed = true; app.ultimate.orb.Fresh.did(host, "whereis"); reload(); viewing = room; finding = thing } }
+        /** The thing you are being led to. */
+        var seeking by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(launch) { if (!launch.consumed) WhereIs.unlink(launch.source)?.let { (room, thing) -> launch.consumed = true; app.ultimate.orb.Fresh.did(host, "whereis"); reload(); if (WhereIs.leads(launch.source) && rooms.value.any { r -> r.id == room && r.objects.any { it.id == thing } }) { app.ultimate.orb.Fresh.did(host, "sixth"); seeking = thing; target = room; scanning = true }; viewing = room; finding = thing } }
         val list by rooms.collectAsState()
-        fun back() { if (scanning) { scanning = false; target = null; reload() } else if (viewing != null) { viewing = null; finding = null } else onExit() }
+        fun back() { if (scanning) { scanning = false; seeking = null; target = null; reload() } else if (viewing != null) { viewing = null; finding = null } else onExit() }
         BackHandler { back() }
-        Scaffold(topBar = { TopAppBar(title = { Text(if (scanning) (list.firstOrNull { it.id == target }?.let { "Scanning ${it.name}" } ?: "Scanning") else list.firstOrNull { it.id == viewing }?.name ?: "Room scan") }, navigationIcon = { IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
+        Scaffold(topBar = { TopAppBar(title = { Text(if (scanning) (list.firstOrNull { it.id == target }?.let { if (seeking != null) it.name else "Scanning ${it.name}" } ?: "Scanning") else list.firstOrNull { it.id == viewing }?.name ?: "Room scan") }, navigationIcon = { IconButton({ back() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
             Box(Modifier.fillMaxSize().padding(pad)) {
                 when {
-                    scanning -> ScanScreen(list, target, onSaved = { reload(); scanning = false; target = null; viewing = it }, onChanged = { reload() })
-                    viewing != null -> list.firstOrNull { it.id == viewing }?.let { r -> Viewer(r, finding, onFind = { finding = it }, onScan = { target = r.id; scanning = true }, onChanged = { reload() }, onDeleted = { viewing = null; reload() }) } ?: run { viewing = null }
+                    scanning -> ScanScreen(list, target, seeking, onFound = { scanning = false; seeking = null; target = null; reload() }, onSaved = { reload(); scanning = false; target = null; viewing = it }, onChanged = { reload() })
+                    viewing != null -> list.firstOrNull { it.id == viewing }?.let { r -> Viewer(r, finding, onFind = { finding = it }, onLead = { app.ultimate.orb.Fresh.did(host, "sixth"); seeking = it; target = r.id; scanning = true }, onScan = { target = r.id; scanning = true }, onChanged = { reload() }, onDeleted = { viewing = null; reload() }) } ?: run { viewing = null }
                     else -> RoomList(list, onScan = { target = null; scanning = true }, onFind = { viewing = it.room.id; finding = it.thing.id }, onOpen = { viewing = it })
                 }
             }
@@ -195,7 +198,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
 
     @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
     @Composable
-    private fun ScanScreen(saved: List<SavedRoom>, target: String?, onSaved: (String) -> Unit, onChanged: () -> Unit) {
+    private fun ScanScreen(saved: List<SavedRoom>, target: String?, seeking: String?, onFound: () -> Unit, onSaved: (String) -> Unit, onChanged: () -> Unit) {
         val context = LocalContext.current
         val scope = rememberCoroutineScope()
         var allowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
@@ -248,6 +251,8 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         var menu by remember { mutableStateOf(false) }
         var expanded by remember { mutableStateOf(false) }
         var askHeight by remember { mutableStateOf(false) }
+        /** The spot being named. */
+        var pinAt by remember { mutableStateOf<P3?>(null) }
         LaunchedEffect(target) { saved.firstOrNull { it.id == target }?.let { scan.holdHeight(it.heightM) } }
         /** The first time this visit something was added to a saved space: later adds update the same scan-history entry instead of making a new one. */
         var visitAt by remember { mutableStateOf<Long?>(null) }
@@ -276,12 +281,13 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         fun findPlace(quiet: Boolean) { scope.launch { locate(quiet) } }
         // Keep trying quietly as the scan grows, so a saved space is recognised without being asked.
         // Also whenever a new thing is confirmed: two things in common settle a room that otherwise fits two ways.
-        LaunchedEffect(st.keyFrames / 40, st.objects.size, candidates.size) { if (match == null && st.keyFrames >= 40) findPlace(true) }
+        val every = if (seeking != null) 15 else 40
+        LaunchedEffect(st.keyFrames / every, st.objects.size, candidates.size) { if (match == null && st.keyFrames >= every) findPlace(true) }
         var naming by remember { mutableStateOf(false) }
         if (naming) {
             var name by remember { mutableStateOf("") }
             AlertDialog(onDismissRequest = { naming = false }, title = { Text("Name this space") }, text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Living room, office…") }) },
-                confirmButton = { TextButton({ naming = false; busy = true; scope.launch { val r = withContext(Dispatchers.IO) { synchronized(scan.map) { store.save(name, scan.map, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) }, st.stats) } }; busy = false; if (r != null) onSaved(r.id) else note = "Not enough scanned yet to save." } }, enabled = name.isNotBlank()) { Text("Save") } },
+                confirmButton = { TextButton({ naming = false; busy = true; scope.launch { val r = withContext(Dispatchers.IO) { synchronized(scan.map) { store.save(name, scan.map, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) } + scan.pins, st.stats) } }; busy = false; if (r != null) onSaved(r.id) else note = "Not enough scanned yet to save." } }, enabled = name.isNotBlank()) { Text("Save") } },
                 dismissButton = { TextButton({ naming = false }) { Text("Cancel") } })
         }
         if (askHeight) {
@@ -293,6 +299,16 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                 OutlinedTextField(h, { h = it }, singleLine = true, label = { Text("Or type it, in metres") }) } },
                 confirmButton = { TextButton({ set(h.replace(',', '.').toFloatOrNull()) }, enabled = h.isNotBlank()) { Text("Set") } }, dismissButton = { TextButton({ askHeight = false }) { Text("Cancel") } })
         }
+        // Keys, a wallet, medicine: things the camera can't name. You point at them once and say what they are.
+        pinAt?.let { spot -> var name by remember { mutableStateOf("") }
+            fun keep(n: String) { val clean = n.trim().take(40); pinAt = null; if (clean.isEmpty()) return; val now = System.currentTimeMillis(); val id = { java.util.UUID.randomUUID().toString() }; app.ultimate.orb.Fresh.did(host, "pin")
+                val m = match; if (m == null) scan.pins = ObjectIdentity.pin(scan.pins, clean, spot, now, id)
+                else { store.editObjects(m.first.id) { l -> ObjectIdentity.pin(l, clean, m.second.apply(spot), now, id) }; store.list().firstOrNull { it.id == m.first.id }?.let { match = it to m.second }; onChanged() }
+                note = if (m == null) "Got it: $clean. Save the space and I'll remember where." else "Got it. Ask me where your ${clean.removePrefix("My ").removePrefix("my ")} ${if (clean.endsWith("s")) "are" else "is"} any time." }
+            AlertDialog(onDismissRequest = { pinAt = null }, title = { Text("What's at the dot?") }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Keys", "Wallet", "Glasses", "Medicine", "Charger", "Passport").forEach { k -> FilledTonalButton({ keep(k) }) { Text(k) } } }
+                OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Or something else") }) } },
+                confirmButton = { TextButton({ keep(name) }, enabled = name.isNotBlank()) { Text("Remember it") } }, dismissButton = { TextButton({ pinAt = null }) { Text("Cancel") } }) }
         fun markCeiling() { when (scan.markCeiling()) { MarkResult.SET -> note = "Ceiling set where the dot was."; else -> askHeight = true } }
         fun markWall() { note = when (scan.markWall()) { MarkResult.SET -> "Wall marked. Point at the others and mark them too; two opposite walls give a size."; else -> "No distance at the dot right now: aim it at the wall, hold still a moment and try again." } }
         fun markFloor() { note = when (scan.markFloor()) { MarkResult.SET -> "Floor set where the dot was."; MarkResult.NO_DEPTH -> "No distance at the dot right now: aim it at the floor and hold still."; else -> "That spot is higher than the phone has been, so it can't be the floor." } }
@@ -311,13 +327,14 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     val al = Aligner.refine(m.second, fresh.cleaned(), base.cleaned())
                     // How well the two scans agree decides how much may be changed: a loose fit adds only; a very loose one changes nothing.
                     if (al.rmsCm > 20f) return@withContext "These two scans only line up to ±${"%.0f".format(al.rmsCm)} cm, too loose to merge without blurring the walls. Scan more of the walls and furniture, then try again."
-                    val res = Fusion.update(base, room.objects, fresh, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) }, al, now, room.heightM, st.stats?.trustedHeight, room.stats, clear = al.rmsCm <= 9f) { java.util.UUID.randomUUID().toString() }
+                    val res = Fusion.update(base, room.objects, fresh, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) } + scan.pins, al, now, room.heightM, st.stats?.trustedHeight, room.stats, clear = al.rmsCm <= 9f) { java.util.UUID.randomUUID().toString() }
                     val first = visitAt == null; val at = visitAt ?: now
                     val prev = room.sessions.lastOrNull()?.takeIf { !first && it.at == at }
                     val entry = ScanSession(at, (prev?.added ?: 0) + res.report.added, res.report.reinforced, (prev?.removed ?: 0) + res.report.removed, al.score, al.rmsCm, res.map.solid)
                     store.save(room.name, res.map, res.objects, res.stats ?: room.stats, room.id, room.at, room.kind, room.place, (if (prev != null) room.sessions.dropLast(1) else room.sessions) + entry, now, res.heightM, snapshot = first)
                     visitAt = at; match = room to al
-                    "${room.name} updated: ${"%,d".format(res.report.reinforced)} points confirmed, ${"%,d".format(res.report.added)} new, ${"%,d".format(res.report.removed)} cleared · fit ±${"%.0f".format(al.rmsCm)} cm" + (if (al.rmsCm > 9f) ". The fit is loose, so nothing was cleared." else "") + " Keep scanning to add more."
+                    scan.pins = emptyList()
+                    WhereIs.moves(res.objects, now).joinToString("") { "$it. " } + "${room.name} updated: ${"%,d".format(res.report.reinforced)} points confirmed, ${"%,d".format(res.report.added)} new, ${"%,d".format(res.report.removed)} cleared · fit ±${"%.0f".format(al.rmsCm)} cm" + (if (al.rmsCm > 9f) ". The fit is loose, so nothing was cleared." else "") + " Keep scanning to add more."
                 }
                 busy = false; onChanged(); note = msg ?: "Couldn't update that space."
             }
@@ -333,6 +350,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val wPx = constraints.maxWidth.toFloat(); val hPx = constraints.maxHeight.toFloat()
             AndroidView({ c -> GLSurfaceView(c).apply { setEGLContextClientVersion(2); preserveEGLContextOnPause = true; setRenderer(scan); renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY; gl = this } }, Modifier.fillMaxSize())
+            if (seeking != null) { saved.firstOrNull { it.id == target }?.let { r -> r.objects.firstOrNull { it.id == seeking }?.let { Seek(scan, st, r, it, match?.second, relocNote, onFound) } }; return@BoxWithConstraints }
             // Taps measure: the first sets a point, the second gives the straight-line distance between the two.
             Canvas(Modifier.fillMaxSize().pointerInput(measureOn) { if (measureOn) detectTapGestures { o -> scan.tap(o.x / size.width, o.y / size.height) } }) {
                 val c = Offset(size.width / 2, size.height / 2)
@@ -351,7 +369,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
             // Labels float on the things they name: found in this scan (white) and remembered from the matched space (green, only ones last seen there).
             val v = st.view; val p = st.proj
             if (v != null && p != null) {
-                val live = st.objects.filter { RoomLabels.plausible(it, st.stats) }.map { it to false }
+                val live = st.objects.filter { RoomLabels.plausible(it, st.stats) }.map { it to false } + scan.pins.map { it to false }
                 val remembered = match?.let { (room, a) -> room.objects.filter { it.state == "here" }.map { it.copy(at = a.invert(it.at)) to true } }.orEmpty().filter { (r, _) -> st.objects.none { it.label == r.label && it.at.dist(r.at) < 1.5f * RoomLabels.radius(r.label) + 0.2f } }
                 (live + remembered).forEach { (o, old) ->
                     Depth.toScreen(o.at, v, p)?.takeIf { it.first in 0f..1f && it.second in 0f..1f }?.let { (sx, sy) ->
@@ -398,6 +416,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                 Button({ if (to == null) naming = true else if (m != null) addToSaved() else updateTarget() }, Modifier.weight(1f).height(54.dp), enabled = !busy && !looking && st.stats != null, shape = RoundedCornerShape(27.dp)) {
                     Icon(if (to == null) Icons.Rounded.ViewInAr else Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(when { busy -> "Saving…"; looking -> "Lining up…"; to == null -> "Save space"; else -> "Update ${to.name}" }, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
+                IconButton({ pinAt = scan.spot(); if (pinAt == null) note = "Aim the dot at it from about a metre away and hold still." }, Modifier.size(54.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))) { Icon(Icons.Rounded.PushPin, "Remember what's at the dot", tint = Color(0xFFFFD27A)) }
                 Box {
                     IconButton({ menu = true }, Modifier.size(54.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.6f))) { Icon(Icons.Rounded.MoreVert, "More", tint = Color.White) }
                     DropdownMenu(menu, { menu = false }) {
@@ -417,6 +436,31 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         }
     }
 
+    /** Leading you to [thing] in a room he recognises: where it is, the way there, what you hear and feel, and what you say about it at the end. */
+    @Composable
+    private fun Seek(scan: ArScan, st: ScanState, room: SavedRoom, thing: RoomObject, fit: Alignment?, help: String?, onDone: () -> Unit) {
+        val context = LocalContext.current; val sense = remember { FindSense(context) }; DisposableEffect(Unit) { onDispose { sense.close() } }
+        var sound by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(true) }; var light by remember { mutableStateOf(false) }; var lit by remember { mutableStateOf(false) }
+        // Too dark to see is too dark to know where we are, and to walk: the phone's light comes on by itself, once.
+        val dark = (st.light ?: 1f) < 0.13f
+        LaunchedEffect(dark) { if (dark && !lit) { delay(1_200); lit = true; light = scan.light(true) } }
+        val floor by androidx.compose.runtime.produceState<Floor?>(null, room.id) { value = withContext(Dispatchers.Default) { room.stats.floorY?.let { y -> store.map(room.id)?.cleaned()?.let { Floor(it, y) } } } }
+        val now by androidx.compose.runtime.rememberUpdatedState(st); var way by remember { mutableStateOf<List<P3>>(emptyList()) }
+        LaunchedEffect(floor, fit) { val f = floor; if (f != null && fit != null) while (true) { val v = now.view; if (v != null) way = withContext(Dispatchers.Default) { f.way(fit.apply(Guide.eye(v)), thing.at).map(fit::invert) }; delay(700) } }
+        val at = fit?.invert(thing.at); val view = st.view
+        val aim = if (at != null && view != null) Guide.aim(view, at) else null
+        val lead = if (aim == null || at == null || view == null || aim.here) aim else Aim(Guide.aim(view, Guide.next(way, Guide.eye(view), at)).right, aim.away, aim.up)
+        val told by androidx.compose.runtime.rememberUpdatedState(lead); val fitted by androidx.compose.runtime.rememberUpdatedState(fit)
+        LaunchedEffect(Unit) { var pinged = 0L; while (true) { val t = System.currentTimeMillis(); told?.let { a ->
+            if (sound && t - pinged >= Ping.every(a.away)) { pinged = t; val v = now.view; val x = fitted
+                sense.ping(a, if (v == null || x == null) emptyList() else Ping.bounces(x.apply(Guide.eye(v)), thing.at, room.stats) { p -> Guide.aim(v, x.invert(p)).right }) }
+            sense.feel(a, t); if (sound) sense.say(a, t) }; delay(110) } }
+        FindLayer(Finding(thing.label, WhereIs.the(room.name), at, aim, lead, lost = fit != null && view == null, way = if (aim?.here == true) emptyList() else way, help = if (st.why != null) st.why else if (light && dark) "It's dark, so I turned the light on" else help,
+            seen = st.solid / 2_500f, sound = sound, light = light), view, st.proj, onSound = { sound = !sound; if (!sound) sense.quiet() }, onLight = { lit = true; if (scan.light(!light)) light = !light },
+            onFound = { store.editObjects(room.id) { l -> l.map { if (it.id == thing.id) it.copy(state = "here", missed = 0, lastAt = System.currentTimeMillis()) else it } }; onDone() },
+            onGone = { store.editObjects(room.id) { l -> l.map { if (it.id == thing.id) it.copy(state = "missing") else it } }; onDone() })
+    }
+
     /** One of the four actions under the viewer: an icon over a short label in a rounded tile. */
     @Composable
     private fun ActionTile(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, enabled: Boolean = true, danger: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit) {
@@ -428,7 +472,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
 
     /** The saved space from outside, filling the screen: drag to turn, pinch to zoom, with the actions in a card underneath. */
     @Composable
-    private fun Viewer(room: SavedRoom, finding: String?, onFind: (String?) -> Unit, onScan: () -> Unit, onChanged: () -> Unit, onDeleted: () -> Unit) {
+    private fun Viewer(room: SavedRoom, finding: String?, onFind: (String?) -> Unit, onLead: (String) -> Unit, onScan: () -> Unit, onChanged: () -> Unit, onDeleted: () -> Unit) {
         var cloud by remember(room.id) { mutableStateOf<CloudShape?>(null) }
         LaunchedEffect(room.id, room.updatedAt) { cloud = withContext(Dispatchers.IO) { CloudShape(store.map(room.id)?.cleaned()?.let { if (it.size > 30_000) it.filterIndexed { i, _ -> i % (it.size / 30_000 + 1) == 0 } else it } ?: emptyList(), room.stats) } }
         val eye = remember(room.id) { RoomEye() }
@@ -452,7 +496,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                 Text("Wrong label? Tap it to change it, or remove it.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 (if (showMissing) room.objects else here).sortedByDescending { it.seen }.forEach { o -> var open by remember { mutableStateOf(false) }
                     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 6.dp), verticalAlignment = UiAlign.CenterVertically) {
-                        Text("${RoomLabels.emoji(o.label)} ${o.label}" + if (o.state != "here") "  ·  not found last scan" else "  ·  seen ${o.seen}×", Modifier.weight(1f))
+                        Text("${RoomLabels.emoji(o.label)} ${o.label}" + if (o.state != "here") "  ·  not found last scan" else if (o.pin) "  ·  named by you" else "  ·  seen ${o.seen}×", Modifier.weight(1f))
                         IconButton({ store.editObjects(room.id) { l -> l.filter { it.id != o.id } }; onChanged() }) { Icon(Icons.Rounded.Delete, "Remove", tint = MaterialTheme.colorScheme.error) }
                         DropdownMenu(open, { open = false }) { (listOf(RoomLabels.CABINET) + RoomLabels.KEEP.sorted()).forEach { l -> DropdownMenuItem({ Text("${RoomLabels.emoji(l)} $l") }, { open = false; store.editObjects(room.id) { list -> list.map { if (it.id == o.id) it.copy(label = l) else it } }; onChanged() }) } } } }
                 if (here.isEmpty()) Text("Nothing recognised yet.")
@@ -471,6 +515,8 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     Column(Modifier.align(UiAlign.BottomStart).padding(12.dp).padding(end = 150.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black.copy(alpha = 0.6f)).clickable { onFind(null) }.padding(horizontal = 14.dp, vertical = 10.dp)) {
                         Text("${RoomLabels.emoji(o.label)} ${o.label.replaceFirstChar { it.uppercase() }}", color = Color(0xFFFFD27A), fontWeight = FontWeight.SemiBold)
                         Text((if (o.state == "here") "" else "Not found last scan. ") + listOfNotNull(seen.by?.let { "By the $it" }, seen.height?.replaceFirstChar { it.uppercase() }, "Seen ${app.ultimate.core.relativeTime(o.lastAt.takeIf { it > 0 } ?: room.updatedAt)}").joinToString(" · "), color = Color.White, fontSize = 12.sp)
+                        WhereIs.habit(o)?.let { Text(it, color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp) }
+                        if (o.state == "here") Text("Take me to it", Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0xFFFFD27A)).clickable { onLead(o.id) }.padding(horizontal = 16.dp, vertical = 11.dp), color = Color(0xFF2A1C00), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     } }
                 // Three honest numbers across the top; the middle one says plainly when the height is not known.
                 Row(Modifier.align(UiAlign.TopCenter).padding(10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -60,13 +60,18 @@ object WhereIs {
     internal fun height(o: RoomObject, r: SavedRoom): String? { if (RoomLabels.radius(o.label) > 0.4f) return null
         val h = o.at.y - (r.stats.floorY ?: return null); return when { h < 0.3f -> "near the floor"; h > 1.4f -> "up high"; else -> null } }
 
+    /** "the bedroom", but a name that is a name stays one: "Mum's room". */
+    fun the(name: String): String { val n = name.trim(); return if (n.first().isUpperCase() && n.drop(1).any { it.isUpperCase() } || n.contains('\'') || n.contains('’')) n else "the " + n.replaceFirstChar { it.lowercase() }.removePrefix("the ") }
     /** "In the bedroom, by the bed". */
-    fun place(s: Seen): String { val n = s.room.name.trim(); val room = if (n.first().isUpperCase() && n.drop(1).any { it.isUpperCase() } || n.contains('\'') || n.contains('’')) n else "the " + n.replaceFirstChar { it.lowercase() }.removePrefix("the ")
-        return "In $room" + s.by?.let { ", by the $it" }.orEmpty() + s.height?.let { ", $it" }.orEmpty() }
+    fun place(s: Seen): String {
+        return "In ${the(s.room.name)}" + s.by?.let { ", by the $it" }.orEmpty() + s.height?.let { ", $it" }.orEmpty() }
 
     /** What Room scan opens with to show one thing: the room and the thing. */
     fun link(s: Seen) = "$LINK${s.room.id}/${s.thing.id}"
-    fun unlink(source: String?): Pair<String, String>? = source?.takeIf { it.startsWith(LINK) }?.removePrefix(LINK)?.split('/')?.takeIf { it.size == 2 }?.let { it[0] to it[1] }
+    fun unlink(source: String?): Pair<String, String>? = source?.takeIf { it.startsWith(LINK) }?.removePrefix(LINK)?.split('/')?.takeIf { it.size in 2..3 }?.let { it[0] to it[1] }
+    /** The same, but he takes you there. */
+    fun lead(s: Seen) = link(s) + "/go"
+    fun leads(source: String?) = source?.startsWith(LINK) == true && source.endsWith("/go")
     private const val LINK = "room:"
 
     fun rooms(c: Context): List<SavedRoom> = File(c.filesDir, "rooms").let { if (it.isDirectory) RoomStore(it).list() else emptyList() }
