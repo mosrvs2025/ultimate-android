@@ -152,7 +152,8 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
     Box(Modifier.fillMaxSize().background(Color(0xFF080B10)).onSizeChanged { room = Size(it.width.toFloat(), it.height.toFloat()) }) {
         val density = androidx.compose.ui.platform.LocalDensity.current; val label = remember(density) { Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = with(density) { 13.sp.toPx() }; textAlign = Paint.Align.CENTER; setShadowLayer(6f, 0f, 1f, 0xFF000000.toInt()) } }
         val picture = remember { Paint(Paint.FILTER_BITMAP_FLAG) }
-        fun cam() = MapCamera(e, n, scale.coerceAtLeast(1e-6)); val cx = room.width / 2; val cy = room.height * 0.40f; val depth = room.height * 1.6
+        fun cam() = MapCamera(e, n, scale.coerceAtLeast(1e-6))
+        val cx = room.width / 2; val cy = room.height * 0.40f; val depth = room.height * 1.6
         if (anchor != null) Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Map of ${placed.size} places" }
             .pointerInput(Unit) { detectTransformGestures { _, pan, zoom, _ -> if (scale > 0) { scale = (scale * zoom).coerceIn(0.0005, 60.0); e -= pan.x / scale; n += pan.y / scale } } }
             .pointerInput(placed) { detectTapGestures(onDoubleTap = { picked = null; all()?.let { go(it.first, it.second, it.third) } }) { at ->
@@ -160,7 +161,8 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
                 val l = local(near.lat!!, near.lon!!); val s = MapCamera(e, n, scale).project(l[0], l[1], 0.0, size.width / 2f, size.height * 0.40f, size.height * 1.6)!!
                 if (hypot(s[0] - at.x, s[1] - at.y) < 48.dp.toPx()) { picked = near; go(l[0], l[1], 3.0) } } }) {
             if (scale <= 0) return@Canvas
-            val m = cam(); fun at(lat: Double, lon: Double): Offset? = local(lat, lon).let { l -> m.project(l[0], l[1], 0.0, cx, cy, depth)?.let { Offset(it[0], it[1]) } }
+            val m = cam()
+            fun at(lat: Double, lon: Double): Offset? = local(lat, lon).let { l -> m.project(l[0], l[1], 0.0, cx, cy, depth)?.let { Offset(it[0], it[1]) } }
             if (streets == true) { val w = e - cx / scale; val x = e + cx / scale; val s = n - (size.height - cy) / scale; val t = n + cy / scale; val mx = Matrix(); val to = FloatArray(8)
                 drawIntoCanvas { k -> for (g in WebMercator.tilesFor(w, s, x, t, anchor.first, anchor.second, WebMercator.zoomFor(scale, anchor.first), cap = 64)) { val b = tile(g) ?: continue
                     WebMercator.corners(g, anchor.first, anchor.second).forEachIndexed { i, q -> val o = m.project(q[0], q[1], 0.0, cx, cy, depth)!!; to[i * 2] = o[0]; to[i * 2 + 1] = o[1] }
