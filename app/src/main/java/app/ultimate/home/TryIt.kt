@@ -6,6 +6,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import app.ultimate.lens.Lens
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
@@ -22,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.62.0" to listOf("camera|Point it at a Wi-Fi code or any QR code", "camera#lens|Tap his face at the bottom right", "camera|Tap his face, then Remember where this is", "home|Tilt your phone and watch the edge of the dock", "home|Wait for the minute to turn", "watch|Turn on Magic wand, go home, wake the wand and draw a circle"),
         "3.61.0" to listOf("orb#brain|Tap Give him a brain. It needs Wi-Fi and 3 GB of free space", "alfie|Tap your helper and say: it's way too loud in here", "alfie|Tap your helper and say: remember that my favorite color is green", "home|Just watch it for a moment", "set:Effects|Find Drifting galaxy"),
         "3.60.0" to listOf("watch#wand|Update the watch app from here, turn on Magic wand on your watch, then twist your wrist three times and cast", "watch|Open Your spells under Magic wand and pick what each one does",
             "watch|Open Your spells and turn on Cast at the phone I'm nearest", "echo#dark|Open See in the dark, hold the phone out in front of you and turn once around. Clear the floor first", "echo", "orb#wardrobe|Pick an outfit, or tap the arrows for a surprise", "orb|Type a new name, then look under Personality", "home|Turn the dial beside your favourites slowly, up and down"),
@@ -59,7 +61,7 @@ object TryIt {
     /** Whether this edition has it: a button that goes nowhere is never shown. */
     fun can(g: Go, tools: Set<String>, pages: List<SettingsPage>, home: Boolean): Boolean = when {
         g.to == "home" -> home
-        g.to == "alfie" || g.to == "night" -> "orb" in tools
+        g.to == "alfie" || g.to == "night" || g.to == "camera" -> "orb" in tools
         g.to.startsWith("set:") -> pages.any { it.name == g.to.removePrefix("set:") }
         else -> g.to in tools
     }
@@ -68,6 +70,7 @@ object TryIt {
         if (g.to.startsWith("set:")) { SettingsPage.entries.firstOrNull { it.name == g.to.removePrefix("set:") }?.let(onPage); return }
         val out = g.to == "alfie" && OrbService.running
         val i = when {
+            g.to == "camera" -> Lens.page(c)
             g.to == "night" -> { runCatching { NightActivity.open(c) }.orSay(c); return }
             g.to == "home" || (out && HomeActivity.inThisEdition(c)) -> Intent(c, HomeActivity::class.java)
             else -> Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, if (g.to == "alfie") "orb" else g.to)

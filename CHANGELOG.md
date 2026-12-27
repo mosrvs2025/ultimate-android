@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.62.0
+- I have a camera now. Point it at a code and one tap joins the Wi-Fi or opens the link. It takes normal photos too, into your gallery.
+- Tap my face in the camera and I look with you. With my brain in, ask me anything about it, or let me read a poster and put the date in your calendar.
+- Show me where you put something and tell me what it is. Later, ask “where's my charger?” and you get the picture back. It stays on this phone.
+- Home is real glass now. The galaxy bends through the dock and the front card of the dial as it drifts by. It needs Android 13.
+- Watch the clock as the minute turns: the digits scatter into stars and gather into the new time.
+- Draw a circle in the air with your watch while you're home, and the whole galaxy swings round. The other way works too.
+
 ## 3.61.0
 - Talk to me about anything now. Give me a brain once, a 2.6 GB download, and we can chat with no internet and nobody listening.
 - You don't have to say it just right anymore. Hint at it, like “it's way too loud in here”, and I work out what you want. When you type it, I ask before I do it.
