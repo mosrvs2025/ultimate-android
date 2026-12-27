@@ -96,7 +96,7 @@ class RoomEyesTool(private val app: UltimateApp) : Tool {
                 LifecycleResumeEffect(Unit) { EyeHelp.set(true); onPauseOrDispose { EyeHelp.set(false) } }
                 RoomHelping(net.running, asked?.takeIf { now - it.second < 4_000 }?.first, sees, trouble, { role = "" }, { front = !front }, ::startMesh) { m -> EyeCamera(front, m, { trouble = it }) { l -> sees = l != null; if (l != null) EyeHelp.saw(l) } } }
             else -> { val track = remember { RoomTrack(app) }; val st by track.state.collectAsStateWithLifecycle(); LifecycleResumeEffect(Unit) { track.start(); onPauseOrDispose { track.stop() } }
-                var count by remember { mutableIntStateOf(0) }; var made by remember { mutableStateOf<P3?>(null) }; var missed by remember { mutableStateOf(false) }; LaunchedEffect(count) { if (count > 0) { delay(1_000); count-- } }
+                var count by remember { mutableIntStateOf(0) }; var made by remember { mutableStateOf<V3?>(null) }; var missed by remember { mutableStateOf(false) }; LaunchedEffect(count) { if (count > 0) { delay(1_000); count-- } }
                 RoomMain(st, trouble, count, missed, { role = "" }, { front = !front; track.walkAgain() }, ::startMesh, track::walkAgain, { missed = false; count = 5; track.holdHere(5_000) { p -> made = p; missed = p == null } }, { s -> track.spots(st.spots - s) }) { m -> EyeCamera(front, m, { trouble = it }, track::saw) }
                 made?.let { p -> SpotDo({ made = null }) { action, name -> track.spots(st.spots + AirSpot(UUID.randomUUID().toString().take(8), name, p, action)); made = null } } }
         }
