@@ -57,10 +57,11 @@ As of **3.63.0**. Change this in the same pull request as the work.
 ## Next, in this order
 
 1. **Spaces**: several homes, each with its own wallpaper, dock, apps and look. Swipe between them on a cube, pinch out to see them all, and let one come by itself with a place, a time or the car.
-2. **Fold to spin**: the hinge turns the cube on a folding phone.
+2. **Keep looking**: in his camera, he says what he sees as you move it. A phone from 2024 answers about one picture in a couple of seconds, so it is within reach.
 3. **Drop-down terminal** from the top edge, over any app: this phone, or a computer over SSH.
 4. **Pipes**: tools joined into one step, like `last video | squeeze | send to my computer`, said in words and shown before it runs.
-5. **App pairs**: two apps opened side by side from one icon.
-6. **Snapshots of home**: go back to how it was yesterday.
+5. **Snapshots of home**: go back to how it was yesterday.
+6. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
 7. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
-8. Ray-Ban Meta glasses, through Meta's device access toolkit. Nothing in the repository yet.
+8. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
+9. Ray-Ban Meta glasses, through Meta's device access toolkit. Nothing in the repository yet.

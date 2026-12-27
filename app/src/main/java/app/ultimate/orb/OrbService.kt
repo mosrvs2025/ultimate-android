@@ -1204,14 +1204,15 @@ class OrbService : Service() {
     private fun watchApp() {
         scope.launch { Buddy.playing.collect { show() } }
         scope.launch { Buddy.shade.collect { show() } }
+        scope.launch { Buddy.looking.collect { show() } }
         val a = app ?: return
         scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
-    /** Already on screen in some other way: in a game, or in the shade. */
-    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value
+    /** Already on screen in some other way: in a game, in the shade, or in his camera. */
+    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value || Buddy.looking.value
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || elsewhere)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
         if (inside || Buddy.voice.value != null || elsewhere) tailView?.visibility = View.GONE

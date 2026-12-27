@@ -43,6 +43,8 @@ object Buddy {
 
     /** What the voice card is doing right now, for the one floating outside it. */
     val voice = MutableStateFlow<Mood?>(null)
+    /** His camera is open: he is in it, so not over it as well. */
+    val looking = MutableStateFlow(false)
     /** Whether letting go fast throws it. */
     /** A game is on screen, and he is in it: then he isn't over it as well. */
     val playing = kotlinx.coroutines.flow.MutableStateFlow(false)

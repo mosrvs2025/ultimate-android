@@ -53,6 +53,10 @@ class LensShotsTest {
         val t = "Lantern Night\nFriday 15 January\n7:30 pm"; val o = Offers.text(t, LocalDateTime.of(2026, 12, 27, 9, 0)); assertTrue("$o", o.any { it is Offer.Date })
         show { HeldPage(poster, Held(t, offers = o), true, {}, {}, {}, {}, {}, {}) }; save("lens-read")
     }
+    @Test fun heAnswersFromHisPanel() {
+        show { HeldPage(poster, Held("It's a poster for Lantern Night, on Friday 15 January at half past seven."), true, {}, {}, {}, {}, {}, {}) }; save("lens-answer")
+        compose.onNodeWithText("What do you want to know?").assertDoesNotExist(); compose.onNodeWithText("He can be wrong", substring = true).assertExists()
+    }
     @Test fun withoutABrain() {
         var brain = 0; show { HeldPage(poster, Held(), false, {}, {}, {}, {}, { brain++ }, {}) }; save("lens-nobrain"); compose.onNodeWithText("a brain to ask about it", substring = true).performClick(); assertEquals(1, brain)
     }

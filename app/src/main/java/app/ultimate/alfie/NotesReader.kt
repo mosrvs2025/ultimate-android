@@ -71,7 +71,7 @@ internal object NotesReader {
                 // A link between two things leans on both, so it is left out when either is switched off.
                 if (k in on && (!d.health || NoteKind.Body in on) && (!d.drives || NoteKind.Road in on)) out += Note(k, d.finding.text)
             } }
-            if (NoteKind.Phone in on) quietly(Unit) { FootprintReaders.usage(app)?.let { u -> Habits.sentences(u) { FootprintReaders.label(app, it) }.forEach { out += Note(NoteKind.Phone, it) }
+            if (NoteKind.Phone in on) quietly(Unit) { FootprintReaders.usage(app)?.let { u -> Habits.sentences(u, { FootprintReaders.label(app, it) }).forEach { out += Note(NoteKind.Phone, it) }
                 u.opens.entries.sortedByDescending { it.value }.take(5).map { FootprintReaders.label(app, it.key) }.takeIf { it.isNotEmpty() }?.let { out += Note(NoteKind.Phone, "Opens most: ${it.joinToString(", ")}") } } }
             if (NoteKind.Music in on) month.filter { it.source == Source.Watched }.takeIf { it.isNotEmpty() }?.let { l ->
                 val who = l.filter { it.detail.isNotBlank() }.groupBy { it.detail }.mapValues { (_, v) -> v.sumOf { it.end - it.at } }.entries.sortedByDescending { it.value }.take(5).joinToString(", ") { it.key }
