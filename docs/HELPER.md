@@ -146,6 +146,11 @@ Keys, a wallet or medicine are not things the camera can recognise. During a sca
 
 After another scan he says what moved, and where it was before. Everything is in the app's private storage, on this phone only.
 
+## Tap him: talk, with the chat right there (3.66.0)
+
+A tap opens his card, already listening. If you talked or typed in the last half hour, the end of that chat is on the card and he goes on from it. **Message** opens the whole chat with the same conversation in it; the chat has a microphone too. Your other AI apps
+are in the row under him. Behind the lock screen the card shows nothing from before. Commands he just carries out, like "take me home", are on the card but not in the saved chats.
+
 ## On your watch and your computer (3.63.0, watch app 1.24.0)
 
 There is one of him. When he is on the watch or in a browser, the phone shows the hole he left through; tap it to call him back.

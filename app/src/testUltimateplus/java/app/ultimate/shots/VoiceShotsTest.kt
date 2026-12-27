@@ -96,12 +96,22 @@ class VoiceShotsTest {
 
     private val ais = listOf("ai.x.grok" to "Grok Bot", "com.anthropic.claude" to "Claude", "com.openai.chatgpt" to "ChatGPT", "com.google.android.apps.bard" to "Gemini", "ai.perplexity" to "Perplexity").map { (p, l) -> AiApp(p, l) }
     private var picked by androidx.compose.runtime.mutableStateOf(ais.take(4).map { it.pkg }); private val opened = ArrayList<String>()
-    private fun showWithAis(s: VoiceScreen) { compose.mainClock.autoAdvance = false
+    private var chats = 0
+    private fun showWithAis(s: VoiceScreen, before: List<app.ultimate.alfie.Said> = emptyList()) { compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
             VoiceCard(s, { 0.5f }, talk = true, typing = false, carButton = false, onMic = {}, onClose = {}, onSay = {}, onRow = {}, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, onStay = {},
-                ais = AiShelf(ais, AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it })) } } }
+                ais = AiShelf(ais, AiApps.row(ais, picked, emptyList()), { null }, { opened += it.label }, { picked = it }), before = before, brainy = true, onChat = { chats++ }) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700) }
 
+    @Test fun theChatIsInTheCard() {
+        val before = listOf(app.ultimate.alfie.Said(true, "I had a long day"), app.ultimate.alfie.Said(false, "Want to talk about it, or shall I put some music on?"))
+        showWithAis(VoiceScreen(VoiceMode.Listening), before); save("voice-chat"); compose.onNodeWithText("I had a long day").assertIsDisplayed(); compose.onNodeWithText("Take me home").assertDoesNotExist()
+        compose.onNodeWithText("Message ", substring = true).performClick(); assertEquals(1, chats)
+    }
+    @Test @Config(qualifiers = "w352dp-h780dp-night-xxhdpi") fun anAnswerInTheChat() {
+        val before = listOf(app.ultimate.alfie.Said(true, "I had a long day"), app.ultimate.alfie.Said(false, "Want to talk about it, or shall I put some music on?"))
+        showWithAis(VoiceScreen(VoiceMode.Answer, heard = "How did I sleep?", reply = VoiceReply("", "About six hours, an hour less than you usually get. An early night might feel good.", emptyList())), before); compose.mainClock.advanceTimeBy(600); save("voice-chat-answer")
+        compose.onNodeWithText("About six hours", substring = true).assertIsDisplayed() }
     @Test fun yourAisAreOneTapAway() {
         showWithAis(VoiceScreen(VoiceMode.Listening)); save("voice-ais"); compose.onNodeWithContentDescription("Open Claude").performClick(); assertEquals(listOf("Claude"), opened)
         compose.onNodeWithContentDescription("Open Perplexity").assertDoesNotExist()

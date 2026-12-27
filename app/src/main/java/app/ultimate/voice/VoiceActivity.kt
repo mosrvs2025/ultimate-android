@@ -41,7 +41,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
@@ -63,6 +65,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -74,7 +78,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.lifecycleScope
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
+import app.ultimate.alfie.ChatStore
+import app.ultimate.alfie.Chats
 import app.ultimate.alfie.LocalChat
+import app.ultimate.alfie.Said
 import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
@@ -114,6 +121,19 @@ class VoiceActivity : ComponentActivity() {
     private val mic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) listen() else screen = VoiceScreen(note = "I need the microphone to hear you. Nothing you say is kept or sent.", offerMic = true) }
     private val more = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { screen = screen.copy(reply = null, mode = VoiceMode.Idle); if (it.values.any { v -> v }) lastSay?.let(::carry) }
     private var lastSay: Say? = null
+    /** What was said before, here or typed: the chat goes on in this card. */
+    private var before by mutableStateOf<List<Said>>(emptyList())
+    private var brainy by mutableStateOf<Boolean?>(null)
+    private fun goOn() { if (!BuildConfig.HAS_LOCAL_AI) return
+        lifecycleScope.launch {
+            // Behind the lock it may not be you.
+            if (getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) { before = emptyList(); return@launch }
+            brainy = LocalChat.engine?.ready(this@VoiceActivity)
+            val c = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Chats.going(ChatStore.load(this@VoiceActivity), System.currentTimeMillis()) } ?: return@launch
+            if (helper.chatId == 0L && before.isEmpty()) { helper.goOn(c); before = c.lines.takeLast(4) }
+        } }
+    /** What is on the card moves up into the chat when you say the next thing. */
+    private fun moveUp() { val r = screen.reply ?: return; val words = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n"); if (screen.heard.isNotBlank() && words.isNotBlank()) before = (before + Said(true, screen.heard) + Said(false, words)).takeLast(12) }
     private var buddyLook by mutableStateOf(BuddyLook.Dots)
     /** Whether the helper floats on screen when this card is closed. */
     private var stays by mutableStateOf(false)
@@ -139,10 +159,10 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") },
                 ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
-        if (savedInstanceState == null) start()
+        goOn(); if (savedInstanceState == null) start()
     }
 
     private var chosen by mutableStateOf<List<String>?>(null)
@@ -163,7 +183,7 @@ class VoiceActivity : ComponentActivity() {
         work?.cancel(); ear?.cancel(); mouth.hush()
         if (prefs.getBoolean("talk", true)) mouth.warm()
         helper.look(); LocalChat.engine?.wake(this)
-        audio.requestAudioFocus(hold)
+        audio.requestAudioFocus(hold); moveUp()
         screen = VoiceScreen(VoiceMode.Listening); level = 0f
         ear = VoiceEar(this, { level = it }, { screen = screen.copy(heard = it) }) { r ->
             audio.abandonAudioFocusRequest(hold); level = 0f
@@ -177,6 +197,7 @@ class VoiceActivity : ComponentActivity() {
     }
 
     private fun hear(all: List<String>) {
+        moveUp()
         screen = VoiceScreen(VoiceMode.Thinking, heard = all.first())
         work?.cancel()
         carry(helper.understand(all))
@@ -225,6 +246,8 @@ internal fun VoiceCard(
     s: VoiceScreen, level: () -> Float, talk: Boolean, typing: Boolean, carButton: Boolean, onMic: () -> Unit, onClose: () -> Unit, onSay: (String) -> Unit, onRow: (app.ultimate.ask.AskRow) -> Unit,
     onNeed: (app.ultimate.ask.AskNeed) -> Unit, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit,
     mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {}, ais: AiShelf? = null,
+    /** The chat so far, and whether he has his brain; null where there is no chat. */
+    before: List<Said> = emptyList(), brainy: Boolean? = null, onChat: () -> Unit = {},
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -238,7 +261,12 @@ internal fun VoiceCard(
                 Round(Icons.Rounded.Close, "Close", onClose)
             }
             if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais); return@Column }
-            val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(rememberScrollState()).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            val scroll = rememberScrollState(); var now by remember { mutableStateOf(0) }
+            // A long answer is read from its beginning; a short one sits under what came before.
+            LaunchedEffect(before.size, s.heard, s.reply, scroll.maxValue) { scroll.animateScrollTo(now.coerceAtMost(scroll.maxValue)) }
+            val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                before.forEach { Earlier(it) }
+                Column(Modifier.fillMaxWidth().onGloballyPositioned { now = it.positionInParent().y.toInt() }.padding(top = if (before.isEmpty()) 0.dp else 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
                 s.reply?.let { r ->
                     if (r.title.isNotBlank()) Big(r.title, 26, Fg)
@@ -250,16 +278,26 @@ internal fun VoiceCard(
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
                 if (s.offerMic) Wide("Allow the microphone", "", true, onMic)
                 if (news > 0 && s.reply == null && s.heard.isBlank()) Wide(if (news == 1) "1 new notification" else "$news new notifications", "Tap to see what they are", false, onNews)
-                if (s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (before.isEmpty() && s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
-            } }
+            } } }
             if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, look, mood, onMic); words(Modifier.weight(1f)) }
             // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
             else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, look, mood, onMic) }
+            // He comes first: his chat is right here, and the other AIs are under it.
+            brainy?.let { has -> val name by app.ultimate.orb.Called.flow.collectAsState()
+                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) } }
             ais?.let { AiRow(it, s.heard.isNotBlank(), s.reply?.pass == true) { options = true } }
         }
     }
+}
+
+/** Something said earlier in the chat, yours on the right. */
+@Composable private fun Earlier(l: Said) = Box(Modifier.fillMaxWidth(), if (l.mine) Alignment.CenterEnd else Alignment.CenterStart) {
+    Text(l.text, color = if (l.mine) Fg else Fg.copy(alpha = 0.85f), fontSize = 15.sp, lineHeight = 20.sp, maxLines = 6, overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = if (l.mine) 44.dp else 0.dp, end = if (l.mine) 0.dp else 44.dp).clip(RoundedCornerShape(18.dp, 18.dp, if (l.mine) 5.dp else 18.dp, if (l.mine) 18.dp else 5.dp)).background(if (l.mine) Violet.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 9.dp))
 }
 
 @Composable private fun Big(t: String, size: Int, c: Color) = Text(t, color = c, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = if (size > 20) FontWeight.Medium else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())

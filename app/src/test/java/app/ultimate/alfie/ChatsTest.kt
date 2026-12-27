@@ -17,4 +17,8 @@ class ChatsTest {
     }
     @Test fun shelves() { val now = LocalDate.of(2026, 6, 20); val t = now.atTime(12, 0).toInstant(ZoneOffset.UTC).toEpochMilli(); val s = Chats.shelves(listOf(chat(1, "aaaa", last = t), chat(2, "bbbb", last = t - day), chat(3, "cccc", last = t - 90 * day, star = true)), now, ZoneOffset.UTC); assertEquals(listOf("Starred", "Today", "Yesterday"), s.map { it.first }) }
     @Test fun itsName() { assertEquals("A chat", chat(1, "hi").title); assertTrue(chat(1, "x".repeat(90)).title.length <= 60) }
+    @Test fun aChatGoesOnForAWhile() {
+        val now = 100_000_000L; val old = Chat(1, now - 2 * Chats.STILL, listOf(Said(true, "hello"))); val new = Chat(2, now - 60_000, listOf(Said(true, "hi there")))
+        assertEquals(2L, Chats.going(listOf(old, new), now)?.id); assertEquals(null, Chats.going(listOf(old), now)); assertEquals(null, Chats.going(emptyList(), now))
+    }
 }

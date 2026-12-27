@@ -45,6 +45,14 @@ class ChatShotsTest {
         show { ChatPage(lines, null, "", {}, { did += it.offer!! }, {}, {}, {}) }
         assertEquals("nothing happens by itself", emptyList<String>(), did); save("chat"); compose.onNodeWithText("Volume down").performClick(); assertEquals(listOf("volume down"), did)
     }
+    @Test fun talkingInTheChat() {
+        org.robolectric.Shadows.shadowOf(androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()).grantPermissions(android.Manifest.permission.RECORD_AUDIO)
+        val said = ArrayList<String>(); var got: ((String, Boolean) -> Unit)? = null; var sent = false
+        show { ChatPage(emptyList(), null, "", { said += it }, {}, {}, {}, {}, { g -> got = g; { send -> sent = send } }) }
+        compose.onNodeWithContentDescription("Talk").performClick(); compose.waitForIdle(); compose.runOnIdle { got!!("how did I", false) }; compose.onNodeWithText("how did I").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Done talking").performClick(); assertEquals(true, sent); compose.runOnIdle { got!!("How did I sleep?", true) }; assertEquals(listOf("How did I sleep?"), said)
+        compose.onNodeWithContentDescription("Talk").assertIsDisplayed()
+    }
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
     @Test fun hisLab() { show { OrbitLab("Tools", {}, {}) }; save("lab-tools"); compose.onNodeWithText("Memory").assertDoesNotExist(); compose.onNodeWithText("Alfie\u2019s Lab").assertExists() }
     @Test fun hisLabRoutines() { show { OrbitLab("Routines", {}, {}) }; save("lab-routines"); compose.onNodeWithText("Drive home", substring = true).assertExists() }

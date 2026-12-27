@@ -80,6 +80,7 @@ object Changelog {
             "I notice what moved. Scan again and I'll say your backpack used to be by the bed, and where it usually is once I know.",
             "Your watch leads you too: one long buzz means right, two short ones mean left. Update the watch app first.",
             "If the room is too dark for the camera, I turn the phone's light on.",
+            "Tap me and our chat is right there. Talk, or tap Message to type, and it stays one conversation. The chat has a microphone now too.",
             "Throw me and you feel how hard I hit: a light tap, a heavy thud, a wet splat. Break the glass and it shatters in your hand.",
         ), tries = listOf("roomscan", "watch")),
         Entry("3.65.0", listOf(
