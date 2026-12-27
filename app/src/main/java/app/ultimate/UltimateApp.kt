@@ -100,6 +100,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_ORB) add(app.ultimate.capture.CaptureTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.keeps.KeepsTool())
             if (BuildConfig.HAS_ORB) add(app.ultimate.backup.BackupTool())
+            if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.whisper.WhisperTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.room.RoomEyesTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") add(Class.forName("app.ultimate.watch.WatchTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool)
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.room.RoomScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
