@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -51,7 +52,7 @@ private val DAY = DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US)
 
 /** His diary. A tap on a page shows what it was made from; you can rewrite it or throw it away. [at] is open to begin with. */
 @Composable
-internal fun DiaryPage(all: List<Page>, on: Boolean, busy: Boolean, note: String?, cost: String?, at: String?, today: LocalDate, weeks: List<Week>, asked: LocalDate?, photos: suspend (LocalDate) -> List<ImageBitmap>, onOn: (Boolean) -> Unit, onNow: () -> Unit, onSave: (Page) -> Unit, onDelete: (Page) -> Unit, onDropWeek: (Week) -> Unit, onClear: () -> Unit, onExit: () -> Unit) {
+internal fun DiaryPage(all: List<Page>, on: Boolean, busy: Boolean, note: String?, cost: String?, at: String?, today: LocalDate, weeks: List<Week>, wondered: LocalDate?, photos: suspend (LocalDate) -> List<ImageBitmap>, onOn: (Boolean) -> Unit, onNow: () -> Unit, onSave: (Page) -> Unit, onDelete: (Page) -> Unit, onDropWeek: (Week) -> Unit, onClear: () -> Unit, onExit: () -> Unit) {
     val there = remember { at?.removePrefix("week:")?.let { runCatching { LocalDate.parse(it) }.getOrNull() } }; val toWeek = at?.startsWith("week:") == true
     var open by remember { mutableStateOf(there.takeIf { !toWeek }) }; var wideWeek by remember { mutableStateOf<LocalDate?>(null) }; var editing by remember { mutableStateOf<LocalDate?>(null) }; var text by remember { mutableStateOf("") }; var asked by remember { mutableStateOf<LocalDate?>(null) }; var sure by remember { mutableStateOf(false) }; var find by remember { mutableStateOf("") }
     val dim = MaterialTheme.colorScheme.onSurfaceVariant; val shown = remember(all, find) { Diary.find(all, find) }; val list = rememberLazyListState()
@@ -81,7 +82,7 @@ internal fun DiaryPage(all: List<Page>, on: Boolean, busy: Boolean, note: String
                     else {
                         Text(Diary.text(p)); p.say?.let { Text(it.text, fontWeight = FontWeight.Medium) }
                         if (p.why.isNotBlank()) Text("You said: ${p.why}") else Wonder.again(p, all)?.let { Text("Last time, on ${it.day.format(DAY)}, you said: ${it.why}", color = dim) }
-                        if (Wonder.asks(p, all, asked)) Why { onSave(p.copy(why = it)) }
+                        if (Wonder.asks(p, all, wondered)) Why { onSave(p.copy(why = it)) }
                         if (wide) { if (p.words.isNotBlank()) { Text(if (p.mine) "In your words. The records say:" else "What this is from:", Modifier.padding(top = 6.dp), style = MaterialTheme.typography.labelMedium, color = dim); p.facts.forEach { Text(it.text.replaceFirstChar { x -> x.uppercase() }, style = MaterialTheme.typography.bodySmall, color = dim) } }
                             Row { TextButton({ text = Diary.text(p); editing = p.day }) { Text("Rewrite") }; if (p.why.isNotBlank()) TextButton({ onSave(p.copy(why = "")) }) { Text("Forget what I said") }; TextButton({ if (asked == p.day) { onDelete(p); asked = null } else asked = p.day }) { Text(if (asked == p.day) "Tap again to throw it away" else "Throw away", color = MaterialTheme.colorScheme.error) } } }
                     }
@@ -104,7 +105,7 @@ private fun WeekCard(w: Week, wide: Boolean, photos: suspend (LocalDate) -> List
     var pics by remember(w.end) { mutableStateOf<List<ImageBitmap>>(emptyList()) }; LaunchedEffect(w.end) { pics = photos(w.end) }; var sure by remember(w.end) { mutableStateOf(false) }; val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.secondaryContainer).clickable(onClickLabel = if (wide) "Close" else "What is this from?", onClick = onTap).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("The week of ${Weeks.days(w.end).start.format(SHORT)}", style = MaterialTheme.typography.titleMedium)
-        pics.chunked(3).forEach { l -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { l.forEach { Image(it, null, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop) } } }
+        pics.chunked(3).forEach { l -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { l.forEach { Image(it, null, Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.Crop) }; repeat(3 - l.size) { Spacer(Modifier.weight(1f)) } } }
         Text(w.words.ifBlank { w.facts.joinToString("\n") { it.text } })
         if (wide) { if (w.words.isNotBlank()) { Text("What this is from:", style = MaterialTheme.typography.labelMedium, color = dim); w.facts.forEach { Text(it.text, style = MaterialTheme.typography.bodySmall, color = dim) } }
             TextButton({ if (sure) onDrop() else sure = true }) { Text(if (sure) "Tap again to throw it away" else "Throw away", color = MaterialTheme.colorScheme.error) } }

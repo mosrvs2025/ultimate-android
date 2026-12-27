@@ -136,6 +136,12 @@ left out of backups; asking "where's my ..." finds it again, and Forget this del
 
 "Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.
 
+## The story of your week, and "why?" (3.69.0)
+
+With the diary on, he also tells the week once it is over, Sunday to Saturday, on the first night on the charger after it. It needs four known days. **Tell me about last week** does it at once. The numbers are worked out by the phone and his words are checked the same way as a page's. The photos are thumbnails from your camera folder, looked up each time; without permission for photos the story has none.
+
+When one day stands out and he can't tell why, he asks, at most every third day. What you say is kept on that page only. When a day stands out the same way again he brings it up instead of asking.
+
 ## His diary (3.68.0)
 
 The book at the top of the chat. **Think about my day at night** is off until you turn it on. Then, on the charger and while the screen is off, he goes over the day before: steps, sleep, screen time, calendar, music, drives, photos, and who wrote, as far as each is switched on under what he knows. If **You** is locked he leaves that out.

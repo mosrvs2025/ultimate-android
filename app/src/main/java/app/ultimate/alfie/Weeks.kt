@@ -29,7 +29,7 @@ object Weeks {
             // Compared a day at a time, so a week with a missing day isn't smaller for it.
             val than = old.takeIf { it.size >= ENOUGH }?.average()?.takeIf { it > 0 }?.let { ((mean / it - 1) * 100).roundToInt() }?.let { p -> if (abs(p) < 5) ", about the same as the week before" else ", ${abs(p)}% ${if (p > 0) "more" else "less"} than the week before" }.orEmpty()
             out += Note(m.kind, "${cap(m.label)}: ${m.say(mean)} a day$than")
-            val top = l.maxBy { it.second }; if (l.size >= 5 && m != Measure.Pings && l.count { it.second >= top.second * 0.8 } == 1) out += Note(m.kind, "The most ${m.label} was on ${name(top.first)}: ${m.say(top.second)}")
+            val top = l.maxBy { it.second }; if (l.size >= 5 && m != Measure.Pings && l.count { it.second >= top.second * 0.8 } == 1) out += Note(m.kind, "Most ${m.label}: ${name(top.first)}, ${m.say(top.second)}")
         }
         // What you put in the calendar, and what came back on several days.
         mine.flatMap { p -> p.facts.filter { it.kind == NoteKind.Plans && !it.text.startsWith("Busy ") }.map { Note(it.kind, "${name(p.day)}: ${it.text}") } }.take(4).let { out += it }
@@ -48,7 +48,7 @@ object Weeks {
     }
 
     const val ASK = "You tell someone the story of their week, from notes. Three to five short, warm sentences, to them as \"you\". Use only what is in the notes. Never add a reason, a feeling, a name, a place or a number that isn't there. No greeting, no advice, no list."
-    val TURNS = listOf("Health: Steps: 8,200 steps a day, 12% more than the week before\nHealth: The most steps was on Friday: 14,100 steps\nCalendar: Tuesday: Dentist was on the calendar at 2:00 PM", "You averaged 8,200 steps a day, 12% more than the week before, and Friday took you furthest with 14,100 steps. Tuesday had the dentist at 2:00 PM.")
+    val TURNS = listOf("Health: Steps: 8,200 steps a day, 12% more than the week before\nHealth: Most steps: Friday, 14,100 steps\nCalendar: Tuesday: Dentist was on the calendar at 2:00 PM", "You averaged 8,200 steps a day, 12% more than the week before, and Friday took you furthest with 14,100 steps. Tuesday had the dentist at 2:00 PM.")
 }
 
 /** When something stood out and he can't tell why, he asks. What you say goes on that page, and he brings it up when it happens again. Pure. */

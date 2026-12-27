@@ -13,7 +13,7 @@ class WeeksTest {
         assertEquals("Steps: 6,000 steps a day, 20% more than the week before", l.first().text); assertEquals("no single best day", 1, l.size)
         assertTrue(Weeks.facts(sat, steps(6000.0, 6100.0, 5900.0, 6000.0, 6000.0, 6000.0, 6000.0, 6000.0, 6100.0, 6000.0, 6000.0, 6000.0, 6000.0, 6000.0), emptyList()).first().text.endsWith("about the same as the week before"))
     }
-    @Test fun theBestDay() { assertTrue(Weeks.facts(sat, steps(4000.0, 4000.0, 4000.0, 14100.0, 4000.0, 4000.0, 4000.0), emptyList()).any { it.text == "The most steps was on Wednesday: 14,100 steps" }) }
+    @Test fun theBestDay() { assertTrue(Weeks.facts(sat, steps(4000.0, 4000.0, 4000.0, 14100.0, 4000.0, 4000.0, 4000.0), emptyList()).any { it.text == "Most steps: Wednesday, 14,100 steps" }) }
     @Test fun tooLittleIsNotAStory() { assertTrue(Weeks.facts(sat, steps(4000.0, 4000.0, 4000.0), emptyList()).isEmpty()) }
     @Test fun plansAndWhatYouSaid() {
         val p = (0L..4L).map { Page(sat.minusDays(it), listOf(Note(NoteKind.Plans, if (it == 0L) "Lunch with Kim was on the calendar at 12:30 PM" else "Busy was on the calendar")), why = if (it == 1L) "road trip" else "") }
