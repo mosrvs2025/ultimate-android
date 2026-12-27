@@ -1149,6 +1149,7 @@ class OrbService : Service() {
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
             ThoughtDo.News -> { goAway(); news() }
+            ThoughtDo.Diary -> { goAway(); runCatching { startActivity(Intent().setClassName(this, "app.ultimate.alfie.ChatActivity").putExtra("diary", c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
             ThoughtDo.Plan -> { goAway(); PlanCatch.by(c.arg)?.let { p -> runCatching { startActivity(PlanCatch.entry(p)) }.orSay(this); PlanCatch.drop(p.key) } }
             ThoughtDo.NoPlan -> { PlanCatch.drop(c.arg); goAway() }
             ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }

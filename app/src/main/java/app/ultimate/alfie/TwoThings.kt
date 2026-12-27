@@ -42,7 +42,8 @@ object TwoThings {
     const val FEW = 5
     private fun List<Double>.middle() = sorted().let { if (it.size % 2 == 1) it[it.size / 2] else (it[it.size / 2 - 1] + it[it.size / 2]) / 2 }
 
-    fun answer(q: Two, days: List<DayRow>): Told {
+    /** [sure]: how rarely chance alone may do this; [few]: how many days of each kind it takes. */
+    fun answer(q: Two, days: List<DayRow>, sure: Double = 0.05, few: Int = FEW): Told {
         val by = days.associateBy { it.day }; val mid = when (val s = q.split) { is Split.High -> s.m; is Split.Low -> s.m; else -> null }?.let { m -> days.mapNotNull { it.values[m] }.takeIf { it.isNotEmpty() }?.middle() }
         fun fits(d: DayRow): Boolean? = when (val s = q.split) {
             is Split.High -> d.values[s.m]?.let { it > mid!! }; is Split.Low -> d.values[s.m]?.let { it < mid!! }
@@ -52,9 +53,9 @@ object TwoThings {
         val a = ArrayList<Double>(); val b = ArrayList<Double>()
         for (d in days) { val v = (if (q.next) by[d.day.plusDays(1)] else d)?.values?.get(q.m) ?: continue; when (fits(d)) { true -> a += v; false -> b += v; null -> {} } }
         val when_ = name(q.split) + if (q.next) ", the day after," else ""
-        if (a.size < FEW || b.size < FEW) return Told(Verdict.TooFew, "I can't tell yet: only ${minOf(a.size, b.size)} days to go on for one side, and I want at least $FEW.", a.size, b.size)
+        if (a.size < few || b.size < few) return Told(Verdict.TooFew, "I can't tell yet: only ${minOf(a.size, b.size)} days to go on for one side, and I want at least $few.", a.size, b.size)
         val x = a.average(); val y = b.average(); val gap = abs(x - y)
-        if (gap < 0.05 * maxOf(abs(x), abs(y)) || chance(a, b, gap) > 0.05) return Told(Verdict.Same, "No real difference: about ${q.m.say(x)} $when_ and ${q.m.say(y)} otherwise. It could be chance.", a.size, b.size)
+        if (gap < 0.05 * maxOf(abs(x), abs(y)) || chance(a, b, gap) > sure) return Told(Verdict.Same, "No real difference: about ${q.m.say(x)} $when_ and ${q.m.say(y)} otherwise. It could be chance.", a.size, b.size)
         val more = x > y
         return Told(if (more) Verdict.More else Verdict.Less, "You ${if (more) q.m.more else q.m.less} $when_: about ${q.m.say(x)} against ${q.m.say(y)}, over ${a.size} and ${b.size} days. That doesn't prove one causes the other.", a.size, b.size)
     }

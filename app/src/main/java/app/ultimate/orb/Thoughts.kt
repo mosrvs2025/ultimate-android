@@ -9,8 +9,8 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** Someone wrote to you about a plan. */ Plan, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News }
-enum class ThoughtDo { Close, /** See what is waiting. */ News, /** On the calendar with it. */ Plan, NoPlan, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** Someone wrote to you about a plan. */ Plan, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News, /** What he made of your day at night. */ Noticed }
+enum class ThoughtDo { Close, /** His diary, at that page. */ Diary, /** See what is waiting. */ News, /** On the calendar with it. */ Plan, NoPlan, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
 data class Thought(val kind: ThoughtKind, val key: String, val text: String, val choices: List<Choice> = emptyList(), val mood: Mood = Mood.Curious)
@@ -27,6 +27,7 @@ data class DayFacts(
     /** A moment you kept, whose day has come round. */ val back: app.ultimate.keeps.Back? = null,
     /** He may be asked to look for versions himself. */ val mayAsk: Boolean = false,
     /** Something new you haven't tried, and the version you are on. */ val fresh: FreshThing? = null, val version: String = "",
+    /** What stood out about yesterday, as he worked it out at night, and that day. */ val noticed: Pair<String, String>? = null,
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -63,6 +64,8 @@ object Thoughts {
             f.cheer?.let { Thought(ThoughtKind.Cheer, "cheer:${f.date}:${it.hashCode()}", it, listOf(Choice("Nice!", ThoughtDo.Close)), Mood.Happy) },
             f.back?.takeIf { f.hour >= 9 }?.let { Thought(ThoughtKind.Keep, it.key, it.text, listOf(Choice("Show me", ThoughtDo.Keep, "${it.at}"), Choice("Not now", ThoughtDo.Close)), Mood.Happy) },
             if (f.hour in 6..10) morning(f) else null,
+            // The one thing from last night, once. Most mornings there is none.
+            f.noticed?.takeIf { f.hour in 6..13 }?.let { (day, line) -> Thought(ThoughtKind.Noticed, "noticed:$day", line, listOf(Choice("Show me", ThoughtDo.Diary, day), Choice("Thanks", ThoughtDo.Close)), Mood.Curious) },
             if (f.hour in 20..22) evening(f) else null,
             // On the charger that late usually means bed. Asked once, never pressed.
             if (f.hour in 21..22 && f.charging) Thought(ThoughtKind.Evening, "night:${f.date}", "Heading to bed? I can get us ready for tomorrow.", listOf(Choice("Goodnight", ThoughtDo.Night), Choice("Not yet", ThoughtDo.Close)), Mood.Tired) else null,
@@ -137,6 +140,7 @@ object DayReader {
             update = if (app.ultimate.BuildConfig.HAS_FILES) runCatching { app.ultimate.files.UpdateWatcher.find(c)?.versionName }.getOrNull() else null,
             arrived = VersionSeen.arrived(c), notes = VersionSeen.notes(), mayAsk = app.ultimate.files.UpdateLook.able && !app.ultimate.files.UpdateLook.asked(c),
             back = runCatching { app.ultimate.keeps.Keeps.get(c).back() }.getOrNull(),
-            fresh = runCatching { Fresh.next(c, now) }.getOrNull(), version = app.ultimate.BuildConfig.VERSION_NAME)
+            fresh = runCatching { Fresh.next(c, now) }.getOrNull(), version = app.ultimate.BuildConfig.VERSION_NAME,
+            noticed = runCatching { app.ultimate.alfie.DiaryStore.run { if (on(c)) load(c).firstOrNull { it.day == today.minusDays(1) }?.let { p -> app.ultimate.alfie.Night.morning(p)?.let { p.day.toString() to it } } else null } }.getOrNull())
     }
 }

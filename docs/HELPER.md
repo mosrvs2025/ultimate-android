@@ -136,6 +136,14 @@ left out of backups; asking "where's my ..." finds it again, and Forget this del
 
 "Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.
 
+## His diary (3.68.0)
+
+The book at the top of the chat. **Think about my day at night** is off until you turn it on. Then, on the charger and while the screen is off, he goes over the day before: steps, sleep, screen time, calendar, music, drives, photos, and who wrote, as far as each is switched on under what he knows. If **You** is locked he leaves that out.
+
+The phone does all the counting. He only words it, and a page with a number or a name that isn't in the facts is thrown out for the plain facts. The check can't catch everything, like a feeling he adds, so a tap on a page shows what it is from. Rewrite a page and he leaves it alone; throw it away and he doesn't write that day again.
+
+In the morning he says one thing, if something stood out: a day beyond nine in ten of the last thirty, four or more days in a row on one side of your usual, or two things that go together. It takes ten known days. Each is said once.
+
 ## Talk back and forth, and let him see (3.67.0)
 
 After an answer he listens again for five seconds, with the answer still on the card. Say nothing and he stops. While he talks you can cut in: the phone takes his own voice out of the microphone as well as it can, and only a voice clearly over what is left counts. If that goes wrong twice in a row, he stops trying until the card is opened again. **Keep the talk going** in his voice settings turns both off.

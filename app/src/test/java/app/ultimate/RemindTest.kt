@@ -78,4 +78,11 @@ class RemindTest {
         assertNotNull(pick(f.copy(waiting = r), c = Chatty.Quiet)); assertNull(pick(f.copy(waiting = r.copy(rang = t0 - 10 * MIN)))); assertNull(pick(f.copy(waiting = r.copy(nags = 2, rang = t0 - 500 * MIN))))
     }
     @Test fun morningClaimsAnEmptyDayOnlyWhenItCanSeeTheCalendar() { assertEquals("Good morning!", pick(day(8))!!.text); assertTrue("Nothing on" in pick(day(8).copy(calendar = true))!!.text) }
+
+    @Test fun whatHeNoticedAtNight() {
+        val f = DayFacts(1_800_000_000_000L, "2027-01-15", 8, noticed = "2027-01-14" to "Sleep has been below your usual 7 h 0 min for 4 days in a row.")
+        val m = ThoughtMemory(said = listOf("morning:2027-01-15")); val t = Thoughts.pick(f, m, Chatty.Lots)!!
+        assertEquals(ThoughtKind.Noticed, t.kind); assertEquals(ThoughtDo.Diary, t.choices.first().what); assertEquals("2027-01-14", t.choices.first().arg)
+        assertTrue("once", Thoughts.pick(f, m.copy(said = m.said + t.key), Chatty.Lots)?.kind != ThoughtKind.Noticed); assertTrue("not in the afternoon", Thoughts.pick(f.copy(hour = 15), m, Chatty.Lots)?.kind != ThoughtKind.Noticed)
+    }
 }

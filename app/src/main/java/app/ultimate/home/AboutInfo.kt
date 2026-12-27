@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.68.0", listOf(
+            "I can think about your day at night. On the charger, while you sleep, I go over it and write a page in my diary. Turn it on from the book in our chat.",
+            "If something stood out, I tell you one thing in the morning, like a run of short nights. Most days there's nothing, and then I keep quiet.",
+            "Tap a page to see what it's from. You can rewrite it or throw it away, and I won't write that day again.",
+            "I don't guess. The phone does the counting, and if I put in a number or a name that isn't in your day, you get the plain facts instead.",
+            "Don't want to wait for a night? Tap Write yesterday now.",
+        ), tries = listOf("orb")),
         Entry("3.67.0", listOf(
             "We can really talk now. After I answer, I listen again by myself, so just keep going. If you say nothing, I stop listening.",
             "Cut me off any time. Start talking while I talk, and I'll stop and listen. My card says \"Just cut in\" when I can hear you over myself.",

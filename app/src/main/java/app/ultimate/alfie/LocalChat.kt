@@ -13,6 +13,8 @@ internal interface LocalChat {
     suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit = {}): String?
     /** The plan in a message, as [PlanTalk.ASK] has it written; null when it can't. */
     suspend fun plan(context: Context, message: String): String?
+    /** A page of his diary from the [facts] of a day, not checked yet. */
+    suspend fun page(context: Context, facts: List<Note>): String?
     /** The same, ready for a picture. */
     fun wakeEyes(context: Context)
     /** Answers a [question] about the [picture] in this file. */

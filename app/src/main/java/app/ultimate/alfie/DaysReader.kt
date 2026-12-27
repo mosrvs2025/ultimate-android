@@ -39,8 +39,9 @@ internal object DaysReader {
     private class Kept(val at: Long, val locked: Boolean, val seen: Set<NoteKind>, val rows: List<DayRow>)
     @Volatile private var kept: Kept? = null
 
-    suspend fun rows(c: Context): List<DayRow> = withContext(Dispatchers.IO) {
-        if (c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
+    /** [alone]: he reads it for himself, at night, and nobody is shown it. Otherwise nothing while the phone is locked. */
+    suspend fun rows(c: Context, alone: Boolean = false): List<DayRow> = withContext(Dispatchers.IO) {
+        if (!alone && c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
         val app = c.applicationContext as UltimateApp; val now = System.currentTimeMillis(); val on = NoteKind.entries.filter { NotesReader.sees(app, it) }.toSet()
         kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked && it.seen == on }?.rows ?: read(app, now, on).also { kept = Kept(now, app.youLock.locked, on, it) }
     }
