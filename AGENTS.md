@@ -46,12 +46,12 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.67.0**. Change this in the same pull request as the work.
+As of **3.68.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
-| **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0, in its checks |
-| **He thinks at night**: on the charger he goes over the day, has one thing to say in the morning, and keeps a diary you can read, fix and delete. The app does the sums, he only words them, and each line shows what it came from | none yet | Next after 3.67 |
+| **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0. Not tried on a phone yet |
+| **He thinks at night**: a page of a diary a day, and one thing in the morning (`alfie/Night.kt`, `DiaryStore.kt`, `DiaryPage.kt`). Missing: the story of the week on Sundays, one question when he can't explain something, answering about a past day from the diary | `claude/night-alfie`, [HELPER.md](docs/HELPER.md) | 3.68.0, in its checks |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
 | Finger taps felt by the watch, taught by the camera (`FingerTaps.kt`: `TapEye`, `Knocks`, `TapLesson`). Missing: the camera screen, a faster motion stream from the watch, spotting on the watch itself, choosing what each finger does. How well a real wrist does is unknown until it is tried | `claude/ask-anything` | Rules tested on made-up hands and knocks only |

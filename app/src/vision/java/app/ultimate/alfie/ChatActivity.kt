@@ -131,12 +131,12 @@ private fun ChatHome(draft: String, going: Long, opened: String?, onExit: () -> 
             { any -> wrong = null; BrainGet.start(c, any); step = Step.Getting; part = 0f }, { pick.launch(arrayOf("*/*")) }, { BrainGet.stop(c); BrainFile.forget(c); step = Step.Missing }, onExit)
         manage -> { var facts by remember { mutableStateOf(Known.all(c)) }
             BrainManage(facts, { f -> facts = facts - f; Known.keep(c, facts) }, { scope.launch { Brain.remove(c); manage = false; step = Step.Missing } }) { manage = false } }
-        else -> Talk(draft, going, { manage = true }, onExit)
+        else -> Talk(draft, going, opened, { manage = true }, onExit)
     }
 }
 
 @Composable
-private fun Talk(draft: String, going: Long, onManage: () -> Unit, onExit: () -> Unit) {
+private fun Talk(draft: String, going: Long, opened: String?, onManage: () -> Unit, onExit: () -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation(stays = true) }; val lines = remember { mutableStateListOf<Line>() }
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }

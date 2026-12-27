@@ -4,14 +4,14 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.67.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.68.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.67.0**, versionCode **275** (`app/build.gradle.kts`) |
+| Version | **3.68.0**, versionCode **276** (`app/build.gradle.kts`) |
 | Watch app | **1.25.0**, versionCode **26** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
@@ -210,6 +210,8 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**Diary** (3.68.0): `alfie/Night.kt` is pure: `Night.clues` (an unusual day, a run of days), `Night.links` (a few fixed pairs, at a much stricter chance than a question you ask) and `Night.checked`, which throws out his words when they hold a number or a name the facts don't. `NightWorker` runs on the charger with the screen off, once a day; `Nights.write` makes the page; `DiaryStore` keeps it in `noBackupFilesDir`. Off until turned on. `DaysReader.rows(alone = true)` reads while the phone is locked, for this only; pages are never shown behind the lock.
+
 **Live talk** (3.67.0): `voice/Live.kt` has the pure parts, `Aloud` (which sentences can be said while the answer is still being made) and `CutIn` (your voice over his own echo), and `Listener`, which has the microphone only while he can be heard and the card is open. `VoiceMouth.Flow` speaks a growing answer, `VoiceEar.start(lead)` gets the second you spoke over him. `voice/Sight.kt` is the camera in the card: one picture a question, deleted after it; `Seeing` decides which words are about it. Not tried on a phone yet: how well he hears you over a loud speaker is the open question.
 
 **Sixth sense** (3.66.0): Room scan leads you to a thing. A saved room is recognised by its shape (`Aligner`), so what is saved can be placed in the live camera: `Guide.aim` says where from the view matrix, `Floor.way` goes round what the scan saw as solid, `Ping` makes the sound for each ear with the first bounce off each known wall, and `FindWire` is what the watch plays. `RoomObject.pin` is something you named: no scan can call it missing. `RoomObject.was` is where it stood before, with from and to. ARCore needs light, so the phone's light comes on in the dark; with no light at all it can't find its place.
