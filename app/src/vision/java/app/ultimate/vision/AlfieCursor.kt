@@ -55,7 +55,7 @@ internal class AlfieCursor(private val c: Context, private val wm: WindowManager
             setContent { val pep by Buddy.pep.collectAsState(); BuddyFace(Buddy.look(c), mood, Modifier.fillMaxSize().padding(((WIDE - 50) / 2).dp), move = move, pep = pep, turned = turned, follows = false) } }
         Buddy.where?.invoke()?.let { (x, y) -> rider.from(x, y) } ?: rider.gone(); place()
         if (runCatching { wm.addView(v, lp) }.isFailure) { o.stop(); return false }
-        owner = o; view = v; Buddy.driven.value = true; return true
+        owner = o; view = v; Buddy.driven.value = true; app.ultimate.orb.Fresh.did(c, "cursor"); return true
     }
     fun gone() { if (view == null) return; view?.let { runCatching { wm.removeView(it) } }; view = null; owner?.stop(); owner = null; running = false; Choreographer.getInstance().removeFrameCallback(this); rider.gone(); move.still(); Buddy.driven.value = false }
 

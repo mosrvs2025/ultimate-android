@@ -1,0 +1,68 @@
+package app.ultimate.alfie
+
+import android.content.Context
+import app.ultimate.BuildConfig
+import app.ultimate.UltimateApp
+import app.ultimate.drive.RoadStore
+import app.ultimate.footprint.FootprintReaders
+import app.ultimate.footprint.HealthConnectReader
+import app.ultimate.schedule.ScheduleReader
+import app.ultimate.screentime.ScreenTime
+import app.ultimate.timeline.Source
+import app.ultimate.timeline.TimelineReader
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
+
+/** Android forgets screen time after about a week, so the minutes of each finished day are written down here. Only a number a day, on this phone. */
+internal object ScreenDays {
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("screen_days", Context.MODE_PRIVATE)
+    private const val MOST = 120
+    /** Adds the finished days that aren't in yet. Quick when there is nothing new. */
+    fun note(c: Context, today: LocalDate = LocalDate.now()) {
+        val p = prefs(c); if (p.getLong("until", 0) >= today.toEpochDay() - 1) return
+        val zone = ZoneId.systemDefault(); val e = p.edit(); var any = false
+        // The oldest day it still has may be cut off, so that one is left out.
+        ScreenTime(c).days(8).map { (at, apps) -> Instant.ofEpochMilli(at + 43_200_000L).atZone(zone).toLocalDate() to apps.values.sum() }.dropWhile { it.second == 0L }.drop(1)
+            .filter { it.first < today && it.second > 0 }.forEach { (d, ms) -> val k = "d${d.toEpochDay()}"; if (!p.contains(k)) { e.putInt(k, (ms / 60_000).toInt()) }; any = true }
+        if (!any) return
+        p.all.keys.filter { it.startsWith("d") }.sorted().dropLast(MOST).forEach { e.remove(it) }; e.putLong("until", today.toEpochDay() - 1).apply()
+    }
+    fun all(c: Context): Map<LocalDate, Double> = prefs(c).all.mapNotNull { (k, v) -> if (k.startsWith("d")) k.drop(1).toLongOrNull()?.let { LocalDate.ofEpochDay(it) to (v as Int).toDouble() } else null }.toMap()
+}
+
+/** The last month as one row for each finished day, for a question about two things at once. What is switched off for him, or locked, is left out. */
+internal object DaysReader {
+    private class Kept(val at: Long, val locked: Boolean, val seen: Set<NoteKind>, val rows: List<DayRow>)
+    @Volatile private var kept: Kept? = null
+
+    suspend fun rows(c: Context): List<DayRow> = withContext(Dispatchers.IO) {
+        if (c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
+        val app = c.applicationContext as UltimateApp; val now = System.currentTimeMillis(); val on = NoteKind.entries.filter { NotesReader.sees(app, it) }.toSet()
+        kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked && it.seen == on }?.rows ?: read(app, now, on).also { kept = Kept(now, app.youLock.locked, on, it) }
+    }
+
+    private suspend fun quietly(f: suspend () -> Unit) { try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
+
+    private suspend fun read(app: UltimateApp, now: Long, on: Set<NoteKind>): List<DayRow> {
+        if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked) return emptyList()
+        val zone = ZoneId.systemDefault(); val today = LocalDate.now(zone); val first = today.minusDays(30); val from = first.atStartOfDay(zone).toInstant().toEpochMilli(); val b = DayRows(first, today)
+        fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        if (NoteKind.Body in on) quietly { if (HealthConnectReader.available(app)) HealthConnectReader.days(app, 31).forEach { h -> val d = LocalDate.ofEpochDay(h.day); if (h.steps > 0) b.put(Measure.Steps, d, h.steps.toDouble()); if (h.sleepMs > 0) b.put(Measure.Sleep, d, h.sleepMs / 3_600_000.0) } }
+        if (NoteKind.Phone in on) { quietly { ScreenDays.note(app, today) }; ScreenDays.all(app).forEach { (d, v) -> b.put(Measure.Screen, d, v) } }
+        quietly {
+            val l = TimelineReader.read(app, from); fun of(s: Source) = l.filter { it.source == s }
+            if (NoteKind.Phone in on) b.counted(Measure.Pings, of(Source.Notification).map { day(it.at) to 1.0 })
+            if (NoteKind.Music in on) of(Source.Watched).let { w -> b.counted(Measure.Music, w.map { day(it.at) to (it.end - it.at) / 60_000.0 }); w.forEach { b.tag(day(it.at), it.title); b.tag(day(it.at), it.detail) } }
+            if (NoteKind.Making in on) { b.counted(Measure.Photos, of(Source.Photo).map { day(it.at) to 1.0 }); of(Source.Focus).let { f -> b.counted(Measure.Focus, f.map { day(it.at) to (it.end - it.at) / 60_000.0 }); f.forEach { b.tag(day(it.at), it.title) } } }
+            if (NoteKind.People in on) NotesReader.wrote(l).forEach { b.tag(day(it.at), it.title) }
+        }
+        if (NoteKind.Phone in on) quietly { ScreenTime(app).days(8).forEach { (at, apps) -> apps.filter { it.value > 300_000 }.keys.forEach { b.tag(day(at + 43_200_000L), FootprintReaders.label(app, it)) } } }
+        if (NoteKind.Road in on) quietly { b.counted(Measure.Driving, RoadStore.trips(app).filter { it.startMs >= from }.map { day(it.startMs) to it.durationMs / 60_000.0 }) }
+        if (NoteKind.Plans in on && ScheduleReader.allowed(app)) quietly { ScheduleReader.between(app, from, now).orEmpty().forEach { b.tag(day(it.startMs), it.title) } }
+        return b.rows()
+    }
+}

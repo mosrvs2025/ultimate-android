@@ -116,19 +116,31 @@ internal class Brain : LocalChat {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
         val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList())
+        if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
+            app.ultimate.orb.Fresh.did(context, "two"); history.used = kinds; grows(words); keep(context, history, input, words); return words }
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
         val before = history.before(now); val about = history.knows && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
         val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
         val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes) else self, before, said, about, 260, 60_000) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
         val (words, used) = Notes.read(raw, notes); history.used = used
-        return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { history.record(input, it, SystemClock.elapsedRealtime()) }
+        return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { keep(context, history, input, it) }
+    }
+
+    /** It goes into the talk, and into your saved chats unless this is a page someone else may be looking at. */
+    private suspend fun keep(c: Context, h: Conversation, asked: String, words: String) { h.record(asked, words, SystemClock.elapsedRealtime()); if (h.knows) withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.add(c, h.id, asked, words, h.used.map { it.kind }.distinct()) } }
+
+    /** Two things at once: he says which two, the phone does the comparing. Null when it isn't about two things that are recorded. */
+    private suspend fun two(c: Context, input: String): Pair<String, List<Note>>? {
+        val days = DaysReader.rows(c); if (days.isEmpty()) return null
+        val q = ask(c, TwoTalk.ASK, TwoTalk.TURNS, input.take(200), true, 30, 25_000) {}?.let { (raw, _) -> TwoThings.read(raw, days.flatMapTo(HashSet()) { it.tags }) } ?: return null
+        val told = TwoThings.answer(q, days); return told.text to TwoTalk.kinds(q).map { Note(it, "${told.with} days against ${told.without}, in the last month") }
     }
 
     override suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(question)
         val self = BrainTalk.sees(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)))
         val (raw, cut) = ask(context, self, history.before(now), said, true, 260, 90_000, picture) { grows(BrainTalk.tidy(it)) } ?: return null
-        return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.record(question, it, SystemClock.elapsedRealtime()) }
+        return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.used = emptyList(); keep(context, history, question, it) }
     }
 
     override suspend fun read(context: Context, picture: String): String? =

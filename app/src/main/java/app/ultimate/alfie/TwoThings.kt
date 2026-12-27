@@ -87,3 +87,34 @@ object TwoThings {
         return Two(m, split, p.getOrNull(2) == "next")
     }
 }
+
+/** Puts the records of a month into rows. Before the first record of something it wasn't kept, so those days say nothing about it instead of "none". Pure. */
+class DayRows(private val first: LocalDate, private val today: LocalDate) {
+    private val values = HashMap<LocalDate, HashMap<Measure, Double>>(); private val tags = HashMap<LocalDate, HashSet<String>>()
+    fun put(m: Measure, d: LocalDate, v: Double) { if (d >= first && d < today) values.getOrPut(d) { HashMap() }[m] = v }
+    fun counted(m: Measure, all: List<Pair<LocalDate, Double>>) {
+        val l = all.filter { it.first >= first && it.first < today }; val start = l.minOfOrNull { it.first } ?: return; val sum = l.groupBy({ it.first }, { it.second })
+        // The first day may have begun halfway.
+        var d = if (start == first) start else start.plusDays(1); while (d < today) { put(m, d, sum[d]?.sum() ?: 0.0); d = d.plusDays(1) }
+    }
+    fun tag(d: LocalDate, t: String) { if (t.isNotBlank() && d >= first && d < today) tags.getOrPut(d) { HashSet() } += t.trim().lowercase().take(60) }
+    fun rows(): List<DayRow> = generateSequence(first) { it.plusDays(1) }.takeWhile { it < today }.map { DayRow(it, values[it].orEmpty(), tags[it].orEmpty()) }.filter { it.values.isNotEmpty() || it.tags.isNotEmpty() }.toList()
+}
+
+/** What his brain is asked, to find which two things a question is about. Tried with scripts/brain/two.py. */
+object TwoTalk {
+    private val TURN = Regex("\\b(?:more|less|fewer|better|worse|longer|shorter|affects?|help|hurt|mess|after|when|whenever|on days|weekends?|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\\b", RegexOption.IGNORE_CASE)
+    private val GOAL = Regex("\\b(?:enough|than (?:last|usual|before|yesterday)|lately|this (?:week|month)|last (?:night|week|month)|yesterday|today|tonight|tomorrow|what|who|where)\\b", RegexOption.IGNORE_CASE)
+    private val YESNO = Regex("^(?:so |and |hey |ok |okay |but |well )*(?:do|does|did|am|is|are|how|will|would|has|have)\\b", RegexOption.IGNORE_CASE)
+    /** Whether [said] compares two things about you. A plain "am I sleeping worse lately" does not. */
+    fun asks(said: String): Boolean = said.trim().let { t -> Notes.mine(t) && t.length < 200 && YESNO.containsMatchIn(t) && TURN.containsMatchIn(t) && !GOAL.containsMatchIn(t) && Measure.entries.any { Regex("\\b(?:sleeping|walking|scrolling|${it.words})\\b", RegexOption.IGNORE_CASE).containsMatchIn(t) } }
+    const val ASK = """Turn a question about someone's days into one line: measure | split | when.
+measure is one of: sleep, steps, screen time, notifications, music and videos, focus, photos, driving.
+split is one of: more <measure>, less <measure>, weekend, a weekday like monday, or with <a person, place, artist, app or event from the question>.
+when is next if the question is about the day or night after, else same.
+If the measure is not in the list, write: none."""
+    val TURNS = listOf("Do I sleep better on days I walk more?", "sleep | more steps | same", "Am I on my phone more on Sundays?", "screen time | sunday | same", "Do I sleep worse the night after seeing Kim?", "sleep | with kim | next",
+        "Does coffee make me happier?", "none", "Do I focus better when I listen to Daft Punk?", "focus | with daft punk | same")
+    /** Which records an answer to [q] rests on. */
+    fun kinds(q: Two): List<NoteKind> = listOfNotNull(q.m.kind, (q.split as? Split.High)?.m?.kind, (q.split as? Split.Low)?.m?.kind).distinct()
+}

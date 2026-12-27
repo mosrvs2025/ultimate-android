@@ -76,7 +76,7 @@ internal fun TrainingHub(store: WorkoutStore, sets: List<WorkoutSet>, today: Lon
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Exercise.entries.forEach { e -> FilterChip(ex == e, { ex = e }, { Text(e.label) }) }
     }
-    GoalEditor(ex, goal) { goal = it; store.target(ex, it) }
+    GoalEditor(ex, goal) { goal = it; store.target(ex, it); app.ultimate.orb.Fresh.did(c, "goal") }
     OrbitGoal(Training.total(sets, today, ex), goal, ex.label + " · " + Training.units(ex))
     val days = (6 downTo 0).map { Training.total(sets, today - it, ex) }
     if (days.any { it > 0 }) {

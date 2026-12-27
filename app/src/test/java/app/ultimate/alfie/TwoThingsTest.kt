@@ -31,4 +31,14 @@ class TwoThingsTest {
         assertEquals(Two(Measure.Sleep, Split.Has("night shift"), true), TwoThings.read("sleep | after the night shift | next", tags)); assertEquals(Two(Measure.Music, Split.High(Measure.Focus)), TwoThings.read("music | more focus | same", tags)); assertNull(TwoThings.read("steps | less steps | same", tags))
         for (bad in listOf("mood | weekend | same", "sleep | with coffee | same", "sleep | more sleep | same", "I don't know")) assertNull(bad, TwoThings.read(bad, tags))
     }
+
+    @Test fun daysBeforeTheFirstRecordSayNothing() {
+        val t = LocalDate.of(2026, 3, 31); val r = DayRows(t.minusDays(30), t)
+        r.counted(Measure.Pings, listOf(t.minusDays(10) to 1.0, t.minusDays(8) to 1.0, t.minusDays(8) to 1.0, t to 9.0)); r.put(Measure.Sleep, t.minusDays(20), 7.0); r.tag(t.minusDays(8), " Sam "); val by = r.rows().associateBy { it.day }
+        assertNull(by[t.minusDays(20)]!!.values[Measure.Pings]); assertNull(by[t.minusDays(10)]); assertEquals(0.0, by[t.minusDays(9)]!!.values[Measure.Pings]!!, 0.0); assertEquals(2.0, by[t.minusDays(8)]!!.values[Measure.Pings]!!, 0.0); assertEquals(setOf("sam"), by[t.minusDays(8)]!!.tags); assertNull(by[t])
+    }
+    @Test fun onlyAQuestionAboutTwoThingsIsOne() {
+        listOf("Do I sleep better on days I walk more?", "Am I on my phone more on Sundays?", "How do I sleep after the gym?", "Does driving a lot mess up my sleep?", "do I take more photos when I'm with Sam").forEach { assertTrue(it, TwoTalk.asks(it)) }
+        listOf("Am I sleeping enough lately?", "Am I sleeping worse than last week?", "What do you know about me?", "Do cats sleep more on Sundays?", "I walk more on Sundays", "How far did I drive yesterday?", "Can you help me sleep better?", "What's on my calendar on Monday?").forEach { assertFalse(it, TwoTalk.asks(it)) }
+    }
 }

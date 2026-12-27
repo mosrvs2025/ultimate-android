@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.65.0
+- Ask me about any two things in your life, like whether you sleep better on days you walk more. I compare your last month right here on this phone.
+- If I can't tell, I say so. I need at least five days of each, and I check that it isn't just chance.
+- Look back at our chats. They're saved on this phone only: search them, star one, or carry on where we stopped.
+- I'm the cursor now. Steer your phone from your watch, or with your hand in the air, and it's me you're driving.
+- Set a goal for each exercise and watch the ring fill up over the day. You can play your last set back as a moving figure, with no video saved.
+- There's a little sky on Ultimate's main page. Every new thing you try lights up a star.
+
 ## 3.64.0
 - Ask me what I know about you. With my brain in, I answer from your days, places, health and music, and show you where each part came from.
 - Someone texts you a plan? I notice, and ask if it should go in your calendar. Nothing is added until you say so.
