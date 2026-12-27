@@ -27,10 +27,12 @@ object OrbSettings {
 object OrbMedia {
     /** Whether something is really playing: a paused video isn't music. */
     fun playing(c: Context): Boolean = runCatching { c.getSystemService(MediaSessionManager::class.java).getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).any { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING } }.getOrDefault(false)
-    fun nowPlaying(c: Context): String? = runCatching {
+    fun nowPlaying(c: Context): String? = titled(c)?.let { (t, a) -> listOf(t, a).filter { it.isNotBlank() }.joinToString(" · ") }
+    /** Its title and who made it. */
+    fun titled(c: Context): Pair<String, String>? = runCatching {
         val msm = c.getSystemService(MediaSessionManager::class.java)
         val s = msm.getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).firstOrNull { it.playbackState?.state == android.media.session.PlaybackState.STATE_PLAYING } ?: msm.getActiveSessions(ComponentName(c, app.ultimate.inbox.NotificationCatcher::class.java)).firstOrNull() ?: return null
         val m = s.metadata ?: return null
-        listOfNotNull(m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE), m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST)).joinToString(" · ").ifBlank { null }
+        (m.getString(android.media.MediaMetadata.METADATA_KEY_TITLE).orEmpty() to m.getString(android.media.MediaMetadata.METADATA_KEY_ARTIST).orEmpty()).takeIf { (t, a) -> t.isNotBlank() || a.isNotBlank() }
     }.getOrNull()
 }

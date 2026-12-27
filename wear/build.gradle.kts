@@ -15,8 +15,8 @@ android {
         minSdk = 30
         targetSdk = 35
         // The watch is its own install on its own device, so it keeps its own version.
-        versionCode = 28
-        versionName = "1.27.0"
+        versionCode = 29
+        versionName = "1.28.0"
     }
 
     signingConfigs {
@@ -45,6 +45,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    testOptions { unitTests.isIncludeAndroidResources = true }
 }
 
 // The watch face is its own small app (a face can't hold code), so it rides along as a file and is installed from there.
@@ -65,4 +66,16 @@ dependencies {
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("com.google.android.gms:play-services-wearable:18.2.0")
     testImplementation("junit:junit:4.13.2")
+    // Draws the watch's real pages in the simulator, so they can be looked at (run with -Pscreenshots).
+    testImplementation("org.robolectric:robolectric:4.14.1")
+}
+
+// The Android framework for those tests comes through Gradle, as in the phone app.
+val robolectricAndroid14: Configuration by configurations.creating
+dependencies { robolectricAndroid14("org.robolectric:android-all-instrumented:14-robolectric-10818077-i7") }
+val robolectricJars = tasks.register<Copy>("robolectricJars") { from(robolectricAndroid14); into(layout.buildDirectory.dir("robolectric")) }
+tasks.withType<Test>().configureEach {
+    dependsOn(robolectricJars); maxHeapSize = "2g"
+    systemProperty("robolectric.offline", "true"); systemProperty("robolectric.dependency.dir", layout.buildDirectory.dir("robolectric").get().asFile.path)
+    if (project.hasProperty("screenshots")) systemProperty("screenshots.dir", rootProject.layout.projectDirectory.dir("docs/screenshots").asFile.path)
 }

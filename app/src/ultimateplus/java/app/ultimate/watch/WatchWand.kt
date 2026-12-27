@@ -95,7 +95,7 @@ internal fun WandCard(enabled: Boolean) {
     GlassCard(title = "Magic wand", live = on && enabled, accent = Liquid.teal) {
         Text("Lift your wrist and twist it there, back and there again. It buzzes twice: your next move is the spell. Works with this screen off.", style = MaterialTheme.typography.bodyMedium)
         Text(when {
-            !on -> "Turn on Magic wand in Ultimate+ on your watch."
+            !on -> "Turn on Magic wand on your watch: Ultimate+, Magic."
             !enabled -> "Turn on the switch at the top of this page, so your watch may control the phone."
             last != null -> "Last spell: ${last!!.first}"
             else -> "Ready."

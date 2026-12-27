@@ -191,7 +191,7 @@ private fun WatchCard(app: UltimateApp, s: SpatialEngine.State) = Card("Your wat
             Text("Zones, not metres: Bluetooth strength changes with your body, pockets and walls.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
-    if (s.watchZone == ProximityZones.Zone.Gone) Text("On the watch, open Ultimate and turn on \"Proximity beacon\". Update the watch from Watch in Ultimate+ first if you don't see it.", style = MaterialTheme.typography.bodySmall)
+    if (s.watchZone == ProximityZones.Zone.Gone) Text("On the watch, open Ultimate+, then Your watch, and turn on \"How close you are\". Update the watch from Watch in Ultimate+ first if you don't see it.", style = MaterialTheme.typography.bodySmall)
     when (step) {
         1 -> Text("Hold the watch right against the phone… (5 s)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)
         2 -> Text("Now hold your arm straight out, away from the phone… (5 s)", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.SemiBold)

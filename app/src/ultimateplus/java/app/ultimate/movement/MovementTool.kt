@@ -171,7 +171,7 @@ class MovementTool(private val host: UltimateApp) : Tool {
             app.ultimate.core.LiquidSync(moving, "This phone", "Watch", status = when {
                 moving -> "Watch says ${w!!.state} · ${w!!.spm} steps a minute"
                 fresh -> "Connected · you are still"
-                else -> "Turn on Share walking in Ultimate+ on the watch"
+                else -> "Turn on Walking on the watch: Ultimate+, Your watch"
             })
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

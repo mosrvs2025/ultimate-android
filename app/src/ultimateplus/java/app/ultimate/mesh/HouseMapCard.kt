@@ -55,7 +55,7 @@ fun HouseMapCard(state: MeshManager.HouseState, peers: Int, lends: Boolean, onMa
                     androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text("Show where I am", color = Color.White, fontSize = 15.sp)
-                            Text("From how strongly each phone hears your watch (Proximity beacon on the watch, Spatial sensing on the phones).", color = Liquid.dim, fontSize = 12.sp)
+                            Text("From how strongly each phone hears your watch (How close you are, on the watch, Spatial sensing on the phones).", color = Liquid.dim, fontSize = 12.sp)
                         }
                         app.ultimate.core.GooeySwitch(tracking, onTrack)
                     }

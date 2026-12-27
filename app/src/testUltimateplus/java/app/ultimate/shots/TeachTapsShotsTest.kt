@@ -43,7 +43,7 @@ class TeachTapsShotsTest {
         compose.setContent { UltimateTheme { TeachTapsPage(v, false, true, open, look, true, null, {}, {}, {}, {}, {}, {}) { Box(Modifier.fillMaxSize().background(Color(0xFF20303A))) } } }; compose.onNodeWithText(text).assertIsDisplayed(); save(name) }
     private fun counts(vararg n: Int) = Finger.entries.zip(n.toList()).toMap()
     @Test fun tapping() = page("taps-lesson", TapCourseView(TapCourse.Stage.Taps, Finger.Middle, counts(10, 9, 4, 6, 7), 0, emptySet()), text = "Middle finger")
-    @Test fun theWatchFirst() = page("taps-watch", TapCourseView(TapCourse.Stage.Taps, Finger.Thumb, counts(0, 0, 0, 0, 0), 0, emptySet()), open = false, look = null, text = "Open Finger taps on your watch")
+    @Test fun theWatchFirst() = page("taps-watch", TapCourseView(TapCourse.Stage.Taps, Finger.Thumb, counts(0, 0, 0, 0, 0), 0, emptySet()), open = false, look = null, text = "Open Ultimate+ on your watch")
     @Test fun movingAround() = page("taps-moving", TapCourseView(TapCourse.Stage.Moving, null, counts(10, 10, 10, 10, 10), 4, emptySet()), text = "Now move around")
     @Test fun howItDid() = page("taps-result", TapCourseView(TapCourse.Stage.Done, null, counts(10, 10, 10, 10, 10), 10, emptySet(), Finger.entries.zip(listOf(10 to 10, 9 to 10, 8 to 10, 5 to 10, 9 to 10)).toMap()), text = "Your watch knows 4 of 5")
 }
