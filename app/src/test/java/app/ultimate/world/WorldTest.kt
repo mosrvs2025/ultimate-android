@@ -44,4 +44,8 @@ class WorldTest {
         val t = write(WorldChoice(wifi = false, times = false)); assertFalse("Pearl" in t || "Test net" in t || "18-02" in t); assertTrue("Buoy" in t)
     }
     @Test fun `a name can't break the table`() = assertTrue("Pearl net" in write(WorldChoice()))
+    @Test fun `something heard between two steps is put between them`() {
+        val t = Trail(); t.add(Step(1_000, 10.0, 20.0, 5)); t.add(Step(3_000, 12.0, 20.0, 9)); val s = t.at(2_000)!!
+        assertEquals(11.0, s.lat, 1e-9); assertEquals(9, s.within); assertEquals(12.0, t.at(6_000)!!.lat, 0.0); assertNull("too long ago", t.at(8_000)); assertNull(Trail().at(1))
+    }
 }

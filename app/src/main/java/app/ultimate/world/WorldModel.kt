@@ -48,6 +48,22 @@ object WorldMath {
         g.sortedByDescending { it.dbm }.distinctBy { Triple((it.lat * M_PER_DEG / 6).roundToInt(), (it.lon * M_PER_DEG / 6).roundToInt(), 0) }.take(each) }
 }
 
+/** Where the phone stood at [at] on its own clock, give or take [within] metres. */
+data class Step(val at: Long, val lat: Double, val lon: Double, val within: Int)
+
+/** Your steps while mapping, so something heard a moment ago is put where you stood then and not where you are now. Pure. */
+class Trail(private val keepMs: Long = 60_000) {
+    private val steps = ArrayDeque<Step>()
+    val last get() = steps.lastOrNull()
+    fun add(s: Step) { if (steps.lastOrNull()?.let { s.at <= it.at } == true) return; steps.addLast(s); while (s.at - steps.first().at > keepMs) steps.removeFirst() }
+    /** Where you were at [at], between two steps when it falls between them. Null when no step is within four seconds. */
+    fun at(at: Long): Step? {
+        val i = steps.indexOfFirst { it.at >= at }; val b = steps.getOrNull(i); val a = if (i < 0) steps.lastOrNull() else steps.getOrNull(i - 1)
+        if (a != null && b != null && b.at - a.at <= 8_000) { val f = (at - a.at).toDouble() / (b.at - a.at); return Step(at, a.lat + (b.lat - a.lat) * f, a.lon + (b.lon - a.lon) * f, maxOf(a.within, b.within)) }
+        return listOfNotNull(a, b).minByOrNull { kotlin.math.abs(it.at - at) }?.takeIf { kotlin.math.abs(it.at - at) <= 4_000 }
+    }
+}
+
 /** What goes into the file. Off means it isn't in there at all. */
 data class WorldChoice(val exact: Boolean = false, val wifi: Boolean = true, val bluetooth: Boolean = true, val times: Boolean = true)
 
