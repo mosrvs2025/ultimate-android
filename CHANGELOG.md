@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.64.0
+- Ask me what I know about you. With my brain in, I answer from your days, places, health and music, and show you where each part came from.
+- Someone texts you a plan? I notice, and ask if it should go in your calendar. Nothing is added until you say so.
+- You choose what I may use, one by one, behind the settings button in our chat. It all stays on this phone.
+- There's a Lab in our chat now. Find any tool, line up your own routine step by step, or talk to me without the internet.
+- Have a bigger AI on your own computer? Ask it from the Lab, over Tailscale. Only the question you type goes there.
+- My camera's answers fill the whole screen now, and I hop into the panel to tell you.
+
 ## 3.63.0
 - I can live on your watch now. Open me there and I hop over from your phone, in the same clothes. Tilt your wrist, throw me, or wind me up with the crown.
 - Throw me hard enough at the edge of your watch and I come out on your phone. Close my page on the watch and I go home by myself.

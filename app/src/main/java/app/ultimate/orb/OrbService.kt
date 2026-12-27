@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.alfie.PlanCatch
 import app.ultimate.drive.ParkTalk
 
 import app.ultimate.core.orSay
@@ -1142,6 +1143,8 @@ class OrbService : Service() {
             ThoughtDo.Try -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Walk -> walk(c.arg)
             ThoughtDo.News -> { goAway(); news() }
+            ThoughtDo.Plan -> { goAway(); PlanCatch.by(c.arg)?.let { p -> runCatching { startActivity(PlanCatch.entry(p)) }.orSay(this); PlanCatch.drop(p.key) } }
+            ThoughtDo.NoPlan -> { PlanCatch.drop(c.arg); goAway() }
             ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
@@ -1201,14 +1204,15 @@ class OrbService : Service() {
     private fun watchApp() {
         scope.launch { Buddy.playing.collect { show() } }
         scope.launch { Buddy.shade.collect { show() } }
+        scope.launch { Buddy.looking.collect { show() } }
         val a = app ?: return
         scope.launch { combine(a.inApp, Buddy.voice) { inside, _ -> inside }.collect { inside -> if (!inside) recalledInside = false; show(); if (inside) bloomClose?.invoke() } }
         if (BuildConfig.HAS_INBOX) scope.launch {
             LiveNotifications.waiting.collect { Buddy.news.value = News.fresh(it.values, Buddy.seen(this@OrbService)) }
         }
     }
-    /** Already on screen in some other way: in a game, or in the shade. */
-    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value
+    /** Already on screen in some other way: in a game, in the shade, or in his camera. */
+    private val elsewhere get() = Buddy.playing.value || Buddy.shade.value || Buddy.looking.value
     /** Out of the way in Ultimate, behind its own menu, and while the voice card is open, which has its face already. */
     private fun show() { if ((going == Going.Stuck || going == Going.Gone) && (inside || Buddy.voice.value != null || elsewhere)) { val to = crossed; if (to != null) settleAway(to) else resting().let { (x, y) -> halt(); orbParams.x = x; orbParams.y = y } }
         if (inside || Buddy.voice.value != null || elsewhere) tailView?.visibility = View.GONE

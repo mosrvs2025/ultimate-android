@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import app.ultimate.core.UltimateTheme
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -45,9 +46,19 @@ class ChatShotsTest {
         assertEquals("nothing happens by itself", emptyList<String>(), did); save("chat"); compose.onNodeWithText("Volume down").performClick(); assertEquals(listOf("volume down"), did)
     }
     @Test fun stoppingHim() { var stopped = false; show { ChatPage(listOf(Line(true, "Tell me a story")), "There was a little robot named Bolt who", "", {}, {}, { stopped = true }, {}, {}) }; compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(true, stopped) }
+    @Test fun hisLab() { show { OrbitLab("Tools", {}, {}) }; save("lab-tools"); compose.onNodeWithText("Memory").assertDoesNotExist(); compose.onNodeWithText("Alfie\u2019s Lab").assertExists() }
+    @Test fun hisLabRoutines() { show { OrbitLab("Routines", {}, {}) }; save("lab-routines"); compose.onNodeWithText("Drive home", substring = true).assertExists() }
+    @Test fun hisLabAndYourComputer() { show { OrbitLab("PC", {}, {}) }; save("lab-pc"); compose.onNodeWithText("Send to my PC").assertIsNotEnabled() }
+    // The page is longer than the screen, so these are pressed and not touched.
+    private fun press(n: androidx.compose.ui.test.SemanticsNodeInteraction) { n.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick); compose.mainClock.advanceTimeBy(500) }
     @Test fun whatHeKnows() {
-        val gone = mutableListOf<String>(); var removed = 0; show { BrainManage(listOf("my dog is called Rex"), { gone += it }, { removed++ }) {} }
-        compose.onNodeWithContentDescription("Forget this").performClick(); assertEquals(listOf("my dog is called Rex"), gone); save("chat-knows")
-        compose.onNodeWithText("Remove his brain").performClick(); assertEquals("asks first", 0, removed); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Tap again to remove his brain (2.6 GB)").performClick(); assertEquals(1, removed)
+        val gone = mutableListOf<String>(); var removed = 0; show { BrainManage(listOf("my dog is called Rex"), { gone += it }, { removed++ }) {} }; save("chat-knows")
+        press(compose.onNodeWithContentDescription("Forget this")); assertEquals("asks first", 0, gone.size); press(compose.onNodeWithText("Forget it")); assertEquals(listOf("my dog is called Rex"), gone)
+        press(compose.onNodeWithText("Remove his brain")); assertEquals("asks first", 0, removed); press(compose.onNodeWithText("Tap again to remove his brain (2.6 GB)")); assertEquals(1, removed)
+    }
+    @Test fun findingWhatYouToldHim() {
+        show { BrainManage(listOf("my dog is called Rex", "I like green", "the spare key is with Kim", "I take the 8 bus", "no coffee after four", "Sam's birthday is in May"), {}, {}) {} }
+        compose.onNodeWithText("Find something you told him").performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetText) { it(androidx.compose.ui.text.AnnotatedString("key spare")) }; compose.mainClock.advanceTimeBy(500)
+        compose.onNodeWithText("the spare key is with Kim").assertExists(); compose.onNodeWithText("I like green").assertDoesNotExist()
     }
 }

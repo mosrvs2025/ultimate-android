@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -205,7 +206,7 @@ internal fun WorldPage(places: List<WorldPlace>, pins: List<Pin>, walking: Boole
             IconButton(onExit, Modifier.background(Glass, CircleShape)) { Icon(Icons.Rounded.Close, "Close", tint = Color.White) }
             if (streets == true) Text("© OpenStreetMap contributors", color = Color(0x99B8C4D6), fontSize = 9.sp)
         }
-        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Glass).padding(20.dp).systemBarsPadding(), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(Glass).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(10.dp)) {
             val p = picked; val dim = MaterialTheme.colorScheme.onSurfaceVariant; val text = MaterialTheme.colorScheme.onSurface
             when {
                 walking -> { Text("Walk around slowly", color = text, style = MaterialTheme.typography.titleLarge)

@@ -110,12 +110,18 @@ internal class Brain : LocalChat {
 
     override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000) {}?.let { BrainTalk.command(it.first) }
 
+    override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
+
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
-        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, Known.all(context))
-        val (raw, cut) = ask(context, self, history.before(now), said, false, 260, 60_000) { grows(BrainTalk.tidy(it)) } ?: return null
-        return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.record(input, it, SystemClock.elapsedRealtime()) }
+        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList())
+        // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
+        val before = history.before(now); val about = history.knows && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
+        val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
+        val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes) else self, before, said, about, 260, 60_000) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
+        val (words, used) = Notes.read(raw, notes); history.used = used
+        return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { history.record(input, it, SystemClock.elapsedRealtime()) }
     }
 
     override suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit): String? {

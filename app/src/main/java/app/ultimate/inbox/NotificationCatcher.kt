@@ -4,6 +4,7 @@ import android.app.Notification
 import android.os.Build
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import app.ultimate.alfie.PlanCatch
 import app.ultimate.BuildConfig
 import app.ultimate.UltimateApp
 import app.ultimate.rules.Event as RuleEvent
@@ -74,6 +75,7 @@ class NotificationCatcher : NotificationListenerService() {
             // A progress bar (an upload, a download) is one entry that updates as it goes.
             val progress = e.getInt(Notification.EXTRA_PROGRESS_MAX, 0) > 0 || e.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE, false)
             log.add(sbn.packageName, app, sbn.postTime, title, body, convo, sbn.key, n.category, who, progress)
+            if (BuildConfig.HAS_ORB && BuildConfig.HAS_LOCAL_AI) runCatching { PlanCatch.heard(applicationContext, sbn.packageName, who.orEmpty(), if (fresh.isNotEmpty()) fresh.last().removePrefix("${senders.lastOrNull()}: ") else body, sbn.postTime) }
             if (BuildConfig.HAS_RULES) (application as UltimateApp).rules.fire(RuleEvent.Notification(sbn.packageName, app, title, body))
             if (System.currentTimeMillis() - lastTrim > 3_600_000L) { lastTrim = System.currentTimeMillis(); log.trim() }
         }

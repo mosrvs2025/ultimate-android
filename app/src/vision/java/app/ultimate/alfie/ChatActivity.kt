@@ -8,6 +8,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -92,7 +94,7 @@ class ChatActivity : ComponentActivity() {
 internal enum class Step { Missing, Getting, Waiting, Checking, Trying, Ready }
 
 /** One thing said. [offer] is something he can do about it. */
-internal data class Line(val mine: Boolean, val words: String, val offer: String? = null)
+internal data class Line(val mine: Boolean, val words: String, val offer: String? = null, val from: List<Note> = emptyList())
 
 @Composable
 private fun ChatHome(draft: String, onExit: () -> Unit) {
@@ -135,20 +137,46 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
     LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
+    var lab by remember { mutableStateOf<String?>(null) }
+    val tools = remember { (c.applicationContext as UltimateApp).tools }
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
+        val route = OrbitRules.page(said, app.ultimate.BuildConfig.HAS_NETWORK)
+        if (route == "Memory") { onManage(); return }
+        if (route != null) { app.ultimate.orb.Fresh.did(c, "lab"); lab = route; return }
+        if (said.startsWith("open ", true)) {
+            val target = tools.singleOrNull { it.title.equals(said.drop(5).trim(), true) }
+            if (target != null) {
+                lines += Line(true, said)
+                lines += Line(false, "Open this Ultimate tool?", "open " + target.title)
+                while (lines.size > 80) lines.removeAt(0)
+                return
+            }
+        }
         lines += Line(true, said); growing = ""
         work = scope.launch {
             try {
                 Known.read(said)?.let { f -> Known.keep(c, Known.add(Known.all(c), f)) }
-                val offer = if (Conversation.direct(said)) null else LocalChat.engine?.meant(c, said)
+                val offer = if (Conversation.direct(said) || Notes.wide(said)) null else LocalChat.engine?.meant(c, said)
                 if (offer != null) lines += Line(false, "Want me to do that?", offer)
-                else { val a = LocalChat.engine?.answer(c, said.replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE), ""), memory) { growing = it }; lines += Line(false, a ?: "I lost my train of thought. Say that again?") }
+                else { val a = LocalChat.engine?.answer(c, said.replaceFirst(Regex("^chat about ", RegexOption.IGNORE_CASE), ""), memory) { growing = it }; if (a != null && memory.used.isNotEmpty()) app.ultimate.orb.Fresh.did(c, "aboutme"); lines += Line(false, a ?: "I lost my train of thought. Say that again?", from = if (a == null) emptyList() else memory.used) }
                 while (lines.size > 80) lines.removeAt(0)
             } finally { growing = null }
         }
     }
-    fun act(l: Line) { scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
+    fun act(l: Line) {
+        val tool = tools.singleOrNull { l.offer == "open " + it.title }
+        if (tool != null) {
+            c.startActivity(android.content.Intent(c, app.ultimate.MainActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                .putExtra(app.ultimate.MainActivity.EXTRA_TOOL, tool.id))
+            return
+        }
+        scope.launch { val r = helper.run(helper.understand(listOf(l.offer!!))); val i = lines.indexOf(l); val told = listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString("\n").ifBlank { "Done" }; if (i >= 0) lines[i] = Line(false, told); r.act?.invoke() } }
+    lab?.let { page ->
+        OrbitLab(page, { lab = null; say(it) }, { lab = null })
+        return
+    }
     ChatPage(lines, growing, draft, ::say, ::act, { work?.cancel() }, onManage, onExit)
 }
 
@@ -165,12 +193,13 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
             Face(when { growing == null -> if (lines.lastOrNull()?.offer != null) Mood.Curious else Mood.Calm; growing.isEmpty() -> Mood.Thinking; else -> Mood.Talking }, 56)
             Column(Modifier.weight(1f).padding(start = 12.dp)) { Text(name, style = MaterialTheme.typography.titleLarge); Text("On this phone only. He can be wrong.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            TextButton(onClick = { onSay("alfie lab") }, enabled = growing == null) { Text("Lab") }
             IconButton(onManage) { Icon(Icons.Rounded.Settings, "What he knows, and his brain") }
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
             if (lines.isEmpty() && growing == null) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("I had a long day", "Give me a wild idea for a music video", "Remember that my favorite color is green", "Tell me something I don't know").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
-            items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } } } }
+                listOf("What do you know about me?", "How have I been sleeping lately?", "I had a long day", "Remember that my favorite color is green").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
+            items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } }; From(l.from) } }
             if (growing != null) item { Bubble(false, growing.ifEmpty { "…" }) }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -180,6 +209,15 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             else FilledIconButton({ send() }, Modifier.size(54.dp), enabled = text.isNotBlank()) { Icon(Icons.AutoMirrored.Rounded.Send, "Send") }
         }
     }
+}
+
+/** What an answer rests on: folded to one line, each a way to the records themselves. */
+@Composable
+private fun From(notes: List<Note>) {
+    if (notes.isEmpty()) return
+    val c = LocalContext.current; var open by remember { mutableStateOf(false) }; val dim = MaterialTheme.colorScheme.onSurfaceVariant
+    TextButton({ open = !open }, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 0.dp)) { Text(if (open) "Hide" else "From " + notes.map { it.kind.label }.distinct().joinToString(", "), style = MaterialTheme.typography.bodySmall) }
+    if (open) notes.forEach { n -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(enabled = n.kind.tool.isNotEmpty(), onClickLabel = "Open ${n.kind.label}") { NotesReader.open(c, n.kind) }.padding(vertical = 8.dp)) { Text(n.kind.label, style = MaterialTheme.typography.labelMedium, color = dim); Text(n.text, style = MaterialTheme.typography.bodyMedium) } }
 }
 
 @Composable
@@ -214,9 +252,20 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
     val name by Called.flow.collectAsState(); var sure by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }; Text("What $name knows about you", style = MaterialTheme.typography.titleLarge) }
+        val c = LocalContext.current; Text("When you ask about yourself, he may use:", style = MaterialTheme.typography.titleSmall)
+        NoteKind.entries.forEach { k -> var on by remember { mutableStateOf(NotesReader.sees(c, k)) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; NotesReader.set(c, k, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.label); Text(k.sees, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; androidx.compose.material3.Switch(on, null) } }
+        var plans by remember { mutableStateOf(PlanCatch.on(c)) }; Text("On his own", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(plans, role = androidx.compose.ui.semantics.Role.Switch) { plans = it; PlanCatch.set(c, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Catch plans in messages"); Text("He reads messages that name a day, here on the phone, and asks before adding anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; androidx.compose.material3.Switch(plans, null) }
+        Text("What you told him", style = MaterialTheme.typography.titleSmall)
         if (facts.isEmpty()) Text("Nothing yet. Tell him something like \u201cremember that my dog is called Rex\u201d.")
-        facts.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); IconButton({ onForget(f) }) { Icon(Icons.Rounded.Close, "Forget this") } } }
-        Text("Only what you ask him to remember is kept, and only on this phone. The chat itself is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
+        var asked by remember { mutableStateOf<String?>(null) }
+        var find by remember { mutableStateOf("") }
+        if (facts.size > 5) OutlinedTextField(find, { find = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(26.dp), placeholder = { Text("Find something you told him") })
+        val found = facts.filter { find.isBlank() || OrbitRules.matches(find, it) }
+        if (facts.isNotEmpty() && found.isEmpty()) Text("Nothing like that.")
+        found.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
+        Text("All of this stays on the phone. He keeps only what you ask him to remember, never on the lock screen or his page on a computer, and the chat is forgotten when you leave.", style = MaterialTheme.typography.bodySmall)
         TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }
 }

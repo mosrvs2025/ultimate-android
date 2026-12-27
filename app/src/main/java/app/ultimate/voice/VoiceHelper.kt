@@ -27,6 +27,8 @@ import android.provider.Settings
 import android.text.format.DateFormat
 import app.ultimate.alfie.Conversation
 import app.ultimate.alfie.Known
+import app.ultimate.alfie.Notes
+import app.ultimate.alfie.NotesReader
 import app.ultimate.alfie.LocalChat
 import app.ultimate.lens.Lens
 import app.ultimate.BuildConfig
@@ -344,6 +346,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             val now = System.currentTimeMillis(); val told = withContext(Dispatchers.IO) { Cheers.tell(text, CheerNews.all(app, now - 31 * 86_400_000L), now, java.time.ZoneId.systemDefault()) }
             return VoiceReply(told.title, told.detail, told.sums.take(5).map { s -> AskRow(Cheers.line(s), s.names.take(4).joinToString(", "), s.pkg) { open(app.packageManager.getLaunchIntentForPackage(s.pkg) ?: Intent()) } }, spoken = VoiceWords.of(told.title, told.detail))
         }
+        // "Am I sleeping worse lately?" wants more than last night's number, so with a brain he takes it himself.
+        if (Notes.wide(text) && LocalChat.engine?.ready(app) == true) return chat(text)
         val q = ask.read(text, names)
         val a = if (q.answers) ask.reader.answer(q) else null
         if (a != null) return VoiceReply(a.title, a.detail, a.rows + listOfNotNull(a.more), a.need, VoiceWords.of(a))
@@ -358,7 +362,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         val brain = LocalChat.engine; val installed = brain?.ready(app) == true
         if (setup && installed) return VoiceReply("I'm all ears", done = true) { openChat("") }
         // You hinted at something he can do: the same command as if you had said it plainly, and never one he doesn't have.
-        if (installed && !routed && !Conversation.direct(text)) brain?.meant(app, input)?.let { c ->
+        if (installed && !routed && !Conversation.direct(text) && !Notes.wide(text)) brain?.meant(app, input)?.let { c ->
             routed = true
             try { val s = VoiceParser(names).parse(c); if (s !is Say.Stop && (s !is Say.Question || ask.read(c, names).answers)) return run(s) } finally { routed = false }
         }
@@ -368,7 +372,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         // No chat model here and nothing to say: passing it on stays the quick answer, as it was.
         if (line == null && !installed && !Conversation.direct(text)) return VoiceReply(external.title, external.detail, external.rows + entry(false, input), spoken = external.spoken, pass = true)
         val rows = listOf(entry(installed, if (answer == null) input else "")) + if (setup || answer != null) emptyList() else external.rows
-        if (line != null) return VoiceReply("", line, rows, spoken = line)
+        val from = if (answer == null) emptyList() else history.used.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } }
+        if (line != null) return VoiceReply("", line, from + rows, spoken = line)
         val hint = if (installed) "I lost my train of thought. Say that again?" else "Give me a brain once, and we can talk about anything right here."
         return VoiceReply(if (installed) "Hmm" else "Chat with ${Called.now}", hint, rows, spoken = hint)
     }

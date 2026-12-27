@@ -9,8 +9,8 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News }
-enum class ThoughtDo { Close, /** See what is waiting. */ News, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** Someone wrote to you about a plan. */ Plan, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News }
+enum class ThoughtDo { Close, /** See what is waiting. */ News, /** On the calendar with it. */ Plan, NoPlan, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
 data class Thought(val kind: ThoughtKind, val key: String, val text: String, val choices: List<Choice> = emptyList(), val mood: Mood = Mood.Curious)
@@ -23,6 +23,7 @@ data class DayFacts(
     val waiting: Reminder? = null, val remindersToday: Int = 0, val onForMin: Int = 0,
     /** What people did with your posts since it last told you. */ val cheer: String? = null,
     /** A newer version that is here and checked. */ val update: String? = null, /** He was just updated to this. */ val arrived: String? = null, val notes: List<String> = emptyList(),
+    /** A plan in a message, not on your calendar yet. */ val plan: app.ultimate.alfie.Plan? = null,
     /** A moment you kept, whose day has come round. */ val back: app.ultimate.keeps.Back? = null,
     /** He may be asked to look for versions himself. */ val mayAsk: Boolean = false,
     /** Something new you haven't tried, and the version you are on. */ val fresh: FreshThing? = null, val version: String = "",
@@ -54,6 +55,8 @@ object Thoughts {
         if (f.hour >= 23 || f.hour < 6) return null
         // Once a day until it is on.
         f.update?.let { v -> ok(UpdateTalk.found(v, f.date))?.let { return it } }
+        // Someone may be waiting for an answer, so a plan doesn't wait for a quiet moment.
+        f.plan?.let { p -> ok(Thought(ThoughtKind.Plan, p.key, p.line(java.time.LocalDate.parse(f.date)), listOf(Choice("Add it", ThoughtDo.Plan, p.key), Choice("No thanks", ThoughtDo.NoPlan, p.key))))?.let { return it } }
         if (m.day == f.date && m.today >= c.perDay || f.now - m.lastAt < c.gapMin * 60_000L) return null
         return listOfNotNull(
             f.battery?.takeIf { it <= 20 && !f.charging }?.let { Thought(ThoughtKind.Battery, "battery:${f.date}", "I'm down to $it%. Plug me in soon?", listOf(Choice("Will do", ThoughtDo.Close)), Mood.Tired) },
@@ -125,7 +128,7 @@ object DayReader {
         fun day(d: java.time.LocalDate) = events.orEmpty().filter { !it.allDay && java.time.Instant.ofEpochMilli(it.startMs).atZone(zone).toLocalDate() == d }.minByOrNull { it.startMs }
         fun of(e: app.ultimate.schedule.CalEvent) = Happening(e.id, e.title.ifBlank { "Something" }, e.startMs, app.ultimate.schedule.ScheduleMath.time(e.startMs, zone, h24), e.location)
         val r = Reminders.get(c); val end = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
-        return DayFacts(now, today.toString(), t.hour,
+        return DayFacts(now, today.toString(), t.hour, plan = app.ultimate.alfie.PlanCatch.next(),
             event = events.orEmpty().filter { !it.allDay && it.startMs > now }.minByOrNull { it.startMs }?.let(::of), firstToday = day(today)?.let(::of), firstTomorrow = day(today.plusDays(1))?.let(::of),
             // An all-day event is on the calendar too, so the day isn't called empty.
             calendar = events != null && events.none { it.allDay && it.startMs < end + 86_400_000L && it.endMs > now },

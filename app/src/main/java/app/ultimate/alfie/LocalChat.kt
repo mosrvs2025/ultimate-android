@@ -11,6 +11,8 @@ internal interface LocalChat {
     suspend fun meant(context: Context, input: String): String?
     /** [grows] gets the answer so far, as it is made. */
     suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit = {}): String?
+    /** The plan in a message, as [PlanTalk.ASK] has it written; null when it can't. */
+    suspend fun plan(context: Context, message: String): String?
     /** The same, ready for a picture. */
     fun wakeEyes(context: Context)
     /** Answers a [question] about the [picture] in this file. */

@@ -29,6 +29,12 @@ import androidx.camera.core.TorchState
 import androidx.camera.view.CameraController
 import androidx.camera.view.LifecycleCameraController
 import androidx.camera.view.PreviewView
+import androidx.compose.ui.draw.blur
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -59,7 +65,6 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FlashlightOff
 import androidx.compose.material.icons.rounded.FlashlightOn
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -124,6 +129,9 @@ class LensActivity : ComponentActivity() {
             if (s != null) SpotPage(s) { finish() } else LensHome { finish() }
         } } }
     }
+    // He is in the camera himself, on its button and beside his answer.
+    override fun onResume() { super.onResume(); Buddy.looking.value = true }
+    override fun onPause() { Buddy.looking.value = false; super.onPause() }
 }
 
 /** What the held picture is being used for. */
@@ -236,12 +244,21 @@ internal fun Finder(code: List<Offer>, torch: Boolean, said: String?, last: Bool
 @Composable
 internal fun HeldPage(picture: Bitmap, s: Held, ready: Boolean, onAsk: (String) -> Unit, onRead: () -> Unit, onKeep: (String) -> Unit, onOffer: (Offer) -> Unit, onBrain: () -> Unit, onClose: () -> Unit) = Box(Modifier.fillMaxSize().background(Color.Black)) {
     var keeping by remember { mutableStateOf(false) }; var text by remember { mutableStateOf("") }; val name by Called.flow.collectAsState()
-    Image(picture.asImageBitmap(), "The picture you're asking about", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+    // From the very top and as wide as the screen, so his panel covers the end of it and not the middle.
+    val wide = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
+    // On a tall screen it ends above the panel: a soft, darker copy goes on behind.
+    Image(picture.asImageBitmap(), null, Modifier.fillMaxSize().blur(36.dp), contentScale = ContentScale.Crop, alpha = 0.45f)
+    Image(picture.asImageBitmap(), "The picture you're asking about", Modifier.fillMaxSize(), alignment = if (wide) Alignment.Center else Alignment.TopCenter, contentScale = if (wide) ContentScale.Fit else ContentScale.FillWidth)
     IconButton(onClose, Modifier.systemBarsPadding().padding(16.dp).background(Shade, CircleShape)) { Icon(Icons.Rounded.Close, "Back to the camera", tint = Color.White) }
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).padding(20.dp).systemBarsPadding(), Arrangement.spacedBy(12.dp)) {
-        s.said?.let { Column(Modifier.heightIn(max = 220.dp).verticalScroll(rememberScrollState())) { Text(it, color = MaterialTheme.colorScheme.onSurface) } }
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().imePadding().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.94f)).navigationBarsPadding().padding(20.dp), Arrangement.spacedBy(12.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
+            val c = LocalContext.current; val look = remember { Buddy.look(c).let { if (it == BuddyLook.Plain) BuddyLook.Dots else it } }
+            // He drops in from the picture and lands beside what he says.
+            val hop = remember { Animatable(-90f) }; LaunchedEffect(Unit) { hop.animateTo(0f, spring(0.45f, 260f)) }
+            BuddyFace(look, if (s.busy) Mood.Thinking else if (s.said != null) Mood.Happy else Mood.Curious, Modifier.size(48.dp).graphicsLayer { translationY = hop.value.dp.toPx() })
+            Column(Modifier.weight(1f).align(Alignment.CenterVertically).heightIn(max = 220.dp).verticalScroll(rememberScrollState())) { Text(s.said ?: if (s.busy) "Looking\u2026" else if (ready) "What do you want to know?" else "Got it. What now?", color = MaterialTheme.colorScheme.onSurface) }
+        }
         if (s.offers.isNotEmpty()) OfferRow(s.offers, onOffer)
-        if (s.busy && s.said == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { CircularProgressIndicator(Modifier.size(22.dp)); Text("Looking…", color = MaterialTheme.colorScheme.onSurface) }
         fun send() { val t = text.trim(); if (t.isEmpty()) return; if (keeping) onKeep(t) else onAsk(t); text = "" }
         if (keeping || ready) OutlinedTextField(text, { text = it.take(300) }, Modifier.fillMaxWidth(), singleLine = true, enabled = !s.busy, shape = RoundedCornerShape(26.dp), placeholder = { Text(if (keeping) "What is it? Like: charger behind the couch" else "Ask about it") }, keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send), keyboardActions = KeyboardActions(onSend = { send() }))
         if (!s.busy) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -257,7 +274,7 @@ internal fun HeldPage(picture: Bitmap, s: Held, ready: Boolean, onAsk: (String) 
 private fun SpotPage(s: Spot, onExit: () -> Unit) = Box(Modifier.fillMaxSize()) {
     val c = LocalContext.current; val pic = remember { BitmapFactory.decodeFile(Spots.picture(c, s).path)?.asImageBitmap() }
     if (pic != null) Image(pic, s.what, Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Shade).padding(24.dp).systemBarsPadding(), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(Shade).navigationBarsPadding().padding(24.dp), Arrangement.spacedBy(8.dp)) {
         Text(s.what.replaceFirstChar { it.uppercase() }, color = Color.White, style = MaterialTheme.typography.titleLarge); Text(android.text.format.DateUtils.getRelativeDateTimeString(c, s.at, 60_000L, 604_800_000L, 0).toString(), color = Color.White)
         Row { Button(onExit) { Text("Found it") }; TextButton({ Spots.remove(c, s); onExit() }) { Text("Forget this") } }
     }
