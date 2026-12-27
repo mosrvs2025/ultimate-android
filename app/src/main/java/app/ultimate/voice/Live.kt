@@ -31,7 +31,7 @@ class Aloud(private val most: Int = 600) {
 }
 
 /** Tells your voice from his own coming back through the microphone: his is learned while he talks, yours has to be clearly over it, and for longer than a cough. Pure. */
-class CutIn(private val over: Float = 8f, private val needs: Long = 260, private val learn: Long = 500) {
+class CutIn(private val over: Float = 8f, private val needs: Long = 260, private val learn: Long = 700) {
     private var echo = -70f; private var at = 0L; private var voice = 0f
     /** [db] is how loud the last [ms] were. True once you are talking over him. */
     fun hear(db: Float, ms: Long): Boolean {
@@ -39,8 +39,8 @@ class CutIn(private val over: Float = 8f, private val needs: Long = 260, private
         if (at <= learn) { echo = maxOf(echo, db); return false }
         val you = db > echo + over && db > -46f
         voice = if (you) voice + ms else (voice - ms * 0.6f).coerceAtLeast(0f)
-        // Loud words of his raise it a little at a time; in his pauses it falls slowly.
-        echo = if (db > echo) echo + (db - echo) * 0.06f else maxOf(echo - 0.004f * ms, db, -70f)
+        // Loud words of his raise it a little at a time. It hardly falls: after a pause to think he is as loud as before.
+        echo = if (db > echo) echo + (db - echo) * 0.06f else maxOf(echo - 0.0004f * ms, db, -70f)
         return voice >= needs
     }
 }

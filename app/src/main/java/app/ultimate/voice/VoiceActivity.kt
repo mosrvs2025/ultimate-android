@@ -169,7 +169,7 @@ class VoiceActivity : ComponentActivity() {
                 ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
-        lifecycleScope.launch { mouth.speaking.collect { on ->
+        lifecycleScope.launch { mouth.sounds.collect { on ->
             val may = on && flows && vain < 2 && screen.mode != VoiceMode.Listening && screen.reply?.done != true && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             if (may) cutIn.start() else cutIn.stop(); open = cutIn.on } }
     }

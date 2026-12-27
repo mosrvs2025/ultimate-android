@@ -59,7 +59,7 @@ class VoiceMouth private constructor(private val app: Context) {
         tts = TextToSpeech(app) { ok -> main.post { ready = ok == TextToSpeech.SUCCESS; val n = next; next = null; if (n != null) { if (ready) phoneSays(n.first, n.second, n.third) else n.third() } } }.apply {
             setAudioAttributes(how)
             setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(id: String?) = Unit
+                override fun onStart(id: String?) { main.post { if (id == "helper$turn") sounds.value = true } }
                 override fun onDone(id: String?) { main.post { if (id == "helper$turn") finished() } }
                 @Deprecated("Deprecated in Java") override fun onError(id: String?) { main.post { if (id == "helper$turn") finished() } }
             })
@@ -68,6 +68,8 @@ class VoiceMouth private constructor(private val app: Context) {
 
     /** Whether it is talking right now. */
     val speaking = kotlinx.coroutines.flow.MutableStateFlow(false)
+    /** Whether it can be heard already: making the first words takes a moment. */
+    val sounds = kotlinx.coroutines.flow.MutableStateFlow(false)
 
     /** [pep] is how lively it sounds, 0 (nearly out of battery) to 1. */
     fun say(text: String, pep: Float = 1f, voice: AlfieVoice = AlfieVoice.chosen(app), then: () -> Unit = {}) {
@@ -92,7 +94,7 @@ class VoiceMouth private constructor(private val app: Context) {
         app.assets.openFd("voice/lines.pack").use { p.setDataSource(it.fileDescriptor, it.startOffset + c.at, c.size) }
         p.setOnCompletionListener { main.post { if (turn == me) finished() } }; p.setOnErrorListener { _, _, _ -> main.post { if (turn == me) finished() }; true }
         p.prepare(); if (lively < 0.995f) runCatching { p.playbackParams = p.playbackParams.setPitch(lively).setSpeed(lively) }
-        begin(then); p.start(); true
+        begin(then); p.start(); sounds.value = true; true
     }.getOrElse { runCatching { clip?.release() }; clip = null; false }
 
     /** Whether he can begin before he knows all he will say: only with a voice made on the phone. */
@@ -128,7 +130,7 @@ class VoiceMouth private constructor(private val app: Context) {
                     if (a === LAST) break
                     if (a.isEmpty()) { if (track == null) { main.post { if (turn == me) { broken = true; if (over) phoneInstead() } }; return@thread }; continue }
                     val t = track ?: AudioTrack.Builder().setAudioAttributes(how).setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_FLOAT).setSampleRate(rate).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                        .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), rate)).build().also { track = it; it.play() }
+                        .setBufferSizeInBytes(maxOf(AudioTrack.getMinBufferSize(rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_FLOAT), rate)).build().also { track = it; it.play(); main.post { if (turn == me) sounds.value = true } }
                     val sound = a + FloatArray(rate / 9); var o = 0
                     while (o < sound.size && turn == me) { val n = t.write(sound, o, minOf(2_048, sound.size - o), AudioTrack.WRITE_BLOCKING); if (n <= 0) break; o += n; written += n }
                 }
@@ -146,9 +148,9 @@ class VoiceMouth private constructor(private val app: Context) {
         if (tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "helper$turn") != TextToSpeech.SUCCESS) finished()
     }
 
-    private fun stop() { turn++; next = null; runCatching { clip?.release() }; clip = null; if (speaking.value) runCatching { tts?.stop() } }
+    private fun stop() { turn++; next = null; sounds.value = false; runCatching { clip?.release() }; clip = null; if (speaking.value) runCatching { tts?.stop() } }
     fun hush() { after = null; stop(); finished() }
-    private fun finished() { runCatching { clip?.release() }; clip = null; speaking.value = false; audio.abandonAudioFocusRequest(duck); val a = after; after = null; main.removeCallbacks(rest); main.postDelayed(rest, 60_000); a?.invoke() }
+    private fun finished() { sounds.value = false; runCatching { clip?.release() }; clip = null; speaking.value = false; audio.abandonAudioFocusRequest(duck); val a = after; after = null; main.removeCallbacks(rest); main.postDelayed(rest, 60_000); a?.invoke() }
 
     companion object { private val LAST = FloatArray(1); @Volatile private var one: VoiceMouth? = null; fun get(c: Context) = one ?: synchronized(this) { one ?: VoiceMouth(c.applicationContext).also { one = it } } }
 }

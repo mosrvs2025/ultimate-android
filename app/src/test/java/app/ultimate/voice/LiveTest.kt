@@ -25,6 +25,11 @@ class LiveTest {
         return got
     }
     @Test fun heDoesNotHearHimself() { for (his in listOf(-60f, -45f, -30f, -18f)) assertFalse("$his", cuts(his, -90f, 5_000)) }
+    @Test fun norAfterAPauseToThink() {
+        val c = CutIn(); val r = java.util.Random(4); var got = false
+        repeat(60) { c.hear(-32f - 9f * r.nextFloat(), 50) }; repeat(160) { got = c.hear(-72f, 50) || got }; repeat(60) { got = c.hear(-32f - 9f * r.nextFloat(), 50) || got }
+        assertFalse(got)
+    }
     @Test fun youCutIn() { assertTrue(cuts(-50f, -28f, 700)); assertTrue(cuts(-34f, -16f, 700)); assertTrue("through earbuds", cuts(-75f, -38f, 700)) }
     @Test fun aCoughIsNotTalking() { assertFalse(cuts(-50f, -15f, 150)) }
 }

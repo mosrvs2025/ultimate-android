@@ -81,10 +81,10 @@ class VoiceShotsTest {
     private val dir get() = System.getProperty("screenshots.dir")?.let(::File)
     private val said = ArrayList<String>(); private val ran = ArrayList<String>()
 
-    private fun show(s: VoiceScreen, level: Float = 0.6f) {
+    private fun show(s: VoiceScreen, level: Float = 0.6f, cutIn: Boolean = false) {
         compose.mainClock.autoAdvance = false
         compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF24486B), Color(0xFF8A6B7E))))) {
-            VoiceCard(s, { level }, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, stays = true, onStay = {}) } } }
+            VoiceCard(s, { level }, cutIn = cutIn, talk = true, typing = false, carButton = false, onMic = { said += "mic" }, onClose = {}, onSay = { said += it }, onRow = { ran += it.title; it.run() }, onNeed = {}, onTalk = {}, onTyping = {}, onCarButton = {}, onAssistant = {}, stays = true, onStay = {}) } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(700)
     }
     private fun save(name: String) { dir?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) } }
@@ -323,4 +323,7 @@ class VoiceShotsTest {
     @Test fun theSecondGuessCounts() {
         val h = helper; assertTrue(h.understand(listOf("who is that", "next song")) is Say.Media)
     }
+
+    @Test fun youCanCutIn() { show(VoiceScreen(VoiceMode.Answer, "how did I sleep", VoiceReply("You slept 7 h 10 min", "That's a bit more than usual.")), cutIn = true); compose.onNodeWithText("Just cut in").assertIsDisplayed(); save("voice-cut-in") }
+    @Test fun theAnswerStaysWhileHeListensAgain() { show(VoiceScreen(VoiceMode.Listening, "how did I sleep", VoiceReply("You slept 7 h 10 min", "That's a bit more than usual."))); compose.onNodeWithText("Listening").assertIsDisplayed(); compose.onNodeWithText("You slept 7 h 10 min").assertIsDisplayed(); save("voice-goes-on") }
 }
