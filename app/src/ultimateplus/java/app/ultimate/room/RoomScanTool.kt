@@ -444,7 +444,8 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         // Too dark to see is too dark to know where we are, and to walk: the phone's light comes on by itself, once.
         val dark = (st.light ?: 1f) < 0.13f
         LaunchedEffect(dark) { if (dark && !lit) { delay(1_200); lit = true; light = scan.light(true) } }
-        val floor by androidx.compose.runtime.produceState<Floor?>(null, room.id) { value = withContext(Dispatchers.Default) { room.stats.floorY?.let { y -> store.map(room.id)?.cleaned()?.let { Floor(it, y) } } } }
+        var floor by remember(room.id) { mutableStateOf<Floor?>(null) }
+        LaunchedEffect(room.id) { floor = withContext(Dispatchers.Default) { room.stats.floorY?.let { y -> store.map(room.id)?.cleaned()?.let { Floor(it, y) } } } }
         val now by androidx.compose.runtime.rememberUpdatedState(st); var way by remember { mutableStateOf<List<P3>>(emptyList()) }
         LaunchedEffect(floor, fit) { val f = floor; if (f != null && fit != null) while (true) { val v = now.view; if (v != null) way = withContext(Dispatchers.Default) { f.way(fit.apply(Guide.eye(v)), thing.at).map(fit::invert) }; delay(700) } }
         val at = fit?.invert(thing.at); val view = st.view
