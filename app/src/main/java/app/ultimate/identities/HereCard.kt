@@ -121,7 +121,7 @@ internal fun HereDoCard(where: IdentityId, on: Set<HereDo>, onSet: (HereDo, Bool
 }
 
 @Composable
-private fun Tap(text: String, strong: Boolean = false, onClick: () -> Unit) {
+internal fun Tap(text: String, strong: Boolean = false, onClick: () -> Unit) {
     val look = LocalLook.current
     Text(text, Modifier.clip(RoundedCornerShape(50)).background(if (strong) look.pulse else look.fg.copy(alpha = 0.10f)).clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 13.dp),
         color = if (strong) (if (look.light) Color.White else look.sheet) else look.fg, fontSize = 15.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)

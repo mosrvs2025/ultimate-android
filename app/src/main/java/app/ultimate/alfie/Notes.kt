@@ -37,7 +37,7 @@ object Notes {
 
     private val HINTS = mapOf(
         NoteKind.Plans to "tomorrow|today|week|plan|calendar|appointment|busy|free|coming|next|watch out|tonight|weekend",
-        NoteKind.Places to "place|where|work|home|gym|go|went|been|visit|out|shift|job",
+        NoteKind.Places to "place|where|work|home|gym|go|went|been|visit|out|shift|job|here|arriv|leav|left|get to|got to",
         NoteKind.Body to "sleep|slept|tired|steps|walk|gym|workout|exercise|heart|health|active|lazy|rest|energy|fit|slacking",
         NoteKind.Phone to "phone|screen|app|apps|scroll|time|waste|habit|distract|unlock|late|night",
         NoteKind.Music to "music|song|listen|artist|band|watch|video|youtube|play|taste",
@@ -57,6 +57,14 @@ object Notes {
         val out = LinkedHashSet(first); val left = all.filterNot { it in out }.groupBy { it.kind }.values.map { ArrayDeque(it) }
         while (out.size < most && left.any { it.isNotEmpty() }) for (q in left) if (out.size < most) q.removeFirstOrNull()?.let { out += it }
         return out.sortedBy { it.kind }
+    }
+
+    /** What his diary adds about the days you asked about: the facts of the page that [had] doesn't say yet, why you said it was like that, and what you wrote yourself. */
+    fun recall(pages: List<Page>, had: List<Note>, label: String, sees: (NoteKind) -> Boolean): List<Note> {
+        val said = had.map { it.text.removePrefix("$label: ") }.toSet(); val one = pages.size == 1
+        return pages.sortedBy { it.day }.flatMap { p -> val at = if (one) label else p.day.format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d", Locale.US))
+            (if (one) p.facts.filter { it.text !in said }.take(7) else emptyList()).map { Note(it.kind, "$at: ${it.text}") } + listOfNotNull(p.why.takeIf { it.isNotBlank() }?.let { Note(NoteKind.Told, "$at: you said $it") }, p.words.takeIf { p.mine && it.isNotBlank() }?.let { Note(NoteKind.Told, "$at, you wrote: $it") }) }
+            .filter { sees(it.kind) }.take(8)
     }
 
     /** What goes in front of his answer: the notes, numbered so he can say which he used. */

@@ -35,6 +35,8 @@ data class IdentitiesUiState(
     val lastFrame: SignalFrame? = null,
     val signalStatuses: Map<SignalKind, SignalStatus> = emptyMap(),
     val places: List<LearnedPlace> = emptyList(),
+    /** When you came and went, oldest first; null until you ask for it. */
+    val stays: List<Stay>? = null,
     val exampleCount: Int = 0,
     val powerBudget: PowerBudgetReport = PowerBudgetReport(
         enabled = false,
@@ -93,6 +95,26 @@ class IdentityManager(private val app: UltimateApp) {
 
     /** The place the phone is sure of, as the key its blueprint is kept under, and its name. */
     private fun here(d: IdentityDecision): Pair<String, String>? = d.identity.takeIf { it.kind.isPlaceBacked }?.let { (it.placeId ?: it.slug) to it.label }
+
+    // ── Stays: when you came and went ──
+    private val staysStore = StaysStore(app); @Volatile private var stays: List<Stay> = staysStore.load(); private var staysSaved = 0L
+    @Synchronized private fun stay(all: List<Stay>, now: Long = System.currentTimeMillis()) {
+        if (all === stays) return; val more = all.size != stays.size || all.lastOrNull()?.let { it.place != stays.last().place || it.open != stays.last().open } == true
+        stays = Stays.prune(all, now); if (more || now - staysSaved !in 0 until 5 * 60_000L) { staysStore.save(stays); staysSaved = now }
+        _state.update { it.copy(stays = if (staysStore.on) stays else null) }
+    }
+    /** What this look says about being somewhere. Asleep is still at the place; walking, the car and not knowing are not. */
+    private fun noteStay(d: IdentityDecision, at: Long) {
+        if (!staysStore.on) return; val k = d.identity.kind
+        val place = if (k == IdentityKind.Sleeping) stays.lastOrNull()?.takeIf { it.open }?.place ?: return else if (k.isPlaceBacked) d.identity.placeId ?: return else null
+        stay(Stays.note(stays, place, at, car = k == IdentityKind.Car), at)
+    }
+    fun keepStays(on: Boolean) {
+        staysStore.on = on; if (on) noteStay(tracker.currentDecision, System.currentTimeMillis()) else stay(Stays.close(stays))
+        staysStore.save(stays); _state.update { it.copy(stays = if (on) stays else null) }
+    }
+    val keptStays get() = stays.isNotEmpty()
+    fun forgetStays() { stay(emptyList()); staysStore.save(emptyList()) }
 
     val scan: StateFlow<ScanState> by lazy {
         kotlinx.coroutines.flow.combine(scanned, blueprints, _state) { s, all, st -> val h = here(st.decision); s.copy(place = h?.first, label = h?.second.orEmpty(), blueprint = h?.let { all[it.first] }) }
@@ -161,7 +183,7 @@ class IdentityManager(private val app: UltimateApp) {
 
     fun joinPlaces(from: String, into: String) {
         val now = System.currentTimeMillis(); val b = data.places.firstOrNull { it.id == into } ?: return
-        data = PlaceLearner.join(data, from, into, now); store.save(data)
+        data = PlaceLearner.join(data, from, into, now); store.save(data); stay(Stays.join(stays, from, into))
         Blueprints.join(blueprints.value[from], blueprints.value[into], into, b.label)?.let { keep(into, it) }; keep(from, null)
         reScoreLatestFrame(now, forceCommitTarget = null)
         publishUiState(banner = "Those are one place now: ${b.label}.")
@@ -199,6 +221,7 @@ class IdentityManager(private val app: UltimateApp) {
             storageBytes = store.storageBytes(),
             bannerMessage = banner,
             details = blueprints.value,
+            stays = if (staysStore.on) stays else null,
         )
 
         scope.launch {
@@ -309,7 +332,9 @@ class IdentityManager(private val app: UltimateApp) {
         val updatedPlace = data.places.firstOrNull {
             it.label.equals(clean, ignoreCase = true) || (targetKind != IdentityKind.Custom && it.identityKind == targetKind)
         }
+        updatedPlace?.let { p -> stay(Stays.fix(stays, predictedPlaceId, p.id)) }
         reScoreLatestFrame(now, forceCommitTarget = updatedPlace?.identityId ?: IdentityId(targetKind, clean))
+        noteStay(tracker.currentDecision, now)
         scheduler.onTrigger(WakeTrigger.UserCorrection, now)
         publishUiState(banner = "Got it: ${updatedPlace?.label ?: clean}. I'll know it next time.")
     }
@@ -332,6 +357,7 @@ class IdentityManager(private val app: UltimateApp) {
         val oldLabel = data.places.firstOrNull { it.id == placeId }?.label ?: "place"
         data = PlaceLearner.forget(data, placeId, now)
         if (placeId in blueprints.value) keep(placeId, null)
+        stay(Stays.forget(stays, placeId))
         store.save(data)
         reScoreLatestFrame(now, forceCommitTarget = null)
         publishUiState(banner = "Forgot $oldLabel and everything I knew about it.")
@@ -348,7 +374,7 @@ class IdentityManager(private val app: UltimateApp) {
     }
 
     fun deleteAllData() {
-        stopEngine()
+        stopEngine(); forgetStays(); staysStore.on = false
         store.deleteAll(rotateSalt = true); app.getSharedPreferences("carried", android.content.Context.MODE_PRIVATE).edit().clear().apply()
         scanJob?.cancel(); scanned.value = ScanState(); blueprints.value = emptyMap(); runCatching { blueprintStore.save(emptyMap()) }; runCatching { WorldStore(app).save(emptyList()) }
         data = IdentityStorageData(config = IdentityConfig.DEFAULT, updatedAtMs = System.currentTimeMillis())
@@ -434,6 +460,7 @@ class IdentityManager(private val app: UltimateApp) {
         collector.stopPassiveTriggers()
         scheduler.setEnabled(false, System.currentTimeMillis())
         app.senses.end(SESSION_ID)
+        stay(Stays.close(stays))
         tracker.reset()
         accumulatedStillMs = 0L
     }
@@ -488,6 +515,7 @@ class IdentityManager(private val app: UltimateApp) {
                 didCoarseGps = collected.didCoarseGps,
             )
             scheduler.onIdentityUpdated(tracker.current.kind)
+            noteStay(tracker.currentDecision, enrichedFrame.timestampMs)
 
             if (transition != null) {
                 IdentityBusPublisher.publish(app.senses, transition)

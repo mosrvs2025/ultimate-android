@@ -9,6 +9,9 @@ import app.ultimate.ask.AskTime
 import app.ultimate.drive.RoadStore
 import app.ultimate.footprint.FootprintReaders
 import app.ultimate.footprint.Habits
+import app.ultimate.identities.PlaceWords
+import app.ultimate.identities.Stays
+import app.ultimate.identities.StaysWords
 import app.ultimate.schedule.ScheduleReader
 import app.ultimate.timeline.DeepReader
 import app.ultimate.timeline.Moment
@@ -41,9 +44,10 @@ internal object NotesReader {
         if (c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
         val app = c.applicationContext as UltimateApp; val now = System.currentTimeMillis()
         val all = kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked }?.notes ?: all(app, now).also { kept = Kept(now, app.youLock.locked, it) }
-        val day = AskTime.find(question.lowercase(Locale.ROOT), now, ZoneId.systemDefault())?.second?.takeIf { it.from < now && it.to - it.from <= 8 * DAY }?.let { w -> then(app, w.from, minOf(w.to, now), w.label) }.orEmpty()
+        val day = AskTime.find(question.lowercase(Locale.ROOT), now, ZoneId.systemDefault())?.second?.takeIf { it.from < now && it.to - it.from <= 8 * DAY }?.let { w -> val z = ZoneId.systemDefault(); fun date(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate()
+            then(app, w.from, minOf(w.to, now), w.label).let { l -> l + Notes.recall(DiaryStore.load(app).filter { it.day in date(w.from)..date(minOf(w.to, now) - 1) }, l, w.label) { sees(c, it) } } }.orEmpty()
         val told = if (sees(c, NoteKind.Told)) Known.all(c).map { Note(NoteKind.Told, it) } else emptyList()
-        day + Notes.pick(told + all, question, Notes.MOST - day.size.coerceAtMost(8))
+        day + Notes.pick(told + here(app, now) + all, question, Notes.MOST - day.size.coerceAtMost(8))
     }
 
     private suspend fun <T> quietly(none: T, f: suspend () -> T): T = try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { none }
@@ -52,6 +56,14 @@ internal object NotesReader {
     /** Messages from people, as far as their notifications say who wrote. */
     fun wrote(all: List<Moment>) = all.filter { it.source == Source.Notification && it.title.isNotBlank() && CHAT.containsMatchIn(it.pkg.orEmpty()) && !it.title.equals(it.app, true) }
     private fun writers(all: List<Moment>) = wrote(all).groupingBy { it.title.take(30) }.eachCount().entries.sortedByDescending { it.value }
+
+    private fun named(app: UltimateApp): (String) -> String? { val l = app.identitiesManager.state.value.places; return { id -> l.firstOrNull { it.id == id && !PlaceWords.unnamed(it) }?.label } }
+    /** Where you are now and since when. Read fresh each time: it changes while the rest is kept in memory. */
+    private fun here(app: UltimateApp, now: Long): List<Note> {
+        val s = app.identitiesManager.state.value; if (!sees(app, NoteKind.Places) || !s.config.enabled) return emptyList(); val all = s.stays ?: return emptyList()
+        val at = Stays.here(all, Stays.at(all, s.decision.identity)) ?: return emptyList(); val n = named(app)(at.place) ?: return emptyList(); val z = ZoneId.systemDefault(); val f = SimpleDateFormat("h:mm a", Locale.US)
+        return listOf(Note(NoteKind.Places, "Right now: at $n. " + (listOf(StaysWords.since(at, now, z) { f.format(Date(it)) } + ", ${StaysWords.long(now - at.from)} so far") + StaysWords.more(all, at, now, z, { f.format(Date(it)) }, named(app))).joinToString(". ")))
+    }
 
     private suspend fun all(app: UltimateApp, now: Long): List<Note> {
         val on = NoteKind.entries.filter { sees(app, it) }.toSet(); val out = ArrayList<Note>()
@@ -98,6 +110,9 @@ internal object NotesReader {
     private suspend fun then(app: UltimateApp, from: Long, to: Long, label: String): List<Note> {
         val out = ArrayList<Note>(); fun add(k: NoteKind, t: String) { if (sees(app, k)) out += Note(k, if (label.isEmpty()) t else "$label: $t") }; val clock = SimpleDateFormat("h:mm a", Locale.US)
         if (ScheduleReader.allowed(app)) quietly(Unit) { ScheduleReader.between(app, from, to).orEmpty().take(3).forEach { add(NoteKind.Plans, "${it.title.ifBlank { "Busy" }} was on the calendar" + if (it.allDay) "" else " at ${clock.format(Date(it.startMs))}") } }
+        quietly(Unit) { if (to - from <= DAY + 3_600_000) app.identitiesManager.state.value.stays?.let { l ->
+            val cut = l.filter { it.to > from && it.from < to && (it.ms >= Stays.PASSING || it.open) }.map { s -> s.copy(from = maxOf(s.from, from), to = minOf(s.to, to), out = if (s.open && to >= System.currentTimeMillis() - 60_000) 0 else to) }
+            StaysWords.told(cut, { clock.format(Date(it)) }, named(app)).takeIf { it.isNotEmpty() }?.let { add(NoteKind.Places, it.joinToString("; ")) } } }
         if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked) return out
         val l = quietly(emptyList()) { TimelineReader.read(app, from).filter { it.at in from until to } }
         writers(l).take(3).takeIf { it.isNotEmpty() }?.let { w -> add(NoteKind.People, "heard from ${w.joinToString(", ") { it.key }}") }
