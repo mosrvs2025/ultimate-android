@@ -49,7 +49,7 @@ private class Sky {
         shader.setFloatUniform("light", l.x, l.y); shader.setFloatUniform("glow", f.glow)
         (how.a ?: f.tintA).let { shader.setFloatUniform("tintA", it.red, it.green, it.blue) }; (how.b ?: f.tintB).let { shader.setFloatUniform("tintB", it.red, it.green, it.blue) }
         val lean = how.lean(); shader.setFloatUniform("lean", lean.x, lean.y); shader.setFloatUniform("quiet", how.quiet)
-        f.paneTurn; for (i in 0 until AliveField.PANES) { val k = i * 5; shader.setFloatUniform("glass$i", f.panes[k], f.panes[k + 1], f.panes[k + 2], f.panes[k + 3]) }; shader.setFloatUniform("glassR", f.panes[4], f.panes[9])
+        f.paneTurn; for (i in 0 until AliveField.PANES) { val k = i * 5; shader.setFloatUniform("glass$i", f.panes[k], f.panes[k + 1], f.panes[k + 2], f.panes[k + 3]) }; shader.setFloatUniform("glassR", f.panes[4], f.panes[9]); shader.setFloatUniform("spin", f.swung, f.swing * AliveMath.WIND)
         for (i in 0 until AliveMath.RINGS) { val k = i * 4; shader.setFloatUniform("r$i", f.rings[k], f.rings[k + 1], f.rings[k + 2], f.rings[k + 3]) }
         drawRect(ShaderBrush(shader))
     }

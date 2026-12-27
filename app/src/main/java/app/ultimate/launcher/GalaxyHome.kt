@@ -36,10 +36,18 @@ internal fun GalaxyHome(field: AliveField, accent: Palette, tilt: Tilt?, homePre
     SideEffect { if (field.drifts != drifts) field.drifts = drifts }
     AliveHeart(field)
     LaunchedEffect(homePresses) { field.wake() }
+    LaunchedEffect(field) { Whirls.flow.collect { field.whirl(it) } }
     Ripples(field)
     val lean by remember(tilt) { derivedStateOf { tilt?.let { starStep(it.at) } ?: Offset.Zero } }
     val how = remember(accent, tilt) { SkyLook(quiet = 0.22f, a = accent.a, b = accent.b) { lean } }
     Spacer(Modifier.fillMaxSize().graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.sky(field, how))
+}
+
+/** Circles drawn in the air with the watch, on their way to the sky behind home: 1 clockwise, -1 the other way. Nobody home, nothing happens. */
+object Whirls {
+    internal val flow = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 2)
+    /** What the watch's move is for the sky, or null for a move that isn't a circle. */ fun way(spell: String): Int? = when (spell) { "circle_right" -> 1; "circle_left" -> -1; else -> null }
+    fun cast(spell: String) { way(spell)?.let { flow.tryEmit(it) } }
 }
 
 /** The galaxy behind home, for what lies over it as glass. Null with any other background. */

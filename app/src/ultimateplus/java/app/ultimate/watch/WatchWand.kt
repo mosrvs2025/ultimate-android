@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.ultimate.UltimateApp
 import app.ultimate.air.AirActions
 import app.ultimate.air.PhoneActions
+import app.ultimate.launcher.Whirls
 import app.ultimate.air.WandSpells
 import app.ultimate.core.GlassCard
 import app.ultimate.core.Liquid
@@ -71,6 +72,7 @@ object WatchWand {
     private fun cast(app: UltimateApp, s: WandSpells.Spell, now: Long, send: (String) -> Unit) {
         Fresh.did(app, "wand"); last.value = s.label to now
         app.senses.publish(Signal("watch", "wand_${s.key}", "You cast a spell: ${s.label.lowercase()}"))
+        Whirls.cast(s.key)
         val action = action(app, s)
         val there = if (near(app)) MeshManager.get(app).standingAt() else null
         if (there != null) MeshManager.get(app).wand(there, action) { ok -> if (ok) send("wand:done") else here(app, action, send) } else here(app, action, send)

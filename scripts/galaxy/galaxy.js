@@ -22,7 +22,7 @@ async function pictures(list) {
     g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
     const u = (n, ...a) => { const l = g.getUniformLocation(pr, n); if (l) g['uniform' + a.length + 'f'](l, ...a); };
     u('size', v.w, v.h); u('time', v.t); u('px', v.px); u('light', ...(v.light || [-9999, -9999])); u('glow', v.light ? 1 : 0); u('lean', ...(v.lean || [0, 0])); u('quiet', v.quiet || 0);
-    u('tintA', ...(v.a || [.24, .86, .82])); u('tintB', ...(v.b || [.56, .49, 1])); (v.rings || []).forEach((r, i) => u('r' + i, ...r)); (v.glass || []).forEach((r, i) => u('glass' + i, ...r)); u('glassR', ...(v.glassR || [0, 0]));
+    u('tintA', ...(v.a || [.24, .86, .82])); u('tintB', ...(v.b || [.56, .49, 1])); (v.rings || []).forEach((r, i) => u('r' + i, ...r)); (v.glass || []).forEach((r, i) => u('glass' + i, ...r)); u('glassR', ...(v.glassR || [0, 0])); u('spin', ...(v.spin || [0, 0]));
     g.viewport(0, 0, v.w, v.h); g.drawArrays(g.TRIANGLES, 0, 3); return c.toDataURL('image/png');
   }, { src: texts[v.only || 'all'], v })).split(',')[1], 'base64'));
   await b.close(); return out;

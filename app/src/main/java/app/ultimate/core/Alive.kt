@@ -123,6 +123,8 @@ object AliveMath {
     const val DRIFT = 0.7f; const val DRIFT_MS = 100L
     /** Whether a shooting star is crossing at [clock]: it needs quicker pictures. The seventeen seconds are GalaxyShader's. */
     fun streak(clock: Float): Boolean = clock % 17f < 1f
+    /** A whirl of the sky: how fast it starts in radians a second, how long until it has mostly died down, and how much its speed winds up the middle. */
+    const val WHIRL = 4.2f; const val WHIRL_FADES = 1.1f; const val WIND = 0.55f
     const val RINGS = 4; const val RING_LIFE = 1.8f
     /** How fast time runs with [left] seconds to go: full speed, then gently to a stop. */
     fun pace(left: Float): Float = (left / SETTLES).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
@@ -170,11 +172,17 @@ class AliveField {
     /** A ring of water at [at]. */
     fun drop(at: Offset, strength: Float = 1f) { if (!beating) return; val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % AliveMath.RINGS; wake() }
 
+    /** How far the sky has been swung round, in radians, and how fast it is going now. */ var swung = 0f; private set
+    var swing = 0f; private set
+    /** Swings the whole sky round, [way] 1 for clockwise or -1. A second one adds to it, up to twice as fast. */
+    fun whirl(way: Int) { if (!beating) return; push = (push - way * AliveMath.WHIRL).coerceIn(-2 * AliveMath.WHIRL, 2 * AliveMath.WHIRL); wake() }
+    private var push = 0f
+
     /** Comes to rest at once: the screen is gone, or nothing may move. */
     /** Keeps going slowly when nothing touches it, for a sky you look at. Off, it holds its picture. */
     var drifts by mutableStateOf(false)
     /** One slow frame, [dt] seconds later. */ internal fun drift(dt: Float) { if (!awake && beating) clock += dt * AliveMath.DRIFT }
-    internal fun stop() { beating = false; held = false; left = 0f; glow = 0f; awake = false; rings.fill(0f); tintA = toA; tintB = toB }
+    internal fun stop() { beating = false; held = false; left = 0f; glow = 0f; awake = false; push = 0f; swing = 0f; rings.fill(0f); tintA = toA; tintB = toB }
 
     /** One frame, [dt] seconds later. */
     fun step(dt: Float) {
@@ -184,7 +192,9 @@ class AliveField {
         glow += ((if (held) 1f else 0f) - glow) * AliveMath.ease(dt, if (held) 10f else 2.2f)
         val turn = AliveMath.ease(dt, 2.4f); if (tintA != toA) tintA = lerp(tintA, toA, turn); if (tintB != toB) tintB = lerp(tintB, toB, turn)
         for (i in 0 until AliveMath.RINGS) if (rings[i * 4 + 3] > 0f) { rings[i * 4 + 2] += dt; if (rings[i * 4 + 2] > AliveMath.RING_LIFE) rings[i * 4 + 3] = 0f }
-        if (left <= 0f) { left = 0f; glow = 0f; awake = false }
+        // The push dies down by itself and the sky follows it softly, so it never starts or stops with a jerk.
+        if (push != 0f || swing != 0f) { push -= push * AliveMath.ease(dt, 1f / AliveMath.WHIRL_FADES); swing += (push - swing) * AliveMath.ease(dt, 6f); swung += swing * dt; if (kotlin.math.abs(push) < 0.01f && kotlin.math.abs(swing) < 0.01f) { push = 0f; swing = 0f } }
+        if (left <= 0f) { left = 0f; glow = 0f; push = 0f; swing = 0f; awake = false }
     }
 }
 
