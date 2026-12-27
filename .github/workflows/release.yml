@@ -94,12 +94,14 @@ jobs:
           # app without them (the engine falls back to a stub), so check the finished files rather than trusting the build.
           for flavor in ultimateplus ultimate; do
             apk="app/build/outputs/apk/$flavor/release/app-$flavor-release.apk"
-            for need in assets/gesture_recognizer.task assets/face_landmarker.task assets/hand_landmarker.task assets/pose_landmarker_lite.task assets/efficientdet_lite0.tflite; do
+            for need in assets/gesture_recognizer.task assets/face_landmarker.task assets/pose_landmarker_lite.task assets/efficientdet_lite0.tflite; do
               unzip -l "$apk" | grep -q "$need" || { echo "MISSING $need in $apk"; fail=1; }
             done
             size=$(unzip -l "$apk" | awk '/lib\/arm64-v8a\/libultimate_needle.so/ {print $1}')
             [ "${size:-0}" -gt 500000 ] || { echo "Local AI engine missing (stub library, ${size:-0} bytes) in $apk"; fail=1; }
           done
+          # Emulator libraries were 32 MB of every download; they must not come back unnoticed.
+          for apk in app/build/outputs/apk/*/release/*.apk; do unzip -l "$apk" | grep -q ' lib/x86' && { echo "EMULATOR LIBRARIES in $apk"; fail=1; }; done
           for need in assets/signs/find.onnx assets/signs/read.onnx; do
             unzip -l app/build/outputs/apk/ultimateplus/release/app-ultimateplus-release.apk | grep -q "$need" || { echo "MISSING $need in Ultimate+"; fail=1; }
           done

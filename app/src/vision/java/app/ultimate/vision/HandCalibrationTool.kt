@@ -251,7 +251,7 @@ private fun CameraWithHands(app: UltimateApp, palmCm: Double, out: MutableStateF
     val landmarker = remember {
         runCatching {
             HandLandmarker.createFromOptions(context, HandLandmarker.HandLandmarkerOptions.builder()
-                .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+                .setBaseOptions(HandModel.base(context))
                 .setRunningMode(RunningMode.LIVE_STREAM).setNumHands(1)
                 .setResultListener { result, image ->
                     val lm = result.landmarks().firstOrNull()

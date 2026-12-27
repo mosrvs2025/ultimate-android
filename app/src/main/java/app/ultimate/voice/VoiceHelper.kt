@@ -339,7 +339,16 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     // ---- questions
 
+    /** His camera, while it is open in the card. */
+    var sight: Sight? = null
+    private suspend fun looked(text: String): VoiceReply {
+        val eyes = sight ?: return chat(text); val brain = LocalChat.engine ?: return chat(text)
+        val t = try { eyes.glance { p -> brain.look(app, p, text.trim(), history) { growing.value = it } ?: "" } } finally { growing.value = "" }
+        return if (t == null) VoiceReply("I can't see anything", "Another app may be using the camera.") else if (t.isBlank()) VoiceReply("I couldn't make that out", "Hold it a little steadier and ask again.") else VoiceReply("", t, spoken = t)
+    }
+
     private suspend fun question(text: String): VoiceReply {
+        if (sight != null && Seeing.about(text)) return looked(text)
         if (text.trim().equals("forget our chat",true)) {
             history.clear()
             return VoiceReply("Cleared this voice conversation")

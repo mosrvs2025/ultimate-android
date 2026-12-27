@@ -46,6 +46,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -86,6 +88,7 @@ import app.ultimate.launcher.LauncherRepo
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.BuddyFace
 import app.ultimate.orb.BuddyLook
+import app.ultimate.orb.Fresh
 import app.ultimate.orb.Mood
 import app.ultimate.orb.OrbService
 import kotlinx.coroutines.Job
@@ -108,6 +111,21 @@ class VoiceActivity : ComponentActivity() {
     private var screen by mutableStateOf(VoiceScreen())
     private var level by mutableFloatStateOf(0f)
     private var ear: VoiceEar? = null
+    /** Listens for you while he talks. Twice for nothing, and it leaves him be until the card opens again: this phone hears him too well. */
+    private val cutIn = Listener { heard -> cuts = true; mouth.hush(); listen(true, heard) }
+    private var cuts = false; private var vain = 0; private var open by mutableStateOf(false)
+    private val flows get() = prefs.getBoolean("flow", true) && prefs.getBoolean("talk", true)
+    /** He has finished: your turn, without a tap, when there is something to go on about. */
+    private fun yourTurn() { val r = screen.reply ?: return; if (flows && !isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && screen.mode == VoiceMode.Answer && !r.done && !r.pass && r.need == null) listen(true) }
+    /** His camera in this card. Opened by you, and gone with the card. */
+    private var sight by mutableStateOf<Sight?>(null)
+    private val camera = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) see(true) else screen = VoiceScreen(note = "I need the camera to see. I only look when you ask, and no picture is kept.") }
+    private fun see(on: Boolean) {
+        if (!on) { sight = null; helper.sight = null; return }
+        if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) { camera.launch(Manifest.permission.CAMERA); return }
+        sight = Sight(this).also { helper.sight = it }; LocalChat.engine?.wakeEyes(this); Fresh.did(this, "sight")
+        if (screen.mode != VoiceMode.Listening && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen(true)
+    }
     private var work: Job? = null
     private var again = 0
     private val app get() = application as UltimateApp
@@ -159,10 +177,13 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = prefs.getBoolean("flow", true), onFlow = { prefs.edit().putBoolean("flow", it).apply(); vain = 0; if (!it) cutIn.stop() },
                 ais = shelf(), onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
+        lifecycleScope.launch { mouth.sounds.collect { on ->
+            val may = on && flows && vain < 2 && screen.mode != VoiceMode.Listening && screen.reply?.done != true && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (may) cutIn.start() else cutIn.stop(); open = cutIn.on } }
     }
 
     private var chosen by mutableStateOf<List<String>?>(null)
@@ -173,45 +194,54 @@ class VoiceActivity : ComponentActivity() {
     }
 
     // Asked for again while it's open: listen again.
-    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); again = 0; start() }
+    override fun onNewIntent(intent: Intent) { super.onNewIntent(intent); again = 0; vain = 0; start() }
 
     private fun start() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) listen() else mic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    private fun listen() {
-        work?.cancel(); ear?.cancel(); mouth.hush()
+    /** [on]: the talk goes on. His answer stays up until you say something, and if you don't, that's fine too. [lead] is what you already said over him. */
+    private fun listen(on: Boolean = false, lead: ShortArray? = null) {
+        work?.cancel(); ear?.cancel(); cutIn.stop(); mouth.hush()
         if (prefs.getBoolean("talk", true)) mouth.warm()
         helper.look(); LocalChat.engine?.wake(this)
-        audio.requestAudioFocus(hold); moveUp()
-        screen = VoiceScreen(VoiceMode.Listening); level = 0f
-        ear = VoiceEar(this, { level = it }, { screen = screen.copy(heard = it) }) { r ->
+        audio.requestAudioFocus(hold)
+        if (on && screen.reply != null) screen = screen.copy(mode = VoiceMode.Listening) else { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; level = 0f
+        ear = VoiceEar(this, { level = it }, { if (screen.reply != null) { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; screen = screen.copy(heard = it) }) { r ->
             audio.abandonAudioFocusRequest(hold); level = 0f
+            if (cuts) { cuts = false; vain = if (r is VoiceEar.Result.Heard) 0 else vain + 1 }
+            if (on && r is VoiceEar.Result.Heard) Fresh.did(this, "talk")
+            if (on && r !is VoiceEar.Result.Heard && r !is VoiceEar.Result.Again) { screen = if (screen.reply != null) screen.copy(mode = VoiceMode.Answer) else VoiceScreen(); return@VoiceEar }
             when (r) {
                 is VoiceEar.Result.Heard -> hear(r.all)
                 VoiceEar.Result.Nothing -> screen = VoiceScreen(note = "I didn't hear anything. Tap to try again.")
                 VoiceEar.Result.Again -> if (again++ == 0) { listen(); screen = screen.copy(note = "Say that once more") } else screen = VoiceScreen(note = "I heard you, but this phone couldn't make out the words. Tap to try again.")
                 is VoiceEar.Result.Failed -> screen = VoiceScreen(note = r.why, offerTyping = r.why == VoiceEar.NEEDS)
             }
-        }.also { it.start(prefs.getBoolean("typing", false)) }
+        }.also { it.start(prefs.getBoolean("typing", false), lead, if (on) 5_000 else 6_000) }
     }
 
     private fun hear(all: List<String>) {
         moveUp()
         screen = VoiceScreen(VoiceMode.Thinking, heard = all.first())
         work?.cancel()
-        carry(helper.understand(all))
+        val said = all.first(); val may = brainy == true && checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        if (sight == null && may && Seeing.starts(said)) { see(true); screen = VoiceScreen(VoiceMode.Listening, note = "I'm looking. What do you want to know?"); return }
+        carry(if (sight != null && Seeing.about(said)) Say.Question(said) else helper.understand(all))
     }
 
     private fun carry(say: Say) {
         lastSay = say
         work = lifecycleScope.launch {
-            val grows = launch { helper.growing.collect { g -> if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) screen = screen.copy(note = g) } }
+            // The first sentence is said while he is still thinking of the next.
+            val aloud = if (prefs.getBoolean("talk", true) && mouth.flows()) Aloud() else null; var flow: VoiceMouth.Flow? = null
+            fun out(l: List<String>) = l.map(VoiceWords::plain).filter { it.isNotBlank() }.forEach { s -> (flow ?: mouth.flow().also { flow = it }).add(s) }
+            val grows = launch { helper.growing.collect { g -> aloud?.grown(g)?.let(::out); if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) screen = screen.copy(note = g) } }
             val r = try { helper.run(say) } finally { grows.cancel() }
             if (r.done && r.title.isEmpty()) { finish(); return@launch }
             screen = screen.copy(mode = VoiceMode.Answer, reply = r, note = null)
             val words = r.spoken ?: VoiceWords.of(r.title, r.detail)
-            if (prefs.getBoolean("talk", true) && words.isNotBlank()) mouth.say(words)
+            if (prefs.getBoolean("talk", true)) { val f = flow; if (f != null) { out(aloud!!.rest(r.spoken ?: r.detail)); f.end(::yourTurn) } else if (words.isNotBlank()) mouth.say(words, then = ::yourTurn) }
             if (r.done) { delay(if (r.act != null) 500 else 1_300); r.act?.invoke(); if (r.act != null) delay(400); finish() }
         }
     }
@@ -220,6 +250,7 @@ class VoiceActivity : ComponentActivity() {
     override fun onStop() {
         super.onStop()
         if (isChangingConfigurations) return
+        cutIn.stop(); see(false)
         if (ear != null) { ear?.cancel(); ear = null; audio.abandonAudioFocusRequest(hold) }
         if (screen.reply?.done != true) mouth.hush()
         if (!isFinishing && screen.mode == VoiceMode.Listening) finish()
@@ -248,6 +279,10 @@ internal fun VoiceCard(
     mood: Mood = moodOf(s, false), look: BuddyLook = BuddyLook.Dots, onLook: (BuddyLook) -> Unit = {}, stays: Boolean = false, onStay: ((Boolean) -> Unit)? = null, news: Int = 0, onNews: () -> Unit = {}, ais: AiShelf? = null,
     /** The chat so far, and whether he has his brain; null where there is no chat. */
     before: List<Said> = emptyList(), brainy: Boolean? = null, onChat: () -> Unit = {},
+    /** What his camera sees, while it is open, and the button for it. */
+    sight: (@Composable (Boolean) -> Unit)? = null, onSight: (() -> Unit)? = null,
+    /** Whether it hears you if you talk over him now, and whether the talk goes on by itself. */
+    cutIn: Boolean = false, flow: Boolean = true, onFlow: (Boolean) -> Unit = {},
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
@@ -257,10 +292,10 @@ internal fun VoiceCard(
             .clickable(remember { MutableInteractionSource() }, null) {}.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
-                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "One moment"; else -> "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> if (cutIn) "Just cut in" else "One moment"; else -> if (cutIn) "Just cut in" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 Round(Icons.Rounded.Close, "Close", onClose)
             }
-            if (options) { Options(talk, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais); return@Column }
+            if (options) { Options(talk, flow, onFlow, typing, carButton, onTalk, onTyping, onCarButton, onAssistant, look, onLook, stays, onStay, ais); return@Column }
             val scroll = rememberScrollState(); var now by remember { mutableStateOf(0) }
             // A long answer is read from its beginning; a short one sits under what came before.
             LaunchedEffect(before.size, s.heard, s.reply, scroll.maxValue) { scroll.animateScrollTo(now.coerceAtMost(scroll.maxValue)) }
@@ -282,13 +317,18 @@ internal fun VoiceCard(
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
             } } }
+            sight?.invoke(!flat)
             if (flat) Row(Modifier.fillMaxWidth().weight(1f, fill = false), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) { Orb(s.mode, level, look, mood, onMic); words(Modifier.weight(1f)) }
             // Whatever is left after the microphone: a long answer scrolls, and never pushes it away.
             else { words(Modifier.weight(1f, fill = false).heightIn(max = 380.dp).fillMaxWidth()); Orb(s.mode, level, look, mood, onMic) }
             // He comes first: his chat is right here, and the other AIs are under it.
             brainy?.let { has -> val name by app.ultimate.orb.Called.flow.collectAsState()
-                Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) } }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.weight(1f).heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) }
+                onSight?.let { f -> Box(Modifier.size(54.dp).clip(CircleShape).background(if (sight != null) Teal else Color.White.copy(alpha = 0.08f)).clickable(onClick = f), contentAlignment = Alignment.Center) {
+                    Icon(if (sight != null) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (sight != null) "Stop looking" else "Let $name see", tint = if (sight != null) Color(0xFF06201D) else Teal, modifier = Modifier.size(24.dp)) } }
+                } }
             ais?.let { AiRow(it, s.heard.isNotBlank(), s.reply?.pass == true) { options = true } }
         }
     }
@@ -313,7 +353,7 @@ internal fun VoiceCard(
         if (sub.isNotBlank()) Text(sub, color = c.copy(alpha = 0.7f), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 
-@Composable private fun Options(talk: Boolean, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?, ais: AiShelf?) {
+@Composable private fun Options(talk: Boolean, flow: Boolean, onFlow: (Boolean) -> Unit, typing: Boolean, carButton: Boolean, onTalk: (Boolean) -> Unit, onTyping: (Boolean) -> Unit, onCarButton: (Boolean) -> Unit, onAssistant: () -> Unit, look: BuddyLook, onLook: (BuddyLook) -> Unit, stays: Boolean, onStay: ((Boolean) -> Unit)?, ais: AiShelf?) {
     var a by remember { mutableStateOf(talk) }; var b by remember { mutableStateOf(typing) }; var c by remember { mutableStateOf(carButton) }
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (onStay != null) Toggle("Keep me on your screen", "Tap to talk, hold for tools. Push me into the side and I'll peek, or say \"hide\"", stays) { onStay(it) }
@@ -321,6 +361,7 @@ internal fun VoiceCard(
         ais?.let { AiPicker(it) }
         Toggle("Answer out loud", "In the voice you choose", a) { a = it; onTalk(it) }
         if (a) app.ultimate.voice.say.VoicePick(Fg, Dim, Teal, Color(0xFF06201D), Color.White.copy(alpha = 0.06f))
+        if (a) { var f by remember { mutableStateOf(flow) }; Toggle("Keep the talk going", "I listen again after I answer, and you can cut in while I talk. The microphone is on only while this card is open", f) { f = it; onFlow(it) } }
         Toggle("Phone's voice typing as a backup", "Only when this phone can't recognise speech by itself. It may use the internet", b) { b = it; onTyping(it) }
         Toggle("Car or headset talk button", "Offers this when you hold the talk button. Not every car sends it", c) { c = it; onCarButton(it) }
         Wide("Open it with the side button", "Choose Ultimate as the phone's assistant app", false, onAssistant)
@@ -335,8 +376,8 @@ internal fun VoiceCard(
 /** What the helper's face shows for what the card is doing. */
 internal fun moodOf(s: VoiceScreen, speaking: Boolean): Mood = when {
     s.mode == VoiceMode.Listening -> Mood.Listening
-    s.mode == VoiceMode.Thinking -> Mood.Thinking
     speaking -> Mood.Talking
+    s.mode == VoiceMode.Thinking -> Mood.Thinking
     s.reply?.done == true -> Mood.Happy
     s.note != null -> Mood.Puzzled
     else -> Mood.Calm

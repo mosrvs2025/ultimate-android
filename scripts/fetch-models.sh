@@ -5,9 +5,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p app/src/vision/assets
-out=app/src/vision/assets/hand_landmarker.task
-[ -s "$out" ] || curl -fsSL "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task" -o "$out"
-echo "hand model: $(du -h "$out" | cut -f1)"
+# It comes inside the gesture recognizer below, so a copy from an older build is removed.
+rm -f app/src/vision/assets/hand_landmarker.task
 # - MediaPipe Gesture Recognizer (Apache-2.0): hand signs for Air control; it carries its own hand landmarker.
 g=app/src/vision/assets/gesture_recognizer.task
 [ -s "$g" ] || curl -fsSL "https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task" -o "$g"

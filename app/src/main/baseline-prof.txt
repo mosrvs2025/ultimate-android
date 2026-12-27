@@ -1,0 +1,21 @@
+# What Android compiles ahead of time instead of working it out while you wait: starting up, home, the helper and what they share.
+HSPLapp/ultimate/core/**;->**(**)**
+Lapp/ultimate/core/**;
+HSPLapp/ultimate/launcher/**;->**(**)**
+Lapp/ultimate/launcher/**;
+HSPLapp/ultimate/orb/**;->**(**)**
+Lapp/ultimate/orb/**;
+HSPLapp/ultimate/home/**;->**(**)**
+Lapp/ultimate/home/**;
+HSPLapp/ultimate/voice/**;->**(**)**
+Lapp/ultimate/voice/**;
+HSPLapp/ultimate/ask/**;->**(**)**
+Lapp/ultimate/ask/**;
+HSPLapp/ultimate/edge/**;->**(**)**
+Lapp/ultimate/edge/**;
+HSPLapp/ultimate/UltimateApp;->**(**)**
+HSPLapp/ultimate/UltimateApp$**;->**(**)**
+HSPLapp/ultimate/MainActivity;->**(**)**
+HSPLapp/ultimate/MainActivity$**;->**(**)**
+Lapp/ultimate/UltimateApp;
+Lapp/ultimate/MainActivity;

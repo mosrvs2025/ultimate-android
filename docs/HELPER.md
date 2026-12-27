@@ -136,6 +136,12 @@ left out of backups; asking "where's my ..." finds it again, and Forget this del
 
 "Open the camera" still opens the phone's own, and "what is this" still names the song that is playing.
 
+## Talk back and forth, and let him see (3.67.0)
+
+After an answer he listens again for five seconds, with the answer still on the card. Say nothing and he stops. While he talks you can cut in: the phone takes his own voice out of the microphone as well as it can, and only a voice clearly over what is left counts. If that goes wrong twice in a row, he stops trying until the card is opened again. **Keep the talk going** in his voice settings turns both off.
+
+The eye beside **Message** opens the camera in the card, and so does "look at this". A question about what is in front of you ("what is this", "how many are there", "read that") goes to his brain with one picture taken at that moment; the picture is deleted as soon as he has answered. What was said stays in the saved chat, like any other. Everything else you say works as before. The camera and the microphone are off when the card is closed.
+
 ## He takes you to your things (3.66.0, watch app 1.25.0)
 
 Ask "where's my backpack?" about a room you scanned and tap **Take me to it**. Look slowly around until he recognises the room (walls and furniture; the picture stays on the phone). Then he stands on the thing in the camera, a trail
