@@ -1077,7 +1077,7 @@ class OrbService : Service() {
         scope.launch { senses.signals.collect { s -> when (s.key) {
             "watch:walking", "watch:running" -> askWalk(s.kind, home = false)
             "movement:failed" -> tellWalk(WalkAsk.failed(s.label), 8_000)
-            "movement:saved" -> tellWalk(WalkAsk.saved(), 8_000)
+            "movement:saved" -> if ("seen" !in s.data) tellWalk(WalkAsk.saved(), 8_000)
             "movement:short" -> tellWalk(WalkAsk.short(), 4_500)
             // A hand pushed at the phone while Echo listens is a hand pushed at him.
             "echo:push", "echo:learned_push" -> if (loose() && SystemClock.elapsedRealtime() - pushed > 8_000) { pushed = SystemClock.elapsedRealtime(); hop(Play.Waved, 380f) }

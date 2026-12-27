@@ -198,9 +198,14 @@ data class RadioSnapshot(
     val connectedBluetoothHashes: Set<String> = emptySet(),
     val bluetoothHints: Map<String, BtHint> = emptyMap(),
     val watchNearby: Boolean = false,
+    /** Things that come along when you walk (a watch, earbuds, glasses): whatever they call themselves, they aren't the car. */
+    val personalBluetoothHashes: Set<String> = emptySet(),
 ) {
+    /** What is connected and could be a car. */
+    val carCandidates: Set<String>
+        get() = connectedBluetoothHashes.filterTo(HashSet()) { it !in personalBluetoothHashes && bluetoothHints[it] != BtHint.Wearable }
     val carBluetoothConnected: Boolean
-        get() = bluetoothHints.values.any { it == BtHint.CarAudio }
+        get() = bluetoothHints.any { (k, v) -> v == BtHint.CarAudio && k !in personalBluetoothHashes }
 
     val hasWifi: Boolean get() = connectedWifiHash != null || wifiScanHashes.isNotEmpty()
     val hasBluetooth: Boolean get() = connectedBluetoothHashes.isNotEmpty() || watchNearby
@@ -259,6 +264,8 @@ data class SignalFrame(
     val health: HealthSnapshot = HealthSnapshot(),
     val audioBands: AudioBands? = null,
     val coarseGps: CoarseLocationSnapshot? = null,
+    /** Your watch says you are walking or running right now. */
+    val onFoot: Boolean = false,
     val statuses: Map<SignalKind, SignalStatus> = emptyMap(),
 ) {
     /**

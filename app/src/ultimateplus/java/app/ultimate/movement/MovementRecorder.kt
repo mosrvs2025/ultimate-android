@@ -46,6 +46,8 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
         val startedRealtime: Long = 0L,
         /** Seconds of this walk that happened before the phone started recording, known from the watch (0 if none). */
         val earlySeconds: Double = 0.0, val earlyWatchSteps: Long? = null,
+        /** The folder it is written to, and where you are when that is known. */
+        val id: String? = null, val place: String? = null,
     )
 
     private val store = MovementStore(app)
@@ -87,7 +89,7 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
             val early = adopted?.let { (startedAt - it) / 1000.0 } ?: 0.0
             if (adopted != null) { startedAt = adopted; startNs -= (early * 1000).toLong() }
             val earlySteps = if (adopted != null) WatchActivity.stepsSince(adopted) else null
-            _live.value = Live(recording = true, startedRealtime = startNs, earlySeconds = early, earlyWatchSteps = earlySteps)
+            _live.value = Live(recording = true, startedRealtime = startNs, earlySeconds = early, earlyWatchSteps = earlySteps, id = rid, place = place())
             if (adopted != null) recorder.extra("early", "{\"type\":\"early\",\"t\":${android.os.SystemClock.elapsedRealtimeNanos()},\"seconds\":${"%.0f".format(java.util.Locale.US, early)},\"wsteps\":${earlySteps ?: -1}}")
             runCatching { app.startForegroundService(Intent(app, MovementService::class.java)) }
             app.senses.begin(SESSION, "movement", "Recording movement", sensitive = true) { stop() }
@@ -133,6 +135,10 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
         }
     }
 
+    /** "Work", when that is known well enough to say. */
+    private fun place(): String? = runCatching { app.identitiesManager.state.value.decision.takeIf { it.identity.kind.isPlaceBacked && it.confidence >= 0.6 }?.identity?.label }.getOrNull()
+    /** Brings back what was cut off by an update or a crash. */
+    fun rescue(): Int = runCatching { store.rescue(id) }.getOrDefault(0)
     private var nudged = false
 
     /**
@@ -158,8 +164,8 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
 
     private fun cleanup(rid: String) { runCatching { java.io.File(java.io.File(app.filesDir, "movement"), rid).deleteRecursively() } }
 
-    /** Stops, keeps the recording, and returns its id (null if it was too short to be worth keeping). */
-    fun stop(): String? {
+    /** [looking]: you are on its page and see the result anyway, so nobody has to tell you. Stops, keeps the recording, and returns its id (null if it was too short to be worth keeping). */
+    fun stop(looking: Boolean = false): String? {
         if (!_live.value.recording) return _live.value.savedId
         job?.cancel(); job = null
         heartJob?.cancel(); heartJob = null
@@ -176,11 +182,11 @@ class MovementRecorder private constructor(private val app: UltimateApp) {
         var saved: String? = null
         if (rid != null && dur >= 15 && summary != null) {
             val name = "Movement · " + java.text.SimpleDateFormat("d MMM HH:mm", java.util.Locale.getDefault()).format(java.util.Date(startedAt))
-            store.finish(rid, name, startedAt, dur); saved = rid
+            store.finish(rid, name, startedAt, dur, earlyS = _live.value.earlySeconds, earlySteps = _live.value.earlyWatchSteps, place = place() ?: _live.value.place); saved = rid
         } else if (rid != null) cleanup(rid)
         taught.value = course.value?.let { c -> saved?.let { it to c } }; course.value = null
         _live.value = Live(savedId = saved, report = null)
-        if (rid != null) app.senses.publish(if (saved != null) Signal("movement", "saved", "Recording saved") else Signal("movement", "short", "Too short to keep"))
+        if (rid != null) app.senses.publish(if (saved != null) Signal("movement", "saved", "Recording saved", if (looking) mapOf("seen" to "1") else emptyMap()) else Signal("movement", "short", "Too short to keep"))
         return saved
     }
 

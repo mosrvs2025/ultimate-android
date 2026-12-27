@@ -348,7 +348,7 @@ class IdentityManager(private val app: UltimateApp) {
 
     fun deleteAllData() {
         stopEngine()
-        store.deleteAll(rotateSalt = true)
+        store.deleteAll(rotateSalt = true); app.getSharedPreferences("carried", android.content.Context.MODE_PRIVATE).edit().clear().apply()
         scanJob?.cancel(); scanned.value = ScanState(); blueprints.value = emptyMap(); runCatching { blueprintStore.save(emptyMap()) }; runCatching { WorldStore(app).save(emptyList()) }
         data = IdentityStorageData(config = IdentityConfig.DEFAULT, updatedAtMs = System.currentTimeMillis())
         powerMeter.reset()
@@ -464,7 +464,13 @@ class IdentityManager(private val app: UltimateApp) {
             } else {
                 0L
             }
+            // Whatever stays connected while you walk is something you carry. Three times is enough to be sure.
+            val foot = app.ultimate.launcher.NowReader.moving(app) != null; val onFoot = foot || collected.frame.motion.regime == MotionRegime.Walking
+            val prefs = app.getSharedPreferences("carried", android.content.Context.MODE_PRIVATE)
+            if (onFoot && (collected.frame.coarseGps?.speedMps ?: 0.0) < 4.0) prefs.edit().apply { collected.frame.radio.connectedBluetoothHashes.forEach { h -> val n = prefs.getInt(h, 0); if (n < 3) putInt(h, n + 1) } }.apply()
+            val carried = collected.frame.radio.connectedBluetoothHashes.filterTo(HashSet()) { prefs.getInt(it, 0) >= 3 }
             val enrichedFrame = collected.frame.copy(
+                onFoot = foot, radio = collected.frame.radio.copy(personalBluetoothHashes = carried),
                 motion = collected.frame.motion.copy(stillDurationMs = accumulatedStillMs),
             )
 

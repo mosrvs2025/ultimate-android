@@ -80,6 +80,9 @@ object Changelog {
             "I'm the cursor now. Steer your phone from your watch, or with your hand in the air, and it's me you're driving.",
             "Set a goal for each exercise and watch the ring fill up over the day. You can play your last set back as a moving figure, with no video saved.",
             "There's a little sky on Ultimate's main page. Every new thing you try lights up a star.",
+            "Pushing carts at work no longer looks like driving. Now it takes your car's Bluetooth or real speed. Turn on location under Places and I'll know Work from Home better, too.",
+            "A walk you're recording isn't lost any more when the app updates or closes. It's saved up to that moment and waiting in Movement.",
+            "Recording a walk is easier to read: your route first, the steps your watch counted before included, and the weather added by itself once you allow it.",
         ), tries = listOf("orb", "health")),
         Entry("3.64.0", listOf(
             "Ask me what I know about you. With my brain in, I answer from your days, places, health and music, and show you where each part came from.",
