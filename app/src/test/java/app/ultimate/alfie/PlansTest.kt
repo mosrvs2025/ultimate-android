@@ -23,6 +23,8 @@ class PlansTest {
         val said = "dinner sunday?"; val p = PlanTalk.read("Dinner | sunday | 6pm | The Olive Room | wine", said, sat)!!; assertNull("made-up time", p.time); assertEquals("", p.place); assertEquals("", p.bring)
         assertNull("made-up day", PlanTalk.read("Dinner | monday | ? | ? | ?", said, sat)); assertNull("made-up plan", PlanTalk.read("Wedding rehearsal | sunday | ? | ? | ?", said, sat)); assertNull(PlanTalk.read("NONE", said, sat)); assertNull(PlanTalk.read("Sure! Here is the plan you asked for", said, sat))
     }
+    @Test fun tidiedWordsStillCount() { val p = PlanTalk.read("Game night | tomorrow | 8pm | my place | ?", "Game night tmrw 8pm my place, u in?", sat)!!; assertEquals(sat.plusDays(1), p.day); assertEquals(LocalTime.of(20, 0), p.time); assertEquals("my place", p.place)
+        assertEquals(LocalTime.of(21, 0), PlanTalk.read("Movie | tonight | 9:00 PM | Rialto | ?", "Movie is at 9 tonight at the Rialto", sat)!!.time) }
     @Test fun days() {
         assertEquals(LocalDate.of(2026, 12, 27), PlanTalk.day("sunday", sat)); assertEquals(LocalDate.of(2027, 1, 5), PlanTalk.day("01/05", sat)); assertEquals(LocalDate.of(2027, 1, 8), PlanTalk.day("jan 8", sat)); assertEquals(sat, PlanTalk.day("tonight", sat)); assertEquals(sat.plusDays(1), PlanTalk.day("tmrw", sat)); assertNull(PlanTalk.day("13/45", sat)); assertNull(PlanTalk.day("whenever", sat))
         val tue = LocalDate.of(2026, 12, 29); assertEquals("this week's", LocalDate.of(2027, 1, 1), PlanTalk.day("friday", tue)); assertEquals("the one after", LocalDate.of(2027, 1, 8), PlanTalk.day("next friday", tue))

@@ -36,7 +36,7 @@ object PlanTalk {
 
     fun read(line: String, said: String, today: LocalDate, who: String = "", key: String = ""): Plan? {
         val p = line.trim().lines().first().split('|').map { it.trim().trim('"', '.').let { s -> if (s == "?" || s == "-" || s.equals("none", true)) "" else s } }; if (p.size < 3 || p[0].length !in 2..80) return null
-        val day = day(p[1], today) ?: return null; if (NAMES.find(p[1])?.value?.let { said.contains(it, true) } != true) return null
+        val day = day(p[1], today) ?: return null; if (NAMES.findAll(said).none { day(it.value, today) == day || day(it.value, today)?.plusDays(7) == day }) return null
         // Only what is really in the message.
         fun there(s: String) = Regex("[\\p{L}\\p{N}]{3,}").findAll(s).map { it.value.lowercase() }.toList().let { w -> w.isNotEmpty() && w.count { said.contains(it, true) } * 2 >= w.size }
         if (!there(p[0])) return null
