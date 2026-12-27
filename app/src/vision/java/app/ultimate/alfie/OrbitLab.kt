@@ -6,6 +6,9 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -82,33 +85,16 @@ internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit,
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             tabs.forEach { tab -> FilterChip(selected = tab == page, onClick = { page = tab }, label = { Text(tab) }) }
         }
-        val scroll = rememberScrollState()
-        LaunchedEffect(page) { scroll.scrollTo(0) }
-        Column(Modifier.weight(1f).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Sky(page)
-            key(page) {
+        val scroll = rememberLazyListState()
+        LaunchedEffect(page) { scroll.scrollToItem(0) }
+        LazyColumn(Modifier.weight(1f), state = scroll, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item { Sky(page) }
+            item(key = "page-$page") {
                 Column(Modifier.fillMaxWidth().animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     when (page) {
                         "Tools" -> {
                             OutlinedTextField(search, { search = it.take(80) }, Modifier.fillMaxWidth(), singleLine = true,
                                 label = { Text("Search ${tools.size} tools") })
-                            val found = tools.filter { t -> search.trim().split(" ").all { word -> "${t.title} ${t.tagline} ${t.id}".contains(word, true) } }
-                            if (found.isEmpty()) Text("Try a shorter name, like Drive.")
-                            found.forEach { t ->
-                                Card(Modifier.fillMaxWidth()) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Row(Modifier.weight(1f).clickable { open(t.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(t.icon, null, tint = MaterialTheme.colorScheme.primary)
-                                            Column(Modifier.padding(start = 12.dp)) {
-                                                Text(t.title, fontWeight = FontWeight.Bold)
-                                                Text(t.tagline, style = MaterialTheme.typography.bodySmall)
-                                            }
-                                        }
-                                        val added = t.id in queue
-                                        TextButton(onClick = { save(if (added) queue - t.id else queue + t.id) }, enabled = added || queue.size < 8) { Text(if (added) "Remove" else "+ Step") }
-                                    }
-                                }
-                            }
                         }
                         "Routines" -> {
                             Text("My routine · ${queue.size}/8", style = MaterialTheme.typography.titleLarge)
@@ -134,7 +120,7 @@ internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit,
                             var deleting by remember { mutableStateOf<String?>(null) }
                             OutlinedTextField(query, { query = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Find a saved fact") })
                             Text("Saved on this phone · ${facts.size}. In chat, say “Remember that…” to add one.")
-                            val found = facts.filter { fact -> query.trim().split(" ").all { fact.contains(it, true) } }
+                            val found = facts.filter { fact -> OrbitRules.matches(query, fact) }
                             if (found.isEmpty() && query.isNotBlank()) Text("No matching facts.")
                             found.forEach { fact ->
                                 Card(Modifier.fillMaxWidth()) {
@@ -158,7 +144,26 @@ internal fun OrbitLab(initial: String, send: (String) -> Unit, exit: () -> Unit,
                     }
                 }
             }
-            Spacer(Modifier.height(24.dp))
+            if (page == "Tools") {
+                val found = tools.filter { t -> OrbitRules.matches(search, "${t.title} ${t.tagline} ${t.id}") }
+                if (found.isEmpty()) item { Text("Try a shorter name, like Drive.") }
+                items(found, key = { "tool-" + it.id }) { t ->
+                Card(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.weight(1f).clickable { open(t.id) }.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(t.icon, null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.padding(start = 12.dp)) {
+                                Text(t.title, fontWeight = FontWeight.Bold)
+                                Text(t.tagline, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        val added = t.id in queue
+                        TextButton(onClick = { save(if (added) queue - t.id else queue + t.id) }, enabled = added || queue.size < 8) { Text(if (added) "Remove" else "+ Step") }
+                    }
+                }
+                }
+            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }

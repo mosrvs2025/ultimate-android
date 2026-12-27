@@ -139,14 +139,7 @@ private fun Talk(draft: String, onManage: () -> Unit, onExit: () -> Unit) {
     val tools = remember { (c.applicationContext as UltimateApp).tools }
     fun say(text: String) {
         val said = text.trim(); if (said.isEmpty() || growing != null) return
-        val route = when (said.lowercase()) {
-            "alfie lab", "open lab", "show tools" -> "Tools"
-            "my routine", "show routines" -> "Routines"
-            "show memories", "what do you remember about me" -> "Memory"
-            "voice pad" -> "Voice"
-            "ask my pc" -> if (app.ultimate.BuildConfig.HAS_NETWORK) "PC" else null
-            else -> null
-        }
+        val route = OrbitRules.page(said, app.ultimate.BuildConfig.HAS_NETWORK)
         if (route != null) { lab = route; return }
         if (said.startsWith("open ", true)) {
             val target = tools.singleOrNull { it.title.equals(said.drop(5).trim(), true) }

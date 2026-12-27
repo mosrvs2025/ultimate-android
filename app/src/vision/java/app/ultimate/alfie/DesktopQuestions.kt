@@ -53,8 +53,7 @@ internal fun DesktopQuestions() {
     OutlinedTextField(host, { host = it.trim().lowercase().take(253) }, Modifier.fillMaxWidth(), label = { Text("pc.tailnet.ts.net") }, singleLine = true, enabled = !busy)
     OutlinedTextField(key, { key = it.trim().take(64) }, Modifier.fillMaxWidth(), label = { Text("Session key") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), enabled = !busy)
     OutlinedTextField(prompt, { prompt = it.take(1200); reply = "" }, Modifier.fillMaxWidth(), label = { Text("Question for my PC") }, enabled = !busy)
-    val valid = Regex("[a-z0-9-]{1,63}[.][a-z0-9-]{1,63}[.]ts[.]net").matches(host) &&
-        Regex("[A-Za-z0-9_-]{32}").matches(key) && prompt.isNotBlank()
+    val valid = OrbitRules.canSend(host, key, prompt)
     Button(onClick = {
         busy = true
         reply = ""
