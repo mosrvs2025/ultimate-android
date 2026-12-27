@@ -17,6 +17,11 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The map of your places, in the edition that has it. */
+object World {
+    fun page(c: Context): android.content.Intent? = android.content.Intent().setClassName(c, "app.ultimate.world.WorldActivity").takeIf { it.resolveActivity(c.packageManager) != null }
+}
+
 /** What was heard while you walked around, in the app's own storage. It never leaves the phone by itself. */
 class WorldStore(context: Context) {
     private val file = AtomicFile(File(context.applicationContext.filesDir, "world-heard.json"))

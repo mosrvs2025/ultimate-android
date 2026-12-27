@@ -402,6 +402,10 @@ internal fun IdentitiesHudContent(
                         }
                         item("details") { DetailsCard(state.config.keepDetails) { lightTick(); onKeepDetails(it) } }
                         item("usual-day") { UsualDay(state.places.usual(), java.time.LocalTime.now().hour) }
+                        item("world") {
+                            val c = androidx.compose.ui.platform.LocalContext.current; val map = remember { app.ultimate.world.World.page(c) }
+                            if (map != null) HudActionButton("See it all on a map", Icons.Rounded.Place, onClick = { lightTick(); runCatching { c.startActivity(map) } })
+                        }
                         item("places-header") {
                             SectionHeader(
                                 title = "MY PLACES",
