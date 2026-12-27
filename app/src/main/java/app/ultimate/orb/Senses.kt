@@ -113,13 +113,6 @@ class Strokes {
     companion object { const val SHORT = 12f; const val LONG = 95f; const val ENOUGH = 4 }
 }
 
-/** What it has on for the day. */
-enum class Hat { None, Santa, Party, Witch;
-    companion object { fun of(d: LocalDate): Hat = when { d.monthValue == 12 && d.dayOfMonth in 18..26 -> Santa; d.monthValue == 12 && d.dayOfMonth == 31 || d.monthValue == 1 && d.dayOfMonth == 1 -> Party; d.monthValue == 10 && d.dayOfMonth in 25..31 -> Witch; else -> None } }
-}
-/** What it wears because of where it is: [lamp] in the dark, [shades] in the sun. */
-data class Outfit(val lamp: Boolean = false, val shades: Boolean = false, val hat: Hat = Hat.None)
-
 /** Hearts, stars and a burst of light round it, for a second or two. Pixels; the light is where [at] is. */
 class Bits(private val density: Float) {
     enum class Kind { Heart, Star }

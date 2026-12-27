@@ -28,6 +28,7 @@ class WatchUpdateService : WearableListenerService() {
         StepActivity.fromPhone(text)
         WaveService.fromPhone(this, text)
         WandService.fromPhone(this, text)
+        Alfie.fromPhone(this, text)
     }
 
     override fun onChannelOpened(channel: ChannelClient.Channel) {

@@ -1,5 +1,7 @@
 package app.ultimate.wear
 
+import app.ultimate.orb.Mood
+import app.ultimate.orb.AlfieFace
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -82,15 +84,9 @@ private fun FaceScreen(resumed: Int) {
     }
 }
 
-/** Alfie, small. Blinks now and then. */
+/** Him, small, in the clothes he wears. */
 @Composable
 internal fun AlfieEyes(m: Modifier) {
-    val lid = remember { Animatable(1f) }
-    LaunchedEffect(Unit) { while (true) { delay(3_600); lid.animateTo(0.08f, tween(70)); lid.animateTo(1f, tween(120)) } }
-    Canvas(m) {
-        val d = size.minDimension
-        drawCircle(Brush.linearGradient(listOf(Color(0xFF39D0C3), Color(0xFF4F8DFF), Color(0xFF8E7CFF))), d * 0.46f, style = Stroke(d * 0.05f)); drawCircle(Color(0xFF0B0E15), d * 0.435f)
-        for (s in intArrayOf(-1, 1)) { val h = d * 0.24f * lid.value; drawRoundRect(Color.White, center + Offset(s * d * 0.15f - d * 0.075f, -d * 0.05f - h / 2), Size(d * 0.15f, h), CornerRadius(d * 0.075f)) }
-        drawArc(Color.White, 25f, 130f, false, center + Offset(-d * 0.07f, d * 0.08f), Size(d * 0.14f, d * 0.09f), style = Stroke(d * 0.03f, cap = androidx.compose.ui.graphics.StrokeCap.Round))
-    }
+    val me by Alfie.me.collectAsState(); val c = LocalContext.current; remember { Alfie.load(c) }
+    AlfieFace(me.look, Mood.Calm, m, style = me.style)
 }

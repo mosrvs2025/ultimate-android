@@ -11,6 +11,7 @@ import android.os.Vibrator
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -196,7 +197,7 @@ private fun WatchScreen(link: PhoneLink) {
     LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(context, mine) } }
     Scaffold(timeText = { TimeText() }) {
         ScalingLazyColumn(Modifier.fillMaxWidth(), state = list, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            item { AlfieEyes(Modifier.size(46.dp)) }
+            item { val me by Alfie.me.collectAsState(); androidx.compose.foundation.layout.Box(Modifier.size(64.dp).clickable(onClickLabel = "Play with ${me.name}") { context.startActivity(android.content.Intent(context, AlfieActivity::class.java)) }, Alignment.Center) { AlfieEyes(Modifier.size(56.dp)) } }
             item {
                 Text(phone?.let { "Linked to $it" } ?: "Looking for your phone…", style = MaterialTheme.typography.caption2, textAlign = TextAlign.Center,
                     color = if (phone != null) MaterialTheme.colors.secondary else MaterialTheme.colors.onSurfaceVariant)

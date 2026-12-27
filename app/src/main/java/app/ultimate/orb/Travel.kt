@@ -43,10 +43,16 @@ object Travel {
     /** After this long he has found his own way home. */
     const val HOME_MS = 12 * 3_600_000L
 
+    /** The watch, where this edition talks to one. [open]: his page is on its screen right now, so a throw can land there. */
+    interface Wrist { val known: Boolean; val open: Boolean; suspend fun ask(args: Map<String, String>): String?; fun say(text: String, mood: Mood) }
+    const val WATCH = "watch"
+    @Volatile var watch: Wrist? = null
+
     sealed interface Event {
         /** He comes in here, from [from]. */ data class Come(val trip: Trip, val from: String, val fromId: String) : Event
         /** The other phone calls him: he goes. */ data class Go(val to: String, val toId: String) : Event
         /** The other phone felt a tap, [hard] in m/s². */ data class Five(val id: String, val name: String, val hard: Float) : Event
+        /** He left the watch by himself: its screen went off. */ data class Home(val fromId: String) : Event
         /** Something arrived from another phone. */ data class Parcel(val text: String, val open: PendingIntent) : Event
     }
     val events = MutableSharedFlow<Event>(extraBufferCapacity = 4)
@@ -67,7 +73,8 @@ object Travel {
         return Away(p[0], p[4], p[1].toLongOrNull() ?: return null, Wall.entries.firstOrNull { it.name == p[2] } ?: return null, p[3].toFloatOrNull()?.takeIf { it.isFinite() } ?: return null) }
 
     /** Phones he can go to now, the nearest first. Screens in a browser and computers have no place for him. */
-    fun phones(): List<DeviceFling.Target> = DeviceFling.targets().filter { !it.id.startsWith("web:") && it.kind != "pc" && it.kind != "other" }.map { it.copy(name = DeviceNames.friendly(it.name)) }
+    fun phones(): List<DeviceFling.Target> = watch?.takeIf { it.known }.let { w -> val t = DeviceFling.Target(WATCH, "watch", "watch"); (if (w?.open == true) listOf(t) else emptyList()) + others() + (if (w != null && !w.open) listOf(t) else emptyList()) }
+    private fun others(): List<DeviceFling.Target> = DeviceFling.targets().filter { !it.id.startsWith("web:") && it.kind != "pc" && it.kind != "other" }.map { it.copy(name = DeviceNames.friendly(it.name)) }
     /** The one you mean by "my Flip", "the fold" or a name you gave it. "My other phone" is the nearest. */
     fun match(said: String, all: List<DeviceFling.Target>): DeviceFling.Target? {
         val t = words(said); if (t.isEmpty() || t.all { it in ANY }) return all.firstOrNull()
@@ -78,7 +85,7 @@ object Travel {
     private fun words(s: String) = s.lowercase().split(Regex("[^\\p{L}\\p{N}]+")).filter { it.isNotEmpty() }
 
     /** Asks phone [id]; null when it said yes, else why not. */
-    suspend fun ask(id: String, args: Map<String, String>): String? = runCatching { val p = DeviceFling.provider; if (p == null) "not connected" else p.buddy(id, args) }.getOrElse { it.message ?: "it didn't answer" }
+    suspend fun ask(id: String, args: Map<String, String>): String? = if (id == WATCH) watch?.ask(args) ?: "no watch in reach".takeIf { watch == null } else runCatching { val p = DeviceFling.provider; if (p == null) "not connected" else p.buddy(id, args) }.getOrElse { it.message ?: "it didn't answer" }
 
     /** Another of your phones asks. Throws, in words for its screen, when he can't come in. Any thread. */
     fun receive(c: Context, fromId: String, fromName: String, args: Map<String, String>): Map<String, String> {

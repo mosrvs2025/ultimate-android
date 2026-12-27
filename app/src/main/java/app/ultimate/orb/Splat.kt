@@ -26,8 +26,6 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
-enum class Wall { Left, Right, Ceiling, Floor; val side get() = this == Left || this == Right }
-
 /** What it leaves behind it on the move: the faster, the longer. Pure, in pixels and seconds; [u] is how many pixels a dp is. */
 class Tail(private val u: Float) {
     data class Bead(val x: Float, val y: Float, /** 1 at the helper, 0 at the very end. */ val near: Float)

@@ -78,16 +78,22 @@ internal class WatchSky {
     /** Changes with every frame of a ring, so it is drawn. */ var tick by mutableIntStateOf(0); private set
     val rings = FloatArray(16)
     private var left = 0f; private var next = 0
+    /** How far it was swung round, in radians, and how fast it goes now. */ var swung = 0f; private set
+    var swing = 0f; private set
+    private var push = 0f
+    /** Swings the whole sky round; it slows down by itself. */
+    fun whirl(by: Float) { push = (push - by).coerceIn(-7f, 7f); wake() }
 
     fun wake(seconds: Float = STAYS) { left = maxOf(left, seconds); awake = true }
     fun drop(at: Offset, strength: Float = 1f) { val i = next * 4; rings[i] = at.x; rings[i + 1] = at.y; rings[i + 2] = 0f; rings[i + 3] = strength; next = (next + 1) % 4; wake() }
     fun step(dt: Float) {
         if (!awake) return
         left -= dt; clock += dt * (left / SETTLES).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }; tick++
+        if (push != 0f || swing != 0f) { push *= kotlin.math.exp(-dt * 1.1f); swing += (push - swing) * (1f - kotlin.math.exp(-dt * 6f)); swung += swing * dt; if (kotlin.math.abs(push) < 0.01f && kotlin.math.abs(swing) < 0.01f) { push = 0f; swing = 0f } }
         for (i in 0 until 4) if (rings[i * 4 + 3] > 0f) { rings[i * 4 + 2] += dt; if (rings[i * 4 + 2] > RING) rings[i * 4 + 3] = 0f }
         if (left <= 0f) { left = 0f; awake = false; rings.fill(0f) }
     }
-    fun rest() { left = 0f; awake = false; rings.fill(0f) }
+    fun rest() { push = 0f; swing = 0f; left = 0f; awake = false; rings.fill(0f) }
 
     companion object { const val STAYS = 9f; const val SETTLES = 2.5f; const val RING = 1.8f; const val FRAME = 1f / 26f }
 }
@@ -100,7 +106,7 @@ private class Galaxy {
         fun f(n: String, a: Float, b: Float) = shader.setFloatUniform(n, a, b)
         f("size", size.width, size.height); f("origin", 0f, 0f); f("time", sky.clock + 60f); f("px", density); f("light", -9_999f, -9_999f); f("glow", 0f); f("lean", sky.lean.x, sky.lean.y); f("quiet", quiet)
         shader.setFloatUniform("tintA", 0.24f, 0.86f, 0.82f); shader.setFloatUniform("tintB", 0.56f, 0.49f, 1f)
-        shader.setFloatUniform("glass0", 0f, 0f, 0f, 0f); shader.setFloatUniform("glass1", 0f, 0f, 0f, 0f); shader.setFloatUniform("glassR", 0f, 0f); f("spin", 0f, 0f)
+        shader.setFloatUniform("glass0", 0f, 0f, 0f, 0f); shader.setFloatUniform("glass1", 0f, 0f, 0f, 0f); shader.setFloatUniform("glassR", 0f, 0f); f("spin", sky.swung, sky.swing * 0.55f)
         for (i in 0 until 4) shader.setFloatUniform("r$i", sky.rings[i * 4], sky.rings[i * 4 + 1], sky.rings[i * 4 + 2], sky.rings[i * 4 + 3])
         drawRect(ShaderBrush(shader))
     }

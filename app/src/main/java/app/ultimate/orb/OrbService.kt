@@ -336,7 +336,7 @@ class OrbService : Service() {
     /** This phone was tapped against something. Your other phones are asked whether that was them. */
     internal fun knocked(hard: Float) {
         val now = SystemClock.elapsedRealtime(); if (!Travel.on(this) || DayReader.hushed(this) || now - askedFive < 1_200) return
-        val all = Travel.phones().take(3); if (all.isEmpty()) return
+        val all = Travel.phones().filter { it.id != Travel.WATCH }.take(3); if (all.isEmpty()) return
         askedFive = now; val m = fives.felt(now, hard)
         scope.launch { all.forEach { p -> launch { Travel.ask(p.id, mapOf("do" to Travel.FIVE, "hard" to "%.2f".format(java.util.Locale.ROOT, hard))) } } }
         m?.let(::highFive)
@@ -696,6 +696,7 @@ class OrbService : Service() {
         scope.launch { Travel.events.collect { e -> when (e) {
             is Travel.Event.Come -> { delay(e.trip.wait); arrive(e.trip.wall, e.trip.y, e.from, e.fromId) }
             is Travel.Event.Go -> leave(e.toId, e.to)
+            is Travel.Event.Home -> Travel.away.value?.takeIf { it.id == e.fromId }?.let { arrive(it.wall, it.y, it.name, null) }
             is Travel.Event.Five -> fives.heard(SystemClock.elapsedRealtime(), e.id, e.name, e.hard)?.let(::highFive)
             is Travel.Event.Parcel -> if (orbView?.visibility == View.VISIBLE && !DayReader.busy(this@OrbService, wide()) && thought.value?.let { it.kind != ThoughtKind.Play && it.kind != ThoughtKind.Vibe } != true) { parcel = e.open
                 think(Thought(ThoughtKind.Play, "away:parcel:${SystemClock.elapsedRealtime()}", e.text, listOf(Choice("Open", ThoughtDo.Open), Choice("Later", ThoughtDo.Close)), Mood.Happy), 12_000) }
@@ -1098,7 +1099,8 @@ class OrbService : Service() {
     } }
 
     private fun think(t: Thought, forMs: Long) {
-        // While he is away only what matters is said here.
+        // While he is away only what matters is said here. On the watch he says it there.
+        if (Travel.away.value?.id == Travel.WATCH && !t.key.startsWith("away:")) Travel.watch?.say(t.text, t.mood)
         if (Travel.away.value != null && (t.kind == ThoughtKind.Play || t.kind == ThoughtKind.Vibe) && !t.key.startsWith("away:")) return
         thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
         if (thoughtView == null) {

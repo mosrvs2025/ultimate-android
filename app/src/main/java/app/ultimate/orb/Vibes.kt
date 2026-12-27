@@ -6,12 +6,6 @@ import app.ultimate.glow.GlowColor
 import app.ultimate.glow.Moment
 import app.ultimate.glow.Net
 
-/** How much life is in it: that is the phone's battery, nothing made up. */
-data class Pep(val level: Int? = null, val charging: Boolean = false, val colors: List<Color> = GlowColor.Ocean.colors) {
-    /** 1 from sixty percent up or on the charger, down to 0 when almost empty. */
-    val vigor: Float get() = if (charging || level == null) 1f else ((level - 5) / 55f).coerceIn(0f, 1f)
-}
-
 /** What it says when something happens to the phone. Pure. */
 object VibeTalk {
     enum class On(val mood: Mood, vararg val lines: String) {
