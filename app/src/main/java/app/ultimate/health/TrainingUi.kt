@@ -158,9 +158,9 @@ internal fun SetReview(set: WorkoutSet, prior: Int, total: Int, goal: Int) {
             try {
                 answer = engine.answer(c, Training.prompt(set, prior, total, goal), Conversation())?.takeIf { it.isNotBlank() } ?: "Alfie couldn't summarize this set."
             } catch (e: CancellationException) { throw e }
-            catch (_: Exception) { answer = "Alfie is unavailable." }
+            catch (_: Exception) { answer = "${app.ultimate.orb.Called.now} can't answer right now." }
             finally { busy = false }
         }
-    }, enabled = !busy) { Text(if (busy) "Reading totals…" else "Ask Alfie about my numbers") }
-    else Text("Alfie · local AI, may be wrong\n$answer")
+    }, enabled = !busy) { Text(if (busy) "Reading totals…" else "Ask ${app.ultimate.orb.Called.now} about my numbers") }
+    else Text("${app.ultimate.orb.Called.now}, on this phone. May be wrong.\n$answer")
 }

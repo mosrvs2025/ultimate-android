@@ -68,6 +68,13 @@ object Buddy {
     fun watches(c: Context) = prefs(c).getBoolean("watches", true)
     fun setWatches(c: Context, on: Boolean) { prefs(c).edit().putBoolean("watches", on).apply(); watching.value = on }
     val watching = MutableStateFlow<Boolean?>(null)
+    /** Whether he is the cursor when you steer this phone from your watch or with your hand. */
+    fun steers(c: Context) = prefs(c).getBoolean("steers", true)
+    fun setSteers(c: Context, on: Boolean) { prefs(c).edit().putBoolean("steers", on).apply() }
+    /** You are steering him as the cursor: then he isn't floating as well. */
+    val driven = MutableStateFlow(false)
+    /** The middle of the floating one right now, in pixels, or null while he isn't out. */
+    @Volatile var where: (() -> Pair<Float, Float>?)? = null
     /** False while the floating one is out of sight. */
     val shown = MutableStateFlow(true)
     /** Whether it has a word about the phone: plugged in, running low, Wi-Fi. */

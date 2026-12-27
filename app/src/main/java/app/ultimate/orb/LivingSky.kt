@@ -45,7 +45,7 @@ internal fun LivingSky(app: UltimateApp) {
         Row(Modifier.fillMaxWidth().clickable { expanded = !expanded }.padding(vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text("Alfie’s sky", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                Text("${Called.now}’s sky", color = Color.White, style = MaterialTheme.typography.titleMedium)
                 Text("$count / ${stars.size} discoveries", color = Color(0xFF9CF5EE), style = MaterialTheme.typography.labelMedium)
             }
             Canvas(Modifier.size(96.dp, 46.dp)) {

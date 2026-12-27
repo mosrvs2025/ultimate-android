@@ -27,6 +27,7 @@ import kotlinx.coroutines.launch
 class AirCursorService : AccessibilityService() {
     private var scope: CoroutineScope? = null
     private var dot: CursorView? = null
+    private var alfie: AlfieCursor? = null
     private var askPill: View? = null
 
     override fun onServiceConnected() {
@@ -40,6 +41,7 @@ class AirCursorService : AccessibilityService() {
         view.visibility = View.GONE
         runCatching { wm.addView(view, lp) }
         dot = view
+        val him = AlfieCursor(this, wm); alfie = him
         // The Ask pill: point at it and pinch, then say what you want.
         val pill = AskView(this)
         val pw = (150 * d).toInt(); val ph = (40 * d).toInt(); val top = (36 * d).toInt()
@@ -71,6 +73,10 @@ class AirCursorService : AccessibilityService() {
                 view.push(c.vx, c.vy)
                 @Suppress("UNCHECKED_CAST") val hold = v[2] as Pair<String, Float>?
                 view.visibility = if (running && c.visible) View.VISIBLE else View.GONE
+                // He comes along as the cursor, and the drop becomes the small bright point he holds.
+                val rides = running && c.visible && AlfieCursor.wanted(this@AirCursorService)
+                if (rides) him.to(c.x, c.y, c.pinched || hold != null) else him.gone()
+                view.small = him.riding
                 view.pinched = c.pinched; view.hold = hold; view.hint = v[3] as String?; view.invalidate()
                 lp.x = (c.x - w / 2).toInt(); lp.y = (c.y - ringY).toInt()
                 runCatching { wm.updateViewLayout(view, lp) }
@@ -93,7 +99,7 @@ class AirCursorService : AccessibilityService() {
         }
     }
 
-    private fun splashes() = scope?.launch { AirBridge.splash.collect { dot?.splash() } }
+    private fun splashes() = scope?.launch { AirBridge.splash.collect { dot?.splash(); alfie?.tap() } }
 
     /** One finger touching at (x0, y0), moving to (x1, y1) over [ms]: a tap, a long press or a drag. */
     private fun stroke(x0: Float, y0: Float, x1: Float, y1: Float, ms: Long) {
@@ -106,6 +112,7 @@ class AirCursorService : AccessibilityService() {
 
     override fun onDestroy() {
         scope?.cancel(); scope = null
+        alfie?.gone(); alfie = null
         dot?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }; dot = null
         askPill?.let { runCatching { getSystemService(WindowManager::class.java).removeView(it) } }; askPill = null
         super.onDestroy()
@@ -119,6 +126,8 @@ class AirCursorService : AccessibilityService() {
      */
     private class CursorView(c: Context) : View(c) {
         var pinched = false
+        /** Only a point: he is the cursor. */
+        var small = false
         var hold: Pair<String, Float>? = null
         var hint: String? = null
         private val d = c.resources.displayMetrics.density
@@ -154,7 +163,7 @@ class AirCursorService : AccessibilityService() {
                 sx += svx * dt; sy += svy * dt
             } else { sx = 0f; sy = 0f }
             val cx = width / 2f; val cy = CY * d
-            val r = 14 * d * (if (pinched) 0.86f else 1f)
+            val r = (if (small) 5 else 14) * d * (if (pinched) 0.86f else 1f)
             val stretch = kotlin.math.hypot(sx, sy).coerceAtMost(k)
             val angle = Math.toDegrees(kotlin.math.atan2(sy, sx).toDouble()).toFloat()
 
