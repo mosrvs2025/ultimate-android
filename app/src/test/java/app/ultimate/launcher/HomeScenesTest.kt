@@ -84,6 +84,10 @@ class HomeScenesTest {
         assertEquals(listOf("No alarm"), HomeScenes.pick(facts(at(23)), all)!!.lines.map { it.title }); assertEquals("Nothing on", HomeScenes.pick(facts(at(23)).copy(events = emptyList()), all)!!.lines[0].title)
     }
 
+    @Test fun puttingAwayIsForThisOnceAndNoVoteAgainstIt() {
+        var m = SceneMemory().putAway(evening(0)).fold(SceneKind.Evening, true); assertTrue(m.strikes.isEmpty()); assertTrue(evening(0).key in m.away); assertFalse(evening(1).key in m.away)
+        assertEquals(m, SceneMemory.decode(m.encode())); m = m.fold(SceneKind.Evening, false); assertTrue(m.small.isEmpty())
+    }
     @Test fun undoIsForThisTimeAndTwiceInARowIsForGood() {
         fun evening(d: Long) = HomeScenes.pick(facts(at(23, 0, day.plusDays(d))), all)!!
         var m = SceneMemory().shown(evening(0))

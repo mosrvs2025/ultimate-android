@@ -1,5 +1,6 @@
 package app.ultimate.play
 
+import app.ultimate.core.alive.TextButton
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -35,7 +36,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -180,7 +181,7 @@ internal fun PlayRoom(first: GameKind, icons: List<ImageBitmap>, look: BuddyLook
             Canvas(Modifier.fillMaxSize()) { tick.longValue; translate(left, top) { scale(px, Offset.Zero) { over(game, feel) } } }
             done?.let { d -> Column(Modifier.padding(24.dp).clip(RoundedCornerShape(28.dp)).background(Night.copy(alpha = 0.94f)).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(when (game) { is Pool -> "Cleared in ${game.score}"; is Hoops -> "${game.score} points"; is Bowling -> "${game.score} points" }, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Black); Text(d, color = if (d.startsWith("New")) Gold else Color.White, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { app.ultimate.core.alive.Button({ round++ }) { Text("Again") }; androidx.compose.material3.TextButton({ leave() }) { Text("Done", color = Color.White) } } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { app.ultimate.core.alive.Button({ round++ }) { Text("Again") }; TextButton({ leave() }) { Text("Done", color = Color.White) } } } }
         }
     }
 }

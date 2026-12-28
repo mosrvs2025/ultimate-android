@@ -96,7 +96,7 @@ class TossTest {
 
     @Test fun itHasSomethingElseToSayEachTime() {
         val talk = app.ultimate.orb.PlayTalk; for (p in app.ultimate.orb.Play.entries) { val last = ArrayList<String>(); repeat(40) { val s = talk.line(p, 1, last); assertTrue("$s again", last.isEmpty() || s != last.last()); assertTrue(s, s.length < 60); last += s }; assertEquals("uses them all", talk.all(p).toSet(), last.toSet()) }
-        assertTrue(talk.line(app.ultimate.orb.Play.Threw, 5, emptyList()).startsWith("Five")); assertFalse(talk.speaks(app.ultimate.orb.Play.Threw, 2)); assertTrue(talk.speaks(app.ultimate.orb.Play.Splat, 2))
+        assertTrue(talk.line(app.ultimate.orb.Play.Threw, 5, emptyList()).startsWith("Five")); assertTrue("the first ones always", (1..3).all { talk.speaks(app.ultimate.orb.Play.Threw, it) }); assertFalse(talk.speaks(app.ultimate.orb.Play.Threw, 4)); assertTrue(talk.speaks(app.ultimate.orb.Play.Splat, 2))
     }
 
     @Test fun theSpringArrivesWithoutExplodingEvenOnSlowFrames() {

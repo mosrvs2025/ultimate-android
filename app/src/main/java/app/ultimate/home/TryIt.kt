@@ -23,7 +23,10 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
-        "3.80.0" to listOf("episode#episode|Tap the big play button", "episode|Tap the big play button", "", "episode|Tap a scene, then tap it again", "episode|Tap Edit first"),
+        "3.83.0" to listOf("episode#episode|Tap the big play button", "episode|Tap the big play button", "", "episode|Tap a scene, then tap it again", "episode|Tap Edit first"),
+        "3.82.0" to listOf("orb#stage|Tap his head, then push him to the side", "orb|Tap his side, then Sun & moon", "orb|Pick Hero, then throw him", "orb|Tap the spark at the top", "orb|Change two things, then Outfits, Keep this", "watch|Update your watch, open him there and tap him"),
+        "3.81.0" to listOf("journal|Press and hold any button", "alfie|Late at night, or after hours away, throw him while he sleeps", "launcher|Tonight, push the Winding down card to the side", "alfie|Turn a switch on and off", "journal|Tap the dots at the top", "", "watch|Update your watch, then open Ultimate+ on it and push the globe"),
+        "3.80.0" to listOf("journal#inner|Tap how today was, then Breathe", "journal|Tap one of your seven centers", "journal|Tap how today was, then Breathe. The sound is top right", "journal|Tap a star", "", "journal|Tap the dots at the top, then Share this sky"),
         "3.79.0" to listOf("journal#journal|Tap Write, or say how today was", "journal|Tap how today was", "journal|Tap Write, then Talk or My day", "journal|Tap Write and put a #tag in it", "journal|Tap the dots at the top, then Export or bring in", "alfie|Tap your helper and say: dear diary, today was good"),
         "3.78.0" to listOf("", "", "", "alfie|Tap your helper and say: what should I try?"),
         "3.77.0" to listOf("shift#feel|Scroll to Count my runs", "shift|Pick Walking first, then Pushing carts", "shift|After a shift, tap it in Your shifts, then Play it back", "", ""),

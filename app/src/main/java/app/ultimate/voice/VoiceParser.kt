@@ -45,6 +45,8 @@ sealed interface Say {
     data object News : Say
     /** The day as a short film: today's, or yesterday's. */
     data class Episode(val yesterday: Boolean = false) : Say
+    /** The seven breaths through the centers. */
+    data object Rise : Say
     /** A page for your journal, or the journal itself when there are no words. */
     data class Journal(val text: String = "") : Say
     /** Going through the new things together. */
@@ -104,6 +106,7 @@ class VoiceParser(apps: List<AskName>) {
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
         EPISODE.matchEntire(t)?.let { return Say.Episode("yesterday" in t) }
+        if (RISE.matches(t)) return Say.Rise
         journal(said, t)?.let { return it }
         keep(said, t)?.let { return it }
         app.ultimate.make.Make.parse(t)?.let { return Say.Do(it) }
@@ -125,6 +128,7 @@ class VoiceParser(apps: List<AskName>) {
     }
 
     private val EPISODE = Regex("(?:(?:play|make|show|watch|start|create|open)(?: me)? )?(?:(?:today|yesterday)'?s? |my |the |an )?(?:latest )?episode(?: (?:of|for|about) (?:my day|today|yesterday|the day))?(?: please)?|(?:make|turn) (?:a )?(?:film|movie|episode)? ?(?:of|out of )?(?:my day|today|yesterday)(?: into (?:a |an )?(?:film|movie|episode))")
+    private val RISE = Regex("(?:breathe|let s breathe|help me breathe|breathing)(?: with me| exercise)?|(?:balance|align|clear|go through|breathe through) (?:all )?(?:my |the )?(?:seven )?(?:chakras?|centers)|(?:start |do )?(?:a |the |my )?(?:chakra|guided) (?:breathing|meditation)|(?:start |do )?(?:a )?breathing exercise")
 
     private fun journal(said: String, t: String): Say? {
         if (Regex("(?:show|open|see|view|read)(?: me)? (?:my |the )?(?:journal|diary)|my (?:journal|diary)|(?:start|write|make|new|let me write)(?: me)?(?: a)?(?: new)? (?:journal|diary)(?: entry| page)?|(?:journal|diary) entry|(?:i want to |let me )?(?:write|journal)(?: in my (?:journal|diary))?|dear (?:diary|journal)").matches(t)) return Say.Journal()

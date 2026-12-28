@@ -1,5 +1,9 @@
 package app.ultimate.vision
 
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.OutlinedButton
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.DropdownMenu
 import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import android.Manifest
@@ -39,13 +43,13 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BackHand
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Switch
-import androidx.compose.material3.LinearProgressIndicator
+import app.ultimate.core.alive.Switch
+import app.ultimate.core.alive.LinearProgressIndicator
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
@@ -278,11 +282,11 @@ class AirTool(private val app: UltimateApp) : Tool {
                 // One compact bar instead of stacked cards: start Air mode, let gestures act, and (i) for the how-to.
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 6.dp, end = 2.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    androidx.compose.material3.FilledTonalButton(tryStart) { Text(if (AirBridge.practiced(context)) "Start Air mode" else "Learn Air mode") }
+                    FilledTonalButton(tryStart) { Text(if (AirBridge.practiced(context)) "Start Air mode" else "Learn Air mode") }
                     Box(Modifier.weight(1f))
                     Text(if (acting) "Gestures act" else "Watching", style = MaterialTheme.typography.labelLarge, modifier = Modifier.clickable { acting = !acting })
                     Switch(acting, { acting = it }, Modifier.padding(horizontal = 6.dp).graphicsLayer { scaleX = 0.85f; scaleY = 0.85f })
-                    app.tools.firstOrNull { it.id == "playground" }?.let { pg -> androidx.compose.material3.TextButton({ app.shell.open(pg) }) { Text("✨ Playground") } }
+                    app.tools.firstOrNull { it.id == "playground" }?.let { pg -> TextButton({ app.shell.open(pg) }) { Text("✨ Playground") } }
                     IconButton({ info = true }) { Icon(androidx.compose.material.icons.Icons.Rounded.Info, "How Air control works") }
                 }
                 DarkHint(ring) { ring = !ring }
@@ -381,7 +385,7 @@ class AirTool(private val app: UltimateApp) : Tool {
                     Switch(learning, { learning = it; learnPrefs.edit().putBoolean("echo_learns", it).apply() })
                 }
                 if (!faceMode) app.tools.firstOrNull { it.id == "echo-teach" }?.let { teach ->
-                    androidx.compose.material3.OutlinedButton({ app.shell.open(teach) }, Modifier.fillMaxWidth()) { Text("Teach Echo these gestures, to use them with the camera off") }
+                    OutlinedButton({ app.shell.open(teach) }, Modifier.fillMaxWidth()) { Text("Teach Echo these gestures, to use them with the camera off") }
                 }
                 GestureMappings(if (both) HAND_GROUPS + ("Face expressions" to FaceExpressions.ALL) else if (faceMode) listOf("Expressions" to FaceExpressions.ALL) else HAND_GROUPS, chosen) { kind, next ->
                     chosen[kind] = next; actionsPrefs(context).edit().putString(kind, next).apply()
@@ -421,7 +425,7 @@ private fun RecordForTraining() {
         }
         if (size > 0) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("%.1f MB recorded, %d sessions".format(size / 1e6, rec.sessions().size), Modifier.weight(1f), style = MaterialTheme.typography.labelMedium)
-            androidx.compose.material3.FilledTonalButton({
+            FilledTonalButton({
                 val out = java.io.File(context.cacheDir, "senses").apply { mkdirs() }.let { java.io.File(it, "ultimate-senses-${System.currentTimeMillis()}.zip") }
                 rec.export(out)?.let { f ->
                     val uri = androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", f)
@@ -429,7 +433,7 @@ private fun RecordForTraining() {
                         .putExtra(android.content.Intent.EXTRA_STREAM, uri).addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION), "Send recordings").addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
                 }
             }) { Text("Export") }
-            androidx.compose.material3.TextButton({ rec.deleteAll(); size = 0 }) { Text("Delete") }
+            TextButton({ rec.deleteAll(); size = 0 }) { Text("Delete") }
         }
     }
 }
@@ -478,7 +482,7 @@ private fun GestureMappings(groups: List<Pair<String, List<Pair<String, String>>
                         Text(AirActions.CHOICES.firstOrNull { it.first == act }?.second ?: "Nothing", style = MaterialTheme.typography.labelLarge,
                             color = if (act == "none") MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary)
                     }
-                    androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                    DropdownMenu(menu, { menu = false }) {
                         AirActions.CHOICES.forEach { (id, name) -> androidx.compose.material3.DropdownMenuItem({ Text(name + if (id == act) "  ✓" else "") }, { menu = false; onChange(kind, id) }) }
                     }
                 }
@@ -617,7 +621,7 @@ private fun AirModeCard(running: Boolean, onStart: () -> Unit, onPractice: () ->
             }
             else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onStart) { Text(if (AirBridge.practiced(context)) "Start Air mode" else "Learn and start") }
-                if (AirBridge.practiced(context)) androidx.compose.material3.OutlinedButton(onPractice) { Text("Practise again") }
+                if (AirBridge.practiced(context)) OutlinedButton(onPractice) { Text("Practise again") }
             }
         }
     }
@@ -712,6 +716,6 @@ private fun AirPractice(pose: MutableStateFlow<HandPose?>, onDone: () -> Unit, o
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (step >= steps.size) Button(onDone) { Text("Start Air mode") }
-        androidx.compose.material3.TextButton(if (step >= steps.size) onCancel else onDone) { Text(if (step >= steps.size) "Not now" else "Skip practice") }
+        TextButton(if (step >= steps.size) onCancel else onDone) { Text(if (step >= steps.size) "Not now" else "Skip practice") }
     }
 }

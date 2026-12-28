@@ -171,6 +171,10 @@ class LauncherRepo(context: Context) {
     internal val sceneMemory: StateFlow<SceneMemory> = _sceneMemory
     private fun keepScenes(m: SceneMemory) { if (m != _sceneMemory.value) { _sceneMemory.value = m; prefs.edit().putString("scene.memory", m.encode()).apply() } }
     internal fun sceneShown(s: Scene) = keepScenes(_sceneMemory.value.shown(s))
+    /** Its card goes for this once, and comes back the next time. */
+    internal fun putAwayScene(s: Scene) = keepScenes(_sceneMemory.value.putAway(s))
+    /** Folded up or opened by you: it comes that way from now on. */
+    internal fun foldScene(k: SceneKind, small: Boolean) = keepScenes(_sceneMemory.value.fold(k, small))
     /** Puts home back for this occasion. True when it was the second in a row, which switches that kind off. */
     internal fun undoScene(s: Scene): Boolean {
         val (m, stop) = _sceneMemory.value.undo(s)

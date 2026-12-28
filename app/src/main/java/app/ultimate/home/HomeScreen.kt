@@ -1,5 +1,7 @@
 package app.ultimate.home
 
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.IconButton
 import app.ultimate.core.together
 import app.ultimate.context.HabitWords
 import app.ultimate.identities.HereTalk
@@ -33,7 +35,7 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.VideoLibrary
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -78,7 +80,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -182,7 +184,7 @@ fun HomeScreen(app: UltimateApp, pad: PaddingValues) {
                     Text(Nudges.greeting(System.currentTimeMillis()), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 Hero(saved, all.size) { app.insights.count("home.savings"); app.tools.firstOrNull { it.id == "storage" }?.let { app.shell.open(it) } ?: run { showSavings = true } }
-                androidx.compose.material3.IconButton({ app.insights.count("home.about"); shell.showAbout() }) { Icon(Icons.Rounded.Settings, "About and settings") }
+                IconButton({ app.insights.count("home.about"); shell.showAbout() }) { Icon(Icons.Rounded.Settings, "About and settings") }
             }
         }
         item(key = "ask", span = { GridItemSpan(maxLineSpan) }) { AskBar(app) { typing = it } }
@@ -521,10 +523,10 @@ private fun AskBar(app: UltimateApp, onTyping: (Boolean) -> Unit) {
             leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null, tint = MaterialTheme.colorScheme.primary) },
             trailingIcon = {
                 if (query.isEmpty()) Row {
-                    androidx.compose.material3.IconButton({ listen.launch(voiceIntent()) }) { Icon(androidx.compose.material.icons.Icons.Rounded.Mic, "Speak") }
-                    androidx.compose.material3.IconButton({ picker.launch(arrayOf("video/*", "image/*", "audio/*")) }) { Icon(Icons.Rounded.AttachFile, "Open a file") }
+                    IconButton({ listen.launch(voiceIntent()) }) { Icon(androidx.compose.material.icons.Icons.Rounded.Mic, "Speak") }
+                    IconButton({ picker.launch(arrayOf("video/*", "image/*", "audio/*")) }) { Icon(Icons.Rounded.AttachFile, "Open a file") }
                 }
-                else androidx.compose.material3.IconButton({ query = ""; spoken = false }) { Icon(Icons.Rounded.Close, "Clear") }
+                else IconButton({ query = ""; spoken = false }) { Icon(Icons.Rounded.Close, "Clear") }
             },
         )
         AiSuggestion(app, query, spoken, onRan = { c -> lastRun = c to System.currentTimeMillis() }) { query = ""; spoken = false }
@@ -571,10 +573,10 @@ private fun LiveSenses(app: UltimateApp) {
                         if (place) { val at by app.identitiesManager.state.collectAsStateWithLifecycle(); Text(HereTalk.short(at.decision), color = MaterialTheme.colorScheme.onTertiaryContainer) }
                         else Text(s.label, color = MaterialTheme.colorScheme.onTertiaryContainer)
                     }
-                    androidx.compose.material3.TextButton({ app.senses.stop(s.id) }) { Text(if (place) "Turn off" else "Stop") }
+                    TextButton({ app.senses.stop(s.id) }) { Text(if (place) "Turn off" else "Stop") }
                 }
             }
-            if (sessions.size > 1) androidx.compose.material3.TextButton({ app.senses.stopAll() }) { Text("Stop everything") }
+            if (sessions.size > 1) TextButton({ app.senses.stopAll() }) { Text("Stop everything") }
         }
     }
 }
@@ -664,7 +666,7 @@ private fun FollowUp(app: UltimateApp, c: AiCall, at: Long, onGone: () -> Unit) 
             verticalAlignment = Alignment.CenterVertically) {
             Text("Done: " + AiTools.describe(c).replaceFirstChar { it.lowercase() }, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
             next?.let { (label, call) ->
-                androidx.compose.material3.FilledTonalButton({ android.widget.Toast.makeText(context, AiActions.run(app, call), android.widget.Toast.LENGTH_SHORT).show(); onGone() }) { Text(label) }
+                FilledTonalButton({ android.widget.Toast.makeText(context, AiActions.run(app, call), android.widget.Toast.LENGTH_SHORT).show(); onGone() }) { Text(label) }
             }
             TextButton({ KeptControlsStore.add(context, c); onGone() }) { Text("Keep") }
         }
@@ -757,7 +759,7 @@ private fun NewForYou(tools: List<Tool>, onTry: (Tool) -> Unit, onAll: () -> Uni
                         Text(tool.title, fontWeight = FontWeight.SemiBold)
                         Text(tool.tagline, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     }
-                    androidx.compose.material3.FilledTonalButton({ onTry(tool) }) { Text("Try") }
+                    FilledTonalButton({ onTry(tool) }) { Text("Try") }
                 }
             }
             TextButton(onAll) { Text("Everything new in ${BuildConfig.VERSION_NAME}") }

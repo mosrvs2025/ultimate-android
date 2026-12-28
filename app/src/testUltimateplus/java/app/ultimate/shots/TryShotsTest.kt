@@ -43,7 +43,7 @@ class TryShotsTest {
 
     @Test fun `from the first one to how it went`() {
         show(); save("try-start"); tap("Take me there"); assertEquals("talk", s.now); compose.onNodeWithText("Did he keep up with you?").assertExists(); save("try-going")
-        tap("Yes"); assertEquals(Verdict.Works, s.answers["talk"]!!.verdict); compose.onNodeWithText("Your day as a film").assertExists(); tap("Later"); compose.onNodeWithText("Your journal").assertExists(); tap("Send how it went"); assertEquals(1, sent)
+        tap("Yes"); assertEquals(Verdict.Works, s.answers["talk"]!!.verdict); compose.onNodeWithText("Your day as a film").assertExists(); tap("Later"); compose.onNodeWithText("Your seven centers").assertExists(); tap("Send how it went"); assertEquals(1, sent)
     }
 
     @Test fun `what went wrong is asked once`() {

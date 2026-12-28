@@ -9,6 +9,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.asImageBitmap
 import app.ultimate.air.NowWire
+import app.ultimate.home.GlobeMath
 import app.ultimate.air.SpellBook
 import java.io.File
 import java.time.Duration
@@ -22,13 +23,16 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
 
-class RingTest {
-    private val n = 9; private val r = 100f
-    private fun at(i: Int, turn: Float) = Ring.angle(i, turn, n).let { kotlin.math.cos(it) * r to kotlin.math.sin(it) * r }
-    @Test fun whatIsInFrontIsOnTop() { for (t in -20..20) { val f = Ring.front(t.toFloat(), n); val (x, y) = at(f, t.toFloat()); assertEquals(0f, x, 0.01f); assertEquals(-r, y, 0.01f); assertEquals(0f, Ring.away(f, t.toFloat(), n), 0.001f) } }
-    @Test fun aTapFindsWhatIsThere() { for (t in listOf(0f, 0.3f, 4f, -7.4f)) for (i in 0 until n) { val (x, y) = at(i, t); assertEquals("$i at $t", i, Ring.hit(x, y, t, n, r)) }; assertNull("the middle is his", Ring.hit(10f, 20f, 0f, n, r)) }
-    @Test fun itGoesTheShortWay() { assertEquals(9f, Ring.to(0, 8f, n), 0.001f); assertEquals(-1f, Ring.to(8, 0f, n), 0.001f); assertEquals(3f, Ring.to(3, 2.6f, n), 0.001f); for (t in -12..12) for (i in 0 until n) { val to = Ring.to(i, t.toFloat(), n); assertEquals(i, Ring.front(to, n)); assertTrue(kotlin.math.abs(to - t) <= n / 2f) } }
-    @Test fun theRingFollowsYourFinger() { assertEquals(n / 4f, Ring.swept(0f, -1f, 1f, 0f, n), 0.001f); assertEquals("over the left side, where angles jump", 0.5f, kotlin.math.abs(Ring.swept(-1f, -0.176f, -1f, 0.176f, n)), 0.02f) }
+class GlobeTest {
+    private val n = 14; private fun Ball.run(s: Float) { repeat((s / 0.016f).toInt()) { move(0.016f) } }
+    @Test fun itComesToTheFrontAndRests() { for (i in 0 until n) { val b = Ball(n, 0); assertEquals(0, b.front); b.to(i); b.run(3f); assertEquals(i, b.front); assertTrue("$i rests", b.still); assertTrue(b.spots()[i].z > 0.9999f) } }
+    @Test fun theCrownPassesEverythingInShortSteps() { val b = Ball(n, 5); val seen = HashSet<Int>(); repeat(n) { val was = b.lie; b.step(1); val to = b.goal!!; b.run(2.5f); assertEquals(to, b.front); seen += to; val moved = b.lie.m.indices.sumOf { k -> kotlin.math.abs(b.lie.m[k] - was.m[k]).toDouble() }; assertTrue(moved > 0.1) }; assertEquals(n, seen.size); assertEquals(5, b.front)
+        b.step(3); b.step(-3); assertEquals(5, b.goal); for (k in listOf(9, 14, 15, 18)) { val way = GlobeMath.tour(k); assertEquals((0 until k).toSet(), way.toSet()); val p = List(k) { GlobeMath.place(it, k) }; val far = way.indices.maxOf { val a = p[way[it]]; val c = p[way[(it + 1) % k]]; kotlin.math.acos((a.x * c.x + a.y * c.y + a.z * c.z).coerceIn(-1f, 1f)) }; assertTrue("$k: $far", far < 1.9f) } }
+    @Test fun thrownItRunsOutAndSettles() { val b = Ball(n, 0); b.hold(); repeat(8) { b.push(0.12f, 0.05f, 0.016f) }; assertTrue(b.speed > 4f); assertFalse("not while you hold it", b.still); b.release(); b.run(0.1f); assertNull("still running", b.goal); b.run(6f); assertTrue(b.still); assertEquals(b.goal, b.front) }
+    @Test fun slowlyPutDownItGoesToTheNearest() { val b = Ball(n, 3); b.hold(); b.push(0.06f, 0f, 0.5f); b.release(); b.run(2f); assertEquals(3, b.front); assertTrue(b.still) }
+    @Test fun withAnimationsOffItIsJustThere() { val b = Ball(n, 0); b.step(1); val g = b.goal; b.arrive(); assertEquals(g, b.front); assertTrue(b.still) }
+    @Test fun aFingerCarriesWhatItIsOn() { val l = GlobeMath.Lie(floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)); val p = GlobeMath.Spot(0f, 0f, 1f); assertTrue("right", l.roll(0.2f, 0f).of(p).x > 0.1f); assertTrue("down", l.roll(0f, 0.2f).of(p).y < -0.1f)
+        val q = GlobeMath.Spot(0.6f, -0.48f, 0.64f); val f = l.facing(q).of(q); assertEquals(1f, f.z, 0.0001f); val (r, d) = GlobeMath.toFront(q); assertTrue(r < 0 && d < 0) }
     @Test fun whatYouNeedComesFirst() { val u = mapOf(Planet.Cameras to 5, Planet.Music to 4, Planet.Update to 9); assertEquals(Planet.Update, Front.pick(true, true, u)); assertEquals(Planet.Music, Front.pick(false, true, u)); assertEquals(Planet.Cameras, Front.pick(false, false, u)); assertEquals("not from one try", Planet.Moment, Front.pick(false, false, mapOf(Planet.Cameras to 2))) }
     @Test fun theSpellBookSurvivesTheTrip() { val b = SpellBook.Book(false, mapOf("cast" to "Open\tAlfie", "up" to "a=b")); val r = SpellBook.read(SpellBook.write(b))!!; assertFalse(r.able); assertEquals("Open Alfie", r.does("cast")); assertEquals("a=b", r.does("up")); assertNull(SpellBook.read("wand:done")); assertNull(SpellBook.read("spellbook:")) }
     @Test fun theMiddleSaysOneThing() { assertEquals("Looking for your phone…", news(true, PhoneRecording(5.0, 5, 0), true)); assertEquals("Phone is recording, 1.2 km, 10:05", news(false, PhoneRecording(1200.0, 605, 0), false)); assertNull(news(false, null, false)) }
@@ -50,14 +54,14 @@ class WatchPagesTest {
         System.getProperty("screenshots.dir")?.let { d -> File(d).mkdirs(); File(d, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; a.pause().stop().destroy()
     }
     private val planets = Planet.entries - Planet.Update
-    @Composable private fun home(front: Planet, news: String? = null, song: String? = null, all: List<Planet> = planets) { val sky = remember { WatchSky() }; WatchPage(0.35f, sky) { OrbitHome(all, front, "8:24", news, sky, true, {}, {}, {}, song) } }
+    @Composable private fun home(front: Planet, news: String? = null, song: String? = null, all: List<Planet> = planets) { val sky = remember { WatchSky() }; WatchPage(0.35f, sky) { GlobeHome(all, front, "8:24", news, sky, true, {}, {}, {}, song) } }
     private fun home() = page("watch-home") { home(Planet.Moment) }
     private fun homeWithMusic() = page("watch-home-music") { home(Planet.Music, song = "Midnight on the Water") }
     private fun homeWithAnUpdate() = page("watch-home-update") { home(Planet.Update, all = Planet.entries) }
     private fun music() = page("watch-music") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(true, 9, 15, true, "Midnight on the Water", "The Example Band"), sky) {} } }
     private fun musicNotAllowed() = page("watch-music-off") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(false, 4, 15, false), sky) {} } }
     private fun magic() = Trick.entries.forEachIndexed { i, t -> page("watch-magic-${t.name.lowercase()}", 1_500) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { MagicPages(sky, { if (it == Trick.Point) null else it == Trick.Wand }, { null }, i) {} } } }
-    private fun yours() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.28.0", "On your watch", { _, _ -> }, {}, {}) } }
+    private fun yours() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.29.0", "On your watch", { _, _ -> }, {}, {}) } }
     private val book = SpellBook.Book(true, mapOf("cast" to "Open Alfie", "right" to "Next track", "circle_right" to "Play / pause", "up" to "Volume up"))
     private fun wandFirstStep() = page("watch-wand", 2_800) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(null, book, sky, {}, {}) } }
     private fun wandAwake() = page("watch-wand-awake") { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(WandService.Shown("", WandService.Step.Awake), book, sky, {}, {}) } }

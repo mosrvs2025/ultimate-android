@@ -1,5 +1,6 @@
 package app.ultimate.files
 
+import app.ultimate.core.alive.LinearProgressIndicator
 import app.ultimate.core.glassFill
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.clickable
@@ -67,20 +68,20 @@ import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import app.ultimate.core.alive.Button
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -512,7 +513,7 @@ private fun FilesHome(root: File, recent: List<Entry>, onCategory: (String, Set<
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Text("${formatBytes(used)} / ${formatBytes(total)}", style = MaterialTheme.typography.labelMedium)
-                    androidx.compose.material3.LinearProgressIndicator(progress = { used.toFloat() / total.coerceAtLeast(1) }, Modifier.width(96.dp).padding(top = 6.dp))
+                    LinearProgressIndicator(progress = { used.toFloat() / total.coerceAtLeast(1) }, Modifier.width(96.dp).padding(top = 6.dp))
                 }
             }
             androidx.compose.material3.HorizontalDivider(Modifier.padding(start = 56.dp))

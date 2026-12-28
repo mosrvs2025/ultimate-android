@@ -16,13 +16,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Straighten
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf

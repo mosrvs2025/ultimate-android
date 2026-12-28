@@ -114,8 +114,8 @@ class HomeScenesShotsTest {
         assertEquals("turning by itself isn't remembered as yours", null, repo.dialAt)
         // A tap on the words says why, and changes nothing.
         compose.onNodeWithText("Because Civic connected").performClick(); settle(); compose.onNodeWithText("Keep it").assertIsDisplayed().performClick(); settle()
-        compose.onNodeWithText("Because Civic connected").assertIsDisplayed()
-        compose.onNodeWithText("Undo").performClick(); settle()
+        // Put away, only the card goes; undone, home is as it was.
+        compose.onNodeWithText("Because Civic connected").performClick(); settle(); compose.onNodeWithText("Undo").performClick(); settle()
         gone("Because Civic connected"); gone("Drive mode")
         compose.onNode(hasContentDescription("Dial, on Note", substring = true)).assertExists()
     }
@@ -132,7 +132,7 @@ class HomeScenesShotsTest {
 
     @Test fun theEveningDimsAndTwoUndosSwitchItOff() {
         val repo = home(evening); compose.onNodeWithText("Winding down").assertIsDisplayed(); compose.onNodeWithText("Stand-up").assertIsDisplayed(); save("scene-evening")
-        compose.onNodeWithText("Undo").performClick(); settle(); gone("Winding down"); assertTrue(SceneKind.Evening in repo.settings.value.scenes); save("scene-undone")
+        val now = app.ultimate.launcher.HomeScenes.pick(evening, SceneKind.entries.toSet(), repo.sceneMemory.value)!!; repo.undoScene(now); settle(); gone("Winding down"); assertTrue(SceneKind.Evening in repo.settings.value.scenes); save("scene-undone")
         val next = app.ultimate.launcher.HomeScenes.pick(evening.copy(now = at(22, 40, 1), alarm = null), SceneKind.entries.toSet(), repo.sceneMemory.value)!!
         repo.sceneShown(next); assertTrue(repo.undoScene(next)); assertTrue(SceneKind.Evening !in repo.settings.value.scenes)
         // Kept: a restart doesn't bring it back.
@@ -150,7 +150,7 @@ class HomeScenesShotsTest {
 
     @Test fun crowdedHomeFoldsUntilTheFavouritesFit() {
         crowded(); repeat(8) { settle(300) }; save("home-crowded")
-        compose.onNodeWithText("Winding down").assertIsDisplayed(); gone("Stand-up")
+        compose.onNodeWithText("Winding down").assertIsDisplayed(); gone("Stand-up"); compose.onNode(hasContentDescription("Dial, on", substring = true)).assertExists()
         compose.onNodeWithText("YouTube").assertIsDisplayed(); compose.onNodeWithText("Chrome").assertIsDisplayed()
         assertTrue("${box("Chrome")} ${dockTop()}", box("Chrome").bottom <= dockTop()); assertTrue(box("YouTube").height > 20f)
         // Opening it again is one tap, and the player gives way instead.
@@ -158,7 +158,19 @@ class HomeScenesShotsTest {
         compose.onNodeWithText("Stand-up").assertIsDisplayed(); compose.onNodeWithContentDescription("Show all of the player").assertIsDisplayed()
         compose.onNodeWithContentDescription("Show all of the player").performClick(); repeat(8) { settle(300) }; save("home-crowded-all")
         compose.onNodeWithContentDescription("Next").assertIsDisplayed()
-        compose.onNodeWithText("Undo").performClick(); repeat(8) { settle(300) }; compose.onNodeWithText("YouTube").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Put this away").performClick(); repeat(8) { settle(300) }; gone("Winding down"); compose.onNodeWithText("YouTube").assertIsDisplayed()
+    }
+
+    /** The home that was sent in: something paused, the evening card and your steps. The dial stays, and the card goes with a push and comes back tomorrow. */
+    @Test fun theDialStaysInTheEvening() {
+        fun dial() = compose.onNode(hasContentDescription("Dial, on", substring = true))
+        val repo = home(evening.copy(battery = 25, alarm = null, events = listOf(event("Work", at(17, 30, 1)))), { it.copy(cards = setOf(app.ultimate.launcher.HomeCard.Activity), favouritesShown = 3) }, more = { r -> r.playingFixed = LiveLine.Playing("A long talk about tools", "Workshop Weekly", false, "demo.youtube"); r.seedCards(app.ultimate.launcher.CardData(activity = HomeCardsShotsTest().activity(), at = 1)) })
+        repeat(8) { settle(300) }; save("home-evening-dial"); compose.onNodeWithText("Winding down").assertIsDisplayed(); dial().assertExists()
+        // Folded by you, it comes folded the next evening too.
+        compose.onNodeWithText("Winding down").performClick(); repeat(8) { settle(300) }; save("home-evening-open"); compose.onNodeWithText("Tomorrow at 5:30 pm").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Make it small").performClick(); repeat(8) { settle(300) }; gone("Tomorrow at 5:30 pm"); dial().assertExists(); assertTrue(SceneKind.Evening in repo.sceneMemory.value.small)
+        compose.onNodeWithText("Winding down").performTouchInput { down(center); repeat(8) { moveBy(Offset(60f, 0f)) }; up() }; repeat(8) { settle(300) }; gone("Winding down"); save("home-evening-away"); dial().assertExists()
+        assertTrue("still on", SceneKind.Evening in repo.settings.value.scenes); assertTrue("back tomorrow", app.ultimate.launcher.HomeScenes.pick(evening.copy(now = at(22, 40, 1), alarm = null), SceneKind.entries.toSet(), repo.sceneMemory.value) != null)
     }
 
     @Test @Config(qualifiers = "w384dp-h700dp-notnight-xxhdpi") fun crowdedOnAShortScreen() { crowded(); repeat(10) { settle(300) }; save("home-crowded-short"); assertTrue(box(compose.onAllNodes(hasContentDescription("YouTube", substring = true) or androidx.compose.ui.test.hasText("YouTube"))[0]).bottom <= dockTop() + 1f) }
@@ -176,12 +188,12 @@ class HomeScenesShotsTest {
     }
     @Test fun drivingWithEverythingOn() {
         drivingHome(card = true); repeat(12) { settle(300) }; save("home-driving")
-        compose.onNodeWithText("Suno").assertIsDisplayed(); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
+        compose.onNodeWithText("Suno").assertIsDisplayed(); compose.onNodeWithText("Set up for the car").assertIsDisplayed(); iconsAreBig()
     }
     /** With the camera floating on top there is no driving card, so the slim one has the music. */
     @Test fun drivingWithoutTheCard() {
         drivingHome(card = false); repeat(12) { settle(300) }; save("home-driving-slim")
-        compose.onNodeWithText("Suno").assertIsDisplayed(); assertTrue(compose.onAllNodesWithText("Maps").fetchSemanticsNodes().size >= 2); compose.onNodeWithText("Undo").assertIsDisplayed(); iconsAreBig()
+        compose.onNodeWithText("Suno").assertIsDisplayed(); assertTrue(compose.onAllNodesWithText("Maps").fetchSemanticsNodes().size >= 2); compose.onNodeWithContentDescription("Put this away").assertIsDisplayed(); iconsAreBig()
     }
 
     @Test fun earphones() {

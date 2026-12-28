@@ -1,5 +1,6 @@
 package app.ultimate.vision
 
+import app.ultimate.core.alive.FilledTonalButton
 import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -98,7 +99,7 @@ internal fun RingLight(on: Boolean) {
 @Composable
 internal fun DarkHint(on: Boolean, onToggle: () -> Unit) {
     val dark by CameraLight.dark.collectAsState()
-    if (dark || on) androidx.compose.material3.FilledTonalButton(onToggle) { androidx.compose.material3.Text(if (on) "💡 Ring light on" else "🌙 It's dark: light my face") }
+    if (dark || on) FilledTonalButton(onToggle) { androidx.compose.material3.Text(if (on) "💡 Ring light on" else "🌙 It's dark: light my face") }
 }
 
 /** Average brightness (0..1) of a sparse grid of the picture's pixels. */

@@ -1,5 +1,6 @@
 package app.ultimate.pluck.ui
 
+import app.ultimate.core.alive.FilterChip
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -26,15 +27,15 @@ import kotlinx.coroutines.launch
 import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -239,8 +240,8 @@ private fun FoundFeatures(item: Cleanup, c: PluckController) {
         Column {
             Text(g.text, style = MaterialTheme.typography.bodySmall, color = if (mark == app.ultimate.pluck.model.GapMark.Skip) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.onSurface)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                androidx.compose.material3.FilterChip(mark == app.ultimate.pluck.model.GapMark.Need, { c.markGap(scan.pkg, g.text, if (mark == app.ultimate.pluck.model.GapMark.Need) null else app.ultimate.pluck.model.GapMark.Need) }, { Text("Need it") })
-                androidx.compose.material3.FilterChip(mark == app.ultimate.pluck.model.GapMark.Skip, { c.markGap(scan.pkg, g.text, if (mark == app.ultimate.pluck.model.GapMark.Skip) null else app.ultimate.pluck.model.GapMark.Skip) }, { Text("Don't need") })
+                FilterChip(mark == app.ultimate.pluck.model.GapMark.Need, { c.markGap(scan.pkg, g.text, if (mark == app.ultimate.pluck.model.GapMark.Need) null else app.ultimate.pluck.model.GapMark.Need) }, { Text("Need it") })
+                FilterChip(mark == app.ultimate.pluck.model.GapMark.Skip, { c.markGap(scan.pkg, g.text, if (mark == app.ultimate.pluck.model.GapMark.Skip) null else app.ultimate.pluck.model.GapMark.Skip) }, { Text("Don't need") })
                 Text(g.kind.label, Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
             }
         }

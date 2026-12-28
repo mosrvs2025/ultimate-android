@@ -1,5 +1,8 @@
 package app.ultimate.health
 
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.OutlinedButton
+import app.ultimate.core.alive.FilterChip
 import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.layout.Spacer
@@ -38,13 +41,13 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MonitorHeart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
+import app.ultimate.core.alive.IconButton
+import app.ultimate.core.alive.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Switch
+import app.ultimate.core.alive.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -276,16 +279,16 @@ private fun FoodCard() {
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("💧 ${now.glasses} of ${FoodJournal.WATER_GOAL} glasses", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            androidx.compose.material3.OutlinedButton({ water = store.setWater(today, now.glasses - 1) }, enabled = now.glasses > 0) { Text("−") }
+            OutlinedButton({ water = store.setWater(today, now.glasses - 1) }, enabled = now.glasses > 0) { Text("−") }
             Spacer(Modifier.width(8.dp))
-            androidx.compose.material3.FilledTonalButton({ water = store.setWater(today, now.glasses + 1) }) { Text("+ Glass") }
+            FilledTonalButton({ water = store.setWater(today, now.glasses + 1) }) { Text("+ Glass") }
         }
-        androidx.compose.material3.LinearProgressIndicator({ (now.glasses.toFloat() / FoodJournal.WATER_GOAL).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
+        LinearProgressIndicator({ (now.glasses.toFloat() / FoodJournal.WATER_GOAL).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
         if (now.entries.isEmpty()) Text("Nothing logged today. Tap Add to note a meal or snack.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         now.entries.forEach { e ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) { Text(e.text, style = MaterialTheme.typography.bodyMedium); Text(e.meal + (e.kcal?.let { " · $it kcal" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                androidx.compose.material3.TextButton({ entries = store.remove(e.id) }) { Text("✕") }
+                TextButton({ entries = store.remove(e.id) }) { Text("✕") }
             }
         }
         Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
@@ -303,7 +306,7 @@ private fun AddFoodDialog(onDismiss: () -> Unit, onAdd: (String, String, Int?) -
     androidx.compose.material3.AlertDialog(
         onDismissRequest = onDismiss, title = { Text("Add to today") },
         text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FoodJournal.MEALS.forEach { m -> androidx.compose.material3.FilterChip(meal == m, { meal = m }, { Text(m) }) } }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FoodJournal.MEALS.forEach { m -> FilterChip(meal == m, { meal = m }, { Text(m) }) } }
             androidx.compose.material3.OutlinedTextField(text, { text = it }, label = { Text("What was it?") }, singleLine = true)
             androidx.compose.material3.OutlinedTextField(kcal, { kcal = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("Calories (optional)") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
         } },

@@ -1,5 +1,6 @@
 package app.ultimate.voice.say
 
+import app.ultimate.core.alive.LinearProgressIndicator
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -19,7 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Switch
+import app.ultimate.core.alive.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -89,7 +90,7 @@ internal fun ModelRow(s: VoiceModel.State, forAll: Boolean, v: AlfieVoice, ink: 
         VoiceModel.State.Missing -> Say("Let ${v.label} say everything", "His usual lines work now. Answers use your phone's voice until you get this: 92 MB, once. After that nothing he says leaves your phone.", "Get it", get)
         is VoiceModel.State.Getting -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(tile).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Getting the voice… ${(s.part * 100).toInt()}%", color = ink, fontSize = 15.sp)
-            androidx.compose.material3.LinearProgressIndicator(progress = { s.part }, Modifier.fillMaxWidth(), color = accent, trackColor = accent.copy(alpha = 0.18f))
+            LinearProgressIndicator(progress = { s.part }, Modifier.fillMaxWidth(), color = accent, trackColor = accent.copy(alpha = 0.18f))
         }
         VoiceModel.State.Trying -> Say("Trying it out…", "He is timing himself on this phone.")
         is VoiceModel.State.Failed -> Say("That didn't work", s.why, "Try again", get)

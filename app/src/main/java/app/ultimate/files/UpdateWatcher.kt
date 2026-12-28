@@ -1,5 +1,6 @@
 package app.ultimate.files
 
+import app.ultimate.core.alive.CircularProgressIndicator
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.height
@@ -219,7 +220,7 @@ class UpdateInstallActivity : ComponentActivity() {
                         val p = progress.value
                         androidx.compose.foundation.layout.Box(contentAlignment = androidx.compose.ui.Alignment.Center) {
                             val ring = androidx.compose.ui.Modifier.size(132.dp)
-                            if (p == null) androidx.compose.material3.CircularProgressIndicator(ring) else androidx.compose.material3.CircularProgressIndicator(progress = { p }, modifier = ring)
+                            if (p == null) CircularProgressIndicator(ring) else CircularProgressIndicator(progress = { p }, modifier = ring)
                             // He is the one being updated, so he is here for it.
                             val look = app.ultimate.orb.Buddy.look(this@UpdateInstallActivity)
                             if (app.ultimate.BuildConfig.HAS_ORB && look != app.ultimate.orb.BuddyLook.Plain) app.ultimate.orb.BuddyFace(look, if (p == null) app.ultimate.orb.Mood.Curious else app.ultimate.orb.Mood.Happy, androidx.compose.ui.Modifier.size(96.dp))

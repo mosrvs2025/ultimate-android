@@ -1,5 +1,6 @@
 package app.ultimate.pluck.ui
 
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
@@ -32,19 +33,19 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Storefront
-import androidx.compose.material3.AssistChip
+import app.ultimate.core.alive.AssistChip
 import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import app.ultimate.core.alive.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.SuggestionChip
+import app.ultimate.core.alive.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
@@ -282,7 +283,7 @@ private fun TrackersCard(vm: PluckController, item: AppItem, detail: AppDetail) 
                         Text("Why so many?", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         if (facts.mediation == null) {
                             Text("This result is from an older scan that did not look for mediation.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            androidx.compose.material3.TextButton({ vm.rescan(item) }) { Text("Analyze again") }
+                            TextButton({ vm.rescan(item) }) { Text("Analyze again") }
                         } else {
                             Explainer.why(ads, others, facts.mediation, role).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
                         }
@@ -328,6 +329,6 @@ private fun TrackersCard(vm: PluckController, item: AppItem, detail: AppDetail) 
             "Found by searching the app's code for known SDK names. Renamed SDKs can be missed, and a match shows the code is present, not in use.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline,
         )
-        androidx.compose.material3.TextButton({ vm.closeDetail(); vm.openPage(Page.Trackers) }) { Text("Compare with all your apps") }
+        TextButton({ vm.closeDetail(); vm.openPage(Page.Trackers) }) { Text("Compare with all your apps") }
     }
 }

@@ -179,14 +179,16 @@ fun GooeySwitch(checked: Boolean, onCheckedChange: ((Boolean) -> Unit)?, modifie
     val tail by animateFloatAsState(goal, moveSpec(motion, Spring.StiffnessVeryLow), label = "thumbTail")
     val track by animateColorAsState(if (checked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest, label = "track")
     val thumb by animateColorAsState(if (checked) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.outline, label = "thumbC")
-    val edge = MaterialTheme.colorScheme.outline
+    val edge = MaterialTheme.colorScheme.outline; val alive = LocalAlive.current != null
+    // At rest the drops lie on top of each other, so only a moving thumb needs the merge.
+    val moving = kotlin.math.abs(tail - goal) > 0.002f || kotlin.math.abs(pos - goal) > 0.002f
     val toggle = if (onCheckedChange != null) Modifier.toggleable(checked, enabled = enabled, role = Role.Switch) { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove); onCheckedChange(it) } else Modifier
     Box(modifier.minimumInteractiveComponentSize().then(toggle).alpha(if (enabled) 1f else 0.38f), contentAlignment = Alignment.Center) {
         Box(Modifier.size(52.dp, 32.dp).drawBehind {
-            drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2))
+            drawRoundRect(track, cornerRadius = CornerRadius(size.height / 2)); if (alive && pos > 0f) drawRoundRect(AliveColors.flow, cornerRadius = CornerRadius(size.height / 2), alpha = pos.coerceIn(0f, 1f))
             if (pos < 1f) drawRoundRect(edge.copy(alpha = 1f - pos), topLeft = Offset(1.dp.toPx(), 1.dp.toPx()), size = Size(size.width - 2.dp.toPx(), size.height - 2.dp.toPx()), cornerRadius = CornerRadius(size.height / 2), style = Stroke(2.dp.toPx()))
         }) {
-            Canvas(Modifier.matchParentSize().gooey(6f)) {
+            Canvas(Modifier.matchParentSize().then(if (moving) Modifier.gooey(6f) else Modifier)) {
                 // The thumb swells mid-way and drags two smaller drops behind it, which it swallows when it lands.
                 val r = GooeyMath.lerp(8.dp.toPx(), 12.dp.toPx(), pos.coerceIn(0f, 1.2f)) * GooeyMath.swell(pos, 0.25f)
                 val inset = 16.dp.toPx()
@@ -215,7 +217,7 @@ fun GooeyProgress(progress: () -> Float, modifier: Modifier = Modifier, color: C
     val working = live && motion && p > 0.005f && p < 0.995f
     val bob = if (working) rememberInfiniteTransition(label = "bob").animateFloat(0f, 1f, infiniteRepeatable(tween(900, easing = LinearEasing), RepeatMode.Reverse), label = "bob").value else 0f
     Box(modifier.defaultMinSize(minHeight = 6.dp).progressSemantics(p).drawBehind { drawRoundRect(trackColor, cornerRadius = CornerRadius(size.height / 2)) }) {
-        Spacer(Modifier.matchParentSize().gooey(3f).drawBehind {
+        Spacer(Modifier.matchParentSize().then(if (working || kotlin.math.abs(head - body) > 0.002f) Modifier.gooey(3f) else Modifier).drawBehind {
             val h = size.height
             if (head > 0.001f) drawRoundRect(fill, size = Size((size.width * head).coerceAtLeast(h), h), cornerRadius = CornerRadius(h / 2))
             if (body > 0.001f) drawRoundRect(fill, topLeft = Offset(0f, h * 0.2f), size = Size((size.width * body).coerceAtLeast(h), h * 0.6f), cornerRadius = CornerRadius(h / 2))

@@ -32,7 +32,10 @@ internal object RoomMath {
     /** Between two icons, and around one: what makes a finger's room of it. */
     const val SPACE = 8f; const val AROUND = 12f
 
-    fun next(level: Int, room: Float, need: Float): Int = if (room + 0.5f < need && level < ICONS) level + 1 else level
+    /** The least height the dial beside the favourites needs. */
+    const val DIAL = 170f
+    /** [side]: there is a dial beside the favourites. The cards make room for it too, but the favourites never turn into icons for it. */
+    fun next(level: Int, room: Float, need: Float, side: Boolean = false): Int = if (room + 0.5f < need && level < ICONS || side && room < DIAL && level < CARDS) level + 1 else level
 }
 
 /** How far home is folded now, remembered for each set of things on it, so coming home doesn't fold it all over again. */
@@ -62,7 +65,7 @@ internal class HomeRoom {
      * everything opens and folds only as far as it really must. That can't go round in circles: icons give nothing else on home more room, so
      * with this much of it the names are never folded in the first place.
      */
-    fun settled(room: Float, need: Float, names: Float = Float.MAX_VALUE) { val n = if (level >= RoomMath.ICONS && room >= names + 4f) 0 else RoomMath.next(level, room, need); if (n != level) { level = n; known?.let { levels[it] = n } } }
+    fun settled(room: Float, need: Float, names: Float = Float.MAX_VALUE, side: Boolean = false) { val n = if (level >= RoomMath.ICONS && room >= names + 4f) 0 else RoomMath.next(level, room, need, side); if (n != level) { level = n; known?.let { levels[it] = n } } }
 
     val sceneFolded get() = !(sceneOpen ?: (level < RoomMath.SCENE))
     val musicSmall get() = !(musicOpen ?: (level < RoomMath.MUSIC))

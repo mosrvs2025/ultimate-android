@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.core.alive.TextButton
 import app.ultimate.alfie.PlanCatch
 import app.ultimate.drive.ParkTalk
 
@@ -433,7 +434,7 @@ class OrbService : Service() {
                 // A splat takes a moment before it can be shaken off: the end of the same jerk doesn't do it.
                 going == Going.Stuck -> if (splat.t > 0.7f) { after = Play.ShookOff; peel() }
                 going == Going.Gone || going == Going.Flying || going == Going.Hanging -> Unit
-                else -> { lift(); after = null; thrown = true; jolted = true; body.throwIt(f.vx * density, f.vy * density) }
+                else -> { rouse(); lift(); after = null; thrown = true; jolted = true; body.throwIt(f.vx * density, f.vy * density) }
             }
             Felt.Falling -> if (going != Going.Stuck && going != Going.Gone) { lift(); after = Play.Fell; thrown = false; jolted = true; floatT = 3f; feels.value = Mood.Whoa; body.throwIt(body.vx * 0.3f + 90 * density, body.vy * 0.3f - 260 * density); spin.v = 200f }
             Felt.Landed -> floatT = 0f
@@ -784,9 +785,35 @@ class OrbService : Service() {
         if (Buddy.banter(this)) speak(line); return true
     }
 
+    // ---- He was asleep ----
+
+    /** He slept when this began, and hasn't said so yet. */
+    private var roused = false; private var yelped = false; private var wokeAt = 0L
+    /** Whatever touched or shook him: if he was asleep he is awake at once, and remembers that he was. */
+    private fun rouse() {
+        touched = SystemClock.elapsedRealtime(); val slept = mood.value == Mood.Sleepy && thought.value == null
+        mind.value = mind.value.copy(idleMs = 0); if (feels.value == Mood.Sleepy) feels.value = null
+        if (slept) { roused = true; yelped = false; feels.value = Mood.Whoa }
+    }
+    /** What he says about being woken, with the one thing worth knowing and what he can do. False when this is no moment to talk. */
+    private fun woken(p: Play): Boolean {
+        if (!Buddy.banter(this) || look.value == BuddyLook.Plain || app?.inApp?.value == true || bloomView != null || Buddy.voice.value != null || thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return false
+        val now = SystemClock.elapsedRealtime(); val how = WakeTalk.how(p, if (wokeAt > 0) now - wokeAt else null); wokeAt = now
+        val line = PlayTalk.line(how, 1, lately, temper = Buddy.style(this).temper); lately += line; while (lately.size > 12) lately.removeAt(0)
+        speak(line); scope.launch {
+            val f = kotlinx.coroutines.withTimeoutOrNull(700) { withContext(Dispatchers.IO) { runCatching { DayReader.read(this@OrbService, mind.value.battery, mind.value.charging, 0) }.getOrNull() } }
+            if (thought.value?.let { it.kind != ThoughtKind.Play } == true || going == Going.Finger || going == Going.Flying || Buddy.voice.value != null) return@launch
+            val n = Buddy.news.value; think(WakeTalk.thought(line, WakeTalk.news(f, n), n, talks(), "woke:$now"), 9_000)
+        }; return true
+    }
+    /** Back to sleep, until something wakes him again. */
+    private fun nap() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo(); feels.value = Mood.Sleepy } }
+
     /** A few words about what you just did, in a bubble, and out loud when that is on and the phone isn't silenced or playing something. */
     private fun say(p: Play) {
         if (Travel.away.value != null) return
+        // Stuck to a wall he only wants off; he tells once he is down.
+        if (roused && p != Play.Splat) { roused = false; if (woken(p)) return }; if (p == Play.Woken) return
         if (offerGame(p)) return
         // Turning the phone is something you do all day: it says so now and then. A jerk gets a word every other time.
         if (p == Play.Turned || p == Play.Tipped) { val t = SystemClock.elapsedRealtime(); if (saidTurn > 0 && t - saidTurn < 180_000) return; saidTurn = t }
@@ -795,6 +822,8 @@ class OrbService : Service() {
         // Something that matters is being said: that stays.
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
         val line = PlayTalk.line(p, streak, lately, temper = Buddy.style(this).temper); lately += line; while (lately.size > 12) lately.removeAt(0)
+        // Nice to him: he shows what goes with his clothes.
+        if (p == Play.Petted || p == Play.HighFive || p == Play.Caught) scope.launch { Buddy.act.play(Buddy.style(this@OrbService)) }
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
         speak(line)
     }
@@ -861,7 +890,7 @@ class OrbService : Service() {
                 MotionEvent.ACTION_DOWN -> {
                     if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
                     stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
-                    downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; touched = SystemClock.elapsedRealtime()
+                    downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; rouse()
                     if (!caught) v.postDelayed(hold, 420)
                     strokes.start(e.rawX / density, e.rawY / density, e.eventTime); petted = false
                     v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
@@ -877,6 +906,8 @@ class OrbService : Service() {
                             // You feel him getting wound up: a click once he will stick, a tick for every fifth of it, and a thump when he can go right through.
                             if (wound >= 1f && was < 1f) { v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); feels.value = Mood.Dizzy } else if (wound >= meter.wall.part && was < meter.wall.part) v.performHapticFeedback(android.view.HapticFeedbackConstants.CONTEXT_CLICK) else if ((wound * 5).toInt() > (was * 5).toInt()) v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
                             else if (wound < 1f && was >= 1f && feels.value == Mood.Dizzy) feels.value = null }
+                        // Wound up out of his sleep: you hear it before you let go.
+                        if (roused && !yelped && wound >= 0.3f) { yelped = true; if (Buddy.banter(this@OrbService) && look.value != BuddyLook.Plain && !DayReader.hushed(this@OrbService)) speak(PlayTalk.line(Play.SpunAwake, 1, lately)) }
                         if (playing) meter.pull((if (wound >= 1f) Body.flick(path, Body.SNAP) else Body.flick(path)).let { (px, py) -> kotlin.math.hypot(px, py) / density }, wound)
                         val (tx, ty) = targetCenter()
                         // The ✕ only comes up low on the screen, and only takes it once you have held still there. Thrown past it, it flies on.
@@ -908,18 +939,19 @@ class OrbService : Service() {
                                 if (!DayReader.hushed(this@OrbService)) { if (!playing) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); threw = speed; if (Power.on(this@OrbService)) meter.release(speed) }
                                 val t = SystemClock.elapsedRealtime(); streak = if (t - threwAt < 25_000) streak + 1 else 1; if (streak == 1) offered = false; threwAt = t }
                             // Where you let go, not where it has got to on its way there.
-                            else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y); if (petted) after = Play.Petted }
+                            else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y); if (petted) after = Play.Petted else if (roused) after = Play.Woken }
                         }
                     } else if (stuck) { after = Play.Peeled; peel() }
                     else if (caught) resting().let { (x, y) -> goTo(x, y); if (midair) after = Play.Caught }
-                    else if (e.actionMasked == MotionEvent.ACTION_UP && !held) when {
+                    // A tap is already answered by what it opens.
+                    else if (e.actionMasked == MotionEvent.ACTION_UP && !held) { roused = false; if (feels.value == Mood.Whoa) feels.value = null; when {
                         // Peeking: a tap brings it out first.
                         tucked.value -> { out(); snapToEdge(v) }
                         // On the number: what it counts.
                         Buddy.news.value > 0 && e.x > orbPx * 0.52f && e.y < orbPx * 0.48f -> news()
                         talks() -> VoiceActivity.open(this@OrbService)
                         else -> bloom()
-                    }
+                    } } else { roused = false; if (feels.value == Mood.Whoa) feels.value = null }
                 }
             }
             return true
@@ -972,6 +1004,8 @@ class OrbService : Service() {
 
     private val look by lazy { MutableStateFlow(Buddy.look(this)) }
     private val mood = MutableStateFlow(Mood.Calm)
+    /** What his mood comes from. */
+    private val mind = MutableStateFlow(BuddyMind.Facts())
     private val tucked by lazy { MutableStateFlow(prefs.getBoolean("tucked", false)) }
     private var touched = SystemClock.elapsedRealtime()
     /** Whether a tap talks. Without a face it stays the orb it was: a tap opens the tools. */
@@ -980,7 +1014,6 @@ class OrbService : Service() {
     /** What it notices: the voice card, work, new notifications, music, the battery and the hour. Looked at only while the screen is on. */
     private fun watchMood() {
         scope.launch { Buddy.looks.collect { it?.let { l -> look.value = l } } }
-        val seen = MutableStateFlow(BuddyMind.Facts())
         scope.launch {
             val power = getSystemService(android.os.PowerManager::class.java)
             while (true) {
@@ -988,12 +1021,12 @@ class OrbService : Service() {
                     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
                     val music = withContext(Dispatchers.IO) { OrbMedia.playing(this@OrbService) }
-                    seen.value = BuddyMind.Facts(music = music, battery = level, charging = (b?.getIntExtra("plugged", 0) ?: 0) != 0, hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), idleMs = SystemClock.elapsedRealtime() - touched)
+                    mind.value = BuddyMind.Facts(music = music, battery = level, charging = (b?.getIntExtra("plugged", 0) ?: 0) != 0, hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY), idleMs = SystemClock.elapsedRealtime() - touched)
                 }
                 delay(12_000)
             }
         }
-        scope.launch { combine(seen, combine(Buddy.voice, feels, Buddy.pep) { v, x, p -> (v ?: x) to p }, busy, Buddy.news, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v.first, battery = v.second.level ?: f.battery, charging = if (v.second.level == null) f.charging else v.second.charging, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
+        scope.launch { combine(mind, combine(Buddy.voice, feels, Buddy.pep) { v, x, p -> (v ?: x) to p }, busy, Buddy.news, tucked) { f, v, w, n, t -> BuddyMind.mood(f.copy(voice = v.first, battery = v.second.level ?: f.battery, charging = if (v.second.level == null) f.charging else v.second.charging, working = w, news = n > 0, tucked = t)) }.collect { mood.value = it } }
     }
 
     // ---- What it has on its mind ----
@@ -1154,6 +1187,8 @@ class OrbService : Service() {
             ThoughtDo.Diary -> { goAway(); runCatching { startActivity(Intent().setClassName(this, "app.ultimate.alfie.ChatActivity").putExtra("diary", c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
             ThoughtDo.Plan -> { goAway(); PlanCatch.by(c.arg)?.let { p -> runCatching { startActivity(PlanCatch.entry(p)) }.orSay(this); PlanCatch.drop(p.key) } }
             ThoughtDo.NoPlan -> { PlanCatch.drop(c.arg); goAway() }
+            ThoughtDo.Talk -> { goAway(); VoiceActivity.open(this) }
+            ThoughtDo.Nap -> nap()
             ThoughtDo.Night -> { goAway(); runCatching { NightActivity.open(this) }.orSay(this) }
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
@@ -1520,7 +1555,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value, outfit = Buddy.outfit.collectAsState().value)
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, act = Buddy.act, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value, outfit = Buddy.outfit.collectAsState().value)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.
@@ -1557,8 +1592,8 @@ internal const val HOLD_OVER = 450L
 internal fun AwayCard(onBack: () -> Unit, onHour: () -> Unit) {
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Color(0xFF171B22)).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Text("${Called.now} is off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        androidx.compose.material3.TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
-        androidx.compose.material3.TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
+        TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
+        TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
     }
 }
 

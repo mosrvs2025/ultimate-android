@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.ToolLaunch
 import app.ultimate.core.alive.houseTitle
 import app.ultimate.core.LocalAlive
 import app.ultimate.core.alive.housePane
@@ -50,12 +51,12 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.AlertDialog
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -405,8 +406,12 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initial
         Unit
     }
 
+    val pages = app.tools.firstOrNull { it.id == "journal" }
+
     YouTodayContent(
         state = uiState,
+        onWriteAbout = pages?.let { j -> { center -> app.shell.open(j, ToolLaunch(query = "center:${center.id}")) } },
+        onRise = pages?.let { j -> { app.shell.open(j, ToolLaunch(query = "rise")) } },
         risingLightProgress = saveLightAnim.value,
         onSelectLens = { lens = it },
         onSelectCheckInMode = { checkInMode = it },
@@ -569,6 +574,8 @@ fun YouTodayContent(
     onCallHelpline: () -> Unit = {},
     onOpenHelplineWeb: () -> Unit = {},
     onOpenHealth: () -> Unit = {},
+    onWriteAbout: ((ChakraCenter) -> Unit)? = null,
+    onRise: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val look = houseLook()
@@ -674,6 +681,8 @@ fun YouTodayContent(
                             risingLightProgress = activeRisingProgress,
                             rippleOverride = state.chakraRippleOverride,
                             breathOverride = state.chakraBreathOverride,
+                            onWrite = onWriteAbout,
+                            onRise = onRise,
                         )
                     }
                     YouTodayLens.Constellation -> {

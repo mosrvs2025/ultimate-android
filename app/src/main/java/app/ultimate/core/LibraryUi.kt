@@ -1,5 +1,6 @@
 package app.ultimate.core
 
+import app.ultimate.core.alive.OutlinedButton
 import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -36,13 +37,13 @@ import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.LaunchedEffect
@@ -122,7 +123,7 @@ fun LibraryDetailSheet(item: LibraryItem, tool: Tool, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp).padding(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(shownTitle, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (tool.canRename(item)) androidx.compose.material3.FilledTonalButton({ renaming = true }, shape = RoundedCornerShape(14.dp)) {
+                if (tool.canRename(item)) FilledTonalButton({ renaming = true }, shape = RoundedCornerShape(14.dp)) {
                     Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Rename")
                 }
             }
@@ -212,7 +213,7 @@ private fun TranscriptSection(uri: String) {
                 Text("Listening… ${((progress ?: 0f) * 100).toInt()}%", style = MaterialTheme.typography.bodySmall)
                 GooeyProgress(progress = { progress ?: 0f }, Modifier.fillMaxWidth())
             }
-            else -> androidx.compose.material3.OutlinedButton({
+            else -> OutlinedButton({
                 scope.launch {
                     progress = 0f; problem = null
                     runCatching { app.ultimate.speech.Transcriber(context).transcribe(Uri.parse(uri)) { progress = it } }

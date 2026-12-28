@@ -33,6 +33,7 @@ object Tries {
     val all = listOf(
         Trial("talk", "Just keep talking", "orb", listOf("Tap Alfie and ask him something", "When he answers, keep talking without tapping", "Talk over him once, to cut him off"), "Did he keep up with you?", to = "alfie", wait = 40),
         Trial("episode", "Your day as a film", "episode", listOf("Tap the big play button and watch", "Tap a scene twice to leave it out", "Tap Save film"), "Did it tell your day right?", wait = 20),
+        Trial("inner", "Your seven centers", "journal", listOf("Say how today was, then tap Breathe", "Follow the light to the top", "Tap how you feel"), "Did the light and your breath fit together?", wait = 150),
         Trial("journal", "Your journal", "journal", listOf("Tap Write, then Talk, and tell it about your day", "Tap My day and add something", "Go back and find your star"), "Did it write down what you said?", wait = 15),
         Trial("sight", "Look at things with him", "orb", listOf("Tap Alfie, then the eye beside Message", "Point the camera at something and ask what it is"), "Did he see it right?", need = "His brain, downloaded", to = "alfie", wait = 40),
         Trial("feel", "Count my runs", "shift", listOf("Scroll to Count my runs and pick Walking", "Put the phone in your pocket and walk for a minute", "It buzzes when it's done"), "Did it buzz and learn it?", wait = 5),

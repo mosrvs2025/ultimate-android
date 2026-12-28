@@ -1,5 +1,6 @@
 package app.ultimate.rules
 
+import app.ultimate.core.alive.AssistChip
 import app.ultimate.core.glassFill
 import android.content.Intent
 import android.net.Uri
@@ -31,20 +32,20 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import app.ultimate.core.alive.Button
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.rememberTimePickerState
@@ -150,7 +151,7 @@ private fun RulesScreen(app: UltimateApp, onExit: () -> Unit, start: String? = n
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(if (rules.isEmpty()) "Try one of these" else "More ideas", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        IDEAS.forEach { idea -> androidx.compose.material3.AssistChip({ text = idea; ask(idea) }, { Text(idea.substringBefore(',').substringBefore(" and put").take(36), maxLines = 1) }) }
+                        IDEAS.forEach { idea -> AssistChip({ text = idea; ask(idea) }, { Text(idea.substringBefore(',').substringBefore(" and put").take(36), maxLines = 1) }) }
                     }
                 }
             }

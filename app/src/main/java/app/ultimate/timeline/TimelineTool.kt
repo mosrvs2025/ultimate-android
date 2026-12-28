@@ -1,5 +1,6 @@
 package app.ultimate.timeline
 
+import app.ultimate.core.alive.DropdownMenu
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.border
 import androidx.compose.animation.animateContentSize
@@ -42,14 +43,14 @@ import androidx.compose.material.icons.rounded.PlayCircle
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -316,7 +317,7 @@ private fun FeedHeading(only: Source?, count: Int, flash: Int, onClear: () -> Un
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(bg).padding(start = 14.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (only != null) { Icon(only.icon, null, Modifier.size(18.dp), tint = only.tint()); Spacer(Modifier.width(8.dp)) }
         Text(if (only == null) "Everything · $count" else "Only ${only.label.lowercase()} · $count", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-        if (only != null) androidx.compose.material3.TextButton(onClear) { Text("Show everything") }
+        if (only != null) TextButton(onClear) { Text("Show everything") }
     }
 }
 
@@ -400,7 +401,7 @@ private fun MomentRow(m: Moment, open: Boolean, actions: MomentActions, recall: 
                 }
             }
         }
-        androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+        DropdownMenu(menu, { menu = false }) {
             actions.menu(m) { onToggle() }.forEach { a -> androidx.compose.material3.DropdownMenuItem({ Text(a.label) }, { menu = false; a.run() }) }
         }
     }

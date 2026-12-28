@@ -1,5 +1,6 @@
 package app.ultimate.home
 
+import app.ultimate.core.alive.IconButton
 import app.ultimate.core.AliveSky
 import app.ultimate.core.alive.TopAppBar
 import app.ultimate.core.PopOut
@@ -46,7 +47,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -272,7 +273,7 @@ private fun PageBar(title: String, onBack: () -> Unit) {
     TopAppBar(
         title = { Text(title) },
         navigationIcon = {
-            androidx.compose.material3.IconButton(onBack) {
+            IconButton(onBack) {
                 Icon(androidx.compose.material.icons.Icons.AutoMirrored.Rounded.ArrowBack, "Back")
             }
         },

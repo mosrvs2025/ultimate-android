@@ -1,5 +1,6 @@
 package app.ultimate.photos
 
+import app.ultimate.core.alive.FilledTonalButton
 import app.ultimate.core.glassFill
 import androidx.compose.material.icons.rounded.Edit
 import android.graphics.Bitmap
@@ -40,15 +41,15 @@ import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -237,7 +238,7 @@ private fun Done(run: PhotoManager.Run, onAgain: () -> Unit, onRename: (PhotoRes
             Text(if (run.results.isEmpty()) "Nothing was saved" else "${run.results.size} saved", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
             if (saved > 0) Text("${formatBytes(saved)} smaller, in Pictures/Ultimate", color = MaterialTheme.colorScheme.primary)
             if (run.failed > 0) Text("${run.failed} couldn't be read", color = MaterialTheme.colorScheme.error)
-            if (run.results.size == 1) androidx.compose.material3.FilledTonalButton({ renaming = run.results.first().id }, shape = RoundedCornerShape(14.dp)) {
+            if (run.results.size == 1) FilledTonalButton({ renaming = run.results.first().id }, shape = RoundedCornerShape(14.dp)) {
                 Icon(Icons.Rounded.Edit, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text("Rename")
             }
             run.results.firstOrNull()?.let { app.ultimate.core.SendTo(Uri.parse(it.uri), if (it.name.endsWith(".webp")) "image/webp" else "image/jpeg", "photos") }

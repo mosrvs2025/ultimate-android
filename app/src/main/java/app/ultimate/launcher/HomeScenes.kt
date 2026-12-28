@@ -36,7 +36,8 @@ internal data class SceneLine(val icon: SceneIcon, val title: String, val sub: S
 /** [key] is this one occasion (this drive, this evening), so undoing it never hides the next one. */
 internal data class Scene(val kind: SceneKind, val key: String, val title: String, val because: String, val lines: List<SceneLine> = emptyList(), val dockFirst: List<String> = emptyList(),
     /** Apps to start from the card with one tap, as buttons: music, then maps. */
-    val quick: List<SceneLine> = emptyList()) {
+    val quick: List<SceneLine> = emptyList(),
+    /** Its card is put away; what it did to home stays. */ val away: Boolean = false) {
     /** The dial's card this turns to. */
     val dial get() = when (kind) { SceneKind.Car -> SideFace.Drive; SceneKind.Morning -> SideFace.Next; else -> null }
     val grow get() = if (kind == SceneKind.Car) 1.18f else 1f
@@ -62,13 +63,17 @@ internal data class SceneFacts(
     val alarm: Long? = null, val battery: Int? = null, val charging: Boolean = false,
 )
 
-/** What you undid. Undoing two of a kind in a row switches that kind off; letting one run its course starts the count again. */
-internal data class SceneMemory(val undone: List<String> = emptyList(), val strikes: Map<SceneKind, Int> = emptyMap(), val seen: Map<SceneKind, String> = emptyMap()) {
+/** What you undid, put away or keep small. Undoing two of a kind in a row switches that kind off; letting one run its course starts the count again. */
+internal data class SceneMemory(val undone: List<String> = emptyList(), val strikes: Map<SceneKind, Int> = emptyMap(), val seen: Map<SceneKind, String> = emptyMap(),
+    /** Put away for this once: that is no vote against it. */ val away: List<String> = emptyList(), /** The kinds whose card you fold up. */ val small: Set<SceneKind> = emptySet()) {
     fun shown(s: Scene): SceneMemory {
         val before = seen[s.kind]
         if (before == s.key) return this
         return copy(seen = seen + (s.kind to s.key), strikes = if (before != null && before !in undone) strikes - s.kind else strikes)
     }
+
+    fun putAway(s: Scene) = if (s.key in away) this else copy(away = (away + s.key).takeLast(KEEP))
+    fun fold(k: SceneKind, small: Boolean) = copy(small = if (small) this.small + k else this.small - k)
 
     /** The memory after undoing [s], and whether that was the last straw. */
     fun undo(s: Scene): Pair<SceneMemory, Boolean> {
@@ -77,14 +82,15 @@ internal data class SceneMemory(val undone: List<String> = emptyList(), val stri
         return copy(undone = (undone + s.key).takeLast(KEEP), strikes = if (stop) strikes - s.kind else strikes + (s.kind to n)) to stop
     }
 
-    fun encode() = listOf(undone.joinToString(","), strikes.entries.joinToString(",") { "${it.key.name}=${it.value}" }, seen.entries.joinToString(",") { "${it.key.name}=${it.value}" }).joinToString("|")
+    fun encode() = listOf(undone.joinToString(","), strikes.entries.joinToString(",") { "${it.key.name}=${it.value}" }, seen.entries.joinToString(",") { "${it.key.name}=${it.value}" }, away.joinToString(","), small.joinToString(",") { it.name }).joinToString("|")
 
     companion object {
         const val STRIKES = 2; const val KEEP = 40
         fun decode(text: String?): SceneMemory {
             val p = text.orEmpty().split('|')
             fun pairs(i: Int) = p.getOrElse(i) { "" }.split(',').mapNotNull { r -> val k = SceneKind.entries.firstOrNull { it.name == r.substringBefore('=') }; if (k == null || '=' !in r) null else k to r.substringAfter('=') }
-            return SceneMemory(p[0].split(',').filter { it.isNotBlank() }, pairs(1).mapNotNull { (k, v) -> v.toIntOrNull()?.let { k to it } }.toMap(), pairs(2).toMap())
+            return SceneMemory(p[0].split(',').filter { it.isNotBlank() }, pairs(1).mapNotNull { (k, v) -> v.toIntOrNull()?.let { k to it } }.toMap(), pairs(2).toMap(),
+                p.getOrElse(3) { "" }.split(',').filter { it.isNotBlank() }, p.getOrElse(4) { "" }.split(',').mapNotNull { n -> SceneKind.entries.firstOrNull { it.name == n } }.toSet())
         }
     }
 }
@@ -131,8 +137,9 @@ internal object HomeScenes {
     /** How long before an alarm the evening begins: a night's sleep and a little time to get there. */
     private const val BEFORE_ALARM = 9 * 60
 
+    /** Put away, the evening, the morning and the earphones are over for this once. In the car only the card goes: the bigger apps and the dial stay. */
     fun pick(f: SceneFacts, on: Set<SceneKind>, memory: SceneMemory = SceneMemory()): Scene? =
-        listOf(::car, ::buds, ::morning, ::evening).firstNotNullOfOrNull { make -> make(f)?.takeIf { it.kind in on && it.key !in memory.undone } }
+        listOf(::car, ::buds, ::morning, ::evening).firstNotNullOfOrNull { make -> make(f)?.takeIf { it.kind in on && it.key !in memory.undone && (it.kind == SceneKind.Car || it.key !in memory.away) } }?.let { if (it.key in memory.away) it.copy(away = true) else it }
 
     private fun car(f: SceneFacts): Scene? = f.driveSince?.let { since ->
         Scene(SceneKind.Car, "car:$since", "Set up for the car", f.carName?.let { "Because $it connected" } ?: "Because you're moving at driving speed", dockFirst = (listOfNotNull(f.maps, f.music) + f.carMusic.map { it.first }).distinct(),

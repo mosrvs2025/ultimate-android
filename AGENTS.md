@@ -39,6 +39,8 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Before a release
 
+The watch gets something new in every release that people install, too (Maurice asked for this). Say in the notes what it is.
+
 1. Version in `app/build.gradle.kts` (and `wear/` if the watch changed), a note and a Try it for each new thing (`AboutInfo.kt`, `TryIt.kt`, `Fresh.kt`).
 2. `python3 scripts/changelog-md.py`, and `python3 scripts/tools-md.py` after the tests ran.
 3. The feature's page, `docs/CURRENT_STATE.md`, and the list below. `HandoffTest` fails when these still name an older version.
@@ -46,7 +48,7 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.80.0**. Change this in the same pull request as the work.
+As of **3.83.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -54,6 +56,9 @@ As of **3.80.0**. Change this in the same pull request as the work.
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | **Today's Episode**: your day as a short film, live and as a Studio project (`episode/`). Next: his brain wording the lines, picking clips by meaning, glasses clips, an evening offer from him | `claude/episode` | Tested here, not on a phone |
+| **His dressing room**: touch the part you want to change, clothes with weight, tricks, sun and moon (`shared/.../orb/Clothes.kt`, `Heaven.kt`, `orb/WardrobeCard.kt`) | `claude/wardrobe` | Written, being tested |
+| **One set of controls** in every screen (`core/alive/Controls.kt`) | `claude/fluid` | Being tested |
+| **One mood, seven centers**: journal, check-ins and chakras joined (`journal/Inner.kt`) | `claude/inner` | Tested here, not on a phone |
 | **Journal**: a page a day or many, a sky of stars, exports that come back in (`journal/`). Next: the sound of what you said kept beside the words, a week put together by his brain, writing from the watch, search by meaning | `claude/journal` | Tested here, not on a phone |
 | **Try it with me**: leads you through what is new, asks how it went, one report (`orb/Tries.kt`, `home/TryPanel.kt`). Next: use what comes back to fix or cut | `claude/try-with-me` | Tested here, not on a phone |
 | **Shift replay**: learns from one-minute lessons what work feels like in a pocket, counts runs and plays a shift back in 3D (`shift/Feel.kt`, `FeelService.kt`, `FeelPanel.kt`). Next: lessons from glasses clips filmed while the phone feels (clips never go into this repository), thoughts said out loud pinned to where and when, correcting a wrong guess on the ribbon, GPS outdoors to put the way on a map | `claude/shift-replay` | Tested with made-up pockets, not at work |
