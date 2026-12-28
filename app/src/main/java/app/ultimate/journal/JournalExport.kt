@@ -63,7 +63,8 @@ object JournalExport {
             if (n.endsWith(".md", true) || n.endsWith(".txt", true)) pages += Journal.page(n, String(take(z)), e.time.takeIf { it > 0 } ?: modified, zone)
             else if (Regex(".*\\.(?:jpe?g|png|webp)", RegexOption.IGNORE_CASE).matches(n)) take(z).let { b -> picture(b)?.let { p -> pics[n] = store.keep { f -> f.outputStream().use { o -> check(p.compress(Bitmap.CompressFormat.JPEG, 86, o)) } } } }
         } } else pages += Journal.page(name, String(take(from)), modified, zone)
-        fun key(p: JournalPage) = p.at / 60_000 to p.text.trim(); val had = store.load().mapTo(HashSet(), ::key); var new = 0; var old = 0
+        fun key(p: JournalPage) = p.at / 60_000 to p.text.trim()
+        val had = store.load().mapTo(HashSet(), ::key); var new = 0; var old = 0
         pages.filter { it.text.isNotBlank() || it.photos.isNotEmpty() }.forEach { p -> if (!had.add(key(p))) old++ else { checkNotNull(store.put(p.copy(photos = p.photos.mapNotNull { pics[it] }))) { "Your phone may be out of space" }; new++ } }
         return Came(new, old)
     }
