@@ -1,4 +1,4 @@
-package app.ultimate.shift
+package app.ultimate.shots
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.dp
 import app.ultimate.core.UltimateTheme
+import app.ultimate.shift.*
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -30,7 +31,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Teaching and playing back, with a made-up shift. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w384dp-h832dp-xhdpi", application = android.app.Application::class)
+@Config(sdk = [34], qualifiers = "w384dp-h832dp-xhdpi", application = android.app.Application::class)
 class FeelShotsTest {
     @get:Rule val compose = createComposeRule()
     private val r = Random(4); private val feels = mapOf("Pushing carts" to doubleArrayOf(0.1, -0.3, 0.6, -1.0, 0.7, 1.45, 0.0), "Walking" to doubleArrayOf(0.7, 0.4, -0.4, -0.8, 0.9, 1.85, 0.0), "Standing" to doubleArrayOf(-2.6, -2.5, -3.0, -3.2, 0.1, 0.0, 1.0))
