@@ -78,8 +78,10 @@ class JournalTest {
         a.put(page("2026-03-02T21:10", "# A \"good\" day: really\n\n- [x] rent\n\nLine --- with dashes #walks", 5, true, "Mom's \"place\"").copy(id = 0, photos = listOf(pic))); a.put(page("2026-03-02T21:10", "# A \"good\" day: really\nsame minute, same title").copy(id = 0)); a.put(page("2024-02-29T00:05", "Leap", 1).copy(id = 0))
         val out = ByteArrayOutputStream(); JournalExport.write(JournalAs.Notes, a.load(), a, zone, out); val names = ZipInputStream(ByteArrayInputStream(out.toByteArray())).let { z -> generateSequence { z.nextEntry?.name }.toList() }
         assertEquals(listOf("2024-02-29 0005 Leap.md", "2026-03-02 2110 A good day really.md", "2026-03-02 2110 A good day really (2).md", "photos/$pic"), names)
-        val b = JournalStore(tmp.newFolder()); fun read() = JournalExport.read("j.zip", ByteArrayInputStream(out.toByteArray()), 1, b, zone); assertEquals(JournalExport.Came(3, 0), read()); assertEquals("a second time adds nothing", JournalExport.Came(0, 3), read())
-        fun k(s: JournalStore) = s.load().map { listOf(it.at / 1000, it.text, it.mood, it.star, it.place, it.photos.size) }.sortedBy { it.toString() }; assertEquals(k(a), k(b))
+        val b = JournalStore(tmp.newFolder()); fun read() = JournalExport.read("j.zip", ByteArrayInputStream(out.toByteArray()), 1, b, zone)
+        assertEquals(JournalExport.Came(3, 0), read()); assertEquals("a second time adds nothing", JournalExport.Came(0, 3), read())
+        fun k(s: JournalStore) = s.load().map { listOf(it.at / 1000, it.text, it.mood, it.star, it.place, it.photos.size) }.sortedBy { it.toString() }
+        assertEquals(k(a), k(b))
     }
 
     @Test fun `notes from other apps come in with their date and tags`() {
