@@ -82,6 +82,8 @@ name where we have assigned one. Tested in `ConversationNotesTest`.
   editor's Volume panel, where the preview plays it live (`HushProcessor`).
 - **From the watch** (`watch/WatchTape.kt`, `TapeWire`): needs "Watch controls the phone". Starting opens a screen on the phone that says it is
   recording, over the lock screen too; without "Display over other apps" a notification asks for a tap. It never records unseen.
+
+  ![The recorder on the watch](screenshots/watch-tape-on.png)
 - **Spectrogram** (`Spectro`, `SoundTools`): 30 s around the playhead at 16 kHz, Hann-windowed 512-point FFT every 256 samples, -90 to -10 dB.
 - **Speed, loudness, format** opens the recording in Video to audio, which already does speed, normalise, fades, filters and formats.
 

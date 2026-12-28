@@ -25,26 +25,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bluetooth
-import androidx.compose.material.icons.rounded.BrightnessMedium
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.FiberManualRecord
-import androidx.compose.material.icons.rounded.FlashlightOn
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.ScreenLockPortrait
-import androidx.compose.material.icons.rounded.ScreenRotation
-import androidx.compose.material.icons.rounded.Screenshot
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.SkipNext
-import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.VerticalSplit
-import androidx.compose.material.icons.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -154,78 +135,9 @@ internal fun PanelShell(colour: Color, title: String, modifier: Modifier = Modif
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.detectTapGesturesNoop() =
     detectTapGestures { }
 
-/** What Quick tools shows. Plain values, read once when it opens and updated by the toggles themselves. */
-data class QuickToolsState(
-    val brightness: Float = 0.6f, val volume: Float = 0.4f, val sliderIsBrightness: Boolean = true, val canWriteSettings: Boolean = true,
-    val torch: Boolean = false, val muted: Boolean = false, val rotationLocked: Boolean = false,
-)
-
-/** Every button in Quick tools. [honest] is said under the grid for the ones Android doesn't let apps switch directly. */
-enum class QuickTool(val label: String, val icon: ImageVector, val honest: String = "") {
-    Wifi("Wi-Fi", Icons.Rounded.Wifi, "opens the Wi-Fi panel"),
-    Bluetooth("Bluetooth", Icons.Rounded.Bluetooth, "opens Bluetooth"),
-    Torch("Torch", Icons.Rounded.FlashlightOn),
-    Mute("Mute", Icons.Rounded.VolumeOff),
-    Rotation("Rotate", Icons.Rounded.ScreenRotation),
-    Screenshot("Capture", Icons.Rounded.Screenshot),
-    Lock("Lock", Icons.Rounded.ScreenLockPortrait),
-    Split("Split", Icons.Rounded.VerticalSplit),
-    Notifications("Alerts", Icons.Rounded.Notifications),
-    Settings("Quick set", Icons.Rounded.Tune),
-    Power("Power", Icons.Rounded.PowerSettingsNew),
-    Record("Record", Icons.Rounded.FiberManualRecord),
-}
-
-@Composable
-fun QuickToolsPanel(
-    state: QuickToolsState, colour: Color, modifier: Modifier = Modifier,
-    onSlider: (Float) -> Unit = {}, onSwitchSlider: () -> Unit = {}, onAllowBrightness: () -> Unit = {}, onGear: () -> Unit = {},
-    onMedia: (Int) -> Unit = {}, onTool: (QuickTool) -> Unit = {},
-) {
-    PanelShell(colour, "Quick tools", modifier, trailing = {
-        Icon(Icons.Rounded.Settings, "Open Ultimate", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClick = onGear).padding(6.dp))
-    }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            val bright = state.sliderIsBrightness
-            Icon(if (bright) Icons.Rounded.BrightnessMedium else Icons.Rounded.VolumeUp, if (bright) "Brightness. Tap for volume" else "Volume. Tap for brightness",
-                tint = colour, modifier = Modifier.size(38.dp).clip(CircleShape).background(Color(0x1FFFFFFF)).clickable(onClick = onSwitchSlider).padding(8.dp))
-            if (bright && !state.canWriteSettings) {
-                Text("Allow brightness", color = Color(0xFF0A0E14), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
-                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(50)).background(colour).clickable(onClick = onAllowBrightness).padding(vertical = 10.dp))
-            } else GooSlider(if (bright) state.brightness else state.volume, colour, Modifier.weight(1f), onSlider)
-        }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            MediaButton(Icons.Rounded.SkipPrevious, "Previous track") { onMedia(android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
-            Box(Modifier.size(54.dp).clip(CircleShape).background(colour).clickable { onMedia(android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }.semantics { contentDescription = "Play or pause" }, contentAlignment = Alignment.Center) {
-                Row { Icon(Icons.Rounded.PlayArrow, null, tint = Color(0xFF0A0E14), modifier = Modifier.size(22.dp)); Icon(Icons.Rounded.Pause, null, tint = Color(0xFF0A0E14), modifier = Modifier.size(22.dp)) }
-            }
-            MediaButton(Icons.Rounded.SkipNext, "Next track") { onMedia(android.view.KeyEvent.KEYCODE_MEDIA_NEXT) }
-        }
-        QuickTool.entries.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                row.forEach { t ->
-                    val on = when (t) { QuickTool.Torch -> state.torch; QuickTool.Mute -> state.muted; QuickTool.Rotation -> state.rotationLocked; else -> false }
-                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(70.dp).clip(RoundedCornerShape(16.dp)).clickable { onTool(t) }.padding(vertical = 4.dp)
-                        .semantics { contentDescription = t.label + (if (on) ", on" else "") + (if (t.honest.isNotEmpty()) ", ${t.honest}" else "") }) {
-                        Box(Modifier.size(50.dp).clip(CircleShape).background(if (on) colour else Color(0x1AFFFFFF)).border(1.dp, if (on) Color.White.copy(alpha = 0.7f) else Color(0x22FFFFFF), CircleShape), contentAlignment = Alignment.Center) {
-                            Icon(t.icon, null, tint = if (on) Color(0xFF0A0E14) else Color.White, modifier = Modifier.size(22.dp))
-                        }
-                        Text(t.label, color = if (on) Color.White else Liquid.dim, fontSize = 11.sp, maxLines = 1, modifier = Modifier.padding(top = 5.dp))
-                    }
-                }
-            }
-        }
-        Text("Wi-Fi and Bluetooth open their panels (Android doesn't let apps switch them).", color = Liquid.dim, fontSize = 10.sp, lineHeight = 13.sp)
-    }
-}
-
-@Composable
-private fun MediaButton(icon: ImageVector, label: String, onClick: () -> Unit) =
-    Icon(icon, label, tint = Color.White, modifier = Modifier.size(46.dp).clip(CircleShape).background(Color(0x14FFFFFF)).clickable(onClick = onClick).padding(10.dp))
-
 /** A fat liquid slider: a glowing fill you drag with your thumb (no stock Material slider). */
 @Composable
-fun GooSlider(value: Float, colour: Color, modifier: Modifier = Modifier, onChange: (Float) -> Unit) {
+fun GooSlider(value: Float, colour: Color, modifier: Modifier = Modifier, label: String = "", onChange: (Float) -> Unit) {
     var v by remember(value) { mutableStateOf(value.coerceIn(0f, 1f)) }
     Box(modifier.height(38.dp).clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF))
         .pointerInput(Unit) {
@@ -237,7 +149,7 @@ fun GooSlider(value: Float, colour: Color, modifier: Modifier = Modifier, onChan
             drawRoundRect(Brush.horizontalGradient(listOf(colour.copy(alpha = 0.55f), colour)), Offset.Zero, Size(w.coerceAtLeast(size.height), size.height), CornerRadius(size.height / 2))
             drawCircle(Color.White, size.height * 0.30f, Offset((w - size.height / 2).coerceAtLeast(size.height / 2), size.height / 2))
         }
-        .semantics { contentDescription = "${(v * 100).toInt()} percent" })
+        .semantics { contentDescription = "$label ${(v * 100).toInt()} percent".trim() })
 }
 
 /** One app in the floating drawer. */

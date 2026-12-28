@@ -4,6 +4,8 @@ Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/ch
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
 ## 3.92.0
+- Swipe in from the right edge and hold: Quick tools now comes out right by your thumb.
+- Brightness, volume, music and twelve buttons: screenshot, record, torch, lock, quiet and more. Hold any button to swap it for another.
 - Your recordings can lose the wind, the hum and the rattle. Open one, and under Sound tap Take out wind and noise.
 - It keeps the voices and makes a new recording; the original stays as it was. It happens on your phone, nothing is sent anywhere.
 - The video editor has it too: tap Volume on a clip, and switch it while it plays to hear the difference.

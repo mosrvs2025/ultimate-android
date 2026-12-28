@@ -73,6 +73,29 @@ object EdgeControls {
         runCatching { Settings.System.putInt(c.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (rotationLocked(c)) 1 else 0) }
     }
 
+    fun auto(c: Context) = runCatching { Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE) == Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC }.getOrDefault(false)
+    fun toggleAuto(c: Context) {
+        if (!canWriteSettings(c)) { open(c, writeSettingsIntent(c)); return }
+        runCatching { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_BRIGHTNESS_MODE, if (auto(c)) Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL else Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC) }
+    }
+
+    /** How long the screen stays on without a touch. */
+    fun timeout(c: Context): Long = runCatching { Settings.System.getInt(c.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT).toLong() }.getOrDefault(60_000)
+    fun nextTimeout(c: Context) {
+        if (!canWriteSettings(c)) { open(c, writeSettingsIntent(c)); return }
+        runCatching { Settings.System.putInt(c.contentResolver, Settings.System.SCREEN_OFF_TIMEOUT, ScreenTimeout.next(timeout(c)).toInt()) }
+    }
+
+    private fun alerts(c: Context) = c.getSystemService(android.app.NotificationManager::class.java)
+    fun quiet(c: Context) = alerts(c).currentInterruptionFilter > android.app.NotificationManager.INTERRUPTION_FILTER_ALL
+    /** Do Not Disturb. False when Android first wants it allowed, and then its page opens. */
+    fun toggleQuiet(c: Context): Boolean {
+        val n = alerts(c)
+        if (!n.isNotificationPolicyAccessGranted) { open(c, Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)); return false }
+        return runCatching { n.setInterruptionFilter(if (quiet(c)) android.app.NotificationManager.INTERRUPTION_FILTER_ALL else android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY) }.isSuccess
+    }
+    fun playing(c: Context) = audio(c).isMusicActive
+
     fun open(c: Context, i: Intent) { runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c) }
     fun wifiPanel(c: Context) = open(c, if (Build.VERSION.SDK_INT >= 29) Intent(Settings.Panel.ACTION_WIFI) else Intent(Settings.ACTION_WIFI_SETTINGS))
     fun bluetooth(c: Context) = open(c, Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
@@ -89,7 +112,7 @@ object EdgeActions {
     interface Ui {
         fun pill(text: String)
         fun appDrawer()
-        fun quickTools(brightness: Boolean)
+        fun quickTools()
         fun quickNote()
         fun shade()
         fun recentList()
@@ -121,14 +144,14 @@ object EdgeActions {
             EdgeAction.SplitScreen -> if (!g(AccessibilityService.GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)) ui.pill("This app can't split")
             EdgeAction.Flashlight -> if (torch?.toggle() != true) ui.pill(if (torch?.cameraId == null) "No flashlight" else "Flash is busy")
             EdgeAction.Paste -> ui.pill(if (paste(s)) "Paste" else "Nothing to paste into")
-            EdgeAction.ScrollToTop -> if (!scrollToTop(s)) ui.pill("Nothing to scroll")
+            EdgeAction.ScrollToTop -> if (!scroll(s, up = true)) ui.pill("Nothing to scroll")
+            EdgeAction.ScrollToBottom -> if (!scroll(s, up = false)) ui.pill("Nothing to scroll")
             EdgeAction.MediaPlayPause -> EdgeControls.media(s, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
             EdgeAction.MediaNext -> EdgeControls.media(s, KeyEvent.KEYCODE_MEDIA_NEXT)
             EdgeAction.MediaPrevious -> EdgeControls.media(s, KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             EdgeAction.VolumePanel -> s.getSystemService(AudioManager::class.java).adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_SAME, AudioManager.FLAG_SHOW_UI)
-            EdgeAction.Brightness -> ui.quickTools(brightness = true)
+            EdgeAction.Brightness, EdgeAction.QuickTools -> ui.quickTools()
             EdgeAction.AppDrawer -> ui.appDrawer()
-            EdgeAction.QuickTools -> ui.quickTools(brightness = false)
             EdgeAction.QuickNote -> ui.quickNote()
             EdgeAction.Shade -> ui.shade()
             EdgeAction.RecentList -> ui.recentList()
@@ -148,10 +171,10 @@ object EdgeActions {
         s.rootInActiveWindow?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.performAction(AccessibilityNodeInfo.ACTION_PASTE) == true
     }.getOrDefault(false)
 
-    private fun scrollToTop(s: AccessibilityService): Boolean = runCatching {
+    private fun scroll(s: AccessibilityService, up: Boolean): Boolean = runCatching {
         val node = s.rootInActiveWindow?.let { firstScrollable(it, 0) } ?: return false
         var any = false
-        repeat(12) { if (node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)) any = true else return any }
+        repeat(12) { if (node.performAction(if (up) AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) any = true else return any }
         any
     }.getOrDefault(false)
 

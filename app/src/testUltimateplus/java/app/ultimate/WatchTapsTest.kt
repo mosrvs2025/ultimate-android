@@ -5,6 +5,7 @@ import app.ultimate.air.Finger
 import app.ultimate.air.TapModel
 import app.ultimate.air.TapWire
 import app.ultimate.air.NowWire
+import app.ultimate.air.TapeWire
 import app.ultimate.air.SpellBook
 import app.ultimate.air.WandSpells
 import app.ultimate.mesh.MeshDevices
@@ -13,6 +14,7 @@ import app.ultimate.watch.WatchDevices
 import app.ultimate.watch.WatchWand
 import app.ultimate.watch.WatchLink
 import app.ultimate.watch.WatchNow
+import app.ultimate.watch.WatchTape
 import app.ultimate.watch.WatchTaps
 import org.junit.Assert.*
 import org.junit.Test
@@ -41,16 +43,16 @@ class WatchTapsTest {
         assertTrue(WatchNow.receive(app, "now?") { sent += it }); val n = NowWire.read(sent.single())!!; assertFalse(n.playing); assertFalse("it says the buttons won't work", n.able); assertEquals("", n.title)
     }
     @Test fun theWatchSeesTheRecorderButStartsItOnlyWhenAllowed() {
-        val sent = ArrayList<String>(); fun say(t: String): Boolean = app.ultimate.watch.WatchTape.receive(app, t) { sent += it }.also { org.robolectric.shadows.ShadowLooper.idleMainLooper() }
-        WatchLink.setEnabled(app, false); assertFalse(say("now?")); assertTrue(say("tape?")); val n = app.ultimate.air.TapeWire.read(sent.last())!!; assertEquals(app.ultimate.air.TapeWire.Is.Idle, n.at); assertFalse(n.able)
-        say("tape:go"); assertEquals(app.ultimate.air.TapeWire.Is.Idle, app.ultimate.air.TapeWire.read(sent.last())!!.at)
+        val sent = ArrayList<String>(); fun say(t: String): Boolean = WatchTape.receive(app, t) { sent += it }.also { org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        WatchLink.setEnabled(app, false); assertFalse(say("now?")); assertTrue(say("tape?")); val n = TapeWire.read(sent.last())!!; assertEquals(TapeWire.Is.Idle, n.at); assertFalse(n.able)
+        say("tape:go"); assertEquals(TapeWire.Is.Idle, TapeWire.read(sent.last())!!.at)
         assertNull(org.robolectric.Shadows.shadowOf(app).nextStartedActivity)
         WatchLink.setEnabled(app, true); say("tape:go"); val i = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
-        assertTrue("it shows itself, or asks for a tap", i?.component?.className == "app.ultimate.watch.WatchTapeActivity" || app.ultimate.air.TapeWire.read(sent.last())!!.at == app.ultimate.air.TapeWire.Is.TapPhone)
+        assertTrue("it shows itself, or asks for a tap", i?.component?.className == "app.ultimate.watch.WatchTapeActivity" || TapeWire.read(sent.last())!!.at == TapeWire.Is.TapPhone)
     }
     @Test fun whatTheRecorderSaysArrivesWhole() {
-        val t = app.ultimate.air.TapeWire.Tape(app.ultimate.air.TapeWire.Is.On, 65_000, 2, 71, true, "Walk\tby the sea"); val r = app.ultimate.air.TapeWire.read(app.ultimate.air.TapeWire.write(t))!!
-        assertEquals(t.copy(saved = "Walk by the sea"), r); assertEquals("1:05", app.ultimate.air.TapeWire.clock(r.ms)); assertEquals("1:01:01", app.ultimate.air.TapeWire.clock(3_661_000)); assertNull(app.ultimate.air.TapeWire.read("tape:now:On\t5")); assertNull(app.ultimate.air.TapeWire.read("tape:go"))
+        val t = TapeWire.Tape(TapeWire.Is.On, 65_000, 2, 71, true, "Walk\tby the sea"); val r = TapeWire.read(TapeWire.write(t))!!
+        assertEquals(t.copy(saved = "Walk by the sea"), r); assertEquals("1:05", TapeWire.clock(r.ms)); assertEquals("1:01:01", TapeWire.clock(3_661_000)); assertNull(TapeWire.read("tape:now:On\t5")); assertNull(TapeWire.read("tape:go"))
     }
     @Test fun theWatchLearnsWhatEachSpellDoes() {
         WatchLink.setEnabled(app, true); val sent = ArrayList<String>(); assertTrue(WatchWand.receive(app, SpellBook.ASK) { sent += it }); val b = SpellBook.read(sent.single())!!

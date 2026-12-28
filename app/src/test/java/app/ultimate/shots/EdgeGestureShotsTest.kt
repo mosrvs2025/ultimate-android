@@ -36,6 +36,8 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.longClick
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
 import org.junit.Test
@@ -110,10 +112,12 @@ class EdgeGestureShotsTest {
 
     @Test fun quickTools() {
         assumeTrue(dir != null)
-        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).background(Color(0x66000000)).padding(18.dp), contentAlignment = Alignment.Center) {
-            QuickToolsPanel(QuickToolsState(brightness = 0.62f, torch = true, rotationLocked = true), ice)
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).background(Color(0x33000000))) {
+            QuickToolsPanel(QuickToolsState(brightness = 0.62f, torch = true, muted = true, playing = true), ice, Edge.RIGHT, 1_250f, moving = false)
         } } }
         save("edge-quick-tools")
+        compose.onNodeWithContentDescription("Screen off after 1 min").performTouchInput { longClick() }; compose.waitForIdle()
+        save("edge-quick-tools-swap")
     }
 
     @Test fun appDrawer() {

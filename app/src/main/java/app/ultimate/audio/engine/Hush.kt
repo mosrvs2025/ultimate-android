@@ -31,7 +31,7 @@ class Hush(private val rate: Int, private val channels: Int, net: () -> HushNet)
         val ready get() = done.size
 
         fun push(x: FloatArray) { raw.add(x); count += x.size; hear(down.push(x)); mix(false) }
-        fun end() { val low = down.finish((count * AT + down.from - 1) / down.from); hear(low)
+        fun end() { val low = down.finish((count * down.to + down.from - 1) / down.from); hear(low)
             // Silence after the end, until the last real moment has come through.
             hear(FloatArray(1_024)); lowIn.finish(count).let(was::add); lowOut.finish(count).let(now::add); mix(true) }
 
@@ -66,7 +66,7 @@ class Hush(private val rate: Int, private val channels: Int, net: () -> HushNet)
 
     /** From one rate to another, keeping only what is below [top], with every sample exactly at its own time. */
     private class Sinc(rateIn: Int, rateOut: Int, top: Double) {
-        private val g = gcd(rateIn, rateOut); val from = rateIn / g; private val to = rateOut / g; private val half = kotlin.math.ceil(16 * rateIn / (2 * top)).toInt()
+        private val g = gcd(rateIn, rateOut); val from = rateIn / g; val to = rateOut / g; private val half = kotlin.math.ceil(16 * rateIn / (2 * top)).toInt()
         private val table = Array(to) { p -> val at = p.toDouble() / to; val t = DoubleArray(2 * half + 1) { i -> val d = i - half - at; val w = d / (half + 1); val x = 2 * top / rateIn * d
             (if (x == 0.0) 1.0 else sin(PI * x) / (PI * x)) * (0.5 + 0.5 * cos(PI * w.coerceIn(-1.0, 1.0))) }; val s = t.sum(); FloatArray(t.size) { (t[it] / s).toFloat() } }
         private var buf = FloatArray(0); /** Which sample [buf] begins with. */ private var base = -half.toLong(); private var k = 0L
@@ -74,8 +74,8 @@ class Hush(private val rate: Int, private val channels: Int, net: () -> HushNet)
         fun push(x: FloatArray): FloatArray { buf += x; return go(Long.MAX_VALUE) }
         /** Silence behind the end, and exactly [total] samples altogether. */
         fun finish(total: Long): FloatArray { val need = ((total - 1) * from / to + half + 1 - (base + buf.size - 1)).coerceAtLeast(0); buf += FloatArray(need.toInt()); return go(total) }
-        private fun go(total: Long): FloatArray { val has = base + buf.size; var n = 0; while (k + n < total && (k + n) * from / to + half < has) { val left = ((has - half) * to - 1) / from - (k + n) + 1; n += min(maxOf(1L, left - 1), total - k - n).toInt().coerceAtLeast(1) }
-            while (n > 0 && (k + n - 1) * from / to + half >= has) n--
+        /** Every sample whose neighbours are all here, up to [total]. */
+        private fun go(total: Long): FloatArray { val reach = base + buf.size - half; val n = (min(if (reach <= 0) 0 else (reach * to + from - 1) / from, total) - k).coerceAtLeast(0).toInt()
             val out = FloatArray(n) { i -> val p = (k + i) * from; val t = table[(p % to).toInt()]; var o = (p / to - half - base).toInt(); var s = 0f; for (v in t) s += v * buf[o++]; s }
             k += n; val keep = (k * from / to - half - base).toInt().coerceIn(0, buf.size); if (keep > 0) { buf = buf.copyOfRange(keep, buf.size); base += keep }; return out }
         private fun gcd(a: Int, b: Int): Int = if (b == 0) a else gcd(b, a % b)
