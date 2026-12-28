@@ -252,8 +252,9 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
                         if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) { play(Play.Petted, Mood.Happy); tricks++ } else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
                     } }, move = move, pep = pep, style = me.style, act = act, awake = sky.awake)
             }
-            // Always at the top; what he says goes there only when he is below, and then this waits.
-            AnimatedVisibility(often != null && !away && thinks == 0 && says == null && !held, Modifier.align(Alignment.TopCenter).padding(top = (half * 0.14f).dp), enter = fadeIn(), exit = fadeOut()) {
+            // Where he isn't, and it only changes sides once he is well past the middle, so it doesn't jump away from your finger.
+            var up by remember { mutableStateOf(true) }; LaunchedEffect(half) { snapshotFlow { at.y }.collect { y -> if (y > half * 0.2f) up = true else if (y < -half * 0.2f) up = false } }
+            AnimatedVisibility(often != null && !away && thinks == 0 && says == null && !held, Modifier.align(if (up) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.14f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var ask by remember { mutableStateOf("") }; often?.let { ask = it }
                 Box(Modifier.widthIn(max = (half * 1.25f).dp).background(Color(0xD9141C30), RoundedCornerShape(18.dp)).clickable(onClickLabel = "Ask this") { often = null; asleep = false; Alfie.words.tryEmit(Alfie.Word.Sent); send("alfie:ask:$ask") }.padding(14.dp, 9.dp)) { Text(ask, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center, color = Color(0xFF7DF3E6)) } }
             if (thinks > 0 && !away) Dots(moves, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.24f).dp))

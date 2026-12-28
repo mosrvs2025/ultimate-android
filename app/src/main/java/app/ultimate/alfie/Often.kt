@@ -14,7 +14,8 @@ object Often {
     private fun key(s: String) = s.lowercase(Locale.ROOT).replace(Regex("[^\\p{L}\\p{N} ]"), "").replace(Regex("\\s+"), " ").trim().removePrefix("hey ").removePrefix("alfie ")
 
     fun now(all: List<Chat>, now: Long, z: ZoneId, most: Int = 2): List<String> {
-        fun minute(t: Long) = Instant.ofEpochMilli(t).atZone(z).let { it.hour * 60 + it.minute }; val here = minute(now); val seen = HashMap<String, MutableList<Triple<LocalDate, Boolean, String>>>()
+        fun minute(t: Long) = Instant.ofEpochMilli(t).atZone(z).let { it.hour * 60 + it.minute }
+        val here = minute(now); val seen = HashMap<String, MutableList<Triple<LocalDate, Boolean, String>>>()
         for (c in all) { if (now - c.last !in 0..60 * 86_400_000L) continue; val near = abs(minute(c.last) - here).let { minOf(it, 1440 - it) } <= NEAR; val day = Instant.ofEpochMilli(c.last).atZone(z).toLocalDate()
             for (l in c.lines) if (l.mine) { val s = l.text.trim(); val k = key(s); if (s.length in 6..60 && '\n' !in s && ASKS.containsMatchIn(k)) seen.getOrPut(k) { ArrayList() } += Triple(day, near, s) } }
         return seen.values.mapNotNull { l -> val near = l.filter { it.second }.map { it.first }.distinct().size; val days = l.map { it.first }.distinct().size

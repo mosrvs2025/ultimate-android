@@ -1,5 +1,7 @@
 package app.ultimate.watch
 
+import app.ultimate.alfie.ChatStore
+import app.ultimate.alfie.Often
 import android.content.Context
 import app.ultimate.UltimateApp
 import app.ultimate.orb.Fresh
@@ -28,7 +30,7 @@ object WatchAlfie : Travel.Place {
     /** Once, when the app starts. */
     fun start(a: UltimateApp) { app = a; known = a.getSharedPreferences("watch_link", Context.MODE_PRIVATE).getBoolean("alfie", false); Travel.place(this) }
 
-    private fun often(a: UltimateApp) = if (app.ultimate.alfie.ChatStore.saves(a)) app.ultimate.alfie.Often.now(app.ultimate.alfie.ChatStore.load(a), System.currentTimeMillis(), java.time.ZoneId.systemDefault(), 1).firstOrNull() else null
+    private fun often(a: UltimateApp) = if (ChatStore.saves(a)) Often.now(ChatStore.load(a), System.currentTimeMillis(), java.time.ZoneId.systemDefault(), 1).firstOrNull() else null
 
     /** Who he is: "alfie:me:<look>:<style>:<name>". */
     fun me(c: Context) = "alfie:me:${Buddy.look(c).name}:${Buddy.style(c).encode()}:${Called.now}"
