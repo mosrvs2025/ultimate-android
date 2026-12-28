@@ -5,6 +5,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 
 ## 3.81.0
 - Every button in the app is made of the same stuff now: dark glass while it rests, light when it is on, and it gives under your finger and springs back.
+- Wake Alfie up and he knows it: he startles, yelps when you spin him, and once he has landed tells you what came up and asks what you need. Let him sleep on and he will. The first throws always get a word now.
 - Switches are a drop that jumps across, chips fill with light from the middle, and sliders swell while you hold them.
 - Back arrows and the small round buttons answer your touch with the same ring of light as everything else.
 - Nothing on them moves unless you touch it or it changes, so it costs no battery to look at.
