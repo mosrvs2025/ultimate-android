@@ -81,6 +81,7 @@ internal enum class Planet(val label: String, val line: String, val hue: Color, 
     Moment("Save moment", "Time, place and song", Color(0xFFFFC46B), KeepActivity::class.java),
     People("Who needs me", "Feel how many matter", Color(0xFF7DB8FF), GlanceActivity::class.java),
     Cameras("Cameras", "See them live", Color(0xFF6BE3C6), CamsActivity::class.java),
+    Pictures("Pictures", "Turn through your frame", Color(0xFFFFB38A), PicsActivity::class.java),
     Devices("My devices", "Ring, light, camera", Color(0xFFA68CFF), DevicesActivity::class.java),
     Light("Flashlight", "On your phone", Color(0xFFFFE58A), null),
     Trackpad("Trackpad", "A cursor on your phone", Color(0xFF5FD0FF), PadActivity::class.java),
@@ -222,6 +223,7 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Moment -> line(-0.6f, -0.9f, 0.6f, -0.9f, 0.6f, 0.95f, 0f, 0.4f, -0.6f, 0.95f, close = true)
         Planet.People -> { dot(0f, -0.45f, 0.42f); line(-0.8f, 0.85f, -0.6f, 0.35f, 0.6f, 0.35f, 0.8f, 0.85f) }
         Planet.Cameras -> { line(-0.95f, -0.5f, 0.35f, -0.5f, 0.35f, 0.55f, -0.95f, 0.55f, close = true); line(0.35f, -0.05f, 0.95f, -0.45f, 0.95f, 0.5f, 0.35f, 0.1f) }
+        Planet.Pictures -> { line(-0.95f, -0.75f, 0.95f, -0.75f, 0.95f, 0.75f, -0.95f, 0.75f, close = true); line(-0.6f, 0.4f, -0.15f, -0.15f, 0.2f, 0.2f, 0.45f, -0.02f, 0.65f, 0.4f); dot(0.4f, -0.38f, 0.17f) }
         Planet.Devices -> { line(-0.85f, -0.8f, 0.0f, -0.8f, 0.0f, 0.85f, -0.85f, 0.85f, close = true); line(0.4f, -0.2f, 0.95f, -0.2f, 0.95f, 0.85f, 0.4f, 0.85f, close = true) }
         Planet.Light -> { line(-0.55f, -0.95f, 0.55f, -0.95f, 0.55f, -0.5f, 0.28f, -0.1f, 0.28f, 0.95f, -0.28f, 0.95f, -0.28f, -0.1f, -0.55f, -0.5f, close = true); dot(0f, 0.25f, 0.14f) }
         Planet.Trackpad -> line(-0.6f, -0.85f, 0.75f, 0.1f, 0.1f, 0.25f, -0.2f, 0.9f, close = true, fill = true)

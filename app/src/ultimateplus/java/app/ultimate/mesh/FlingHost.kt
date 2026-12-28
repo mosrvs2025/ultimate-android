@@ -15,6 +15,8 @@ import androidx.core.app.NotificationCompat
 import app.ultimate.R
 import app.ultimate.UltimateApp
 import app.ultimate.core.Signal
+import app.ultimate.frame.FrameActivity
+import app.ultimate.frame.FrameStore
 import app.ultimate.orb.Travel
 
 /**
@@ -25,7 +27,7 @@ import app.ultimate.orb.Travel
  */
 class FlingHost(context: Context, private val accepts: () -> Boolean) {
     private val app = context.applicationContext
-    private val inboxes = HashMap<String, Fling.Inbox>()
+    private val inboxes = HashMap<String, Fling.Inbox>(); private val framed = HashMap<String, Long>()
 
     fun handle(from: MeshNode.Peer, cmd: String, args: Map<String, String>): Map<String, String> {
         if (!accepts()) throw IllegalStateException("${Build.MODEL} is not accepting things from your devices right now")
@@ -51,7 +53,8 @@ class FlingHost(context: Context, private val accepts: () -> Boolean) {
             Cmd.FLING_BEGIN -> synchronized(inboxes) {
                 val id = args.getValue("id")
                 inboxes[id] = Fling.Inbox(id, Fling.safeName(args["name"]), args.getValue("size").toLong(), args.getValue("sha"), args["mime"] ?: "application/octet-stream")
-                if (inboxes.size > 3) inboxes.keys.firstOrNull { it != id }?.let(inboxes::remove)
+                if (args["to"] == "frame") framed[id] = args["taken"]?.toLongOrNull() ?: 0L else framed.remove(id)
+                if (inboxes.size > 3) inboxes.keys.firstOrNull { it != id }?.let { inboxes.remove(it); framed.remove(it) }
                 mapOf("ok" to "1")
             }
             Cmd.FLING_CHUNK -> {
@@ -61,6 +64,11 @@ class FlingHost(context: Context, private val accepts: () -> Boolean) {
             }
             Cmd.FLING_END -> {
                 val inbox = synchronized(inboxes) { inboxes.remove(args.getValue("id")) } ?: throw IllegalStateException("that transfer was not started")
+                val taken = synchronized(inboxes) { framed.remove(inbox.id) }
+                if (taken != null) { val bytes = inbox.finish(); val kept = kotlinx.coroutines.runBlocking { FrameStore.get(app).receive(bytes, taken, from.name) }
+                    if (kept == null) throw IllegalStateException("the picture couldn't be read there")
+                    // One line for all of them, so twenty pictures aren't twenty notifications.
+                    notify("${from.name} sent pictures", "They're on this phone's frame", Intent(app, FrameActivity::class.java), id = "frame".hashCode()); publish(from, "picture", "a picture"); return mapOf("frame" to "1") }
                 val uri = save(inbox.name, inbox.mime, inbox.finish())
                 val open = Intent(Intent.ACTION_VIEW).setDataAndType(uri, inbox.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 notify("${from.name} sent you ${inbox.name}", "Saved in Downloads/Ultimate · tap to open", open)
@@ -89,11 +97,10 @@ class FlingHost(context: Context, private val accepts: () -> Boolean) {
         (app as UltimateApp).senses.publish(Signal("mesh", "fling_received", "${from.name} sent you $title", mapOf("device" to from.name, "what" to what)))
     }
 
-    private fun notify(title: String, text: String, intent: Intent, big: String? = null) {
+    private fun notify(title: String, text: String, intent: Intent, big: String? = null, id: Int = (title + text + System.nanoTime()).hashCode()) {
         if (Build.VERSION.SDK_INT >= 33 && app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
         val nm = app.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Sent from your devices", NotificationManager.IMPORTANCE_HIGH))
-        val id = (title + text + System.nanoTime()).hashCode()
         val pi = PendingIntent.getActivity(app, id, intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val b = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_stat).setContentTitle(title).setContentText(text)
             .setContentIntent(pi).setAutoCancel(true).setPriority(NotificationCompat.PRIORITY_HIGH)

@@ -1,6 +1,6 @@
 # Every tool
 
-**63** in Ultimate+, **48** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**64** in Ultimate+, **49** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -27,6 +27,7 @@
 | **Keepsakes** | Moments you saved, still beating | yes |
 | **Keyboard** | Your own keyboard, in every app | yes |
 | **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
+| **Living Frame** | A phone on its charger becomes a picture frame you can send photos to | yes |
 | **Movement** | Distance, laps and pace from your sensors, checked against each other |  |
 | **My shift** | Your steps, hours and jobs at work | yes |
 | **Network scanner** | Every device on your Wi-Fi and what it exposes |  |

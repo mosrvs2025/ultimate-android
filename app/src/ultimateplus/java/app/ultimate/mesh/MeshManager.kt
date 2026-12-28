@@ -449,6 +449,13 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         frames.forEachIndexed { i, (cmd, args) -> n.command(targetId, cmd, args, timeoutMs = 15_000); progress((i + 1f) / frames.size) }
     }
 
+    override suspend fun frame(targetId: String, jpeg: ByteArray, taken: Long, progress: (Float) -> Unit): String? = if (targetId.startsWith(WEB)) "a browser has no frame" else fling(targetId, "a picture for its frame") { n ->
+        val frames = Fling.frames(java.util.UUID.randomUUID().toString(), "picture.jpg", "image/jpeg", jpeg, mapOf("to" to "frame", "taken" to taken.toString()))
+        var reply = emptyMap<String, String>(); frames.forEachIndexed { i, (cmd, args) -> reply = n.command(targetId, cmd, args, timeoutMs = 15_000); progress((i + 1f) / frames.size) }
+        // An older version there doesn't know the frame and kept it as a file.
+        if (reply["frame"] != "1") throw IllegalStateException("that phone needs the newest Ultimate, so it went to its Downloads")
+    }
+
     fun startBluetooth(): Boolean = ble?.start() ?: false
 
     /** Turns another device's flashlight on or off, or has it say [text] out loud. That device shows a notice either way. */

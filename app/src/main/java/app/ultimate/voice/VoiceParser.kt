@@ -39,6 +39,7 @@ sealed interface Say {
     /** Look at something with his camera. */
     data object Look : Say
     /** Off to bed. */
+    /** The picture frame, on this phone. */ data object Frame : Say
     data object Night : Say
     data object Help : Say
     /** What the newest version of this app can do. */
@@ -83,6 +84,7 @@ class VoiceParser(apps: List<AskName>) {
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
         if (NIGHT.matches(t)) return Say.Night
+        if (FRAME.matches(t)) return Say.Frame
         val name = app.ultimate.orb.Called.now.lowercase(Locale.ROOT); val bare = t.removePrefix("alfie ").removePrefix("$name ")
         if (TRY.matches(bare)) return Say.Try
         if (NEWS.matches(bare)) return Say.News
@@ -296,6 +298,7 @@ class VoiceParser(apps: List<AskName>) {
         private val BYE = setOf("stop", "cancel", "never mind", "nevermind", "nothing", "forget it", "close", "go away", "that s all", "that s it", "i m good", "all good", "all set", "we re good", "thanks", "thank you", "no thanks", "bye", "goodbye", "no")
         private val EASY = Regex("^(?:(?:i|we) (?:really )?(?:need|want|have|got|wanna|gotta|would like|d like)(?: to)?|i m gonna|let s|lets|let me|show me how to|you can|you should|it s time to|time to|(?:can|could) (?:we|you)|how about(?: we)?|why don t (?:we|you)|oh|oh my god|omg|whoa|wow|yeah|yes|sure|gimme|give me)(?: |$)")
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
+        private val FRAME = Regex("(?:start|open|show|show me|turn on|be|become|turn into|make this(?: phone)?) (?:a |the |my )?(?:living |photo |picture )?frame|(?:show me |show |play )(?:my |the )?(?:photo|picture)s? ?(?:frame|slide ?show)|living frame|(?:photo|picture) frame")
         private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
         private val NEWS = Regex("(?:so )?(?:what s|what is|whats|anything|tell me what s|show me what s) new(?: (?:with you|in (?:here|the app|this app|this version|this update|the (?:new|latest|last) (?:version|update)|ultimate)|with (?:the app|this app|ultimate|this update)|today|now))?|what (?:changed|did you (?:learn|get)|can you do now)(?: in (?:the|this)(?: new| latest| last)? (?:update|version))?|what s in (?:the|this)(?: new| latest| last)? (?:update|version)|(?:what are|show me|tell me about) (?:the |your )?(?:new|latest) (?:features|things|stuff|updates?)|what version (?:are you|is this|am i on)|release notes")
         private val TRY = Regex("(?:try|test) (?:it|things|stuff|everything|(?:the |some )?new (?:things|stuff|features|ones?))(?: out)?(?: with (?:me|you))?|what (?:should|can|could) i (?:try|test)(?: out)?(?: (?:next|first|now|today))?|what (?:haven t i|have i not) (?:tried|tested)(?: yet)?|what s (?:left|next) to (?:try|test)")
