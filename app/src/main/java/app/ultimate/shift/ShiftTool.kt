@@ -122,6 +122,7 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
     val snack = remember { SnackbarHostState() }; val scope = rememberCoroutineScope(); val h24 = android.text.format.DateFormat.is24HourFormat(c); val miles = ShiftMath.milesHere()
     var counts by remember { mutableStateOf(ShiftKeeper.mayCount(c)) }; var adding by remember { mutableStateOf(false) }; var open by remember { mutableStateOf<Long?>(null) }
     val askCount = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> counts = ok; if (ok && shifts.now.value != null) ShiftKeeper.listen(c) }
+    val feels = remember { FeelStore.get(c) }; val feel by feels.state.collectAsStateWithLifecycle(); var feeling by remember { mutableStateOf(FeelService.wanted(c)) }; LaunchedEffect(Unit) { FeelService.follow(c) }
     fun begin() { shifts.begin(); if (!counts) askCount.launch(Manifest.permission.ACTIVITY_RECOGNITION) }
 
     Scaffold(topBar = { TopAppBar(title = { Text("My shift") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }, snackbarHost = { SnackbarHost(snack) }) { pad ->
@@ -173,6 +174,10 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
                 Button({ val before = past; shifts.finish()?.let { d -> open = d.start; scope.launch { snack.showSnackbar(if (d.lasted(0) < 5 * ShiftMath.MIN) "Under five minutes, so it wasn't kept" else ShiftTalk.recap(d, before, miles)) } } }, Modifier.fillMaxWidth().height(54.dp)) { Text("End my shift", fontSize = 17.sp) }
             }
 
+            cur?.let { x -> felts(feels, x.start, feel)?.let { f -> Panel { FeelReplay(f, feel.lessons.keys, h24) } } }
+            Panel { var tick by remember { mutableLongStateOf(now) }; if (feel.teaching != null) LaunchedEffect(feel.teaching) { while (true) { tick = System.currentTimeMillis(); delay(250) } }
+                FeelTeach(feel, feeling, if (fixed != null) fixed else tick, { feeling = it; FeelService.wanted(c, it) }, { FeelService.teach(c, it) }, { FeelService.stopTeaching(c) }, { feels.forget(it) }) }
+
             if (past.isNotEmpty()) {
                 Panel {
                     Text("Your shifts", fontWeight = FontWeight.SemiBold)
@@ -186,7 +191,8 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
                     if (open == p.start) {
                         ShiftGraph(p, p.end ?: now, jobs, h24); JobBars(ShiftMath.byJob(p, now).filter { it.first != null }, jobs)
                         ShiftMath.busiest(p)?.let { (at, n) -> Text("Busiest hour: from ${ScheduleMath.time(at, ZoneId.systemDefault(), h24)}, ${ShiftMath.num(n)} steps", style = MaterialTheme.typography.bodyMedium) }
-                        TextButton({ shifts.remove(p); scope.launch { if (snack.showSnackbar("Shift deleted", "Undo") == SnackbarResult.ActionPerformed) shifts.restore(p) } }) { Text("Delete this shift") }
+                        felts(feels, p.start, feel)?.let { f -> FeelReplay(f, feel.lessons.keys, h24) }
+                        TextButton({ shifts.remove(p); scope.launch { if (snack.showSnackbar("Shift deleted", "Undo") == SnackbarResult.ActionPerformed) shifts.restore(p) else feels.remove(p.start) } }) { Text("Delete this shift") }
                     }
                 } }
             }
@@ -201,6 +207,8 @@ internal fun ShiftScreen(shifts: Shifts, onExit: () -> Unit, fixed: Long? = null
 
 private fun money(rate: Float, ms: Long): String = java.text.NumberFormat.getCurrencyInstance().format(rate * ms / 3_600_000.0)
 
+/** What a shift felt like, worked out away from the screen, and again when more came in or something new was taught. */
+@Composable private fun felts(store: FeelStore, start: Long, st: FeelStore.State): Felts? { var f by remember(start) { mutableStateOf<Felts?>(null) }; LaunchedEffect(start, st.version, st.lessons) { f = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) { Felts.of(store.looks(start), st.lessons) } }; return f }
 @Composable private fun Panel(m: Modifier = Modifier, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) = Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surfaceContainer, modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).then(m)) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = content) }
 @Composable private fun Fact(label: String, value: String, m: Modifier) = Column(m.clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).padding(horizontal = 10.dp, vertical = 11.dp)) { Text(label, maxLines = 1, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant); Text(value, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1) }
 

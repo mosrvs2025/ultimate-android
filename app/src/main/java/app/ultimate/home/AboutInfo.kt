@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.77.0", listOf(
+            "Your phone can now learn what your work feels like and count your runs, from your pocket.",
+            "Teach it: pick something like Pushing carts, put the phone away, and do it for one minute. It buzzes when it starts and when it's done.",
+            "Play a shift back: your way through it in 3D, colored by what you were doing.",
+            "It says how well it tells things apart, and says \"not sure\" when it isn't.",
+            "It only feels while a shift is running, after you switch it on. Motion only, and it stays on your phone.",
+        ), tries = listOf("shift")),
         Entry("3.76.0", listOf(
             "Your phones can now find each other by sound, with no Wi-Fi, Bluetooth or internet. Open Whisper on both and tap Call out.",
             "Every device has a song of its own, so you can hear who answered. Tap one to hear it again, or play them all together.",

@@ -16,6 +16,7 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
+        FreshThing("feel", "3.77.0", "I can learn what your work feels like and count your runs. Want to teach me?", "shift"),
         FreshThing("whisper", "3.76.0", "Your phones can find each other by sound now, and each one has its own song. Want to hear them?", "whisper"),
         FreshThing("roomeyes", "3.75.0", "Stand two phones in your room and I can see you in 3D. Then put a button in the air.", "roomeyes"),
         FreshThing("orbit", "3.74.0", "I moved into the middle of your watch, with everything circling me. Go spin it.", "watch", uses = "watch"),

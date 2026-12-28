@@ -140,7 +140,7 @@ object ShiftKeeper {
     fun start(app: Context) {
         val x = app.applicationContext; if (c === x) return
         c = x; val s = Shifts.get(x)
-        scope.launch { s.now.collect { n -> if (n != null) listen(x) else rest(x); wake(); card(x, n) } }
+        scope.launch { s.now.collect { n -> if (n != null) listen(x) else rest(x); if (n?.start != felt) { felt = n?.start; FeelService.follow(x) }; wake(); card(x, n) } }
         scope.launch { s.now.map { it?.start }.distinctUntilChanged().collect { ring(x) } }
     }
     /** After a switch or a button. */
@@ -159,6 +159,7 @@ object ShiftKeeper {
         runCatching { if (Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 2_000, p) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at + 2_000, p) }
     }
     private var rung = 0L
+    private var felt: Long? = null
     internal fun tick(app: Context, done: () -> Unit) { start(app); rung = 0; scope.launch { try { kotlinx.coroutines.withTimeoutOrNull(9_000) { runCatching { /* The hour first: finding out where you are can take longer than Android waits for us. */ if (here != false) consider(c!!); look(c!!) } } } finally { wake(); done() } } }
 
     // ---- steps

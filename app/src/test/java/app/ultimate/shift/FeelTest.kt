@@ -34,4 +34,11 @@ class FeelTest {
     @Test fun aHoleSplitsTheStory() { val b = Body(6); val mind = Feel.mind(lessons(b))!!; val s = Feel.story(Feel.looks(0, b.push(40.0)) + Feel.looks(600_000, b.push(40.0)), mind); assertEquals(2, Feel.runs(s, "Pushing carts").size); assertTrue(s.none { it.seconds > 60 }) }
     /** Round a square lot and back to where it began. */
     @Test fun aSquareComesBack() { val b = Body(7); val m = ArrayList<Motion>(); repeat(4) { m += b.walk(28.0); m += b.walk(2.0, turn = 45.0) }; val p = Path.of(Feel.looks(0, m)); val end = p.last(); val far = p.maxOf { hypot(it.x, it.y) }; assertTrue("$far", far in 35.0..75.0); assertTrue("${hypot(end.x, end.y)} of $far", hypot(end.x, end.y) < far * 0.35); assertTrue(abs(Feel.looks(0, m).sumOf { it.turned } / 2 - 360) < 50) }
+    /** Two sensors with a beat of their own, handed over in lumps, and a minute in which nothing came. */
+    @Test fun theWeave() { val b = Body(8); val m = b.push(40.0); val w = Weave(); val out = ArrayList<Look>(); val gap = 60_000_000_000L; val r = Random(1)
+        fun feed(from: Long) { var i = 0; while (i < m.size - 60) { val to = minOf(i + 700, m.size - 60); for (k in i until to) { w.push(from + k * 20_000_000L + r.nextInt(3_000_000), floatArrayOf(m[k].ax, m[k].ay, m[k].az)) }; for (k in i until to) w.turn(from + k * 20_000_000L + 7_000_000 + r.nextInt(3_000_000), floatArrayOf(m[k].gx, m[k].gy, m[k].gz)); out += w.take { it / 1_000_000 }; i = to } }
+        feed(1_000_000_000L); val one = out.size; assertTrue("$one", one in 16..18); feed(1_000_000_000L + 40_000_000_000L + gap); assertEquals(one * 2, out.size); assertTrue(out.zipWithNext().all { (a, c) -> c.at - a.at in 1_990..2_010 || c.at - a.at > 55_000 })
+        assertEquals(listOf("Pushing carts", "Pushing carts"), Feel.story(out, Feel.mind(lessons(b))!!).map { it.what }) }
+    @Test fun aPhoneWithoutATurnSensor() { val m = Body(8).walk(20.0); val w = Weave(turns = false); m.forEachIndexed { k, x -> w.push(5 + k * 20_000_000L, floatArrayOf(x.ax, x.ay, x.az)) }; assertTrue(w.take { it }.size >= 7) }
+    @Test fun textAndBack() { val l = lessons(Body(2)); val t = FeelText.write(l); val b = FeelText.read(t + "\n123;4"); assertEquals(l.mapValues { it.value.size }, b.mapValues { it.value.size }); assertEquals(l["Walking"]!![3].f[0], b["Walking"]!![3].f[0], 0.001) }
 }

@@ -113,6 +113,10 @@
             </intent-filter>
         </activity-alias>
         <!-- The letter rail over other apps: only while switched on in Home screen, with the overlay permission. -->
+        <!-- Feels the motion of a lesson or a shift, after you switch it on. No place, no sound, nothing leaves the phone. -->
+        <service android:name="app.ultimate.shift.FeelService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Reads the motion sensors during a work shift the user started, to count their runs, with a visible Stop button" />
+        </service>
         <service android:name="app.ultimate.launcher.EdgeRailService" android:exported="false" />
         <!-- Pool, hoops and bowling with your own app icons. Opened by the helper and its page only. -->
         <!-- Goodnight: over the lock screen only while he sleeps, showing nothing but a clock and him. -->

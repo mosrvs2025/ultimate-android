@@ -46,14 +46,14 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.76.0**. Change this in the same pull request as the work.
+As of **3.77.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0. Not tried on a phone yet |
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
-| **Shift replay** (next, not started): the phone in a pocket learns what each kind of work feels like (walking, pushing a loaded row, stopping, turning) from motion, turn, air pressure and steps, and counts runs instead of asking. Taught like the finger taps: short point-of-view clips from the glasses, taken while the phone records its sensors, say what was happening when. Then the shift can be played back as a path with thoughts said out loud pinned to where and when. Builds on `shift/Shift.kt`; what it guesses is always shown as a guess and can be corrected. Clips never go into this repository | none yet | Idea |
+| **Shift replay**: learns from one-minute lessons what work feels like in a pocket, counts runs and plays a shift back in 3D (`shift/Feel.kt`, `FeelService.kt`, `FeelPanel.kt`). Next: lessons from glasses clips filmed while the phone feels (clips never go into this repository), thoughts said out loud pinned to where and when, correcting a wrong guess on the ribbon, GPS outdoors to put the way on a map | `claude/shift-replay` | Tested with made-up pockets, not at work |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
 | **The watch as an orbit**: Alfie in the middle, everything round him, Music with the song, Magic with moving pictures (wear `Orbit.kt`, `MusicActivity.kt`, `MagicActivity.kt`, `MoreActivity.kt`). Could follow: tiles | `claude/watch-orbit` | Drawn in tests, not on a watch |
 | **Whisper**: devices recognise and message each other by near-ultrasound (`whisper/`: `WhisperCode`, `WhisperEar`, `WhisperTalk`, `Birdcall`, `Lower`, plus `WhisperEngine`, `WhisperTool`). Could follow: passing messages on from phone to phone, pairing by sound, distance with `PeerRange`, the watch, listening with a notification while the page is closed | `claude/whisper` | Tested with made-up rooms, noise and echoes, not with real phones |

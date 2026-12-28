@@ -74,3 +74,34 @@ object Feel {
 /** Where you went, from steps and turns alone: right in shape, and wrong in scale and more and more in direction the longer it gets. */
 object Path { data class Dot(val at: Long, val x: Double, val y: Double)
     fun of(looks: List<Look>, stride: Double = 0.72): List<Dot> { var x = 0.0; var y = 0.0; var a = 0.0; val out = ArrayList<Dot>(); for (l in looks) { a += l.turned / 2 * PI / 180; val d = l.f[5] * stride * Feel.HOP / Feel.RATE; x -= sin(a) * d; y += cos(a) * d; out += Dot(l.at, x, y) }; return out } }
+
+/** Puts two sensors that each keep their own time onto one beat of [Feel.RATE] a second. A hole of more than half a second starts afresh, since what lies in between isn't known. */
+class Weave(private val turns: Boolean = true) {
+    private class Line { val t = ArrayDeque<Long>(); val v = ArrayDeque<FloatArray>()
+        fun add(at: Long, x: FloatArray) { if (t.isNotEmpty() && at <= t.last()) return; t += at; v += x }
+        fun clear() { t.clear(); v.clear() }
+        /** The value at [at] on the straight line between its neighbours; null when it isn't there yet. */
+        fun at(at: Long): FloatArray? { while (t.size > 2 && t[1] <= at) { t.removeFirst(); v.removeFirst() }; if (t.size < 2 || t[0] > at || t[1] < at) return null; val f = (at - t[0]).toFloat() / (t[1] - t[0]); return FloatArray(3) { v[0][it] + (v[1][it] - v[0][it]) * f } }
+        val hole get() = t.size >= 2 && t[1] - t[0] > HOLE }
+    private val a = Line(); private val g = Line(); private var beat = 0L; private var from = 0L; private val got = ArrayList<Motion>()
+    fun push(at: Long, x: FloatArray) = a.add(at, x)
+    fun turn(at: Long, x: FloatArray) = g.add(at, x)
+    /** Every look that is complete by now. Times are the sensors' own, in nanoseconds; [wall] turns them into the clock's. */
+    fun take(wall: (Long) -> Long): List<Look> { val out = ArrayList<Look>()
+        while (a.t.size >= 2 && (!turns || g.t.size >= 2)) { if (beat == 0L) { beat = maxOf(a.t[0], if (turns) g.t[0] else 0L); from = beat; got.clear() }
+            val x = a.at(beat); val w = if (turns) g.at(beat) else NONE
+            if (x == null || w == null) { val line = if (x == null) a else g; if (line.t.size >= 2 && line.t[0] > beat) { beat = 0L; val s = maxOf(a.t[0], if (turns) g.t[0] else 0L); beat = s; from = s; got.clear(); continue }; break }
+            if (a.hole || turns && g.hole) { val s = maxOf(if (a.hole) a.t[1] else a.t[0], if (turns) (if (g.hole) g.t[1] else g.t[0]) else 0L); beat = s; from = s; got.clear(); continue }
+            got += Motion(x[0], x[1], x[2], w[0], w[1], w[2]); beat += STEP
+            if (got.size == Feel.WINDOW) { out += Feel.look(wall(from), got); got.subList(0, Feel.HOP).clear(); from += Feel.HOP * STEP } }
+        return out }
+    private companion object { const val STEP = 1_000_000_000L / Feel.RATE; const val HOLE = 500_000_000L; val NONE = FloatArray(3) }
+}
+
+/** Looks as text, one on a line. */
+object FeelText { private fun n(v: Double) = String.format(java.util.Locale.ROOT, "%.3f", v)
+    fun line(l: Look) = "${l.at};${l.f.joinToString(";", transform = ::n)};${n(l.turned)}"
+    /** A line that was cut short is left out. */
+    fun look(s: String): Look? = runCatching { val p = s.split(';'); require(p.size == 9); Look(p[0].toLong(), DoubleArray(7) { p[it + 1].toDouble() }, p[8].toDouble()) }.getOrNull()
+    fun write(m: Map<String, List<Look>>) = m.entries.joinToString("\n") { (k, l) -> "#" + k.replace('\n', ' ') + "\n" + l.joinToString("\n", transform = ::line) }
+    fun read(t: String): Map<String, List<Look>> { val out = LinkedHashMap<String, MutableList<Look>>(); var k: String? = null; for (s in t.lineSequence()) if (s.startsWith("#")) { k = s.drop(1); out[k] = ArrayList() } else k?.let { w -> look(s)?.let { out[w]!! += it } }; return out } }
