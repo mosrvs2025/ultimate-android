@@ -30,9 +30,9 @@ internal fun mood(m: Int?) = MOOD.getOrNull((m ?: 0) - 1) ?: Color(0xFFDDE3FF)
 internal data class Star(val day: Int, val x: Float, val y: Float, val mood: Int, val big: Float)
 
 internal object SkyMap {
-    /** Across by the day, up by how the day felt. Days without a mood float in the middle, a little apart so they aren't in a row. */
+    /** Across by the day, up by how the day felt. Days without a mood float in the middle, a little apart so they aren't in a row. The edges stay free for the words there. */
     fun stars(all: List<JournalPage>, m: YearMonth, zone: ZoneId): List<Star> { val n = m.lengthOfMonth(); val felt = Journal.month(all, m, zone); val words = all.filter { YearMonth.from(it.day(zone)) == m }.groupBy { it.day(zone).dayOfMonth }.mapValues { (_, l) -> l.sumOf { it.text.length + it.photos.size * 200 } }
-        return felt.entries.sortedBy { it.key }.map { (d, f) -> val sway = sin(d * 2.4 + m.monthValue).toFloat() * 0.05f; Star(d, (d - 0.5f) / n, if (f == 0) 0.5f + sway * 2 else 0.86f - (f - 1) * 0.18f + sway, f, (words[d]!! / 900f).coerceIn(0f, 1f)) } }
+        return felt.entries.sortedBy { it.key }.map { (d, f) -> val sway = sin(d * 2.4 + m.monthValue).toFloat() * 0.05f; Star(d, 0.05f + 0.9f * (d - 0.5f) / n, if (f == 0) 0.5f + sway * 2 else 0.74f - (f - 1) * 0.125f + sway * 0.7f, f, (words[d]!! / 900f).coerceIn(0f, 1f)) } }
     /** The star nearest to a touch, if one is near enough. */
     fun near(s: List<Star>, at: Offset, w: Float, h: Float, reach: Float): Star? = s.minByOrNull { hypot(it.x * w - at.x, it.y * h - at.y) }?.takeIf { hypot(it.x * w - at.x, it.y * h - at.y) <= reach }
 }

@@ -95,6 +95,7 @@ internal object Book {
             Journal.blocks(p.text).forEach { b -> when (b) {
                 is Block.Head -> { if (y > H - M - 60) page(); text(span(b.text), paint(if (b.level == 1) 18f else 14.5f, 0xFF222222.toInt(), Typeface.create("serif", Typeface.BOLD)), 5f) }
                 is Block.Dot -> text(span(b.text, "\u2022  "), body, 3f, 10f); is Block.Num -> text(span(b.text, "${b.n}.  "), body, 3f, 10f); is Block.Todo -> text(span(b.text, if (b.done) "\u2611  " else "\u2610  "), body, 3f, 10f); is Block.Words -> text(span(b.text), body, 7f) } }
+            if (p.photos.isNotEmpty()) y += 6f
             p.photos.forEach { name -> val b = runCatching { BitmapFactory.decodeFile(store.photo(name).path) }.getOrNull() ?: return@forEach
                 val z = minOf(wide.toFloat() / b.width, (H - 2 * M) * 0.62f / b.height); if (y + b.height * z > H - M) page(); cv.drawBitmap(b, null, RectF(M, y, M + b.width * z, y + b.height * z), Paint(Paint.FILTER_BITMAP_FLAG)); y += b.height * z + 9f; b.recycle() }
         }
