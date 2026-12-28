@@ -2,6 +2,7 @@ package app.ultimate.journal
 
 import app.ultimate.UltimateApp
 import app.ultimate.health.ChakraCenter
+import app.ultimate.health.CheckInMode
 import app.ultimate.health.JournalEntry
 import app.ultimate.health.JournalWriteResult
 import app.ultimate.health.YouJournalMath
@@ -43,7 +44,7 @@ internal class YouDoor(private val app: UltimateApp, private val ask: () -> Unit
     override fun mood(p: JournalPage, zone: ZoneId) { if (p.id == 0L) return; val e = Inner.check(p, zone); if (e == null) gone(p) else { run { app.youJournal.upsert(e) }; if (e.day == LocalDate.now(zone).toEpochDay()) e.effectiveMoodIndex?.let { app.senses.publish(YouJournalMath.moodSignal(it)) } } }
     override fun gone(p: JournalPage) = run { app.youJournal.delete(Inner.idOf(p.id)) }
     override fun rate(day: LocalDate, c: ChakraCenter, level: Int) = run { app.youJournal.upsert(YouJournalMath.chakraDirectEntry(day.toEpochDay(), c, level, System.currentTimeMillis())) }
-    override fun breathed(mood: Int) = run { app.youJournal.upsert(JournalEntry(app.youJournal.newId(), LocalDate.now().toEpochDay(), System.currentTimeMillis(), app.ultimate.health.CheckInMode.Journal, emotional = mood, practice = "Meditation")) }
+    override fun breathed(mood: Int) = run { app.youJournal.upsert(JournalEntry(app.youJournal.newId(), LocalDate.now().toEpochDay(), System.currentTimeMillis(), CheckInMode.Journal, emotional = mood, practice = "Meditation")) }
     /** One after another, also when the page that asked is already closed. */
     private companion object { val LINE = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(1)) }
 }

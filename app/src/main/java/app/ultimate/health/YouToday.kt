@@ -1,5 +1,6 @@
 package app.ultimate.health
 
+import app.ultimate.core.ToolLaunch
 import app.ultimate.core.alive.houseTitle
 import app.ultimate.core.LocalAlive
 import app.ultimate.core.alive.housePane
@@ -409,8 +410,8 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initial
 
     YouTodayContent(
         state = uiState,
-        onWriteAbout = pages?.let { j -> { center -> app.shell.open(j, app.ultimate.core.ToolLaunch(query = "center:${center.id}")) } },
-        onRise = pages?.let { j -> { app.shell.open(j, app.ultimate.core.ToolLaunch(query = "rise")) } },
+        onWriteAbout = pages?.let { j -> { center -> app.shell.open(j, ToolLaunch(query = "center:${center.id}")) } },
+        onRise = pages?.let { j -> { app.shell.open(j, ToolLaunch(query = "rise")) } },
         risingLightProgress = saveLightAnim.value,
         onSelectLens = { lens = it },
         onSelectCheckInMode = { checkInMode = it },

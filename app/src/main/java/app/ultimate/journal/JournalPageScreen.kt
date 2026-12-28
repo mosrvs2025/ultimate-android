@@ -199,6 +199,6 @@ private val LOOKS = VisualTransformation { t -> TransformedText(buildAnnotatedSt
 /** One of the journal's photos, no bigger in memory than it has to be. */
 @Composable
 internal fun Photo(store: JournalStore, name: String, side: Int, modifier: Modifier, scale: ContentScale = ContentScale.Crop) {
-    val b by produceState<Bitmap?>(null, name, side) { value = withContext(Dispatchers.IO) { runCatching { val p = store.photo(name).path; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(p, o); var s = 1; while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= side) s *= 2; BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = s }) }.getOrNull() } }
+    var b by remember(name, side) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(name, side) { b = withContext(Dispatchers.IO) { runCatching { val p = store.photo(name).path; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(p, o); var s = 1; while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= side) s *= 2; BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = s }) }.getOrNull() } }
     val x = b; if (x != null) Image(x.asImageBitmap(), "Photo", modifier, contentScale = scale) else Box(modifier.background(Color.White.copy(alpha = 0.06f)))
 }
