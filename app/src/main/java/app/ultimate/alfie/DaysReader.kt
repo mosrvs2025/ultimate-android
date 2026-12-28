@@ -8,6 +8,8 @@ import app.ultimate.footprint.FootprintReaders
 import app.ultimate.footprint.HealthConnectReader
 import app.ultimate.schedule.ScheduleReader
 import app.ultimate.screentime.ScreenTime
+import app.ultimate.shift.Job
+import app.ultimate.shift.Shifts
 import app.ultimate.timeline.Source
 import app.ultimate.timeline.TimelineReader
 import kotlinx.coroutines.CancellationException
@@ -68,8 +70,8 @@ internal object DaysReader {
         if (NoteKind.Road in on) quietly { b.counted(Measure.Driving, RoadStore.trips(app).filter { it.startMs >= from }.map { day(it.startMs) to it.durationMs / 60_000.0 }) }
         if (NoteKind.Plans in on && ScheduleReader.allowed(app)) quietly { ScheduleReader.between(app, from, now).orEmpty().forEach { b.tag(day(it.startMs), it.title) } }
         // Work you told him about, by the day it began: a late one is what the night after feels.
-        if (NoteKind.Plans in on) quietly { app.ultimate.shift.Shifts.get(app).past.value.filter { it.start >= from }.forEach { s -> val d = day(s.start); b.tag(d, "a shift"); s.end?.let { e -> val t = Instant.ofEpochMilli(e).atZone(zone); if (t.toLocalDate() > d || t.hour >= 22) b.tag(d, "a late shift") }
-            s.turns.mapNotNull { it.job }.distinct().filter { !it.equals(app.ultimate.shift.Job.BREAK, true) }.forEach { b.tag(d, it) } } }
+        if (NoteKind.Plans in on) quietly { Shifts.get(app).past.value.filter { it.start >= from }.forEach { s -> val d = day(s.start); b.tag(d, "a shift"); s.end?.let { e -> val t = Instant.ofEpochMilli(e).atZone(zone); if (t.toLocalDate() > d || t.hour >= 22) b.tag(d, "a late shift") }
+            s.turns.mapNotNull { it.job }.distinct().filter { !it.equals(Job.BREAK, true) }.forEach { b.tag(d, it) } } }
         return b.rows() to last
     }
 }
