@@ -88,12 +88,16 @@ object Why {
     /** The night before counts for today; the rest of today isn't over, so that is about yesterday. */
     fun day(thing: String, said: String, today: LocalDate): LocalDate = if (thing == Links.low(Measure.Sleep) && !Regex("\\byesterday\\b", RegexOption.IGNORE_CASE).containsMatchIn(said)) today else today.minusDays(1)
 
-    /** One note with all of it, or null when that day wasn't out of the ordinary for you. */
-    fun note(said: String, days: List<DayRow>, today: LocalDate): Note? {
+    /** What he says, and what it rests on; null when that day wasn't out of the ordinary, or nothing goes with it. Said by the phone: tried with scripts/brain/why.py, his brain left steps out. */
+    fun answer(said: String, days: List<DayRow>, today: LocalDate): Pair<String, Note>? {
         val thing = of(said) ?: return null; val day = day(thing, said, today); val web = Links.Web(days); if (web.on(thing, day) != true) return null
-        val m = Measure.entries.first { thing == Links.low(it) || thing == Links.high(it) }; fun at(ago: Int) = when (day.minusDays(ago.toLong())) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "the day before yesterday" }
-        val had = "${m.say(web.by.getValue(day).values.getValue(m))} of ${m.label} ${if (m == Measure.Sleep && day == today) "last night" else at(0)}, ${if (thing == Links.low(m)) "less" else "more"} than usual for you"
-        val back = Links.back(web, thing, day)
-        return Note(m.kind, if (back.isEmpty()) "$had. Nothing in the last month explains it" else "What probably led to it, first to last: " + back.joinToString(", then ") { "${it.thing} (${at(it.ago)})" } + ", then $had. It went together like that before this month: a pattern, not proof")
+        val back = Links.back(web, thing, day); if (back.isEmpty()) return null
+        val m = Measure.entries.first { thing == Links.low(it) || thing == Links.high(it) }; val night = m == Measure.Sleep && day == today
+        fun at(ago: Int) = when (day.minusDays(ago.toLong())) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "the day before" }
+        fun on(t: Trace) = if (web.measured(t.thing) && t.ago == 0 && day == today) "last night" else at(t.ago)
+        val had = "${m.say(web.by.getValue(day).values.getValue(m))} of ${m.label}"; val way = back.mapIndexed { i, t -> (if (i == 0) "" else "then ") + "${t.thing} ${on(t)}" }.joinToString(", ")
+        val l = back.last().link
+        return "Probably $way. That's how you got to $had ${if (night) "last night" else at(0)}, ${if (thing == Links.low(m)) "less" else "more"} than usual for you. It has gone together like that before, so it's a good guess, not proof." to
+            Note(m.kind, "${m.label.replaceFirstChar { it.uppercase() }}: ${if (thing == Links.low(m)) "less" else "more"} on ${Math.round(l.with * 100)}% of days with ${l.cause}${if (l.before) " the day before" else ""}, ${Math.round(l.without * 100)}% of other days, over ${l.days} days")
     }
 }
