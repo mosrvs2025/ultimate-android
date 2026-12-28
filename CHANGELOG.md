@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.77.0
+- Your phone can now learn what your work feels like and count your runs, from your pocket.
+- Teach it: pick something like Pushing carts, put the phone away, and do it for one minute. It buzzes when it starts and when it's done.
+- Play a shift back: your way through it in 3D, colored by what you were doing.
+- It says how well it tells things apart, and says "not sure" when it isn't.
+- It only feels while a shift is running, after you switch it on. Motion only, and it stays on your phone.
+
 ## 3.76.0
 - Your phones can now find each other by sound, with no Wi-Fi, Bluetooth or internet. Open Whisper on both and tap Call out.
 - Every device has a song of its own, so you can hear who answered. Tap one to hear it again, or play them all together.
