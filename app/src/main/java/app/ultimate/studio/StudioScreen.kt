@@ -291,7 +291,7 @@ fun StudioScreen(manager: StudioManager, onExit: () -> Unit, launched: Boolean =
         ToolPanel(panel?.title.orEmpty(), m, onDone = { panel = null; layerSel = null }) {
             when (panel) {
                 Panel.Speed -> clip?.let { c -> SpeedPanel(c) { v -> stop(); change(c.id) { it.copy(speed = v) } } }
-                Panel.Volume -> clip?.let { c -> VolumePanel(c) { v -> change(c.id) { it.copy(volume = v) } } }
+                Panel.Volume -> clip?.let { c -> VolumePanel(c, { v -> change(c.id) { it.copy(volume = v) } }) { on -> if (on) app.ultimate.orb.Fresh.did(context, "clean"); change(c.id) { it.copy(clean = on) } } }
                 Panel.Filters -> clip?.let { c -> FiltersPanel(c, onChange = { f -> change(c.id, f) }, onAll = { manager.edit { p -> p.copy(clips = p.clips.map { it.copy(look = c.look, lookAmount = c.lookAmount) }) } }) }
                 Panel.Adjust -> clip?.let { c -> AdjustPanel(c) { f -> stop(); change(c.id, f) } }
                 Panel.Move -> clip?.let { c -> MovePanel(c) { m -> change(c.id) { it.copy(motion = m) }; playhead = Timeline.offset(project, c.id); playing = true } }
@@ -945,12 +945,19 @@ private fun SpeedPanel(c: StudioClip, onCommit: (Float) -> Unit) {
 }
 
 @Composable
-private fun VolumePanel(c: StudioClip, onCommit: (Float) -> Unit) {
+private fun VolumePanel(c: StudioClip, onCommit: (Float) -> Unit, onClean: (Boolean) -> Unit) {
     var v by remember(c.id, c.volume) { mutableFloatStateOf(c.volume) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton({ onCommit(if (c.volume == 0f) 1f else 0f) }) { Icon(if (v == 0f) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp, if (v == 0f) "Unmute" else "Mute") }
         Slider(v, { v = it }, Modifier.weight(1f), onValueChangeFinished = { onCommit(v) })
         Text("${(v * 100).roundToInt()}%", Modifier.width(48.dp), style = MaterialTheme.typography.labelLarge)
+    }
+    if (!c.still && c.volume > 0f && app.ultimate.audio.engine.HushNets.able()) Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Take out wind and noise", style = MaterialTheme.typography.labelLarge)
+            Text("Play the clip and switch it to hear the difference. Keeps voices, not music.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        app.ultimate.core.GooeySwitch(c.clean, onClean)
     }
 }
 

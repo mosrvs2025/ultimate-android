@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.92.0
+- Swipe in from the right edge and hold: Quick tools now comes out right by your thumb.
+- Brightness, volume, music and twelve buttons: screenshot, record, torch, lock, quiet and more. Hold any button to swap it for another.
+- Your recordings can lose the wind, the hum and the rattle. Open one, and under Sound tap Take out wind and noise.
+- It keeps the voices and makes a new recording; the original stays as it was. It happens on your phone, nothing is sent anywhere.
+- The video editor has it too: tap Volume on a clip, and switch it while it plays to hear the difference.
+- Video to audio can do it as well, for anything with talking in it. Not for music: it would take that out too.
+- New on your watch: Recorder. Start a recording on your phone, mark a moment and stop, all from your wrist. Watch 1.40.0.
+
 ## 3.91.0
 - Alfie learns how your days usually go, and only speaks up when today is different. He needs a week or two first.
 - No alarm on a night you nearly always have one? He tells you, and sets up the usual time with one tap.

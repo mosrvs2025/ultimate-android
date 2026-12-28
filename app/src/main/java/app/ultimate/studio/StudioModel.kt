@@ -45,6 +45,8 @@ data class StudioClip(
     val join: Join = Join.Cut,
     /** A photo or a frozen frame: no sound, and speed means nothing. */
     val still: Boolean = false,
+    /** Wind, hum and rattle taken out of the clip's sound, so voices stand out. */
+    val clean: Boolean = false,
 ) { val durationMs: Long get() = ((endMs - startMs) / speed.toDouble()).roundToLong() }
 /** What a layer shows: text you type, or one emoji sticker. */
 enum class LayerKind { Text, Sticker }

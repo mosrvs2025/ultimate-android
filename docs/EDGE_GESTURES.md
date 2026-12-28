@@ -21,14 +21,14 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 
 | Edge | Direction | Swipe | Swipe & hold |
 | --- | --- | --- | --- |
-| Right | Straight | Screenshot | Recent apps |
+| Right | Straight | Screenshot | **Quick tools** (Recent apps before 3.92.0) |
 | Right | Diagonal up (middle → top-left) | **Flashlight** | Floating app drawer (4×4) |
 | Right | Diagonal down | Record the screen | Last apps by your thumb |
 | Left | Straight | Back | Previous app |
 | Left | Diagonal up | Paste (with a "Paste" pill) | Quick note |
 | Left | Diagonal down | Reach down | Play / pause |
 
-![The last apps by your thumb](screenshots/edge-recent-list.png) ![The record card](screenshots/edge-record.png)
+![Quick tools by the thumb](screenshots/edge-quick-tools.png) ![Choosing another button](screenshots/edge-quick-tools-swap.png) ![The last apps by your thumb](screenshots/edge-recent-list.png) ![The record card](screenshots/edge-record.png)
 
 ## Actions and their limits
 
@@ -46,9 +46,9 @@ Classification (`edge/EdgeClassifier.kt`, unit-tested): the finger must travel i
 | Scroll to top | Scrolls the first scrollable view back up to 12 pages. Apps that draw their own lists (games, some web views) ignore it. |
 | Play / pause, Next, Previous | Media key events through `AudioManager`. Go to whichever app holds the media session. |
 | Volume panel | Shows the system volume panel. |
-| Brightness | Opens Quick tools on the brightness slider. Needs **Modify system settings** (already declared by the app; asked once). Moving the slider switches adaptive brightness off (Android only accepts a manual level). |
+| Brightness | Opens Quick tools, with the brightness slider on top. Needs **Modify system settings** (already declared by the app; asked once). Moving the slider switches adaptive brightness off (Android only accepts a manual level). |
 | Floating app drawer | 16 apps you pick (default: first 16 A–Z). Icons load only when it opens. |
-| Quick tools | Brightness/volume slider, media row, 12 round buttons. **Wi-Fi** opens the Wi-Fi panel and **Bluetooth** opens Bluetooth settings: Android 10+/13+ don't let apps switch them. **Mute** switches ring ↔ vibrate (opens sound settings when Do Not Disturb rules forbid it). **Rotation** needs Modify system settings. **Record** opens Quick settings so the recorder tile is one tap away: there is no public API to start One UI's screen recorder. |
+| Quick tools | Comes out of the edge by your finger: brightness (the sun switches adaptive brightness), volume, music, to the top or bottom of the page, and 12 buttons. Hold a button to put another in its place. **Quiet** is Do Not Disturb (allowed once), **Screen off** steps through 30 s to 10 min. **Wi-Fi** opens the Wi-Fi panel and **Bluetooth** opens Bluetooth settings: Android 10+/13+ don't let apps switch them. **Mute** switches ring ↔ vibrate (opens sound settings when Do Not Disturb rules forbid it). **Rotation** needs Modify system settings. **Record** opens Quick settings so the recorder tile is one tap away: there is no public API to start One UI's screen recorder. |
 | Open an app | Any launchable app. |
 | Quick note (original) | A small floating card with a text box; the last 20 notes stay in the app's private storage. |
 | Reach down (original) | One-handed pull-down: opens notifications; the same gesture again within 2 s opens quick settings. |
@@ -125,4 +125,4 @@ anywhere. Apps that block pictures come out black, and then home plays the plain
 - With One UI gesture navigation, the system Back swipe also lives on both edges. The handles ask Android to exclude their area
   from system gestures (`systemGestureExclusionRects`, honoured up to 200 dp per edge), so the default middle strip should win;
   check on the Fold6 and narrow the zones if the system still takes some swipes.
-- Panels take focus while open, so Back closes them. The Quick tools gear opens Ultimate (go to Settings › Edge gestures).
+- Panels take focus while open, so Back closes them. Holding a button in Quick tools also shows the way to all swipe settings.

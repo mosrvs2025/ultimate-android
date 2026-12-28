@@ -329,6 +329,30 @@ class RecorderManager(private val context: Context) {
         } finally { out.delete() }
     }
 
+    /** The recording being cleaned, and how far it is. It goes on when you leave the page. */
+    val cleaning = MutableStateFlow<Pair<String, Float>?>(null)
+
+    /** Saves [parent] again without wind, hum and rattle ([app.ultimate.audio.engine.Hush]). The original, its times and its marks stay as they were. */
+    fun clean(parent: Recording, done: (Result<Recording>) -> Unit) {
+        if (cleaning.value != null) return
+        cleaning.value = parent.uri to 0f
+        scope.launch {
+            val out = File(context.cacheDir, "clean-${UUID.randomUUID()}.m4a")
+            val r = runCatching {
+                val uri = android.net.Uri.parse(parent.uri)
+                val source = withContext(Dispatchers.IO) { app.ultimate.audio.engine.AudioProbe.probe(context, uri).audio } ?: error("This recording has no sound")
+                val s = app.ultimate.audio.model.AudioSettings(format = app.ultimate.audio.model.OutFormat.M4a, kbps = (source.bitrate / 1000).coerceIn(96, 256), clean = true)
+                val peaks = app.ultimate.audio.engine.AudioConverter(context).toFile(app.ultimate.audio.engine.ConvertInput(uri, parent.name, source), s, out) { cleaning.value = parent.uri to it }
+                val rec = publishFile(out, "${parent.name} (clean)", System.currentTimeMillis(), source.durationMs, RecorderMath.downsample(peaks.map { RecorderMath.level((it * 32767).toInt()) }, 400), parent.bookmarks, parent.preset)
+                (context.applicationContext as? app.ultimate.UltimateApp)?.transcripts?.let { t -> t.doc(parent.uri)?.let { t.save(it.copy(uri = rec.uri)) } }
+                rec
+            }
+            out.delete(); cleaning.value = null
+            r.onSuccess { app.ultimate.orb.Fresh.did(context, "clean") }
+            done(r)
+        }
+    }
+
     /**
      * Makes a copy of [parent] with its long silences (1.5 s or more) shortened to a short pause, copied frame for frame so nothing is
      * lost in quality; the original stays as it was. Bookmarks and the transcript move with the sound. Works through long recordings a

@@ -502,40 +502,50 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         openPanel(false) { close -> AppDrawerPanel(apps, colour, onOpen = { pkg -> close(); packageManager.getLaunchIntentForPackage(pkg)?.let { EdgeControls.open(this, it) } }) }
     }
 
-    override fun quickTools(brightness: Boolean) {
-        val colour = Color(colourInt)
-        val t = torch
-        openPanel(false) { close ->
-            var st by androidx.compose.runtime.remember { mutableStateOf(readTools(brightness)) }
+    override fun quickTools() {
+        val t = torch; val edge = lastEdge; val y = lastPoint.y; val moving = ValueAnimator.areAnimatorsEnabled(); app.ultimate.orb.Fresh.did(this, "quicktools")
+        openPanel(false, whole = true) { close ->
+            var st by androidx.compose.runtime.remember { mutableStateOf(readTools()) }
             androidx.compose.runtime.DisposableEffect(Unit) { t?.onChange = { st = st.copy(torch = t?.on == true) }; onDispose { t?.onChange = null } }
-            QuickToolsPanel(st, colour,
-                onSlider = { v -> if (st.sliderIsBrightness) EdgeControls.setBrightness(this, v) else EdgeControls.setVolume(this, v) },
-                onSwitchSlider = { st = st.copy(sliderIsBrightness = !st.sliderIsBrightness) },
+            // What needs Android's page first closes the panel, so the page isn't behind it.
+            fun writes(then: () -> Unit) { if (!EdgeControls.canWriteSettings(this)) close(); then(); st = readTools() }
+            QuickToolsPanel(st, Color(colourInt), edge, y, moving,
+                onBrightness = { v -> EdgeControls.setBrightness(this, v); st = st.copy(auto = false) },
+                onVolume = { v -> EdgeControls.setVolume(this, v) },
+                onAuto = { writes { EdgeControls.toggleAuto(this) } },
+                onVolumePanel = { close(); run(SlotAction(EdgeAction.VolumePanel)) },
                 onAllowBrightness = { close(); EdgeControls.open(this, EdgeControls.writeSettingsIntent(this)) },
                 onGear = { close(); openSettings() },
-                onMedia = { EdgeControls.media(this, it) },
+                onMedia = { EdgeControls.media(this, it); if (it == android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) st = st.copy(playing = !st.playing) },
+                onScroll = { up -> later { run(SlotAction(if (up) EdgeAction.ScrollToTop else EdgeAction.ScrollToBottom)) } },
+                onSwap = { old, new -> val l = QuickTool.put(st.tools, old, new); EdgeStore.saveTools(this, l); st = st.copy(tools = l) },
                 onTool = { tool ->
                     when (tool) {
                         QuickTool.Wifi -> { close(); EdgeControls.wifiPanel(this) }
                         QuickTool.Bluetooth -> { close(); EdgeControls.bluetooth(this) }
                         QuickTool.Torch -> if (t?.toggle() != true) pill("Flash is busy")
                         QuickTool.Mute -> { EdgeControls.toggleMute(this); st = st.copy(muted = EdgeControls.muted(this)) }
-                        QuickTool.Rotation -> { EdgeControls.toggleRotation(this); st = st.copy(rotationLocked = EdgeControls.rotationLocked(this)) }
-                        QuickTool.Screenshot -> { close(); main.postDelayed({ run(SlotAction(EdgeAction.Screenshot)) }, 250) }
+                        QuickTool.Rotation -> writes { EdgeControls.toggleRotation(this) }
+                        QuickTool.Quiet -> if (EdgeControls.toggleQuiet(this)) st = st.copy(quiet = !st.quiet) else close()
+                        QuickTool.Timeout -> writes { EdgeControls.nextTimeout(this) }
+                        QuickTool.Screenshot -> later { run(SlotAction(EdgeAction.Screenshot)) }
                         QuickTool.Lock -> { close(); run(SlotAction(EdgeAction.LockScreen)) }
                         QuickTool.Split -> { close(); run(SlotAction(EdgeAction.SplitScreen)) }
                         QuickTool.Notifications -> { close(); run(SlotAction(EdgeAction.Notifications)) }
                         QuickTool.Record -> record()
                         QuickTool.Settings -> { close(); run(SlotAction(EdgeAction.QuickSettings)) }
                         QuickTool.Power -> { close(); run(SlotAction(EdgeAction.PowerMenu)) }
+                        QuickTool.Apps -> appDrawer()
+                        QuickTool.Note -> quickNote()
+                        QuickTool.Close -> close()
                     }
                 })
         }
     }
 
-    private fun readTools(brightness: Boolean) = QuickToolsState(
-        brightness = EdgeControls.brightness(this), volume = EdgeControls.volume(this), sliderIsBrightness = brightness,
-        canWriteSettings = EdgeControls.canWriteSettings(this), torch = torch?.on == true, muted = EdgeControls.muted(this), rotationLocked = EdgeControls.rotationLocked(this),
+    private fun readTools() = QuickToolsState(
+        brightness = EdgeControls.brightness(this), volume = EdgeControls.volume(this), canWriteSettings = EdgeControls.canWriteSettings(this), auto = EdgeControls.auto(this), playing = EdgeControls.playing(this),
+        torch = torch?.on == true, muted = EdgeControls.muted(this), rotationLocked = EdgeControls.rotationLocked(this), quiet = EdgeControls.quiet(this), timeoutMs = EdgeControls.timeout(this), tools = EdgeStore.tools(this),
     )
 
     private fun openApp(pkg: String) { closePanel(); packageManager.getLaunchIntentForPackage(pkg)?.let { EdgeControls.open(this, it) } }

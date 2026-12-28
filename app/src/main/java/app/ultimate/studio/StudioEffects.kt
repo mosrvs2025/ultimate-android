@@ -26,6 +26,9 @@ import androidx.media3.effect.TextOverlay
 import androidx.media3.effect.TextureOverlay
 import androidx.media3.transformer.Effects
 import com.google.common.collect.ImmutableList
+import app.ultimate.audio.engine.Hush
+import app.ultimate.audio.engine.HushNet
+import app.ultimate.audio.engine.HushNets
 import java.nio.ByteBuffer
 
 @androidx.annotation.OptIn(UnstableApi::class)
@@ -91,11 +94,13 @@ object StudioEffects {
         return out
     }
 
-    fun audio(speed: Float, volume: Float): List<AudioProcessor> = buildList {
+    fun audio(speed: Float, volume: Float, clean: AudioProcessor? = null): List<AudioProcessor> = buildList {
+        // First of all, so the voice is heard at its own speed.
+        clean?.let(::add)
         if (speed != 1f) add(SonicAudioProcessor().apply { setSpeed(speed); setPitch(1f) })
         if (volume != 1f) add(GainProcessor(volume))
     }
-    fun effects(c: StudioClip, p: StudioProject) = Effects(audio(c.speed, c.volume), video(c, p, true))
+    fun effects(context: android.content.Context, c: StudioClip, p: StudioProject) = Effects(audio(c.speed, c.volume, if (c.clean && HushNets.able()) HushProcessor({ HushNets.open(context) }) else null), video(c, p, true))
 }
 
 /** Gain applied to interleaved PCM; exports use the same gain shown by the preview slider. */
@@ -112,6 +117,32 @@ class GainProcessor(private val gain: Float) : BaseAudioProcessor() {
         else while (inputBuffer.remaining() >= 2) out.putShort((inputBuffer.short * gain).toInt().coerceIn(-32768, 32767).toShort())
         out.flip()
     }
+}
+
+/**
+ * Wind and noise out of a clip's sound ([Hush]). [on] can change while it plays, so the switch is heard at once; as many samples come out as go in,
+ * so the picture stays with the sound. With [sure] false a model that won't start leaves the sound as it is instead of stopping it.
+ */
+@androidx.annotation.OptIn(UnstableApi::class)
+class HushProcessor(private val open: () -> HushNet, private val sure: Boolean = true, private val on: () -> Boolean = { true }) : BaseAudioProcessor() {
+    private var hush: Hush? = null; private var broken = false
+    override fun onConfigure(inputAudioFormat: AudioProcessor.AudioFormat): AudioProcessor.AudioFormat {
+        if (inputAudioFormat.encoding != C.ENCODING_PCM_16BIT && inputAudioFormat.encoding != C.ENCODING_PCM_FLOAT) throw AudioProcessor.UnhandledAudioFormatException(inputAudioFormat)
+        return inputAudioFormat
+    }
+    override fun queueInput(inputBuffer: ByteBuffer) {
+        val fmt = inputAudioFormat; val float = fmt.encoding == C.ENCODING_PCM_FLOAT
+        val n = inputBuffer.remaining() / (if (float) 4 else 2); if (n == 0) return
+        val x = ShortArray(n) { if (float) (inputBuffer.float * 32768f).toInt().coerceIn(-32768, 32767).toShort() else inputBuffer.short }
+        val want = on() && !broken
+        if (want && hush == null) hush = runCatching { Hush(fmt.sampleRate, fmt.channelCount, open) }.onFailure { broken = true; if (sure) throw IllegalStateException("The noise cleaner didn't start", it) }.getOrNull()
+        val h = hush
+        put(when { h == null -> x; want -> h.process(x); else -> (h.process(x) + h.finish()).also { h.close(); hush = null } }, float)
+    }
+    private fun put(y: ShortArray, float: Boolean) { val out = replaceOutputBuffer(y.size * if (float) 4 else 2); for (v in y) if (float) out.putFloat(v / 32768f) else out.putShort(v); out.flip() }
+    override fun onQueueEndOfStream() { hush?.let { h -> put(h.finish(), inputAudioFormat.encoding == C.ENCODING_PCM_FLOAT); h.close(); hush = null } }
+    override fun onFlush() { hush?.close(); hush = null }
+    override fun onReset() { hush?.close(); hush = null; broken = false }
 }
 
 /** Fades a whole film's mixed sound in from silence and out to silence at its end. */

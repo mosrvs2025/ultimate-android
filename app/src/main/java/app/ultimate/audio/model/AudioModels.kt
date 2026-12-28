@@ -40,6 +40,8 @@ data class AudioSettings(
     val splitQuiet: Boolean = true,
     /** Shorten long pauses (over 1.5 s) to 0.7 s. The original is never changed. */
     val shortenPauses: Boolean = false,
+    /** Take wind, hum and rattle out of speech ([app.ultimate.audio.engine.Hush]). Not for music. */
+    val clean: Boolean = false,
 ) {
     /** Anything that changes the sound beyond format, speed and channels. */
     val shaped: Boolean get() = pitch != 0 || bassDb != 0f || trebleDb != 0f || highCutHz != 0 || fadeInMs > 0 || fadeOutMs > 0 || normalize
@@ -123,7 +125,7 @@ object AudioPlanner {
 
     /** AAC frames can be copied unchanged only when nothing about the sound changes. */
     fun copies(src: AudioSource, s: AudioSettings): Boolean =
-        s.format == OutFormat.M4a && src.canCopy && s.speed == 1f && !s.mono && !s.join && !s.shaped && !s.shortenPauses
+        s.format == OutFormat.M4a && src.canCopy && s.speed == 1f && !s.mono && !s.join && !s.shaped && !s.shortenPauses && !s.clean
 
     /** Milliseconds that will be kept after trimming. */
     fun keptMs(src: AudioSource, s: AudioSettings): Long {

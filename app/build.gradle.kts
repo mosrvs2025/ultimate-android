@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 299
-        versionName = "3.91.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 300
+        versionName = "3.92.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -312,6 +312,8 @@ android.sourceSets {
     (getByName("test").java as org.gradle.api.tasks.util.PatternFilterable).exclude("app/ultimate/ssh/**")
     getByName("testUltimateplus").java.srcDir("src/test/java/app/ultimate/ssh")
     listOf("ultimate", "studio", "traffic", "squeeze", "audio", "pluck").forEach { getByName(it).java.srcDir("src/noai/java") }
+    // The small model that takes wind and noise out of speech (GTCRN, MIT). It needs ONNX Runtime, so Ultimate+ only.
+    getByName("ultimateplus").assets.srcDir("src/hush/assets")
     // Vision (camera hand tracking) in the two full editions only: it carries MediaPipe's native code and model. Alfie's icon too, as only they have him.
     listOf("ultimate", "ultimateplus").forEach { getByName(it).java.srcDir("src/vision/java"); getByName(it).assets.srcDir("src/vision/assets"); getByName(it).res.srcDir("src/vision/res"); getByName(it).assets.srcDir("src/keys/assets"); getByName(it).assets.srcDir("src/speech/assets") }
 }

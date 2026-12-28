@@ -308,7 +308,7 @@ private fun DirectionGlyph(edge: Edge, dir: Direction, colour: Color, modifier: 
 private fun SliderRow(title: String, value: String, fraction: Float, colour: Color, onChange: (Float) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row { Text(title, color = Color.White, fontSize = 15.sp, modifier = Modifier.weight(1f)); Text(value, color = colour, fontFamily = Mono, fontSize = 13.sp) }
-        GooSlider(fraction.coerceIn(0f, 1f), colour, Modifier.fillMaxWidth(), onChange)
+        GooSlider(fraction.coerceIn(0f, 1f), colour, Modifier.fillMaxWidth(), onChange = onChange)
     }
 }
 

@@ -198,6 +198,7 @@ class AudioConverter(private val context: Context) {
         if (s.speed != 1f) log.detail("  speed   ${s.speed}× (pitch kept)")
         if (s.pitch != 0) log.detail("  pitch   ${if (s.pitch > 0) "+" else ""}${s.pitch} semitones")
         if (s.bassDb != 0f || s.trebleDb != 0f || s.highCutHz > 0) log.detail("  tone    bass ${s.bassDb} dB · treble ${s.trebleDb} dB · high cut ${if (s.highCutHz > 0) "${s.highCutHz} Hz" else "off"}")
+        if (s.clean) log.detail("  clean   wind and noise taken out, on this phone")
         if (s.fadeInMs > 0 || s.fadeOutMs > 0) log.detail("  fades   in ${s.fadeInMs} ms · out ${s.fadeOutMs} ms")
         val totalFrames = outMs * rate / 1000
 
@@ -210,14 +211,19 @@ class AudioConverter(private val context: Context) {
                 if (inputs.size > 1 && progressStart > 0f) log.detail("  part ${i + 1}  ${input.name}")
                 var mixer: PcmMixer? = null
                 var mixedFrom = 0 to 0
+                val hush = if (s.clean) Hush(rate, channels, { HushNets.open(context) }) else null
+                fun on(mixed: ShortArray, n: Int) { if (n > 0) { if (stretcher == null) out(mixed, n) else { val (st, m) = stretcher.process(mixed, n); out(st, m) } } }
+                try {
                 decode(input.uri, input.source, s, { f -> onProgress(progressStart + progressShare * (i + f) / inputs.size, emptyList()) }) { pcm, count, srcRate, srcChannels ->
                     if (mixer == null || mixedFrom != (srcRate to srcChannels)) {
                         mixer = PcmMixer(srcChannels, channels, srcRate, rate)
                         mixedFrom = srcRate to srcChannels
                     }
                     val (mixed, n) = mixer!!.process(pcm, count)
-                    if (stretcher == null) out(mixed, n) else { val (st, m) = stretcher.process(mixed, n); out(st, m) }
+                    if (hush == null) on(mixed, n) else hush.process(mixed, n).let { on(it, it.size) }
                 }
+                hush?.finish()?.let { on(it, it.size) }
+                } finally { hush?.close() }
             }
             stretcher?.finish()?.let { (st, m) -> out(st, m) }
         }
@@ -275,6 +281,14 @@ class AudioConverter(private val context: Context) {
         val outMs = AudioPlanner.outputMs(input.source, s)
         ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { fd ->
             out to transcode(listOf(input), s, outMs, fd) { _, _ -> }.peaks
+        }
+    }
+
+    /** The whole of [input] with [settings] into [out], without adding anything to the user's music. Gives the waveform. */
+    suspend fun toFile(input: ConvertInput, settings: AudioSettings, out: java.io.File, onProgress: (Float) -> Unit): List<Float> = withContext(Dispatchers.IO) {
+        this@AudioConverter.log = JobLog()
+        ParcelFileDescriptor.open(out, ParcelFileDescriptor.MODE_READ_WRITE or ParcelFileDescriptor.MODE_CREATE or ParcelFileDescriptor.MODE_TRUNCATE).use { fd ->
+            transcode(listOf(input), settings, AudioPlanner.outputMs(input.source, settings), fd) { p, _ -> onProgress(p) }.peaks
         }
     }
 

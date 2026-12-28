@@ -75,7 +75,7 @@ class StudioRenderer(private val context: Context) {
     }
     private suspend fun render(project: StudioProject, file: File, progress: (Int) -> Unit, plan: ExportPlan, safe: Boolean): ExportResult = withContext(Dispatchers.Main.immediate) {
         val videos = project.clips.map { c -> EditedMediaItem.Builder(StudioEffects.mediaItem(c))
-            .setRemoveAudio(c.volume == 0f).setEffects(StudioEffects.effects(c, project)).build() }
+            .setRemoveAudio(c.volume == 0f).setEffects(StudioEffects.effects(context, c, project)).build() }
         val sequences = mutableListOf(EditedMediaItemSequence.Builder(videos).build())
         project.music?.let { m ->
             val item = MediaItem.Builder().setUri(m.uri).setClippingConfiguration(MediaItem.ClippingConfiguration.Builder().setStartPositionMs(m.startMs).setEndPositionMs(m.durationMs).build()).build()

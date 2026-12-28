@@ -433,6 +433,9 @@
         <!-- This phone's camera on the owner's watch: a screen that shows what the watch sees, only while it is open. Not exported. -->
         <activity android:name=".watch.WatchEyeActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" android:taskAffinity="app.ultimate.watcheye"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
+        <!-- Starts a recording the owner asked for on their watch, on screen. Not exported. -->
+        <activity android:name=".watch.WatchTapeActivity" android:exported="false" android:excludeFromRecents="true" android:launchMode="singleTop" android:taskAffinity="app.ultimate.watchtape"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout" />
         <!-- Starts camera mode when one of the owner's own phones asks and the owner allowed that phone on this one. Not exported. -->
         <activity android:name="app.ultimate.mesh.CameraArmActivity" android:exported="false" android:excludeFromRecents="true" android:noHistory="true"
             android:taskAffinity="app.ultimate.camarm" android:theme="@android:style/Theme.Translucent.NoTitleBar" />

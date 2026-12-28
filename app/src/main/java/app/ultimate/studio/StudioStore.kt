@@ -23,7 +23,7 @@ object StudioJson {
             put("id", c.id); put("uri", c.uri); put("name", c.name); put("sourceMs", c.sourceMs); put("startMs", c.startMs); put("endMs", c.endMs)
             put("speed", c.speed); put("volume", c.volume); put("look", c.look.name); put("brightness", c.brightness); put("rotation", c.rotation)
             put("title", c.title); put("titlePosition", c.titlePosition); put("captionStyle", c.captionStyle.name); put("captionColor", c.captionColor)
-            put("lookAmount", c.lookAmount.toDouble()); put("contrast", c.contrast.toDouble()); put("saturation", c.saturation.toDouble()); put("warmth", c.warmth.toDouble()); put("motion", c.motion.name); put("join", c.join.name); put("still", c.still)
+            put("lookAmount", c.lookAmount.toDouble()); put("contrast", c.contrast.toDouble()); put("saturation", c.saturation.toDouble()); put("warmth", c.warmth.toDouble()); put("motion", c.motion.name); put("join", c.join.name); put("still", c.still); put("clean", c.clean)
             put("captions", JSONArray().apply { c.captions.forEach { put(JSONObject().put("s", it.startMs).put("e", it.endMs).put("t", it.text)) } })
         }) } })
         put("layers", JSONArray().apply { p.layers.forEach { l -> put(JSONObject().put("id", l.id).put("kind", l.kind.name).put("text", l.text).put("s", l.startMs).put("e", l.endMs).put("x", l.fx.toDouble()).put("y", l.fy.toDouble()).put("size", l.size.toDouble()).put("color", l.color).put("angle", l.angle.toDouble()).put("style", l.style.name).put("anim", l.anim.name)) } })
@@ -37,7 +37,7 @@ object StudioJson {
                 c.getDouble("speed").toFloat(), c.getDouble("volume").toFloat(), named(c.optString("look"), Look.Natural), c.getDouble("brightness").toFloat(), c.getInt("rotation"), c.getString("title"), c.getInt("titlePosition"),
                 runCatching { CaptionStyle.valueOf(c.optString("captionStyle")) }.getOrDefault(CaptionStyle.Box), c.optInt("captionColor", 0xFFFFFF),
                 c.optJSONArray("captions")?.let { a -> List(a.length()) { k -> a.getJSONObject(k).let { o -> app.ultimate.speech.Segment(o.getLong("s"), o.getLong("e"), o.getString("t")) } } }.orEmpty(),
-                c.optDouble("lookAmount", 1.0).toFloat(), c.optDouble("contrast", 0.0).toFloat(), c.optDouble("saturation", 0.0).toFloat(), c.optDouble("warmth", 0.0).toFloat(), named(c.optString("motion"), Motion.None), named(c.optString("join"), Join.Cut), c.optBoolean("still"))
+                c.optDouble("lookAmount", 1.0).toFloat(), c.optDouble("contrast", 0.0).toFloat(), c.optDouble("saturation", 0.0).toFloat(), c.optDouble("warmth", 0.0).toFloat(), named(c.optString("motion"), Motion.None), named(c.optString("join"), Join.Cut), c.optBoolean("still"), c.optBoolean("clean"))
         } }, CanvasShape.valueOf(j.getString("shape")), j.getBoolean("fill"), j.optJSONObject("music")?.let { m ->
             StudioMusic(m.getString("uri"), m.getString("name"), m.getLong("durationMs"), m.getLong("startMs"), m.getDouble("volume").toFloat())
         }, j.getInt("bpm"), j.getLong("beatOffset"), j.getInt("size"), j.optLong("fadeIn", 0), j.optLong("fadeOut", 0),

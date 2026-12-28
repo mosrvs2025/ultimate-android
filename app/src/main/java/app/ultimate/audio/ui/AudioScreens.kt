@@ -233,7 +233,7 @@ private fun ConfigureScreen(
     BackHandler(onBack = onBack)
     val usable = picked.filter { it.audio != null }
     // The preview follows every change by itself, a moment after the last one, so the waveform always shows the sound as set.
-    val soundKey = listOf(settings.pitch, settings.bassDb, settings.trebleDb, settings.highCutHz, settings.fadeInMs, settings.fadeOutMs, settings.normalize, settings.speed, settings.trimStartMs, settings.trimEndMs, settings.mono, settings.format, settings.kbps, settings.vbr, settings.shortenPauses)
+    val soundKey = listOf(settings.pitch, settings.bassDb, settings.trebleDb, settings.highCutHz, settings.fadeInMs, settings.fadeOutMs, settings.normalize, settings.speed, settings.trimStartMs, settings.trimEndMs, settings.mono, settings.format, settings.kbps, settings.vbr, settings.shortenPauses, settings.clean)
     LaunchedEffect(soundKey, usable.size == 1, usable.firstOrNull()?.uri) {
         if (usable.size != 1) return@LaunchedEffect
         kotlinx.coroutines.delay(if (preview.edited == null) 0 else 700)
@@ -287,6 +287,7 @@ private fun ConfigureScreen(
             item { EstimateCard(total, fileCount, variable) }
             if (single) item { SmallestCard(checked.takeIf { it.uri == usable[0].uri } ?: AudioController.Check(), heard?.let { estimate(SoundCheck.suggest(it, effective, OpusSupport.available)) }, total, heard?.let { SoundCheck.suggest(it, settings, OpusSupport.available) == settings } == true, onCheck, onUseSuggestion) }
             item { FormatSection(settings, anyCopyable, onChange) }
+            if (app.ultimate.audio.engine.HushNets.able()) item { CleanRow(settings, onChange) }
             item { PausesRow(settings, heard, onChange) }
             if (usable.isNotEmpty() && !joining) item { SplitSection(settings, if (single) usable[0].audio else null, onChange) }
             item { SpeedSection(settings, onChange) }
@@ -352,6 +353,17 @@ private fun SmallestCard(c: AudioController.Check, suggestedBytes: Long?, nowByt
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun CleanRow(settings: AudioSettings, onChange: ((AudioSettings) -> AudioSettings) -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Take out wind and noise", style = MaterialTheme.typography.bodyLarge)
+            Sub("Keeps the voices and turns down wind, hum and rattle. Not for music: it would take that out too. Done on this phone. Your original isn't changed.")
+        }
+        GooeySwitch(settings.clean, { v -> onChange { it.copy(clean = v) } })
     }
 }
 

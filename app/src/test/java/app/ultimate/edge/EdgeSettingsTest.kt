@@ -11,7 +11,7 @@ class EdgeSettingsTest {
         val s = EdgeSettings()
         fun a(e: Edge, d: Direction, v: Variant) = s.actionFor(Slot(e, Zone.TOP, d, v)).action
         assertEquals(EdgeAction.Screenshot, a(Edge.RIGHT, Direction.STRAIGHT, Variant.SHORT))
-        assertEquals(EdgeAction.Recents, a(Edge.RIGHT, Direction.STRAIGHT, Variant.HOLD))
+        assertEquals(EdgeAction.QuickTools, a(Edge.RIGHT, Direction.STRAIGHT, Variant.HOLD))
         assertEquals(EdgeAction.Flashlight, a(Edge.RIGHT, Direction.DIAGONAL_UP, Variant.SHORT))
         assertEquals(EdgeAction.AppDrawer, a(Edge.RIGHT, Direction.DIAGONAL_UP, Variant.HOLD))
         assertEquals(EdgeAction.RecentList, a(Edge.RIGHT, Direction.DIAGONAL_DOWN, Variant.HOLD))
@@ -94,5 +94,15 @@ class EdgeSettingsTest {
         assertEquals(EdgeAction.entries.toSet(), grouped.toSet())
         EdgeAction.entries.forEach { assertTrue(it.label.isNotBlank()) }
         assertEquals(Need.WRITE_SETTINGS, EdgeAction.Brightness.needs)
+    }
+
+    @Test fun `twelve buttons, and any of them can be another`() {
+        assertEquals(12, QuickTool.FIRST.size); assertTrue(QuickTool.Screenshot in QuickTool.FIRST && QuickTool.Record in QuickTool.FIRST && QuickTool.Close in QuickTool.FIRST)
+        val l = QuickTool.put(QuickTool.FIRST, QuickTool.Timeout, QuickTool.Split); assertEquals(12, l.toSet().size); assertEquals(QuickTool.FIRST.indexOf(QuickTool.Timeout), l.indexOf(QuickTool.Split)); assertFalse(QuickTool.Timeout in l)
+        val both = QuickTool.put(QuickTool.FIRST, QuickTool.Wifi, QuickTool.Torch); assertEquals(QuickTool.Torch, both.first()); assertEquals(12, both.toSet().size)
+        assertEquals(l, QuickTool.read(QuickTool.write(l))); assertEquals(QuickTool.FIRST, QuickTool.read("Wifi,Nonsense")); assertEquals(QuickTool.FIRST, QuickTool.read(null))
+    }
+    @Test fun `the screen stays on a step longer each tap, then starts over`() {
+        assertEquals(60_000L, ScreenTimeout.next(30_000)); assertEquals(30_000L, ScreenTimeout.next(600_000)); assertEquals(30_000L, ScreenTimeout.next(15_000)); assertEquals("30 s", ScreenTimeout.says(30_000)); assertEquals("10 min", ScreenTimeout.says(600_000)); assertEquals("Stays on", ScreenTimeout.says(Int.MAX_VALUE.toLong()))
     }
 }

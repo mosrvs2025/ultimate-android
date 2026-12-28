@@ -77,13 +77,13 @@ data class EdgeSettings(
         const val HOLD_MIN = 180; const val HOLD_MAX = 800
 
         /**
-         * The starting map, after Moe's One Hand Operation+ setup: right edge straight = screenshot (hold: recents), right edge
+         * The starting map, after Moe's One Hand Operation+ setup: right edge straight = screenshot (hold: Quick tools), right edge
          * from the middle towards the top-left = flashlight (hold: floating app drawer), downwards = record the screen (hold: the last
          * apps by your thumb), left edge straight = back.
          */
         fun default(slot: Slot): SlotAction = SlotAction(when (slot.edge) {
             Edge.RIGHT -> when (slot.direction) {
-                Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Screenshot else EdgeAction.Recents
+                Direction.STRAIGHT -> if (slot.variant == Variant.SHORT) EdgeAction.Screenshot else EdgeAction.QuickTools
                 Direction.DIAGONAL_UP -> if (slot.variant == Variant.SHORT) EdgeAction.Flashlight else EdgeAction.AppDrawer
                 Direction.DIAGONAL_DOWN -> if (slot.variant == Variant.SHORT) EdgeAction.RecordScreen else EdgeAction.RecentList
             }
@@ -143,6 +143,11 @@ object EdgeStore {
         EdgeSettings.encode(s).forEach { (k, v) -> e.putString(k, v) }
         e.apply()
     }
+
+    private const val TOOLS = "edge_tools"
+    /** Which twelve buttons Quick tools has. */
+    fun tools(c: Context): List<QuickTool> = QuickTool.read(c.getSharedPreferences(TOOLS, Context.MODE_PRIVATE).getString("order", null))
+    fun saveTools(c: Context, l: List<QuickTool>) = c.getSharedPreferences(TOOLS, Context.MODE_PRIVATE).edit().putString("order", QuickTool.write(l)).apply()
 
     private const val NOTES = "edge_notes"
     /** Quick notes, newest first, at most 20, kept only on this phone. */
