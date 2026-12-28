@@ -57,6 +57,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ultimate.UltimateApp
+import app.ultimate.alfie.near
 import app.ultimate.alfie.NotesReader
 import app.ultimate.core.LibraryItem
 import app.ultimate.core.Tool
@@ -152,6 +153,7 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
 
     BackHandler { if (seeking || words.isNotEmpty() || tag != null || star || on != null) { seeking = false; words = ""; tag = null; star = false; picked = null } else onExit() }
     val shown = remember(all, words, tag, star, on) { Journal.find(all, words, tag, star, on, zone) }; val plain = words.isBlank() && tag == null && !star && on == null
+    val close = near("journal", remember(all) { all.map { it.id to it.text } }, if (tag == null && !star && on == null) words else ""); val also = close.ids.mapNotNull { id -> all.firstOrNull { it.id == id } }.filter { it !in shown }
     val tags = remember(all) { Journal.tags(all) }; val back = remember(all, today) { Journal.back(all, today, zone) }; var menu by remember { mutableStateOf(false) }; var locked by remember { mutableStateOf(JournalStore.locked(c)) }
     val notes = remember { HomeNotes.get(c) }; val quick by notes.all.collectAsState(); val waiting = quick.filter { n -> all.none { it.at / 60_000 == n.id / 60_000 && it.text == n.text } }
     Box(Modifier.fillMaxSize().background(NIGHT)) {
@@ -188,11 +190,19 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
                 back.firstOrNull()?.let { (ago, p) -> item(key = "back") { Column(Modifier.padding(16.dp, 10.dp)) { Text(ago, color = GLOW, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)); Card(store, p, zone) { open = p.id } } } }
             }
             if (on != null && door != null && words.isBlank() && tag == null && !star) item(key = "inner") { InnerCard(on, days[on], true, door, null, all) { about = "center:${it.id}"; write(if (on == today) fixed ?: System.currentTimeMillis() else on.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()) } }
-            if (shown.isEmpty() && !plain) item(key = "none") { Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (on != null) "Nothing here yet" else "Nothing found", color = SOFT, fontSize = 15.sp); if (on != null) Pill("Write about this day") { write(on.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()) } } }
+            if (shown.isEmpty() && !plain && also.isEmpty() && close.busy == null) item(key = "none") { Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (on != null) "Nothing here yet" else "Nothing found", color = SOFT, fontSize = 15.sp); if (on != null) Pill("Write about this day") { write(on.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()) } } }
             val lifts = if (plain) Inner.lifts(all, days, zone, today) else emptyList(); if (lifts.isNotEmpty()) item(key = "lifts") { Lifts(lifts) }
             var last: LocalDate? = null
             shown.forEach { p -> val d = p.day(zone); if (d != last) { last = d; item(key = "d$d") { Text(Journal.ago(d, today), color = SOFT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(20.dp, 14.dp, 20.dp, 6.dp)) } }
                 item(key = p.id) { Box(Modifier.padding(16.dp, 5.dp)) { Card(store, p, zone) { open = p.id } } } }
+            if (words.isNotBlank()) {
+                close.busy?.let { b -> item(key = "busy") { Text(b, color = SOFT, fontSize = 13.sp, modifier = Modifier.padding(20.dp, 14.dp)) } }
+                if (also.isNotEmpty()) { item(key = "near") { Text("Close in meaning", color = GLOW, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(20.dp, 18.dp, 20.dp, 6.dp)) }
+                    also.forEach { p -> item(key = "n${p.id}") { Box(Modifier.padding(16.dp, 5.dp)) { Card(store, p, zone) { open = p.id } } } } }
+                if (close.offer) item(key = "offer") { Column(Modifier.padding(16.dp, 14.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(PAPER).padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Find it by what it means", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold); Text("\u201CWhen did my leg hurt\u201D finds the day you wrote \u201Cmy knee is killing me\u201D. It works on this phone, after one download of 165 MB.", color = SOFT, fontSize = 14.sp)
+                    close.wrong?.let { Text(it, color = MOOD[1], fontSize = 14.sp) }; Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill("Get it on Wi-Fi") { close.get(false) }; Pill("Use mobile data too") { close.get(true) } } } }
+            }
         }
         Button({ write(on?.takeIf { it != today }?.atTime(LocalTime.NOON)?.atZone(zone)?.toInstant()?.toEpochMilli() ?: fixed ?: System.currentTimeMillis()) }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(18.dp).widthIn(max = 420.dp).fillMaxWidth().height(56.dp)) { Icon(Icons.Rounded.Edit, null, Modifier.size(20.dp)); Text(if (on != null && on != today) "  Write about ${Journal.ago(on, today).substringBefore(",")}" else "  Write", fontSize = 17.sp) }
         SnackbarHost(snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 80.dp))
