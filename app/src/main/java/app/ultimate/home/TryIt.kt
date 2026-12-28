@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.85.0" to listOf("alfie#why|Tap your helper and say: why am I so tired?", "", "alfie|Ask him why, then say: no, that's wrong", "alfie|Ask him why, then tap See what goes with what", "", "watch|Update your watch, open him there, hold him and ask why"),
         "3.84.0" to listOf("alfie#selfnews|Tap your helper and say: I'm testing new features", "alfie|Tap your helper and ask him anything", "alfie|Tap your helper and say: I'm eating pizza", "", "watch#wrist|Update your watch, open him there and hold him"),
         "3.83.0" to listOf("launcher#weather|Go home and look at the sky", "launcher|Go home and tap Weather here", "launcher|Go home and slide the clock sideways", "alfie|Tap your helper and say: do I need a jacket?", "", "watch|Update your watch, then open Ultimate+ on it", "episode#episode|Tap the big play button", "episode|Tap the big play button", "", "episode|Tap a scene, then tap it again", "episode|Tap Edit first"),
         "3.82.0" to listOf("orb#stage|Tap his head, then push him to the side", "orb|Tap his side, then Sun & moon", "orb|Pick Hero, then throw him", "orb|Tap the spark at the top", "orb|Change two things, then Outfits, Keep this", "watch|Update your watch, open him there and tap him"),
