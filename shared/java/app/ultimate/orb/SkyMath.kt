@@ -44,7 +44,9 @@ object SkyMath {
 
     /** Sunrise and sunset on the day of [ms]; a null is a day without one. */
     fun day(ms: Long, at: Spot2, zone: ZoneId): Pair<Long?, Long?> {
-        val from = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli(); fun h(t: Long) = sun(t, at).high + 0.833; var rise: Long? = null; var set: Long? = null
+        val from = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate().atStartOfDay(zone).toInstant().toEpochMilli()
+        fun h(t: Long) = sun(t, at).high + 0.833
+        var rise: Long? = null; var set: Long? = null
         for (k in 0 until 96) { val a = from + k * 900_000L; val b = a + 900_000L; val x = h(a); val y = h(b); if (x < 0 == y < 0) continue
             var lo = a; var hi = b; repeat(10) { val m = (lo + hi) / 2; if (h(m) < 0 == x < 0) lo = m else hi = m }; if (x < 0) rise = rise ?: hi else set = hi }
         return rise to set

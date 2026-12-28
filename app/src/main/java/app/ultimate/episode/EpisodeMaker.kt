@@ -136,7 +136,7 @@ internal class EpisodeMaker(private val c: Context) {
                     .setEffects(Effects(emptyList(), listOf(OverlayEffect(ImmutableList.of<TextureOverlay>(Painted(art, seconds, progress)))))).build()
                 val voice = EditedMediaItem.Builder(MediaItem.fromUri(Uri.fromFile(sound))).build()
                 val whole = Composition.Builder(EditedMediaItemSequence.Builder(picture).build(), EditedMediaItemSequence.Builder(voice).build()).build(); var worker: Transformer? = null
-                try { suspendCancellableCoroutine { k ->
+                try { suspendCancellableCoroutine<Unit> { k ->
                     worker = Transformer.Builder(c).setVideoMimeType(MimeTypes.VIDEO_H264).setAudioMimeType(MimeTypes.AUDIO_AAC)
                         .setEncoderFactory(DefaultEncoderFactory.Builder(c).setEnableFallback(true).setRequestedVideoEncoderSettings(VideoEncoderSettings.Builder().setBitrate(7_000_000).build()).build())
                         .addListener(object : Transformer.Listener {

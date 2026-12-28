@@ -59,7 +59,7 @@ import app.ultimate.orb.Fresh
 import app.ultimate.orb.Heaven
 import app.ultimate.orb.SkyMath
 import app.ultimate.orb.heavenBall
-import app.ultimate.shift.Shifts
+import app.ultimate.shift.ShiftKeeper
 import app.ultimate.weather.Air
 import app.ultimate.weather.WeatherStore
 import app.ultimate.weather.WeatherTalk
@@ -109,10 +109,10 @@ internal fun WeatherPage(sky: Boolean, onSky: (Boolean) -> Unit, onClose: () -> 
         if (on != true) {
             Text("The weather where you are", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text("It shows under your clock, and home's sky does what the real one does. For that, your place, rounded to about a kilometre, is sent to Open-Meteo, a free weather service. Nothing else is, and only while you look at home.", color = dim, fontSize = 14.sp, lineHeight = 20.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.core.alive.Button({ WeatherStore.allow(c, true); if (Shifts.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Show it") }; TextButton({ WeatherStore.allow(c, false); onClose() }) { Text("No thanks") } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.core.alive.Button({ WeatherStore.allow(c, true); if (ShiftKeeper.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Show it") }; TextButton({ WeatherStore.allow(c, false); onClose() }) { Text("No thanks") } }
         } else if (here == null) {
             Text(if (asking) "Looking outside\u2026" else if (lost) "Android won't say where this phone is. Turn Location on, or allow it for this app." else "No answer from the weather service yet. Are you online?", color = Color.White, fontSize = 16.sp)
-            if (!asking) TextButton({ if (Shifts.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Try again") }
+            if (!asking) TextButton({ if (ShiftKeeper.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Try again") }
         } else { val v = w!!
             Row(verticalAlignment = Alignment.CenterVertically) { Canvas(Modifier.size(72.dp)) { airSign(here.air, day, SkyMath.phase(now), Color(0xFFE6ECF7)) }; Spacer(Modifier.width(14.dp))
                 Column { Text(WeatherTalk.deg(here.c, f), color = Color.White, fontSize = 46.sp, fontWeight = FontWeight.Light); Text(listOfNotNull(if (here.air == Air.Clear && day) "Sunny" else here.air.word, WeatherTalk.next(v, now, zone, h24)).joinToString(" · "), color = Color.White, fontSize = 15.sp) } }

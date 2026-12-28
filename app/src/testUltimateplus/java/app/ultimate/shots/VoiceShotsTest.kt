@@ -1,5 +1,15 @@
 package app.ultimate.shots
 
+import app.ultimate.orb.WardrobeCard
+import app.ultimate.orb.Mood
+import app.ultimate.orb.Style
+import app.ultimate.orb.BuddyMove
+import app.ultimate.orb.Paint
+import app.ultimate.orb.Topper
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import app.ultimate.orb.Heaven
+import app.ultimate.orb.Act
 import app.ultimate.home.Changelog
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
@@ -307,10 +317,10 @@ class VoiceShotsTest {
     }
     /** The sun, going down, and the moon as it really is through a month; then his tricks, and clothes in the wind. */
     @Test fun sunMoonAndTricks() {
-        compose.mainClock.autoAdvance = false; val acts = List(8) { app.ultimate.orb.Act() }
+        compose.mainClock.autoAdvance = false; val acts = List(8) { Act() }
         val wind = BuddyMove().apply { vx = 0.7f; vy = -0.1f }; val sets = listOf("Pilot", "Gentleman", "Wizard", "Hero", "Rock star", "Bunny", "Royal", "Astronaut").map { n -> Style.SETS.first { it.first == n }.second }
         compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF16213F)).padding(12.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
-            val skies = listOf(app.ultimate.orb.Heaven(1f, 0f, 0f), app.ultimate.orb.Heaven(1f, 1f, 0f), app.ultimate.orb.Heaven(0.5f, 1f, 0.5f)) + listOf(0.04f, 0.15f, 0.25f, 0.4f, 0.5f, 0.6f, 0.75f, 0.9f, 0.97f).map { app.ultimate.orb.Heaven(0f, 0f, it) }
+            val skies = listOf(Heaven(1f, 0f, 0f), Heaven(1f, 1f, 0f), Heaven(0.5f, 1f, 0.5f)) + listOf(0.04f, 0.15f, 0.25f, 0.4f, 0.5f, 0.6f, 0.75f, 0.9f, 0.97f).map { Heaven(0f, 0f, it) }
             skies.chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { s -> BuddyFace(BuddyLook.Dots, Mood.Calm, Modifier.size(88.dp).padding(8.dp), style = Style(Paint.Heaven), sky = s) } } }
             sets.zip(acts).chunked(4).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { (s, a) -> androidx.compose.runtime.LaunchedEffect(a) { a.play(s) }; BuddyFace(BuddyLook.Dots, Mood.Happy, Modifier.size(88.dp).padding(10.dp), style = s, act = a) } } }
             androidx.compose.foundation.layout.Row { for (n in listOf("Hero", "Unicorn", "Astronaut", "Kitty")) BuddyFace(BuddyLook.Dots, Mood.Calm, Modifier.size(88.dp).padding(10.dp), move = wind, style = Style.SETS.first { it.first == n }.second) }

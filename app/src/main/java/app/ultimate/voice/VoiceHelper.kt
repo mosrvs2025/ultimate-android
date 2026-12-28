@@ -1,5 +1,7 @@
 package app.ultimate.voice
 
+import app.ultimate.weather.WeatherStore
+import app.ultimate.weather.WeatherTalk
 import app.ultimate.keeps.KeepTalk
 import app.ultimate.make.Found
 import app.ultimate.make.Make
@@ -385,7 +387,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             history.clear()
             return VoiceReply("Cleared this voice conversation")
         }
-        if (app.ultimate.weather.WeatherTalk.asks(text)) app.ultimate.weather.WeatherStore.also { it.load(app); if (it.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { it.refresh(app) } }.answer(app, text)?.let { return VoiceReply(it, spoken = it) }
+        if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
         if (Conversation.direct(text)) return chat(text)
         SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
         if (Cheers.asks(text) && has("inbox")) {

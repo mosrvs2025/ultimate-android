@@ -184,7 +184,8 @@ fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
     // His clothes move for as long as he does and a moment after, and then nothing is drawn.
     val loose = wear.top != Topper.None || wear.neck != Neck.None || outfit.hat != Hat.None || wear.paint == Paint.Heaven
     if (moves && dressing && loose) LaunchedEffect(move, turned) {
-        fun now() = listOf(move?.vx ?: 0f, move?.vy ?: 0f, move?.hit ?: 0f, turned.headX); var seen = now()
+        fun now() = listOf(move?.vx ?: 0f, move?.vy ?: 0f, move?.hit ?: 0f, turned.headX)
+        var seen = now()
         while (true) { snapshotFlow { now() }.first { it != seen }; var last = 0L; var going = true
             while (going) withFrameNanos { t -> seen = now(); going = cloth.step(seen[0], seen[1], seen[2], seen[3], if (last == 0L) 0.016f else (t - last) / 1e9f); last = t } }
     }

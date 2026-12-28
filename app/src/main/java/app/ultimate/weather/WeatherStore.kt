@@ -7,7 +7,7 @@ import app.ultimate.BuildConfig
 import app.ultimate.orb.Heaven
 import app.ultimate.orb.SkyMath
 import app.ultimate.orb.Spot2
-import app.ultimate.shift.Shifts
+import app.ultimate.shift.ShiftKeeper
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.ZoneId
@@ -37,7 +37,7 @@ object WeatherStore {
 
     /** What the phone already knows of where it is. Nothing is switched on for it. */
     @android.annotation.SuppressLint("MissingPermission")
-    private fun known(c: Context): Location? { if (!Shifts.mayPlace(c)) return null; val m = c.getSystemService(android.location.LocationManager::class.java) ?: return null
+    private fun known(c: Context): Location? { if (!ShiftKeeper.mayPlace(c)) return null; val m = c.getSystemService(android.location.LocationManager::class.java) ?: return null
         return runCatching { m.getProviders(true) }.getOrDefault(emptyList()).mapNotNull { p -> runCatching { m.getLastKnownLocation(p) }.getOrNull() }.maxByOrNull { it.elapsedRealtimeNanos } }
 
     /** Finds the place and, once allowed, the weather there. False: Android won't say where this is. */
@@ -45,7 +45,7 @@ object WeatherStore {
         load(c); if (!one.tryLock()) return@withContext true
         try {
             var at = known(c); val old = at == null || SystemClock.elapsedRealtimeNanos() - at.elapsedRealtimeNanos > 3 * 3_600_000_000_000L; val ask = can && allowed.value == true
-            if (old && ask && (force || SystemClock.elapsedRealtime() - tried > WAIT)) at = Shifts.whereAmI(c) ?: at
+            if (old && ask && (force || SystemClock.elapsedRealtime() - tried > WAIT)) at = ShiftKeeper.whereAmI(c) ?: at
             if (at != null) { Heaven.spot = Spot2(at.latitude, at.longitude); prefs(c).edit().putString("spot", "${"%.2f".format(java.util.Locale.US, at.latitude)},${"%.2f".format(java.util.Locale.US, at.longitude)}").apply() }
             val spot = Heaven.spot; if (!ask) return@withContext spot != null; if (spot == null) return@withContext false
             val fresh = flow.value?.let { System.currentTimeMillis() - prefs(c).getLong("asked", 0) in 0..45 * Weather.MIN } == true
