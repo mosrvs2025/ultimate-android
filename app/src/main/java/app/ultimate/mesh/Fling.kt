@@ -76,11 +76,11 @@ object Fling {
     }
 
     /** The commands, in order, that carry [bytes] to another device. Pure, so the whole exchange is testable end to end. */
-    fun frames(id: String, name: String, mime: String, bytes: ByteArray): List<Pair<String, Map<String, String>>> {
+    fun frames(id: String, name: String, mime: String, bytes: ByteArray, also: Map<String, String> = emptyMap()): List<Pair<String, Map<String, String>>> {
         refuse(bytes.size.toLong())?.let { throw IllegalArgumentException(it) }
         val n = pieces(bytes.size.toLong())
         return buildList {
-            add(Cmd.FLING_BEGIN to mapOf("id" to id, "name" to safeName(name), "size" to bytes.size.toString(), "sha" to sha256(bytes), "mime" to mime, "pieces" to n.toString()))
+            add(Cmd.FLING_BEGIN to mapOf("id" to id, "name" to safeName(name), "size" to bytes.size.toString(), "sha" to sha256(bytes), "mime" to mime, "pieces" to n.toString()) + also)
             for (i in 0 until n) {
                 val from = i * CHUNK; val to = minOf(bytes.size, from + CHUNK)
                 add(Cmd.FLING_CHUNK to mapOf("id" to id, "i" to i.toString(), "data" to encode(bytes.copyOfRange(from, to))))
@@ -104,6 +104,8 @@ object DeviceFling {
         suspend fun app(targetId: String, pkg: String, label: String): String?
         suspend fun text(targetId: String, text: String): String?
         suspend fun file(targetId: String, name: String, mime: String, bytes: ByteArray, progress: (Float) -> Unit = {}): String?
+        /** A picture for that phone's frame, already made small. [taken] is when it was taken, or 0. */
+        suspend fun frame(targetId: String, jpeg: ByteArray, taken: Long, progress: (Float) -> Unit = {}): String? = "that isn't possible here"
         /** Something for the helper on that phone (see [app.ultimate.orb.Travel]). Throws when it says no or doesn't answer. */
         suspend fun buddy(targetId: String, args: Map<String, String>): String? = throw IllegalStateException("not possible here")
     }
