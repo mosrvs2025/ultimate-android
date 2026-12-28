@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.76.0", listOf(
+            "Your phones can now find each other by sound, with no Wi-Fi, Bluetooth or internet. Open Whisper on both and tap Call out.",
+            "Every device has a song of its own, so you can hear who answered. Tap one to hear it again, or play them all together.",
+            "Ghost messages: send a short message by sound. Only your own devices can read it, unless you choose Anyone nearby.",
+            "Hear the invisible brings sounds that are too high for people down to where you can hear them.",
+            "Chargers, screens and lamps often whine too high to notice. Name one, and Whisper tells you when it hears it again.",
+            "Test it checks whether this phone's speaker and microphone reach that high.",
+            "The microphone is on only while Whisper is open, and nothing it hears is recorded.",
+        ), tries = listOf("whisper")),
         Entry("3.75.0", listOf(
             "Two of your phones can now see you in 3D. Stand them in different spots, walk around for 20 seconds, and they know where your hands are.",
             "Put a button in the air: hold your hand somewhere, choose what it does, and rest your hand there whenever you want it.",

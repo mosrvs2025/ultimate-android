@@ -46,7 +46,7 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.75.0**. Change this in the same pull request as the work.
+As of **3.76.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ As of **3.75.0**. Change this in the same pull request as the work.
 | **Shift replay** (next, not started): the phone in a pocket learns what each kind of work feels like (walking, pushing a loaded row, stopping, turning) from motion, turn, air pressure and steps, and counts runs instead of asking. Taught like the finger taps: short point-of-view clips from the glasses, taken while the phone records its sensors, say what was happening when. Then the shift can be played back as a path with thoughts said out loud pinned to where and when. Builds on `shift/Shift.kt`; what it guesses is always shown as a guess and can be corrected. Clips never go into this repository | none yet | Idea |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
 | **The watch as an orbit**: Alfie in the middle, everything round him, Music with the song, Magic with moving pictures (wear `Orbit.kt`, `MusicActivity.kt`, `MagicActivity.kt`, `MoreActivity.kt`). Could follow: tiles | `claude/watch-orbit` | Drawn in tests, not on a watch |
+| **Whisper**: devices recognise and message each other by near-ultrasound (`whisper/`: `WhisperCode`, `WhisperEar`, `WhisperTalk`, `Birdcall`, `Lower`, plus `WhisperEngine`, `WhisperTool`). Could follow: passing messages on from phone to phone, pairing by sound, distance with `PeerRange`, the watch, listening with a notification while the page is closed | `claude/whisper` | Tested with made-up rooms, noise and echoes, not with real phones |
 | **Room tracking**: two phones see you from different sides, for buttons in the air and pointing at a phone (`room/RoomEyes.kt`, `EyeWire.kt`, `RoomView.kt`, plus `EyeCamera.kt`, `RoomTrack.kt`, `RoomEyesTool.kt`). Could follow: gestures with a direction, the ghost in 3D, running from the watch or headset, Echo filling in when nobody is seen | `claude/room-eyes` | Tested with made-up cameras, not with real phones |
 | **Race your best**: a ghost of your best set beside you in the workout camera, and the watch counts (`health/Ghost.kt`, `GhostUi.kt`, `vision/WorkoutCamera.kt`, `shared/.../air/CoachBuzz.kt`). Could follow: the same for spells you teach the watch | `claude/ghost-coach` | Tested on made-up bodies only |
 | **Finger taps**: the camera teaches the watch which finger tapped (`shared/java/app/ultimate/air/Knocks.kt`, `air/TapCourse.kt`, `watch/TeachTaps.kt`, wear `TapsService.kt`). Missing: a real wrist. How well it does is unknown until it is tried | Released in 3.72 | Tested on made-up hands and knocks only |

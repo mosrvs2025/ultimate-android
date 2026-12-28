@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.76.0
+- Your phones can now find each other by sound, with no Wi-Fi, Bluetooth or internet. Open Whisper on both and tap Call out.
+- Every device has a song of its own, so you can hear who answered. Tap one to hear it again, or play them all together.
+- Ghost messages: send a short message by sound. Only your own devices can read it, unless you choose Anyone nearby.
+- Hear the invisible brings sounds that are too high for people down to where you can hear them.
+- Chargers, screens and lamps often whine too high to notice. Name one, and Whisper tells you when it hears it again.
+- Test it checks whether this phone's speaker and microphone reach that high.
+- The microphone is on only while Whisper is open, and nothing it hears is recorded.
+
 ## 3.75.0
 - Two of your phones can now see you in 3D. Stand them in different spots, walk around for 20 seconds, and they know where your hands are.
 - Put a button in the air: hold your hand somewhere, choose what it does, and rest your hand there whenever you want it.

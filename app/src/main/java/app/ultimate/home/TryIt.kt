@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.76.0" to listOf("whisper#whisper|Open Whisper on another device too, turn both volumes up, then tap Call out", "whisper|Tap a device, or the dot in the middle", "whisper|Write something under Ghost messages and send it", "whisper|Put on headphones and tap Hear the invisible", "whisper|Hold the phone near a charger and wait a few seconds", "whisper|Scroll down to Can this phone do it?", ""),
         "3.75.0" to listOf("roomeyes#roomeyes|Open Room tracking on both phones. Pick main on one and helper on the other", "roomeyes|After the walk, tap Put a button in the air", "roomeyes|Stretch your arm out at one of the phones for a second", "", "", "", "orb#wardrobe|Pick an outfit, then try Color and Hat"),
         "3.74.0" to listOf("watch#orbit|Update the watch app at the top, then open Ultimate+ on your watch", "", "watch|Play something, then open Ultimate+ on your watch", "watch|On your watch, tap Magic and turn the edge", "watch|On your watch, open My devices and ring your phone", "watch|On your watch, open Cameras, then See through my phone", "watch|On your watch, open Magic, then Magic wand", ""),
         "3.73.0" to listOf("health#ghost|Workouts, Count a set with the camera, then Race my best", "", "health|Workouts, Count a set with the camera, then Count on my watch", "", ""),
