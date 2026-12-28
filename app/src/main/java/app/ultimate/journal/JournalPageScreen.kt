@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -138,7 +139,7 @@ internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDat
             }
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (writing) Moods(feel) { feel = if (feel == it) null else it } else feel?.let { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(CircleShape).background(mood(it))); Text("  " + Journal.MOODS[it - 1], color = SOFT, fontSize = 14.sp) } }
-                if (pics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pics.forEach { n -> key(n) { Box { Photo(store, n, 700, Modifier.height(if (pics.size == 1) 230.dp else 190.dp).widthIn(min = 120.dp, max = if (pics.size == 1) 352.dp else 300.dp).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "See it big") { big = n })
+                if (pics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pics.forEach { n -> key(n) { Box { Photo(store, n, 700, Modifier.height(if (pics.size == 1) 230.dp else 190.dp).widthIn(min = 120.dp, max = (LocalConfiguration.current.screenWidthDp - 40).dp.coerceAtMost(if (pics.size == 1) 400.dp else 300.dp)).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "See it big") { big = n })
                     if (writing) IconButton({ pics = pics - n }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, "Take this photo off the page", tint = Color.White, modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp).size(16.dp)) } } } } }
                 if (writing) {
                     val ask = Journal.question(day, turn)
