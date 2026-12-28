@@ -74,6 +74,12 @@ object Changelog {
 
     val entries = listOf(
         Entry("3.83.0", listOf(
+            "Home has the real sky now. The sun crosses it by day, it glows orange as the sun goes down, and at night the moon hangs there just as full as it really is.",
+            "Weather too, if you want it: under your clock, with the hours and days ahead a tap away. When it rains outside, it rains on your home screen and lands on the dock.",
+            "Slide the clock through your day and the sky goes with it: sunset, moonrise and the rain that is coming.",
+            "Ask Alfie: do I need a jacket, when is sunset, is it a full moon? He tells you in the morning, and when rain is about to start.",
+            "Only your place, rounded to about a kilometre, goes to the weather service, only after you say yes, and only while you look at home. The sun and moon need nothing.",
+            "Your watch wears the day around its edge: gold while the sun is up, with the sun and moon where they are now. Watch 1.31.0.",
             "Your day is a film now. Open Today's Episode and watch it: your shift, your photos, the moments you kept and your own words, told out loud.",
             "It starts under that morning's sky. Your shift is drawn as you walked it while the count climbs, and it ends with your journal's stars.",
             "Nothing is made up. Every number comes from your phone, and counts that are guesses say so.",

@@ -30,6 +30,7 @@ data class DayFacts(
     /** What stood out about yesterday, as he worked it out at night, and that day. */ val noticed: Pair<String, String>? = null,
     /** He can't tell why, and asks. */ val wonders: Boolean = false,
     /** The last day of the week he just told. */ val week: String? = null,
+    /** The weather in a few words, and rain or snow about to start: when, and in words. */ val sky: String? = null, val rain: Pair<Long, String>? = null,
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -60,6 +61,8 @@ object Thoughts {
         f.update?.let { v -> ok(UpdateTalk.found(v, f.date))?.let { return it } }
         // Someone may be waiting for an answer, so a plan doesn't wait for a quiet moment.
         f.plan?.let { p -> ok(Thought(ThoughtKind.Plan, p.key, p.line(java.time.LocalDate.parse(f.date)), listOf(Choice("Add it", ThoughtDo.Plan, p.key), Choice("No thanks", ThoughtDo.NoPlan, p.key))))?.let { return it } }
+        // Worth knowing before you walk out, so it doesn't wait its turn; once for each time it starts.
+        f.rain?.takeIf { it.first - f.now in 0..90 * 60_000L }?.let { (at, line) -> ok(Thought(ThoughtKind.Vibe, "rain:${f.date}:${at / 10_800_000L}", line, listOf(Choice("Got it", ThoughtDo.Close)), Mood.Curious))?.let { return it } }
         if (m.day == f.date && m.today >= c.perDay || f.now - m.lastAt < c.gapMin * 60_000L) return null
         return listOfNotNull(
             f.battery?.takeIf { it <= 20 && !f.charging }?.let { Thought(ThoughtKind.Battery, "battery:${f.date}", "I'm down to $it%. Plug me in soon?", listOf(Choice("Will do", ThoughtDo.Close)), Mood.Tired) },
@@ -84,7 +87,7 @@ object Thoughts {
         val first = f.firstToday?.takeIf { it.at > f.now }?.let { "First up: ${it.title} at ${it.time}." }
         val rem = f.remindersToday.takeIf { it > 0 }?.let { if (it == 1) "One reminder today." else "$it reminders today." }
         val free = if (first == null && f.calendar && f.firstToday == null) "Nothing on your calendar today." else null
-        return Thought(ThoughtKind.Morning, "morning:${f.date}", listOfNotNull("Good morning!", first ?: free, rem).joinToString(" "), listOf(Choice("Morning!", ThoughtDo.Close)), Mood.Happy)
+        return Thought(ThoughtKind.Morning, "morning:${f.date}", listOfNotNull("Good morning!", f.sky?.let { "$it." }, first ?: free, rem).joinToString(" "), listOf(Choice("Morning!", ThoughtDo.Close)), Mood.Happy)
     }
 
     /** Only when tomorrow starts with something and no alarm goes off before it. */
@@ -147,6 +150,7 @@ object DayReader {
             arrived = VersionSeen.arrived(c), notes = VersionSeen.notes(), mayAsk = app.ultimate.files.UpdateLook.able && !app.ultimate.files.UpdateLook.asked(c),
             back = runCatching { app.ultimate.keeps.Keeps.get(c).back() }.getOrNull(),
             fresh = runCatching { Fresh.next(c, now) }.getOrNull(), version = app.ultimate.BuildConfig.VERSION_NAME,
-            noticed = night?.first, wonders = night?.second == true, week = diary { val end = app.ultimate.alfie.Weeks.end(today); if (today <= end.plusDays(3)) loadWeeks(c).firstOrNull { it.end == end }?.end?.toString() else null })
+            noticed = night?.first, wonders = night?.second == true, week = diary { val end = app.ultimate.alfie.Weeks.end(today); if (today <= end.plusDays(3)) loadWeeks(c).firstOrNull { it.end == end }?.end?.toString() else null }, sky = runCatching { app.ultimate.weather.WeatherStore.run { load(c); line(now, h24) } }.getOrNull(),
+            rain = runCatching { app.ultimate.weather.WeatherStore.flow.value?.let { w -> app.ultimate.weather.WeatherTalk.soon(w, now)?.let { h -> h.at to "${h.air.word} around ${app.ultimate.weather.WeatherTalk.clock(h.at, zone, h24)}. ${if (h.air == app.ultimate.weather.Air.Snow) "Dress warm" else "Take a jacket"}?" } } }.getOrNull())
     }
 }

@@ -12,7 +12,7 @@
 | | |
 | --- | --- |
 | Version | **3.83.0**, versionCode **291** (`app/build.gradle.kts`) |
-| Watch app | **1.30.0**, versionCode **31** (`wear/build.gradle.kts`) |
+| Watch app | **1.31.0**, versionCode **32** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -210,6 +210,7 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**The real sky** (3.83.0): `shared/.../orb/SkyMath.kt` works out where the sun and moon stand (pure, on the device), `launcher/HomeSky.kt` draws light, sun, moon and weather over home's background and moves only when the galaxy moves, `launcher/WeatherView.kt` is the line under the clock and its page, `weather/WeatherStore.kt` asks Open-Meteo in Ultimate+ only, after a yes, while home is in front, at most every 45 minutes. `SkyFixed` gives pictures in tests a fixed moment; without it tests draw no sky.
 **Today's Episode** (3.83.0, both full editions): `episode/Episode.kt` turns a day into scenes and lines (pure; everything said is counted, nothing guessed), `EpisodeArt` draws a scene at any second and size, so the screen plays it live with nothing rendered, and `EpisodeMaker` films each scene with Media3 (`BitmapOverlay` per frame, the voice as a wave file) into its own clip of a Studio project. A locked journal stays out. `EpisodeFilmTest` films a scene on the CI emulator.
 **His clothes and tricks** (3.82.0, phone and watch): `shared/.../orb/Clothes.kt` has `Sway` (how clothes lag, swing and rest; it asks for frames only while something moves), `Trick`/`Pose`/`Act` (one trick per outfit) and what is on his back. `Heaven.kt` is the sun and moon: the time of day by the season without knowing where you are, the moon's phase for real. `WardrobeCard.kt` is the dressing room; `Racks` is its pure part.
 

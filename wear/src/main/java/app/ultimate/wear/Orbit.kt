@@ -7,6 +7,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.IntOffset
 import app.ultimate.home.GlobeMath
+import app.ultimate.orb.Heaven
+import app.ultimate.orb.SkyMath
+import app.ultimate.orb.heavenBall
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import android.content.Intent
@@ -41,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -133,7 +137,7 @@ private val dust = List(54) { GlobeMath.place(it, 54) }
 
 /** The first screen: everything the watch can do on a globe, like the one on the phone's home, with your helper on top. Push it any way, or turn the edge to go from one to the next; tap any of them to open it. */
 @Composable
-internal fun GlobeHome(planets: List<Planet>, front: Planet, clock: String, news: String?, sky: WatchSky, moves: Boolean, onAlfie: () -> Unit, onLight: () -> Unit, onOpen: (Planet) -> Unit, song: String? = null) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+internal fun GlobeHome(planets: List<Planet>, front: Planet, clock: String, news: String?, sky: WatchSky, moves: Boolean, onAlfie: () -> Unit, onLight: () -> Unit, onOpen: (Planet) -> Unit, song: String? = null, /** The moment it is, for pictures. */ at: Long? = null) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
     val u = LocalDensity.current.density; val view = LocalView.current; val scope = rememberCoroutineScope(); val half = minOf(maxWidth, maxHeight).value / 2f; val r = half * 0.56f; val up = half * 0.045f; val side = half * 0.20f
     val ball = remember(planets) { Ball(planets.size, planets.indexOf(front)) }; var frame by remember(planets) { mutableIntStateOf(0) }; val out = remember { Animatable(if (moves) 0f else 1f) }; var going by remember { mutableIntStateOf(-1) }; val grow = remember { Animatable(0f) }; val crown = remember { FocusRequester() }
     var touched by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; val move = remember { BuddyMove() }; var wound by remember { mutableFloatStateOf(0f) }
@@ -167,6 +171,13 @@ internal fun GlobeHome(planets: List<Planet>, front: Planet, clock: String, news
             else if (gone <= 9 * u) { val s = lean().let { l -> places.map(l::of) }
                 if (from.y < -up - r * 0.98f && abs(from.x) < half * 0.24f) { mood = Mood.Whoa; alfie() } else (GlobeMath.hit(s, from.x / r, -(from.y + up) / r, 25f / r) ?: ball.front.takeIf { from.y > half * 0.52f })?.let(::go) }
         } }) {
+        // Round the edge goes the day: noon at the top, midnight at the bottom, gold while the sun is up, with the sun and the real moon where they stand now.
+        val ring = remember(clock) { val t = at ?: System.currentTimeMillis(); val s = Heaven.spot ?: SkyMath.guess(java.time.ZonedDateTime.now()); Triple(SkyMath.sun(t, s), SkyMath.moon(t, s), SkyMath.heaven(t, s)) }
+        Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = out.value.coerceIn(0f, 1f) * (1 - grow.value) }) { val (sun, moon, h) = ring; val R = size.minDimension / 2 - 4.5f * u; val box = Size(R * 2, R * 2); val from = center - Offset(R, R)
+            drawCircle(Color(0xFF7C8CFF), R, center, 0.16f, Stroke(1.2f * u)); drawArc(Color(0xFFFFC46B), (-90 - sun.set).toFloat(), (2 * sun.set).toFloat(), false, from, box, 0.42f, Stroke(1.6f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round))
+            fun on(deg: Double) = center + Offset(kotlin.math.sin(deg * Math.PI / 180).toFloat(), -kotlin.math.cos(deg * Math.PI / 180).toFloat()) * R
+            on(moon.past).let { heavenBall(h.copy(sun = 0f), 9 * u, it, Offset.Zero) }
+            on(sun.past).let { drawCircle(Brush.radialGradient(listOf(Color(0xFFFFC46B).copy(alpha = if (sun.up) 0.8f else 0.25f), Color.Transparent), it, 10 * u), 10 * u, it); drawCircle(if (sun.up) Color(0xFFFFD98A) else Color(0xFF8A6A3A), 4 * u, it) } }
         Canvas(Modifier.fillMaxSize()) { frame; val o = out.value.coerceIn(0f, 1f); val c = Offset(size.width / 2, size.height / 2 - up * u); val l = lean(); val R = r * u * (0.35f + 0.65f * out.value); val fade = o * (1 - grow.value)
             // The ball itself: a breath of glass with light on its shoulder, and dust that shows it turning.
             drawCircle(Brush.radialGradient(0f to Color(0xFF8E7CFF).copy(alpha = 0.20f), 0.62f to Color(0xFF4FC3F7).copy(alpha = 0.08f), 1f to Color.Transparent, center = c, radius = R * 1.45f), R * 1.45f, c, fade)
