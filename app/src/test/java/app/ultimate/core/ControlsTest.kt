@@ -25,7 +25,7 @@ import java.io.File
 
 /** The app's own buttons do everything Material's do, and every screen uses them. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], application = android.app.Application::class)
+@Config(sdk = [34], application = android.app.Application::class, qualifiers = "w400dp-h1000dp")
 class ControlsTest {
     @get:Rule val compose = createComposeRule()
 

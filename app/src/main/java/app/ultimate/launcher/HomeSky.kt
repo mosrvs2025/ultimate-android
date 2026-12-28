@@ -50,8 +50,8 @@ internal data class HomeSky(val heaven: Heaven, val sun: SkyMath.Seat, val moon:
             return HomeSky(SkyMath.heaven(t, at), SkyMath.sun(t, at), SkyMath.moon(t, at), cloud = if (h == null) 0f else ((h.cloud ?: if (a == Air.Clear) 5 else if (a == Air.Part) 45 else 90) / 100f).coerceIn(if (a!!.wet) 0.6f else 0f, 1f),
                 rain = when (a) { Air.Drizzle -> 0.3f; Air.Rain -> 0.75f; Air.Storm -> 1f; else -> 0f }, snow = if (a == Air.Snow) 0.8f else 0f, fog = if (a == Air.Fog) 1f else 0f, storm = a == Air.Storm, wind = ((h?.wind ?: 6.0) / 50.0).toFloat().coerceIn(0.05f, 1f))
         }
-        /** Where something stands on the screen, as shares of it: up on the left, over the top, down on the right. */
-        fun seat(s: SkyMath.Seat) = Offset(0.14f + 0.72f * s.across.coerceIn(-0.1f, 1.1f), 0.56f - 0.50f * sin((s.high / 65.0).coerceIn(-0.2, 1.0) * PI / 2).toFloat())
+        /** Where something stands on the screen, as shares of it: up in the middle, over the top, down on the right. The clock and the names of your apps are on the left, and nothing bright may stand behind words. */
+        fun seat(s: SkyMath.Seat) = Offset(0.44f + 0.48f * s.across.coerceIn(-0.1f, 1.1f), 0.56f - 0.48f * sin((s.high / 48.0).coerceIn(-0.2, 1.0) * PI / 2).toFloat())
         /** Only behind light text, and not where you chose plain black, a terminal or your own picture. */
         fun suits(b: Backdrop) = !b.light && b != Backdrop.Wallpaper && b != Backdrop.Terminal && b != Backdrop.Black
     }
@@ -99,7 +99,7 @@ internal fun DrawScope.homeSky(s: HomeSky, t: Float, floor: Float) {
     if (s.moon.high > -2) ball(HomeSky.seat(s.moon), h.copy(sun = 0f), (0.95f - 0.6f * day) * seen * (if (h.phase < 0.03f || h.phase > 0.97f) 0.2f else 1f))
     if (s.sun.high > -3) ball(seat, h.copy(sun = 1f), (0.92f * seen).coerceAtLeast(0.12f))
     // Clouds go with the wind, each at its own pace.
-    val n = (s.cloud * 8 + 0.4f).toInt(); val puff = lerp(Color(0xFF6E7C96), lerp(Color.White, Color(0xFFAAB4C4), s.rain * 0.8f), day); val a = (0.14f + 0.13f * day)
+    val n = (s.cloud * 8 + 0.4f).toInt(); val puff = lerp(Color(0xFF6E7C96), lerp(Color.White, Color(0xFFAAB4C4), s.rain * 0.8f), day); val a = 0.12f + 0.06f * day
     for (i in 0 until n) { val g = DROPS[i]; val w = size.width * (0.34f + 0.26f * g[2]); val span = size.width + 2 * w; val x = ((g[0] * span + t * (3f + 26f * s.wind) * density * (0.5f + g[1])) % span) - w; val y = size.height * (0.05f + 0.34f * ((i * 0.37f + g[1] * 0.2f) % 1f))
         for (p in PUFFS) { val r = w * 0.5f * p[2]; val c = Offset(x + p[0] * w * 0.62f, y + p[1] * w * 0.5f); drawCircle(Brush.radialGradient(0f to puff.copy(alpha = a), 0.55f to puff.copy(alpha = a * 0.6f), 1f to Color.Transparent, center = c, radius = r), r, c) } }
     if (s.fog > 0f) for (i in 0..3) { val y = size.height * (0.18f + 0.2f * i) + 14.dp.toPx() * sin(t * 0.3f + i * 1.7f); val b = size.height * 0.13f; drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color(0xFFC7D1DE).copy(alpha = 0.17f * s.fog), Color.Transparent), y - b, y + b), Offset(0f, y - b), androidx.compose.ui.geometry.Size(size.width, b * 2)) }
@@ -108,7 +108,7 @@ internal fun DrawScope.homeSky(s: HomeSky, t: Float, floor: Float) {
         drawLine(Color(0xFFBFD9FF), Offset(x - long * lean, y - long), Offset(x, y), 1.1.dp.toPx(), StrokeCap.Round, alpha = 0.20f + 0.26f * g[2])
         // A drop that lands leaves a ring for a moment.
         val q = p / 0.10f; if (q < 1f && i % 2 == 0) { val r = (2f + 9f * q).dp.toPx(); val sx = ((g[0] + lean) % 1f) * size.width; drawOval(Color(0xFFCFE4FF), Offset(sx - r, ground - r * 0.3f), androidx.compose.ui.geometry.Size(r * 2, r * 0.6f), alpha = 0.45f * (1 - q), style = Stroke(1.dp.toPx())) } } }
-    if (s.snow > 0f) for (i in 0 until (DROPS.size * s.snow).toInt()) { val g = DROPS[i]; val p = (g[1] + t * (0.05f + 0.05f * g[2])) % 1f; val x = ((g[0] + p * 0.4f * s.wind + 0.03f * sin(t * (0.6f + g[2]) + i)) % 1f + 1f) % 1f; drawCircle(Color.White, (1.1f + 1.9f * g[2]).dp.toPx(), Offset(x * size.width, p * ground), alpha = 0.35f + 0.45f * g[2]) }
+    if (s.snow > 0f) for (i in 0 until (DROPS.size * s.snow).toInt()) { val g = DROPS[i]; val p = (g[1] + t * (0.05f + 0.05f * g[2])) % 1f; val x = ((g[0] + p * 0.4f * s.wind + 0.03f * sin(t * (0.6f + g[2]) + i)) % 1f + 1f) % 1f; drawCircle(Color.White, (1.1f + 1.9f * g[2]).dp.toPx(), Offset(x * size.width, p * ground), alpha = 0.30f + 0.35f * g[2]) }
     // Far-off lightning: one soft glow behind the clouds now and then, never a flicker.
     if (s.storm) { val q = (t % 11f) / 0.9f; if (q < 1f) drawRect(Brush.radialGradient(listOf(Color(0xFFD9E2FF), Color.Transparent), Offset(size.width * (0.3f + 0.4f * ((t / 11f).toInt() % 2)), size.height * 0.12f), size.width * 0.9f), alpha = 0.34f * sin(q * PI.toFloat())) }
 }

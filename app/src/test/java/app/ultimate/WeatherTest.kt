@@ -48,8 +48,8 @@ class WeatherTest {
         // A full moon comes up about when the sun goes down.
         assertEquals(0.0, SkyMath.moon(at(16, 50, d = 23), spot).high, 9.0) }
     @Test fun theSkyOverHomeFollows() {
-        val noon = HomeSky.of(at(12), spot, null); assertEquals(1f, noon.heaven.sun, 0f); assertEquals(0f, noon.rain, 0f); val seat = HomeSky.seat(noon.sun); assertTrue("$seat", seat.y < 0.3f && seat.x in 0.4f..0.6f)
-        assertTrue(HomeSky.seat(SkyMath.sun(at(8), spot)).x < 0.35f); assertTrue(HomeSky.seat(SkyMath.sun(at(16), spot)).x > 0.7f); assertEquals(0f, HomeSky.of(at(23), spot, null).heaven.sun, 0f)
+        val noon = HomeSky.of(at(12), spot, null); assertEquals(1f, noon.heaven.sun, 0f); assertEquals(0f, noon.rain, 0f); val seat = HomeSky.seat(noon.sun); assertTrue("$seat", seat.y < 0.3f && seat.x in 0.6f..0.76f)
+        assertTrue(HomeSky.seat(SkyMath.sun(at(8), spot)).x < 0.56f); assertTrue(HomeSky.seat(SkyMath.sun(at(16), spot)).x > 0.8f); assertEquals(0f, HomeSky.of(at(23), spot, null).heaven.sun, 0f)
         assertEquals(0.75f, HomeSky.of(at(16), spot, w).rain, 0f); assertEquals(0f, HomeSky.of(at(20), spot, w).rain, 0f)
     }
     @Test fun onlyTheRoundedPlaceLeaves() { val u = WeatherTalk.url(34.05223, -118.24368); assertTrue(u, "latitude=34.05&longitude=-118.24&" in u) }

@@ -166,7 +166,7 @@ private fun Stage(look: BuddyLook, now: Style, mood: Mood, act: Act, pieces: Lis
             BuddyFace(look, mood, Modifier.align(androidx.compose.ui.BiasAlignment(0f, 2 * (236 * MIDDLE - 82) / (236 - 164) - 1)).size(HIM).graphicsLayer { translationX = x.value; rotationZ = x.value / 12.dp.toPx() }, move = move, pep = Buddy.pep.collectAsState().value, act = act)
         }
         Text(worn, color = Color.White, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Text(if (rack == Rack.Manner) "Push him to the side for the next one" else "Tap his head, face, neck or side · push him for the next one", Modifier.padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 12.dp), color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
+        Text(if (rack == Rack.Manner) "Push him to the side for the next" else "Tap what you want to change, push for the next", Modifier.padding(horizontal = 16.dp).padding(top = 2.dp, bottom = 12.dp), color = Color.White.copy(alpha = 0.78f), style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }
 private val HIM = 164.dp

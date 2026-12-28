@@ -127,7 +127,7 @@ class VoiceParser(apps: List<AskName>) {
         return if (job.split(' ').size > 3 || Regex("^(?:my way|it|that|this|the way|fire|hold|time|speaker|mute|vacation|holiday|home|well|good|great|fine|okay|ok)\\b").containsMatchIn(job)) null else Say.Work(WorkDo.On, tail(said, job), strip(said))
     }
 
-    private val EPISODE = Regex("(?:(?:play|make|show|watch|start|create|open)(?: me)? )?(?:(?:today|yesterday)'?s? |my |the |an )?(?:latest )?episode(?: (?:of|for|about) (?:my day|today|yesterday|the day))?(?: please)?|(?:make|turn) (?:a )?(?:film|movie|episode)? ?(?:of|out of )?(?:my day|today|yesterday)(?: into (?:a |an )?(?:film|movie|episode))")
+    private val EPISODE = Regex("(?:(?:play|make|show|watch|start|create|open)(?: me)? )?(?:(?:today|yesterday)(?: ?'?s)? |my |the |an )?(?:latest )?episode(?: (?:of|for|about) (?:my day|today|yesterday|the day))?(?: please)?|(?:make|turn) (?:a )?(?:film|movie|episode)? ?(?:of|out of )?(?:my day|today|yesterday)(?: into (?:a |an )?(?:film|movie|episode))")
     private val RISE = Regex("(?:breathe|let s breathe|help me breathe|breathing)(?: with me| exercise)?|(?:balance|align|clear|go through|breathe through) (?:all )?(?:my |the )?(?:seven )?(?:chakras?|centers)|(?:start |do )?(?:a |the |my )?(?:chakra|guided) (?:breathing|meditation)|(?:start |do )?(?:a )?breathing exercise")
 
     private fun journal(said: String, t: String): Say? {

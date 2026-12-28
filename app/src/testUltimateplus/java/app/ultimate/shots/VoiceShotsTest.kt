@@ -312,7 +312,7 @@ class VoiceShotsTest {
         go(); save("alfie-stage"); val stage = compose.onNode(androidx.compose.ui.test.hasContentDescription("Tap a part of him", substring = true))
         stage.performTouchInput { click(androidx.compose.ui.geometry.Offset(width / 2f, height * 0.56f - 164.dp.toPx() * 0.36f)) }; go(); compose.onNode(androidx.compose.ui.test.hasContentDescription("Cap")).assertExists()
         stage.performTouchInput { down(center); repeat(10) { moveBy(androidx.compose.ui.geometry.Offset(-12.dp.toPx(), 0f)) } }; go(120); save("alfie-stage-push"); stage.performTouchInput { up() }; go(); assertEquals(Topper.Cap, Buddy.style(app).top)
-        compose.onNodeWithText("Outfits").performClick(); go(); compose.onNodeWithText("Keep this").performClick(); go(); assertEquals(1, Buddy.mine(app).size); compose.onNodeWithText("Mine 1").assertExists(); save("alfie-stage-mine")
+        compose.onNodeWithText("Outfits").performClick(); go(); compose.onNodeWithText("Keep this").performClick(); go(); assertEquals(1, Buddy.mine(app).size); compose.onNode(androidx.compose.ui.test.hasContentDescription("Mine 1") and androidx.compose.ui.test.hasClickAction()).assertExists(); save("alfie-stage-mine")
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Do your trick")).performClick(); go(500); save("alfie-stage-trick"); go(2_000)
     }
     /** The sun, going down, and the moon as it really is through a month; then his tricks, and clothes in the wind. */

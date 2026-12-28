@@ -53,6 +53,6 @@ class TryShotsTest {
 
     @Test fun `all tried`() {
         Tries.all.forEachIndexed { i, t -> s = Tries.answer(s, t.id, if (i == 4) Verdict.Partly else if (i == 11) Verdict.No else Verdict.Works, "3.78.0", i.toLong()) }; s = Tries.note(Tries.note(s, "whisper", "Only up to two meters"), "feel", "Buzzed late")
-        show(); compose.onNodeWithText("You've tried them all. Send me how it went?").assertExists(); tap("13 of 13 tried"); save("try-done")
+        show(); compose.onNodeWithText("You've tried them all. Send me how it went?").assertExists(); tap("${Tries.all.size} of ${Tries.all.size} tried"); save("try-done")
     }
 }
