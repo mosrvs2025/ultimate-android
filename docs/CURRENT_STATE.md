@@ -12,7 +12,7 @@
 | | |
 | --- | --- |
 | Version | **3.84.0**, versionCode **292** (`app/build.gradle.kts`) |
-| Watch app | **1.31.0**, versionCode **32** (`wear/build.gradle.kts`) |
+| Watch app | **1.32.0**, versionCode **33** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -213,6 +213,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
 **Next for his brain, not built yet:** (0) a web of links between the things in your days (`scripts/brain/web.py`, tried on made-up days with planted causes): what happens together more often than chance gets linked, a question wakes up what it is linked to, and the phone hands him the finished chain, because left to loose facts he skips a step; build it on `DaysReader` and keep `TwoThings`' test against chance; (1) he plans what to look up, the phone fetches it, he answers from that and shows his sources (tried in `scripts/brain/planner.py`; one step at a time he gives up); (2) at night, while charging, he turns the day's chats into a few things to remember, which you can read and remove; (3) search by meaning over notes, journal and chats; (4) keeping his instructions loaded between questions, so the first word comes sooner.
+
+**Talking on the watch** (3.84.0, watch 1.32.0): held, he opens the watch's own voice typing (which may use the internet, like any typing there) and sends `alfie:ask:<words>`; the phone says `alfie:hm`, thinks in `WatchAlfie.asked` with a `VoiceHelper` that is `afar`, and sends `alfie:told:<answer>`. `voice/FromAfar.kt` holds what works from a wrist: nothing that opens or calls, also not when his brain turns your words into a command.
 
 **The real sky** (3.83.0): `shared/.../orb/SkyMath.kt` works out where the sun and moon stand (pure, on the device), `launcher/HomeSky.kt` draws light, sun, moon and weather over home's background and moves only when the galaxy moves, `launcher/WeatherView.kt` is the line under the clock and its page, `weather/WeatherStore.kt` asks Open-Meteo in Ultimate+ only, after a yes, while home is in front, at most every 45 minutes. `SkyFixed` gives pictures in tests a fixed moment; without it tests draw no sky.
 **Today's Episode** (3.83.0, both full editions): `episode/Episode.kt` turns a day into scenes and lines (pure; everything said is counted, nothing guessed), `EpisodeArt` draws a scene at any second and size, so the screen plays it live with nothing rendered, and `EpisodeMaker` films each scene with Media3 (`BitmapOverlay` per frame, the voice as a wave file) into its own clip of a Studio project. A locked journal stays out. `EpisodeFilmTest` films a scene on the CI emulator.
