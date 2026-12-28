@@ -15,7 +15,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -131,15 +133,18 @@ class AlfieActivity : ComponentActivity() {
     /** He was thrown over to the phone from here, so closing this says nothing. */ private var there = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); Alfie.load(this)
-        setContent { AlfiePage({ link.send(it) }, ::ask) { there = it } }
+        setContent {
+            val hear = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> heard(r.data) }
+            AlfiePage({ link.send(it) }, { ask { hear.launch(it) } }) { there = it }
+        }
     }
     /** The watch's own voice typing is in front; he waits here meanwhile. */ private var asking = false
-    private val heard = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()) { r ->
-        asking = false; r.data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { Alfie.words.tryEmit(Alfie.Word.Sent); link.send("alfie:ask:" + it.take(400)) }
+    private fun heard(data: Intent?) {
+        asking = false; data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { Alfie.words.tryEmit(Alfie.Word.Sent); link.send("alfie:ask:" + it.take(400)) }
     }
-    private fun ask() {
+    private fun ask(open: (Intent) -> Unit) {
         asking = true
-        runCatching { heard.launch(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ${Alfie.me.value.name}")) }
+        runCatching { open(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ${Alfie.me.value.name}")) }
             .onFailure { asking = false; Alfie.words.tryEmit(Alfie.Word.Told("This watch has no voice typing for me to use")) }
     }
     override fun onStart() { super.onStart(); Alfie.open = true; Alfie.seen(this); if (asking) return; there = false; link.send("alfie:open") }
