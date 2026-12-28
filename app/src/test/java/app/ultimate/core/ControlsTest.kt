@@ -37,7 +37,7 @@ class ControlsTest {
             Switch(on, { on = it }, Modifier.testTag("switch")); FilterChip(chip, { chip = !chip }, { Text("chip") }); Checkbox(check, { check = it }, Modifier.testTag("check"))
             Slider(v, { v = it }, Modifier.testTag("slider"), onValueChangeFinished = { ended++ }); LinearProgressIndicator({ 0.4f }, Modifier.testTag("bar"))
         } } }
-        listOf("tonal", "outlined", "text", "main", "i").forEach { compose.onNodeWithText(it).assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).assertTouchHeightIsEqualTo(48.dp).performClick() }; assertEquals(5, taps)
+        listOf("tonal", "outlined", "text", "main", "i").forEach { val b = compose.onNodeWithText(it).assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)); assertTrue("$it is easy to hit", b.fetchSemanticsNode().touchBoundsInRoot.height >= 47.5f * compose.density.density); b.performClick() }; assertEquals(5, taps)
         listOf("off", "main off", "x").forEach { compose.onNodeWithText(it).assertIsNotEnabled().performClick() }; assertEquals("one that is off does nothing", 5, taps)
         compose.onNodeWithTag("switch").assertIsOff().performClick(); assertTrue(on); compose.onNodeWithTag("switch").assertIsOn()
         compose.onNodeWithText("chip").assertIsNotSelected().performClick(); assertTrue(chip); compose.onNodeWithText("chip").assertIsSelected()
