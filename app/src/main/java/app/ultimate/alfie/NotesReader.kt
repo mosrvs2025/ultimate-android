@@ -5,13 +5,14 @@ import android.content.Intent
 import app.ultimate.BuildConfig
 import app.ultimate.MainActivity
 import app.ultimate.UltimateApp
-import app.ultimate.ask.AskTime
+import app.ultimate.ask.AskWhen
 import app.ultimate.drive.RoadStore
 import app.ultimate.footprint.FootprintReaders
 import app.ultimate.footprint.Habits
 import app.ultimate.identities.PlaceWords
 import app.ultimate.identities.Stays
 import app.ultimate.identities.StaysWords
+import app.ultimate.orb.Fresh
 import app.ultimate.schedule.ScheduleReader
 import app.ultimate.timeline.DeepReader
 import app.ultimate.timeline.Moment
@@ -20,6 +21,7 @@ import app.ultimate.timeline.Theme
 import app.ultimate.journal.Journal
 import app.ultimate.journal.JournalStore
 import app.ultimate.timeline.TimelineReader
+import app.ultimate.weather.WeatherStore
 import app.ultimate.world.WorldExport
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -47,12 +49,18 @@ internal object NotesReader {
         if (c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
         val app = c.applicationContext as UltimateApp; val now = System.currentTimeMillis()
         val all = kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked }?.notes ?: all(app, now).also { kept = Kept(now, app.youLock.locked, it) }
-        val day = AskTime.find(question.lowercase(Locale.ROOT), now, ZoneId.systemDefault())?.second?.takeIf { it.from < now && it.to - it.from <= 8 * DAY }?.let { w -> val z = ZoneId.systemDefault(); fun date(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate()
-            then(app, w.from, minOf(w.to, now), w.label).let { l -> l + Notes.recall(DiaryStore.load(app).filter { it.day in date(w.from)..date(minOf(w.to, now) - 1) }, l, w.label) { sees(c, it) } } }.orEmpty()
+        val z = ZoneId.systemDefault(); fun date(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate(); val times = Lookup.windows(question, now, z)
+        val day = times.filter { it.from < now && it.to - it.from <= 8 * DAY }.flatMap { w -> then(app, w.from, minOf(w.to, now), w.label).let { l -> l + Notes.recall(DiaryStore.load(app).filter { it.day in date(w.from)..date(minOf(w.to, now) - 1) }, l, w.label) { sees(c, it) } }.take(if (times.size > 1) 4 else 12) }
+        // Your numbers for those days, compared here: he is bad at that.
+        val numbers = if (times.any { it.from < now }) quietly(emptyList()) { Lookup.numbers(question, times.filter { it.from < now }, DaysReader.untilNow(c), z) { sees(c, it) } } else emptyList()
+        val ahead = times.filter { it.to > now }.flatMap { w -> coming(app, maxOf(w.from, now), w.to, w.label) }
+        val sky = if (sees(c, NoteKind.Sky) && Lookup.sky(question)) quietly(emptyList()) { WeatherStore.load(c); WeatherStore.flow.value?.takeIf { WeatherStore.allowed.value == true && now - it.at < DAY / 2 }?.let { w -> val h24 = android.text.format.DateFormat.is24HourFormat(c)
+            times.filter { it.to > now }.ifEmpty { if (times.isEmpty()) listOf(AskWhen(now, now + DAY / 2, "in the next 12 hours")) else emptyList() }.mapNotNull { Lookup.weather(w, it, now, z, WeatherStore.fahrenheit.value, h24) } }.orEmpty() } else emptyList()
         val told = if (sees(c, NoteKind.Told)) Known.all(c).map { Note(NoteKind.Told, it) } else emptyList()
         // Your own pages only when you allowed it, and never past the journal's lock.
         val wrote = if (sees(c, NoteKind.Journal) && !JournalStore.locked(c)) { val z = ZoneId.systemDefault(); Journal.recall(JournalStore.get(c).load(), question).map { p -> Note(NoteKind.Journal, "You wrote on ${Journal.head(p, z)}: ${p.text.replace('\n', ' ').take(320)}") } } else emptyList()
-        wrote + day + Notes.pick(told + here(app, now) + all, question, Notes.MOST - day.size.coerceAtMost(8) - wrote.size)
+        val looked = (numbers + sky + ahead + day).distinct(); if (times.size > 1 && numbers.isNotEmpty() || sky.isNotEmpty() && ahead.isNotEmpty()) Fresh.did(c, "looks")
+        wrote + looked + Notes.pick((told + here(app, now) + all).filter { it !in looked }, question, (Notes.MOST - looked.size.coerceAtMost(9) - wrote.size).coerceAtLeast(3))
     }
 
     private suspend fun <T> quietly(none: T, f: suspend () -> T): T = try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { none }
@@ -113,6 +121,11 @@ internal object NotesReader {
         if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked || !sees(app, NoteKind.Music)) return@withContext emptyMap(); val z = ZoneId.systemDefault(); val from = a.atStartOfDay(z).toInstant().toEpochMilli(); val to = b.plusDays(1).atStartOfDay(z).toInstant().toEpochMilli()
         quietly(emptyList()) { TimelineReader.read(app, from) }.filter { it.source == Source.Watched && it.at in from until to }.groupBy({ java.time.Instant.ofEpochMilli(it.at).atZone(z).toLocalDate() }, { it.title + if (it.detail.isBlank()) "" else " by ${it.detail}" })
     }
+
+    /** What is on the calendar in a day still to come, or that nothing is. */
+    private suspend fun coming(app: UltimateApp, from: Long, to: Long, label: String): List<Note> { if (!sees(app, NoteKind.Plans) || !ScheduleReader.allowed(app)) return emptyList(); val clock = SimpleDateFormat(if (to - from > DAY + 3_600_000) "EEE h:mm a" else "h:mm a", Locale.US)
+        val l = quietly(null) { ScheduleReader.between(app, from, to) } ?: return emptyList(); val head = label.replaceFirstChar { it.uppercase() }; if (l.isEmpty()) return listOf(Note(NoteKind.Plans, "$head: nothing on the calendar"))
+        return listOf(Note(NoteKind.Plans, "$head: " + l.sortedBy { it.startMs }.take(6).joinToString("; ") { e -> "${e.title.ifBlank { "Busy" }}${if (e.allDay) ", all day" else ", ${clock.format(Date(e.startMs))} to ${clock.format(Date(e.endMs))}"}" })) }
 
     /** One day or evening you asked about, from its own records. */
     private suspend fun then(app: UltimateApp, from: Long, to: Long, label: String): List<Note> {

@@ -13,6 +13,7 @@ enum class NoteKind(val label: String, val sees: String, val tool: String) {
     People("People", "Who writes to you most, not what they say", "inbox"),
     Road("Drives", "How often and how far you drive", "drive"),
     Journal("Your journal", "What you wrote, when you ask about it. Not while the journal is locked", "journal"),
+    Sky("Weather", "The weather where you are, when you turned it on at home", ""),
     Making("Photos and focus", "How much you shoot, record and focus", "timeline"),
 }
 
