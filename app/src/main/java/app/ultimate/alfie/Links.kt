@@ -77,10 +77,10 @@ object Links {
 object Why {
     private val ASKS = Regex("\\bwhy\\b|\\bhow come\\b|\\bwhat(?:'s| is|s)? (?:making|made|keeps?|kept) me\\b", RegexOption.IGNORE_CASE)
     private val CUES = listOf(
-        Regex("\\b(?:tired|sleepy|exhausted|drained|worn out|groggy|no energy|wiped)\\b|\\b(?:sleep|slept|sleeping)\\b.*\\b(?:bad|badly|less|little|poorly|terribl[ey]|worse)\\b|\\b(?:bad|badly|little|less|worse|poorly|not|n't)\\b.*\\b(?:sleep|slept|sleeping)\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Sleep),
+        Regex("\\b(?:tired|sleepy|exhausted|drained|worn out|groggy|no energy|wiped)\\b|\\b(?:sleep|slept|sleeping)\\b.*\\b(?:bad|badly|less|little|poorly|terribl[ey]|worse)\\b|\\b(?:bad|badly|little|less|worse|poorly|not|\\w+n't)\\b.*\\b(?:sleep|slept|sleeping)\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Sleep),
         Regex("\\b(?:on|use|using|used) my phone\\b|\\bscreen time\\b|\\bscrolling\\b", RegexOption.IGNORE_CASE) to Links.high(Measure.Screen),
         Regex("\\b(?:walk(?:ed|ing)?|move|moved|steps)\\b.*\\b(?:less|little|so few|barely)\\b|\\b(?:less|little|few|barely)\\b.*\\b(?:walk(?:ed|ing)?|steps)\\b|\\blazy\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Steps),
-        Regex("\\b(?:can't|cannot|couldn't|not|n't)\\b.*\\b(?:focus|concentrate)\\w*\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Focus))
+        Regex("\\b(?:can't|cannot|not|\\w+n't)\\b.*\\b(?:focus|concentrate)\\w*\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Focus))
 
     /** What a why is about, as one of the things in a day; null when it isn't one, or isn't about you. */
     fun of(said: String): String? = if (!ASKS.containsMatchIn(said) || !Notes.mine(said)) null else CUES.firstOrNull { it.first.containsMatchIn(said) }?.second
