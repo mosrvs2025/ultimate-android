@@ -46,13 +46,14 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Being built
 
-As of **3.79.0**. Change this in the same pull request as the work.
+As of **3.80.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0. Not tried on a phone yet |
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
+| **One mood, seven centers**: journal, check-ins and chakras joined (`journal/Inner.kt`) | `claude/inner` | Tested here, not on a phone |
 | **Journal**: a page a day or many, a sky of stars, exports that come back in (`journal/`). Next: the sound of what you said kept beside the words, a week put together by his brain, writing from the watch, search by meaning | `claude/journal` | Tested here, not on a phone |
 | **Try it with me**: leads you through what is new, asks how it went, one report (`orb/Tries.kt`, `home/TryPanel.kt`). Next: use what comes back to fix or cut | `claude/try-with-me` | Tested here, not on a phone |
 | **Shift replay**: learns from one-minute lessons what work feels like in a pocket, counts runs and plays a shift back in 3D (`shift/Feel.kt`, `FeelService.kt`, `FeelPanel.kt`). Next: lessons from glasses clips filmed while the phone feels (clips never go into this repository), thoughts said out loud pinned to where and when, correcting a wrong guess on the ribbon, GPS outdoors to put the way on a map | `claude/shift-replay` | Tested with made-up pockets, not at work |

@@ -405,8 +405,12 @@ fun YouToday(app: UltimateApp, initialFocusFullCheckIn: Boolean = false, initial
         Unit
     }
 
+    val pages = app.tools.firstOrNull { it.id == "journal" }
+
     YouTodayContent(
         state = uiState,
+        onWriteAbout = pages?.let { j -> { center -> app.shell.open(j, app.ultimate.core.ToolLaunch(query = "center:${center.id}")) } },
+        onRise = pages?.let { j -> { app.shell.open(j, app.ultimate.core.ToolLaunch(query = "rise")) } },
         risingLightProgress = saveLightAnim.value,
         onSelectLens = { lens = it },
         onSelectCheckInMode = { checkInMode = it },
@@ -569,6 +573,8 @@ fun YouTodayContent(
     onCallHelpline: () -> Unit = {},
     onOpenHelplineWeb: () -> Unit = {},
     onOpenHealth: () -> Unit = {},
+    onWriteAbout: ((ChakraCenter) -> Unit)? = null,
+    onRise: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val look = houseLook()
@@ -674,6 +680,8 @@ fun YouTodayContent(
                             risingLightProgress = activeRisingProgress,
                             rippleOverride = state.chakraRippleOverride,
                             breathOverride = state.chakraBreathOverride,
+                            onWrite = onWriteAbout,
+                            onRise = onRise,
                         )
                     }
                     YouTodayLens.Constellation -> {

@@ -143,6 +143,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Work -> work(s)
         is Say.Keep -> keep(s)
         is Say.Journal -> journal(s)
+        Say.Rise -> if (!has("journal")) VoiceReply("The breathing isn't in this app") else VoiceReply("Seven centers, two breaths each", spoken = "Okay. Breathe with the light.", done = true) { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "journal").putExtra(MainActivity.EXTRA_QUERY, "rise")) }
         is Say.Do -> make(s.make)
         is Say.That -> that(s)
         is Say.Question -> question(s.text)

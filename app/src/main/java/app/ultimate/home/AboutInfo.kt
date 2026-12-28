@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.80.0", listOf(
+            "Your journal, your moods and your chakras are one thing now. Say how you feel on Home, in You or on a page, and it counts everywhere.",
+            "Your seven centers are in the journal, each as a flower of light. Tap one to say how it is, or let it ask you something to write about.",
+            "Breathe through all seven: two slow breaths each, with light, touch and a soft chord that rises with you. Or just say: breathe with me.",
+            "Every star wears that day's centers as a ring of colour. Tap a star to see how the day felt, and what you told You about it.",
+            "The journal counts what goes with your better days: a tag, a place, a practice. It needs ten days first, and never claims to know why.",
+            "Share this sky makes a picture of your month, with none of your words in it.",
+        ), tries = listOf("journal")),
         Entry("3.79.0", listOf(
             "You have a journal now. Every day you write becomes a star, better days shine higher, and each month grows its own constellation.",
             "Too tired to write? One tap on how today was is enough. Miss a day and the sky is just dark there. No streaks to break.",

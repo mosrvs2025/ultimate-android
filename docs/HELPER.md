@@ -30,6 +30,7 @@ A small face over your apps and on home. Switch it on on **Alfie**'s page (All t
 - **Rub it** gently back and forth, four short strokes: hearts, and it purrs. Wide and fast still winds it up.
 - **High five** (Ultimate+, `orb/HighFive.kt`): tap two of your phones together with both screens on and connected over Octopus Mesh. A tap is a spike of 7 m/s² out of stillness that is over within 130 ms. Each phone tells the other how hard it was; felt by both within a second, it is a high five, and he goes over from the one that felt it most. If he was already over there he comes home. Only who and how hard is sent.
 - **It tries new things with you** (3.78.0, `orb/Tries.kt`): from What's new, or ask "what should I try?". It says the steps, notices when you did it, asks how it went, and puts it all in one report you send yourself.
+- **It breathes with you** (3.80.0): "breathe with me" or "balance my chakras" opens two slow breaths for each of the seven centers.
 - **It writes your journal with you** (3.79.0): say "dear journal, " and your words, or "open my journal". A locked journal is never told to its brain.
 ![The month as stars, and a page being written](screenshots/journal-sky.png) ![Tapping what you want to keep](screenshots/journal-write.png)
 - **It misses you**: not used for two and a half hours, it is asleep when the screen comes on and wakes when you unlock.
