@@ -56,10 +56,10 @@ import kotlinx.coroutines.launch
 /** A shift as it was felt, ready to be drawn. */
 internal class Felts(val story: List<Felt>, val path: List<Path.Dot>, val runs: List<Pair<String, Int>>) {
     companion object {
-        /** Standing about isn't something you count. */
+        /** Walking comes last: there is always more of it than of anything you would count. Standing about isn't something you count. */
         private val STILL = setOf("standing", "break", "waiting")
         fun of(looks: List<Look>, lessons: Map<String, List<Look>>): Felts? { if (looks.size < 10) return null; val mind = Feel.mind(lessons) ?: return null; val s = Feel.story(looks, mind)
-            return Felts(s, Path.of(looks), lessons.keys.filter { it.lowercase() !in STILL }.map { it to Feel.runs(s, it).size }.filter { it.second > 0 }.sortedByDescending { it.second }) }
+            return Felts(s, Path.of(looks), lessons.keys.filter { it.lowercase() !in STILL }.map { it to Feel.runs(s, it).size }.filter { it.second > 0 }.sortedWith(compareBy({ it.first.equals("Walking", true) }, { -it.second }))) }
     }
 }
 internal val FEEL_STARTERS = listOf("Pushing carts", "Walking", "Sweeping", "Standing")
@@ -93,7 +93,7 @@ internal fun FeelTeach(st: FeelStore.State, on: Boolean, now: Long, onSwitch: (B
 @Composable
 internal fun FeelReplay(f: Felts, known: Collection<String>, h24: Boolean, start: Float = 1f) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val say = MaterialTheme.typography; val dim = MaterialTheme.colorScheme.onSurfaceVariant; val at = remember(f.story.size) { Animatable(start) }; val scope = rememberCoroutineScope(); val from = f.story.first().from; val to = max(f.story.last().to, from + 1); val t = from + ((to - from) * at.value).toLong(); val here = f.story.lastOrNull { it.from <= t } ?: f.story.first()
-    if (f.runs.isEmpty()) Text("Nothing it knows yet in this shift.") else { val (n, k) = f.runs.first(); Text("$k ${if (k == 1) "run" else "runs"} of ${n.lowercase()}", style = say.headlineSmall, fontWeight = FontWeight.Bold); if (f.runs.size > 1) Text(f.runs.drop(1).joinToString(", ") { "${it.first} ${it.second}×" }, color = dim) }
+    if (f.runs.isEmpty()) Text("Nothing it knows yet in this shift.") else { val (n, k) = f.runs.first(); Text("$k ${if (k == 1) "run" else "runs"} of ${n.lowercase()}", style = say.headlineSmall, fontWeight = FontWeight.Bold); val each = remember(f) { Feel.runs(f.story, n).map { it.seconds }.sorted().let { if (it.isEmpty()) 0L else it[it.size / 2] } }; Text("Usually ${if (each < 90) "$each seconds" else "${(each + 30) / 60} minutes"} each", color = dim); if (f.runs.size > 1) Text(f.runs.drop(1).joinToString(", ") { "${it.first} ${it.second}×" }, color = dim) }
     if (f.path.size > 5) Way(f, known, t)
     // The whole shift as a ribbon.
     Canvas(Modifier.fillMaxWidth().height(34.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest).pointerInput(f) { detectHorizontalDragGestures { c, _ -> c.consume(); scope.launch { at.snapTo((c.position.x / size.width).coerceIn(0f, 1f)) } } }) {
