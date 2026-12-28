@@ -12,6 +12,7 @@ enum class NoteKind(val label: String, val sees: String, val tool: String) {
     Music("Music and videos", "What you play and watch", "timeline"),
     People("People", "Who writes to you most, not what they say", "inbox"),
     Road("Drives", "How often and how far you drive", "drive"),
+    Journal("Your journal", "What you wrote, when you ask about it. Not while the journal is locked", "journal"),
     Making("Photos and focus", "How much you shoot, record and focus", "timeline"),
 }
 
