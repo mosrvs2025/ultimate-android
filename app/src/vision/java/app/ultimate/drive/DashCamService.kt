@@ -294,7 +294,9 @@ class DashCamService : LifecycleService() {
 
     /** Binds the back camera (as usual) and the front one together. False, with everything unbound, when it can't. */
     private fun bindWithFront(p: ProcessCameraProvider, rotation: Int, group: (androidx.camera.core.UseCase?) -> UseCaseGroup): Boolean {
-        if (!settings.beltCam || !settings.beltNudge) { DashCam.belt.value = BeltCam(); return false }
+        val belt = settings.beltCam && settings.beltNudge; val awake = settings.awake
+        fun tell(ok: Boolean, why: String = "") { DashCam.belt.value = if (belt) BeltCam(ok, why = why) else BeltCam(); DashCam.awake.value = if (awake) AwakeCam(ok, why = why) else AwakeCam() }
+        if (!belt && !awake) { DashCam.belt.value = BeltCam(); DashCam.awake.value = AwakeCam(); return false }
         val pair = runCatching {
             p.availableConcurrentCameraInfos.firstNotNullOfOrNull { infos ->
                 val front = CameraSelector.DEFAULT_FRONT_CAMERA.filter(infos).firstOrNull()
@@ -302,25 +304,64 @@ class DashCamService : LifecycleService() {
                 if (front != null && back != null) front to back else null
             }
         }.getOrNull()
-        if (pair == null) { DashCam.belt.value = BeltCam(false, why = "This phone can't run the front and back cameras at the same time."); return false }
+        if (pair == null) { tell(false, "This phone can't run the front and back cameras at the same time."); return false }
         return runCatching {
             val front = ImageAnalysis.Builder().setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                 .setResolutionSelector(ResolutionSelector.Builder().setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)).build())
                 .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888).build()
-            front.setAnalyzer(beltRun) { proxy -> try { beltLook(proxy) } catch (_: Throwable) { } finally { proxy.close() } }
+            front.setAnalyzer(beltRun) { proxy -> try { if (awake) awakeLook(proxy); if (belt) beltLook(proxy) } catch (_: Throwable) { } finally { proxy.close() } }
             val both = p.bindToLifecycle(listOf(
                 androidx.camera.core.ConcurrentCamera.SingleCameraConfig(pair.second.cameraSelector, group(watchUseCase(rotation, shaped = true)), this),
                 androidx.camera.core.ConcurrentCamera.SingleCameraConfig(pair.first.cameraSelector, UseCaseGroup.Builder().addUseCase(front).build(), this),
             ))
             both.cameras.firstOrNull { CameraSelector.DEFAULT_BACK_CAMERA.filter(listOf(it.cameraInfo)).isNotEmpty() }?.let { readLens(it) }
-            DashCam.belt.value = BeltCam(true)
+            tell(true)
             true
         }.getOrElse { err ->
             android.util.Log.w("DashCam", "front and back together failed", err)
             runCatching { p.unbindAll() }; analysis = null
-            DashCam.belt.value = BeltCam(false, why = "This phone wouldn't record and use the front camera together (${err.message ?: err.javaClass.simpleName}).")
+            tell(false, "This phone wouldn't record and use the front camera together (${err.message ?: err.javaClass.simpleName}).")
             false
         }
+    }
+
+    // Watching that the driver stays awake (off unless turned on). A few looks a second while the car moves, one a second while it stands.
+    // Each picture is looked at and dropped: nothing from this camera is saved or sent.
+    @Volatile private var eyes: com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker? = null
+    @Volatile private var triedEyes = false
+    private var lastEyesMs = 0L
+    private val stay = Awake()
+
+    private fun awakeLook(proxy: ImageProxy) {
+        if (!running || stopping) return
+        val now = SystemClock.elapsedRealtime(); val trying = now < DashCam.awakeTry; val state = DashCam.awake.value.state
+        if (now - lastEyesMs < if (trying || state != Awake.State.Waiting) 150 else 1_000) return
+        lastEyesMs = now
+        val l = lastLoc; val mps = l?.takeIf { it.hasSpeed() && BlueprintClock.fresh(it.elapsedRealtimeNanos, SystemClock.elapsedRealtimeNanos()) }?.speed
+        // While the car stands there is nothing to look for, so the picture isn't even read.
+        val look = if (!trying && state == Awake.State.Waiting && (mps ?: 0f) < Awake.DRIVING) null else {
+            val model = eyes ?: if (triedEyes) null else { triedEyes = true
+                runCatching { com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker.createFromOptions(this, com.google.mediapipe.tasks.vision.facelandmarker.FaceLandmarker.FaceLandmarkerOptions.builder()
+                    .setBaseOptions(com.google.mediapipe.tasks.core.BaseOptions.builder().setModelAssetPath("face_landmarker.task").build())
+                    .setRunningMode(com.google.mediapipe.tasks.vision.core.RunningMode.VIDEO).setNumFaces(1).setOutputFaceBlendshapes(true).build()) }.getOrNull()?.also { eyes = it } }
+            if (model == null) { DashCam.awake.value = AwakeCam(false, why = "The face tracker couldn't start."); return }
+            val rot = proxy.imageInfo.rotationDegrees; val raw = proxy.toBitmap()
+            val bmp = if (rot == 0) raw else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, android.graphics.Matrix().apply { postRotate(rot.toFloat()) }, true).also { raw.recycle() }
+            try { val input = com.google.mediapipe.framework.image.BitmapImageBuilder(bmp).build()
+                val s = try { model.detectForVideo(input, now).faceBlendshapes().orElse(null)?.firstOrNull()?.associate { it.categoryName() to it.score() } } finally { input.close() }
+                s?.let { Awake.Look(it["eyeBlinkLeft"] ?: 0f, it["eyeBlinkRight"] ?: 0f, it["jawOpen"] ?: 0f) }
+            } finally { bmp.recycle() }
+        }
+        val told = stay.feed(now, look, mps, trying); DashCam.awake.value = AwakeCam(true, stay.state)
+        when (told) { Awake.Tell.Wake -> main.post { warn(RoadAlert.Wake) }; Awake.Tell.Tired -> main.post { warn(RoadAlert.Tired) }; null -> Unit }
+    }
+
+    /** As loud as an alarm, whatever the music is set to, and on your wrist. */
+    private fun wakeUp() {
+        runCatching { val t = ToneGenerator(AudioManager.STREAM_ALARM, 100); t.startTone(ToneGenerator.TONE_CDMA_EMERGENCY_RINGBACK, 1_600); main.postDelayed({ runCatching { t.release() } }, 1_900) }
+        runCatching { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(app.ultimate.air.CoachBuzz.Wake.wave, -1)) }
+        runCatching { app.ultimate.health.WorkoutCameraHook.wrist?.invoke(app.ultimate.air.CoachBuzz.Wake) }
+        app.ultimate.orb.Fresh.did(this, "awake")
     }
 
     /** One look from the front camera, at most every 1.5 seconds, and only while the reminder is up. */
@@ -611,6 +652,8 @@ class DashCamService : LifecycleService() {
                 RoadAlert.TooClose -> tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
                 RoadAlert.TrafficMoved -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
                 RoadAlert.LightGreen -> tone?.startTone(ToneGenerator.TONE_PROP_ACK, 300)
+                RoadAlert.Wake -> wakeUp()
+                RoadAlert.Tired -> tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 400)
             }
         }
         when (a) { RoadAlert.Brake -> noteHere(RoadEventKind.BrakeWarning, System.currentTimeMillis()); RoadAlert.TooClose -> noteHere(RoadEventKind.TooClose, System.currentTimeMillis()); else -> {} }
@@ -979,7 +1022,8 @@ class DashCamService : LifecycleService() {
         roadDetector?.let { d -> runCatching { detectRun.execute { d.close() } } }; roadDetector = null; triedDetector = false
         DashCam.road.value = DashCam.road.value.copy(on = false, view = null)
         DashCam.frame.value = null
-        DashCam.belt.value = BeltCam(); beltSteady.clear()
+        DashCam.belt.value = BeltCam(); beltSteady.clear(); DashCam.awake.value = AwakeCam(); DashCam.awakeTry = 0
+        eyes?.let { m -> runCatching { beltRun.execute { runCatching { m.close() } } } }; eyes = null; triedEyes = false
         pose?.let { m -> runCatching { beltRun.execute { runCatching { m.close() } } } }; pose = null; triedPose = false
         runCatching { overlay?.close() }; overlay = null
         drawThread?.quitSafely(); drawThread = null

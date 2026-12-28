@@ -71,6 +71,8 @@ enum class RoadAlert(val say: String, val text: String) {
     Brake("Brake", "Braking hard ahead?"),
     TrafficMoved("Traffic is moving", "The car ahead has moved off"),
     LightGreen("Light's green", "The light has turned green"),
+    Wake("Wake up! Eyes open!", "Your eyes were shut"),
+    Tired("You look tired. Please stop for a break soon.", "You look tired. Time for a break"),
 }
 
 /** The vehicle ahead of you. [gapS] is how many seconds behind it you are; [ttcS] the seconds left at the closing speed. */
