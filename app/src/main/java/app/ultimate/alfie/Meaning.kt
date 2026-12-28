@@ -95,7 +95,7 @@ internal fun near(source: String, items: List<Pair<Long, String>>, words: String
     val ready = remember(again) { e.ready(c) }; val can = remember(again) { e.can(c) }
     LaunchedEffect(items) { MeaningIndex.trim(c, source, items.map { it.second }) }
     LaunchedEffect(again) { if (!e.ready(c) && e.getting(c)) { busy = "Getting it\u2026"; try { wrong = e.follow(c) { p, waits -> busy = if (waits) "Waiting for Wi-Fi" else "Getting it, ${(p * 100).toInt()}%" } } finally { busy = null }; if (wrong == null) again++ } }
-    val q = words.trim(); LaunchedEffect(q, items, ready) { ids = emptyList(); if (!ready || q.length < 3) return@LaunchedEffect; delay(500)
-        try { MeaningIndex.closest(c, source, items, q) { busy = "Reading what you wrote, ${(it * 100).toInt()}%" }?.let { ids = it; if (it.isNotEmpty()) Fresh.did(c, "meaning") } } catch (x: CancellationException) { throw x } catch (_: Exception) { } finally { busy = null } }
+    val q = words.trim(); LaunchedEffect(q, items, ready) { if (!ready || q.length < 3) { ids = emptyList(); return@LaunchedEffect }; delay(500)
+        try { MeaningIndex.closest(c, source, items, q) { busy = "Reading what you wrote, ${(it * 100).toInt()}%" }.orEmpty().let { ids = it; if (it.isNotEmpty()) Fresh.did(c, "meaning") } } catch (x: CancellationException) { throw x } catch (_: Exception) { } finally { busy = null } }
     return Near(ids, !ready && can && busy == null && q.length >= 3, busy, wrong) { any -> wrong = null; e.get(c, any); again++ }
 }

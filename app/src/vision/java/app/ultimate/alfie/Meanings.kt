@@ -40,14 +40,15 @@ internal class Meanings : Meaning {
                 is BrainGet.At.Broke -> { BrainGet.stop(c, MeaningFile); return a.why }
                 BrainGet.At.None -> return if (ready(c)) null else "The download was stopped."
                 BrainGet.At.Here -> { part(1f, false); if (!MeaningFile.check(c)) { BrainGet.stop(c, MeaningFile); MeaningFile.forget(c); return "The file didn't arrive whole. Try again." }; BrainGet.done(c, MeaningFile)
-                    // Once, so you know at once whether this phone can.
-                    return if (vectors(c, listOf("hello")) { } != null) null else { remove(c); "This phone couldn't run it." } }
+                    // Once, so you know at once whether this phone can. Short of memory just now is no reason to throw it away.
+                    broke = false; return if (vectors(c, listOf("hello")) { } != null || !broke) null else { remove(c); "This phone couldn't run it." } }
             }
             delay(700)
         }
     }
     override suspend fun remove(c: Context) { withContext(lane) { idle?.cancel(); let(); MeaningFile.forget(c); File(c.cacheDir, "meaning").deleteRecursively() }; MeaningIndex.clear(c) }
 
+    /** It failed, rather than there being no room for it. */ @Volatile private var broke = false
     override suspend fun vectors(c: Context, texts: List<String>, each: (Int) -> Unit): List<FloatArray>? {
         if (!ready(c)) return null
         return withContext(lane) { val here = currentCoroutineContext(); idle?.cancel()
@@ -56,7 +57,7 @@ internal class Meanings : Meaning {
                 if (on == null) { val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }; if (m.lowMemory || m.availMem < 700_000_000L) return@withContext null }
                 val e = on ?: EmBridge(MeaningFile.file(c).absolutePath, File(c.cacheDir, "meaning").apply { mkdirs() }.absolutePath).also { on = it }
                 texts.mapIndexed { i, t -> here.ensureActive(); e.vector(t).also { each(i + 1) } }
-            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { let(); null } catch (e: LinkageError) { let(); null } finally { idle = timer.launch { delay(30_000); let() } }
+            } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { broke = true; let(); null } catch (e: LinkageError) { broke = true; let(); null } finally { idle = timer.launch { delay(30_000); let() } }
         }
     }
 }
