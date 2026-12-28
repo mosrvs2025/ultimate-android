@@ -15,6 +15,8 @@ internal interface LocalChat {
     suspend fun plan(context: Context, message: String): String?
     /** A page of his diary from the [facts] of a day or a [week], not checked yet. */
     suspend fun page(context: Context, facts: List<Note>, week: Boolean = false): String?
+    /** Lasting facts out of what you [said], as [Picks.ASK] has it, not checked yet. */
+    suspend fun recall(context: Context, said: List<String>): String?
     /** The same, ready for a picture. */
     fun wakeEyes(context: Context)
     /** Answers a [question] about the [picture] in this file. */

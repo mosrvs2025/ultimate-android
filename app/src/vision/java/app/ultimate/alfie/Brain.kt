@@ -117,11 +117,15 @@ internal class Brain : LocalChat {
 
     override suspend fun page(context: Context, facts: List<Note>, week: Boolean): String? = ask(context, if (week) Weeks.ASK else Night.ASK, if (week) Weeks.TURNS else Night.TURNS, Night.ask(facts).take(2_400), true, if (week) 220 else 170, 90_000) {}?.let { (t, cut) -> BrainTalk.tidy(t, cut) }
 
+    override suspend fun recall(context: Context, said: List<String>): String? = ask(context, Picks.ASK, Picks.TURNS, Picks.ask(said), true, 160, 90_000) {}?.first
+
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
         val before = history.before(now); val news = if (history.knows && AppTalk.about(input, before.getOrNull(before.size - 2))) AppTalk.here(context).also { app.ultimate.orb.Fresh.did(context, "selfnews") } else ""
-        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList(), news)
+        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) + (if (NotesReader.sees(context, NoteKind.Told)) Picks.near(PickStore.load(context), input) else emptyList()).map { it.text } else emptyList(), news)
+        // What he picked up is read out as it is kept, not told from memory.
+        if (history.knows && Picks.asks(input)) Picks.tell(PickStore.load(context), PickStore.on(context)).let { history.used = emptyList(); grows(it); keep(context, history, input, it); return it }
         // Why something is so: the phone walks back through your days, and says it.
         if (history.knows) LinkMemory.tell(context, input)?.let { (words, from) -> history.used = from; grows(words); keep(context, history, input, words); return words }
         if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
