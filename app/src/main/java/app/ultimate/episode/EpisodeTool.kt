@@ -85,7 +85,7 @@ class EpisodeTool : Tool {
     override suspend fun refresh() = Unit
     @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) {
         val c = LocalContext.current; val app = c.applicationContext as UltimateApp; val today = remember { LocalDate.now() }
-        EpisodeScreen(today, launch.query?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today, onExit, read = { EpisodeReader.read(c, it) }, speak = { s -> VoiceMouth.get(c).say(s) }, hush = { VoiceMouth.get(c).stop() }, talking = { VoiceMouth.get(c).speaking.value },
+        EpisodeScreen(today, launch.query?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: today, onExit, read = { EpisodeReader.read(c, it) }, speak = { s -> VoiceMouth.get(c).say(s) }, hush = { VoiceMouth.get(c).hush() }, talking = { VoiceMouth.get(c).speaking.value },
             make = { d, s, v, p -> EpisodeMaker(c).make(d, s, v, progress = p) }) { p, now ->
             val m = app.studioManager; m.loading.first { !it }; check(!m.work.value.active) { "Studio is busy with another film. Try again when it's done." }; m.open(p); m.loading.first { !it }; check(m.project.value.id == p.id) { m.error.value ?: "Studio couldn't open it" }
             Fresh.did(c, "episode"); if (now) m.export(); c.startActivity(Intent(c, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "studio")) }
