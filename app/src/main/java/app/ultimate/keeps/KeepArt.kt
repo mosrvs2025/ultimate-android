@@ -61,7 +61,7 @@ internal fun DrawScope.keepFrame(k: Keepsake, zone: ZoneId, s: Float, played: Fl
     }
     if (h > -5) { val at = Offset(w * (0.22f + 0.56f * rnd(k.at, 7)), t * (0.74f - 0.62f * (h / 60).coerceIn(-0.05, 1.0).toFloat())); val c = lerp(Color(0xFFFFB45E), Color(0xFFFFF6DC), (h / 20).coerceIn(0.0, 1.0).toFloat())
         drawCircle(Brush.radialGradient(listOf(c.copy(alpha = 0.75f), c.copy(alpha = 0f)), at, u * 0.42f), u * 0.42f, at); drawCircle(c, u * 0.045f, at) }
-    if (h < 1) moon(SkyMath.moon(k.at), Offset(w * 0.8f, t * 0.17f), u * 0.052f, top)
+    if (h < 1) moon(SkyMath.moon(k.at), Offset(w * if (orb < 0f) 0.5f else 0.8f, t * 0.17f), u * 0.052f, top)
     // Three hills, darker as they come closer.
     repeat(3) { i ->
         val base = t * (0.76f + 0.075f * i); val p = Path().apply { moveTo(0f, t); var x = 0f; while (x <= w + 8f) { val a = x / w * 2 * PI.toFloat()
