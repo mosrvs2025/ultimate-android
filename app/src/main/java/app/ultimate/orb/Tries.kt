@@ -32,6 +32,7 @@ object Tries {
     /** Easiest first: what needs only this phone, then a watch, then a second phone. */
     val all = listOf(
         Trial("talk", "Just keep talking", "orb", listOf("Tap Alfie and ask him something", "When he answers, keep talking without tapping", "Talk over him once, to cut him off"), "Did he keep up with you?", to = "alfie", wait = 40),
+        Trial("journal", "Your journal", "journal", listOf("Tap Write, then Talk, and tell it about your day", "Tap My day and add something", "Go back and find your star"), "Did it write down what you said?", wait = 15),
         Trial("sight", "Look at things with him", "orb", listOf("Tap Alfie, then the eye beside Message", "Point the camera at something and ask what it is"), "Did he see it right?", need = "His brain, downloaded", to = "alfie", wait = 40),
         Trial("feel", "Count my runs", "shift", listOf("Scroll to Count my runs and pick Walking", "Put the phone in your pocket and walk for a minute", "It buzzes when it's done"), "Did it buzz and learn it?", wait = 5),
         Trial("smart", "Smallest size that looks the same", "squeeze", listOf("Pick a video, then Smart", "When it's done, compare the two"), "Is it smaller, and does it still look the same?", wait = 120),

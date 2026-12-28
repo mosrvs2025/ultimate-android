@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.79.0", listOf(
+            "You have a journal now. Every day you write becomes a star, better days shine higher, and each month grows its own constellation.",
+            "Too tired to write? One tap on how today was is enough. Miss a day and the sky is just dark there. No streaks to break.",
+            "Talk and it writes along, or tap My day to add what your phone already knows, like your sleep, steps and places.",
+            "Photos, to-do lists, titles and #tags, and a search that knows words, places, moods and dates. It saves as you type.",
+            "Take it with you as a book, a web page, plain text or notes for other apps. Those notes can come back in, and so can notes from elsewhere.",
+            "Say \"dear diary\" and what's on your mind to Alfie. You can lock the journal, and he only reads it if you allow that.",
+        ), tries = listOf("journal")),
         Entry("3.78.0", listOf(
             "Let's try the new things together. I show you one at a time, take you there and ask how it went.",
             "Alfie notices when you've done it and asks if it worked. If he misses it, the page asks when you come back.",
