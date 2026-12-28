@@ -1,5 +1,11 @@
 package app.ultimate.orb
 
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.Switch
+import app.ultimate.core.alive.FilterChip
+import app.ultimate.core.alive.AssistChip
+import app.ultimate.core.alive.RadioButton
 import app.ultimate.UltimateApp
 import app.ultimate.BuildConfig
 import app.ultimate.core.glassFill
@@ -96,7 +102,7 @@ private fun OrbScreen(onExit: () -> Unit) {
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
                 else { BuddyFace(look, mood, Modifier.size(140.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> androidx.compose.material3.FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
             if (look != BuddyLook.Plain) WardrobeCard(look) { mood = Mood.Happy }
             // Talking about anything: his own page, where he gets his brain first.
@@ -157,18 +163,18 @@ private fun OrbScreen(onExit: () -> Unit) {
                     GooeySwitch(meter, { meter = it; Power.set(context, it) })
                 }
                 Text("Breaking through the screen. A flick only makes him bounce. Swing him a little first, until you feel a click, and a hard throw splats him on the edge. Wound up all the way, he goes right through it.", style = MaterialTheme.typography.bodyMedium)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> androidx.compose.material3.FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
-                if (best > 0) androidx.compose.material3.TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Wallness.entries.forEach { w -> FilterChip(w == wall, { wall = w; Power.setWall(context, w) }, { Text(w.label, maxLines = 1) }) } }
+                if (best > 0) TextButton({ Power.forget(context); best = 0 }) { Text("Start my best over") }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Goodnight", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("The best bit of your day, what's first tomorrow, an alarm, and quiet until morning. Or just tell him goodnight.", style = MaterialTheme.typography.bodyMedium)
-                androidx.compose.material3.AssistChip({ NightActivity.open(context) }, { Text("Say goodnight", maxLines = 1) })
+                AssistChip({ NightActivity.open(context) }, { Text("Say goodnight", maxLines = 1) })
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 var games by remember { mutableStateOf(Buddy.games(context)) }
                 Text("Play with your apps", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.play.GameKind.entries.forEach { k -> androidx.compose.material3.AssistChip({ app.ultimate.play.PlayActivity.open(context, k) }, { Text(k.label, maxLines = 1) }) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.play.GameKind.entries.forEach { k -> AssistChip({ app.ultimate.play.PlayActivity.open(context, k) }, { Text(k.label, maxLines = 1) }) } }
                 if (tosses) Row(verticalAlignment = Alignment.CenterVertically) { Text("Offer a game after three throws in a row", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); GooeySwitch(games, { games = it; Buddy.setGames(context, it) }) }
             }
             var senses by remember { mutableStateOf(Buddy.senses(context)) }
@@ -219,7 +225,7 @@ private fun OrbScreen(onExit: () -> Unit) {
                 Text("Where it rests", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 OrbMath.Place.entries.forEach { p ->
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { place = p; OrbSettings.setPlace(context, p) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.RadioButton(place == p, { place = p; OrbSettings.setPlace(context, p) })
+                        RadioButton(place == p, { place = p; OrbSettings.setPlace(context, p) })
                         Column { Text(p.label, fontWeight = FontWeight.Medium); Text(p.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
@@ -254,7 +260,7 @@ private fun CheckIns() {
     var chatty by remember { mutableStateOf(ThoughtStore.chatty(context)) }
     Column(card, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Check in on me", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chatty.entries.forEach { c -> androidx.compose.material3.FilterChip(c == chatty, { chatty = c; ThoughtStore.setChatty(context, c) }, { Text(c.label, maxLines = 1) }) } }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chatty.entries.forEach { c -> FilterChip(c == chatty, { chatty = c; ThoughtStore.setChatty(context, c) }, { Text(c.label, maxLines = 1) }) } }
         Text(chatty.blurb + ". Never while you drive, in a call or in Do Not Disturb. Close the same kind three times and it stops for a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (app.ultimate.files.UpdateLook.able) {
@@ -264,7 +270,7 @@ private fun CheckIns() {
                 Text("Look for new versions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text("Checks GitHub over Wi-Fi and downloads them. Nothing installs until you say yes.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.Switch(look, { look = it; app.ultimate.files.UpdateLook.set(context, it) })
+            Switch(look, { look = it; app.ultimate.files.UpdateLook.set(context, it) })
         }
     }
     val store = remember { Reminders.get(context) }; val all by store.all.collectAsState()
@@ -278,9 +284,9 @@ private fun CheckIns() {
                 Text(r.text, fontWeight = FontWeight.Medium)
                 Text(if (r.rang > 0 && r.again == Again.Once) "Waiting for you" else RemindWhen.say(java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(r.at), java.time.ZoneId.systemDefault()), r.again, now, h24), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            androidx.compose.material3.TextButton({ gone = store.remove(r.id) }) { Text("Remove") }
+            TextButton({ gone = store.remove(r.id) }) { Text("Remove") }
         } }
-        gone?.let { g -> androidx.compose.material3.TextButton({ store.restore(g); gone = null }) { Text("Undo: ${g.text}", maxLines = 1) } }
+        gone?.let { g -> TextButton({ store.restore(g); gone = null }) { Text("Undo: ${g.text}", maxLines = 1) } }
         if (all.isNotEmpty() && !Reminders.canNotify(context)) Button({ context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)) }) { Text("Allow notifications") }
     }
     var days by remember { mutableStateOf(ThoughtStore.feelings(context)) }
@@ -290,7 +296,7 @@ private fun CheckIns() {
             BuddyFace(BuddyLook.Dots, when (f) { Feeling.Good -> Mood.Happy; Feeling.Okay -> Mood.Calm; Feeling.Rough -> Mood.Tired }, Modifier.size(32.dp), style = Style())
             Text(java.time.LocalDate.parse(d).format(java.time.format.DateTimeFormatter.ofPattern("EEEE, MMM d")), Modifier.weight(1f)); Text(f.label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         } }
-        Text("Kept only on this phone.", style = MaterialTheme.typography.bodySmall); androidx.compose.material3.TextButton({ ThoughtStore.forget(context); days = emptyMap() }) { Text("Forget these") }
+        Text("Kept only on this phone.", style = MaterialTheme.typography.bodySmall); TextButton({ ThoughtStore.forget(context); days = emptyMap() }) { Text("Forget these") }
     }
 }
 
@@ -307,9 +313,9 @@ private fun TravelCard() {
             GooeySwitch(on, { on = it; Travel.set(context, it) })
         }
         val gone = away
-        if (gone != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("He's on your ${gone.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.home(context) }) { Text("Call him back") } }
+        if (gone != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text("He's on your ${gone.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); FilledTonalButton({ OrbService.home(context) }) { Text("Call him back") } }
         else if (on && phones.isEmpty()) Text("No other phone is connected now. Turn on Octopus Mesh on both, with the same code.", style = MaterialTheme.typography.bodyMedium)
-        else if (on && OrbService.on(context)) phones.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); androidx.compose.material3.FilledTonalButton({ OrbService.go(context, p.id, p.name) }) { Text("Send him") } } }
+        else if (on && OrbService.on(context)) phones.forEach { p -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) { Text(p.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); FilledTonalButton({ OrbService.go(context, p.id, p.name) }) { Text("Send him") } } }
         if (on && BuildConfig.HAS_SEND) Computer()
     }
 }
@@ -324,6 +330,6 @@ private fun Computer() {
             if (at == null) Text(st.error ?: "He can live in its browser. Your phone makes the page, on this Wi-Fi only.", style = MaterialTheme.typography.bodySmall)
             else androidx.compose.foundation.text.selection.SelectionContainer { Text("Open there: ${at.removePrefix("http://")}/alfie", style = MaterialTheme.typography.bodySmall) }
         }
-        if (at == null) androidx.compose.material3.FilledTonalButton({ server.start() }) { Text("Get the link") }
+        if (at == null) FilledTonalButton({ server.start() }) { Text("Get the link") }
     }
 }

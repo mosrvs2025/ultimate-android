@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.81.0
+- Every button in the app is made of the same stuff now: dark glass while it rests, light when it is on, and it gives under your finger and springs back.
+- Switches are a drop that jumps across, chips fill with light from the middle, and sliders swell while you hold them.
+- Back arrows and the small round buttons answer your touch with the same ring of light as everything else.
+- Nothing on them moves unless you touch it or it changes, so it costs no battery to look at.
+
 ## 3.80.0
 - Your journal, your moods and your chakras are one thing now. Say how you feel on Home, in You or on a page, and it counts everywhere.
 - Your seven centers are in the journal, each as a flower of light. Tap one to say how it is, or let it ask you something to write about.

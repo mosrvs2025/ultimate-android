@@ -51,12 +51,12 @@ import androidx.compose.material.icons.rounded.SelfImprovement
 import androidx.compose.material3.AlertDialog
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue

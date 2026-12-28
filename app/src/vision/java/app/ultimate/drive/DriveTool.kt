@@ -1,5 +1,7 @@
 package app.ultimate.drive
 
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.Slider
 import app.ultimate.core.orSay
 import app.ultimate.core.PopOut
 import app.ultimate.launcher.PlayerStrip
@@ -64,10 +66,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Switch
+import app.ultimate.core.alive.RadioButton
+import app.ultimate.core.alive.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -1016,7 +1018,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
             Toggle("Draw what it sees into the video", "Boxes, and the distance to the car ahead", s.boxes) { v -> store.update { it.copy(boxes = v) } }
             Text("Your bonnet line: ${(100 - s.hoodLine * 100).toInt()}% from the bottom", color = Color.White, fontSize = 17.sp, modifier = Modifier.padding(top = 6.dp))
             Note("Road watch ignores everything below this line, so your own bonnet, dashboard and phone mount are never taken for a car. It shows as a shaded band on the live picture: move it up until your bonnet is inside the band. Things that stay in the same place at the bottom while you drive are also learned and ignored.")
-            androidx.compose.material3.Slider(s.hoodLine, { v -> store.update { it.copy(hoodLine = v) } }, valueRange = 0.45f..0.95f,
+            Slider(s.hoodLine, { v -> store.update { it.copy(hoodLine = v) } }, valueRange = 0.45f..0.95f,
                 modifier = Modifier.semantics { contentDescription = "Bonnet line" })
             Note("Changes apply the next time the dash cam starts.")
         }
@@ -1058,7 +1060,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
             onDismissRequest = { pending = null },
             title = { Text("Delete kept video?") },
             text = { Text("Remove the clip from ${when0(clip.atMs)} from your gallery? Bump replay will no longer be available for this clip.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            confirmButton = { TextButton(onClick = {
                 pending = null
                 scope.launch {
                     val ok = withContext(Dispatchers.IO) {
@@ -1068,7 +1070,7 @@ private fun ClipsPage(store: DriveStore, dash: DashState, onBack: () -> Unit) {
                     else android.widget.Toast.makeText(context, "Could not delete this clip", android.widget.Toast.LENGTH_SHORT).show()
                 }
             }) { Text("Delete video", color = Rec) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { pending = null }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { pending = null }) { Text("Cancel") } }
         )
     }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1121,11 +1123,11 @@ private fun TripsPage(store: DriveStore, s: DriveSettings, wifiOf: Long?, statio
             onDismissRequest = { cancel() },
             title = { Text(if (clearing) "Delete all ${trips.size} trips?" else "Delete this trip?") },
             text = { Text("Routes, road events, saved Wi-Fi observations and trip XP will be removed. Kept videos stay in your gallery. This cannot be undone.") },
-            confirmButton = { androidx.compose.material3.TextButton(onClick = {
+            confirmButton = { TextButton(onClick = {
                 if (clearing) store.clearTrips() else deleting?.let { store.removeTrip(it.startMs) }
                 cancel()
             }) { Text(if (clearing) "Delete all trips" else "Delete trip", color = Rec) } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { cancel() }) { Text("Cancel") } }
+            dismissButton = { TextButton(onClick = { cancel() }) { Text("Cancel") } }
         )
     }
     val context = LocalContext.current
@@ -1314,17 +1316,17 @@ private fun ArrivalCard(fix: android.location.Location?, now: Long) {
             title = { Text("Home reminders") },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text("While Drive is open and stopped within 100 m of your saved location after 5 PM. Separate reminders with commas.")
-                androidx.compose.material3.TextButton(onClick = { selected = selected % 7 + 1 }) {
+                TextButton(onClick = { selected = selected % 7 + 1 }) {
                     Text("Every " + java.time.DayOfWeek.of(selected).getDisplayName(java.time.format.TextStyle.FULL, Locale.getDefault()) + " ›")
                 }
                 OutlinedTextField(draft, { draft = it.take(300) }, label = { Text("Checklist") }, placeholder = { Text("Charge the car, Water the plants") })
                 if (pin == null && fix == null) Text("Waiting for an accurate position.")
-                if (pin != null) androidx.compose.material3.TextButton(onClick = {
+                if (pin != null) TextButton(onClick = {
                     prefs.edit().remove("arrivalPin").remove("arrivalTasks").remove("arrivalDay").apply()
                     pin = null; tasks = ""; edit = false
                 }) { Text("Forget home and reminders") }
             } },
-            confirmButton = { androidx.compose.material3.TextButton(enabled = (pin != null || fix != null) && draft.isNotBlank(), onClick = {
+            confirmButton = { TextButton(enabled = (pin != null || fix != null) && draft.isNotBlank(), onClick = {
                 val location = pin ?: fix?.let { "${it.latitude},${it.longitude}" }
                 if (location != null) {
                     val changes = prefs.edit().putString("arrivalPin", location).putString("arrivalTasks", draft).putInt("arrivalDay", selected)
@@ -1333,7 +1335,7 @@ private fun ArrivalCard(fix: android.location.Location?, now: Long) {
                     pin = location; tasks = draft; day = selected; edit = false
                 }
             }) { Text(if (pin == null) "Save here as home" else "Save") } },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { edit = false }) { Text("Cancel") } })
+            dismissButton = { TextButton(onClick = { edit = false }) { Text("Cancel") } })
     }
 }
 

@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.alive.TextButton
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -287,8 +288,8 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     if (why) androidx.compose.material3.AlertDialog(onDismissRequest = { why = false }, title = { Text(s.title) },
         text = { Text(s.because + ".\n\n" + (if (s.kind == SceneKind.Car) "Your favourites are bigger when there's room, and maps and music come first in the dock. Your recording and trip settings stay as they are.\n\n" else "") +
             "Undo puts home back to normal. Undo it twice in a row and home stops doing this. You can turn it back on in Settings, Home screen.") },
-        confirmButton = { androidx.compose.material3.TextButton({ why = false }) { Text("Keep it") } },
-        dismissButton = { androidx.compose.material3.TextButton({ why = false; onUndo() }) { Text("Undo") } })
+        confirmButton = { TextButton({ why = false }) { Text("Keep it") } },
+        dismissButton = { TextButton({ why = false; onUndo() }) { Text("Undo") } })
     Column(modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape)
         .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.16f), th.b.copy(alpha = 0.09f))))
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.38f), th.b.copy(alpha = 0.18f))), shape).sheen(tilt, 24.dp)

@@ -1,5 +1,7 @@
 package app.ultimate.vision
 
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.FilterChip
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.glassFill
 import android.Manifest
@@ -35,12 +37,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CameraFront
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
@@ -184,11 +186,11 @@ class HandCalibrationTool(private val app: UltimateApp) : Tool {
                 Text("Your hand size (the camera judges distance from it)", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     listOf("Small" to 7.4f, "Medium" to 8.2f, "Large" to 9.0f).forEach { (name, cm) ->
-                        androidx.compose.material3.FilterChip(kotlin.math.abs(palmCm - cm) < 0.05f, { palmCm = cm; prefs.edit().putFloat("palm_cm", cm).apply() }, { Text(name) })
+                        FilterChip(kotlin.math.abs(palmCm - cm) < 0.05f, { palmCm = cm; prefs.edit().putFloat("palm_cm", cm).apply() }, { Text(name) })
                     }
-                    androidx.compose.material3.TextButton({ palmCm = (palmCm - 0.1f).coerceAtLeast(6f); prefs.edit().putFloat("palm_cm", palmCm).apply() }) { Text("−") }
+                    TextButton({ palmCm = (palmCm - 0.1f).coerceAtLeast(6f); prefs.edit().putFloat("palm_cm", palmCm).apply() }) { Text("−") }
                     Text("%.1f cm".format(palmCm), style = MaterialTheme.typography.labelLarge)
-                    androidx.compose.material3.TextButton({ palmCm = (palmCm + 0.1f).coerceAtMost(10.5f); prefs.edit().putFloat("palm_cm", palmCm).apply() }) { Text("+") }
+                    TextButton({ palmCm = (palmCm + 0.1f).coerceAtMost(10.5f); prefs.edit().putFloat("palm_cm", palmCm).apply() }) { Text("+") }
                 }
                 Text("Across the knuckles, index to little finger. Most adults are Medium; if the camera's distance looks too far, pick a smaller size.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (recording) {

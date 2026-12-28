@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.core.alive.TextButton
 import app.ultimate.alfie.PlanCatch
 import app.ultimate.drive.ParkTalk
 
@@ -1557,8 +1558,8 @@ internal const val HOLD_OVER = 450L
 internal fun AwayCard(onBack: () -> Unit, onHour: () -> Unit) {
     androidx.compose.foundation.layout.Row(Modifier.fillMaxSize().clip(androidx.compose.foundation.shape.RoundedCornerShape(32.dp)).background(Color(0xFF171B22)).padding(start = 20.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Text("${Called.now} is off", color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f))
-        androidx.compose.material3.TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
-        androidx.compose.material3.TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
+        TextButton(onHour) { androidx.compose.material3.Text("Back in an hour", color = Color(0xFFB8C0CC), fontSize = 14.sp, maxLines = 1) }
+        TextButton(onBack) { androidx.compose.material3.Text("Bring back", color = Color(0xFF5FE3D0), fontSize = 14.sp, maxLines = 1) }
     }
 }
 

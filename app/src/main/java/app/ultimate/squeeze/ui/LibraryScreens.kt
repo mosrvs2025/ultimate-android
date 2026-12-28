@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.alive.FilledTonalButton
 import app.ultimate.core.alive.Button
 import android.content.Context
 import android.content.Intent
@@ -47,14 +48,14 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,7 +126,7 @@ fun DetailScreen(
                     Button({ play(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.PlayArrow, null); Spacer(Modifier.width(8.dp)); Text("Play")
                     }
-                    androidx.compose.material3.FilledTonalButton({ share(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                    FilledTonalButton({ share(context, uri) }, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp)) {
                         Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text("Share")
                     }
                 }

@@ -27,9 +27,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
+import app.ultimate.core.alive.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.runtime.Composable

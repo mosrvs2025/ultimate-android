@@ -55,11 +55,11 @@ import androidx.compose.material.icons.rounded.Edit
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable

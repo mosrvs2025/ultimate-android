@@ -1,5 +1,6 @@
 package app.ultimate.orb
 
+import app.ultimate.core.alive.TextButton
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -18,9 +19,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -63,7 +64,7 @@ internal fun WardrobeCard(look: BuddyLook, first: Rack = Rack.Sets, onWorn: () -
         Row(Modifier.padding(start = 16.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             OutlinedTextField(name, { name = it.take(Called.MOST) }, Modifier.weight(1f), label = { Text("Name") }, singleLine = true, shape = RoundedCornerShape(16.dp),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { Called.set(c, name); name = Called.now; focus.clearFocus(); onWorn() }),
-                trailingIcon = if (name.trim() != called) ({ androidx.compose.material3.TextButton({ Called.set(c, name); name = Called.now; focus.clearFocus(); onWorn() }) { Text("Save") } }) else null)
+                trailingIcon = if (name.trim() != called) ({ TextButton({ Called.set(c, name); name = Called.now; focus.clearFocus(); onWorn() }) { Text("Save") } }) else null)
             IconButton({ wear(Style.shuffle(now)) }) { Icon(Icons.Rounded.Shuffle, "Surprise me with an outfit") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) { Rack.entries.forEach { r -> FilterChip(r == rack, { rack = r }, { Text(r.label, maxLines = 1) }) } }

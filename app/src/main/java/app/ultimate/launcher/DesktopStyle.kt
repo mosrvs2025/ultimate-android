@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.alive.TextButton
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -292,8 +293,8 @@ internal fun DesktopStyle(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Ho
     }
     removing?.let { p ->
         androidx.compose.material3.AlertDialog({ removing = null },
-            confirmButton = { androidx.compose.material3.TextButton({ widgets.removePage(p); removing = null }) { Text("Remove page") } },
-            dismissButton = { androidx.compose.material3.TextButton({ removing = null }) { Text("Keep it") } },
+            confirmButton = { TextButton({ widgets.removePage(p); removing = null }) { Text("Remove page") } },
+            dismissButton = { TextButton({ removing = null }) { Text("Keep it") } },
             title = { Text("Remove page $p?") },
             text = { Text("Its widgets, cards and search bar come off. Its apps stay: they move on to the other pages.") })
     }

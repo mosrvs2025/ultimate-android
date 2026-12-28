@@ -1,5 +1,7 @@
 package app.ultimate.recorder
 
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.FilterChip
 import app.ultimate.core.glassFill
 import android.Manifest
 import android.content.pm.PackageManager
@@ -42,7 +44,7 @@ import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalIconButton
+import app.ultimate.core.alive.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
@@ -164,7 +166,7 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
                     GooeyTabs(RecordQuality.entries.map { it.label }, RecordQuality.entries.indexOf(quality), { quality = RecordQuality.entries[it] }, scrollable = true)
                     Text(quality.blurb, Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     if (mics.size > 2) androidx.compose.foundation.layout.FlowRow(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        mics.forEach { c -> androidx.compose.material3.FilterChip(mic == c.id, { mic = c.id }, { Text(c.label) }) }
+                        mics.forEach { c -> FilterChip(mic == c.id, { mic = c.id }, { Text(c.label) }) }
                     }
                     if (mics.any { it.label.startsWith("Bluetooth") }) Text("A Bluetooth headset records in call quality, and only while Android routes its microphone; if it doesn't, the phone's own is used.", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.outline, textAlign = TextAlign.Center)
                 }
@@ -174,7 +176,7 @@ fun RecorderScreen(tool: RecorderTool, onExit: () -> Unit, openId: String? = nul
             notice?.let { n ->
                 Row(Modifier.padding(top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(14.dp)).glassFill(MaterialTheme.colorScheme.secondaryContainer).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(n, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                    androidx.compose.material3.TextButton({ m.notice.value = null }) { Text("OK") }
+                    TextButton({ m.notice.value = null }) { Text("OK") }
                 }
             }
             Spacer(Modifier.height(20.dp))

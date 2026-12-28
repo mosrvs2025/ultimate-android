@@ -63,11 +63,11 @@ import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
+import app.ultimate.core.alive.Checkbox
+import app.ultimate.core.alive.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text

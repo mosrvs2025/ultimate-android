@@ -36,7 +36,7 @@ import app.ultimate.core.alive.houseContainer
 import app.ultimate.core.alive.houseLook
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable

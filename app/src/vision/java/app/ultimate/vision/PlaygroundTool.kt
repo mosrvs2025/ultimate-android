@@ -1,5 +1,7 @@
 package app.ultimate.vision
 
+import app.ultimate.core.alive.FilledTonalIconButton
+import app.ultimate.core.alive.LinearProgressIndicator
 import app.ultimate.core.orSay
 import app.ultimate.core.glassFill
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -21,7 +23,7 @@ import app.ultimate.air.CameraFilters
 import app.ultimate.air.BodyEffect
 import app.ultimate.air.BodyPose
 import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilterChip
 import android.Manifest
 import android.media.AudioAttributes
 import android.media.AudioFormat
@@ -51,11 +53,11 @@ import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.Celebration
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
 import app.ultimate.core.alive.TopAppBar
@@ -216,7 +218,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
             Button({ pose?.let { h -> piano.setDesk(DeskPiano.TIPS.map { x(h.points[it]) to h.points[it].second }, padMode); line = piano.line } }, enabled = pose != null) {
                 Text(if (line == null) "Set the desk" else "Set it again")
             }
-            androidx.compose.material3.FilterChip(padMode, { padMode = !padMode; line = null }, { Text(if (padMode) "Finger pads" else "Keyboard") })
+            FilterChip(padMode, { padMode = !padMode; line = null }, { Text(if (padMode) "Finger pads" else "Keyboard") })
             if (pose == null) Text("Show the camera your hand", Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -261,7 +263,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             colors.forEach { c -> Box(Modifier.size(32.dp).clip(RoundedCornerShape(16.dp)).background(Color(c)).clickable { color = c }.then(if (c == color) Modifier.padding(4.dp) else Modifier)) }
-            androidx.compose.material3.FilterChip(lockToFace, { lockToFace = !lockToFace }, { Text(if (lockToFace) "📌 On my face" else "🌐 On the screen") })
+            FilterChip(lockToFace, { lockToFace = !lockToFace }, { Text(if (lockToFace) "📌 On my face" else "🌐 On the screen") })
             OutlinedButton({ if (lockToFace) onFace.undo() else canvas.undo(); tick++ }) { Text("Undo") }
             FilledTonalButton({ canvas.clear(); onFace.clear(); tick++ }) { Text("Clear") }
         }
@@ -324,7 +326,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
                     val holdP = hold?.takeIf { it.first == k && (k == "select" || k == "back") }?.second
                     Column {
                         Row { Text(name, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, fontWeight = if (lv >= 1f) FontWeight.Bold else null); Text(how, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        androidx.compose.material3.LinearProgressIndicator({ holdP ?: lv }, Modifier.fillMaxWidth().padding(top = 2.dp),
+                        LinearProgressIndicator({ holdP ?: lv }, Modifier.fillMaxWidth().padding(top = 2.dp),
                             color = if (lv >= 1f) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)
                     }
                 }
@@ -604,7 +606,7 @@ class PlaygroundTool(private val app: UltimateApp) : Tool {
             if (frame >= 0) { val on = gestures.armed(System.currentTimeMillis())
                 Text(if (on) "🖐 Gestures on · ${gestures.armedLeft(System.currentTimeMillis()).toInt() + 1}s" else "Hands up to use gestures", Modifier.align(Alignment.BottomCenter).padding(8.dp).clip(RoundedCornerShape(50)).background((if (on) Color(0xFF1B7F4B) else Color.Black).copy(alpha = 0.6f)).padding(horizontal = 14.dp, vertical = 6.dp),
                     color = Color.White, style = MaterialTheme.typography.labelMedium) }
-            androidx.compose.material3.FilledTonalIconButton({ front = !front; trails.clear() }, Modifier.align(Alignment.TopEnd).padding(8.dp)) { Text("🔄") }
+            FilledTonalIconButton({ front = !front; trails.clear() }, Modifier.align(Alignment.TopEnd).padding(8.dp)) { Text("🔄") }
         }
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             BodyEffect.entries.forEach { e -> FilterChip(effect == e, { effect = e; swipeOutfits = e == BodyEffect.Outfit; if (e == BodyEffect.Outfit) { palette = 2; paletteAt = System.currentTimeMillis() }; trails.clear(); sparks.all.clear() }, { Text(e.label) }) }
