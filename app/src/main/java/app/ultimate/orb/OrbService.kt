@@ -1043,12 +1043,13 @@ class OrbService : Service() {
     private fun watchDay() {
         // Parked: he asks (or says so), and lets go of it when you drive on.
         scope.launch { ParkTalk.now.collect { p ->
-            if (p == null) { if (thought.value?.key?.startsWith("park:") == true) goAway(); return@collect }
+            if (p == null) { inTurn.drop("park:"); if (thought.value?.key?.startsWith("park:") == true) goAway(); return@collect }
             val left = p.endsAtMs - System.currentTimeMillis()
             think(Thought(ThoughtKind.Work, "park:${p.atMs}", ParkTalk.say(p), when { p.done -> emptyList(); p.sure -> listOf(Choice("Still driving", ThoughtDo.Parked, "no"))
                 else -> listOf(Choice("Yes, finish up", ThoughtDo.Parked, "yes"), Choice("Still driving", ThoughtDo.Parked, "no")) }, if (p.done) Mood.Happy else Mood.Curious), if (p.done) 4_000 else if (p.sure) left.coerceIn(1_000, 10_000) else 20_000)
         } }
         // The steps on the way, and how it went. If now is a bad time, the page asks when you come back to it.
+        scope.launch { Buddy.voice.map { it == null }.distinctUntilChanged().drop(1).collect { if (it) nextInTurn() } }
         scope.launch { Tries.say.collect { t -> if (!DayReader.busy(this@OrbService, wide())) think(t, if (t.key.startsWith("try:")) 14_000 else 30_000) } }
         scope.launch { ShiftKeeper.say.collect { r -> think(Thought(ThoughtKind.Work, r.key, r.text, r.choices.map { (l, a) -> Choice(l, ThoughtDo.Work, a) }, if (r.asks) Mood.Curious else Mood.Happy), 25_000) } }
         scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
@@ -1140,10 +1141,15 @@ class OrbService : Service() {
         else -> { goAway(); NowReader.act(this, "movement.open") }
     } }
 
+    private val inTurn = InTurn(); private var answering = false
+    /** What waited, once there is room for it. */
+    private fun nextInTurn() { scope.launch { delay(700); if (thoughtView == null && bloomView == null && peekView == null && Buddy.voice.value == null && app?.inApp?.value != true && getSystemService(android.os.PowerManager::class.java).isInteractive) inTurn.next(SystemClock.elapsedRealtime())?.let { (t, ms) -> think(t, ms) } } }
+
     private fun think(t: Thought, forMs: Long) {
         // While he is away only what matters is said here. On the watch or in a browser he says it there.
         if (!t.key.startsWith("away:")) Travel.at(Travel.away.value?.id)?.say(t)
         if (Travel.away.value != null && (t.kind == ThoughtKind.Play || t.kind == ThoughtKind.Vibe) && !t.key.startsWith("away:")) return
+        if (inTurn.waits(thought.value, t, Buddy.voice.value != null, answering)) { inTurn.add(t, forMs, SystemClock.elapsedRealtime()); return }
         thoughtJob?.cancel(); thought.value = t; feels.value = t.mood
         if (thoughtView == null) {
             val (sw, sh) = screen()
@@ -1158,18 +1164,23 @@ class OrbService : Service() {
             thoughtView = compose {
                 val now by thought.collectAsState(); val on by thoughtShown.collectAsState()
                 now?.let { ThoughtBubble(it, on, onLeft, onChoice = { c -> choose(it, c) }) { closed(it) } }
-            }.also { wm.addView(it, p) }
+            }.also { v ->
+                // It takes its full size at once; near the bottom it goes up until all of it fits, before you see it.
+                v.addOnLayoutChangeListener { _, _, top, _, bottom, _, _, _, _ -> val most = (sh - (bottom - top) - (24 * density).toInt()).coerceAtLeast(0); if (p.y > most && thoughtView === v) { p.y = most; v.post { if (thoughtView === v) runCatching { wm.updateViewLayout(v, p) } } } }
+                wm.addView(v, p)
+            }
         }
         // The window first, then the growing: it starts from nothing.
         scope.launch { delay(16); thoughtShown.value = true }
         thoughtJob = scope.launch { delay(forMs); letGo() }
     }
 
-    private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null }
+    private suspend fun letGo() { thoughtShown.value = false; feels.value = null; delay(350); thoughtView?.let { runCatching { wm.removeView(it) } }; thoughtView = null; thought.value = null; nextInTurn() }
     private fun goAway() { thoughtJob?.cancel(); thoughtJob = scope.launch { letGo() } }
     private fun closed(t: Thought) { if (t.kind != ThoughtKind.Work && t.kind != ThoughtKind.Reminder && t.kind != ThoughtKind.Play && t.kind != ThoughtKind.Vibe) ThoughtStore.save(this, ThoughtStore.memory(this).closed(t.kind, System.currentTimeMillis())); goAway() }
 
-    internal fun choose(t: Thought, c: Choice) {
+    internal fun choose(t: Thought, c: Choice) { answering = true; try { chosen(t, c) } finally { answering = false } }
+    private fun chosen(t: Thought, c: Choice) {
         ThoughtStore.save(this, ThoughtStore.memory(this).liked(t.kind))
         when (c.what) {
             ThoughtDo.Close -> goAway()

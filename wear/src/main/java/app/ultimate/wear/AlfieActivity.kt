@@ -15,7 +15,9 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -60,6 +62,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
@@ -86,7 +89,8 @@ import kotlinx.coroutines.flow.first
 /** Him on the watch, as the phone last said he is, and what the phone says to him. One of him: here, or there. */
 internal object Alfie {
     data class Me(val look: BuddyLook = BuddyLook.Dots, val style: Style = Style(), val name: String = "Alfie")
-    sealed interface Word { data object Come : Word; data object Back : Word; data object There : Word; data class Stay(val why: String) : Word; data class Say(val text: String, val mood: Mood) : Word }
+    sealed interface Word { data object Come : Word; data object Back : Word; data object There : Word; data class Stay(val why: String) : Word; data class Say(val text: String, val mood: Mood) : Word
+        /** You asked something; it is on its way. */ data object Sent : Word; /** The phone has it and he thinks. */ data object Thinks : Word; data class Told(val text: String) : Word }
 
     val me = MutableStateFlow(Me()); val words = MutableSharedFlow<Word>(extraBufferCapacity = 8)
     /** His page is on the screen. */ @Volatile var open = false
@@ -108,6 +112,8 @@ internal object Alfie {
             "back" -> { c.getSystemService(NotificationManager::class.java).cancel(NOTE); words.tryEmit(Word.Back) }
             "there" -> words.tryEmit(Word.There)
             "stay" -> words.tryEmit(Word.Stay(s.removePrefix("alfie:stay:")))
+            "hm" -> words.tryEmit(Word.Thinks)
+            "told" -> words.tryEmit(Word.Told(s.removePrefix("alfie:told:")))
             "say" -> if (open) words.tryEmit(Word.Say(p.getOrNull(3).orEmpty(), Mood.entries.firstOrNull { it.name == p.getOrNull(2) } ?: Mood.Talking))
         }
     }
@@ -127,16 +133,28 @@ class AlfieActivity : ComponentActivity() {
     /** He was thrown over to the phone from here, so closing this says nothing. */ private var there = false
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); Alfie.load(this)
-        setContent { AlfiePage({ link.send(it) }) { there = it } }
+        setContent {
+            val hear = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> heard(r.data) }
+            AlfiePage({ link.send(it) }, { ask { hear.launch(it) } }) { there = it }
+        }
     }
-    override fun onStart() { super.onStart(); Alfie.open = true; Alfie.seen(this); there = false; link.send("alfie:open") }
-    override fun onStop() { super.onStop(); Alfie.open = false; if (!there) link.send("alfie:home") }
+    /** The watch's own voice typing is in front; he waits here meanwhile. */ private var asking = false
+    private fun heard(data: Intent?) {
+        asking = false; data?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { Alfie.words.tryEmit(Alfie.Word.Sent); link.send("alfie:ask:" + it.take(400)) }
+    }
+    private fun ask(open: (Intent) -> Unit) {
+        asking = true
+        runCatching { open(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ${Alfie.me.value.name}")) }
+            .onFailure { asking = false; Alfie.words.tryEmit(Alfie.Word.Told("This watch has no voice typing for me to use")) }
+    }
+    override fun onStart() { super.onStart(); Alfie.open = true; Alfie.seen(this); if (asking) return; there = false; link.send("alfie:open") }
+    override fun onStop() { super.onStop(); if (asking && !isFinishing) return; Alfie.open = false; if (!there) link.send("alfie:home") }
 }
 
 private fun pepOf(c: Context): Pep { val b = c.getSystemService(BatteryManager::class.java); return Pep(b?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 1..100 }, b?.isCharging == true) }
 
 @Composable
-internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
+internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (Boolean) -> Unit) {
     val c = LocalContext.current; val view = LocalView.current; val u = LocalDensity.current.density; val me by Alfie.me.collectAsState(); val sky = remember { WatchSky() }
     val moves = remember { Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     var away by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; var says by remember { mutableStateOf<String?>(null) }; var said by remember { mutableIntStateOf(0) }
@@ -144,11 +162,13 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
     var wind by remember { mutableFloatStateOf(0f) }; var turned by remember { mutableIntStateOf(0) }
     /** A tap: he does the trick that goes with his clothes. */
     val act = remember { app.ultimate.orb.Act() }; var tricks by remember { mutableIntStateOf(0) }; LaunchedEffect(tricks) { if (tricks > 0 && moves) act.play(me.style) }
+    /** 1: sent to the phone, 2: he thinks there, 0: neither. */ var thinks by remember { mutableIntStateOf(0) }
+    LaunchedEffect(thinks) { when (thinks) { 1 -> { delay(5_000); thinks = 0; says = "I can't find your phone"; mood = Mood.Dizzy; said++ }; 2 -> { delay(60_000); thinks = 0; says = "That took too long. Ask me again?"; mood = Mood.Dizzy; said++ } } }
     fun talk(text: String, m: Mood) { says = text; mood = m; said++ }
     fun play(p: Play, m: Mood) { val t = PlayTalk.line(p, 0, told, temper = me.style.temper); told.addLast(t); if (told.size > 6) told.removeFirst(); talk(t, m) }
     // At night he sleeps here too, until you wake him.
     var asleep by remember { mutableStateOf(java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }) }
-    LaunchedEffect(said) { delay(3_200); says = null; mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
+    LaunchedEffect(said) { delay(maxOf(3_200L, (says?.length ?: 0) * 85L)); says = null; if (thinks == 0) mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
 
     WatchPage(0.35f, sky, rings = false) {
         BoxWithConstraints(Modifier.fillMaxSize().onRotaryScrollEvent { e ->
@@ -169,7 +189,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
             }
             fun gone() { away = true; onAway(true); asked = null; says = null }
             fun comeIn() { away = false; onAway(false); asked = null; bowl.put(-half, 0f); bowl.throwIt(700f, -300f); lively++; sky.drop(Offset(0f, half * u), 1f) }
-            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else play(Play.Waved, Mood.Waving) }
+            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else if (hint(c)) talk("Hold me and ask me anything", Mood.Waving) else play(Play.Waved, Mood.Waving) }
             // Off to the phone, if it lets him in. No word within a second: he stays.
             LaunchedEffect(asked) { if (asked != null) { delay(1_500); if (asked != null) { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't find your phone", Mood.Dizzy) } } }
             LaunchedEffect(Unit) { Alfie.words.collect { w -> when (w) {
@@ -177,7 +197,10 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
                 Alfie.Word.Back -> gone()
                 Alfie.Word.There -> gone()
                 is Alfie.Word.Stay -> { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't get in: ${w.why}", Mood.Dizzy) }
-                is Alfie.Word.Say -> if (!away) { talk(w.text, w.mood); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                Alfie.Word.Sent -> { asleep = false; says = null; thinks = 1; mood = Mood.Thinking }
+                Alfie.Word.Thinks -> if (thinks > 0) { thinks = 2; mood = Mood.Thinking }
+                is Alfie.Word.Told -> { thinks = 0; talk(w.text, Mood.Happy); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                is Alfie.Word.Say -> if (!away && thinks == 0) { talk(w.text, w.mood); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
             } } }
             // The crown let go: he unwinds.
             LaunchedEffect(turned) { if (turned > 0) { delay(260); val s = Bowl.wound(wind); val a = -1.2f - 0.7f * wind.coerceIn(-1f, 1f); wind = 0f; bowl.throwIt(s * kotlin.math.cos(a), s * kotlin.math.sin(a)); lively++ } }
@@ -203,18 +226,24 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
             if (away) Hole(me.name) { send("alfie:open"); comeIn() } else {
                 AlfieFace(me.look, mood, Modifier.offset { IntOffset((at.x * u).roundToInt(), (at.y * u).roundToInt()) }.size(big.dp)
                     .graphicsLayer { rotationZ = feet + wind * 320f; alpha = if (asked != null) 0f else 1f }
-                    .semantics { contentDescription = "${me.name}. Tap to talk, throw to play" }
+                    .semantics { contentDescription = "${me.name}. Hold to ask something, throw to play"; onLongClick("Ask something") { onAsk(); true } }
                     .pointerInput(bowl) { awaitEachGesture {
-                        val d = awaitFirstDown(); d.consume(); held = true; bowl.put(bowl.x, bowl.y); val path = ArrayList<Triple<Long, Float, Float>>(); var gone = 0f; mood = Mood.Whoa; sky.wake()
-                        while (true) { val e = awaitPointerEvent(); val p = e.changes.first(); val by = (p.position - p.previousPosition).let { v -> val a = Math.toRadians(feet.toDouble()); val s = kotlin.math.sin(a).toFloat(); val k = kotlin.math.cos(a).toFloat(); Offset(v.x * k - v.y * s, v.x * s + v.y * k) } / u
+                        val d = awaitFirstDown(); d.consume(); held = true; bowl.put(bowl.x, bowl.y); val path = ArrayList<Triple<Long, Float, Float>>(); var gone = 0f; var asks = false; mood = Mood.Whoa; sky.wake()
+                        while (true) { val e = if (asks || gone >= 8f) awaitPointerEvent() else { val left = 500 - ((path.lastOrNull()?.first ?: d.uptimeMillis) - d.uptimeMillis)
+                                if (left <= 0) null else withTimeoutOrNull(left) { awaitPointerEvent() } }
+                            // Held still: he listens.
+                            if (e == null) { asks = true; held = false; mood = Mood.Listening; view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS); onAsk(); continue }
+                            if (asks) { val p = e.changes.first(); p.consume(); if (!p.pressed) break; continue }
+                            val p = e.changes.first(); val by = (p.position - p.previousPosition).let { v -> val a = Math.toRadians(feet.toDouble()); val s = kotlin.math.sin(a).toFloat(); val k = kotlin.math.cos(a).toFloat(); Offset(v.x * k - v.y * s, v.x * s + v.y * k) } / u
                             gone += by.getDistance(); bowl.put(bowl.x + by.x, bowl.y + by.y); at = Offset(bowl.x, bowl.y); path += Triple(p.uptimeMillis, bowl.x, bowl.y); p.consume(); if (!p.pressed) break }
-                        held = false; val (fx, fy) = Body.flick(path)
+                        if (asks) return@awaitEachGesture; held = false; val (fx, fy) = Body.flick(path)
                         if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) { play(Play.Petted, Mood.Happy); tricks++ } else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
                     } }, move = move, pep = pep, style = me.style, act = act, awake = sky.awake)
             }
+            if (thinks > 0 && !away) Dots(moves, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.24f).dp))
             AnimatedVisibility(says != null && !away, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.2f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var shown by remember { mutableStateOf("") }; says?.let { shown = it }
-                Text(shown, Modifier.widthIn(max = (half * 1.3f).dp).background(Color(0xD9141C30), RoundedCornerShape(16.dp)).padding(12.dp, 7.dp), fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White, maxLines = 4)
+                Text(shown, Modifier.widthIn(max = (half * 1.3f).dp).background(Color(0xD9141C30), RoundedCornerShape(16.dp)).padding(12.dp, 7.dp), fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White, maxLines = 7, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
         }
     }
@@ -222,6 +251,17 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
 
 /** Out through the right here is in from the left there. */
 private fun opposite(w: app.ultimate.orb.Wall) = when (w) { app.ultimate.orb.Wall.Left -> "Right"; app.ultimate.orb.Wall.Right -> "Left"; app.ultimate.orb.Wall.Ceiling -> "Floor"; app.ultimate.orb.Wall.Floor -> "Ceiling" }
+
+/** The first few times he says what he can do; after that you know. */
+private fun hint(c: Context): Boolean { val p = c.getSharedPreferences("alfie", Context.MODE_PRIVATE); val n = p.getInt("hold_hint", 0); if (n >= 3) return false; p.edit().putInt("hold_hint", n + 1).apply(); return true }
+
+/** Three dots that take turns while he thinks. */
+@Composable
+private fun Dots(moves: Boolean, modifier: Modifier) {
+    var t by remember { mutableFloatStateOf(0f) }; LaunchedEffect(moves) { if (moves) { val t0 = withFrameNanos { it }; while (true) withFrameNanos { t = (it - t0) / 1e9f } } }
+    Canvas(modifier.background(Color(0xD9141C30), RoundedCornerShape(16.dp)).padding(14.dp, 12.dp).size(38.dp, 10.dp).semantics { contentDescription = "Thinking" }) {
+        for (i in 0..2) { val up = kotlin.math.sin(t * 6.2f - i * 0.9f).coerceAtLeast(0f); drawCircle(Color(0xFF7DF3E6), 3.5.dp.toPx(), Offset(size.width * (0.12f + 0.38f * i), size.height * (0.65f - 0.3f * up)), alpha = 0.45f + 0.55f * up) } }
+}
 
 /** Where he went through. */
 @Composable

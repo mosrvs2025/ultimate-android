@@ -57,6 +57,7 @@ class VoiceEar(private val context: Context, private val onLevel: (Float) -> Uni
     }
 
     private val main = Handler(Looper.getMainLooper())
+    /** You stopped talking; the words are still being worked out. */ var onHush: () -> Unit = {}
     private var recognizer: SpeechRecognizer? = null
     private var pipe: ParcelFileDescriptor? = null
     @Volatile private var feeding = false
@@ -94,7 +95,7 @@ class VoiceEar(private val context: Context, private val onLevel: (Float) -> Uni
             override fun onReadyForSpeech(b: Bundle?) = Unit
             override fun onBeginningOfSpeech() = Unit
             override fun onBufferReceived(b: ByteArray?) = Unit
-            override fun onEndOfSpeech() = Unit
+            override fun onEndOfSpeech() { if (!over && part.isNotBlank()) onHush() }
             override fun onEvent(t: Int, b: Bundle?) = Unit
         })
         if (local && Build.VERSION.SDK_INT >= 33 && !prefs.getBoolean("directMic", false)) feed(i)
@@ -128,7 +129,7 @@ class VoiceEar(private val context: Context, private val onLevel: (Float) -> Uni
                         val db = (20 * log10(sqrt(sum / n) / 32768 + 1e-6)).toFloat()
                         main.post { if (!over) onLevel(((db + 55f) / 40f).coerceIn(0f, 1f)) }
                         // Closing the pipe is what tells the recogniser you're done.
-                        val s = end.hear(db, n * 1000L / RATE); if (s == Endpoint.Now.Talking) talked = true; if (s == Endpoint.Now.Done || s == Endpoint.Now.Nothing) break
+                        val s = end.hear(db, n * 1000L / RATE); if (s == Endpoint.Now.Talking) talked = true; if (s == Endpoint.Now.Done) main.post { if (!over) onHush() }; if (s == Endpoint.Now.Done || s == Endpoint.Now.Nothing) break
                     }
                 }
             }

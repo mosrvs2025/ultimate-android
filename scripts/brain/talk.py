@@ -6,6 +6,7 @@ src = (pathlib.Path(__file__).resolve().parents[2] / "app/src/main/java/app/ulti
 man = dict(re.findall(r'Temper\.(\w+) -> "([^"]+)"', src)); parts = re.findall(r'append\("(.*)"\)', src[src.index("fun self("):src.index("fun tidy(") if "fun tidy(" in src else None])
 def me(temper, facts, name="Alfie"):
     t = re.sub(r"\$\{facts.*?\)\}", lambda m: facts, "".join(parts)).replace("\\n", "\n").replace("$name", name).replace("${manner(temper)}", man[temper]).replace("$now", "Saturday, December 26, 9:40 PM").replace("$battery", "34")
+    tone = re.search(r'TONE = "(.*)"', src)[1].replace("\\n", "\n"); t = t.replace("It is Saturday", tone + "It is Saturday", 1)
     return t if facts else re.sub(r"What the user told you.*\n", "", t)
 ASK = [("Cheeky", "", ["I had a long day", "my boss moved my shift again without telling me", "so what should I do about it?"]),
        ("Sweet", "my dog is called Rex; my name is Sam", ["what's my dog's name?", "what's my mom's name?", "who am I?"]),

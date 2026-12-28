@@ -255,7 +255,7 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
             if (lines.isEmpty() && growing == null) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("What do you know about me?", "Do I sleep better on days I walk more?", "I had a long day", "Remember that my favorite color is green").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
             items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } }; From(l.from) } }
-            if (growing != null) item { Bubble(false, growing.ifEmpty { "…" }) }
+            if (growing != null) item { if (growing.isEmpty()) Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) { app.ultimate.orb.ThinkingDots(MaterialTheme.colorScheme.primary, 9.dp) } else Bubble(false, growing) }
         }
         Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(text, { text = it.take(800) }, Modifier.weight(1f), maxLines = 5, shape = RoundedCornerShape(26.dp), placeholder = { Text(if (ear != null) "Listening" else "Say anything") },
