@@ -81,6 +81,7 @@ object Changelog {
             "The video editor has it too: tap Volume on a clip, and switch it while it plays to hear the difference.",
             "Video to audio can do it as well, for anything with talking in it. Not for music: it would take that out too.",
             "New on your watch: Recorder. Start a recording on your phone, mark a moment and stop, all from your wrist. Watch 1.40.0.",
+            "Fixed: petting Alfie, giving him a high five or catching him in the air could close the app. Now he does his trick.",
         ), tries = listOf("recorder")),
         Entry("3.91.0", listOf(
             "Alfie learns how your days usually go, and only speaks up when today is different. He needs a week or two first.",

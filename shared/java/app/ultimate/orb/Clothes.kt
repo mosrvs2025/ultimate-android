@@ -3,6 +3,7 @@ package app.ultimate.orb
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,11 +18,14 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.AndroidUiDispatcher
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.withContext
 
 /** His clothes have a weight of their own: they lag behind him, swing past and come to rest. Pure; [step] says when there is nothing left to move. */
 class Sway {
@@ -90,8 +94,13 @@ data class Pose(val x: Float = 0f, val y: Float = 0f, val lean: Float = 0f, val 
 class Act {
     var what by mutableStateOf(Trick.Twirl); private set
     internal val t = Animatable(1f)
-    suspend fun play(s: Style) { what = Trick.of(s); t.snapTo(0f); t.animateTo(1f, tween(what.ms, easing = LinearEasing)) }
+    /** From anywhere: a service has no clock for animations of its own, and without one this would take the app down. */
+    suspend fun play(s: Style) {
+        suspend fun go() { what = Trick.of(s); t.snapTo(0f); t.animateTo(1f, tween(what.ms, easing = LinearEasing)) }
+        if (currentCoroutineContext()[MonotonicFrameClock] != null) go() else withContext(AndroidUiDispatcher.Main) { go() }
+    }
     internal fun pose() = what.at(t.value)
+    /** In the middle of it. */ val busy get() = t.value < 1f
 }
 
 /** Little stars round him: [out] 0 close by to 1 far, [a] how bright, [turn] how far round. */

@@ -72,6 +72,24 @@ class OrbServiceTest {
         assertTrue(windows().isEmpty())
     }
 
+    /** Being nice to him starts the trick that goes with his clothes. That runs in the service, where nothing brings a frame clock, and once took the whole app down. */
+    @Test fun pettingHimPlaysHisTrick() {
+        ShadowSettings.setCanDrawOverlays(true); val controller = Robolectric.buildService(OrbService::class.java).create(); val broke = ArrayList<Throwable>(); val me = Thread.currentThread(); val was = me.uncaughtExceptionHandler
+        me.setUncaughtExceptionHandler { _, e -> broke += e }
+        try {
+            fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+            idle(100); val orb = windows().single(); val d = context.resources.displayMetrics.density; val from = SystemClock.uptimeMillis(); var x = 100f * d; val y = 300f * d
+            fun touch(what: Int) { val e = MotionEvent.obtain(from, SystemClock.uptimeMillis(), what, x, y, 0); orb.dispatchTouchEvent(e); e.recycle() }
+            touch(MotionEvent.ACTION_DOWN)
+            // Back and forth over him, thirty dp each way, then held still and let go.
+            for (way in 0 until 10) for (step in 0 until 10) { x += (if (way % 2 == 0) 3f else -3f) * d; idle(16); touch(MotionEvent.ACTION_MOVE) }
+            repeat(12) { idle(16); touch(MotionEvent.ACTION_MOVE) }
+            touch(MotionEvent.ACTION_UP)
+            var played = false; var said = false; repeat(300) { idle(16); played = played || app.ultimate.orb.Buddy.act.busy; said = said || controller.get().thought.value?.kind == app.ultimate.orb.ThoughtKind.Play }
+            assertEquals(emptyList<Throwable>(), broke); assertTrue("he says something nice", said); assertTrue("he does his trick", played); assertFalse("and finishes it", app.ultimate.orb.Buddy.act.busy)
+        } finally { me.uncaughtExceptionHandler = was; controller.destroy() }
+    }
+
     @Test fun heCatchesAMomentAndUndoLetsItGo() {
         ShadowSettings.setCanDrawOverlays(true); val controller = Robolectric.buildService(OrbService::class.java).create()
         fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
