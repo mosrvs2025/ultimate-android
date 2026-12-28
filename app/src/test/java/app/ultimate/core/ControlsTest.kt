@@ -1,5 +1,7 @@
 package app.ultimate.core
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -48,6 +50,11 @@ class ControlsTest {
     @Test fun `they work in the app's own look`() = works(true)
     @Test fun `they work in the phone's look`() = works(false)
 
+    @Test fun `words stay visible in a row you scroll`() {
+        compose.setContent { CompositionLocalProvider(LocalAlive provides AliveField()) { androidx.compose.foundation.layout.Row(Modifier.horizontalScroll(rememberScrollState())) {
+            FilterChip(true, {}, { Text("Outfits") }); AssistChip({}, { Text("Add one") }); FilterChip(false, {}, { Text("Color") }, trailingIcon = { Text("v") }); Button({}) { Text("Save it") }; TextButton({}) { Text("Not now") } } } }
+        for (t in listOf("Outfits", "Add one", "Color", "Save it", "Not now")) assertTrue(t, compose.onNodeWithText(t, useUnmergedTree = true).getUnclippedBoundsInRoot().let { (it.right - it.left).value } > 2f)
+    }
     @Test fun `how full a slider is`() { assertEquals(0.5f, part(15f, 10f..20f), 0f); assertEquals(0f, part(5f, 10f..20f), 0f); assertEquals(1f, part(99f, 10f..20f), 0f); assertEquals(0f, part(3f, 3f..3f), 0f); assertEquals(0f, part(Float.NaN, 0f..1f), 0f) }
 
     @Test fun `no screen uses the plain ones`() {
