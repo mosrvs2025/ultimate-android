@@ -152,7 +152,7 @@ internal fun MomentCard(m: Moment, modifier: Modifier = Modifier, onDismiss: () 
     val th = LocalLauncherTheme.current
     val shape = RoundedCornerShape(24.dp)
     val driving = m.kind == MomentKind.Driving
-    Column(modifier.fillMaxWidth().clip(shape)
+    Column(modifier.fillMaxWidth().pushAway(m.key, onDismiss).clip(shape)
         .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.20f), th.b.copy(alpha = 0.12f))))
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.5f), th.b.copy(alpha = 0.25f))), shape).sheen(LocalTilt.current, 24.dp)
         .padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

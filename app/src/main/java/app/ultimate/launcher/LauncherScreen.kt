@@ -497,13 +497,14 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty() && !(inCar && !styled && homeRoom.level >= RoomMath.CARDS)
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
-            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = null }
+            val small by repo.sceneMemory.collectAsState()
+            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = if (scene != null && scene.kind in small.small) false else null }
             LaunchedEffect(homeRoom.music) { homeRoom.musicOpen = null }
             // While the month, the day or a letter is open, or things are being moved, home stays folded as it is.
             val resting = !styled && current == null && !clockOpen && !travel.on && !place.on && restShown
             if (resting) {
-                val things = listOf(scene != null, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
-                val key = listOf(scene?.key, moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
+                val things = listOf(scene != null && !scene.away, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
+                val key = listOf(scene?.key, scene?.away, sideCards.isNotEmpty(), moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
                 LaunchedEffect(key) { homeRoom.shows(key, things, rootH) }
             }
             arrange.order.forEachIndexed { at, part -> androidx.compose.runtime.key(part) {
@@ -536,7 +537,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
                         MomentSlot(repo, moment.takeIf { current == null && !clockOpen && !travel.on }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
-                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, brief = moment?.kind == app.ultimate.moments.MomentKind.Driving, modifier = Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
+                        SceneSlot(repo, scene?.takeIf { !it.away && current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, brief = moment?.kind == app.ultimate.moments.MomentKind.Driving, modifier = Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -577,10 +578,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 RoomMath.icons(dock.size, maxWidth.value - railPad.value, free, if (inCar) 64f else maxOf(44f, 30f * settings.dockIcons.scale * spotScale)) else null
                             val bigger by animateFloatAsState(if (rowed && !icons) HomeScenes.grow(scene?.grow ?: 1f, dock.size, row, free) else 1f,
                                 if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
-                            val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
+                            val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight.value < RoomMath.DIAL) null else SideRoom.width(maxWidth.value, bigger)?.dp
                             val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level, inCar)
                             val names = RoomMath.need(dock.size, rowed, row, icon, RoomMath.CARDS, inCar)
-                            LaunchedEffect(maxHeight, need, names, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need, names) } }
+                            LaunchedEffect(maxHeight, need, names, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need, names, side = sideCards.isNotEmpty() && !centred && !inCar && SideRoom.width(maxWidth.value) != null) } }
                             // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
                             val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
                             ArrangePart(part, place, if (gap == gapSet) arrange else arrange.with(part, arrange.spot(part).copy(gap = gap.roundToInt())), centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {

@@ -30,6 +30,10 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -263,7 +267,10 @@ internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMont
             Toast.makeText(context, if (stopped) "Okay, home won't do \"${s.kind.label}\" again. Turn it back on in Settings, Home screen." else "Back to normal", if (stopped) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
           }
           if (leaving != null) leaving.leave("scene", goodbye, null, ::undo) else undo()
-        }, modifier = modifier.canLeave("scene")) { line ->
+        }, onAway = { pushed ->
+            fun put() { repo.putAwayScene(s) }
+            if (leaving != null && !pushed) leaving.leave("scene", goodbye, null, ::put) else put()
+        }, onFold = { repo.foldScene(s.kind, it) }, modifier = modifier.canLeave("scene")) { line ->
             if (line.does == SceneDo.Month) onMonth()
             else if (!runScene(context, repo, line)) Toast.makeText(context, "Couldn't open that", Toast.LENGTH_SHORT).show()
         }
@@ -271,8 +278,9 @@ internal fun SceneSlot(repo: LauncherRepo, scene: Scene?, tight: Boolean, onMont
 }
 
 /** [brief]: the card above already says why, so this is one line. */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier, brief: Boolean = false, onDo: (SceneLine) -> Unit) {
+internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: Modifier = Modifier, brief: Boolean = false, /** Put away for this once; true when it was pushed off the side. */ onAway: (Boolean) -> Unit = {}, onFold: (Boolean) -> Unit = {}, onDo: (SceneLine) -> Unit) {
     val look = LocalLook.current; val th = LocalLauncherTheme.current
     val tilt = LocalTilt.current
     val shape = RoundedCornerShape(24.dp)
@@ -283,19 +291,20 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
     val folded = room?.sceneFolded ?: mine
     val open = s.lines.isNotEmpty() && !folded && !tight
     val foldable = s.lines.isNotEmpty() && !tight
-    // With nothing to fold, a tap on the words says what changed and why. Undo stays one tap away.
+    fun fold() { onFold(!folded); if (room != null) room.sceneOpen = folded else mine = !folded }
+    // Holding the words says what changed and why, with Undo. With nothing to fold, a tap does.
     var why by remember(s.key) { mutableStateOf(false) }
     if (why) androidx.compose.material3.AlertDialog(onDismissRequest = { why = false }, title = { Text(s.title) },
         text = { Text(s.because + ".\n\n" + (if (s.kind == SceneKind.Car) "Your favourites are bigger when there's room, and maps and music come first in the dock. Your recording and trip settings stay as they are.\n\n" else "") +
             "Undo puts home back to normal. Undo it twice in a row and home stops doing this. You can turn it back on in Settings, Home screen.") },
         confirmButton = { TextButton({ why = false }) { Text("Keep it") } },
         dismissButton = { TextButton({ why = false; onUndo() }) { Text("Undo") } })
-    Column(modifier.widthIn(max = 460.dp).fillMaxWidth().clip(shape)
+    Column(modifier.widthIn(max = 460.dp).pushAway(s.key) { onAway(true) }.fillMaxWidth().clip(shape)
         .background(Brush.linearGradient(listOf(th.a.copy(alpha = 0.16f), th.b.copy(alpha = 0.09f))))
         .border(1.dp, Brush.linearGradient(listOf(th.a.copy(alpha = 0.38f), th.b.copy(alpha = 0.18f))), shape).sheen(tilt, 24.dp)
         .padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = if (open) 12.dp else 2.dp)) {
         Row(Modifier.heightIn(min = if (s.kind == SceneKind.Car) 48.dp else 52.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = if (folded) "Show more" else "Show less") { if (room != null) room.sceneOpen = folded else mine = !folded } else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Why home changed") { why = true }).padding(vertical = if (s.kind == SceneKind.Car) 2.dp else 6.dp),
+            Row(Modifier.weight(1f).then(if (foldable) Modifier.clip(RoundedCornerShape(14.dp)).combinedClickable(onClickLabel = if (folded) "Show more" else "Show less", onLongClickLabel = "Why home changed", onLongClick = { why = true }) { fold() } else Modifier.clip(RoundedCornerShape(14.dp)).clickable(onClickLabel = "Why home changed") { why = true }).padding(vertical = if (s.kind == SceneKind.Car) 2.dp else 6.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Icon(icon(s.kind), null, tint = th.a, modifier = Modifier.size(22.dp))
                 Column(Modifier.padding(start = 10.dp)) {
@@ -303,9 +312,11 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
                     if (!brief) Text(s.because, color = look.dim, fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
                 }
             }
-            Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClickLabel = "Put home back to normal", onClick = onUndo).padding(horizontal = 12.dp), contentAlignment = Alignment.Center) {
-                Text("Undo", color = th.a, fontSize = 14.sp, fontWeight = FontWeight.Medium, fontFamily = look.face)
+            if (foldable) {
+                val turn by androidx.compose.animation.core.animateFloatAsState(if (folded) 0f else 180f, if (motionOn()) spring(0.7f, Spring.StiffnessMediumLow) else androidx.compose.animation.core.snap(), label = "fold")
+                Box(Modifier.size(40.dp, 48.dp).clip(RoundedCornerShape(20.dp)).clickable(role = Role.Button) { fold() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.ExpandMore, if (folded) "Show all of it" else "Make it small", tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(22.dp).graphicsLayer { rotationZ = turn }) }
             }
+            Box(Modifier.size(44.dp, 48.dp).clip(RoundedCornerShape(22.dp)).clickable(role = Role.Button) { onAway(false) }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Close, "Put this away", tint = look.fg.copy(alpha = 0.8f), modifier = Modifier.size(20.dp)) }
         }
         // The other card that would have these isn't here: music and maps, one tap each and big enough for the car.
         if (s.quick.isNotEmpty() && !brief) Row(Modifier.fillMaxWidth().padding(top = 2.dp, end = 8.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -324,8 +335,11 @@ internal fun SceneCard(s: Scene, tight: Boolean, onUndo: () -> Unit, modifier: M
                     Row(Modifier.fillMaxWidth().heightIn(min = 42.dp).clip(RoundedCornerShape(14.dp)).background(look.fg.copy(alpha = 0.07f))
                         .then(if (l.does != null) Modifier.clickable(role = Role.Button, onClickLabel = l.button) { onDo(l) } else Modifier).padding(horizontal = 10.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(icon(l.icon), null, tint = th.b, modifier = Modifier.size(18.dp))
-                        Text(l.title, Modifier.padding(start = 10.dp, end = 8.dp).widthIn(max = 132.dp), color = look.fg, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
-                        Text(l.sub, Modifier.weight(1f), color = look.dim, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                        // One under the other, so when it is is never cut off.
+                        Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                            Text(l.title, color = look.fg, fontSize = 14.sp, lineHeight = 17.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                            if (l.sub.isNotEmpty()) Text(l.sub, color = look.dim, fontSize = 12.sp, lineHeight = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, fontFamily = look.face)
+                        }
                     }
                 }
             } else Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

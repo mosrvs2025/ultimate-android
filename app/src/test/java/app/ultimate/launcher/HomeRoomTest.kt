@@ -45,5 +45,12 @@ class HomeRoomTest {
         // Really full: it stays put, and doesn't go to and fro.
         r.go(100f); assertEquals(4, r.level); repeat(20) { r.settled(100f, RoomMath.need(5, true, row, icon, r.level), 124f); assertEquals(4, r.level) }
     }
+    /** The dial is used all the time: the cards fold for it, but the names of the favourites don't. */
+    @Test fun theCardsMakeRoomForTheDial() {
+        val r = HomeRoom(); r.shows("evening", 1); repeat(10) { r.settled(if (r.level == 0) 140f else 280f, RoomMath.need(4, true, row, icon, r.level), side = true) }; assertEquals(1, r.level); assertTrue(r.sceneFolded)
+        val full = HomeRoom(); full.shows("a", 1); repeat(10) { full.settled(140f, RoomMath.need(4, true, row, icon, full.level), side = true) }; assertEquals(RoomMath.CARDS, full.level)
+        val none = HomeRoom(); none.shows("a", 1); repeat(10) { none.settled(140f, RoomMath.need(4, true, row, icon, none.level)) }; assertEquals(0, none.level)
+    }
+    @Test fun pushedFarOrFastItGoes() { assertTrue(PutAway.goes(-400f, 0f, 1000f, 2000f)); assertTrue(PutAway.goes(80f, 3000f, 1000f, 2000f)); assertFalse(PutAway.goes(200f, 500f, 1000f, 2000f)); assertFalse("pushed back", PutAway.goes(400f, -900f, 1000f, 2000f)) }
     @Test fun neverBeyondTheLast() { val r = HomeRoom(); r.shows("a", 1); assertEquals(4, r.rest(4, 0f)) }
 }
