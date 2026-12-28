@@ -2,6 +2,10 @@ package app.ultimate.watch
 
 import android.content.Context
 import app.ultimate.UltimateApp
+import app.ultimate.orb.Fresh
+import app.ultimate.launcher.LauncherRepo
+import app.ultimate.voice.FromAfar
+import app.ultimate.voice.VoiceHelper
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.Called
 import app.ultimate.orb.Thought
@@ -40,15 +44,15 @@ object WatchAlfie : Travel.Place {
         }
     }
     // ---- You talk with him on your wrist: the watch hears you, he thinks here, and only the answer goes back.
-    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main); private var job: kotlinx.coroutines.Job? = null; private var helper: app.ultimate.voice.VoiceHelper? = null
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main); private var job: kotlinx.coroutines.Job? = null; private var helper: VoiceHelper? = null
     private fun asked(a: UltimateApp, said: String) {
         if (said.isEmpty()) return
-        WatchLink.sendToWatch(a, "alfie:hm"); app.ultimate.orb.Fresh.did(a, "wrist"); job?.cancel()
+        WatchLink.sendToWatch(a, "alfie:hm"); Fresh.did(a, "wrist"); job?.cancel()
         job = scope.launch {
             val awake = a.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ultimate:alfie-wrist").apply { acquire(60_000) }
             try {
-                val h = helper ?: app.ultimate.voice.VoiceHelper(a, app.ultimate.launcher.LauncherRepo.shared(a)).also { it.afar = true; helper = it }; h.look()
-                val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { app.ultimate.voice.FromAfar.short(it.title, it.detail) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
+                val h = helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; helper = it }; h.look()
+                val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { FromAfar.short(it.title, it.detail) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
                 WatchLink.sendToWatch(a, "alfie:told:" + (told?.ifBlank { null } ?: "I lost my train of thought. Ask me again?"))
             } finally { if (awake.isHeld) awake.release() }
         }
