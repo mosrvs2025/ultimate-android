@@ -43,6 +43,8 @@ sealed interface Say {
     data object Help : Say
     /** What the newest version of this app can do. */
     data object News : Say
+    /** Going through the new things together. */
+    data object Try : Say
     /** Where he is dressed, named and given his manners. */
     data object Wardrobe : Say
     data object Stop : Say
@@ -76,6 +78,7 @@ class VoiceParser(apps: List<AskName>) {
         if (HELP.matches(t)) return Say.Help
         if (NIGHT.matches(t)) return Say.Night
         val name = app.ultimate.orb.Called.now.lowercase(Locale.ROOT); val bare = t.removePrefix("alfie ").removePrefix("$name ")
+        if (TRY.matches(bare)) return Say.Try
         if (NEWS.matches(bare)) return Say.News
         if (WARDROBE.matches(bare)) return Say.Wardrobe
         if (app.ultimate.lens.Lens.asked(t)) return Say.Look
@@ -277,6 +280,7 @@ class VoiceParser(apps: List<AskName>) {
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
         private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
         private val NEWS = Regex("(?:so )?(?:what s|what is|whats|anything|tell me what s|show me what s) new(?: (?:with you|in (?:here|the app|this app|this version|this update|the (?:new|latest|last) (?:version|update)|ultimate)|with (?:the app|this app|ultimate|this update)|today|now))?|what (?:changed|did you (?:learn|get)|can you do now)(?: in (?:the|this)(?: new| latest| last)? (?:update|version))?|what s in (?:the|this)(?: new| latest| last)? (?:update|version)|(?:what are|show me|tell me about) (?:the |your )?(?:new|latest) (?:features|things|stuff|updates?)|what version (?:are you|is this|am i on)|release notes")
+        private val TRY = Regex("(?:try|test) (?:it|things|stuff|everything|(?:the |some )?new (?:things|stuff|features|ones?))(?: out)?(?: with (?:me|you))?|what (?:should|can|could) i (?:try|test)(?: out)?(?: (?:next|first|now|today))?|what (?:haven t i|have i not) (?:tried|tested)(?: yet)?|what s (?:left|next) to (?:try|test)")
         private val WARDROBE = Regex("(?:(?:where|how) (?:can|do|could|would) i|(?:can|could|let me|let s|i want to|i wanna|i d like to)(?: i)?) (?:customi[sz]e|dress(?: up)?|style|redesign|change) (?:you|him|alfie|(?:your|his|alfie s) (?:look|looks|outfit|outfits|clothes|style|hat|color|colour|face|personality|appearance))(?: up)?|(?:open |show me |show |go to |where is |where s )?(?:your|his|the|alfie s) (?:wardrobe|closet|outfits|clothes)|customi[sz]e (?:you|yourself|him|alfie)|(?:dress|style) (?:you|him|alfie)(?: up)?|(?:open )?wardrobe")
         private val HELP = Regex("help(?: me)?|what can (?:you|i) (?:do|say|ask)(?: (?:you|for me))?|what do you do|how do you work")
         private val HEARD = mapOf("com.suno.android" to setOf("suno", "sue no", "soon oh", "su no", "sunoh", "sono", "suna", "soono", "sue know", "soon o", "sooner", "suno ai", "uno", "sudo", "sumo", "tsuno", "juno", "sue now"),

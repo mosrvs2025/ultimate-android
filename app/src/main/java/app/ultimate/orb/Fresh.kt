@@ -78,7 +78,7 @@ object Fresh {
 
     private fun prefs(c: Context) = c.getSharedPreferences("fresh", Context.MODE_PRIVATE)
     fun memory(c: Context) = prefs(c).let { p -> FreshMemory(p.getStringSet("done", emptySet()).orEmpty().toSet(), p.all.mapNotNull { (k, v) -> if (k.startsWith("told.") && v is Long) k.removePrefix("told.") to v else null }.toMap()) }
-    @Synchronized fun did(c: Context, id: String) { val d = memory(c).done; if (id !in d) prefs(c).edit().putStringSet("done", d + id).apply() }
+    @Synchronized fun did(c: Context, id: String) { val d = memory(c).done; if (id !in d) prefs(c).edit().putStringSet("done", d + id).apply(); Tries.happened(c, id) }
     fun told(c: Context, id: String, now: Long) = prefs(c).edit().putLong("told.$id", now).apply()
     fun next(c: Context, now: Long): FreshThing? {
         val app = c.applicationContext as? UltimateApp ?: return null; val ids = app.tools.mapTo(HashSet()) { it.id }

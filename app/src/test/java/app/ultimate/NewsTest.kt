@@ -97,6 +97,9 @@ class NewsTest {
         page(Changelog.entries[5].version); compose.onNodeWithText("Version ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); compose.onNodeWithText("New in ${BuildConfig.VERSION_NAME}").assertIsDisplayed(); save("news")
         assertFalse("looked at now", NewsSeen.waiting(me))
         if (!plus) return
+        compose.onNodeWithText("Try it with me").assertIsDisplayed()
+        // Further back than the few listed first: ask for all of them, as you would.
+        if (at >= 5 + NewsState.FEW) { to(hasText("earlier versions", substring = true)); compose.onNodeWithText("earlier versions", substring = true).performClick(); settle() }
         if (at >= 5) { val row = hasText(Changelog.entries[at].version) and hasClickAction(); to(row); compose.onNode(row).performClick(); settle() }
         to(hasContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true)); save("news-try")
         compose.onNodeWithContentDescription("Try it: ${note.substringBefore(". ").trimEnd('.')}", substring = true).performClick(); settle()
