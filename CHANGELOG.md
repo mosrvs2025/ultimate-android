@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.82.0
+- I have a real dressing room now. Tap the part of me you want to change, push me to the side for the next thing, and tap again for my trick.
+- Dress me as the sun and moon: a sun by day, orange as it goes down, and at night the moon in the phase it really is.
+- My clothes move. Capes stream behind, hats bounce when I land, ties and bells swing, wings beat and a jetpack burns when I fly.
+- Every outfit has its own trick, from a tip of the hat to a little magic. Stroke me or give me a high five and I do it on your screen too.
+- Put your own mix together and keep it with your outfits. New to wear: space helmet, unicorn horn, propeller cap, wings, jetpack, medal and a nightcap, which I put on to sleep.
+- On your watch my clothes move as well, and a tap gets you my trick.
+
 ## 3.81.0
 - Every button in the app is made of the same stuff now: dark glass while it rests, light when it is on, and it gives under your finger and springs back.
 - Wake Alfie up and he knows it: he startles, yelps when you spin him, and once he has landed tells you what came up and asks what you need. Let him sleep on and he will. The first throws always get a word now.

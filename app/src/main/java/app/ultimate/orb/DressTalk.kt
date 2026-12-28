@@ -22,13 +22,14 @@ object DressTalk {
         if (NEW.matches(t)) return Dress(shuffle = true)
         if (BARE.matches(t)) return Dress(set = "No outfit")
         OFF.matchEntire(t)?.let { m -> when (m.groupValues[1]) {
-            "hat", "cap", "crown", "ears", "horns", "halo", "beanie" -> return Dress(top = Topper.None)
+            "hat", "cap", "crown", "ears", "horns", "halo", "beanie", "helmet", "space helmet", "horn", "nightcap", "propeller" -> return Dress(top = Topper.None)
             "glasses", "sunglasses", "shades", "eye patch", "patch", "monocle", "mustache", "moustache" -> return Dress(specs = Specs.None)
-            "tie", "bow tie", "scarf", "cape", "cloak", "bandana", "chain", "bell" -> return Dress(neck = Neck.None) } }
+            "tie", "bow tie", "scarf", "cape", "cloak", "bandana", "chain", "bell", "medal", "wings", "jetpack" -> return Dress(neck = Neck.None) } }
         ON.matchEntire(t)?.let { m -> item(m.groupValues[1])?.let { return it } }
         AS.matchEntire(t)?.let { m -> val w = m.groupValues[1]
             Style.SETS.drop(1).firstOrNull { it.first.lowercase() == w || w == "king" && it.first == "Royal" || w == "superhero" && it.first == "Hero" }?.let { return Dress(set = it.first) }
             val how = w.removePrefix("more ").removePrefix("less serious").trim(); Temper.entries.firstOrNull { it.label.lowercase() == how || it == Temper.Hype && how == "hyped" || it == Temper.Sweet && how == "nice" }?.let { return Dress(temper = it) }
+            if (w in setOf("sun", "moon", "sun and moon", "sun or moon")) return Dress(paint = Paint.Heaven)
             Paint.entries.firstOrNull { it.label.lowercase() == w }?.let { return Dress(paint = it) } }
         return null
     }

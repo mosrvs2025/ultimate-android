@@ -822,6 +822,8 @@ class OrbService : Service() {
         // Something that matters is being said: that stays.
         if (thought.value?.let { it.kind != ThoughtKind.Play } == true || DayReader.hushed(this)) return
         val line = PlayTalk.line(p, streak, lately, temper = Buddy.style(this).temper); lately += line; while (lately.size > 12) lately.removeAt(0)
+        // Nice to him: he shows what goes with his clothes.
+        if (p == Play.Petted || p == Play.HighFive || p == Play.Caught) scope.launch { Buddy.act.play(Buddy.style(this@OrbService)) }
         think(Thought(ThoughtKind.Play, "play:${SystemClock.elapsedRealtime()}", line, mood = PlayTalk.mood(p)), if (p == Play.Splat) 4_000 else 2_800)
         speak(line)
     }
@@ -1553,7 +1555,7 @@ private fun OrbFace(progress: MutableStateFlow<Float?>, busy: MutableStateFlow<B
     Box(Modifier.fillMaxSize().padding(4.dp).graphicsLayer { scaleX = scale * breath * appear.value; scaleY = scale * breath * appear.value }, contentAlignment = Alignment.Center) {
         val look by looks.collectAsState(); val mood by moods.collectAsState()
         // With a face, only a drag onto the ✕ covers it: at work it looks busy, inside its progress ring.
-        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value, outfit = Buddy.outfit.collectAsState().value)
+        if (look != BuddyLook.Plain && !overTarget) BuddyFace(look, mood, Modifier.fillMaxSize(), move = move, act = Buddy.act, pep = Buddy.pep.collectAsState().value, follows = Buddy.shown.collectAsState().value, outfit = Buddy.outfit.collectAsState().value)
         else Box(Modifier.fillMaxSize().softShadow().clip(CircleShape).background(ORB_BRUSH), contentAlignment = Alignment.Center) {
             // Idle it wears its own mark; at work it shows what it is working on (a video being squeezed, a song being cut)
             // with the percentage under it.

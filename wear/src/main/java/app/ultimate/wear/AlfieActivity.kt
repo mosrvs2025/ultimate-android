@@ -142,6 +142,8 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
     var away by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; var says by remember { mutableStateOf<String?>(null) }; var said by remember { mutableIntStateOf(0) }
     val pep = remember { pepOf(c) }; val told = remember { ArrayDeque<String>() }; val crown = remember { FocusRequester() }
     var wind by remember { mutableFloatStateOf(0f) }; var turned by remember { mutableIntStateOf(0) }
+    /** A tap: he does the trick that goes with his clothes. */
+    val act = remember { app.ultimate.orb.Act() }; var tricks by remember { mutableIntStateOf(0) }; LaunchedEffect(tricks) { if (tricks > 0 && moves) act.play(me.style) }
     fun talk(text: String, m: Mood) { says = text; mood = m; said++ }
     fun play(p: Play, m: Mood) { val t = PlayTalk.line(p, 0, told, temper = me.style.temper); told.addLast(t); if (told.size > 6) told.removeFirst(); talk(t, m) }
     // At night he sleeps here too, until you wake him.
@@ -207,8 +209,8 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
                         while (true) { val e = awaitPointerEvent(); val p = e.changes.first(); val by = (p.position - p.previousPosition).let { v -> val a = Math.toRadians(feet.toDouble()); val s = kotlin.math.sin(a).toFloat(); val k = kotlin.math.cos(a).toFloat(); Offset(v.x * k - v.y * s, v.x * s + v.y * k) } / u
                             gone += by.getDistance(); bowl.put(bowl.x + by.x, bowl.y + by.y); at = Offset(bowl.x, bowl.y); path += Triple(p.uptimeMillis, bowl.x, bowl.y); p.consume(); if (!p.pressed) break }
                         held = false; val (fx, fy) = Body.flick(path)
-                        if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) play(Play.Petted, Mood.Happy) else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
-                    } }, move = move, pep = pep, style = me.style, awake = sky.awake)
+                        if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) { play(Play.Petted, Mood.Happy); tricks++ } else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
+                    } }, move = move, pep = pep, style = me.style, act = act, awake = sky.awake)
             }
             AnimatedVisibility(says != null && !away, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.2f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var shown by remember { mutableStateOf("") }; says?.let { shown = it }

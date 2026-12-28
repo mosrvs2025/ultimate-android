@@ -10,6 +10,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,6 +40,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 import kotlin.random.Random
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /*
@@ -153,8 +157,21 @@ private val INK = Color(0xFF11151F); private val GLOW = Color(0xFF7DF3E6)
  * [level] is how loud you or it are (0..1), for the mouth and the eyes. [body] false draws only the face, for a body that is already there.
  */
 @Composable
-fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned? = null, outfit: Outfit = Outfit(), style: Style = Style(), awake: Boolean = true, moves: Boolean = true, level: () -> Float = { 0f }) {
-    val wear = style; val turned = turned ?: remember { Turned() }
+fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned? = null, outfit: Outfit = Outfit(), style: Style = Style(), awake: Boolean = true, moves: Boolean = true, act: Act? = null, /** False where many of him show what there is: then changing is no show. */ dressing: Boolean = true, /** The sky he follows as sun and moon; null is the real one, now. */ sky: Heaven? = null, level: () -> Float = { 0f }) {
+    // New clothes go on with a show: one thing drops into its place, and with more of them he spins round and comes out dressed.
+    var wear by remember { mutableStateOf(style) }; val spin = remember { Animatable(0f) }; val puff = remember { Animatable(1f) }; val hatOn = remember { Animatable(1f) }; val faceOn = remember { Animatable(1f) }; val neckOn = remember { Animatable(1f) }
+    LaunchedEffect(style, moves && dressing) {
+        val was = wear; val parts = listOf(was.paint != style.paint, was.top != style.top, was.specs != style.specs, was.neck != style.neck).count { it }
+        if (!moves || !dressing || parts == 0) { wear = style; spin.snapTo(0f); return@LaunchedEffect }
+        val drop = spring<Float>(0.42f, 260f)
+        if (parts > 1 || was.paint != style.paint) {
+            spin.animateTo(90f, tween(170, easing = androidx.compose.animation.core.FastOutLinearInEasing)); wear = style; launch { puff.snapTo(0f); puff.animateTo(1f, tween(650)) }
+            spin.snapTo(-90f); spin.animateTo(0f, spring(0.55f, 220f))
+        } else { wear = style; spin.snapTo(0f); val on = when { was.top != style.top -> hatOn; was.specs != style.specs -> faceOn; else -> neckOn }; on.snapTo(0f); on.animateTo(1f, drop) }
+    }
+    val cloth = remember { Sway() }
+    val heaven = if (wear.paint == Paint.Heaven) sky ?: androidx.compose.runtime.produceState(Heaven.at(java.time.ZonedDateTime.now())) { while (true) { delay(120_000); value = Heaven.at(java.time.ZonedDateTime.now()) } }.value else null
+ val turned = turned ?: remember { Turned() }
     val to = BuddyMind.face(mood); val soft = spring<Float>(Spring.DampingRatioMediumBouncy, Spring.StiffnessMediumLow)
     val open by animateFloatAsState(to.open, soft, label = "open"); val bend by animateFloatAsState(to.bend, soft, label = "bend"); val size by animateFloatAsState(to.size, soft, label = "size")
     val gx by animateFloatAsState(to.gazeX, soft, label = "gx"); val gy by animateFloatAsState(to.gazeY, soft, label = "gy"); val quirk by animateFloatAsState(to.quirk, soft, label = "quirk")
@@ -164,6 +181,13 @@ fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
     val lamp by animateFloatAsState(if (outfit.lamp) 1f else 0f, tween(900), label = "lamp"); val cool by animateFloatAsState(if (outfit.shades || wear.specs == Specs.Shades) 1f else 0f, spring(0.55f, 180f), label = "shades"); val hide by animateFloatAsState(if (mood == Mood.Hiding) 1f else 0f, spring(0.6f, 600f), label = "hide")
     val hand = remember { Animatable(if (mood == Mood.Waving) 1f else 0f) }; val shake = remember { Animatable(0f) }
     val yawn = remember { Animatable(0f) }; val clock = remember { androidx.compose.runtime.mutableFloatStateOf(0f) }; val worn = pep.vigor < 0.6f
+    // His clothes move for as long as he does and a moment after, and then nothing is drawn.
+    val loose = wear.top != Topper.None || wear.neck != Neck.None || outfit.hat != Hat.None || wear.paint == Paint.Heaven
+    if (moves && dressing && loose) LaunchedEffect(move, turned) {
+        fun now() = listOf(move?.vx ?: 0f, move?.vy ?: 0f, move?.hit ?: 0f, turned.headX); var seen = now()
+        while (true) { snapshotFlow { now() }.first { it != seen }; var last = 0L; var going = true
+            while (going) withFrameNanos { t -> seen = now(); going = cloth.step(seen[0], seen[1], seen[2], seen[3], if (last == 0L) 0.016f else (t - last) / 1e9f); last = t } }
+    }
     if (moves) {
         // Power runs over it only on the charger, at twenty steps a second, and not in the dark.
         if (pep.charging && awake) LaunchedEffect(Unit) { while (true) { delay(50); clock.floatValue += 0.05f } }
@@ -195,8 +219,9 @@ fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
         // On the move it stretches the way it goes, looks there, and its eyes and mouth open wide. Against a wall it goes flat.
         val vx = move?.vx ?: 0f; val vy = move?.vy ?: 0f; val fast = kotlin.math.hypot(vx, vy).coerceAtMost(1f); val hit = move?.hit ?: 0f; val flatX = hit * (move?.side ?: 0f); val flatY = hit - flatX
         val way = if (fast > 0.02f) Math.toDegrees(kotlin.math.atan2(vy, vx).toDouble()).toFloat() else 0f
+        cloth.tick; val pose = act?.pose() ?: Pose.NONE; val round = kotlin.math.cos((spin.value + pose.spin) * 0.017453f); val behind = round < 0f
         val reel = if (mood == Mood.Dizzy && roll.value > 0f) (1f - roll.value / 12.6f) * 1.5f else 0f
-        withTransform({ rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c)
+        withTransform({ translate(pose.x * d, pose.y * d); rotate(pose.lean, c + Offset(0f, d * 0.4f)); scale(kotlin.math.abs(round).coerceAtLeast(0.06f), 1f, c); rotate(way, c); scale(1f + 0.13f * fast, 1f - 0.17f * fast, c); rotate(-way, c); scale(1f - 0.28f * flatX + 0.12f * flatY, 1f - 0.28f * flatY + 0.12f * flatX, c)
             // Low on power it sags a little; a fresh charge puffs it up for a moment.
             scale(1f + 0.03f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), 1f - 0.06f * (1f - vigor) + 0.06f * (charge - 1f).coerceAtLeast(0f), c + Offset(0f, d * 0.45f)) }) {
             if (body && lamp > 0f) glow(d, c, lamp)
@@ -204,19 +229,28 @@ fun AlfieFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: 
             // Its head turns to you. Asleep, dizzy or flat on a wall it doesn't, flying it looks where it goes, and thinking it looks away a bit.
             val heed = when (mood) { Mood.Sleepy, Mood.Dizzy, Mood.Splat -> 0f; Mood.Thinking -> 0.5f; else -> 1f } * (1f - fast) * (if (look == BuddyLook.Bot) 0.42f else 1f) * if (body) 1f else 0f
             val yaw = turned.headX * Turned.FAR * heed; val pitch = turned.headY * Turned.FAR * heed
-            if (body) { cape(wear.neck, d, c); body(look, d, c, 1f - vigor, Offset(yaw, pitch), wear.paint) }
+            if (body) { heaven?.let { heavenLight(it, d, c, cloth.whirl * 0.05f) }; back(wear.neck, d, c, cloth.whirl + pose.y * 4_000f, cloth.rush, maxOf(pose.flame, pose.blow)); if (!behind) cape(wear.neck, d, c, cloth.blowX, cloth.blowY - 0.7f * pose.blow); if (heaven != null) heavenBall(heaven, d, c, Offset(yaw, pitch) * (d * 0.10f)) else body(look, d, c, 1f - vigor, Offset(yaw, pitch), wear.paint) }
             if (body && charge > 0f) charged(look, d, c, pep.colors, charge.coerceIn(0f, 1f), pep.level ?: 100, clock.floatValue)
             // The moods that show nothing else show how tired it is.
             val slump = if (mood == Mood.Calm || mood == Mood.Peeking || mood == Mood.Curious || mood == Mood.Working) 1f - vigor else 0f
             val f = Face(maxOf(open * lid.value * (1f - 0.5f * slump), fast), bend * (1f - fast), gx + lookX.value + turned.eyeX * 0.6f * heed + vx.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.cos(roll.value), gy + 0.55f * slump + turned.eyeY * 0.6f * heed + vy.coerceIn(-1f, 1f) * 1.5f + reel * kotlin.math.sin(roll.value),
                 size * (1f + 0.35f * fast + 0.12f * if (mood == Mood.Listening) level() else 0f), quirk, smile - 0.65f * slump, maxOf(mouth, fast, yawn.value), cross = to.cross)
-            rotate(tilt + sway.value, c) { face(look, d, c, f, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f))
+            if (!behind) rotate(tilt + sway.value, c) { face(look, d, c, f, eye = if (heaven != null && body) INK else null, wink = pose.wink, yaw = yaw, pitch = pitch, talk = maxOf(talk.value, to.gasp, yawn.value * 1.5f, if (fast > 0.3f) fast else 0f, if (mood == Mood.Talking) level() else 0f))
                 val turn = Offset(yaw, pitch) * (d * 0.36f)
                 // The sun wins from other glasses, and your own hat from the day's.
-                if (cool > 0.01f) shades(d, c + turn, cool) else specs(wear.specs, d, c + turn)
-                if (body) { neck(wear.neck, d, c + turn * 0.2f); if (wear.top != Topper.None) topper(wear.top, d, c + turn * 0.35f) else if (outfit.hat != Hat.None) hat(outfit.hat, d, c + turn * 0.35f) }
+                if (cool > 0.01f) shades(d, c + turn, cool) else if (wear.specs != Specs.None) withTransform({ translate(0f, -(1f - faceOn.value) * d * 0.5f) }) { specs(wear.specs, d, c + turn) }
+                if (body) {
+                    withTransform({ rotate(if (wear.neck.hangs) cloth.hang + pose.hang else 0f, c + Offset(0f, d * 0.2f)); scale(neckOn.value.coerceAtLeast(0f), neckOn.value.coerceAtLeast(0f), c + Offset(0f, d * 0.36f)) }) { neck(wear.neck, d, c + turn * 0.2f) }
+                    // Asleep he has his nightcap on, whatever he wears by day.
+                    val at = c + turn * 0.35f; val top = if (mood == Mood.Sleepy && wear.top != Topper.Space) Topper.Nightcap else wear.top
+                    withTransform({ translate(0f, -(cloth.lift + pose.hatLift + 0.55f * (1f - hatOn.value)) * d); if (top != Topper.Space) rotate(cloth.hat + pose.hatTurn, at + Offset(0f, -d * 0.28f)) }) { if (top != Topper.None) topper(top, d, at, cloth.whirl) else if (outfit.hat != Hat.None) hat(outfit.hat, d, at) }
+                }
                 if (hide > 0.01f) hiding(look, d, c + turn, hide) }
+            // From behind you only see the back of his hat.
+            else if (body && wear.top != Topper.None) topper(wear.top, d, c, cloth.whirl)
         }
+        if (puff.value < 1f) sparks(d, c, puff.value, 1f - puff.value, puff.value * 70f)
+        if (pose.sparks > 0.02f) sparks(d, c, 0.5f + 0.3f * pose.sparks, pose.sparks, (act?.t?.value ?: 0f) * 240f)
         if (mood == Mood.Sleepy) for (k in 0..1) z(c + Offset(d * (0.22f + k * 0.11f), -d * (0.24f + k * 0.11f)), d * (0.07f + k * 0.03f))
         if (mood == Mood.Music) phones(d, c)
         if (hand.value > 0.01f) hand(look, d, c, hand.value, shake.value)
@@ -299,12 +333,12 @@ private fun DrawScope.body(look: BuddyLook, d: Float, c: Offset, worn: Float, to
     }
 }
 
-private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: Float, yaw: Float = 0f, pitch: Float = 0f) {
+private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: Float, eye: Color? = null, wink: Float = 0f, yaw: Float = 0f, pitch: Float = 0f) {
     // Every part of the face lies on a ball: as that turns, it slides round and gets narrower towards the edge.
     val ball = d * 0.47f; val turns = yaw != 0f || pitch != 0f
     fun on(at: Offset, draw: DrawScope.() -> Unit) { if (!turns) { draw(); return }; val p = (at - c) / ball; val s = Ball.at(p.x, p.y, yaw, pitch)
         withTransform({ translate((s.x - p.x) * ball, (s.y - p.y) * ball); scale(s.wide, s.high, at) }) { draw() } }
-    val eye = if (look == BuddyLook.Bot) GLOW else Color.White; val r = d * 0.085f * f.size; val apart = d * 0.155f
+    val eye = eye ?: if (look == BuddyLook.Bot) GLOW else Color.White; val r = d * 0.085f * f.size; val apart = d * 0.155f
     val mid = c + Offset(f.gazeX * d * 0.05f, f.gazeY * d * 0.05f - d * 0.035f)
     for (side in intArrayOf(-1, 1)) {
         val at = mid + Offset(side * apart, -side * f.quirk * d * 0.05f); val tall = r * (if (look == BuddyLook.Drop) 1.25f else 1.15f) * (1 + side * f.quirk * 0.3f)
@@ -312,7 +346,7 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
         // Between a round eye and a curve, the round one closes while the curve grows out of it.
         on(at) { if (f.cross) for (k in intArrayOf(-1, 1)) drawLine(eye, at + Offset(-r, -r * k), at + Offset(r, r * k), d * 0.045f, StrokeCap.Round)
         else if (curve < 0.6f) {
-            val h = (tall * f.open * (1 - curve)).coerceAtLeast(r * 0.16f)
+            val h = (tall * f.open * (if (side == 1) 1f - wink else 1f) * (1 - curve)).coerceAtLeast(r * 0.16f)
             drawRoundRect(eye, at - Offset(r, h), Size(2 * r, 2 * h), CornerRadius(minOf(r, h)))
             if (look == BuddyLook.Drop && f.open > 0.4f) { drawCircle(INK, r * 0.58f, at + Offset(f.gazeX * r * 0.35f, f.gazeY * r * 0.35f)); drawCircle(Color.White, r * 0.2f, at + Offset(r * 0.2f, -r * 0.25f)) }
         } else {
@@ -329,7 +363,7 @@ private fun DrawScope.face(look: BuddyLook, d: Float, c: Offset, f: Face, talk: 
 }
 
 /** What of him doesn't move by itself, [d] wide round [c], for a place that only gets pictures of him: his body and what hangs behind it. */
-fun DrawScope.alfieBack(look: BuddyLook, style: Style, d: Float, c: Offset) { cape(style.neck, d, c); body(look, d, c, 0f, paint = style.paint) }
+fun DrawScope.alfieBack(look: BuddyLook, style: Style, d: Float, c: Offset) { back(style.neck, d, c, 0f, 0f, 0f); cape(style.neck, d, c); body(look, d, c, 0f, paint = style.paint) }
 /** The rest of his clothes, which go over his face. */
 fun DrawScope.alfieFront(style: Style, d: Float, c: Offset) { if (style.specs == Specs.Shades) shades(d, c, 1f) else specs(style.specs, d, c); neck(style.neck, d, c); topper(style.top, d, c) }
 

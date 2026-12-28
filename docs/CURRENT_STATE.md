@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.81.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.82.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.81.0**, versionCode **289** (`app/build.gradle.kts`) |
-| Watch app | **1.29.0**, versionCode **30** (`wear/build.gradle.kts`) |
+| Version | **3.82.0**, versionCode **290** (`app/build.gradle.kts`) |
+| Watch app | **1.30.0**, versionCode **31** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -210,6 +210,8 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**His clothes and tricks** (3.82.0, phone and watch): `shared/.../orb/Clothes.kt` has `Sway` (how clothes lag, swing and rest; it asks for frames only while something moves), `Trick`/`Pose`/`Act` (one trick per outfit) and what is on his back. `Heaven.kt` is the sun and moon: the time of day by the season without knowing where you are, the moon's phase for real. `WardrobeCard.kt` is the dressing room; `Racks` is its pure part.
+
 **One set of controls** (3.81.0, every edition): `core/alive/Controls.kt` and `Parts.kt` have Material's buttons, icon buttons, chips, switches, sliders, checks, progress and menus under the same names. Import them from `app.ultimate.core.alive`, never from `androidx.compose.material3`; `ControlsTest` fails otherwise. In the phone's own look they are Material's. Dialogs, sheets and text fields are still Material's, in the app's colours and corners.
 **One mood, seven centers** (3.80.0, both full editions): `journal/Inner.kt` joins the journal's pages with the encrypted check-ins in You (pure). A page's mood is also a check-in with the id `page-<id>`; check-ins are also stars. Words never cross over. While You is locked nothing is read from it. `InnerArt` draws the centers, `RiseScreen` is the breathing (times and sound in the pure `Rise`), `Poster` the shared picture. Center levels come only from what you say; heart rate is shown beside them, never mixed in.
 **Journal** (3.79.0, both full editions): `journal/Journal.kt` is everything pure (marks, search, memories, Markdown out and in), `JournalStore` keeps a file per page with photos beside them in `files/journal`, `JournalExport` writes the book (PDF), notes (zip), web page and text and reads notes back, `JournalSky` draws the month as a constellation, `JournalTool` and `JournalPageScreen` are the screens. It is in the locked backup. His brain only gets pages when *Your journal* is switched on in what he knows (off at first) and never while the journal is locked. The lock is on the screen; the files are in the app's private storage, not encrypted by us.

@@ -97,14 +97,12 @@ private fun OrbScreen(onExit: () -> Unit) {
     Scaffold(topBar = { BackBar(onExit, Called.flow.collectAsState().value) }) { pad ->
         Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             var look by remember { mutableStateOf(Buddy.look(context)) }
-            // Tap it to see its moods: each one is what it looks like when that is really going on.
-            var mood by remember { mutableStateOf(Mood.Calm) }
+            // His dressing room comes first: he is in it.
+            if (look != BuddyLook.Plain) WardrobeCard(look) {}
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (look == BuddyLook.Plain) Box(Modifier.size(110.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color(0xFF8E7CFF), Color(0xFF4FC3F7)))), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(40.dp), tint = Color.White) }
-                else { BuddyFace(look, mood, Modifier.size(140.dp).clickable(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, null) { mood = Mood.entries[(mood.ordinal + 1) % Mood.entries.size] }.padding(6.dp), pep = Buddy.pep.collectAsState().value); Text(mood.words.replaceFirstChar { it.uppercase() } + " · tap to see its moods", style = MaterialTheme.typography.bodySmall) }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { BuddyLook.entries.forEach { l -> FilterChip(l == look, { look = l; Buddy.setLook(context, l) }, { Text(l.label, maxLines = 1) }, Modifier.weight(1f)) } }
             }
-            if (look != BuddyLook.Plain) WardrobeCard(look) { mood = Mood.Happy }
             // Talking about anything: his own page, where he gets his brain first.
             app.ultimate.alfie.LocalChat.engine?.let { mind ->
                 var has by remember { mutableStateOf(mind.ready(context)) }; val name by Called.flow.collectAsState()

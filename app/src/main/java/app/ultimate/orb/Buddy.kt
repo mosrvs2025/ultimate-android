@@ -38,6 +38,13 @@ object Buddy {
     fun style(c: Context): Style = style.value ?: Style.decode(prefs(c).getString("style", null)).also { style.value = it }
     fun setStyle(c: Context, s: Style) { prefs(c).edit().putString("style", s.encode()).apply(); style.value = s }
 
+    /** Outfits you put together and kept, the newest first. */
+    fun mine(c: Context): List<Style> = prefs(c).getString("mine", null).orEmpty().split('|').filter { it.isNotBlank() }.map(Style::decode)
+    fun setMine(c: Context, l: List<Style>) { prefs(c).edit().putString("mine", l.take(MINE).joinToString("|") { it.encode() }).apply() }
+    const val MINE = 12
+    /** The trick he does on the screen, when you are nice to him. */
+    val act = Act()
+
     /** He waved back just now. */
     val waved = kotlinx.coroutines.flow.MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -95,10 +102,10 @@ object Buddy {
 
 /** His face as he is on this phone: in the clothes you chose, looking at you. [follows] false when nobody sees it. See [AlfieFace]. */
 @Composable
-fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, outfit: Outfit = Outfit(), style: Style? = null, level: () -> Float = { 0f }) {
+fun BuddyFace(look: BuddyLook, mood: Mood, modifier: Modifier = Modifier, body: Boolean = true, move: BuddyMove? = null, pep: Pep = Pep(), turned: Turned = Gaze.now, follows: Boolean = true, outfit: Outfit = Outfit(), style: Style? = null, act: Act? = null, dressing: Boolean = true, sky: Heaven? = null, level: () -> Float = { 0f }) {
     val chosen by Buddy.style.collectAsState(); val context = LocalContext.current; val awake by Buddy.awake.collectAsState(); val moves = motionOn()
     if (moves && body && follows && turned === Gaze.now) Follow(awake)
-    AlfieFace(look, mood, modifier, body, move, pep, turned, outfit, style ?: chosen ?: remember { Buddy.style(context) }, awake, moves, level)
+    AlfieFace(look, mood, modifier, body, move, pep, turned, outfit, style ?: chosen ?: remember { Buddy.style(context) }, awake, moves, act, dressing, sky, level)
 }
 
 /** The phone's motion is only listened to while this is on the screen, the screen is on, and you want it. */
