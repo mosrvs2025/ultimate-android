@@ -46,7 +46,7 @@ import java.time.ZoneId
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class FrameShotsTest {
     @get:Rule val compose = createComposeRule(); private val c get() = ApplicationProvider.getApplicationContext<Context>()
-    private val zone = ZoneId.systemDefault(); private fun at(s: String) = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli(); private val now = at("2026-12-28T17:20")
+    private val zone = ZoneId.systemDefault(); private fun at(s: String) = LocalDateTime.parse(s).atZone(zone).toInstant().toEpochMilli(); private var SkyNight = false; private val now get() = at(if (SkyNight) "2026-12-28T21:40" else "2026-12-28T17:20")
     private fun save(name: String) { val d = System.getProperty("screenshots.dir") ?: return; compose.onRoot().captureRoboImage(File(d, "$name.png"), RoborazziOptions(taskType = RoborazziTaskType.Record)) }
     /** Pictures are read on another thread, which the test's clock doesn't wait for. */
     private fun settle() { repeat(12) { Thread.sleep(40); compose.mainClock.advanceTimeBy(300) } }
@@ -63,6 +63,7 @@ class FrameShotsTest {
     @Test fun aWidePicture() { one(Slide.Pic(wide), "frame-wide"); compose.onNodeWithText("From Z Flip").assertExists() }
     @Test @Config(sdk = [34], qualifiers = "w891dp-h411dp-land-xhdpi") fun onItsSide() = one(Slide.Pic(wide), "frame-side")
     @Test fun theSky() { one(Slide.Sky, "frame-sky") }
+    @Test fun theSkyAtNight() { SkyNight = true; one(Slide.Sky, "frame-night") }
     @Test fun theStars() { one(Slide.Stars, "frame-stars"); compose.onNodeWithText("Your December so far").assertExists() }
     @Test fun aDarkRoom() { one(Slide.Sky, "frame-dark", rest = true) }
     @Test fun itsPage() { show { FrameScreen(store, listOf(DeviceFling.Target("f", "Z Flip", "fold", true)), true, {}, fixed = now, first = Slide.Pic(tall)) }; save("frame-page"); compose.onAllNodesWithText("Start").onFirst().assertExists(); compose.onNodeWithText("Z Flip").assertExists()

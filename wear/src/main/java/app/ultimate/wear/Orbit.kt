@@ -223,6 +223,7 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Moment -> line(-0.6f, -0.9f, 0.6f, -0.9f, 0.6f, 0.95f, 0f, 0.4f, -0.6f, 0.95f, close = true)
         Planet.People -> { dot(0f, -0.45f, 0.42f); line(-0.8f, 0.85f, -0.6f, 0.35f, 0.6f, 0.35f, 0.8f, 0.85f) }
         Planet.Cameras -> { line(-0.95f, -0.5f, 0.35f, -0.5f, 0.35f, 0.55f, -0.95f, 0.55f, close = true); line(0.35f, -0.05f, 0.95f, -0.45f, 0.95f, 0.5f, 0.35f, 0.1f) }
+        Planet.Pictures -> { line(-0.95f, -0.75f, 0.95f, -0.75f, 0.95f, 0.75f, -0.95f, 0.75f, close = true); line(-0.6f, 0.4f, -0.15f, -0.15f, 0.2f, 0.2f, 0.45f, -0.02f, 0.65f, 0.4f); dot(0.4f, -0.38f, 0.17f) }
         Planet.Devices -> { line(-0.85f, -0.8f, 0.0f, -0.8f, 0.0f, 0.85f, -0.85f, 0.85f, close = true); line(0.4f, -0.2f, 0.95f, -0.2f, 0.95f, 0.85f, 0.4f, 0.85f, close = true) }
         Planet.Light -> { line(-0.55f, -0.95f, 0.55f, -0.95f, 0.55f, -0.5f, 0.28f, -0.1f, 0.28f, 0.95f, -0.28f, 0.95f, -0.28f, -0.1f, -0.55f, -0.5f, close = true); dot(0f, 0.25f, 0.14f) }
         Planet.Trackpad -> line(-0.6f, -0.85f, 0.75f, 0.1f, 0.1f, 0.25f, -0.2f, 0.9f, close = true, fill = true)

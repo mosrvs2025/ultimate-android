@@ -14,6 +14,7 @@ import java.time.ZoneId
 import java.util.Locale
 
 @RunWith(AndroidJUnit4::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class FrameTest {
     private val z = ZoneId.of("UTC"); private fun at(s: String) = LocalDateTime.parse(s).atZone(z).toInstant().toEpochMilli(); private val now = at("2026-12-28T10:00"); private val old = now - 90 * 86_400_000L
     private fun pic(n: Int, taken: Long = 0, added: Long = old, from: String? = null) = FramePic("$n.jpg", added, taken, from); private fun names(l: List<Slide>) = l.filterIsInstance<Slide.Pic>().map { it.pic.name }
@@ -44,8 +45,9 @@ class FrameTest {
 }
 
 @RunWith(AndroidJUnit4::class)
+@org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class WristPicTest {
-    @Test fun `small enough for the watch`() { val f = File.createTempFile("p", ".jpg"); val r = java.util.Random(4); val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888); val px = IntArray(1200 * 900) { r.nextInt() or 0xFF000000.toInt() }; b.setPixels(px, 0, 1200, 0, 0, 1200, 900); f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+    @Test fun `small enough for the watch`() { val f = File.createTempFile("pic", ".jpg"); val r = java.util.Random(4); val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888); val px = IntArray(1200 * 900) { r.nextInt() or 0xFF000000.toInt() }; b.setPixels(px, 0, 1200, 0, 0, 1200, 900); f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
         val s = WristPic.small(f)!!; assertTrue("${s.size}", s.size <= WristPic.MOST); assertNull(WristPic.small(File("/nowhere"))) }
     @Test fun `words can't break the line`() = assertEquals("1\t2\tFrom a b\n", String(WristPic.encode(1, 2, "From a\tb", null)))
 }

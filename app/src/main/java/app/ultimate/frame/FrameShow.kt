@@ -34,9 +34,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.asImageBitmap
@@ -118,7 +121,7 @@ internal fun FrameShow(pics: List<FramePic>, look: FrameLook, pages: List<Journa
                 when (val x = s.slide) {
                     is Slide.Pic -> Picture(s.picture!!, s.n, look.seconds, move, FramePlan.words(x.pic, now, zone) ?: "A picture")
                     Slide.Sky -> Sky(now, move)
-                    Slide.Stars -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF060A18), Color(0xFF131A3A), Color(0xFF2A1F4E))))) { MonthSky(pages, YearMonth.from(Instant.ofEpochMilli(now).atZone(zone)), null, zone, live = move, modifier = Modifier.align(Alignment.Center).padding(vertical = 120.dp).fillMaxSize()) {} }
+                    Slide.Stars -> Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF060A18), Color(0xFF131A3A), Color(0xFF2A1F4E))))) { MonthSky(pages, YearMonth.from(Instant.ofEpochMilli(now).atZone(zone)), null, zone, live = move, modifier = Modifier.fillMaxSize()) {} }
                 }
                 // Something darker behind the words, only at the edges, so they can be read on any picture.
                 if (s.slide is Slide.Pic) Canvas(Modifier.fillMaxSize()) { drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.42f), 0.24f to Color.Transparent, 0.74f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))) }
@@ -146,16 +149,27 @@ private fun Picture(b: Bitmap, n: Int, seconds: Int, move: Boolean, what: String
     var box by remember { mutableStateOf(IntSize.Zero) }; val fills = FramePlan.fills(b.width, b.height, box.width.toFloat(), box.height.toFloat())
     Box(Modifier.fillMaxSize().onSizeChanged { box = it }.semantics { contentDescription = what }) {
         // A tiny copy, drawn large, is as soft as a blur and costs nothing.
-        if (!fills) { val soft = remember(b) { Bitmap.createScaledBitmap(b, 14, 14, true).asImageBitmap() }; Image(soft, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = 0.55f, filterQuality = FilterQuality.High) }
-        Image(i, null, Modifier.fillMaxSize().graphicsLayer { val z = if (fills) 1.02f + 0.07f * (if (n % 2 == 0) go.value else 1 - go.value) else 1f + 0.02f * go.value; scaleX = z; scaleY = z; if (fills) { val d = (go.value - 0.5f) * 0.02f; translationX = d * size.width * (if (n % 3 == 0) 1 else -1); translationY = d * size.height * (if (n % 3 == 1) 1 else -1) } },
+        if (!fills) { val soft = remember(b) { Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(Bitmap.createScaledBitmap(b, 40, 40, true), 7, 7, true), 90, 90, true).asImageBitmap() }; Image(soft, null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds, alpha = 0.55f, filterQuality = FilterQuality.High) }
+        Image(i, null, Modifier.fillMaxSize().then(if (fills) Modifier else Modifier.melt(b.width / b.height.toFloat())).graphicsLayer { val z = if (fills) 1.02f + 0.07f * (if (n % 2 == 0) go.value else 1 - go.value) else 1f + 0.02f * go.value; scaleX = z; scaleY = z; if (fills) { val d = (go.value - 0.5f) * 0.02f; translationX = d * size.width * (if (n % 3 == 0) 1 else -1); translationY = d * size.height * (if (n % 3 == 1) 1 else -1) } },
             contentScale = if (fills) ContentScale.Crop else ContentScale.Fit, filterQuality = FilterQuality.Medium)
     } }
+
+/** The two edges that don't reach the end of the screen fade into the soft copy behind. */
+private fun Modifier.melt(shape: Float) = graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent { drawContent(); val box = size.width / size.height; val tall = shape > box
+    val part = if (tall) box / shape else shape / box; val from = (1 - part) / 2; val soft = part * 0.13f; val fade = arrayOf(0f to Color.Transparent, from to Color.Transparent, from + soft to Color.Black, 1 - from - soft to Color.Black, 1 - from to Color.Transparent, 1f to Color.Transparent)
+    drawRect(if (tall) Brush.verticalGradient(*fade) else Brush.horizontalGradient(*fade), blendMode = BlendMode.DstIn) }
+
+private val STARS = kotlin.random.Random(23).let { r -> List(130) { floatArrayOf(r.nextFloat(), r.nextFloat(), r.nextFloat(), r.nextFloat()) } }
 
 /** What is outside right now, over the whole screen. */
 @Composable
 private fun Sky(now: Long, move: Boolean) { val w by WeatherStore.flow.collectAsState(); val s = remember(now / 60_000, w) { HomeSky.of(now, WeatherStore.spot(now), w) }; var t by remember { mutableFloatStateOf(0f) }
     if (move) LaunchedEffect(Unit) { var last = 0L; while (true) withFrameNanos { f -> if (last != 0L) t += ((f - last) / 1e9f).coerceAtMost(0.05f); last = f } }
-    Canvas(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070B1A), Color(0xFF101833), Color(0xFF1B2148))))) { homeSky(s, t, size.height) } }
+    Canvas(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF070B1A), Color(0xFF101833), Color(0xFF1B2148))))) {
+        // Stars, as far as it is dark and clear. Each breathes at its own pace.
+        val dark = (1f - s.heaven.sun) * (1f - 0.7f * s.heaven.low) * (1f - s.cloud) * (1f - s.fog)
+        if (dark > 0.02f) for (g in STARS) drawCircle(Color.White, (0.6f + 1.3f * g[2] * g[2]).dp.toPx(), Offset(g[0] * size.width, g[1] * size.height), alpha = dark * (0.25f + 0.6f * g[2]) * (0.75f + 0.25f * kotlin.math.sin(t * (0.5f + g[3]) + g[3] * 40f)))
+        homeSky(s, t, size.height) } }
 
 /** A dark room: only the hour, dim, and somewhere else every minute. */
 @Composable
