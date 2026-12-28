@@ -290,7 +290,7 @@ video and pictures; album art, seek, skip, folder queue, repeat, speed, sleep ti
 
 ## 7. Release and CI
 
-- `.github/workflows/android.yml` (tests, lint and minified release builds on pushes to `main` and pull requests),
+- `.github/workflows/android.yml` (tests, lint and minified release builds on pushes to `main` and pull requests, as two jobs side by side: `android` for Ultimate+, `plain-and-watch` for the rest),
   `terminal-smoke.yml` (emulator test on pull requests), `ultimate-companion.yml` (separate companion preview build),
   `release.yml` (**Release APKs**, run manually from Actions).
 - `release.yml` fetches the models and engine, runs every edition's unit tests, builds and signs every edition and the
