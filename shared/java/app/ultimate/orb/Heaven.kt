@@ -14,25 +14,15 @@ import androidx.compose.ui.graphics.lerp
 import java.time.ZonedDateTime
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.acos
 import kotlin.math.cos
 import kotlin.math.sin
-import kotlin.math.tan
 
 /** The sun by day and the moon by night. [sun] 1 by day, 0 at night; [low] 1 while it rises or sets; [phase] of the moon, 0 new, 0.5 full. */
 data class Heaven(val sun: Float, val low: Float, val phase: Float) {
     companion object {
-        private const val MONTH = 29.530588853
-        /** The time of day by the season, for the middle of the north; it doesn't know where you are, so it is about right and not to the minute. The moon's phase is the real one. */
-        fun at(z: ZonedDateTime): Heaven {
-            val tilt = -23.44 * cos(2 * PI * (z.dayOfYear + 10) / 365.25) * PI / 180
-            val half = acos((-tan(37 * PI / 180) * tan(tilt)).coerceIn(-1.0, 1.0)) * 720 / PI
-            val noon = 725 + z.zone.rules.getDaylightSavings(z.toInstant()).toMinutes(); val m = z.hour * 60 + z.minute
-            // Minutes the sun has been up, or before zero, still is down.
-            val up = (half - abs(m - noon)).toFloat()
-            val days = (z.toEpochSecond() - 947182440L) / 86400.0
-            return Heaven(((up + 25f) / 50f).coerceIn(0f, 1f), (1f - abs(up - 10f) / 70f).coerceIn(0f, 1f), (((days / MONTH) % 1 + 1) % 1).toFloat())
-        }
+        /** The place, once the phone knows it. It stays on the device. */
+        @Volatile var spot: Spot2? = null
+        fun at(z: ZonedDateTime): Heaven = SkyMath.heaven(z.toInstant().toEpochMilli(), spot ?: SkyMath.guess(z))
     }
 }
 
