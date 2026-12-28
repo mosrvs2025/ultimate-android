@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.91.0" to listOf("orb#hunch|See Notice when today is different, under Check in on me", "", "", "orb#often|Ask him the same question on three evenings, then open his chat", "watch|Update your watch, then open him there"),
         "3.90.0" to listOf("drive#awake|Parked: turn on Watch that I stay awake in Drive's settings, start the dash cam, tap Try it, parked, and shut your eyes", "", "watch|Update your watch, then try it again, parked, with the watch on", "", ""),
         "3.89.0" to listOf("frame#frame|Add a few pictures, then tap Start", "frame|Pick your other phone under Send to another phone's frame, and choose a photo", "frame|Tap Start, and swipe until the sky comes", "frame|Tap Choose it as screen saver, pick Living Frame, and put the phone on its charger", "frame|Turn on Your month in stars", "watch|Update your watch, open Pictures on the globe and turn the crown"),
         "3.88.0" to listOf("alfie|Tap him, ask something, then ask another thing right after", "alfie#learns|Open the gear in his chat, turn on Learn from our chats, then Go over them now", "alfie|Open the gear in his chat and look at what he picked up", "alfie|Ask him: what did you learn about me?", "alfie|Tell him: my feet hurt", "watch|Update your watch, open him there, hold him and ask something"),

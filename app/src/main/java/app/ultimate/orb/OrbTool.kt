@@ -261,6 +261,14 @@ private fun CheckIns() {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Chatty.entries.forEach { c -> FilterChip(c == chatty, { chatty = c; ThoughtStore.setChatty(context, c) }, { Text(c.label, maxLines = 1) }) } }
         Text(chatty.blurb + ". Never while you drive, in a call or in Do Not Disturb. Close the same kind three times and it stops for a week.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+    var hunch by remember { mutableStateOf(HunchStore.on(context)) }
+    Row(card, verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Notice when today is different", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text("No alarm on a night you always have one, a battery much lower than usual, the sound still off. He needs a week or two to know what's usual. Kept only on this phone; turning it off forgets it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        app.ultimate.core.alive.Switch(hunch, { hunch = it; HunchStore.set(context, it) })
+    }
     if (app.ultimate.files.UpdateLook.able) {
         var look by remember { mutableStateOf(app.ultimate.files.UpdateLook.on(context)) }
         Row(card, verticalAlignment = Alignment.CenterVertically) {

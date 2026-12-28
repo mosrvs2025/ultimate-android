@@ -9,8 +9,8 @@ enum class Chatty(val label: String, val blurb: String, val gapMin: Int, val per
     Lots("Often", "Up to 10 times a day", 35, 10),
 }
 
-enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** Someone wrote to you about a plan. */ Plan, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News, /** What he made of your day at night. */ Noticed }
-enum class ThoughtDo { Close, /** How the thing you tried went. */ Verdict, /** His diary, at that page. */ Diary, /** See what is waiting. */ News, /** On the calendar with it. */ Plan, NoPlan, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night, /** Listen to me. */ Talk, /** He may sleep on. */ Nap }
+enum class ThoughtKind { Reminder, Event, Battery, Morning, Evening, HowAreYou, Break, /** You threw it. */ Play, /** Something happened to the phone. */ Vibe, /** Your shift. */ Work, /** Someone liked your stuff. */ Cheer, /** Someone wrote to you about a plan. */ Plan, /** A new version. */ Update, /** Something new to try. */ Fresh, /** A walk or a run, and recording it. */ Walk, /** A moment you kept. */ Keep, /** Something you asked him to make. */ Made, /** Who wrote while you were away. */ News, /** What he made of your day at night. */ Noticed, /** Today isn't like your other days. */ Hunch }
+enum class ThoughtDo { Close, /** How the thing you tried went. */ Verdict, /** His diary, at that page. */ Diary, /** See what is waiting. */ News, /** On the calendar with it. */ Plan, NoPlan, /** Whether we've parked. */ Parked, Done, Later, Feel, Alarm, Directions, /** Let's play this. */ Game, /** Not now. */ NoGame, /** For your shift. */ Work, /** Off to another phone. */ Travel, /** What came from another phone. */ Open, /** Put the new version on. */ Update, WhatsNew, /** May he look for versions himself. */ Watch, /** Open the new thing. */ Try, /** Already done. */ Tried, /** For a walk: go, no, open or stop. */ Walk, /** Open this moment. */ Keep, /** Don't keep it after all. */ Unkeep, /** What he made: send, show or copy. */ Made, /** Off to bed. */ Night, /** Listen to me. */ Talk, /** He may sleep on. */ Nap, /** The phone's sound back on. */ Sound }
 data class Choice(val label: String, val what: ThoughtDo, val arg: String = "")
 /** Something on its mind. [key] is this one occasion, so nothing is said twice. */
 data class Thought(val kind: ThoughtKind, val key: String, val text: String, val choices: List<Choice> = emptyList(), val mood: Mood = Mood.Curious)
@@ -31,6 +31,7 @@ data class DayFacts(
     /** He can't tell why, and asks. */ val wonders: Boolean = false,
     /** The last day of the week he just told. */ val week: String? = null,
     /** The weather in a few words, and rain or snow about to start: when, and in words. */ val sky: String? = null, val rain: Pair<Long, String>? = null,
+    /** Something about right now that isn't as on your other days. */ val hunch: Thought? = null,
 )
 data class Happening(val id: Long, val title: String, val at: Long, val time: String, val place: String = "")
 
@@ -65,6 +66,8 @@ object Thoughts {
         f.rain?.takeIf { it.first - f.now in 0..90 * 60_000L }?.let { (at, line) -> ok(Thought(ThoughtKind.Vibe, "rain:${f.date}:${at / 10_800_000L}", line, listOf(Choice("Got it", ThoughtDo.Close)), Mood.Curious))?.let { return it } }
         if (m.day == f.date && m.today >= c.perDay || f.now - m.lastAt < c.gapMin * 60_000L) return null
         return listOfNotNull(
+            // The calendar knows better when tomorrow starts.
+            f.hunch?.takeUnless { f.hour in 20..22 && evening(f) != null },
             f.battery?.takeIf { it <= 20 && !f.charging }?.let { Thought(ThoughtKind.Battery, "battery:${f.date}", "I'm down to $it%. Plug me in soon?", listOf(Choice("Will do", ThoughtDo.Close)), Mood.Tired) },
             f.cheer?.let { Thought(ThoughtKind.Cheer, "cheer:${f.date}:${it.hashCode()}", it, listOf(Choice("Nice!", ThoughtDo.Close)), Mood.Happy) },
             f.back?.takeIf { f.hour >= 9 }?.let { Thought(ThoughtKind.Keep, it.key, it.text, listOf(Choice("Show me", ThoughtDo.Keep, "${it.at}"), Choice("Not now", ThoughtDo.Close)), Mood.Happy) },

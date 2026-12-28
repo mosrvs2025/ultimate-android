@@ -254,7 +254,11 @@ internal fun ChatPage(lines: List<Line>, growing: String?, draft: String, onSay:
         }
         LazyColumn(Modifier.weight(1f).fillMaxWidth(), list, verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.Bottom)) {
             if (lines.isEmpty() && growing == null) item { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("What do you know about me?", "Do I sleep better on days I walk more?", "I had a long day", "Remember that my favorite color is green").forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
+                // What you often ask around this time comes first, and the usual examples make room.
+                val chats by ChatStore.all.collectAsState(); val often = remember(chats) { Often.now(chats.orEmpty(), System.currentTimeMillis(), java.time.ZoneId.systemDefault()) }
+                if (often.isNotEmpty()) { Text("You often ask this around now", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    often.forEach { s -> Button({ app.ultimate.orb.Fresh.did(here, "often"); onSay(s) }) { Text(s) } } }
+                listOf("What do you know about me?", "Do I sleep better on days I walk more?", "I had a long day", "Remember that my favorite color is green").filter { it !in often }.drop(often.size).forEach { s -> OutlinedButton({ onSay(s) }) { Text(s) } } } }
             items(lines) { l -> Bubble(l.mine, l.words) { l.offer?.let { o -> Button({ onDo(l) }, Modifier.padding(top = 8.dp)) { Text(o.replaceFirstChar { it.uppercase() }) } }; From(l.from) } }
             if (growing != null) item { if (growing.isEmpty()) Box(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) { app.ultimate.orb.ThinkingDots(MaterialTheme.colorScheme.primary, 9.dp) } else Bubble(false, growing) }
         }

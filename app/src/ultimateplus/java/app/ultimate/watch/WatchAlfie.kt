@@ -28,6 +28,8 @@ object WatchAlfie : Travel.Place {
     /** Once, when the app starts. */
     fun start(a: UltimateApp) { app = a; known = a.getSharedPreferences("watch_link", Context.MODE_PRIVATE).getBoolean("alfie", false); Travel.place(this) }
 
+    private fun often(a: UltimateApp) = if (app.ultimate.alfie.ChatStore.saves(a)) app.ultimate.alfie.Often.now(app.ultimate.alfie.ChatStore.load(a), System.currentTimeMillis(), java.time.ZoneId.systemDefault(), 1).firstOrNull() else null
+
     /** Who he is: "alfie:me:<look>:<style>:<name>". */
     fun me(c: Context) = "alfie:me:${Buddy.look(c).name}:${Buddy.style(c).encode()}:${Called.now}"
 
@@ -68,7 +70,9 @@ object WatchAlfie : Travel.Place {
         val p = text.split(':', limit = 4)
         when (p[1]) {
             // His page opened there: he comes over, if he is free to.
-            "open" -> { open = true; WatchLink.sendToWatch(a, me(a)); Travel.calledTo(a, id, label) }
+            "open" -> { open = true; WatchLink.sendToWatch(a, me(a)); Travel.calledTo(a, id, label)
+                // What you often ask around this time, ready to tap.
+                scope.launch { val q = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { often(a) }.getOrNull() }; if (q != null && open) WatchLink.sendToWatch(a, "alfie:often:$q") } }
             "home" -> { open = false; Travel.closed(a, id) }
             // Thrown through the edge of the watch: in here, or word back why not.
             "hop" -> Travel.hop(a, id, label, p.getOrNull(2), p.getOrNull(3)).let { WatchLink.sendToWatch(a, if (it == null) "alfie:there" else "alfie:stay:$it") }

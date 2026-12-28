@@ -94,7 +94,8 @@ import kotlinx.coroutines.flow.first
 internal object Alfie {
     data class Me(val look: BuddyLook = BuddyLook.Dots, val style: Style = Style(), val name: String = "Alfie")
     sealed interface Word { data object Come : Word; data object Back : Word; data object There : Word; data class Stay(val why: String) : Word; data class Say(val text: String, val mood: Mood) : Word
-        /** You asked something; it is on its way. */ data object Sent : Word; /** The phone has it and he thinks. */ data object Thinks : Word; data class Told(val text: String) : Word }
+        /** You asked something; it is on its way. */ data object Sent : Word; /** The phone has it and he thinks. */ data object Thinks : Word; data class Told(val text: String) : Word
+        /** You often ask this around now. */ data class Often(val ask: String) : Word }
 
     val me = MutableStateFlow(Me()); val words = MutableSharedFlow<Word>(extraBufferCapacity = 8)
     /** His page is on the screen. */ @Volatile var open = false
@@ -117,6 +118,7 @@ internal object Alfie {
             "there" -> words.tryEmit(Word.There)
             "stay" -> words.tryEmit(Word.Stay(s.removePrefix("alfie:stay:")))
             "hm" -> words.tryEmit(Word.Thinks)
+            "often" -> s.removePrefix("alfie:often:").trim().take(80).takeIf { it.isNotEmpty() }?.let { words.tryEmit(Word.Often(it)) }
             "told" -> words.tryEmit(Word.Told(s.removePrefix("alfie:told:")))
             "say" -> if (open) words.tryEmit(Word.Say(p.getOrNull(3).orEmpty(), Mood.entries.firstOrNull { it.name == p.getOrNull(2) } ?: Mood.Talking))
         }
@@ -164,6 +166,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
     val moves = remember { Settings.Global.getFloat(c.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f }
     var away by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; var says by remember { mutableStateOf<String?>(null) }; var said by remember { mutableIntStateOf(0) }
     val pep = remember { pepOf(c) }; val told = remember { ArrayDeque<String>() }; val crown = remember { FocusRequester() }
+    /** What you often ask around now: one tap instead of saying it. */ var often by remember { mutableStateOf<String?>(null) }
     var wind by remember { mutableFloatStateOf(0f) }; var turned by remember { mutableIntStateOf(0) }
     /** A tap: he does the trick that goes with his clothes. */
     val act = remember { app.ultimate.orb.Act() }; var tricks by remember { mutableIntStateOf(0) }; LaunchedEffect(tricks) { if (tricks > 0 && moves) act.play(me.style) }
@@ -207,6 +210,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
                 is Alfie.Word.Stay -> { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't get in: ${w.why}", Mood.Dizzy) }
                 Alfie.Word.Sent -> { asleep = false; says = null; thinks = 1; mood = Mood.Thinking }
                 Alfie.Word.Thinks -> if (thinks > 0) { thinks = 2; mood = Mood.Thinking }
+                is Alfie.Word.Often -> often = w.ask
                 is Alfie.Word.Told -> { thinks = 0; keeps = true; talk(w.text, Mood.Happy); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
                 is Alfie.Word.Say -> if (!away && thinks == 0) { talk(w.text, w.mood); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
             } } }
@@ -248,6 +252,10 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
                         if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) { play(Play.Petted, Mood.Happy); tricks++ } else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
                     } }, move = move, pep = pep, style = me.style, act = act, awake = sky.awake)
             }
+            // Always at the top; what he says goes there only when he is below, and then this waits.
+            AnimatedVisibility(often != null && !away && thinks == 0 && says == null && !held, Modifier.align(Alignment.TopCenter).padding(top = (half * 0.14f).dp), enter = fadeIn(), exit = fadeOut()) {
+                var ask by remember { mutableStateOf("") }; often?.let { ask = it }
+                Box(Modifier.widthIn(max = (half * 1.25f).dp).background(Color(0xD9141C30), RoundedCornerShape(18.dp)).clickable(onClickLabel = "Ask this") { often = null; asleep = false; Alfie.words.tryEmit(Alfie.Word.Sent); send("alfie:ask:$ask") }.padding(14.dp, 9.dp)) { Text(ask, fontSize = 13.sp, maxLines = 2, textAlign = TextAlign.Center, color = Color(0xFF7DF3E6)) } }
             if (thinks > 0 && !away) Dots(moves, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.24f).dp))
             AnimatedVisibility(says != null && !away, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.2f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var shown by remember { mutableStateOf("") }; says?.let { shown = it }
