@@ -118,7 +118,7 @@ internal class EpisodeMaker(private val c: Context) {
     suspend fun make(day: LocalDate, scenes: List<Scene>, voice: Boolean, zone: ZoneId = ZoneId.systemDefault(), progress: (Float) -> Unit = {}): StudioProject {
         val made = ArrayList<File>(); val clips = ArrayList<StudioClip>(); val store = StudioStore(c); val fonts = EpisodeReader.fonts(c); val mouth = if (voice) Narrator(c) else null
         try {
-            for ((i, s) in scenes.withIndex()) { fun part(p: Float) = progress((i + p) / scenes.size); part(0f)
+            for ((i, s) in scenes.withIndex()) { fun part(p: Float) { progress((i + p) / scenes.size) }; part(0f)
                 if (s is Scene.Picture && s.shot.video) { val v = store.video(Uri.parse(s.shot.uri)); val a = EpisodeReader.start(s.shot).coerceAtMost((v.sourceMs - 500).coerceAtLeast(0)); clips += v.copy(startMs = a, endMs = minOf(v.sourceMs, a + 5_000), join = if (i == 0) Join.Cut else Join.Fade); continue }
                 val said = if (s.say.isBlank()) FloatArray(0) else mouth?.say(s.say) ?: FloatArray(0); val long = Episode.seconds(s, said.size / Pcm.RATE.toFloat())
                 val f = File(dir.apply { mkdirs() }, "${UUID.randomUUID()}.mp4"); made += f
