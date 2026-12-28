@@ -8,6 +8,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - You see me think. The moment you stop talking there are dots where my answer will be, and a light runs around me until it comes.
 - I'm better company. I pick up on what you said instead of "sounds fun, let me know".
 - My speech bubble holds still. It no longer flickers as it grows, and one thing waits until you're done with the other.
+- Talk to me on your watch: open me there, hold me and ask. Your phone does the thinking, and the answer shows on your wrist. Watch 1.32.0.
 
 ## 3.83.0
 - Home has the real sky now. The sun crosses it by day, it glows orange as the sun goes down, and at night the moon hangs there just as full as it really is.
