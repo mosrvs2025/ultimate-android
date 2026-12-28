@@ -28,7 +28,8 @@ object Lookup {
     fun sky(question: String) = SKY.containsMatchIn(question)
 
     /** The finished days in [w]. A night belongs to the day you woke up on. */
-    private fun dates(w: AskWhen, zone: ZoneId): ClosedRange<LocalDate> { fun d(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate(); return if (w.label == "last night") d(w.to).let { it..it } else d(w.from)..d(w.to - 1) }
+    private fun dates(w: AskWhen, zone: ZoneId): ClosedRange<LocalDate> { fun d(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
+        return if (w.label == "last night") d(w.to).let { it..it } else d(w.from)..d(w.to - 1) }
     private fun many(w: AskWhen, zone: ZoneId) = dates(w, zone).let { it.start != it.endInclusive }
     /** What is measured in [w]: the day's own number, or the average of a stretch with at least three days in it. */
     private fun value(m: Measure, w: AskWhen, days: List<DayRow>, zone: ZoneId): Double? { val r = dates(w, zone); val l = days.filter { it.day in r }.mapNotNull { it.values[m] }; return if (many(w, zone)) l.takeIf { it.size >= 3 }?.average() else l.singleOrNull() }
@@ -39,7 +40,8 @@ object Lookup {
         val asked = about(question); val out = ArrayList<Note>()
         for (m in asked.ifEmpty { Measure.entries.toList() }) {
             if (!sees(m.kind)) continue; val l = windows.mapNotNull { w -> value(m, w, days, zone)?.let { w to it } }; if (l.isEmpty()) continue
-            fun said(w: AskWhen, v: Double) = "${m.say(v)} ${if (many(w, zone)) "a day ${w.label}" else w.label}"; val name = m.label.replaceFirstChar { it.uppercase() }
+            fun said(w: AskWhen, v: Double) = "${m.say(v)} ${if (many(w, zone)) "a day ${w.label}" else w.label}"
+            val name = m.label.replaceFirstChar { it.uppercase() }
             if (l.size > 1) { val (a, b) = l[0] to l[1]; val far = abs(a.second - b.second) >= maxOf(a.second, b.second) * 0.03
                 out += Note(m.kind, "$name: ${l.joinToString(", ") { (w, v) -> said(w, v) }}. " + if (far) "That is ${if (a.second > b.second) "more" else "less"} ${a.first.label} than ${b.first.label}" else "That is about the same") }
             else { val (w, v) = l[0]; val r = dates(w, zone); val rest = days.filter { it.day !in r }.mapNotNull { it.values[m] }.sorted(); val usual = rest.takeIf { it.size >= 7 }?.let { it[it.size / 2] }
