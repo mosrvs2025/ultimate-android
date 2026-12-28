@@ -5,7 +5,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollTo
 import app.ultimate.UltimateApp
 import app.ultimate.core.UltimateTheme
 import app.ultimate.whisper.*
@@ -38,7 +37,9 @@ class WhisperShotsTest {
     @Test fun theyAreHere() { page(on); compose.onNodeWithText("3 of your devices are here").assertIsDisplayed(); save("whisper-here") }
     @Test fun nobodyYet() { page(WhisperEngine.State(on = true, linked = true)); compose.onNodeWithText("Who's nearby?").assertIsDisplayed(); save("whisper-start") }
     @Test fun withoutTheMicrophone() { page(WhisperEngine.State(), allowed = false); compose.onNodeWithText("Allow the microphone").assertIsDisplayed(); save("whisper-allow") }
+    /** An answer is over, and the one who gave it hears again, before the next one starts. */
+    @Test fun turnsNeverTouch() { val answer = WhisperCode.seconds(WhisperTalk.PROOF) * 1000; org.junit.Assert.assertTrue("$answer", answer + 250 + 200 + WhisperEngine.BLOCK / 48 < WhisperEngine.SLOT) }
     /** Without a code of your own nothing can be only for your devices, and the page says so. */
     @Test fun withoutACode() { page(WhisperEngine.State(on = true)); compose.onNodeWithText("Open Octopus Mesh").assertIsDisplayed(); compose.onNodeWithText("Only my devices").assertDoesNotExist() }
-    @Test fun helpIsAskedForFirst() { var sent: String? = null; page(on, act = WhisperDo(sos = { sent = it })); compose.onNodeWithText("SOS").performScrollTo().performClick(); assertNull(sent); compose.onNodeWithText("Send it three times").performClick(); assertEquals("I need help", sent) }
+    @Test fun helpIsAskedForFirst() { var sent: String? = null; compose.mainClock.autoAdvance = false; fun wait() = compose.mainClock.advanceTimeBy(800); page(on, act = WhisperDo(sos = { sent = it })); wait(); compose.onNodeWithText("SOS").performClick(); wait(); assertNull(sent); compose.onNodeWithText("Send it three times").performClick(); wait(); assertEquals("I need help", sent) }
 }

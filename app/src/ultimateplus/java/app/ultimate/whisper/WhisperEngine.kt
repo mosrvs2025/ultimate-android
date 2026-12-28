@@ -68,7 +68,7 @@ class WhisperEngine(private val app: UltimateApp) {
         val t = talk; val names = names(); val loud = _state.value.sky.takeLast(6).maxOfOrNull { l -> l.max() }?.let { it * 60 - 105 } ?: -100f
         when (val c = WhisperTalk.read(h)) {
             // Everyone answers in turn, by their place in the list, so two never speak at once.
-            is Call.Who -> if (t != null) { val turn = (names.keys + me).toSortedSet().indexOf(me); say(t.answer(c), after = 250L + turn * SLOT) }
+            is Call.Who -> if (t != null) { val turn = (names.keys + me).toSortedSet().indexOf(me); say(t.answer(c), after = FIRST + turn * SLOT) }
             is Call.Me -> { val id = t?.who(c, names.keys, now); if (id == null) _state.update { it.copy(strangers = it.strangers + 1) } else { val call = Birdcall.of(id, names[id].orEmpty()); _state.update { s -> s.copy(birds = (s.birds.filter { it.id != id } + Bird(id, names[id].orEmpty(), call, now, loud)).sortedByDescending { it.loud }) }; sing(id, call); Fresh.did(app, "whisper") } }
             is Call.Private -> t?.open(c, names.keys, now)?.let { (from, text) -> hear(Said(from?.let { names[it] }, text, now)); from?.let { sing(it, Birdcall.of(it, names[it].orEmpty())) } }
             is Call.Open -> hear(Said(null, c.text, now, open = true))
@@ -81,8 +81,8 @@ class WhisperEngine(private val app: UltimateApp) {
     // ---- speaking
 
     private fun say(c: Call, after: Long = 0, testing: Boolean = false, then: () -> Unit = {}) { scope?.launch { delay(after); mouth.withLock { val w = WhisperTalk.write(c); val long = w.size * 1000L / WhisperCode.RATE; val t = track(w.size, stream = false, rate = WhisperCode.RATE, stereo = false) ?: return@withLock
-        try { t.write(ShortArray(w.size) { (w[it] * 32_767).toInt().toShort() }, 0, w.size); self = testing; if (!testing) deafUntil = System.currentTimeMillis() + long + 350; _state.update { it.copy(speaking = true) }; t.play(); delay(long + 250) } finally { _state.update { it.copy(speaking = false) }; runCatching { t.stop() }; t.release() } }; then() } }
-    fun whosThere() { val t = talk ?: return; _state.update { it.copy(asking = true, birds = emptyList()) }; say(t.ask(System.currentTimeMillis())); scope?.launch { delay(2_500 + SLOT * (names().size + 1)); _state.update { it.copy(asking = false) } } }
+        try { t.write(ShortArray(w.size) { (w[it] * 32_767).toInt().toShort() }, 0, w.size); self = testing; if (!testing) deafUntil = System.currentTimeMillis() + long + 200; _state.update { it.copy(speaking = true) }; t.play(); delay(long + 250) } finally { _state.update { it.copy(speaking = false) }; runCatching { t.stop() }; t.release() } }; then() } }
+    fun whosThere() { val t = talk ?: return; _state.update { it.copy(asking = true, birds = emptyList()) }; say(t.ask(System.currentTimeMillis())); scope?.launch { delay(2_500 + FIRST + SLOT * (names().size + 1)); _state.update { it.copy(asking = false) } } }
     fun send(text: String, open: Boolean) { val t = talk; val now = System.currentTimeMillis(); if (text.isBlank() || (!open && t == null)) return; val cut = WhisperTalk.cut(text, if (open) WhisperCode.MOST else WhisperTalk.TEXT); hear(Said(null, cut, now, mine = true, open = open)); say(if (open || t == null) Call.Open(cut) else t.seal(cut, now)) }
     /** Three times over, since nobody may be close at the first. */
     fun sos(text: String) { val s = Call.Sos(WhisperTalk.cut(text, WhisperCode.MOST)); hear(Said(null, s.text, System.currentTimeMillis(), mine = true, open = true, sos = true)); repeat(3) { say(s) } }
@@ -105,5 +105,5 @@ class WhisperEngine(private val app: UltimateApp) {
     /** Whether the media volume is too low for another phone to hear. */
     fun quiet(): Boolean = app.getSystemService(AudioManager::class.java).let { it.getStreamVolume(AudioManager.STREAM_MUSIC) < it.getStreamMaxVolume(AudioManager.STREAM_MUSIC) * 0.5f }
 
-    companion object { const val BLOCK = 4_800; const val STEPS = 96; const val LINES = 60; const val LOW = 14_000.0; const val HIGH = 22_000.0; const val SLOT = 1_350L }
+    companion object { const val BLOCK = 4_800; const val STEPS = 96; const val LINES = 60; const val LOW = 14_000.0; const val HIGH = 22_000.0; /** After speaking, a phone is deaf for a moment. The others wait that out, so nobody is missed. */ const val FIRST = 600L; const val SLOT = 1_650L }
 }

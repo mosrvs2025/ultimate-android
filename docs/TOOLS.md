@@ -1,6 +1,6 @@
 # Every tool
 
-**60** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**61** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -62,5 +62,6 @@
 | **Video to audio** | Pull the sound out of a video as MP3, plus cut, convert, speed up and join audio | yes |
 | **Walk with friends** | Tell your friends in Discord or Telegram when you start walking |  |
 | **Watch** | Control the phone from your watch: flick, twist and shake, or tap its buttons |  |
+| **Whisper** | Your phones find and message each other by sound, with no network |  |
 | **World Scan** | Walk a street, map it in 3D, and improve it every time you return |  |
 | **You** | How you're doing: body, mind, days and what your phone knows | yes |
