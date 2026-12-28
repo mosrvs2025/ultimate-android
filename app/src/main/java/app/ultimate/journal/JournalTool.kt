@@ -57,6 +57,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ultimate.UltimateApp
+import app.ultimate.alfie.Meaning
 import app.ultimate.alfie.near
 import app.ultimate.alfie.NotesReader
 import app.ultimate.core.LibraryItem
@@ -170,6 +171,7 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
                             DropdownMenuItem({ Text(if (locked) "Unlock for good" else "Lock with my finger or PIN") }, { menu = false; locked = !locked; JournalStore.lock(c, locked); scope.launch { snack.showSnackbar(if (locked) "Locked from now on. Alfie can add pages, but not read them." else "It opens without asking now.") } }, leadingIcon = { Icon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, null) })
                             if (days.isNotEmpty() || all.isNotEmpty()) DropdownMenuItem({ Text("Share this sky") }, { menu = false; scope.launch { val f = withContext(Dispatchers.IO) { runCatching { val (b, n) = fonts(c); val x = Poster.draw(all, days, month, zone, b, n); File(File(c.cacheDir, "exports").apply { mkdirs() }, "my-sky-$month.png").also { f -> f.outputStream().use { x.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }.getOrNull() }
                                 if (f == null) snack.showSnackbar("That picture couldn't be made") else { val u = FileProvider.getUriForFile(c, "${c.packageName}.files", f); c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, u) }, null)) } } }, leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) })
+                            if (Meaning.engine?.ready(c) == true) DropdownMenuItem({ Text("Remove finding by meaning") }, { menu = false; scope.launch { Meaning.engine?.remove(c); snack.showSnackbar("Removed. Searching finds the exact words again.") } }, leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) })
                             if (waiting.isNotEmpty()) DropdownMenuItem({ Text("Copy in ${waiting.size} quick ${if (waiting.size == 1) "note" else "notes"}") }, { menu = false; scope.launch { val n = withContext(Dispatchers.IO) { waiting.count { store.put(JournalPage(0, it.id, it.text)) != null } }; snack.showSnackbar("$n copied in. They're still on your home screen too.") } }, leadingIcon = { Icon(Icons.Rounded.StickyNote2, null) })
                         } }
                 }

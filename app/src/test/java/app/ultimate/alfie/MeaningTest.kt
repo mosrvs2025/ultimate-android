@@ -37,7 +37,8 @@ class MeaningTest {
         MeaningIndex.trim(c, "t", emptyList()); assertTrue(java.io.File(c.noBackupFilesDir, "meanings").listFiles().orEmpty().none { it.name.startsWith("t.") })
     }
     @Test fun `only what stands out is shown`() {
-        fun v(a: Float, b: Float) = MeaningMath.small(floatArrayOf(a, b)); val q = v(1f, 0f)
+        fun v(a: Float, b: Float) = MeaningMath.small(floatArrayOf(a, b))
+        val q = v(1f, 0f)
         assertEquals(listOf(1L, 2L), MeaningMath.closest(q, mapOf(1L to listOf(v(1f, 0.05f)), 2L to listOf(v(0f, 1f), v(1f, 0.3f)), 3L to listOf(v(1f, 0.8f))), 5)); assertEquals(emptyList<Long>(), MeaningMath.closest(q, mapOf(3L to listOf(v(0.2f, 1f))), 5)); assertEquals(emptyList<Long>(), MeaningMath.closest(q, emptyMap(), 5))
     }
     @Test fun `a long page is read in pieces`() {

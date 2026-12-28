@@ -1,6 +1,6 @@
 # Models worth adding · December 28, 2026
 
-From Hugging Face's `litert-community` (589 models then) and searches per job. Sizes and licences are from the repositories. Speeds are the publishers' own, on a Galaxy S26. **Nothing here has been run in the app or on our phones yet.**
+From Hugging Face's `litert-community` (589 models then) and searches per job. Sizes and licences are from the repositories. Speeds are the publishers' own, on a Galaxy S26. **The first one is in the app since 3.87.0 (journal and chats; photos not yet). Nothing here has been timed on our phones yet.**
 
 | Order | Model | Size, licence | For | Today | What it takes |
 |---|---|---|---|---|---|

@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.87.0", listOf(
+            "Your journal finds what you meant. Look for when my leg hurt, and there is the day you wrote that your knee was killing you.",
+            "Our chats too. What only comes close is under its own heading, so you know it isn't the exact words.",
+            "Ask me about something you wrote, in your own words, and I look the same way. Only when your journal isn't locked and I may read it.",
+            "It takes one download of 165 MB, only when you ask for it, in Ultimate Plus. After that it all happens on your phone. You can remove it in the journal's menu.",
+            "On your watch, long answers aren't cut off anymore: turn the crown to read on. Watch 1.35.0.",
+        ), tries = listOf("orb")),
         Entry("3.86.0", listOf(
             "Ask me about a day to come. Do I need to leave early tomorrow? I look at your calendar and the weather together, and tell you when you are free and whether it is wet when you have to go.",
             "Two days in one question. Did I walk more yesterday than Friday? Your phone does the math, so I get it right.",

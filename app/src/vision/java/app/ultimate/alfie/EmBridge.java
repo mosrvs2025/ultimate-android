@@ -16,6 +16,10 @@ public final class EmBridge implements AutoCloseable {
         engine = new EmbeddingEngine(new EmbeddingEngineConfig(model, new Backend.CPU(), null, null, cache, null, 256, null, null));
         engine.initialize();
     }
-    public float[] vector(String text) { return engine.computeEmbedding(Collections.singletonList(new InputData.Text(text)), how).getEmbedding(); }
+    /** Some writing takes many more pieces than its length says, and too many is an error, not a cut. The beginning then stands for the rest. */
+    public float[] vector(String text) {
+        try { return engine.computeEmbedding(Collections.singletonList(new InputData.Text(text)), how).getEmbedding(); }
+        catch (RuntimeException e) { if (text.length() < 24) throw e; return vector(text.substring(0, text.offsetByCodePoints(0, text.codePointCount(0, text.length()) / 2))); }
+    }
     @Override public void close() { engine.close(); }
 }
