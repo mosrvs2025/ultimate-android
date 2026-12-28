@@ -104,6 +104,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     /** The last few turns of a chat with Alfie: in memory only, gone after five quiet minutes. */
     private val history = Conversation()
+    /** He gets ready while you talk. */
+    fun wake() { LocalChat.engine?.wake(app, history) }
     /** Which saved chat this talk is, or 0 when nothing was said yet. */
     val chatId get() = history.id
     /** Goes on where you were, typed or spoken. */

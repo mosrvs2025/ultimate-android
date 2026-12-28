@@ -85,6 +85,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import androidx.compose.ui.text.style.TextOverflow
 import kotlinx.coroutines.launch
 
 /** Talking with him, typed. What you hint at he offers to do, and it happens when you tap. */
@@ -142,7 +143,7 @@ private fun Talk(draft: String, going: Long, opened: String?, onManage: () -> Un
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val memory = remember { Conversation(stays = true) }; val lines = remember { mutableStateListOf<Line>() }
     val helper = remember { (c.applicationContext as UltimateApp).let { VoiceHelper(it, LauncherRepo.shared(it)) } }
     var growing by remember { mutableStateOf<String?>(null) }; var work by remember { mutableStateOf<Job?>(null) }
-    LaunchedEffect(Unit) { LocalChat.engine?.wake(c); helper.look() }
+    LaunchedEffect(Unit) { LocalChat.engine?.wake(c, memory); helper.look() }
     var lab by remember { mutableStateOf<String?>(null) }; var past by remember { mutableStateOf(false) }; var diary by remember { mutableStateOf(opened) }; val saved by ChatStore.all.collectAsState()
     LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.load(c); ScreenDays.runCatching { note(c) } } }
     fun pickUp(x: Chat) { memory.resume(x, android.os.SystemClock.elapsedRealtime()); lines.clear(); x.lines.takeLast(80).forEach { l -> lines += Line(l.mine, l.text, from = l.from.map { Note(it, it.sees) }) } }

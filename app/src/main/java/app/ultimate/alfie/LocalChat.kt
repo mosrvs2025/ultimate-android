@@ -5,8 +5,8 @@ import android.content.Context
 /** His brain: a language model that runs on this phone and nowhere else. Only in the editions that carry the runner. */
 internal interface LocalChat {
     fun ready(context: Context): Boolean
-    /** Loads it ahead of the question, so the first answer comes sooner. */
-    fun wake(context: Context)
+    /** Loads it ahead of the question, and has it read its instructions and the talk so far, so the first word comes sooner. */
+    fun wake(context: Context, history: Conversation? = null)
     /** What you meant, as one of the commands he knows; null when it was just talk. */
     suspend fun meant(context: Context, input: String): String?
     /** [grows] gets the answer so far, as it is made. */
