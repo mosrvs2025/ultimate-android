@@ -72,6 +72,7 @@ object ExportDiagnosis {
             if (speeds.any { it != 1f }) add("speed ${speeds.first()}-${speeds.last()}")
             if (project.clips.any { it.rotation != 0 }) add("rotated")
             if (project.clips.any { it.volume == 0f }) add("muted clip")
+            if (project.clips.any { it.clean }) add("cleaned sound")
             if (project.layers.isNotEmpty()) add("${project.layers.size} layer${if (project.layers.size == 1) "" else "s"}")
             if (project.music != null) add("music")
             if (project.fadeInMs > 0 || project.fadeOutMs > 0) add("fades")

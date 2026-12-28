@@ -74,6 +74,14 @@ name where we have assigned one. Tested in `ConversationNotesTest`.
 - **Take out silences** (`SilencePlan`, `RecorderManager.removeSilences`): levels per 100 ms from 5-minute decoded windows; silences of 1.5 s
   or more become 0.4 s (removed at the very start and end); `AacRemux.copyRanges` joins the kept stretches frame for frame. Bookmarks and
   transcript lines are mapped through the cuts (`SilencePlan.map`, `mapSpan`).
+- **Take out wind and noise** (3.92.0, Ultimate+; `audio/engine/Hush.kt`, `HushNets`, `RecorderManager.clean`): GTCRN (MIT, 0.5 MB, in the app)
+  on ONNX Runtime cleans 16 ms at a time, up to 8 kHz. Everything above is turned down as much as the model turned down the band just below it, so
+  voices keep their brightness. As many samples come out as went in, so marks and the transcript keep their times. Measured on a computer with six
+  short clips of read speech: equally loud wind left the speech 6 dB above what remained, hiss 10, hum 7, rattle 15; clean speech came out almost
+  the same. Real wind over a phone's microphone has not been measured. Not for music. The same switch is in Video to audio and in the video
+  editor's Volume panel, where the preview plays it live (`HushProcessor`).
+- **From the watch** (`watch/WatchTape.kt`, `TapeWire`): needs "Watch controls the phone". Starting opens a screen on the phone that says it is
+  recording, over the lock screen too; without "Display over other apps" a notification asks for a tap. It never records unseen.
 - **Spectrogram** (`Spectro`, `SoundTools`): 30 s around the playhead at 16 kHz, Hann-windowed 512-point FFT every 256 samples, -90 to -10 dB.
 - **Speed, loudness, format** opens the recording in Video to audio, which already does speed, normalise, fades, filters and formats.
 

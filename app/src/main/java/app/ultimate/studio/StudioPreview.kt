@@ -54,7 +54,9 @@ fun StudioPreview(
 ) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val video = remember { ExoPlayer.Builder(context).build() }
+    // Read by the player's own thread for every bit of sound, so the switch is heard while it plays.
+    val cleaning = remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    val video = remember { ExoPlayer.Builder(context, CleanSound(context, cleaning)).build() }
     val music = remember { ExoPlayer.Builder(context).build() }
     val located = Timeline.locate(project, playheadMs)
     val clip = located?.first
@@ -93,7 +95,8 @@ fun StudioPreview(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    val key = clip?.let { PictureKey(it.copy(volume = 1f), Moves.joins(project, it), project.shape, project.fillCanvas, project.shortSide) }
+    androidx.compose.runtime.SideEffect { cleaning.set(clip?.clean == true) }
+    val key = clip?.let { PictureKey(it.copy(volume = 1f, clean = false), Moves.joins(project, it), project.shape, project.fillCanvas, project.shortSide) }
     LaunchedEffect(key) {
         if (clip == null) { video.stop(); loadedId = null; return@LaunchedEffect }
         // Typing a title changes the picture on every key; wait for a pause before rebuilding it.
@@ -203,5 +206,15 @@ object PreviewError {
         while (root.cause != null && root.cause !== root && depth < 8) { root = root.cause!!; depth++ }
         val why = if (root === error) error.message ?: "no details" else "${root.javaClass.simpleName}: ${root.message ?: "no details"}"
         return "Preview couldn't play this clip ($code): $why"
+    }
+}
+
+/** The preview's sound goes through the same cleaner as the export, where there is one. */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+private class CleanSound(private val own: android.content.Context, private val on: java.util.concurrent.atomic.AtomicBoolean) : androidx.media3.exoplayer.DefaultRenderersFactory(own) {
+    override fun buildAudioSink(context: android.content.Context, enableFloatOutput: Boolean, enableAudioTrackPlaybackParams: Boolean): androidx.media3.exoplayer.audio.AudioSink? {
+        if (!app.ultimate.audio.engine.HushNets.able()) return super.buildAudioSink(context, enableFloatOutput, enableAudioTrackPlaybackParams)
+        val clean = HushProcessor({ app.ultimate.audio.engine.HushNets.open(own) }, sure = false) { on.get() }
+        return androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(context).setAudioProcessors(arrayOf(clean)).setEnableFloatOutput(enableFloatOutput).setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams).build()
     }
 }

@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.92.0", listOf(
+            "Your recordings can lose the wind, the hum and the rattle. Open one, and under Sound tap Take out wind and noise.",
+            "It keeps the voices and makes a new recording; the original stays as it was. It happens on your phone, nothing is sent anywhere.",
+            "The video editor has it too: tap Volume on a clip, and switch it while it plays to hear the difference.",
+            "Video to audio can do it as well, for anything with talking in it. Not for music: it would take that out too.",
+            "New on your watch: Recorder. Start a recording on your phone, mark a moment and stop, all from your wrist. Watch 1.40.0.",
+        ), tries = listOf("recorder")),
         Entry("3.91.0", listOf(
             "Alfie learns how your days usually go, and only speaks up when today is different. He needs a week or two first.",
             "No alarm on a night you nearly always have one? He tells you, and sets up the usual time with one tap.",

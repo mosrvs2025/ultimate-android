@@ -15,6 +15,7 @@ import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,7 +36,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * What can be done to a recording's sound, each making a new file and leaving the original as it is: take out long silences here,
+ * What can be done to a recording's sound, each making a new file and leaving the original as it is: take out long silences or wind and noise here,
  * look at its spectrogram, or open it in Video to audio for speed, loudness (normalise), fades, filters and other formats.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -48,6 +49,7 @@ fun SoundTools(m: RecorderManager, rec: Recording, positionMs: Long) {
     var note by remember { mutableStateOf<String?>(null) }
     var spectro by remember(rec.uri) { mutableStateOf<Pair<Long, ImageBitmap>?>(null) }
     var drawing by remember { mutableStateOf(false) }
+    val cleaning by m.cleaning.collectAsState()
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text("Sound", style = MaterialTheme.typography.titleSmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -60,6 +62,10 @@ fun SoundTools(m: RecorderManager, rec: Recording, positionMs: Long) {
                     busy = null
                 }
             }, enabled = busy == null) { Text("Take out silences") }
+            if (app.ultimate.audio.engine.HushNets.able()) OutlinedButton({
+                note = null
+                m.clean(rec) { r -> note = r.fold({ "Saved “${it.name}” without the wind and noise. The original is unchanged." }, { "Couldn't clean it: ${it.message}" }) }
+            }, enabled = cleaning == null) { Text(if (cleaning?.first == rec.uri) "Cleaning…" else "Take out wind and noise") }
             OutlinedButton({
                 drawing = true; note = null
                 scope.launch {
@@ -72,7 +78,7 @@ fun SoundTools(m: RecorderManager, rec: Recording, positionMs: Long) {
                 OutlinedButton({ ult.shell.open(audio, ToolLaunch(uris = listOf(Uri.parse(rec.uri)))) }) { Text("Speed, loudness, format…") }
             }
         }
-        busy?.let { LinearProgressIndicator({ it }, Modifier.fillMaxWidth()) }
+        (cleaning?.takeIf { it.first == rec.uri }?.second ?: busy)?.let { p -> LinearProgressIndicator({ p }, Modifier.fillMaxWidth()) }
         spectro?.let { (from, img) ->
             Image(img, "Spectrogram from ${formatDuration(from)}: low pitches at the bottom, high at the top, louder is brighter", Modifier.fillMaxWidth().height(140.dp).clip(RoundedCornerShape(12.dp)), contentScale = ContentScale.FillBounds)
             Text("${formatDuration(from)} to ${formatDuration(from + 30_000)} · 0 to 8 kHz, louder is brighter", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

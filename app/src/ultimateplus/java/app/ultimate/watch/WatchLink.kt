@@ -67,6 +67,7 @@ object WatchLink {
         if (WatchPics.receive(app, text)) return
         if (WatchDevices.receive(app, text)) return
         if (WatchNow.receive(app, text)) return
+        if (WatchTape.receive(app, text)) return
         if (WatchWave.receive(app, text)) return
         if (WatchWand.receive(app, text)) return
         if (WatchTaps.receive(app, text)) return

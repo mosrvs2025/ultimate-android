@@ -79,6 +79,7 @@ internal enum class Planet(val label: String, val line: String, val hue: Color, 
     Update("Update", "A new version is ready", Color(0xFF3DDCD0), UpdateActivity::class.java),
     Music("Music", "Play, skip, louder", Color(0xFFFF7AB8), MusicActivity::class.java),
     Moment("Save moment", "Time, place and song", Color(0xFFFFC46B), KeepActivity::class.java),
+    Tape("Recorder", "Your phone listens, you mark", Color(0xFFFF6B7A), TapeActivity::class.java),
     People("Who needs me", "Feel how many matter", Color(0xFF7DB8FF), GlanceActivity::class.java),
     Cameras("Cameras", "See them live", Color(0xFF6BE3C6), CamsActivity::class.java),
     Pictures("Pictures", "Turn through your frame", Color(0xFFFFB38A), PicsActivity::class.java),
@@ -221,6 +222,7 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Update -> { line(0f, -0.9f, 0f, 0.4f); line(-0.5f, -0.05f, 0f, 0.45f, 0.5f, -0.05f); line(-0.8f, 0.95f, 0.8f, 0.95f) }
         Planet.Music -> { line(-0.35f, 0.65f, -0.35f, -0.75f, 0.75f, -0.95f, 0.75f, 0.45f); dot(-0.62f, 0.65f, 0.32f); dot(0.48f, 0.45f, 0.32f) }
         Planet.Moment -> line(-0.6f, -0.9f, 0.6f, -0.9f, 0.6f, 0.95f, 0f, 0.4f, -0.6f, 0.95f, close = true)
+        Planet.Tape -> { line(-0.32f, -0.55f, -0.32f, 0f, 0f, 0.3f, 0.32f, 0f, 0.32f, -0.55f, 0f, -0.9f, close = true); line(-0.7f, 0f, -0.45f, 0.5f, 0f, 0.65f, 0.45f, 0.5f, 0.7f, 0f); line(0f, 0.65f, 0f, 0.98f) }
         Planet.People -> { dot(0f, -0.45f, 0.42f); line(-0.8f, 0.85f, -0.6f, 0.35f, 0.6f, 0.35f, 0.8f, 0.85f) }
         Planet.Cameras -> { line(-0.95f, -0.5f, 0.35f, -0.5f, 0.35f, 0.55f, -0.95f, 0.55f, close = true); line(0.35f, -0.05f, 0.95f, -0.45f, 0.95f, 0.5f, 0.35f, 0.1f) }
         Planet.Pictures -> { line(-0.95f, -0.75f, 0.95f, -0.75f, 0.95f, 0.75f, -0.95f, 0.75f, close = true); line(-0.6f, 0.4f, -0.15f, -0.15f, 0.2f, 0.2f, 0.45f, -0.02f, 0.65f, 0.4f); dot(0.4f, -0.38f, 0.17f) }
