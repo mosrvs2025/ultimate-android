@@ -4,14 +4,14 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.77.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.78.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.77.0**, versionCode **285** (`app/build.gradle.kts`) |
+| Version | **3.78.0**, versionCode **286** (`app/build.gradle.kts`) |
 | Watch app | **1.28.0**, versionCode **29** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
@@ -210,6 +210,7 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**Try it with me** (3.78.0, both full editions, top of What's new): `orb/Tries.kt` has the list of things to try with their steps, what was answered and the report; `home/TryPanel.kt` draws it. `Fresh.did` tells it that a thing really happened, and he asks a little later. When a release changes something that was said not to work, set `changed` on its `Trial` and it is asked again. New features worth a real test get a `Trial`.
 **Count my runs** (3.77.0, both full editions, on the shift page): `shift/Feel.kt` turns accelerometer and gyroscope into looks of four seconds that are the same whichever way the phone lies, learns named things from one-minute lessons, tells the likeliest story of a shift and counts runs, with "unknown" for what is unlike every lesson. `FeelService` listens only for a lesson or, after your switch, while a shift runs, with its notification; the sensors keep their readings and wake the phone every 20 seconds where they can. `FeelStore` keeps the last 30 shifts. `FeelPanel` teaches and plays back. Tested with made-up pockets, not yet at work.
 
 **Whisper** (3.76.0, Ultimate+ only): `WhisperCode` turns up to 96 bytes into tones between 17 and 19.8 kHz with error correction, `WhisperEar` listens on and on, `WhisperTalk` proves who is speaking with the Octopus Mesh code (a challenge and an answer, so a recording of an old answer is worthless) and seals private messages, `Birdcall` gives every device its song, `Lower` brings high sounds down and `Hums` knows steady sounds by what you named them. `WhisperEngine` has the microphone and speaker, only while `WhisperTool` is showing. Tested with made-up rooms, noise and echoes, not yet on real phones: range depends on each phone's speaker and microphone.

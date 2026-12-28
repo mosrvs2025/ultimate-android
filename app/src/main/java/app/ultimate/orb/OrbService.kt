@@ -1015,6 +1015,8 @@ class OrbService : Service() {
             think(Thought(ThoughtKind.Work, "park:${p.atMs}", ParkTalk.say(p), when { p.done -> emptyList(); p.sure -> listOf(Choice("Still driving", ThoughtDo.Parked, "no"))
                 else -> listOf(Choice("Yes, finish up", ThoughtDo.Parked, "yes"), Choice("Still driving", ThoughtDo.Parked, "no")) }, if (p.done) Mood.Happy else Mood.Curious), if (p.done) 4_000 else if (p.sure) left.coerceIn(1_000, 10_000) else 20_000)
         } }
+        // The steps on the way, and how it went. If now is a bad time, the page asks when you come back to it.
+        scope.launch { Tries.say.collect { t -> if (!DayReader.busy(this@OrbService, wide())) think(t, if (t.key.startsWith("try:")) 14_000 else 30_000) } }
         scope.launch { ShiftKeeper.say.collect { r -> think(Thought(ThoughtKind.Work, r.key, r.text, r.choices.map { (l, a) -> Choice(l, ThoughtDo.Work, a) }, if (r.asks) Mood.Curious else Mood.Happy), 25_000) } }
         scope.launch { Reminders.ringing.collect { r -> if (r != null) { Reminders.ringing.value = null; if (!DayReader.busy(this@OrbService, wide())) think(Thoughts.reminder(r), 30_000) } } }
         scope.launch {
@@ -1156,6 +1158,7 @@ class OrbService : Service() {
             ThoughtDo.Keep -> { goAway(); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "keeps").putExtra(MainActivity.EXTRA_QUERY, c.arg).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this) }
             ThoughtDo.Unkeep -> { c.arg.toLongOrNull()?.let { Keeps.get(this).remove(it); Keeps.get(this).forget(it) }; think(Thought(t.kind, t.key + ":ok", "Okay, I let it go.", mood = Mood.Calm), 2_600) }
             ThoughtDo.Made -> { goAway(); Maker.last?.let { made(it, c.arg) } }
+            ThoughtDo.Verdict -> { val id = c.arg.substringBefore(':'); val v = Verdict.valueOf(c.arg.substringAfter(':')); Tries.answer(this, id, v); think(TryTalk.after(id, v), 12_000) }
             ThoughtDo.Tried -> { Fresh.did(this, c.arg); think(Thought(t.kind, t.key + ":ok", "Nice! I won't bring it up again.", mood = Mood.Happy), 3_200) }
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }

@@ -109,6 +109,7 @@ internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp,
     when (page) {
         SettingsPage.About -> {
             item(key = "version") { AboutHero(app, ink) }
+            if (BuildConfig.HAS_ORB) item(key = "try") { TryPanel(app, ink, onPage) }
             // What's new, right under the version it is about; then every version before it.
             news.news.forEach { e -> item(key = "new" + e.version) { NewsCard(app, e, ink, onPage) } }
             item(key = "history") { HistoryHead(news, ink) }

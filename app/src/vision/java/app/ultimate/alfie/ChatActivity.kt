@@ -165,6 +165,7 @@ private fun Talk(draft: String, going: Long, opened: String?, onManage: () -> Un
         // His own news and his wardrobe are answered from the app itself, never guessed.
         when (helper.understand(listOf(said))) {
             Say.News -> { lines += Line(true, said); scope.launch { val r = helper.run(Say.News); lines += Line(false, r.title + "\n\n" + r.detail, tools.firstOrNull { t -> r.rows.any { it.title == "Try " + t.title } }?.let { "open " + it.title }) }; return }
+            Say.Try -> { lines += Line(true, said); scope.launch { val r = helper.run(Say.Try); lines += Line(false, r.title + "\n\n" + r.detail + "\n\nTap my version number in settings and I'll take you through it.") }; return }
             Say.Wardrobe -> tools.firstOrNull { it.id == "orb" }?.let { t -> lines += Line(true, said); lines += Line(false, "Outfits, colors, my name and how I talk are all on my page.", "open " + t.title); return }
             else -> Unit
         }

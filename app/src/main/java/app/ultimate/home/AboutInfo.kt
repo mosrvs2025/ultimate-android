@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.78.0", listOf(
+            "Let's try the new things together. I show you one at a time, take you there and ask how it went.",
+            "Alfie notices when you've done it and asks if it worked. If he misses it, the page asks when you come back.",
+            "When something doesn't work, say what you saw. Everything you found goes into one report, and it only goes where you send it.",
+            "Not sure what's new? Ask Alfie \"what should I try?\"",
+        ), tries = listOf("orb")),
         Entry("3.77.0", listOf(
             "Your phone can now learn what your work feels like and count your runs, from your pocket.",
             "Teach it: pick something like Pushing carts, put the phone away, and do it for one minute. It buzzes when it starts and when it's done.",

@@ -70,6 +70,8 @@ import app.ultimate.orb.RemindWhen
 import app.ultimate.orb.Reminders
 import app.ultimate.inbox.Cheers
 import app.ultimate.orb.CheerNews
+import app.ultimate.orb.Tries
+import app.ultimate.orb.TryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
@@ -133,6 +135,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Look -> if (!Lens.here) VoiceReply("My camera isn't part of this app") else VoiceReply("Show me", spoken = "", done = true) { open(Lens.page(app)) }
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.News -> news()
+        Say.Try -> trying()
         Say.Wardrobe -> { Fresh.did(app, "wardrobe"); VoiceReply("Dress me up", "Outfits, colors, my name and how I talk", done = true) { tool("orb") } }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
@@ -209,6 +212,13 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         val e = Changelog.recent(BuildConfig.VERSION_NAME, 1).firstOrNull() ?: return VoiceReply("You're on ${BuildConfig.VERSION_NAME}")
         val rows = e.tries.mapNotNull { id -> app.tools.firstOrNull { it.id == id } }.take(2).map { t -> AskRow("Try ${t.title}", t.tagline) { tool(t.id) } }
         return VoiceReply("New in ${e.version}", e.notes.take(2).joinToString("\n\n"), rows + AskRow("Everything that's new", "${e.notes.size} things, and every version before") { open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }, spoken = "Here's what's new. ${e.notes.first()}")
+    }
+
+    /** The next new thing to try, and the page that leads you through it. */
+    private fun trying(): VoiceReply {
+        val s = Tries.state(app).value ?: TryState(); val t = Tries.open(s, app.tools.mapTo(HashSet()) { it.id }).firstOrNull()
+        val row = AskRow(if (t == null) "Send how it went" else "Start", "Try it with me") { open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }
+        return if (t == null) VoiceReply("You've tried them all", "", listOf(row)) else VoiceReply(t.title, t.steps.mapIndexed { i, x -> "${i + 1}. $x" }.joinToString("\n"), listOf(row), spoken = "Let's try this: ${t.title}." + (t.need?.let { " You need: ${it.replaceFirstChar(Char::lowercase)}." } ?: ""))
     }
 
     private fun dress(d: Dress): VoiceReply {
