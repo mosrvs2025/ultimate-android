@@ -7,6 +7,7 @@ import app.ultimate.orb.Called
 import app.ultimate.orb.Thought
 import app.ultimate.orb.Travel
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -38,6 +39,21 @@ object WatchAlfie : Travel.Place {
             else -> return "not there"
         }
     }
+    // ---- You talk with him on your wrist: the watch hears you, he thinks here, and only the answer goes back.
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main); private var job: kotlinx.coroutines.Job? = null; private var helper: app.ultimate.voice.VoiceHelper? = null
+    private fun asked(a: UltimateApp, said: String) {
+        if (said.isEmpty()) return
+        WatchLink.sendToWatch(a, "alfie:hm"); app.ultimate.orb.Fresh.did(a, "wrist"); job?.cancel()
+        job = scope.launch {
+            val awake = a.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ultimate:alfie-wrist").apply { acquire(60_000) }
+            try {
+                val h = helper ?: app.ultimate.voice.VoiceHelper(a, app.ultimate.launcher.LauncherRepo.shared(a)).also { it.afar = true; helper = it }; h.look()
+                val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { app.ultimate.voice.FromAfar.short(it.title, it.detail) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
+                WatchLink.sendToWatch(a, "alfie:told:" + (told?.ifBlank { null } ?: "I lost my train of thought. Ask me again?"))
+            } finally { if (awake.isHeld) awake.release() }
+        }
+    }
+
     override fun say(t: Thought) { app?.let { WatchLink.sendToWatch(it, "alfie:say:${t.mood.name}:${t.text.take(160)}") } }
 
     /** True when it was about him. */
@@ -52,6 +68,7 @@ object WatchAlfie : Travel.Place {
             "home" -> { open = false; Travel.closed(a, id) }
             // Thrown through the edge of the watch: in here, or word back why not.
             "hop" -> Travel.hop(a, id, label, p.getOrNull(2), p.getOrNull(3)).let { WatchLink.sendToWatch(a, if (it == null) "alfie:there" else "alfie:stay:$it") }
+            "ask" -> asked(a, text.removePrefix("alfie:ask:").trim().take(400))
             "in" -> { open = true; answer?.complete(null) }
             "no" -> { open = false; answer?.complete(text.removePrefix("alfie:no:").ifEmpty { "it can't" }) }
         }

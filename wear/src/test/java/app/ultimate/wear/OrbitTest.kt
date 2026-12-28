@@ -45,7 +45,7 @@ class GlobeTest {
 @Config(sdk = [34], qualifiers = "w240dp-h240dp-round-watch-xhdpi", application = android.app.Application::class)
 class WatchPagesTest {
     /** One test for all of them: after the first test in a run the simulator loses Compose's frames, and later pages would stay at their first moment. */
-    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera() }
+    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers() }
     private fun page(name: String, after: Long = 2_500, content: @Composable () -> Unit) {
         // Frames 16 ms apart, as on a watch; by default the simulator draws without time passing, and nothing that moves in arrives.
         ShadowChoreographer.setPaused(true); ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
@@ -55,6 +55,11 @@ class WatchPagesTest {
     }
     private val planets = Planet.entries - Planet.Update
     @Composable private fun home(front: Planet, news: String? = null, song: String? = null, all: List<Planet> = planets) { val sky = remember { WatchSky() }; WatchPage(0.35f, sky) { GlobeHome(all, front, "8:24", news, sky, true, {}, {}, {}, song) } }
+    /** Words from the phone arrive while his page is up, as they do on a wrist. */
+    @Composable private fun him(vararg w: Alfie.Word) { androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(1_200); w.forEach { Alfie.words.tryEmit(it) } }; AlfiePage({}) {} }
+    private fun hisHint() = page("watch-alfie-hint", 2_000) { him() }
+    private fun heThinks() = page("watch-alfie-thinks", 3_000) { him(Alfie.Word.Sent, Alfie.Word.Thinks) }
+    private fun heAnswers() = page("watch-alfie-answers", 3_000) { him(Alfie.Word.Sent, Alfie.Word.Thinks, Alfie.Word.Told("Probably the late shift yesterday, and then you slept badly. Go easy on yourself today, okay?")) }
     private fun home() = page("watch-home") { home(Planet.Moment) }
     private fun homeWithMusic() = page("watch-home-music") { home(Planet.Music, song = "Midnight on the Water") }
     private fun homeWithAnUpdate() = page("watch-home-update") { home(Planet.Update, all = Planet.entries) }

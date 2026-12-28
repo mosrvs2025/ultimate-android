@@ -117,7 +117,10 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         return all.firstOrNull() .takeIf { it !is Say.Question } ?: all.drop(1).firstOrNull { it is Say.Play && it.app != null || it is Say.Open || it is Say.Dash || it is Say.Media } ?: all.firstOrNull() ?: Say.Stop
     }
 
-    suspend fun run(s: Say): VoiceReply = when (s) {
+    /** You ask from your watch and the phone may be in your pocket: answers, notes, reminders and music, and nothing that opens or calls. Also for what his brain makes of your words. */
+    var afar = false
+    suspend fun run(s: Say): VoiceReply = if (afar && !FromAfar.fits(s)) VoiceReply("That one needs your phone") else does(s)
+    private suspend fun does(s: Say): VoiceReply = when (s) {
         is Say.Play -> play(s)
         is Say.Media -> media(s.key)
         is Say.Volume -> { val a = app.getSystemService(AudioManager::class.java); repeat(kotlin.math.abs(s.steps)) { runCatching { a.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (s.steps > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0) } }
