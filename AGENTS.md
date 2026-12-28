@@ -48,12 +48,13 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.90.0**. Change this in the same pull request as the work.
+As of **3.91.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
+| **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
 | **Live talk**: he listens again by himself, you can cut in, and he sees through the camera while you talk (`voice/Live.kt`, `voice/Sight.kt`) | `claude/live-alfie`, [HELPER.md](docs/HELPER.md) | 3.67.0. Not tried on a phone yet |
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |

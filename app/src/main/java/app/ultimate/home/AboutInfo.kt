@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.91.0", listOf(
+            "Alfie learns how your days usually go, and only speaks up when today is different. He needs a week or two first.",
+            "No alarm on a night you nearly always have one? He tells you, and sets up the usual time with one tap.",
+            "He also says when the battery is much lower than usual for the hour, or when the sound is still off and you usually have it on.",
+            "What you often ask him around this time of day is there to tap when you open his chat.",
+            "On your watch, that question waits next to him too. One tap and he answers. Watch 1.39.0.",
+        ), tries = listOf("orb")),
         Entry("3.90.0", listOf(
             "Drive mode can watch that you stay awake. It's off until you turn it on, in Drive's settings.",
             "While the dash cam runs and the car moves, the front camera watches your eyes. If they stay shut for a second and a half, a loud alarm sounds.",

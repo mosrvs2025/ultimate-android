@@ -1064,11 +1064,14 @@ class OrbService : Service() {
                 // Slept or dark in between: the stretch of looking at the screen starts over.
                 if (!power.isInteractive || t - last > 150_000) since = t
                 last = t
+                // How the phone usually is at this hour, in a few numbers. He says something only when today is different.
+                val sight = if (power.isInteractive) withContext(Dispatchers.IO) { runCatching { val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+                    HunchStore.glimpse(this@OrbService, b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }, (b?.getIntExtra("plugged", 0) ?: 0) != 0).also { HunchStore.look(this@OrbService, it) } }.getOrNull() } else null
                 if (!power.isInteractive || app?.inApp?.value == true || thoughtView != null || bloomView != null || peekView != null || Buddy.voice.value != null || DayReader.busy(this@OrbService, wide())) continue
                 val said = withContext(Dispatchers.IO) { runCatching {
                     val b = registerReceiver(null, android.content.IntentFilter(Intent.ACTION_BATTERY_CHANGED))
                     val level = b?.let { it.getIntExtra("level", -1) * 100 / it.getIntExtra("scale", 100).coerceAtLeast(1) }?.takeIf { it >= 0 }
-                    val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt())
+                    val f = DayReader.read(this@OrbService, level, (b?.getIntExtra("plugged", 0) ?: 0) != 0, ((t - since) / 60_000).toInt()).copy(hunch = sight?.let { runCatching { HunchStore.tell(this@OrbService, it) }.getOrNull() })
                     val m = ThoughtStore.memory(this@OrbService)
                     Thoughts.pick(f, m, ThoughtStore.chatty(this@OrbService))?.also { ThoughtStore.save(this@OrbService, m.said(it, f)); if (it.kind == ThoughtKind.Cheer) CheerNews.told(this@OrbService, f.now); if (it.key.startsWith("updated:")) VersionSeen.seen(this@OrbService); if (it.kind == ThoughtKind.Fresh) f.fresh?.let { x -> Fresh.told(this@OrbService, x.id, f.now) }; f.waiting?.takeIf { w -> it.key.startsWith("again:${w.id}:") }?.let { w -> Reminders.get(this@OrbService).nagged(w.id) } }
                 }.getOrNull() } ?: continue
@@ -1209,7 +1212,10 @@ class OrbService : Service() {
             ThoughtDo.Done -> { c.arg.toLongOrNull()?.let { Reminders.get(this).done(it) }; think(Thought(t.kind, t.key + ":ok", "Nice, done!", mood = Mood.Happy), 3_200) }
             ThoughtDo.Later -> { c.arg.toLongOrNull()?.let { Reminders.get(this).later(it, 60) }; think(Thought(t.kind, t.key + ":ok", "Okay, I'll ask again in an hour", mood = Mood.Calm), 3_200) }
             ThoughtDo.Feel -> { val f = Feeling.valueOf(c.arg); ThoughtStore.feel(this, java.time.LocalDate.now().toString(), f); think(Thought(t.kind, t.key + ":ok", f.answer, mood = if (f == Feeling.Rough) Mood.Calm else Mood.Happy), 4_500) }
-            ThoughtDo.Alarm -> { goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
+            // Some phones keep the sound behind Do Not Disturb access; then its settings open.
+            ThoughtDo.Sound -> { val on = runCatching { getSystemService(android.media.AudioManager::class.java).let { it.ringerMode = android.media.AudioManager.RINGER_MODE_NORMAL; it.ringerMode == android.media.AudioManager.RINGER_MODE_NORMAL } }.getOrDefault(false); Fresh.did(this, "hunch")
+                if (on) think(Thought(t.kind, t.key + ":ok", "Sound's on", mood = Mood.Happy), 3_200) else { goAway(); runCatching { startActivity(Intent(android.provider.Settings.ACTION_SOUND_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) } }
+            ThoughtDo.Alarm -> { if (t.kind == ThoughtKind.Hunch) Fresh.did(this, "hunch"); goAway(); val at = java.time.Instant.ofEpochMilli(c.arg.toLong()).atZone(java.time.ZoneId.systemDefault())
                 // The clock app opens with the time filled in, for you to change or save.
                 runCatching { startActivity(Intent(android.provider.AlarmClock.ACTION_SET_ALARM).putExtra(android.provider.AlarmClock.EXTRA_HOUR, at.hour).putExtra(android.provider.AlarmClock.EXTRA_MINUTES, at.minute).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(this) }
             ThoughtDo.Work -> { val back = Shifts.get(this).act(c.arg); ShiftKeeper.wake(); if (back == null) goAway() else think(Thought(t.kind, t.key + ":ok", back, mood = Mood.Happy), if (back.length > 60) 9_000 else 3_200) }

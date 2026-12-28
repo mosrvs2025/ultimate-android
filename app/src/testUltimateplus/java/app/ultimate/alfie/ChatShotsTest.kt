@@ -96,4 +96,9 @@ class ChatShotsTest {
         PickStore.all.value = listOf(Pick(d.minusDays(1), "Your sister is called Ana.", "my sister Ana is coming over on Saturday", 1), Pick(d.minusDays(1), "You said: \u201CI can't stand fish\u201D", "no fish please, I can't stand fish", 1), Pick(d.minusDays(3), "You are training for a half marathon.", "I'm training for a half marathon in April", 2))
         try { show { BrainManage(listOf("my dog is called Rex"), {}, {}) {} }; compose.onNodeWithText("Learn from our chats").assertExists(); compose.onNodeWithText("Your sister is called Ana.").assertExists(); compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 0f) }; compose.mainClock.advanceTimeBy(800); save("chat-picks") } finally { PickStore.all.value = null; PickStore.set(c, false) }
     }
+    @Test fun whatYouOftenAskIsThere() {
+        val now = System.currentTimeMillis(); val said = ArrayList<String>(); ChatStore.all.value = (1L..3L).map { d -> Chat(d, now - d * 86_400_000L, listOf(Said(true, "do I need to leave early tomorrow?"), Said(false, "Nothing before nine."))) }
+        try { show { ChatPage(emptyList(), null, "", { said += it }, {}, {}, {}, {}) }; compose.onNodeWithText("You often ask this around now").assertIsDisplayed(); save("chat-often")
+            compose.onNodeWithText("Do I need to leave early tomorrow?").performClick(); assertEquals(listOf("Do I need to leave early tomorrow?"), said) } finally { ChatStore.all.value = null }
+    }
 }
