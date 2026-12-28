@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.88.0
+- I start talking sooner. While you are still speaking or typing, I already read what I need, so there is less waiting.
+- I can learn from our chats. At night, on the charger, I pick out what is worth remembering, like who Ana is or that you can't stand fish. Off until you turn it on.
+- You see everything I picked up, with your own words under it, and can take any of it out. Questions, jokes and passwords never get in. Delete a chat, and what came from it goes too.
+- Ask me: what did you learn about me? You get the newest of it.
+- My feet hurt no longer turns the volume down.
+- On your watch I get ready the moment you start talking to your wrist. Watch 1.36.0.
+
 ## 3.87.0
 - Your journal finds what you meant. Look for when my leg hurt, and there is the day you wrote that your knee was killing you.
 - Our chats too. What only comes close is under its own heading, so you know it isn't the exact words.

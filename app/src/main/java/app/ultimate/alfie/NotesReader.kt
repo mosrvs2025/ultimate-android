@@ -59,13 +59,16 @@ internal object NotesReader {
         val ahead = if (sees(c, NoteKind.Plans) && ScheduleReader.allowed(app)) times.filter { it.to > now }.mapNotNull { w -> quietly(null) { ScheduleReader.between(app, maxOf(w.from, now), w.to) }?.let { Lookup.plans(it, w, seen.takeIf { outside }, now, z, h24) } } else emptyList()
         val sky = seen?.takeIf { outside }?.let { w -> times.filter { it.to > now }.ifEmpty { if (times.isEmpty()) listOf(AskWhen(now, now + DAY / 2, "in the next 12 hours")) else emptyList() }.mapNotNull { Lookup.weather(w, it, now, z, WeatherStore.fahrenheit.value, h24) } }.orEmpty()
         val told = if (sees(c, NoteKind.Told)) Known.all(c).map { Note(NoteKind.Told, it) } else emptyList()
+        // What he picked up from your chats: what fits by its words or its meaning first, and else the newest.
+        val picks = if (sees(c, NoteKind.Told)) PickStore.load(c) else emptyList(); val today = date(now)
+        val fits = (Picks.near(picks, question, 4) + if (picks.size > 4 && Meaning.engine?.ready(c) == true) quietly(null) { MeaningIndex.closest(c, "picks", picks.mapIndexed { i, p -> i.toLong() to p.text }, question, 3) }.orEmpty().mapNotNull { picks.getOrNull(it.toInt()) } else emptyList()).distinct().take(5)
         // Your own pages only when you allowed it, and never past the journal's lock.
         val wrote = if (sees(c, NoteKind.Journal) && !JournalStore.locked(c)) { val z = ZoneId.systemDefault(); val pages = JournalStore.get(c).load(); val by = Journal.recall(pages, question)
             // By meaning too, when that is on this phone: "when did my leg hurt" is the day with the bad knee.
             val near = if (by.size < 3 && Meaning.engine?.ready(c) == true) quietly(null) { MeaningIndex.closest(c, "journal", pages.map { it.id to it.text }, question, 3) }.orEmpty().mapNotNull { id -> pages.firstOrNull { it.id == id } } else emptyList()
             (by + near).distinctBy { it.id }.take(3).map { p -> Note(NoteKind.Journal, "You wrote on ${Journal.head(p, z)}: ${p.text.replace('\n', ' ').take(320)}") } } else emptyList()
         val looked = (numbers + sky + ahead + day).distinct(); if (times.size > 1 && numbers.isNotEmpty() || sky.isNotEmpty() && ahead.isNotEmpty()) Fresh.did(c, "looks")
-        wrote + looked + Notes.pick((told + here(app, now) + all).filter { it !in looked }, question, (Notes.MOST - looked.size.coerceAtMost(9) - wrote.size).coerceAtLeast(3))
+        wrote + looked + fits.map { Picks.note(it, today) } + Notes.pick((told + (picks - fits.toSet()).take(6).map { Picks.note(it, today) } + here(app, now) + all).filter { it !in looked }, question, (Notes.MOST - looked.size.coerceAtMost(9) - wrote.size - fits.size).coerceAtLeast(3))
     }
 
     private suspend fun <T> quietly(none: T, f: suspend () -> T): T = try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { none }

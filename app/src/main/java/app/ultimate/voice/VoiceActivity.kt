@@ -207,7 +207,7 @@ class VoiceActivity : ComponentActivity() {
     private fun listen(on: Boolean = false, lead: ShortArray? = null) {
         work?.cancel(); ear?.cancel(); cutIn.stop(); mouth.hush()
         if (prefs.getBoolean("talk", true)) mouth.warm()
-        helper.look(); LocalChat.engine?.wake(this)
+        helper.look(); helper.wake()
         audio.requestAudioFocus(hold)
         if (on && screen.reply != null) screen = screen.copy(mode = VoiceMode.Listening) else { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; level = 0f
         ear = VoiceEar(this, { level = it }, { if (screen.reply != null) { moveUp(); screen = VoiceScreen(VoiceMode.Listening) }; screen = screen.copy(heard = it) }) { r ->

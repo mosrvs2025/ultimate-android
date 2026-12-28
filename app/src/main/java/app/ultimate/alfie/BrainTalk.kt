@@ -18,6 +18,10 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
     /** Only a command from the list counts. A blank left open, or two lines, is talk. */
     fun command(said: String): String? = said.trim().trim('"', '.').takeIf { it.length < 200 && '\n' !in it && '<' !in it && KNOWN.matches(it) }
 
+    private val SOUND = Regex("\\b(?:loud|hear|ears?|quiet|silen|sound|volume|music|song|noise|noisy|blast|turn (?:it|this|that)|crank|audio|radio|louder|softer)", RegexOption.IGNORE_CASE)
+    /** He once made "my feet hurt too" into "volume down". The volume is about something you hear, or it is talk. */
+    fun holds(command: String, said: String) = !command.startsWith("volume", true) || SOUND.containsMatchIn(said)
+
     private fun manner(t: Temper) = when (t) {
         Temper.Cheeky -> "witty, a little cheeky, never mean"; Temper.Sweet -> "warm, kind and encouraging"; Temper.Chill -> "laid back and calm, few words"
         Temper.Hype -> "excited and full of energy, a hype friend"; Temper.Grumpy -> "comically grumpy on the outside, caring underneath"; Temper.Fancy -> "politely over the top, like a charming old butler"

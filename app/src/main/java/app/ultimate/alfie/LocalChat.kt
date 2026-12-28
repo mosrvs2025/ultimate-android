@@ -5,8 +5,8 @@ import android.content.Context
 /** His brain: a language model that runs on this phone and nowhere else. Only in the editions that carry the runner. */
 internal interface LocalChat {
     fun ready(context: Context): Boolean
-    /** Loads it ahead of the question, so the first answer comes sooner. */
-    fun wake(context: Context)
+    /** Loads it ahead of the question, and has it read its instructions and the talk so far, so the first word comes sooner. */
+    fun wake(context: Context, history: Conversation? = null)
     /** What you meant, as one of the commands he knows; null when it was just talk. */
     suspend fun meant(context: Context, input: String): String?
     /** [grows] gets the answer so far, as it is made. */
@@ -15,6 +15,8 @@ internal interface LocalChat {
     suspend fun plan(context: Context, message: String): String?
     /** A page of his diary from the [facts] of a day or a [week], not checked yet. */
     suspend fun page(context: Context, facts: List<Note>, week: Boolean = false): String?
+    /** Lasting facts out of what you [said], as [Picks.ASK] has it, not checked yet. */
+    suspend fun recall(context: Context, said: List<String>): String?
     /** The same, ready for a picture. */
     fun wakeEyes(context: Context)
     /** Answers a [question] about the [picture] in this file. */
@@ -22,7 +24,9 @@ internal interface LocalChat {
     /** The words in the [picture], or null when there are none. */
     suspend fun read(context: Context, picture: String): String?
     companion object {
-        val engine by lazy {
+        var forTests: LocalChat? = null
+        val engine get() = forTests ?: own
+        private val own by lazy {
             runCatching { Class.forName("app.ultimate.alfie.Brain").getConstructor().newInstance() as LocalChat }.getOrNull()
         }
     }

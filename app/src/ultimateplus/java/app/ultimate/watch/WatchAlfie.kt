@@ -72,6 +72,8 @@ object WatchAlfie : Travel.Place {
             "home" -> { open = false; Travel.closed(a, id) }
             // Thrown through the edge of the watch: in here, or word back why not.
             "hop" -> Travel.hop(a, id, label, p.getOrNull(2), p.getOrNull(3)).let { WatchLink.sendToWatch(a, if (it == null) "alfie:there" else "alfie:stay:$it") }
+            // You started talking to your wrist: he gets ready while you do.
+            "hear" -> scope.launch { (helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; helper = it }).wake() }
             "ask" -> asked(a, text.removePrefix("alfie:ask:").trim().take(400))
             "in" -> { open = true; answer?.complete(null) }
             "no" -> { open = false; answer?.complete(text.removePrefix("alfie:no:").ifEmpty { "it can't" }) }

@@ -63,6 +63,11 @@ internal object BrainFile : ModelFile("https://huggingface.co/litert-community/g
     "gemma-4-E2B-it.litertlm", 2_588_147_712L, "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", "brain", 5_300_000_000L) {
     /** The graphics chip is several times quicker, but on a few phones its driver takes the app down with it. If that happened, the processor does it from then on. */
     fun mayGpu(c: Context, eyes: Boolean = false) = when (prefs(c).getString(if (eyes) "gpu-eyes" else "gpu", null)) { null, "fine" -> true; else -> false }
+    /** Whether he may read ahead. Several talks at once is more than one, so if the app went down while he first did it, or first answered from it, he doesn't on this phone. */
+    fun mayAhead(c: Context) = AHEAD.all { prefs(c).getString(it, null).let { s -> s == null || s == "fine" } }
+    val AHEAD = listOf("ahead", "ahead-ask")
+    @android.annotation.SuppressLint("ApplySharedPref")
+    fun ahead(c: Context, s: String, asks: Boolean = false) { val k = AHEAD[if (asks) 1 else 0]; val was = prefs(c).getString(k, null); if (was != s && !(was == "fine" && s == "trying")) prefs(c).edit().putString(k, s).commit() }
     @android.annotation.SuppressLint("ApplySharedPref")
     fun gpu(c: Context, s: String, eyes: Boolean = false) { val k = if (eyes) "gpu-eyes" else "gpu"; if (prefs(c).getString(k, null) != s) prefs(c).edit().putString(k, s).commit() }
 }
@@ -96,32 +101,47 @@ internal class Brain : LocalChat {
     }
 
     override fun ready(context: Context) = BrainFile.ready(context)
-    override fun wake(context: Context) = rouse(context, false)
-    override fun wakeEyes(context: Context) = rouse(context, true)
-    private fun rouse(context: Context, eyes: Boolean) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context, eyes) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
+    override fun wake(context: Context, history: Conversation?) = rouse(context, false, history)
+    override fun wakeEyes(context: Context) = rouse(context, true, null)
+    /** Who he is right now, and the same without what changes by the minute, to know a prepared one by. */
+    private fun self(c: Context, h: Conversation, more: List<String> = emptyList(), news: String = ""): Pair<String, String> { val facts = if (h.knows) Known.all(c) + more else emptyList(); val t = Buddy.style(c).temper
+        val battery = c.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
+        return BrainTalk.self(Called.now, t, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, facts, news) to BrainTalk.self(Called.now, t, "", null, facts, news) }
+    /** Has the loaded one read what the next question needs: is it a command, and the talk so far. A second or two, while you think or listen. On the lane only. */
+    private fun ahead(c: Context, h: Conversation?) { val m = mind ?: return; if (sees || !BrainFile.mayAhead(c) || c.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true) return
+        try { BrainFile.ahead(c, "trying"); m.prepare("route", "", BrainTalk.ROUTE, BrainTalk.TURNS, true, 40)
+            if (h != null) { val (full, key) = self(c, h); val t = h.before(SystemClock.elapsedRealtime()); m.prepare("talk", key + t, full, t, false, 260) }
+            BrainFile.ahead(c, "fine")
+        } catch (e: Exception) { BrainFile.ahead(c, "no"); let() } catch (e: LinkageError) { BrainFile.ahead(c, "no"); let() } }
+    private fun rouse(context: Context, eyes: Boolean, history: Conversation?) { if (ready(context)) timer.launch { idle?.cancel(); try { load(context, eyes); if (!eyes) ahead(context, history) } catch (_: Exception) { let() } catch (_: LinkageError) { let() } finally { rest() } } }
 
-    private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, picture: String? = null, grows: (String) -> Unit): Pair<String, Boolean>? {
+    private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, picture: String? = null, slot: String? = null, key: String = "", grows: (String) -> Unit): Pair<String, Boolean>? {
         if (!ready(c)) return null
         return withContext(lane) {
             val here = currentCoroutineContext(); idle?.cancel(); val all = StringBuilder(); val t = SystemClock.elapsedRealtime(); var pieces = 0
             try {
-                val a = load(c, picture != null).ask(self, turns, said, picture, cool, most, patience) { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
+                val m = load(c, picture != null); val heard = LmBridge.Heard { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
+                val a = if (slot != null && picture == null && m.prepared(slot, key)) try { BrainFile.ahead(c, "trying", true); m.askPrepared(slot, key, said, patience, heard).also { BrainFile.ahead(c, "fine", true) } } catch (e: Exception) { BrainFile.ahead(c, "no", true); if (all.isNotEmpty() || !here.isActive) throw e; m.ask(self, turns, said, null, cool, most, patience, heard) }
+                    else m.ask(self, turns, said, picture, cool, most, patience, heard)
                 a to (pieces >= most - 2 || SystemClock.elapsedRealtime() - t >= patience)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { let(); null } catch (e: LinkageError) { let(); null } finally { rest() }
         }.also { currentCoroutineContext().ensureActive() }
     }
 
-    override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000) {}?.let { BrainTalk.command(it.first) }
+    override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000, slot = "route") {}?.let { BrainTalk.command(it.first) }?.takeIf { BrainTalk.holds(it, input) }
 
     override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
 
     override suspend fun page(context: Context, facts: List<Note>, week: Boolean): String? = ask(context, if (week) Weeks.ASK else Night.ASK, if (week) Weeks.TURNS else Night.TURNS, Night.ask(facts).take(2_400), true, if (week) 220 else 170, 90_000) {}?.let { (t, cut) -> BrainTalk.tidy(t, cut) }
 
+    override suspend fun recall(context: Context, said: List<String>): String? = ask(context, Picks.ASK, Picks.TURNS, Picks.ask(said), true, 160, 90_000) {}?.first
+
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
-        val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
         val before = history.before(now); val news = if (history.knows && AppTalk.about(input, before.getOrNull(before.size - 2))) AppTalk.here(context).also { app.ultimate.orb.Fresh.did(context, "selfnews") } else ""
-        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList(), news)
+        val (self, key) = self(context, history, if (NotesReader.sees(context, NoteKind.Told)) Picks.near(PickStore.load(context), input).map { it.text } else emptyList(), news)
+        // What he picked up is read out as it is kept, not told from memory.
+        if (history.knows && Picks.asks(input)) Picks.tell(PickStore.load(context), PickStore.on(context)).let { history.used = emptyList(); grows(it); keep(context, history, input, it); return it }
         // Why something is so: the phone walks back through your days, and says it.
         if (history.knows) LinkMemory.tell(context, input)?.let { (words, from) -> history.used = from; grows(words); keep(context, history, input, words); return words }
         if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
@@ -129,13 +149,13 @@ internal class Brain : LocalChat {
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
         val about = history.knows && news.isEmpty() && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
         val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
-        val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes, notes.any { it.kind == NoteKind.Plans || it.kind == NoteKind.Sky } && Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).any { it.to > System.currentTimeMillis() }) else self, before, said, about, 260, 60_000) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
+        val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes, notes.any { it.kind == NoteKind.Plans || it.kind == NoteKind.Sky } && Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).any { it.to > System.currentTimeMillis() }) else self, before, said, about, 260, 60_000, slot = if (about) null else "talk", key = key + before) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
         val (words, used) = Notes.read(raw, notes); history.used = used
         return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { keep(context, history, input, it) }
     }
 
     /** It goes into the talk, and into your saved chats unless this is a page someone else may be looking at. */
-    private suspend fun keep(c: Context, h: Conversation, asked: String, words: String) { h.record(asked, words, SystemClock.elapsedRealtime()); if (h.knows) withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.add(c, h.id, asked, words, h.used.map { it.kind }.distinct()) } }
+    private suspend fun keep(c: Context, h: Conversation, asked: String, words: String) { h.record(asked, words, SystemClock.elapsedRealtime()); timer.launch { if (mind != null) { idle?.cancel(); ahead(c, h); rest() } }; if (h.knows) withContext(kotlinx.coroutines.Dispatchers.IO) { ChatStore.add(c, h.id, asked, words, h.used.map { it.kind }.distinct()) } }
 
     /** Two things at once: he says which two, the phone does the comparing. Null when it isn't about two things that are recorded. */
     private suspend fun two(c: Context, input: String): Pair<String, List<Note>>? {

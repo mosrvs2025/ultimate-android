@@ -25,8 +25,8 @@ internal object ChatStore {
         write(c, Chats.keep(l, old.copy(last = now, lines = old.lines + Said(true, asked.trim()) + Said(false, answer, from))))
     }
     @Synchronized fun star(c: Context, id: Long, on: Boolean) = write(c, load(c).map { if (it.id == id) it.copy(star = on) else it })
-    @Synchronized fun delete(c: Context, id: Long) = write(c, load(c).filter { it.id != id })
-    @Synchronized fun clear(c: Context) = write(c, emptyList())
+    @Synchronized fun delete(c: Context, id: Long) { write(c, load(c).filter { it.id != id }); PickStore.without(c, id) }
+    @Synchronized fun clear(c: Context) { write(c, emptyList()); PickStore.without(c, null) }
 
     fun text(l: List<Chat>): String = JSONArray().apply { l.forEach { x -> put(JSONObject().put("id", x.id).put("last", x.last).put("star", x.star).put("lines", JSONArray().apply { x.lines.forEach { s -> put(JSONObject().put("me", s.mine).put("t", s.text).put("f", JSONArray(s.from.map { it.name }))) } })) } }.toString()
     fun read(t: String): List<Chat> { val a = JSONArray(t); return (0 until a.length()).mapNotNull { i -> runCatching { val o = a.getJSONObject(i); val s = o.getJSONArray("lines")

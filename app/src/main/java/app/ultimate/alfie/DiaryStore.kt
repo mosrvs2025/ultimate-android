@@ -57,8 +57,8 @@ internal object DiaryStore {
     fun cost(c: Context, s: String) { prefs(c).edit().putString("cost", s).apply() }
 
     fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean("on", on).apply(); replan(c) }
-    /** He works at night for the diary, and to write down your days when he may keep them. */
-    fun replan(c: Context) { if (on(c) || DayBook.on(c)) plan(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
+    /** He works at night for the diary, to write down your days, and to go over your chats, whichever of them you turned on. */
+    fun replan(c: Context) { if (on(c) || DayBook.on(c) || PickStore.on(c)) plan(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
     private const val WORK = "alfie-night"
     /** Only on the charger. It looks every two hours, and does something once a day. */
     private fun plan(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<NightWorker>(2, TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build()).build())
@@ -105,16 +105,17 @@ class NightWorker(context: Context, params: WorkerParameters) : CoroutineWorker(
     override suspend fun doWork(): Result {
         val app = applicationContext as? UltimateApp ?: return Result.success(); val day = LocalDate.now().minusDays(1)
         if (DayBook.due(app)) try { DaysReader.again(); DaysReader.rows(app, alone = true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
-        if (!DiaryStore.on(app)) return Result.success()
-        val page = !DiaryStore.thrown(app, day) && DiaryStore.load(app).none { it.day == day }; val today = LocalDate.now(); val end = Weeks.end(today)
+        val diary = DiaryStore.on(app); val chats = PickStore.on(app) && PickStore.left(app); if (!diary && !chats) return Result.success()
+        val page = diary && !DiaryStore.thrown(app, day) && DiaryStore.load(app).none { it.day == day }; val today = LocalDate.now(); val end = Weeks.end(today)
         // A week is told on the Sunday after it, or a day or two later when the phone wasn't on the charger.
-        val week = !today.isAfter(end.plusDays(3)) && DiaryStore.wantsWeek(app, end); if (!page && !week) return Result.success()
+        val week = diary && !today.isAfter(end.plusDays(3)) && DiaryStore.wantsWeek(app, end); if (!page && !week && !chats) return Result.success()
         // While you use the phone it is yours. He looks again in two hours.
         if (app.getSystemService(PowerManager::class.java)?.isInteractive == true) return Result.success()
         val m = ActivityManager.MemoryInfo().also { app.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }; if (m.lowMemory || m.availMem < 2_600_000_000L) return Result.success()
         val t = android.os.SystemClock.elapsedRealtime(); val p = if (page) Nights.write(app, day) else null
         if (p != null) DiaryStore.cost(app, "The last page took him ${((android.os.SystemClock.elapsedRealtime() - t) / 1000).coerceAtLeast(1)} seconds, on the charger.")
         if (week) Nights.week(app, end)
+        if (chats) PickStore.go(app)
         return Result.success()
     }
 }
