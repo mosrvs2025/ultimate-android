@@ -51,7 +51,7 @@ internal data class HomeSky(val heaven: Heaven, val sun: SkyMath.Seat, val moon:
                 rain = when (a) { Air.Drizzle -> 0.3f; Air.Rain -> 0.75f; Air.Storm -> 1f; else -> 0f }, snow = if (a == Air.Snow) 0.8f else 0f, fog = if (a == Air.Fog) 1f else 0f, storm = a == Air.Storm, wind = ((h?.wind ?: 6.0) / 50.0).toFloat().coerceIn(0.05f, 1f))
         }
         /** Where something stands on the screen, as shares of it: up in the middle, over the top, down on the right. The clock and the names of your apps are on the left, and nothing bright may stand behind words. */
-        fun seat(s: SkyMath.Seat) = Offset(0.44f + 0.48f * s.across.coerceIn(-0.1f, 1.1f), 0.56f - 0.48f * sin((s.high / 48.0).coerceIn(-0.2, 1.0) * PI / 2).toFloat())
+        fun seat(s: SkyMath.Seat) = Offset(0.50f + 0.42f * s.across.coerceIn(-0.1f, 1.1f), 0.56f - 0.48f * sin((s.high / 48.0).coerceIn(-0.2, 1.0) * PI / 2).toFloat())
         /** Only behind light text, and not where you chose plain black, a terminal or your own picture. */
         fun suits(b: Backdrop) = !b.light && b != Backdrop.Wallpaper && b != Backdrop.Terminal && b != Backdrop.Black
     }

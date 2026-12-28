@@ -1,6 +1,6 @@
 # Every tool
 
-**62** in Ultimate+, **47** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**63** in Ultimate+, **48** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -58,6 +58,7 @@
 | **Teach Echo** | Show the camera a few gestures; Echo learns them by sound, for use with the camera off | yes |
 | **Teleprompter** | Read your script while you film | yes |
 | **Terminal** | Run commands on your phone | yes |
+| **Today's Episode** | Your real day as a short film, told by your helper | yes |
 | **Traffic inspector** | See who your apps talk to, live |  |
 | **Tune** | Speed, battery and thermal coach — no root | yes |
 | **Video to audio** | Pull the sound out of a video as MP3, plus cut, convert, speed up and join audio | yes |
