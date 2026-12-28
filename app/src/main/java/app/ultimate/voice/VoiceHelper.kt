@@ -69,6 +69,7 @@ import app.ultimate.orb.Travel
 import app.ultimate.orb.RemindWhen
 import app.ultimate.orb.Reminders
 import app.ultimate.inbox.Cheers
+import app.ultimate.journal.JournalStore
 import app.ultimate.orb.CheerNews
 import app.ultimate.orb.Tries
 import app.ultimate.orb.TryState
@@ -141,6 +142,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Stop -> VoiceReply("", spoken = "", done = true)
         is Say.Work -> work(s)
         is Say.Keep -> keep(s)
+        is Say.Journal -> journal(s)
         is Say.Do -> make(s.make)
         is Say.That -> that(s)
         is Say.Question -> question(s.text)
@@ -306,6 +308,14 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         if (!Maker.start(app, m, f)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready")
         val other = if (m.what is MakeDo.Fit || m.what == MakeDo.Smaller && !photo) listOf(AskRow("Not that one", "Pick another in Squeeze") { tool("squeeze", if ((m.what as? MakeDo.Fit)?.place == "Discord") "discord" else null) }) else emptyList()
         return VoiceReply("On it", "Your $it ${MakeTalk.ago(f.at, System.currentTimeMillis())}, ${MakeTalk.size(f.bytes)}. I'll tell you when it's ready.", other, spoken = "On it. I'll tell you when it's ready.", done = true)
+    }
+
+    /** Writing goes in even when it is locked; reading always goes through its lock. */
+    private suspend fun journal(s: Say.Journal): VoiceReply {
+        if (!has("journal")) return VoiceReply("The journal isn't in this app")
+        if (s.text.isBlank()) return VoiceReply("Your journal", done = true) { tool("journal") }
+        val p = withContext(Dispatchers.IO) { val st = JournalStore.get(app); st.put(st.blank().copy(text = s.text, place = NotesReader.placeNow(app).orEmpty())) } ?: return VoiceReply("I couldn't write that down", "Your phone may be out of space")
+        Fresh.did(app, "journal"); return VoiceReply("In your journal", s.text, listOf(AskRow("Open it", "Add a photo, or how it felt") { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "journal").putExtra(MainActivity.EXTRA_QUERY, "${p.id}")) }), spoken = "It's in your journal.", done = true)
     }
 
     private fun keep(s: Say.Keep): VoiceReply {

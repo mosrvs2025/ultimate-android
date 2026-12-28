@@ -43,6 +43,8 @@ sealed interface Say {
     data object Help : Say
     /** What the newest version of this app can do. */
     data object News : Say
+    /** A page for your journal, or the journal itself when there are no words. */
+    data class Journal(val text: String = "") : Say
     /** Going through the new things together. */
     data object Try : Say
     /** Where he is dressed, named and given his manners. */
@@ -99,6 +101,7 @@ class VoiceParser(apps: List<AskName>) {
 
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
+        journal(said, t)?.let { return it }
         keep(said, t)?.let { return it }
         app.ultimate.make.Make.parse(t)?.let { return Say.Do(it) }
         ThatWords.send(t)?.let { return Say.That(to = it) }
@@ -116,6 +119,12 @@ class VoiceParser(apps: List<AskName>) {
         val m = Regex("^(?:i m|i am|they (?:have|got|put) me|i got put|put me|i m back|i m now|now i m) (?:now |back )?(?:on|doing) (?:the )?(.+?)(?: now| today| again)?$|^(?:switch(?:ing)?|change|move) me to (.+)$").find(t) ?: return null
         val job = m.groupValues.drop(1).first { it.isNotEmpty() }
         return if (job.split(' ').size > 3 || Regex("^(?:my way|it|that|this|the way|fire|hold|time|speaker|mute|vacation|holiday|home|well|good|great|fine|okay|ok)\\b").containsMatchIn(job)) null else Say.Work(WorkDo.On, tail(said, job), strip(said))
+    }
+
+    private fun journal(said: String, t: String): Say? {
+        if (Regex("(?:show|open|see|view|read)(?: me)? (?:my |the )?(?:journal|diary)|my (?:journal|diary)|(?:start|write|make|new|let me write)(?: me)?(?: a)?(?: new)? (?:journal|diary)(?: entry| page)?|(?:journal|diary) entry|(?:i want to |let me )?(?:write|journal)(?: in my (?:journal|diary))?|dear (?:diary|journal)").matches(t)) return Say.Journal()
+        val m = Regex("^dear (?:diary|journal) (.+)$|^(?:add|write|put|save|note)(?: this| that)?(?: down)? (?:in|to|into) (?:my |the )?(?:journal|diary)(?: that)? (.+)$|^(?:new )?(?:journal|diary) entry (.+)$|^journal (?:this|that) (.+)$|^(?:add|write|put|save|note)(?: down)? (.+) (?:in|to|into) (?:my |the )(?:journal|diary)$").find(t) ?: return null
+        return Say.Journal(tail(said, m.groupValues.drop(1).first { it.isNotEmpty() }).replaceFirstChar { it.uppercase() })
     }
 
     private fun keep(said: String, t: String): Say? {

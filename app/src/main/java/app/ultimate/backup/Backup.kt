@@ -25,6 +25,7 @@ object Contents {
     val parts = listOf(
         Part("alfie", "Alfie, reminders and settings", listOf("orb", "buddy", "voice", "fresh", "glow", "charging", "play", "walkask", "ask", "moments"), listOf("reminders.json")),
         Part("keeps", "Keepsakes, with their sounds", listOf("keeps"), listOf("keepsakes.json", "keepsakes")),
+        Part("journal", "Journal, with its photos", listOf("journal"), listOf("journal")),
         Part("home", "Home screen, look and gestures", listOf("launcher", "app_look", "home", "shell", "launcher_hints", "edge_gestures", "edge_notes", "habits", "kept_controls", "air_actions", "schedule", "music"), listOf("home_notes.json", "launcher_habits.json", "replacements.json", "declutter_kept.json")),
         Part("keys", "Keyboard and the words it learned", listOf("keys"), listOf("keys/words.json", "keys/photo.jpg")),
         Part("shift", "Shifts and jobs", listOf("shift"), listOf("shifts.json")),

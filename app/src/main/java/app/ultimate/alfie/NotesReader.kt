@@ -17,6 +17,8 @@ import app.ultimate.timeline.DeepReader
 import app.ultimate.timeline.Moment
 import app.ultimate.timeline.Source
 import app.ultimate.timeline.Theme
+import app.ultimate.journal.Journal
+import app.ultimate.journal.JournalStore
 import app.ultimate.timeline.TimelineReader
 import app.ultimate.world.WorldExport
 import kotlinx.coroutines.CancellationException
@@ -31,7 +33,8 @@ import java.util.Locale
 internal object NotesReader {
     private const val DAY = 86_400_000L
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("notes", Context.MODE_PRIVATE)
-    fun sees(c: Context, k: NoteKind) = prefs(c).getBoolean(k.name, true)
+    /** What you wrote yourself stays yours until you say he may read it; the rest is on until you switch it off. */
+    fun sees(c: Context, k: NoteKind) = prefs(c).getBoolean(k.name, k != NoteKind.Journal)
     fun set(c: Context, k: NoteKind, on: Boolean) { prefs(c).edit().putBoolean(k.name, on).apply(); kept = null }
     fun open(c: Context, k: NoteKind) { if (k.tool.isNotEmpty()) runCatching { c.startActivity(Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, k.tool).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 
@@ -47,7 +50,9 @@ internal object NotesReader {
         val day = AskTime.find(question.lowercase(Locale.ROOT), now, ZoneId.systemDefault())?.second?.takeIf { it.from < now && it.to - it.from <= 8 * DAY }?.let { w -> val z = ZoneId.systemDefault(); fun date(ms: Long) = java.time.Instant.ofEpochMilli(ms).atZone(z).toLocalDate()
             then(app, w.from, minOf(w.to, now), w.label).let { l -> l + Notes.recall(DiaryStore.load(app).filter { it.day in date(w.from)..date(minOf(w.to, now) - 1) }, l, w.label) { sees(c, it) } } }.orEmpty()
         val told = if (sees(c, NoteKind.Told)) Known.all(c).map { Note(NoteKind.Told, it) } else emptyList()
-        day + Notes.pick(told + here(app, now) + all, question, Notes.MOST - day.size.coerceAtMost(8))
+        // Your own pages only when you allowed it, and never past the journal's lock.
+        val wrote = if (sees(c, NoteKind.Journal) && !JournalStore.locked(c)) { val z = ZoneId.systemDefault(); Journal.recall(JournalStore.get(c).load(), question).map { p -> Note(NoteKind.Journal, "You wrote on ${Journal.head(p, z)}: ${p.text.replace('\n', ' ').take(320)}") } } else emptyList()
+        wrote + day + Notes.pick(told + here(app, now) + all, question, Notes.MOST - day.size.coerceAtMost(8) - wrote.size)
     }
 
     private suspend fun <T> quietly(none: T, f: suspend () -> T): T = try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { none }
@@ -64,6 +69,9 @@ internal object NotesReader {
         val at = Stays.here(all, Stays.at(all, s.decision.identity)) ?: return emptyList(); val n = named(app)(at.place) ?: return emptyList(); val z = ZoneId.systemDefault(); val f = SimpleDateFormat("h:mm a", Locale.US)
         return listOf(Note(NoteKind.Places, "Right now: at $n. " + (listOf(StaysWords.since(at, now, z) { f.format(Date(it)) } + ", ${StaysWords.long(now - at.from)} so far") + StaysWords.more(all, at, now, z, { f.format(Date(it)) }, named(app))).joinToString(". ")))
     }
+
+    /** The name of the place you are at, when Places is on and knows it. For a page of the journal. */
+    fun placeNow(app: UltimateApp): String? { val s = app.identitiesManager.state.value; if (!s.config.enabled) return null; val all = s.stays ?: return null; return Stays.here(all, Stays.at(all, s.decision.identity))?.let { named(app)(it.place) } }
 
     private suspend fun all(app: UltimateApp, now: Long): List<Note> {
         val on = NoteKind.entries.filter { sees(app, it) }.toSet(); val out = ArrayList<Note>()

@@ -68,6 +68,8 @@ internal fun DrawScope.keepFrame(k: Keepsake, zone: ZoneId, s: Float, played: Fl
             lineTo(x, base - t * 0.05f * (sin(a * (0.7f + rnd(k.at, 20 + i)) + 6.28f * rnd(k.at, 30 + i)) + 0.4f * sin(a * (2f + 1.5f * rnd(k.at, 40 + i))))); x += maxOf(4f, w / 90) }; lineTo(w, t); close() }
         drawPath(p, lerp(lerp(low, top, 0.55f), Color(0xFF060914), 0.45f + 0.2f * i))
     }
+    // Only the sky, for a page of the journal.
+    if (orb < 0f) return
     // ---- the orb
     val mid = Offset(w / 2, t * orb); val rate = k.bpm; val p = if (rate != null) s * rate / 60f else 0f; val now = p - kotlin.math.floor(p)
     val beat = if (rate != null) SkyMath.beat(now) else 0.35f + 0.35f * sin(s * 1.3f)
