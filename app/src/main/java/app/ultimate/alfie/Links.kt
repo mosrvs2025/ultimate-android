@@ -33,7 +33,7 @@ object Links {
         private val tagged = days.count { it.tags.isNotEmpty() }
         /** In a year of days something has to come up more often to be worth looking at. */
         private val few = maxOf(FEW, days.size / 40)
-        val things: List<String> = lows.keys + highs.keys + days.flatMap { it.tags }.groupingBy { it }.eachCount().filter { it.value >= few && tagged - it.value >= few }.keys.sorted()
+        val things: List<String> = lows.keys.toList() + highs.keys + days.flatMap { it.tags }.groupingBy { it }.eachCount().filter { it.value >= few && tagged - it.value >= few }.keys.sorted()
         fun measured(thing: String) = thing in lows || thing in highs
         fun on(thing: String, d: LocalDate): Boolean? {
             val row = by[d] ?: return null
