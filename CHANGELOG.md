@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.90.0
+- Drive mode can watch that you stay awake. It's off until you turn it on, in Drive's settings.
+- While the dash cam runs and the car moves, the front camera watches your eyes. If they stay shut for a second and a half, a loud alarm sounds.
+- Your watch buzzes hard at the same moment. Watch 1.38.0.
+- If your eyes keep falling shut or you yawn again and again, it tells you once to take a break.
+- It says so when it can't see your eyes, like behind sunglasses. Nothing from that camera is saved. It can miss things, so if you're tired, stop.
+
 ## 3.89.0
 - A phone you don't use any more can be a living picture frame. Put it on its charger, pick some pictures, and tap Start.
 - Send photos to it from your other phones. They show up right away, with who sent them.

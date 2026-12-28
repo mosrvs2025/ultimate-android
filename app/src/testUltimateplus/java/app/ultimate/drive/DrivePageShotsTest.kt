@@ -78,4 +78,16 @@ class DrivePageShotsTest {
         compose.onNodeWithText("Keep a Blueprint").performClick(); compose.mainClock.advanceTimeBy(500)
         assertTrue(BlueprintFeed.enabled(app)); BlueprintFeed.enable(app, false); assertFalse(BlueprintFeed.enabled(app))
     }
+
+    /** The switch with what it can't do, trying it parked, and the line that shows while driving. */
+    @Test fun watchingThatYouStayAwake() {
+        compose.mainClock.autoAdvance = false
+        try {
+            DashCam.awake.value = AwakeCam(true, Awake.State.Watching)
+            compose.setContent { UltimateTheme { androidx.compose.material3.Surface { androidx.compose.foundation.layout.Column { AwakeSetting(true) {}; AwakeLine() } } } }; compose.mainClock.advanceTimeBy(500)
+            compose.onNodeWithText("Watching that you stay awake").assertIsDisplayed(); compose.onNodeWithText("Try it, parked").performClick(); compose.mainClock.advanceTimeBy(500)
+            assertTrue(DashCam.awakeTry > android.os.SystemClock.elapsedRealtime()); compose.onNodeWithText("Shut your eyes for two seconds", substring = true).assertIsDisplayed(); save("drive_awake")
+            DashCam.awake.value = AwakeCam(true, Awake.State.NoEyes); compose.mainClock.advanceTimeBy(500); compose.onNodeWithText("Can't see your eyes. Sunglasses?").assertIsDisplayed()
+        } finally { DashCam.awake.value = AwakeCam(); DashCam.awakeTry = 0 }
+    }
 }

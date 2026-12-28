@@ -668,6 +668,7 @@ private fun FlexDrive(
                 }
                 gauge()
                 BeltNudge(s.beltNudge, s.beltCam, dash, driving, now)
+                if (s.awake && active) AwakeLine()
                 turn()
                 if (s.watch) RoadPanel(s, dash, road, onSettings)
             }
@@ -987,6 +988,7 @@ private fun SettingsPage(store: DriveStore, s: DriveSettings, enableTrip: () -> 
             val status = when (beltCam.available) { true -> " Running with the dash cam now."; false -> " " + beltCam.why; null -> "" }
             Toggle("Front camera belt check (experiment)", "While the reminder shows, the front camera looks for a belt strap across your chest and says if it sees one. It can't tell if the belt is clicked in. Needs a phone that runs both cameras at once; the front camera stays on with the dash cam and nothing from it is saved. Starts with the next dash cam start.$status", s.beltCam) { v -> store.update { it.copy(beltCam = v) } }
         }
+        AwakeSetting(s.awake) { v -> store.update { it.copy(awake = v) } }
         if (!s.sound) Toggle("Check seat belt on repeating chime", "Experimental · next silent drive. Uses the microphone locally until a match or Stop. No audio saved. Other tones can match. Cannot detect buckle status.", s.cabinReminder) { v -> store.update { it.copy(cabinReminder = v) } }
         Toggle("Notice when I've parked", "Taking the phone out of its holder or the car's Bluetooth going off ends the drive: it saves the spot and stops filming. You get a few seconds to say no.", s.parkSense) { v -> store.update { it.copy(parkSense = v) } }
         KeepBlueprint("Next drive · save up to 60 seconds of motion, environment and available GPS with each Keep. Private in Blueprint, separate from gallery clips.")
@@ -1393,6 +1395,17 @@ private fun RouteSketch(route: List<Pair<Double, Double>>, modifier: Modifier, d
 
 
 @Composable private fun Section(t: String) = Text(t, color = Accent, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.padding(top = 14.dp, start = 4.dp))
+/** Watching that you stay awake: what it does, what it can't, and a way to try it before you rely on it. */
+@Composable internal fun AwakeSetting(on: Boolean, set: (Boolean) -> Unit) { val cam by DashCam.awake.collectAsState(); var until by remember { mutableLongStateOf(0L) }; var left by remember { mutableIntStateOf(0) }
+    LaunchedEffect(until) { while (until > 0) { left = ((until - android.os.SystemClock.elapsedRealtime()) / 1_000).toInt(); if (left <= 0) { until = 0; break }; delay(250) } }
+    Toggle("Watch that I stay awake", "With the dash cam running, the front camera watches your eyes. Shut for a second and a half while you drive, and it sounds a loud alarm and buzzes your watch. Nothing from that camera is saved. It can't see through dark glasses or in the dark, and it can miss things: if you're tired, stop.", on, set)
+    if (on) { Note(when (cam.available) { true -> cam.state.words + "."; false -> cam.why; null -> "Starts with the next dash cam start, on phones that can run both cameras at once." })
+        if (cam.available == true) BigButton(if (until > 0) "Shut your eyes for two seconds \u00b7 $left" else "Try it, parked", Card, Modifier.fillMaxWidth()) { until = android.os.SystemClock.elapsedRealtime() + 20_000; DashCam.awakeTry = until } } }
+
+/** One quiet line while it watches, and in orange when it can't. */
+@Composable internal fun AwakeLine() { val cam by DashCam.awake.collectAsState(); val bad = cam.available == false || cam.state == Awake.State.NoFace || cam.state == Awake.State.NoEyes
+    Text(if (cam.available == false) "Can't watch your eyes: ${cam.why}" else cam.state.words, color = if (bad) Color(0xFFFFCA76) else Dim, fontSize = 15.sp) }
+
 @Composable private fun Note(t: String) = Text(t, color = Dim, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
 
 @Composable

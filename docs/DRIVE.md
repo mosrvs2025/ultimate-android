@@ -238,3 +238,21 @@ bumps, hard braking and starts, sudden stops and warnings. Ask for it from the h
   A dot is where the phone was, not the router. A network heard with no GPS fix within five seconds is left out. Android limits how often a
   phone may scan, so some networks are missed at speed.
 - **Deleting a trip** deletes what was felt on it and its Wi-Fi list. Drives from before 3.13.0 have no bumps.
+
+## Watching that you stay awake (3.90.0)
+
+Off by default; "Watch that I stay awake" in Drive's settings. It needs the dash cam running and a phone that can run the front and back
+cameras at once, the same way the belt check does; otherwise the setting says why it can't. `DashCamService.awakeLook` gives a front
+picture to MediaPipe's face landmarker about six times a second while the car moves (about 11 km/h and up; it pauses when you stop) and
+passes how shut each eye is and how open the mouth is to `Awake` (main, pure, `AwakeTest`). The picture is then dropped: nothing from
+this camera is saved or sent, and the dash cam's own notification shows the whole time.
+
+- **Wake up**: both eyes shut for 1.5 s, or a face that left the picture with its eyes already shut. The alarm sounds at the alarm
+  volume, the phone buzzes, the watch buzzes three times, long (`CoachBuzz.Wake`), and it repeats every 2.5 s while they stay shut.
+- **Take a break**: over the last minute the eyes were shut more than 15% of the time, or three yawns in ten minutes. Said at most
+  every 15 minutes.
+- **Can't tell**: no face in view, or no blink in 90 s (dark glasses). Drive mode shows it in orange. It never guesses.
+
+How shut your open eyes look is learned slowly, so narrow eyes don't count as shut. In a tunnel, without a speed, it goes on for two
+minutes. "Try it, parked" makes it watch for 20 s while the car stands. The limits come from general knowledge about blinks and tired
+driving, not from tests with drivers, and it has not been tried in a car. It is a help, not a safety system: someone tired should stop.

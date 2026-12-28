@@ -53,6 +53,8 @@ data class DriveSettings(
     val beltNudge: Boolean = true,
     /** Experiment: the front camera looks for a belt strap while the reminder shows (only on phones that run both cameras at once). */
     val beltCam: Boolean = false,
+    /** The front camera watches that the driver's eyes stay open while the dash cam runs. Off until you turn it on. */
+    val awake: Boolean = false,
 )
 
 /** A clip kept from the dash cam (a bump, a sudden stop, or you tapped Keep): saved to the gallery, in Movies/Ultimate Dash Cam. */
@@ -77,7 +79,7 @@ class DriveStore private constructor(context: Context) {
             .putBoolean("mph", s.mph).putBoolean("quiet", s.quiet).putString("recent", s.recent.joinToString("\n"))
             .putBoolean("watch", s.watch).putBoolean("wClose", s.warnClose).putBoolean("wBrake", s.warnBrake).putBoolean("wMoved", s.warnMoved)
             .putBoolean("speak", s.speak).putBoolean("boxes", s.boxes).putBoolean("keepNear", s.keepNearMiss).putFloat("hood", s.hoodLine)
-            .putBoolean("wGreen", s.warnGreen).putBoolean("signs", s.signs).putBoolean("parkSense", s.parkSense).putBoolean("trips", s.trips).putBoolean("wifiList", s.wifiList).putBoolean("autoTrip", s.autoTrip).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).apply()
+            .putBoolean("wGreen", s.warnGreen).putBoolean("signs", s.signs).putBoolean("parkSense", s.parkSense).putBoolean("trips", s.trips).putBoolean("wifiList", s.wifiList).putBoolean("autoTrip", s.autoTrip).putBoolean("cabinReminder", s.cabinReminder).putBoolean("belt", s.beltNudge).putBoolean("beltCam", s.beltCam).putBoolean("awake", s.awake).apply()
     }
 
     private fun read(): DriveSettings {
@@ -93,7 +95,7 @@ class DriveStore private constructor(context: Context) {
             quiet = prefs.getBoolean("quiet", false), recent = prefs.getString("recent", "").orEmpty().lines().filter { it.isNotBlank() },
             watch = prefs.getBoolean("watch", true), warnClose = prefs.getBoolean("wClose", true), warnBrake = prefs.getBoolean("wBrake", true),
             warnMoved = prefs.getBoolean("wMoved", true), speak = prefs.getBoolean("speak", true), boxes = prefs.getBoolean("boxes", false), hoodLine = prefs.getFloat("hood", RoadFilter.DEFAULT_HOOD_LINE).coerceIn(0.45f, 0.95f),
-            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), signs = prefs.getBoolean("signs", true), parkSense = prefs.getBoolean("parkSense", true), trips = prefs.getBoolean("trips", true), wifiList = prefs.getBoolean("wifiList", false), autoTrip = prefs.getBoolean("autoTrip", false), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false),
+            keepNearMiss = prefs.getBoolean("keepNear", true), warnGreen = prefs.getBoolean("wGreen", true), signs = prefs.getBoolean("signs", true), parkSense = prefs.getBoolean("parkSense", true), trips = prefs.getBoolean("trips", true), wifiList = prefs.getBoolean("wifiList", false), autoTrip = prefs.getBoolean("autoTrip", false), cabinReminder = prefs.getBoolean("cabinReminder",false), beltNudge = prefs.getBoolean("belt", true), beltCam = prefs.getBoolean("beltCam", false), awake = prefs.getBoolean("awake", false),
         )
     }
 
@@ -176,7 +178,14 @@ object DashCam {
     val belt = MutableStateFlow(BeltCam())
     /** Set by Drive mode while the seat belt reminder is on screen; the front camera only looks then. */
     @Volatile var beltWanted = false
+    /** Whether the front camera watches your eyes, and what it can tell. */
+    val awake = MutableStateFlow(AwakeCam())
+    /** Until then it also watches while the car stands, so you can try it parked. */
+    @Volatile var awakeTry = 0L
 }
+
+/** [available] is null until the dash cam has tried both cameras; [why] says why not. */
+data class AwakeCam(val available: Boolean? = null, val state: Awake.State = Awake.State.Waiting, val why: String = "")
 
 /** [available] is null until the dash cam has tried both cameras; [why] says why not, or what's in the way of a look. */
 data class BeltCam(val available: Boolean? = null, val look: BeltStrap.Look = BeltStrap.Look.CantTell, val why: String = "")
