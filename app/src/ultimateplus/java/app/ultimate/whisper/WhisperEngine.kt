@@ -10,6 +10,7 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import app.ultimate.UltimateApp
 import app.ultimate.mesh.MeshManager
+import app.ultimate.orb.Fresh
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -68,7 +69,7 @@ class WhisperEngine(private val app: UltimateApp) {
         when (val c = WhisperTalk.read(h)) {
             // Everyone answers in turn, by their place in the list, so two never speak at once.
             is Call.Who -> if (t != null) { val turn = (names.keys + me).toSortedSet().indexOf(me); say(t.answer(c), after = 250L + turn * SLOT) }
-            is Call.Me -> { val id = t?.who(c, names.keys, now); if (id == null) _state.update { it.copy(strangers = it.strangers + 1) } else { val call = Birdcall.of(id, names[id].orEmpty()); _state.update { s -> s.copy(birds = (s.birds.filter { it.id != id } + Bird(id, names[id].orEmpty(), call, now, loud)).sortedByDescending { it.loud }) }; sing(id, call); app.ultimate.orb.Fresh.did(app, "whisper") } }
+            is Call.Me -> { val id = t?.who(c, names.keys, now); if (id == null) _state.update { it.copy(strangers = it.strangers + 1) } else { val call = Birdcall.of(id, names[id].orEmpty()); _state.update { s -> s.copy(birds = (s.birds.filter { it.id != id } + Bird(id, names[id].orEmpty(), call, now, loud)).sortedByDescending { it.loud }) }; sing(id, call); Fresh.did(app, "whisper") } }
             is Call.Private -> t?.open(c, names.keys, now)?.let { (from, text) -> hear(Said(from?.let { names[it] }, text, now)); from?.let { sing(it, Birdcall.of(it, names[it].orEmpty())) } }
             is Call.Open -> hear(Said(null, c.text, now, open = true))
             is Call.Sos -> { hear(Said(null, c.text, now, open = true, sos = true)) }
