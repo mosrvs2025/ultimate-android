@@ -29,6 +29,7 @@ object Links {
         private val tagged = days.filter { it.tags.isNotEmpty() }.mapTo(HashSet()) { it.day }
         val things: List<String> = cuts.keys.flatMap { listOf(low(it), high(it)) } +
             days.flatMap { it.tags }.groupingBy { it }.eachCount().filter { it.value >= FEW && tagged.size - it.value >= FEW }.keys.sorted()
+        fun measured(thing: String) = cuts.keys.any { thing == low(it) || thing == high(it) }
         fun on(thing: String, d: LocalDate): Boolean? {
             val row = by[d] ?: return null
             for ((m, c) in cuts) { if (thing == low(m)) return row.values[m]?.let { it < c.first }; if (thing == high(m)) return row.values[m]?.let { it > c.second } }
@@ -51,12 +52,14 @@ object Links {
         return sorted.take(last + 1).filter { it.with - it.without >= GAP }
     }
 
-    /** From [effect] on [day] back along the links, only to what really was there. A cause of a cause goes behind it; the first is what came first. */
+    /** From [effect] on [day] back along the links, only to what really was there. The same day comes before the day before it, or a step in between is skipped. The first is what came first. */
     fun back(web: Web, effect: String, day: LocalDate, most: Int = 3): List<Trace> {
         val out = ArrayList<Trace>(); var at = effect; var ago = 0; val seen = hashSetOf(effect)
         while (out.size < most) {
-            val l = to(web, at).filter { it.cause !in seen && web.on(it.cause, day.minusDays(ago + if (it.before) 1L else 0L)) == true }.minByOrNull { it.chance } ?: break
+            val l = to(web, at).filter { it.cause !in seen && web.on(it.cause, day.minusDays(ago + if (it.before) 1L else 0L)) == true }.minWithOrNull(compareBy({ it.before }, { it.chance })) ?: break
             if (l.before) ago++; out += Trace(l.cause, ago, l); seen += l.cause; at = l.cause
+            // Something you did or had on is where it ends: what "led to" a shift is only chance.
+            if (!web.measured(at)) break
         }
         return out.reversed()
     }
