@@ -34,11 +34,19 @@ class LinksTest {
     @Test fun `a day that wasn't recorded says nothing`() { val w = Links.Web(life(1, 30) + DayRow(start.plusDays(40), mapOf(Measure.Steps to 9_000.0))); assertEquals(null, w.on("late shift", start.plusDays(40))); assertEquals(null, w.on(Links.low(Measure.Sleep), start.plusDays(40))) }
     @Test fun `a why finds its day and its chain`() {
         val l = life(3, 30).toMutableList(); val today = l.last().day; l[28] = l[28].copy(tags = setOf("late shift", "song 1")); l[29] = DayRow(today, mapOf(Measure.Sleep to 5.2))
-        val (w, n) = Why.answer("Why am I so tired today?", l, today)!!; println(w + " | " + n.text); assertEquals(NoteKind.Body, n.kind); assertTrue(w, w.startsWith("Probably late shift yesterday. That's how you got to 5 h 1") && "less than usual" in w); assertTrue(n.text, "days with late shift the day before" in n.text)
+        val b = Why.answer("Why am I so tired today?", l, today)!!; val w = b.words; val n = b.from; assertEquals("late shift", b.blamed.cause); println(w + " | " + n.text); assertEquals(NoteKind.Body, n.kind); assertTrue(w, w.startsWith("Probably late shift yesterday. That's how you got to 5 h 1") && "less than usual" in w); assertTrue(n.text, "days with late shift the day before" in n.text)
+        assertEquals("crossed out is never blamed again", null, Why.answer("Why am I so tired today?", l, today, setOf(b.blamed.key))?.takeIf { it.blamed.cause == "late shift" })
         l[29] = DayRow(today, mapOf(Measure.Sleep to 7.4)); assertEquals("an ordinary night explains nothing", null, Why.answer("Why am I so tired today?", l, today))
     }
     @Test fun `only a why about you`() {
         listOf("why am I so tired", "how come I slept so badly?", "why can't I sleep well").forEach { assertEquals(it, Links.low(Measure.Sleep), Why.of(it)) }
         assertEquals(Links.high(Measure.Screen), Why.of("why was I on my phone so much yesterday")); listOf("am I tired", "why is the sky blue", "why do cats sleep so little").forEach { assertEquals(it, null, Why.of(it)) }
+    }
+    @Test fun `you can tell him he is wrong`() { listOf("no", "nope, that's not it", "that's wrong", "No, it wasn't the late shift", "that is not true").forEach { assertTrue(it, Why.denies(it)) }; listOf("no idea what to eat", "yes", "that's what I thought", "why?").forEach { assertTrue(it, !Why.denies(it)) } }
+    @Test fun `the map keeps things apart and in the picture`() {
+        val m = Measure.entries.flatMap { listOf(Links.low(it), Links.high(it)) }.toSet(); fun l(a: String, b: String) = Link(a, b, true, 0.8, 0.2, 0.001, 30)
+        val d = MindMap.place(listOf(l("a late shift", "less sleep"), l("less sleep", "more screen time"), l("carts", "more steps"), l("kim", "less sleep"), l("lo-fi", "more focus"), l("rain", "less steps")), m::contains)
+        assertEquals(10, d.size); assertTrue(d.all { it.x in -1f..1f && it.y in -1f..1f }); for (a in d) for (b in d) if (a !== b) assertTrue("${a.thing} ${b.thing}", kotlin.math.hypot(a.x - b.x, a.y - b.y) > 0.25f)
+        assertEquals("less sleep", MindMap.near(d, d.first { it.thing == "less sleep" }.x, d.first { it.thing == "less sleep" }.y, 0.1f)?.thing); assertTrue(MindMap.place(emptyList(), m::contains).isEmpty())
     }
 }

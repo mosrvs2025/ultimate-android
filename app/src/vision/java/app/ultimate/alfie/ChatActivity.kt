@@ -93,7 +93,7 @@ class ChatActivity : ComponentActivity() {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
         // What you talk about doesn't show in the list of recent apps.
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
-        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { ChatHome(intent.getStringExtra("draft").orEmpty().take(800), intent.getLongExtra("chat", 0L), intent.getStringExtra("diary")) { finish() } } } }
+        setContent { UltimateTheme { Surface(Modifier.fillMaxSize().nightFill(MaterialTheme.colorScheme.background), color = androidx.compose.ui.graphics.Color.Transparent, contentColor = MaterialTheme.colorScheme.onBackground) { if (intent.getBooleanExtra("mind", false)) Mind(::finish) else ChatHome(intent.getStringExtra("draft").orEmpty().take(800), intent.getLongExtra("chat", 0L), intent.getStringExtra("diary")) { finish() } } } }
     }
 }
 
@@ -312,6 +312,7 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
         val c = LocalContext.current; Text("When you ask about yourself, he may use:", style = MaterialTheme.typography.titleSmall)
         NoteKind.entries.forEach { k -> var on by remember { mutableStateOf(NotesReader.sees(c, k)) }
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; NotesReader.set(c, k, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.label); Text(k.sees, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(on, null) } }
+        app.ultimate.core.alive.OutlinedButton({ c.startActivity(android.content.Intent(c, ChatActivity::class.java).putExtra("mind", true)) }, Modifier.fillMaxWidth()) { Text("See what goes with what") }
         var plans by remember { mutableStateOf(PlanCatch.on(c)) }; Text("On his own", style = MaterialTheme.typography.titleSmall)
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(plans, role = androidx.compose.ui.semantics.Role.Switch) { plans = it; PlanCatch.set(c, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Catch plans in messages"); Text("He reads messages that name a day, here on the phone, and asks before adding anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(plans, null) }
         Text("What you told him", style = MaterialTheme.typography.titleSmall)

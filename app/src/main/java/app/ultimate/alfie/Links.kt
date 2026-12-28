@@ -5,7 +5,7 @@ import kotlin.math.exp
 import kotlin.math.ln
 
 /** [cause] goes with [effect] on the same day, or the day before it when [before]. [with] and [without]: how often the effect was there on days with and without the cause. */
-data class Link(val cause: String, val effect: String, val before: Boolean, val with: Double, val without: Double, val chance: Double, val days: Int)
+data class Link(val cause: String, val effect: String, val before: Boolean, val with: Double, val without: Double, val chance: Double, val days: Int) { val key get() = "$cause>$effect" }
 /** One thing on the way back from what you asked about: it really was there, [ago] days before. */
 data class Trace(val thing: String, val ago: Int, val link: Link)
 
@@ -23,7 +23,7 @@ object Links {
     fun high(m: Measure) = "more ${m.label}"
 
     /** Whether each thing was there on a day; a day where it wasn't recorded has no answer. A measure counts as more or less in the outer thirds of your own days. */
-    class Web(days: List<DayRow>) {
+    class Web(days: List<DayRow>, /** Links you said aren't true, by [Link.key]. */ val wrong: Set<String> = emptySet()) {
         val by = days.associateBy { it.day }
         private val cuts = Measure.entries.mapNotNull { m -> days.mapNotNull { it.values[m] }.sorted().takeIf { it.size >= 3 * FEW && it.first() < it.last() }?.let { v -> m to (v[v.size / 3] to v[v.size - 1 - v.size / 3]) } }.toMap()
         private val tagged = days.filter { it.tags.isNotEmpty() }.mapTo(HashSet()) { it.day }
@@ -49,8 +49,11 @@ object Links {
         }
         // The more things were compared, the surer each has to be (Benjamini and Hochberg).
         val sorted = all.sortedBy { it.chance }; val last = sorted.indices.lastOrNull { sorted[it].chance <= WRONG * (it + 1) / sorted.size } ?: return emptyList()
-        return sorted.take(last + 1).filter { it.with - it.without >= GAP }
+        return sorted.take(last + 1).filter { it.with - it.without >= GAP && it.key !in web.wrong }
     }
+
+    /** The clearest links between everything measured and what goes with it, one for each pair. */
+    fun all(web: Web, most: Int = 16): List<Link> = web.things.filter { web.measured(it) }.flatMap { to(web, it) }.groupBy { setOf(it.cause, it.effect) }.map { (_, l) -> l.minBy { it.chance } }.sortedBy { it.chance }.take(most)
 
     /** From [effect] on [day] back along the links, only to what really was there. The same day comes before the day before it, or a step in between is skipped. The first is what came first. */
     fun back(web: Web, effect: String, day: LocalDate, most: Int = 3): List<Trace> {
@@ -73,6 +76,9 @@ object Links {
     }
 }
 
+/** A guess at why: what he says, what it rests on, and the link it blames. */
+data class Because(val words: String, val from: Note, val blamed: Link)
+
 /** "Why am I so tired?" The phone walks back along the links and hands him the finished chain, because left to loose facts he skips a step. Pure. */
 object Why {
     private val ASKS = Regex("\\bwhy\\b|\\bhow come\\b|\\bwhat(?:'s| is|s)? (?:making|made|keeps?|kept) me\\b", RegexOption.IGNORE_CASE)
@@ -89,15 +95,19 @@ object Why {
     fun day(thing: String, said: String, today: LocalDate): LocalDate = if (thing == Links.low(Measure.Sleep) && !Regex("\\byesterday\\b", RegexOption.IGNORE_CASE).containsMatchIn(said)) today else today.minusDays(1)
 
     /** What he says, and what it rests on; null when that day wasn't out of the ordinary, or nothing goes with it. Said by the phone: tried with scripts/brain/why.py, his brain left steps out. */
-    fun answer(said: String, days: List<DayRow>, today: LocalDate): Pair<String, Note>? {
-        val thing = of(said) ?: return null; val day = day(thing, said, today); val web = Links.Web(days); if (web.on(thing, day) != true) return null
+    fun answer(said: String, days: List<DayRow>, today: LocalDate, wrong: Set<String> = emptySet()): Because? {
+        val thing = of(said) ?: return null; val day = day(thing, said, today); val web = Links.Web(days, wrong); if (web.on(thing, day) != true) return null
         val back = Links.back(web, thing, day); if (back.isEmpty()) return null
         val m = Measure.entries.first { thing == Links.low(it) || thing == Links.high(it) }; val night = m == Measure.Sleep && day == today
         fun at(ago: Int) = when (day.minusDays(ago.toLong())) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "the day before" }
         fun on(t: Trace) = if (web.measured(t.thing) && t.ago == 0 && day == today) "last night" else at(t.ago)
         val had = "${m.say(web.by.getValue(day).values.getValue(m))} of ${m.label}"; val way = back.mapIndexed { i, t -> (if (i == 0) "" else "then ") + "${t.thing} ${on(t)}" }.joinToString(", ")
         val l = back.last().link
-        return "Probably $way. That's how you got to $had ${if (night) "last night" else at(0)}, ${if (thing == Links.low(m)) "less" else "more"} than usual for you. It has gone together like that before, so it's a good guess, not proof." to
-            Note(m.kind, "${m.label.replaceFirstChar { it.uppercase() }}: ${if (thing == Links.low(m)) "less" else "more"} on ${Math.round(l.with * 100)}% of days with ${l.cause}${if (l.before) " the day before" else ""}, ${Math.round(l.without * 100)}% of other days, over ${l.days} days")
+        return Because("Probably $way. That's how you got to $had ${if (night) "last night" else at(0)}, ${if (thing == Links.low(m)) "less" else "more"} than usual for you. It has gone together like that before, so it's a good guess, not proof.",
+            Note(m.kind, "${m.label.replaceFirstChar { it.uppercase() }}: ${if (thing == Links.low(m)) "less" else "more"} on ${Math.round(l.with * 100)}% of days with ${l.cause}${if (l.before) " the day before" else ""}, ${Math.round(l.without * 100)}% of other days, over ${l.days} days"), back.first().link)
     }
+
+    private val NO = Regex("^(?:(?:no|nope|nah)\\b[,. ]*)?(?:(?:that|it)(?:'s| is| was)? ?(?:not|wasn't|isn't|wrong)\\b.*|wrong|not (?:it|true|why|that))[.! ]*$|^(?:no|nope|nah)[.! ]*$", RegexOption.IGNORE_CASE)
+    /** "No, that's not it", said right after a guess. */
+    fun denies(said: String) = NO.matches(said.trim().replace('\u2019', '\''))
 }
