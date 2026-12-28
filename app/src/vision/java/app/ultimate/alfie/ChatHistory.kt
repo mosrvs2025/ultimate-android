@@ -35,6 +35,7 @@ import java.time.ZoneId
 internal fun ChatHistory(all: List<Chat>, saves: Boolean, onOpen: (Chat) -> Unit, onNew: () -> Unit, onStar: (Chat) -> Unit, onDelete: (Chat) -> Unit, onClear: () -> Unit, onSaves: (Boolean) -> Unit, onExit: () -> Unit) {
     var find by remember { mutableStateOf("") }; var asked by remember { mutableStateOf<Long?>(null) }; var sure by remember { mutableStateOf(false) }; val dim = MaterialTheme.colorScheme.onSurfaceVariant
     val shelves = remember(all) { Chats.shelves(all, LocalDate.now(), ZoneId.systemDefault()) }; val hits = remember(all, find) { Chats.find(all, find) }
+    val close = near("chats", remember(all) { all.map { x -> x.id to x.lines.filter { it.mine }.joinToString("\n") { it.text } } }, find); val also = close.ids.mapNotNull { id -> all.firstOrNull { it.id == id } }.filter { x -> hits.none { it.chat.id == x.id } }
     @Composable fun One(chat: Chat, line: String) = Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(onClickLabel = "Open this chat") { onOpen(chat) }.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(chat.title, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis); Text(line, style = MaterialTheme.typography.bodySmall, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -53,7 +54,11 @@ internal fun ChatHistory(all: List<Chat>, saves: Boolean, onOpen: (Chat) -> Unit
             if (all.isEmpty()) item { Text(if (saves) "Nothing here yet. What you talk about shows up here by itself." else "Your chats aren't being saved.", Modifier.padding(vertical = 24.dp), color = dim) }
             if (find.isBlank()) shelves.forEach { (name, l) -> item(key = name) { Text(name, Modifier.padding(top = 8.dp, start = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }
                 items(l, key = { it.id }) { x -> One(x, x.lines.lastOrNull { !it.mine }?.text.orEmpty()) } }
-            else { if (hits.isEmpty()) item { Text("Nothing like that.", color = dim) }; items(hits, key = { it.chat.id }) { h -> One(h.chat, h.line.text) } }
+            else { if (hits.isEmpty() && also.isEmpty() && close.busy == null) item { Text("Nothing like that.", color = dim) }; items(hits, key = { it.chat.id }) { h -> One(h.chat, h.line.text) }
+                close.busy?.let { b -> item(key = "busy") { Text(b, style = MaterialTheme.typography.bodySmall, color = dim) } }
+                if (also.isNotEmpty()) { item(key = "near") { Text("Close in meaning", Modifier.padding(top = 8.dp, start = 4.dp), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary) }; items(also, key = { "n${it.id}" }) { x -> One(x, x.lines.lastOrNull { !it.mine }?.text.orEmpty()) } }
+                if (close.offer) item(key = "offer") { Column(Modifier.padding(top = 8.dp)) { Text("I can find it by what it means, not only by the exact words. One download of 165 MB, and it stays on this phone.", color = dim); close.wrong?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                    Row { TextButton({ close.get(false) }) { Text("Get it on Wi-Fi") }; TextButton({ close.get(true) }) { Text("Use mobile data too") } } } } }
             item(key = "end") { Column(Modifier.padding(top = 16.dp)) {
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(saves, role = Role.Switch) { onSaves(it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Save my chats"); Text("Only on this phone. Never in a backup, and not while it's locked.", style = MaterialTheme.typography.bodySmall, color = dim) }; Switch(saves, null) }
                 if (all.isNotEmpty()) TextButton({ if (sure) { onClear(); sure = false } else sure = true }) { Text(if (sure) "Tap again to delete all ${all.size}, starred too" else "Delete them all", color = MaterialTheme.colorScheme.error) }

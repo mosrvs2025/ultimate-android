@@ -52,7 +52,7 @@ object WatchAlfie : Travel.Place {
             val awake = a.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ultimate:alfie-wrist").apply { acquire(60_000) }
             try {
                 val h = helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; helper = it }; h.look()
-                val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { FromAfar.short(it.title, it.detail) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
+                val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { FromAfar.short(it.title, it.detail, 420) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
                 WatchLink.sendToWatch(a, "alfie:told:" + (told?.ifBlank { null } ?: "I lost my train of thought. Ask me again?"))
             } finally { if (awake.isHeld) awake.release() }
         }

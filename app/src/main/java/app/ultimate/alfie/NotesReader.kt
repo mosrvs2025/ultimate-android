@@ -60,7 +60,10 @@ internal object NotesReader {
         val sky = seen?.takeIf { outside }?.let { w -> times.filter { it.to > now }.ifEmpty { if (times.isEmpty()) listOf(AskWhen(now, now + DAY / 2, "in the next 12 hours")) else emptyList() }.mapNotNull { Lookup.weather(w, it, now, z, WeatherStore.fahrenheit.value, h24) } }.orEmpty()
         val told = if (sees(c, NoteKind.Told)) Known.all(c).map { Note(NoteKind.Told, it) } else emptyList()
         // Your own pages only when you allowed it, and never past the journal's lock.
-        val wrote = if (sees(c, NoteKind.Journal) && !JournalStore.locked(c)) { val z = ZoneId.systemDefault(); Journal.recall(JournalStore.get(c).load(), question).map { p -> Note(NoteKind.Journal, "You wrote on ${Journal.head(p, z)}: ${p.text.replace('\n', ' ').take(320)}") } } else emptyList()
+        val wrote = if (sees(c, NoteKind.Journal) && !JournalStore.locked(c)) { val z = ZoneId.systemDefault(); val pages = JournalStore.get(c).load(); val by = Journal.recall(pages, question)
+            // By meaning too, when that is on this phone: "when did my leg hurt" is the day with the bad knee.
+            val near = if (by.size < 3 && Meaning.engine?.ready(c) == true) quietly(null) { MeaningIndex.closest(c, "journal", pages.map { it.id to it.text }, question, 3) }.orEmpty().mapNotNull { id -> pages.firstOrNull { it.id == id } } else emptyList()
+            (by + near).distinctBy { it.id }.take(3).map { p -> Note(NoteKind.Journal, "You wrote on ${Journal.head(p, z)}: ${p.text.replace('\n', ' ').take(320)}") } } else emptyList()
         val looked = (numbers + sky + ahead + day).distinct(); if (times.size > 1 && numbers.isNotEmpty() || sky.isNotEmpty() && ahead.isNotEmpty()) Fresh.did(c, "looks")
         wrote + looked + Notes.pick((told + here(app, now) + all).filter { it !in looked }, question, (Notes.MOST - looked.size.coerceAtMost(9) - wrote.size).coerceAtLeast(3))
     }

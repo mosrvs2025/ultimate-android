@@ -26,19 +26,18 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** Gemma 4 E2B by Google (Apache 2.0), packed for phones by litert-community. The exact file it was tried with, and no other. */
-internal object BrainFile {
-    const val URL = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/cccc664ea93091c52eeb7867ad4e5466357e14f3/gemma-4-E2B-it.litertlm"
-    const val NAME = "gemma-4-E2B-it.litertlm"; const val BYTES = 2_588_147_712L; const val SHA = "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c"
-    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("brain", Context.MODE_PRIVATE)
+/** A model you can download: the exact file it was tried with, and no other. [key] is its folder and where its state is kept; [memory] is what the phone needs. */
+internal abstract class ModelFile(val URL: String, val NAME: String, val BYTES: Long, val SHA: String, val key: String, private val memory: Long) {
+    /** What the download is called in your notifications. */ open val title: String get() = "${Called.now}'s brain"; open val why = "So you can talk about anything, right on your phone"
+    protected fun prefs(c: Context) = c.applicationContext.getSharedPreferences(key, Context.MODE_PRIVATE)
     /** Where only this app can reach it. */
-    fun file(c: Context) = File(c.getExternalFilesDir("brain") ?: File(c.noBackupFilesDir, "brain"), NAME)
+    fun file(c: Context) = File(c.getExternalFilesDir(key) ?: File(c.noBackupFilesDir, key), NAME)
     fun ready(c: Context) = prefs(c).getBoolean("whole", false) && file(c).length() == BYTES
     /** Null when it will run; else why it won't. */
     fun cant(c: Context): String? {
         if ("arm64-v8a" !in android.os.Build.SUPPORTED_64_BIT_ABIS) return "This phone's processor can't run it."
         val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }
-        return if (m.totalMem < 5_300_000_000L) "It needs a phone with 6 GB of memory or more." else null
+        return if (m.totalMem < memory) "It needs a phone with ${(memory + 700_000_000L) / 1_000_000_000L} GB of memory or more." else null
     }
     fun room(c: Context) = (file(c).parentFile?.usableSpace ?: 0L) > BYTES + 500_000_000L
     /** Reads all of it once. Only ever the exact file this was made for. */
@@ -57,7 +56,11 @@ internal object BrainFile {
         try { c.contentResolver.openInputStream(from)!!.use { i -> f.outputStream().use { o -> pour(i, { part(it * 0.7f) }) { b, n -> o.write(b, 0, n) } } }; good = check(c) { part(0.7f + it * 0.3f) }; good } finally { if (!good) f.delete() }
     }
     fun forget(c: Context) { prefs(c).edit().putBoolean("whole", false).apply(); file(c).delete() }
+}
 
+/** Gemma 4 E2B by Google (Apache 2.0), packed for phones by litert-community. */
+internal object BrainFile : ModelFile("https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/cccc664ea93091c52eeb7867ad4e5466357e14f3/gemma-4-E2B-it.litertlm",
+    "gemma-4-E2B-it.litertlm", 2_588_147_712L, "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", "brain", 5_300_000_000L) {
     /** The graphics chip is several times quicker, but on a few phones its driver takes the app down with it. If that happened, the processor does it from then on. */
     fun mayGpu(c: Context, eyes: Boolean = false) = when (prefs(c).getString(if (eyes) "gpu-eyes" else "gpu", null)) { null, "fine" -> true; else -> false }
     @android.annotation.SuppressLint("ApplySharedPref")

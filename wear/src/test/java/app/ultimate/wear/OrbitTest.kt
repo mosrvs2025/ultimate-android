@@ -45,7 +45,7 @@ class GlobeTest {
 @Config(sdk = [34], qualifiers = "w240dp-h240dp-round-watch-xhdpi", application = android.app.Application::class)
 class WatchPagesTest {
     /** One test for all of them: after the first test in a run the simulator loses Compose's frames, and later pages would stay at their first moment. */
-    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers() }
+    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers(); heGoesOn() }
     private fun page(name: String, after: Long = 2_500, /** His waits run by the real clock, which the simulator skips past. */ real: Boolean = false, content: @Composable () -> Unit) {
         // Frames 16 ms apart, as on a watch; by default the simulator draws without time passing, and nothing that moves in arrives.
         ShadowChoreographer.setPaused(true); ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
@@ -60,6 +60,7 @@ class WatchPagesTest {
     private fun hisHint() = page("watch-alfie-hint", 2_000, true) { him() }
     private fun heThinks() = page("watch-alfie-thinks", 3_000, true) { him(Alfie.Word.Sent, Alfie.Word.Thinks) }
     private fun heAnswers() = page("watch-alfie-answers", 3_000, true) { him(Alfie.Word.Sent, Alfie.Word.Thinks, Alfie.Word.Told("Probably the late shift yesterday, and then you slept badly. Go easy on yourself today, okay?")) }
+    private fun heGoesOn() = page("watch-alfie-long", 3_000, true) { him(Alfie.Word.Sent, Alfie.Word.Thinks, Alfie.Word.Told("Your knee hurt on December 12. You wrote that it was killing you after pushing carts all day. Two days later you wrote that it was better, after a hot bath and an early night. You have not written about it since then.")) }
     private fun home() = page("watch-home") { home(Planet.Moment) }
     private fun homeWithMusic() = page("watch-home-music") { home(Planet.Music, song = "Midnight on the Water") }
     private fun homeWithAnUpdate() = page("watch-home-update") { home(Planet.Update, all = Planet.entries) }

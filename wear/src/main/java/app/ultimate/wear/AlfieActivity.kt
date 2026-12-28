@@ -33,8 +33,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -49,6 +52,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -169,11 +173,13 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
     // At night he sleeps here too, until you wake him.
     var asleep by remember { mutableStateOf(java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }) }
     /** An answer you asked for stays until you touch him; small talk goes by itself. */ var keeps by remember { mutableStateOf(false) }
-    LaunchedEffect(said) { delay(if (keeps) 30_000L else maxOf(3_200L, (says?.length ?: 0) * 85L)); keeps = false; says = null; if (thinks == 0) mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
+    /** A long answer turns with the crown; each turn gives you the time again. */ val page = rememberScrollState(); var reads by remember { mutableIntStateOf(0) }; LaunchedEffect(said) { page.scrollTo(0) }
+    LaunchedEffect(said, reads) { delay(if (keeps) 30_000L else maxOf(3_200L, (says?.length ?: 0) * 85L)); keeps = false; says = null; if (thinks == 0) mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
 
     WatchPage(0.35f, sky, rings = false) {
         BoxWithConstraints(Modifier.fillMaxSize().onRotaryScrollEvent { e ->
-            if (!away) { val by = e.verticalScrollPixels / (220f * u); wind = (wind + by).coerceIn(-4f, 4f); turned++; sky.whirl(by * 2.4f); if (asleep) { asleep = false; play(Play.SpunAwake, Mood.Whoa) } else { mood = Mood.Whoa; says = null }; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; true
+            if (keeps && says != null && page.maxValue > 0) { val was = page.value; page.dispatchRawDelta(e.verticalScrollPixels); if (page.value != was) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); reads++ }
+            else if (!away) { val by = e.verticalScrollPixels / (220f * u); wind = (wind + by).coerceIn(-4f, 4f); turned++; sky.whirl(by * 2.4f); if (asleep) { asleep = false; play(Play.SpunAwake, Mood.Whoa) } else { mood = Mood.Whoa; says = null }; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; true
         }.focusRequester(crown).focusable(), Alignment.Center) {
             val half = minOf(maxWidth, maxHeight).value / 2f; val big = half * 0.62f; val bowl = remember(half) { Bowl(half - big / 2f) }; val move = remember { BuddyMove() }
             var at by remember { mutableStateOf(Offset.Zero) }; var feet by remember { mutableFloatStateOf(0f) }; var lively by remember { mutableIntStateOf(0) }; var held by remember { mutableStateOf(false) }
@@ -244,7 +250,10 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
             if (thinks > 0 && !away) Dots(moves, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.24f).dp))
             AnimatedVisibility(says != null && !away, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.2f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var shown by remember { mutableStateOf("") }; says?.let { shown = it }
-                Text(shown, Modifier.widthIn(max = (half * 1.3f).dp).background(Color(0xD9141C30), RoundedCornerShape(16.dp)).padding(12.dp, 7.dp), fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White, maxLines = 7, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                Box(Modifier.widthIn(max = (half * 1.3f).dp).background(Color(0xD9141C30), RoundedCornerShape(16.dp)).drawWithContent { drawContent()
+                    // How far you are, at the side, only when there is more than fits.
+                    if (page.maxValue in 1 until Int.MAX_VALUE) { val h = size.height - 24.dp.toPx(); val part = h * h / (h + page.maxValue); drawRoundRect(Color(0xFF7DF3E6), Offset(size.width - 6.dp.toPx(), 12.dp.toPx() + (h - part) * page.value / page.maxValue), androidx.compose.ui.geometry.Size(3.dp.toPx(), part), androidx.compose.ui.geometry.CornerRadius(2.dp.toPx()), alpha = 0.8f) }
+                }.padding(12.dp, 7.dp)) { Text(shown, Modifier.heightIn(max = (half * 0.98f).dp).verticalScroll(page, enabled = false), fontSize = 13.sp, textAlign = TextAlign.Center, color = Color.White) }
             }
         }
     }

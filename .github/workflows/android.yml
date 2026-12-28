@@ -30,7 +30,7 @@ jobs:
         run: ./scripts/fetch-models.sh
       - name: Test, lint and build minified release
         # One task at a time: the debug and release Kotlin compiles share one compiler heap and ran out of it when run together.
-        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:lintUltimateplusRelease :app:assembleUltimateplusRelease :app:assembleUltimateRelease :wear:testReleaseUnitTest :wear:lintRelease :wear:assembleRelease
+        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:lintUltimateplusRelease :app:assembleUltimateplusRelease
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,5 +38,34 @@ jobs:
           path: |
             app/build/reports/
             app/build/outputs/apk/ultimateplus/release/*.apk
+          if-no-files-found: warn
+  # Beside the first one, not after it: together they ran past the 50 minutes.
+  plain-and-watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+          log-accepted-android-sdk-licenses: false
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Fetch the local AI engine (Cactus Needle, Apache-2.0)
+        run: ./scripts/fetch-models.sh
+      - name: Build plain Ultimate, and test, lint and build the watch app
+        # One task at a time: the debug and release Kotlin compiles share one compiler heap and ran out of it when run together.
+        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:assembleUltimateRelease :wear:testReleaseUnitTest :wear:lintRelease :wear:assembleRelease
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Watch-validation
+          path: |
+            wear/build/reports/
             wear/build/outputs/apk/release/*.apk
           if-no-files-found: warn
