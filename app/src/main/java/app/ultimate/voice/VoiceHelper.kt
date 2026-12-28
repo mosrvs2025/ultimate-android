@@ -142,7 +142,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Hop -> hop(s.to)
         is Say.Fact -> { Known.keep(app, Known.add(Known.all(app), s.text)); VoiceReply("Got it, I'll remember", s.text, listOf(AskRow("What I know about you", "") { openChat("") }), spoken = "Got it, I'll remember.") }
         is Say.Dress -> dress(s.what)
-        is Say.Film -> film(s.what)
+        is Say.Film -> film(s.what, s.rewind)
         Say.Look -> if (!Lens.here) VoiceReply("My camera isn't part of this app") else VoiceReply("Show me", spoken = "", done = true) { open(Lens.page(app)) }
         Say.Frame -> if (!has("frame")) VoiceReply("The frame isn't in this app") else VoiceReply("Your living frame", spoken = "", done = true) { FrameActivity.open(app) }
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
@@ -289,10 +289,13 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         }
     }
 
-    private fun film(what: Mode?): VoiceReply {
+    private fun film(what: Mode?, rewind: Boolean = false): VoiceReply {
         if (!has("capture")) return VoiceReply("Recording the screen isn't part of this app")
-        val busy = Capture.state.value.busy
+        val busy = Capture.state.value.busy; val back = Capture.state.value.rewind
         return when {
+            what == null && (back || rewind) -> if (!back) VoiceReply("Rewind isn't on") else { Capture.stop(app); VoiceReply("Rewind is off", spoken = "", done = true) }
+            back && busy -> VoiceReply("Rewind is on", "Say save that to keep the last ${app.ultimate.capture.Rewind.says(Capture.state.value.back)}")
+            rewind && !busy -> VoiceReply("Turning on Rewind", "Then say save that, any time", spoken = "", done = true) { open(Capture.rewind(app)) }
             what == null -> if (!busy) VoiceReply("Nothing is recording") else { Capture.stop(app, tidy = true); VoiceReply("Saved", spoken = "", done = true) }
             busy -> VoiceReply("It's already recording", "Say stop filming to end it")
             else -> VoiceReply(if (what == Mode.Screen) "Recording your screen" else "Filming", spoken = "", done = true) { open(Capture.begin(what, app)) }
@@ -344,6 +347,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     private fun dash(d: DashDo): VoiceReply {
         // "Stop recording" means whatever is recording.
         if (d == DashDo.Stop && !DriveSignal.dashLive && Capture.state.value.busy) return film(null)
+        // "Save that" with Rewind on is the screen, unless the dash cam runs.
+        if (d == DashDo.Keep && !DriveSignal.dashLive && Capture.state.value.rewind) { Capture.keepBack(app); return VoiceReply("Saving the last ${app.ultimate.capture.Rewind.says(Capture.state.value.back)}", "It goes to your gallery", spoken = "Got it.", done = true) }
         if (!has("drive")) return VoiceReply("Drive isn't part of this app")
         fun tell(action: String) = runCatching { app.startService(Intent(action).setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return when (d) {

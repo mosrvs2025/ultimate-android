@@ -37,6 +37,8 @@ import androidx.core.app.NotificationCompat
 import app.ultimate.R
 import app.ultimate.UltimateApp
 import app.ultimate.air.TapeWire
+import app.ultimate.capture.Capture
+import app.ultimate.capture.Phase
 import app.ultimate.core.UltimateTheme
 import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.OutlinedButton
@@ -51,13 +53,14 @@ import app.ultimate.recorder.RecorderManager
 object WatchTape {
     @Volatile private var waiting = 0L
     fun receive(app: UltimateApp, text: String, send: (String) -> Unit = { WatchLink.sendToWatch(app, it) }): Boolean {
-        if (text != TapeWire.ASK && text != TapeWire.GO && text != TapeWire.MARK && text != TapeWire.STOP) return false
+        if (text != TapeWire.ASK && text != TapeWire.GO && text != TapeWire.MARK && text != TapeWire.STOP && text != TapeWire.KEEP) return false
         val able = WatchLink.enabled(app); val m = app.recorder
         Handler(Looper.getMainLooper()).post {
             if (able) when (text) {
                 TapeWire.GO -> if (m.state.value is RecorderManager.State.Idle) { waiting = if (open(app)) 0 else System.currentTimeMillis(); Fresh.did(app, "tape") }
                 TapeWire.MARK -> m.bookmark()
                 TapeWire.STOP -> m.stop()
+                TapeWire.KEEP -> if (Capture.state.value.rewind) Capture.keepBack(app)
             }
             send(TapeWire.write(now(m, able)))
         }
@@ -66,7 +69,8 @@ object WatchTape {
     internal fun now(m: RecorderManager, able: Boolean): TapeWire.Tape = when (val s = m.state.value) {
         is RecorderManager.State.Recording -> { waiting = 0; TapeWire.Tape(if (s.paused) TapeWire.Is.Paused else TapeWire.Is.On, s.elapsedMs, s.bookmarks.size, ((s.levels.takeLast(4).maxOrNull() ?: 0f) * 100).toInt(), able) }
         RecorderManager.State.Saving -> TapeWire.Tape(TapeWire.Is.Saving, able = able)
-        RecorderManager.State.Idle -> if (System.currentTimeMillis() - waiting < 60_000) TapeWire.Tape(TapeWire.Is.TapPhone, able = able)
+        RecorderManager.State.Idle -> if (Capture.state.value.let { it.rewind && it.phase == Phase.Rolling }) Capture.state.value.let { TapeWire.Tape(TapeWire.Is.Rewind, it.ms, it.kept, able = able) }
+            else if (System.currentTimeMillis() - waiting < 60_000) TapeWire.Tape(TapeWire.Is.TapPhone, able = able)
             else TapeWire.Tape(TapeWire.Is.Idle, able = able, saved = m.recordings.value.maxByOrNull { it.createdAt }?.takeIf { System.currentTimeMillis() - it.createdAt - it.durationMs < 60_000 }?.name.orEmpty())
     }
     /** True when the screen could open by itself; else a notification asks for a tap. */

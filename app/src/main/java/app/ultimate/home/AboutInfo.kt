@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.93.0", listOf(
+            "Rewind saves the last 30 seconds of your screen after something already happened.",
+            "Turn it on once, and it waits in memory only. Nothing is written until you tap Save, say save that, or swipe for Record. It can reach back two minutes.",
+            "Its notification is there the whole time. Locking your phone turns it off and forgets everything. It uses battery while it is on.",
+            "On your watch, Recorder shows one big button while Rewind is on: tap it and your phone keeps what just happened. Watch 1.41.0.",
+        ), tries = listOf("capture")),
         Entry("3.92.0", listOf(
             "Swipe in from the right edge and hold: Quick tools now comes out right by your thumb.",
             "Brightness, volume, music and twelve buttons: screenshot, record, torch, lock, quiet and more. Hold any button to swap it for another.",

@@ -14,7 +14,8 @@ import java.util.Locale
 
 enum class Phase { Idle, Count, Rolling, Paused, Saving }
 
-data class CaptureState(val phase: Phase = Phase.Idle, val mode: Mode = Mode.Screen, val ms: Long = 0, val left: Int = 0, val hears: Boolean = false, val note: String? = null) {
+data class CaptureState(val phase: Phase = Phase.Idle, val mode: Mode = Mode.Screen, val ms: Long = 0, val left: Int = 0, val hears: Boolean = false, val note: String? = null,
+    /** Nothing is written: the last [back] seconds wait in memory until you save them. [kept] is how often you did. */ val rewind: Boolean = false, val back: Int = 30, val kept: Int = 0) {
     val busy get() = phase != Phase.Idle
 }
 
@@ -35,15 +36,22 @@ object Capture {
         val d = CaptureLook()
         fun <T : Enum<T>> one(key: String, all: List<T>, def: T) = getString(key, null)?.let { n -> all.firstOrNull { it.name == n } } ?: def
         CaptureLook(one("hear", Hear.entries, d.hear), one("sharp", Sharp.entries, d.sharp), getBoolean("smooth", d.smooth), getBoolean("face", d.face), getBoolean("tidy", d.tidy),
-            getBoolean("front", d.front), getBoolean("camSound", d.cameraSound), one("camSharp", Sharp.entries, d.cameraSharp), getBoolean("taps", d.taps), getBoolean("pen", d.pen))
+            getBoolean("front", d.front), getBoolean("camSound", d.cameraSound), one("camSharp", Sharp.entries, d.cameraSharp), getBoolean("taps", d.taps), getBoolean("pen", d.pen), getInt("back", d.back).takeIf { it in Rewind.CHOICES } ?: d.back)
     }
     fun keep(c: Context, l: CaptureLook) = prefs(c).edit {
         putString("hear", l.hear.name); putString("sharp", l.sharp.name); putBoolean("smooth", l.smooth); putBoolean("face", l.face); putBoolean("tidy", l.tidy)
-        putBoolean("front", l.front); putBoolean("camSound", l.cameraSound); putString("camSharp", l.cameraSharp.name); putBoolean("taps", l.taps); putBoolean("pen", l.pen)
+        putBoolean("front", l.front); putBoolean("camSound", l.cameraSound); putString("camSharp", l.cameraSharp.name); putBoolean("taps", l.taps); putBoolean("pen", l.pen); putInt("back", l.back)
     }
 
     /** Asks what is needed, counts down and starts. Only ever from a tap or your own words. */
     fun begin(mode: Mode, c: Context): Intent = Intent(c, CaptureActivity::class.java).putExtra(CaptureActivity.MODE, mode.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    /** Turns on Rewind: Android asks as before a recording, and from then on the last while can be saved after it happened. */
+    fun rewind(c: Context): Intent = begin(Mode.Screen, c).putExtra(CaptureService.REWIND, true)
+    /** Saves the last while. Rewind goes on. */
+    fun keepBack(c: Context, tidy: Boolean = false) = tell(c, CaptureService.KEEP) { putExtra(CaptureService.TIDY, tidy) }
+    /** What a Record button does while something runs: Rewind saves the last while, a recording ends. */
+    fun press(c: Context, tidy: Boolean = false) = if (state.value.rewind) keepBack(c, tidy) else stop(c, tidy)
 
     /** Ends it. [tidy] when the stop itself would be in the picture, so the end is worth cutting. */
     fun stop(c: Context, tidy: Boolean = false) = tell(c, CaptureService.STOP) { putExtra(CaptureService.TIDY, tidy) }

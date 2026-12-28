@@ -64,11 +64,13 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.OutlinedButton
@@ -151,7 +153,7 @@ internal fun CaptureScreen(onExit: () -> Unit, mode: Mode, onKind: (RecordKind) 
     var clips by remember { mutableStateOf(emptyList<Clip>()) }; LaunchedEffect(saved) { clips = withContext(Dispatchers.IO) { Capture.clips(c) } }
     LaunchedEffect(s.busy, s.mode) { if (s.busy) onKind(RecordKind.of(s.mode)) }
     CapturePage(s, { level.value }, mode, look, clips, onExit, onKind, { look = it; Capture.keep(c, it) },
-        onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) }.orSay(c) }, onPause = { Capture.pause(c) },
+        onMain = { if (s.busy) Capture.stop(c) else runCatching { c.startActivity(Capture.begin(mode, c)) }.orSay(c) }, onPause = { Capture.pause(c) }, onRewind = { runCatching { c.startActivity(Capture.rewind(c)) }.orSay(c) }, onKeep = { Capture.keepBack(c) },
         live = { if (mode == Mode.Camera && !s.busy) Viewfinder(look.front) })
 }
 
@@ -159,7 +161,7 @@ internal fun CaptureScreen(onExit: () -> Unit, mode: Mode, onKind: (RecordKind) 
 @Composable
 internal fun CapturePage(
     s: CaptureState, level: () -> Float, mode: Mode, look: CaptureLook, clips: List<Clip>, onExit: () -> Unit, onKind: (RecordKind) -> Unit, onLook: (CaptureLook) -> Unit,
-    onMain: () -> Unit, onPause: () -> Unit, live: @Composable () -> Unit = {},
+    onMain: () -> Unit, onPause: () -> Unit, onRewind: () -> Unit = {}, onKeep: () -> Unit = {}, live: @Composable () -> Unit = {},
 ) {
     val c = LocalContext.current; val film = mode == Mode.Camera
     Scaffold(topBar = { TopAppBar(title = { Text("Record") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } }) }) { pad ->
@@ -167,16 +169,25 @@ internal fun CapturePage(
             RecordSwitch(RecordKind.of(mode), enabled = !s.busy, onKind)
             Lens(s, level, mode, onMain, live)
             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(when (s.phase) { Phase.Idle -> if (film) "Tap to film" else "Tap to record"; Phase.Count -> "Starting"; Phase.Rolling -> if (film) "Filming" else "Recording"; Phase.Paused -> "Paused"; Phase.Saving -> "Saving" }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(s.note ?: if (s.phase == Phase.Paused) "Nothing is recorded until you go on" else if (s.busy) (if (film) "Lock your phone or open anything, it keeps filming" else "Tap to stop. Locking the phone saves it too") else if (film) "Keeps filming with the screen off or in other apps" else "The whole screen, or just one app",
+                Text(when (s.phase) { Phase.Idle -> if (film) "Tap to film" else "Tap to record"; Phase.Count -> "Starting"; Phase.Rolling -> if (s.rewind) "Rewind is on" else if (film) "Filming" else "Recording"; Phase.Paused -> "Paused"; Phase.Saving -> "Saving" }, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(s.note ?: if (s.rewind && s.busy) (if (s.kept > 0) "Saved ${s.kept} so far. It goes on" else "Kept in memory only. Locking the phone turns it off") else if (s.phase == Phase.Paused) "Nothing is recorded until you go on" else if (s.busy) (if (film) "Lock your phone or open anything, it keeps filming" else "Tap to stop. Locking the phone saves it too") else if (film) "Keeps filming with the screen off or in other apps" else "The whole screen, or just one app",
                     textAlign = TextAlign.Center, color = if (s.note != null && !s.busy) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (s.phase == Phase.Rolling || s.phase == Phase.Paused) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (s.rewind && s.phase == Phase.Rolling) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Big("Save the last ${Rewind.says(s.back)}", Icons.Rounded.Replay, REC, Color(0xFF2A0907), onKeep)
+                Big("Turn off", Icons.Rounded.Stop, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, onMain)
+            }
+            else if (s.phase == Phase.Rolling || s.phase == Phase.Paused) Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val p = s.phase == Phase.Paused
                 Big(if (p) "Go on" else "Pause", if (p) Icons.Rounded.PlayArrow else Icons.Rounded.Pause, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurface, onPause)
                 Big("Stop", Icons.Rounded.Stop, REC, Color(0xFF2A0907), onMain)
             }
             if (!s.busy) {
+                if (!film) Panel {
+                    Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Replay, null, tint = WARM, modifier = Modifier.size(28.dp)); Column(Modifier.padding(start = 14.dp)) { Text("Rewind", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold); Text("Something just happened? Save it after the fact. Only the last bit waits in memory, and it uses battery while it is on.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) } }
+                    Pick("Keep the last", Rewind.CHOICES.map { it to Rewind.says(it) }, look.back) { onLook(look.copy(back = it)) }
+                    Button(onRewind, Modifier.fillMaxWidth().height(52.dp)) { Text("Turn on Rewind") }
+                }
                 Panel {
                     if (film) {
                         Pick("Camera", listOf(false to "Back", true to "Front"), look.front) { onLook(look.copy(front = it)) }

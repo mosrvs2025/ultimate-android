@@ -23,6 +23,18 @@ Records the screen, or films with the camera while the screen is off or another 
 - **Clean ending:** stopping from the notification or the tile leaves out the last 1.8 seconds, where the shade came down (`HoldBack`).
 - Locking the phone ends it and saves it.
 
+## Rewind (3.93.0)
+
+Saves the last 30 seconds, minute or two minutes of the screen after it happened. Turn it on from the page, the Record card, the Record swipe or by saying "turn on rewind". Android asks first, as for every recording.
+
+![Rewind is on](screenshots/capture-rewind.png) ![On the card](screenshots/record-card-rewind.png)
+
+- It is the same recorder (`ScreenTape` with `back`), but every piece goes into memory (`Rewind`) and the old ones are dropped. **Nothing is written until you save**, and saving writes an ordinary mp4 while it goes on.
+- **Save it** from the notification, the *Record screen* tile, the line on home, the Record swipe, the watch's Recorder, or by saying "save that". A running dash cam gets "save that" first.
+- A video can only begin at a whole picture. There is one every 2 seconds here, so a clip can be up to 2 seconds longer than asked.
+- At most 48 MB of memory. The sharpest, smoothest setting then reaches less far back; the watch shows how far.
+- Its notification stays the whole time, and Android shows its own sign. Locking the phone, or *Turn off*, ends it and forgets everything. It encodes all the time, so it uses battery while it is on. No face bubble and no pen.
+
 ## The camera
 
 - Back or front, up to 4K, with or without sound. It goes on with the screen off and in other apps.
@@ -33,4 +45,4 @@ Videos go to `Movies/Screen recordings` and `Movies/Ultimate Camera`. Nothing is
 
 ## Not checked on a real phone yet
 
-The size of real recordings, taps in other apps, the pen over other apps, the encoder, the mixed sound, 60 pictures a second and long filming with the screen off depend on the phone. The tests here cover the timing, the mixing, the ending and the page.
+The size of real recordings, Rewind and its battery use, taps in other apps, the pen over other apps, the encoder, the mixed sound, 60 pictures a second and long filming with the screen off depend on the phone. The tests here cover the timing, the mixing, the ending and the page.

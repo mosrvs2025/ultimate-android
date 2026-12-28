@@ -91,6 +91,14 @@ internal fun TapeFace(tape: Tape?, sky: WatchSky, say: (String) -> Unit) = BoxWi
                 }
                 if (!blocked) Text("Mark · Stop", fontSize = 12.sp, color = Color(0xFF9FB0CC))
             }
+            // Ready for "did you see that?": one press, without taking the phone out of what it shows.
+            tape.at == Is.Rewind -> {
+                Text("Rewind", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(if (tape.marks > 0) "Saved ${tape.marks}. It goes on" else "Your phone's last ${TapeWire.clock(tape.ms)}", fontSize = 13.sp, color = Color(0xFFFFB3BB), textAlign = TextAlign.Center)
+                if (!blocked) RoundKey(72, "Save what just happened on your phone", Color(0xFFFF6B7A), { say(TapeWire.KEEP) }) { s -> drawArc(Color.White, -60f, 300f, false, center - Offset(s * .5f, s * .5f), Size(s, s), style = Stroke(s * .14f, cap = StrokeCap.Round))
+                    drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(center.x + s * .02f, center.y - s * .74f); lineTo(center.x + s * .02f, center.y - s * .24f); lineTo(center.x - s * .32f, center.y - s * .49f); close() }, Color.White) }
+                if (!blocked) Text("Save it", fontSize = 13.sp, color = Color(0xFF9FB0CC))
+            }
             tape.at == Is.Saving -> Text("Saving…", fontSize = 18.sp)
             tape.at == Is.TapPhone -> Text("Your phone asks first. Tap its notification.", fontSize = 15.sp, lineHeight = 18.sp, textAlign = TextAlign.Center)
             else -> {

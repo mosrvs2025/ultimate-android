@@ -20,6 +20,7 @@ enum class Sharp(val label: String, val short: Int) { Full("Sharpest", 1440), No
 data class CaptureLook(
     val hear: Hear = Hear.Both, val sharp: Sharp = Sharp.Normal, val smooth: Boolean = false, val face: Boolean = false, val tidy: Boolean = true,
     val front: Boolean = false, val cameraSound: Boolean = true, val cameraSharp: Sharp = Sharp.Normal, val taps: Boolean = true, val pen: Boolean = true,
+    /** How many seconds Rewind keeps. */ val back: Int = 30,
 )
 
 object CaptureMath {

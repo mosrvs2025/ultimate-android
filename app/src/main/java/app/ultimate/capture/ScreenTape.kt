@@ -25,12 +25,15 @@ import kotlin.concurrent.thread
  * Picture and sound carry the phone's own clock, and pauses are taken out of both the same way, so they stay together.
  */
 class ScreenTape(
-    private val projection: MediaProjection, out: FileDescriptor, private val width: Int, private val height: Int, private val dpi: Int,
+    private val projection: MediaProjection, out: FileDescriptor?, private val width: Int, private val height: Int, private val dpi: Int,
     private val fps: Int, private val hear: Hear, private val onLevel: (Float) -> Unit, private val onBroken: (String) -> Unit,
+    /** Above 0 nothing is written: the last so many seconds stay in memory for [save]. */ back: Int = 0,
 ) {
     private class Piece(val track: Int, val data: ByteBuffer, val at: Long, val flags: Int)
 
-    private val muxer = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    private val muxer = out?.let { MediaMuxer(it, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4) }
+    private val ring = if (back > 0) Rewind<Piece>(back * 1_000_000L, Rewind.MOST, { it.at }, { it.track == 0 && it.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0 }, { it.data.remaining() }) else null
+    private val formats = arrayOfNulls<MediaFormat>(2)
     private val lock = Any()
     private val pauses = PauseClock()
     private val held = HoldBack<Piece>(HOLD_US) { it.at }
@@ -74,7 +77,7 @@ class ScreenTape(
         val vary = runCatching { codec.codecInfo.getCapabilitiesForType(mime).encoderCapabilities.isBitrateModeSupported(MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR) }.getOrDefault(false)
         try { codec.configure(MediaFormat.createVideoFormat(mime, width, height).apply {
             setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, CaptureMath.bitrate(width, height, fps, mime == MediaFormat.MIMETYPE_VIDEO_HEVC)); setInteger(MediaFormat.KEY_FRAME_RATE, fps); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 5)
+            setInteger(MediaFormat.KEY_BIT_RATE, CaptureMath.bitrate(width, height, fps, mime == MediaFormat.MIMETYPE_VIDEO_HEVC)); setInteger(MediaFormat.KEY_FRAME_RATE, fps); setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, if (ring != null) 2 else 5)
             if (vary) setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR)
             // A still screen sends nothing by itself; without this a quiet moment would be a hole in the video.
             setLong(MediaFormat.KEY_REPEAT_PREVIOUS_FRAME_AFTER, 100_000L)
@@ -141,7 +144,8 @@ class ScreenTape(
             val i = codec.dequeueOutputBuffer(info, first); first = 0
             when {
                 i == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> synchronized(lock) {
-                    if (!started) { tracks[track] = muxer.addTrack(codec.outputFormat); if (tracks[0] >= 0 && (audio == null || tracks[1] >= 0)) { muxer.start(); started = true } }
+                    formats[track] = codec.outputFormat
+                    if (muxer != null && !started) { tracks[track] = muxer.addTrack(codec.outputFormat); if (tracks[0] >= 0 && (audio == null || tracks[1] >= 0)) { muxer.start(); started = true } }
                 }
                 i >= 0 -> {
                     val end = info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0
@@ -164,11 +168,29 @@ class ScreenTape(
         } else if (mapped == null) return@synchronized
         val at = (mapped - t0).coerceAtLeast(0); if (at <= last[track]) return@synchronized
         last[track] = at
-        held.add(Piece(track, ByteBuffer.allocate(info.size).apply { put(b); flip() }, at, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME))
+        val piece = Piece(track, ByteBuffer.allocate(info.size).apply { put(b); flip() }, at, info.flags and MediaCodec.BUFFER_FLAG_KEY_FRAME)
+        if (ring != null) { ring.add(piece); return@synchronized }
+        held.add(piece)
         if (started) held.ready().forEach(::write)
     }
 
-    private fun write(p: Piece) { muxer.writeSampleData(tracks[p.track], p.data, MediaCodec.BufferInfo().apply { set(0, p.data.remaining(), p.at, p.flags) }); if (p.track == 0) wrote = true }
+    private fun write(p: Piece) { muxer!!.writeSampleData(tracks[p.track], p.data, MediaCodec.BufferInfo().apply { set(0, p.data.remaining(), p.at, p.flags) }); if (p.track == 0) wrote = true }
+
+    /** How much Rewind has right now, in ms. */
+    fun held(): Long = synchronized(lock) { ring?.held ?: 0L } / 1000
+
+    /** Writes the last [seconds] into [out] while it goes on. The length in ms, or 0 when there was nothing yet. Slow: never on the main thread. */
+    fun save(out: FileDescriptor, seconds: Int, cut: Boolean): Long {
+        val (all, f) = synchronized(lock) { (ring?.last(seconds * 1_000_000L, if (cut) HOLD_US else 0L).orEmpty()) to formats.clone() }
+        val first = all.firstOrNull { it.track == 0 } ?: return 0; val picture = f[0] ?: return 0; val sound = f[1]?.takeIf { all.any { it.track == 1 } }
+        val m = MediaMuxer(out, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+        try {
+            val to = intArrayOf(m.addTrack(picture), if (sound != null) m.addTrack(sound) else -1); m.start()
+            for (p in all) if (to[p.track] >= 0) m.writeSampleData(to[p.track], p.data.duplicate(), MediaCodec.BufferInfo().apply { set(0, p.data.remaining(), p.at - first.at, p.flags) })
+            m.stop()
+        } finally { m.release() }
+        return (all.maxOf { it.at } - first.at) / 1000
+    }
 
     fun pause() { val t = nowUs(); pausedAt = pauses.map(t) ?: pausedAt; pauses.pause(t) }
     fun resume() { pauses.resume(nowUs()); runCatching { video?.setParameters(Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_REQUEST_SYNC_FRAME, 0) }) } }
@@ -181,6 +203,7 @@ class ScreenTape(
         runCatching { display?.release() }; listOf(mic, phone).forEach { r -> runCatching { r?.stop() }; runCatching { r?.release() } }
         listOf(video, audio).forEach { m -> runCatching { m?.stop() }; runCatching { m?.release() } }; runCatching { input?.release() }
         return synchronized(lock) {
+            if (muxer == null) return@synchronized false
             if (started) held.rest(cut).forEach { runCatching { write(it) } }
             val ok = started && runCatching { muxer.stop() }.isSuccess; runCatching { muxer.release() }; ok && wrote
         }

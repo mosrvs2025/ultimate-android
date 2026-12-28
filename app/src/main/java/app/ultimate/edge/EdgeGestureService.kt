@@ -46,6 +46,7 @@ import androidx.lifecycle.setViewTreeLifecycleOwner
 import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import app.ultimate.capture.Capture
+import app.ultimate.capture.Rewind
 import app.ultimate.core.UltimateTheme
 import app.ultimate.launcher.LauncherRepo
 import app.ultimate.launcher.ShadeHost
@@ -563,8 +564,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     }
 
     override fun record() {
-        if (Capture.state.value.busy) { Capture.stop(this, tidy = true); pill("Saving…"); return }
-        openPanel(false) { close -> RecordPanel(Capture.look(this), Color(colourInt), onLook = { Capture.keep(this, it) }, onBegin = { m -> close(); EdgeControls.open(this, Capture.begin(m, this)) }) }
+        if (Capture.state.value.busy) { Capture.press(this); pill(if (Capture.state.value.rewind) "Saving the last ${Rewind.says(Capture.state.value.back)}" else "Saving…"); return }
+        openPanel(false) { close -> RecordPanel(Capture.look(this), Color(colourInt), onLook = { Capture.keep(this, it) }, onRewind = { close(); EdgeControls.open(this, Capture.rewind(this)) }, onBegin = { m -> close(); EdgeControls.open(this, Capture.begin(m, this)) }) }
     }
 
     override fun quickNote() {
