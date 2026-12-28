@@ -2,6 +2,7 @@ package app.ultimate.alfie
 
 import app.ultimate.ask.AskTime
 import app.ultimate.ask.AskWhen
+import app.ultimate.schedule.CalEvent
 import app.ultimate.weather.Weather
 import app.ultimate.weather.WeatherTalk
 import java.time.Instant
@@ -49,6 +50,24 @@ object Lookup {
         }
         return out.take(if (asked.isEmpty()) 5 else 4)
     }
+
+    /** What is on in [at], when you are free around it, and whether it is wet as each thing starts: he puts two facts together badly, so they come joined. [l] is what the calendar has there. */
+    fun plans(l: List<CalEvent>, at: AskWhen, sky: Weather?, now: Long, zone: ZoneId, h24: Boolean): Note {
+        val head = at.label.replaceFirstChar { it.uppercase() }; if (l.isEmpty()) return Note(NoteKind.Plans, "$head: nothing on the calendar"); val one = at.to - at.from <= 25 * Weather.HOUR
+        val clock = { t: Long -> (if (one) "" else Instant.ofEpochMilli(t).atZone(zone).dayOfWeek.getDisplayName(java.time.format.TextStyle.FULL, Locale.US) + " ") + WeatherTalk.clock(t, zone, h24) }; val name = { e: CalEvent -> e.title.ifBlank { "Busy" }.take(60) }
+        val all = l.sortedBy { it.startMs }.take(6); val timed = all.filter { !it.allDay }; val out = StringBuilder("$head: " + all.joinToString("; ") { if (it.allDay) name(it) + ", all day" else "${name(it)}, ${clock(it.startMs)} to ${WeatherTalk.clock(it.endMs, zone, h24)}" })
+        // Free hours between eight in the morning and ten at night, of an hour or more.
+        if (one && timed.isNotEmpty() && l.size <= 6) { val d = Instant.ofEpochMilli(at.from).atZone(zone).toLocalDate(); fun hour(h: Int) = d.atTime(h, 0).atZone(zone).toInstant().toEpochMilli()
+            var t = maxOf(at.from, hour(8), now); val end = minOf(at.to, hour(22)); val free = ArrayList<String>()
+            for (e in timed) { if (minOf(e.startMs, end) - t >= Weather.HOUR) free += if (free.isEmpty() && e === timed.first()) "before ${clock(e.startMs)}" else "${clock(t)} to ${clock(e.startMs)}"; t = maxOf(t, e.endMs) }
+            if (end - t >= Weather.HOUR) free += "after ${clock(t)}"; if (free.isNotEmpty()) out.append(". Free ${free.joinToString(", ")}") }
+        val wet = sky?.let { w -> timed.filter { it.startMs > now }.take(3).mapNotNull { e -> w.hours.minByOrNull { abs(it.at - e.startMs) }?.takeIf { abs(it.at - e.startMs) <= Weather.HOUR }?.let { h -> name(e) to (h.air.wet && (h.chance ?: 100) >= 40) } } }.orEmpty()
+        if (wet.isNotEmpty()) out.append(". " + wet.joinToString(", ") { (n, y) -> if (y) "it is wet when $n starts" else "it is dry when $n starts" }.replaceFirstChar { it.uppercase() })
+        return Note(NoteKind.Plans, out.toString())
+    }
+
+    /** Goes behind the notes when they are about a day still to come. Tried with scripts/brain/looks.py: without it he says he doesn't know, with the answer in front of him. */
+    const val COMING = "\nThis is about a day to come. Start with what the notes say is on that day and the weather, with the times, then say what that means for the question. Never say you don't know when the calendar or the weather note is about that day."
 
     /** The sky in [w], from the last forecast: how warm, and from when to when it is wet. Null when the forecast doesn't reach that far. */
     fun weather(w: Weather, at: AskWhen, now: Long, zone: ZoneId, f: Boolean, h24: Boolean): Note? {

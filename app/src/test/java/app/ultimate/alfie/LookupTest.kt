@@ -35,4 +35,12 @@ class LookupTest {
         assertEquals("Tomorrow: 41\u00B0 to 61\u00B0, rain from 8 AM to 12 PM", say("Do I need a coat tomorrow?")); assertEquals("not that far ahead", null, say("Do I need a coat next Friday?"))
         assertEquals(null, Lookup.weather(w, AskWhen(now, now + 3_600_000, "now"), now, zone, true, false))
     }
+    @Test fun `plans come with the free hours and the rain`() {
+        val t = today.plusDays(1); fun e(n: String, a: Long, b: Long) = app.ultimate.schedule.CalEvent(1, n, a, b, false, 1, "")
+        val w = Weather(now, 20.0, null, Air.Clear, 0, null, (0..23).map { h -> Hour(ms(t, h), 9.0, if (h in 8..11) Air.Rain else Air.Cloudy, if (h in 8..11) 80 else 5, 90, null) }, emptyList())
+        val at = Lookup.windows("Do I need to leave early tomorrow?", now, zone).single(); val l = listOf(e("Work", ms(t, 14), ms(t, 22) + 1_800_000), e("Dentist", ms(t, 9), ms(t, 10)))
+        assertEquals("Tomorrow: Dentist, 9 AM to 10 AM; Work, 2 PM to 10:30 PM. Free before 9 AM, 10 AM to 2 PM. It is wet when Dentist starts, it is dry when Work starts", Lookup.plans(l, at, w, now, zone, false).text)
+        assertEquals("Tomorrow: Work, 2 PM to 10:30 PM. Free before 2 PM", Lookup.plans(l.take(1), at, null, now, zone, false).text); assertEquals("Tomorrow: nothing on the calendar", Lookup.plans(emptyList(), at, w, now, zone, false).text)
+        val tonight = Lookup.windows("Am I free tonight?", now, zone).single(); assertEquals("Tonight: Dinner, 6 PM to 8 PM. Free after 8 PM", Lookup.plans(listOf(e("Dinner", ms(today, 18), ms(today, 20))), tonight, null, now, zone, false).text)
+    }
 }
