@@ -128,7 +128,7 @@ internal class Brain : LocalChat {
         }.also { currentCoroutineContext().ensureActive() }
     }
 
-    override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000, slot = "route") {}?.let { BrainTalk.command(it.first) }
+    override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000, slot = "route") {}?.let { BrainTalk.command(it.first) }?.takeIf { BrainTalk.holds(it, input) }
 
     override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
 

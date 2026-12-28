@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.87.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.88.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.87.0**, versionCode **295** (`app/build.gradle.kts`) |
-| Watch app | **1.35.0**, versionCode **36** (`wear/build.gradle.kts`) |
+| Version | **3.88.0**, versionCode **296** (`app/build.gradle.kts`) |
+| Watch app | **1.36.0**, versionCode **37** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -218,7 +218,10 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
 
-**Next for his brain, not built yet:** (2) at night, while charging, he turns the day's chats into a few things to remember, which you can read and remove; (3) keeping his instructions loaded between questions, so the first word comes sooner.
+**Learning from chats** (3.88.0, off until turned on): `alfie/Picks.kt` has him pick lasting facts out of what you said, at night in `NightWorker` or with "Go over them now", and the phone checks them: every word must be yours, most of them from one message that says something (no question, no play, no secret; those with a password or a long number are never shown to him). `PickStore` keeps them with your own words in `noBackupFilesDir/picks.json`; what you take out stays out, and deleting a chat takes them along. Tried with `scripts/brain/recall.py`: 22 of 24 found, nothing wrong kept, half of it never looked at while tuning.
+**Reading ahead** (3.88.0): `LmBridge.prepare` keeps two talks that have read their instructions, one for "is this a command" and one for the talk so far, each good for one question. `Brain.ahead` makes them when he is woken and after each answer, not in power save, and never again on a phone where the app went down doing it. On a computer the first word came after 1.0 s instead of 3.2 s. Questions about you still read their notes fresh: putting the notes beside the question was quicker, but he then left out numbers.
+
+**Next for his brain, not built yet:** likely answers made before you ask, such as in the morning.
 
 **Talking on the watch** (3.84.0, watch 1.32.0): held, he opens the watch's own voice typing (which may use the internet, like any typing there) and sends `alfie:ask:<words>`; the phone says `alfie:hm`, thinks in `WatchAlfie.asked` with a `VoiceHelper` that is `afar`, and sends `alfie:told:<answer>`. `voice/FromAfar.kt` holds what works from a wrist: nothing that opens or calls, also not when his brain turns your words into a command.
 

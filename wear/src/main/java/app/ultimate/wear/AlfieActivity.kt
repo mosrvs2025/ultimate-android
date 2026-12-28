@@ -148,6 +148,7 @@ class AlfieActivity : ComponentActivity() {
     }
     private fun ask(open: (Intent) -> Unit) {
         asking = true
+        link.send("alfie:hear")
         runCatching { open(Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Ask ${Alfie.me.value.name}")) }
             .onFailure { asking = false; Alfie.words.tryEmit(Alfie.Word.Told("This watch has no voice typing for me to use")) }
     }

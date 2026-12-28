@@ -21,6 +21,7 @@ class ConversationTest {
     }
     @Test fun onlyRealCommandsCount() {
         for (s in listOf("volume down", "play Drake", "\"call mom\"", "note the wifi guy comes friday", "Where did I park.")) assertNotNull(s, BrainTalk.command(s))
+        for (s in listOf("it's way too loud in here", "my ears hurt", "I can't hear him", "turn it up")) assertTrue(s, BrainTalk.holds("volume down", s)); for (s in listOf("my feet hurt too", "that was a lot")) assertFalse(s, BrainTalk.holds("volume down", s)); assertTrue(BrainTalk.holds("next song", "nah"))
         for (s in listOf("CHAT", "chat", "delete everything", "send money", "play <what>", "volume down\nplay Drake", "", "check weather", "I'd say volume down")) assertNull(s, BrainTalk.command(s))
     }
     /** Every command the model may give is one the app really carries out, or a question it can look up. */

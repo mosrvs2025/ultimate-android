@@ -48,7 +48,7 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.87.0**. Change this in the same pull request as the work.
+As of **3.88.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ As of **3.87.0**. Change this in the same pull request as the work.
 | **He thinks at night**: a diary page a day, one thing in the morning, the story of the week, and "why?" (`alfie/Night.kt`, `Weeks.kt`, `DiaryStore.kt`, `DiaryPage.kt`) | `claude/sunday-alfie`, [HELPER.md](docs/HELPER.md) | 3.69.0. Not tried on a phone yet |
 | **Sixth sense**: he takes you to a thing in a scanned room. `room/Guide.kt` (`Aim`, `Floor`, `Ping`), `ObjectIdentity` (named things, where they were), `FindLayer`, `FindSense`, `find/FindWire` for the watch. Missing: Echo as a second opinion on what is ahead, one map over several rooms, carrying on for a moment when the camera loses its place, things found by any phone in the house | `claude/sixth-sense` | 3.66.0. Never tried in a real room yet |
 | **The real sky and weather** over home, in his answers and round the watch's edge (`orb/SkyMath.kt`, `launcher/HomeSky.kt`, `weather/`) | `claude/weather` | Being tested |
+| **Learning from chats** at night (`alfie/Picks.kt`) and **reading ahead**, so his first word comes sooner (`LmBridge.prepare`, `Brain.ahead`) | `claude/overnight-memory` | Tried on a computer, not on a phone |
 | **Finding by meaning**: journal, chats and his answers (`alfie/Meaning.kt`, `src/vision/.../Meanings.kt`, `EmBridge.java`). Next: notes and recordings, photos by describing them | `claude/by-meaning` | Engine tried on a computer, not on a phone |
 | **Today's Episode**: your day as a short film, live and as a Studio project (`episode/`). Next: his brain wording the lines, picking clips by meaning, glasses clips, an evening offer from him | `claude/episode` | Tested here, not on a phone |
 | **His dressing room**: touch the part you want to change, clothes with weight, tricks, sun and moon (`shared/.../orb/Clothes.kt`, `Heaven.kt`, `orb/WardrobeCard.kt`) | `claude/wardrobe` | Written, being tested |
