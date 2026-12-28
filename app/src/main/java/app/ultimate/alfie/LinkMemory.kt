@@ -7,7 +7,7 @@ import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** What goes with what in your days, and what you told him isn't so. Links are worked out when asked for; only the ones you crossed out are kept, on this phone. */
+/** What goes with what in your days, and what you told him isn't so. Links are worked out when asked for; only the ones you crossed out are kept, on this phone, and your days when you ask for that ([DayBook]). */
 internal object LinkMemory {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("links", Context.MODE_PRIVATE)
     fun wrong(c: Context): Set<String> = prefs(c).getStringSet("wrong", emptySet()).orEmpty().toSet()
@@ -24,5 +24,5 @@ internal object LinkMemory {
     }
 
     /** Everything that goes together, and from how many days. */
-    suspend fun all(c: Context): Pair<List<Link>, Int> = withContext(Dispatchers.Default) { val d = DaysReader.rows(c); Links.all(Links.Web(d, wrong(c))) to d.size }
+    suspend fun all(c: Context): Pair<List<Link>, Int> = withContext(Dispatchers.Default) { val d = DaysReader.long(c); Links.all(Links.Web(d, wrong(c))) to d.size }
 }

@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.core.alive.IconButton
+import app.ultimate.core.alive.OutlinedButton
 import app.ultimate.core.alive.TextButton
 import app.ultimate.core.motionOn
 import kotlin.math.hypot
@@ -44,16 +45,17 @@ import kotlinx.coroutines.launch
 @Composable
 internal fun Mind(onExit: () -> Unit) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); var found by remember { mutableStateOf<Pair<List<Link>, Int>?>(null) }; var crossed by remember { mutableIntStateOf(LinkMemory.wrong(c).size) }
+    var keeps by remember { mutableStateOf(DayBook.on(c)) }
     LaunchedEffect(Unit) { found = LinkMemory.all(c) }
     fun again() { crossed = LinkMemory.wrong(c).size; scope.launch { found = LinkMemory.all(c) } }
-    MindPage(found?.first, found?.second ?: 0, crossed, { LinkMemory.cross(c, it); again() }, { LinkMemory.forgive(c); again() }, onExit)
+    MindPage(found?.first, found?.second ?: 0, crossed, { LinkMemory.cross(c, it); again() }, { LinkMemory.forgive(c); again() }, keeps, { DayBook.set(c, it); keeps = it; again() }, onExit)
 }
 
 private val GLOW = Color(0xFF7DF3E6); private val STAR = Color(0xFFB9A7FF)
 
 /** [links] null: still looking. */
 @Composable
-internal fun MindPage(links: List<Link>?, days: Int, crossed: Int, onWrong: (Link) -> Unit, onForgive: () -> Unit, onExit: () -> Unit) {
+internal fun MindPage(links: List<Link>?, days: Int, crossed: Int, onWrong: (Link) -> Unit, onForgive: () -> Unit, keeps: Boolean, onKeep: (Boolean) -> Unit, onExit: () -> Unit) {
     var picked by remember { mutableStateOf<String?>(null) }; val all = links.orEmpty()
     val measured = remember { Measure.entries.flatMap { listOf(Links.low(it), Links.high(it)) }.toSet() }; val dots = remember(all) { MindMap.place(all) { it in measured } }; val at = remember(dots) { dots.associateBy { it.thing } }
     LaunchedEffect(at) { if (picked !in at) picked = null }
@@ -91,6 +93,10 @@ internal fun MindPage(links: List<Link>?, days: Int, crossed: Int, onWrong: (Lin
                 else -> mine.sortedBy { it.chance }.forEach { l -> Row(verticalAlignment = Alignment.CenterVertically) { Text(MindMap.say(l), Modifier.weight(1f), color = Color.White); TextButton({ onWrong(l) }) { Text("Not true") } } }
             }
             if (crossed > 0 && mine.isEmpty()) TextButton(onForgive) { Text(if (crossed == 1) "Bring back the one you crossed out" else "Bring back the $crossed you crossed out") }
+            // Kept longer only when you say so, and thrown away the moment you say that.
+            if (links != null && mine.isEmpty()) { var sure by remember(keeps) { mutableStateOf(false) }
+                if (!keeps) { OutlinedButton({ onKeep(true) }, Modifier.fillMaxWidth()) { Text("Remember my days for a year") }; Text("Your phone forgets after a month, and which apps you used after a week. With more days I find more. They stay on this phone.", color = soft, style = MaterialTheme.typography.bodySmall) }
+                else TextButton({ if (sure) onKeep(false) else sure = true }) { Text(if (sure) "Tap again to throw away the days I kept" else "I remember your days for a year. Stop") } }
         }
     }
 }

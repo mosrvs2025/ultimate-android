@@ -38,40 +38,44 @@ internal object ScreenDays {
 
 /** The last month as one row for each finished day, for a question about two things at once. What is switched off for him, or locked, is left out. */
 internal object DaysReader {
-    private class Kept(val at: Long, val locked: Boolean, val seen: Set<NoteKind>, val rows: List<DayRow>, val today: DayRow?)
+    private class Kept(val at: Long, val locked: Boolean, val seen: Set<NoteKind>, val rows: List<DayRow>, val today: DayRow?, val long: List<DayRow>)
     @Volatile private var kept: Kept? = null
 
-    /** The finished days, and today with what is already certain about it: how you slept. */
-    suspend fun untilNow(c: Context): List<DayRow> = rows(c).let { l -> if (l.isEmpty()) l else l + listOfNotNull(kept?.today) }
+    fun again() { kept = null }
+
+    /** Every finished day he has: a month, or up to a year of them when you let him keep your days. */
+    suspend fun long(c: Context): List<DayRow> = rows(c).let { l -> if (l.isEmpty()) l else kept?.long ?: l }
+    /** Those days, and today with what is already certain about it: how you slept. */
+    suspend fun untilNow(c: Context): List<DayRow> = long(c).let { l -> if (l.isEmpty()) l else l + listOfNotNull(kept?.today) }
 
     /** [alone]: he reads it for himself, at night, and nobody is shown it. Otherwise nothing while the phone is locked. */
     suspend fun rows(c: Context, alone: Boolean = false): List<DayRow> = withContext(Dispatchers.IO) {
         if (!alone && c.getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true) return@withContext emptyList()
         val app = c.applicationContext as UltimateApp; val now = System.currentTimeMillis(); val on = NoteKind.entries.filter { NotesReader.sees(app, it) }.toSet()
-        kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked && it.seen == on }?.rows ?: read(app, now, on).let { (l, t) -> kept = Kept(now, app.youLock.locked, on, l, t); l }
+        kept?.takeIf { now - it.at in 0 until 600_000 && it.locked == app.youLock.locked && it.seen == on }?.rows ?: read(app, now, on).also { kept = it }.rows
     }
 
-    private suspend fun quietly(f: suspend () -> Unit) { try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { } }
-
-    private suspend fun read(app: UltimateApp, now: Long, on: Set<NoteKind>): Pair<List<DayRow>, DayRow?> {
-        if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked) return emptyList<DayRow>() to null
+    private suspend fun read(app: UltimateApp, now: Long, on: Set<NoteKind>): Kept {
+        if (!BuildConfig.HAS_FOOTPRINT || app.youLock.locked) return Kept(now, app.youLock.locked, on, emptyList(), null, emptyList())
+        // What couldn't be read this time says nothing, instead of "nothing happened".
+        val read = on.toMutableSet(); suspend fun quietly(vararg k: NoteKind, f: suspend () -> Unit) { try { f() } catch (e: CancellationException) { throw e } catch (_: Exception) { read -= k.toSet() } }
         var last: DayRow? = null; val zone = ZoneId.systemDefault(); val today = LocalDate.now(zone); val first = today.minusDays(30); val from = first.atStartOfDay(zone).toInstant().toEpochMilli(); val b = DayRows(first, today)
         fun day(ms: Long) = Instant.ofEpochMilli(ms).atZone(zone).toLocalDate()
-        if (NoteKind.Body in on) quietly { if (HealthConnectReader.available(app)) HealthConnectReader.days(app, 31).forEach { h -> val d = LocalDate.ofEpochDay(h.day); if (h.steps > 0) b.put(Measure.Steps, d, h.steps.toDouble()); if (h.sleepMs > 0 && d == today) last = DayRow(d, mapOf(Measure.Sleep to h.sleepMs / 3_600_000.0)); if (h.sleepMs > 0) b.put(Measure.Sleep, d, h.sleepMs / 3_600_000.0) } }
-        if (NoteKind.Phone in on) { quietly { ScreenDays.note(app, today) }; ScreenDays.all(app).forEach { (d, v) -> b.put(Measure.Screen, d, v) } }
-        quietly {
+        if (NoteKind.Body in on) quietly(NoteKind.Body) { if (!HealthConnectReader.available(app)) read -= NoteKind.Body else HealthConnectReader.days(app, 31).forEach { h -> val d = LocalDate.ofEpochDay(h.day); if (h.steps > 0) b.put(Measure.Steps, d, h.steps.toDouble()); if (h.sleepMs > 0 && d == today) last = DayRow(d, mapOf(Measure.Sleep to h.sleepMs / 3_600_000.0)); if (h.sleepMs > 0) b.put(Measure.Sleep, d, h.sleepMs / 3_600_000.0) } }
+        if (NoteKind.Phone in on) { quietly(NoteKind.Phone) { ScreenDays.note(app, today) }; ScreenDays.all(app).forEach { (d, v) -> b.put(Measure.Screen, d, v) } }
+        quietly(NoteKind.Phone, NoteKind.Music, NoteKind.Making, NoteKind.People) {
             val l = TimelineReader.read(app, from); fun of(s: Source) = l.filter { it.source == s }
             if (NoteKind.Phone in on) b.counted(Measure.Pings, of(Source.Notification).map { day(it.at) to 1.0 })
-            if (NoteKind.Music in on) of(Source.Watched).let { w -> b.counted(Measure.Music, w.map { day(it.at) to (it.end - it.at) / 60_000.0 }); w.forEach { b.tag(day(it.at), it.title); b.tag(day(it.at), it.detail) } }
-            if (NoteKind.Making in on) { b.counted(Measure.Photos, of(Source.Photo).map { day(it.at) to 1.0 }); of(Source.Focus).let { f -> b.counted(Measure.Focus, f.map { day(it.at) to (it.end - it.at) / 60_000.0 }); f.forEach { b.tag(day(it.at), it.title) } } }
-            if (NoteKind.People in on) NotesReader.wrote(l).forEach { b.tag(day(it.at), it.title) }
+            if (NoteKind.Music in on) of(Source.Watched).let { w -> b.counted(Measure.Music, w.map { day(it.at) to (it.end - it.at) / 60_000.0 }); w.forEach { b.tag(day(it.at), it.title, NoteKind.Music); b.tag(day(it.at), it.detail, NoteKind.Music) } }
+            if (NoteKind.Making in on) { b.counted(Measure.Photos, of(Source.Photo).map { day(it.at) to 1.0 }); of(Source.Focus).let { f -> b.counted(Measure.Focus, f.map { day(it.at) to (it.end - it.at) / 60_000.0 }); f.forEach { b.tag(day(it.at), it.title, NoteKind.Making) } } }
+            if (NoteKind.People in on) NotesReader.wrote(l).forEach { b.tag(day(it.at), it.title, NoteKind.People) }
         }
-        if (NoteKind.Phone in on) quietly { ScreenTime(app).days(8).forEach { (at, apps) -> apps.filter { it.value > 300_000 }.keys.forEach { b.tag(day(at + 43_200_000L), FootprintReaders.label(app, it)) } } }
-        if (NoteKind.Road in on) quietly { b.counted(Measure.Driving, RoadStore.trips(app).filter { it.startMs >= from }.map { day(it.startMs) to it.durationMs / 60_000.0 }) }
-        if (NoteKind.Plans in on && ScheduleReader.allowed(app)) quietly { ScheduleReader.between(app, from, now).orEmpty().forEach { b.tag(day(it.startMs), it.title) } }
+        if (NoteKind.Phone in on) quietly(NoteKind.Phone) { ScreenTime(app).days(8).forEach { (at, apps) -> apps.filter { it.value > 300_000 }.keys.forEach { b.tag(day(at + 43_200_000L), FootprintReaders.label(app, it), NoteKind.Phone) } } }
+        if (NoteKind.Road in on) quietly(NoteKind.Road) { b.counted(Measure.Driving, RoadStore.trips(app).filter { it.startMs >= from }.map { day(it.startMs) to it.durationMs / 60_000.0 }) }
+        if (NoteKind.Plans in on) quietly(NoteKind.Plans) { val l = if (ScheduleReader.allowed(app)) ScheduleReader.between(app, from, now) else null; if (l == null) read -= NoteKind.Plans else l.forEach { b.tag(day(it.startMs), it.title, NoteKind.Plans) } }
         // Work you told him about, by the day it began: a late one is what the night after feels.
-        if (NoteKind.Plans in on) quietly { Shifts.get(app).past.value.filter { it.start >= from }.forEach { s -> val d = day(s.start); b.tag(d, "a shift"); s.end?.let { e -> val t = Instant.ofEpochMilli(e).atZone(zone); if (t.toLocalDate() > d || t.hour >= 22) b.tag(d, "a late shift") }
-            s.turns.mapNotNull { it.job }.distinct().filter { !it.equals(Job.BREAK, true) }.forEach { b.tag(d, it) } } }
-        return b.rows() to last
+        if (NoteKind.Plans in on) quietly(NoteKind.Plans) { Shifts.get(app).past.value.filter { it.start >= from }.forEach { s -> val d = day(s.start); b.tag(d, "a shift", NoteKind.Plans); s.end?.let { e -> val t = Instant.ofEpochMilli(e).atZone(zone); if (t.toLocalDate() > d || t.hour >= 22) b.tag(d, "a late shift", NoteKind.Plans) }
+            s.turns.mapNotNull { it.job }.distinct().filter { !it.equals(Job.BREAK, true) }.forEach { b.tag(d, it, NoteKind.Plans) } } }
+        val rows = b.rows(); return Kept(now, app.youLock.locked, on, rows, last, DayBook.keep(app, rows, today, read, on))
     }
 }

@@ -19,7 +19,7 @@ enum class Measure(val label: String, val unit: String, val kind: NoteKind, val 
 }
 
 /** One finished day: what was measured, and what was in it (people, artists, apps, places and calendar entries, in lower case). A measure that wasn't recorded is missing, never 0. */
-data class DayRow(val day: LocalDate, val values: Map<Measure, Double>, val tags: Set<String> = emptySet())
+data class DayRow(val day: LocalDate, val values: Map<Measure, Double>, val tags: Set<String> = emptySet(), /** The same tags by the record they come from, when that is known. */ val by: Map<NoteKind, Set<String>> = emptyMap())
 
 /** What splits the days in two. */
 sealed interface Split {
@@ -91,15 +91,15 @@ object TwoThings {
 
 /** Puts the records of a month into rows. Before the first record of something it wasn't kept, so those days say nothing about it instead of "none". Pure. */
 class DayRows(private val first: LocalDate, private val today: LocalDate) {
-    private val values = HashMap<LocalDate, HashMap<Measure, Double>>(); private val tags = HashMap<LocalDate, HashSet<String>>()
+    private val values = HashMap<LocalDate, HashMap<Measure, Double>>(); private val tags = HashMap<LocalDate, HashMap<NoteKind, HashSet<String>>>()
     fun put(m: Measure, d: LocalDate, v: Double) { if (d >= first && d < today) values.getOrPut(d) { HashMap() }[m] = v }
     fun counted(m: Measure, all: List<Pair<LocalDate, Double>>) {
         val l = all.filter { it.first >= first && it.first < today }; val start = l.minOfOrNull { it.first } ?: return; val sum = l.groupBy({ it.first }, { it.second })
         // The first day may have begun halfway.
         var d = if (start == first) start else start.plusDays(1); while (d < today) { put(m, d, sum[d]?.sum() ?: 0.0); d = d.plusDays(1) }
     }
-    fun tag(d: LocalDate, t: String) { if (t.isNotBlank() && d >= first && d < today) tags.getOrPut(d) { HashSet() } += t.trim().lowercase().take(60) }
-    fun rows(): List<DayRow> = generateSequence(first) { it.plusDays(1) }.takeWhile { it < today }.map { DayRow(it, values[it].orEmpty(), tags[it].orEmpty()) }.filter { it.values.isNotEmpty() || it.tags.isNotEmpty() }.toList()
+    fun tag(d: LocalDate, t: String, from: NoteKind) { if (t.isNotBlank() && d >= first && d < today) tags.getOrPut(d) { HashMap() }.getOrPut(from) { HashSet() } += t.trim().lowercase().take(60) }
+    fun rows(): List<DayRow> = generateSequence(first) { it.plusDays(1) }.takeWhile { it < today }.map { d -> val t = tags[d].orEmpty(); DayRow(d, values[d].orEmpty(), t.values.flatMapTo(HashSet()) { it }, t) }.filter { it.values.isNotEmpty() || it.tags.isNotEmpty() }.toList()
 }
 
 /** What his brain is asked, to find which two things a question is about. Tried with scripts/brain/two.py. */

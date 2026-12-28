@@ -78,6 +78,7 @@ object Changelog {
             "I only blame what keeps happening together, far more than chance would do it. When your days don't say, I don't make something up.",
             "Am I wrong? Say \"no, that's wrong\" and I never blame that again.",
             "See your days as a galaxy: what goes with what, with a spark running from what came first to what followed. It's in the chat, behind the gear.",
+            "Let me remember your days for a year, in the same place. Your phone forgets after a month. It is off until you tap it, stays on this phone, and stopping throws it all away.",
             "It works without my big brain too, and nothing leaves your phone.",
             "On your watch, an answer you asked for stays until you touch me. You can ask me why there too. Watch 1.33.0.",
         ), tries = listOf("orb")),

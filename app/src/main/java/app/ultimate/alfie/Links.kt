@@ -26,24 +26,35 @@ object Links {
     class Web(days: List<DayRow>, /** Links you said aren't true, by [Link.key]. */ val wrong: Set<String> = emptySet()) {
         val by = days.associateBy { it.day }
         private val cuts = Measure.entries.mapNotNull { m -> days.mapNotNull { it.values[m] }.sorted().takeIf { it.size >= 3 * FEW && it.first() < it.last() }?.let { v -> m to (v[v.size / 3] to v[v.size - 1 - v.size / 3]) } }.toMap()
-        private val tagged = days.filter { it.tags.isNotEmpty() }.mapTo(HashSet()) { it.day }
-        val things: List<String> = cuts.keys.flatMap { listOf(low(it), high(it)) } +
-            days.flatMap { it.tags }.groupingBy { it }.eachCount().filter { it.value >= FEW && tagged.size - it.value >= FEW }.keys.sorted()
-        fun measured(thing: String) = cuts.keys.any { thing == low(it) || thing == high(it) }
+        private val lows = cuts.keys.associateBy { low(it) }; private val highs = cuts.keys.associateBy { high(it) }
+        /** The first day each record named anything. Before it nothing was written down, which is not the same as nothing happened: Android forgets which apps you used after a week. */
+        private val since = HashMap<NoteKind, LocalDate>().also { m -> days.forEach { d -> d.by.forEach { (k, t) -> if (t.isNotEmpty()) m.merge(k, d.day) { a, b -> minOf(a, b) } } } }
+        private val sources = HashMap<String, HashSet<NoteKind>>().also { m -> days.forEach { d -> d.by.forEach { (k, t) -> t.forEach { m.getOrPut(it) { HashSet() } += k } } } }
+        private val tagged = days.count { it.tags.isNotEmpty() }
+        /** In a year of days something has to come up more often to be worth looking at. */
+        private val few = maxOf(FEW, days.size / 40)
+        val things: List<String> = lows.keys + highs.keys + days.flatMap { it.tags }.groupingBy { it }.eachCount().filter { it.value >= few && tagged - it.value >= few }.keys.sorted()
+        fun measured(thing: String) = thing in lows || thing in highs
         fun on(thing: String, d: LocalDate): Boolean? {
             val row = by[d] ?: return null
-            for ((m, c) in cuts) { if (thing == low(m)) return row.values[m]?.let { it < c.first }; if (thing == high(m)) return row.values[m]?.let { it > c.second } }
-            return if (d in tagged) thing in row.tags else null
+            lows[thing]?.let { m -> return row.values[m]?.let { it < cuts.getValue(m).first } }; highs[thing]?.let { m -> return row.values[m]?.let { it > cuts.getValue(m).second } }
+            if (thing in row.tags) return true
+            return if (row.tags.isEmpty() || sources[thing]?.none { k -> since[k]?.let { it <= d } == true } == true) null else false
         }
+        internal val order = days.map { it.day }.distinct().sorted(); internal val before = order.map { d -> order.binarySearch(d.minusDays(1)) }.toIntArray()
+        private val columns = HashMap<String, ByteArray>()
+        /** [thing] on every day of [order]: 1 there, 0 not there, -1 not known. Kept, so a year of days is quick to go through. */
+        @Synchronized internal fun column(thing: String) = columns.getOrPut(thing) { ByteArray(order.size) { when (on(thing, order[it])) { null -> -1; true -> 1; else -> 0 } } }
     }
 
     /** What goes with [effect], surest first. */
     fun to(web: Web, effect: String): List<Link> {
-        val all = ArrayList<Link>()
+        val all = ArrayList<Link>(); val e = web.column(effect)
         for (cause in web.things) for (before in listOf(false, true)) {
             if (cause == effect || opposite(cause, effect)) continue
             var both = 0; var with = 0; var hit = 0; var n = 0
-            for (d in web.by.keys) { val e = web.on(effect, d) ?: continue; val c = web.on(cause, if (before) d.minusDays(1) else d) ?: continue; n++; if (e) hit++; if (c) { with++; if (e) both++ } }
+            val c = web.column(cause)
+            for (i in e.indices) { if (e[i] < 0) continue; val at = if (before) web.before[i] else i; if (at < 0 || c[at] < 0) continue; n++; if (e[i] > 0) hit++; if (c[at] > 0) { with++; if (e[i] > 0) both++ } }
             if (with < FEW || n - with < FEW) continue
             all += Link(cause, effect, before, both.toDouble() / with, (hit - both).toDouble() / (n - with), chance(both, with, hit, n), n)
         }

@@ -56,7 +56,9 @@ internal object DiaryStore {
     fun cost(c: Context): String? = prefs(c).getString("cost", null)
     fun cost(c: Context, s: String) { prefs(c).edit().putString("cost", s).apply() }
 
-    fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean("on", on).apply(); if (on) plan(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
+    fun set(c: Context, on: Boolean) { prefs(c).edit().putBoolean("on", on).apply(); replan(c) }
+    /** He works at night for the diary, and to write down your days when he may keep them. */
+    fun replan(c: Context) { if (on(c) || DayBook.on(c)) plan(c) else WorkManager.getInstance(c).cancelUniqueWork(WORK) }
     private const val WORK = "alfie-night"
     /** Only on the charger. It looks every two hours, and does something once a day. */
     private fun plan(c: Context) = WorkManager.getInstance(c).enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<NightWorker>(2, TimeUnit.HOURS).setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build()).build())
@@ -102,6 +104,7 @@ internal object Nights {
 class NightWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? UltimateApp ?: return Result.success(); val day = LocalDate.now().minusDays(1)
+        if (DayBook.due(app)) try { DaysReader.again(); DaysReader.rows(app, alone = true) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
         if (!DiaryStore.on(app)) return Result.success()
         val page = !DiaryStore.thrown(app, day) && DiaryStore.load(app).none { it.day == day }; val today = LocalDate.now(); val end = Weeks.end(today)
         // A week is told on the Sunday after it, or a day or two later when the phone wasn't on the charger.
