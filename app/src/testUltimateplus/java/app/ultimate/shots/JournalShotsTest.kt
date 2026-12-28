@@ -58,4 +58,12 @@ class JournalShotsTest {
     @Test fun `the book`() { val s = store(); s.put(JournalPage(0, at(26), "A long one\n" + (1..60).joinToString("\n") { "Line $it of a page that goes on and on, further than one sheet of paper can take." })); val pages = ArrayList<Bitmap>()
         Book.draw(s.load(), s, zone) { Bitmap.createBitmap(Book.W, Book.H, Bitmap.Config.ARGB_8888).also { it.eraseColor(-1); pages += it }.let(::Canvas) }; assertTrue("${pages.size}", pages.size in 6..20)
         System.getProperty("screenshots.dir")?.let(::File)?.let { d -> val x = Bitmap.createBitmap(Book.W * 4 + 60, Book.H + 40, Bitmap.Config.ARGB_8888); val c = Canvas(x); c.drawColor(0xFF555555.toInt()); (listOf(0, 1) + listOf(pages.size - 2, pages.size - 1)).forEachIndexed { i, n -> c.drawBitmap(pages[n], 12f + i * (Book.W + 12), 20f, null) }; d.mkdirs(); d.resolve("journal-book.png").outputStream().use { x.compress(Bitmap.CompressFormat.PNG, 100, it) } } }
+    @Test fun `finding by meaning`() {
+        class Topics(var has: Boolean) : app.ultimate.alfie.Meaning { override fun can(c: android.content.Context) = true; override fun ready(c: android.content.Context) = has; override fun get(c: android.content.Context, anyNetwork: Boolean) { has = true }; override fun getting(c: android.content.Context) = false
+            override suspend fun follow(c: android.content.Context, part: (Float, Boolean) -> Unit): String? = null; override suspend fun remove(c: android.content.Context) { }
+            override suspend fun vectors(c: android.content.Context, texts: List<String>, each: (Int) -> Unit) = texts.map { t -> floatArrayOf(if (Regex("bird|heron").containsMatchIn(t)) 1f else 0f, if (Regex("bird|heron").containsMatchIn(t)) 0.1f else 1f) } }
+        try { app.ultimate.alfie.Meaning.forTests = Topics(false); show(store()); tap(hasContentDescription("Search")); compose.onNode(hasSetTextAction()).performTextReplacement("birds I saw"); go(700); compose.onNodeWithText("Find it by what it means").assertExists(); save("journal-meaning-offer")
+            tap(hasText("Get it on Wi-Fi")); repeat(4) { go(600) }; compose.onNodeWithText("Close in meaning").assertExists(); compose.onNodeWithText("The long way home").assertExists(); compose.onNodeWithText("Nothing found").assertDoesNotExist(); save("journal-meaning")
+        } finally { app.ultimate.alfie.Meaning.forTests = null }
+    }
 }
