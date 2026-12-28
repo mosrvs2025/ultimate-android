@@ -73,6 +73,14 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.89.0", listOf(
+            "A phone you don't use any more can be a living picture frame. Put it on its charger, pick some pictures, and tap Start.",
+            "Send photos to it from your other phones. They show up right away, with who sent them.",
+            "Between the pictures you see the real sky: the sun, the moon and the weather outside. On this day in other years, those pictures come first.",
+            "Choose Living Frame as the phone's screen saver, and it starts by itself on the charger. In a dark room it dims to the time.",
+            "If you like, your month shows up as stars, one for each day in your journal, never what you wrote.",
+            "On your watch, turn the crown through the frame's pictures. Watch 1.37.0.",
+        ), tries = listOf("frame")),
         Entry("3.88.0", listOf(
             "I start talking sooner. While you are still speaking or typing, I already read what I need, so there is less waiting.",
             "I can learn from our chats. At night, on the charger, I pick out what is worth remembering, like who Ana is or that you can't stand fish. Off until you turn it on.",

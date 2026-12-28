@@ -64,6 +64,7 @@ object WatchLink {
         if (text.startsWith("moment:heart:")) { text.removePrefix("moment:heart:").toIntOrNull()?.let { Keeps.get(app).heart(it) }; return }
         // Cameras on the watch: read-only, so not behind "Watch controls the phone".
         if (WatchCamFeed.receive(app, text)) return
+        if (WatchPics.receive(app, text)) return
         if (WatchDevices.receive(app, text)) return
         if (WatchNow.receive(app, text)) return
         if (WatchWave.receive(app, text)) return

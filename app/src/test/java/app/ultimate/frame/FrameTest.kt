@@ -42,3 +42,10 @@ class FrameTest {
     @Test fun `only pictures get in`() = runBlocking { val d = File.createTempFile("frame", "").apply { delete() }; val s = FrameStore(d); assertNull(s.receive("not a picture".toByteArray(), 5, "Flip")); assertEquals(0, s.load().size) }
     @Test fun `there is a limit`() { val d = File.createTempFile("frame", "").apply { delete() }; val s = FrameStore(d); repeat(FramePlan.MOST + 2) { s.put(byteArrayOf(it.toByte(), (it shr 8).toByte()), 0, null) }; assertEquals(FramePlan.MOST, s.load().size); assertEquals(FramePlan.MOST, d.listFiles()!!.count { it.name.endsWith(".jpg") }) }
 }
+
+@RunWith(AndroidJUnit4::class)
+class WristPicTest {
+    @Test fun `small enough for the watch`() { val f = File.createTempFile("p", ".jpg"); val r = java.util.Random(4); val b = Bitmap.createBitmap(1200, 900, Bitmap.Config.ARGB_8888); val px = IntArray(1200 * 900) { r.nextInt() or 0xFF000000.toInt() }; b.setPixels(px, 0, 1200, 0, 0, 1200, 900); f.outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        val s = WristPic.small(f)!!; assertTrue("${s.size}", s.size <= WristPic.MOST); assertNull(WristPic.small(File("/nowhere"))) }
+    @Test fun `words can't break the line`() = assertEquals("1\t2\tFrom a b\n", String(WristPic.encode(1, 2, "From a\tb", null)))
+}

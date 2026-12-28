@@ -143,6 +143,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Dress -> dress(s.what)
         is Say.Film -> film(s.what)
         Say.Look -> if (!Lens.here) VoiceReply("My camera isn't part of this app") else VoiceReply("Show me", spoken = "", done = true) { open(Lens.page(app)) }
+        Say.Frame -> if (!has("frame")) VoiceReply("The frame isn't in this app") else VoiceReply("Your living frame", spoken = "", done = true) { app.ultimate.frame.FrameActivity.open(app) }
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.News -> news()
         Say.Try -> trying()
