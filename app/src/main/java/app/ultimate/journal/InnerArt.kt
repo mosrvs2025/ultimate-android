@@ -57,7 +57,7 @@ internal fun DrawScope.flower(c: ChakraCenter, at: Offset, r: Float, lit: Float,
     translate(at.x, at.y) { val p = Path().apply { moveTo(0f, -r * 0.2f); cubicTo(wide, -tip * 0.38f, wide * 0.8f, -tip * 0.78f, 0f, -tip); cubicTo(-wide * 0.8f, -tip * 0.78f, -wide, -tip * 0.38f, 0f, -r * 0.2f); close() }
         // Two petals lie to the sides, as they do on the brow.
         val start = if (n == 2) 90f else 0f
-        for (i in 0 until n) rotate(start + turn + 360f * i / n, Offset.Zero) { drawPath(p, h.copy(alpha = 0.06f + 0.26f * lit)); drawPath(p, lerp(h, Color.White, 0.25f).copy(alpha = 0.30f + 0.55f * lit), style = Stroke(maxOf(1f, r * 0.028f))) } }
+        for (i in 0 until n) rotate(start + (if (n == 2) 0f else turn) + 360f * i / n, Offset.Zero) { drawPath(p, h.copy(alpha = 0.06f + 0.26f * lit)); drawPath(p, lerp(h, Color.White, 0.25f).copy(alpha = 0.30f + 0.55f * lit), style = Stroke(maxOf(1f, r * 0.028f))) } }
     drawCircle(lerp(h, Color.White, 0.35f + 0.5f * lit).copy(alpha = 0.35f + 0.65f * lit), r * (0.17f + 0.05f * lit), at)
 }
 internal fun lit(level: Double?): Float = level?.let { (0.3 + 0.7 * (it - 1) / 4).toFloat().coerceIn(0f, 1f) } ?: 0f

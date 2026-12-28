@@ -23,7 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
-        "3.80.0" to listOf("journal#rise|Breathe along, then say how you feel", "journal|Tap one of your seven centers", "journal#rise|Turn the sound on, top right", "journal|Tap a star", "", "journal|Tap the dots at the top, then Share this sky"),
+        "3.80.0" to listOf("journal#inner|Tap how today was, then Breathe", "journal|Tap one of your seven centers", "journal|Tap how today was, then Breathe. The sound is top right", "journal|Tap a star", "", "journal|Tap the dots at the top, then Share this sky"),
         "3.79.0" to listOf("journal#journal|Tap Write, or say how today was", "journal|Tap how today was", "journal|Tap Write, then Talk or My day", "journal|Tap Write and put a #tag in it", "journal|Tap the dots at the top, then Export or bring in", "alfie|Tap your helper and say: dear diary, today was good"),
         "3.78.0" to listOf("", "", "", "alfie|Tap your helper and say: what should I try?"),
         "3.77.0" to listOf("shift#feel|Scroll to Count my runs", "shift|Pick Walking first, then Pushing carts", "shift|After a shift, tap it in Your shifts, then Play it back", "", ""),
