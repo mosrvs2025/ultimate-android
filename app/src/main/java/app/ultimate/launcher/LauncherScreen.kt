@@ -501,7 +501,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
             val small by repo.sceneMemory.collectAsState()
-            val airShown = app.ultimate.weather.WeatherStore.let { a -> val yes by a.allowed.collectAsState(); val got by a.flow.collectAsState(); a.can && !SkyFixed.none && yes != false && (yes == null || got != null) }
+            val mayAsk = roomToAsk(); val airShown = app.ultimate.weather.WeatherStore.let { a -> val yes by a.allowed.collectAsState(); val got by a.flow.collectAsState(); a.can && !SkyFixed.none && yes != false && (if (yes == null) mayAsk else got != null) }
             LaunchedEffect(scene?.key) { homeRoom.sceneOpen = if (scene != null && scene.kind in small.small) false else null }
             LaunchedEffect(homeRoom.music) { homeRoom.musicOpen = null }
             // While the month, the day or a letter is open, or things are being moved, home stays folded as it is.

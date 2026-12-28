@@ -80,13 +80,17 @@ internal fun DrawScope.airSign(a: Air, day: Boolean, phase: Float, ink: Color) {
     if (a == Air.Fog) for (k in 0..1) drawLine(ink.copy(alpha = 0.6f), Offset(c.x - w * 0.3f, c.y + w * (0.33f + 0.12f * k)), Offset(c.x + w * 0.3f, c.y + w * (0.33f + 0.12f * k)), w * 0.05f, StrokeCap.Round)
 }
 
+/** On a short screen the question would take the place of one of your apps, so it isn't asked there. */
+@Composable
+internal fun roomToAsk() = androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp >= 640
+
 /** The weather in one line under the clock. Before you said yes or no it offers itself, once. */
 @Composable
 internal fun WeatherLine(modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val c = LocalContext.current; val look = LocalLook.current; remember(c) { WeatherStore.load(c); true }
     val on by WeatherStore.allowed.collectAsState(); val w by WeatherStore.flow.collectAsState(); val f by WeatherStore.fahrenheit.collectAsState(); if (!WeatherStore.can || on == false || SkyFixed.none) return
     val wall by rememberWallClock(); val now = SkyFixed.at ?: wall; val spot = WeatherStore.spot(now); val day = SkyMath.sun(now, spot).up
-    if (on == null) { Row(modifier.clip(RoundedCornerShape(14.dp)).background(look.fg.copy(alpha = 0.08f)).clickable(onClick = onOpen).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (on == null) { if (!roomToAsk()) return; Row(modifier.clip(RoundedCornerShape(14.dp)).background(look.fg.copy(alpha = 0.08f)).clickable(onClick = onOpen).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(20.dp)) { airSign(Air.Part, true, 0.5f, Color.White) }; Spacer(Modifier.width(8.dp)); Text("Weather here?", color = look.fg, fontSize = 14.sp, fontFamily = look.face)
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { WeatherStore.allow(c, false) }, Alignment.Center) { Icon(Icons.Rounded.Close, "No weather", Modifier.size(16.dp), tint = look.dim) } }; return }
     val line = w?.let { WeatherTalk.line(it, now, day, f, ZoneId.systemDefault(), h24()) } ?: return; val air = w?.around(now)?.air ?: return
