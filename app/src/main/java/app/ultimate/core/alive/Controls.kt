@@ -151,7 +151,11 @@ private fun Bead(on: Boolean?, onClick: () -> Unit, modifier: Modifier, enabled:
         if (q > 0f) { val w = size.width * (0.35f + 0.65f * q); val h = size.height * (0.35f + 0.65f * q); drawRoundRect(AliveColors.flow, Offset((size.width - w) / 2, (size.height - h) / 2), Size(w, h), CornerRadius(h / 2), alpha = q) } }
         .border(1.dp, if (q > 0.5f) NONE else EDGE, PILL).then(act), propagateMinConstraints = true) {
         CompositionLocalProvider(LocalContentColor provides if (enabled) ink else ink.copy(alpha = FADED)) { ProvideTextStyle(MaterialTheme.typography.labelLarge) {
-            Row(Modifier.defaultMinSize(minHeight = 34.dp).padding(start = if (lead != null) 10.dp else 14.dp, end = if (tail != null) 10.dp else 14.dp), Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) { lead?.invoke(); Box(Modifier.weight(1f, fill = false)) { label() }; tail?.invoke() } } }
+            // The label takes what the icons leave. A row's weight can't be used for that: in a row you scroll there is no end to the room, and a weight would leave the label none.
+            androidx.compose.ui.layout.Layout({ Box { lead?.invoke() }; Box { label() }; Box { tail?.invoke() } }, Modifier.defaultMinSize(minHeight = 34.dp).padding(start = if (lead != null) 10.dp else 14.dp, end = if (tail != null) 10.dp else 14.dp)) { m, k ->
+                val gap = 8.dp.roundToPx(); val free = k.copy(minWidth = 0, minHeight = 0); val a = m[0].measure(free); val z = m[2].measure(free); val used = (if (a.width > 0) a.width + gap else 0) + (if (z.width > 0) z.width + gap else 0)
+                val t = m[1].measure(if (k.hasBoundedWidth) free.copy(maxWidth = (k.maxWidth - used).coerceAtLeast(0)) else free); val all = used + t.width; val w = all.coerceIn(k.minWidth, k.maxWidth); val h = maxOf(a.height, t.height, z.height).coerceIn(k.minHeight, k.maxHeight)
+                layout(w, h) { var x = ((w - all) / 2).coerceAtLeast(0); if (a.width > 0) { a.placeRelative(x, (h - a.height) / 2); x += a.width + gap }; t.placeRelative(x, (h - t.height) / 2); x += t.width + gap; if (z.width > 0) z.placeRelative(x, (h - z.height) / 2) } } } }
     }
 }
 
