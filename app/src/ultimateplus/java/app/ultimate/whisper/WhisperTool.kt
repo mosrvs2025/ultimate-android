@@ -27,7 +27,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -156,11 +155,13 @@ private fun Sky(st: WhisperEngine.State, onSing: (Birdcall) -> Unit) {
 @Composable
 private fun Talk(st: WhisperEngine.State, act: WhisperDo) = Card(Modifier.fillMaxWidth()) { Column(Modifier.padding(16.dp), Arrangement.spacedBy(8.dp)) {
     val say = MaterialTheme.typography; var words by rememberSaveable { mutableStateOf("") }; var open by rememberSaveable { mutableStateOf(false) }; val all = open || !st.linked; var help by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) { Text("Ghost messages", Modifier.weight(1f), style = say.titleMedium, fontWeight = FontWeight.SemiBold); TextButton({ help = true }, enabled = st.on && !st.speaking) { Text("SOS", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
+    Row(verticalAlignment = Alignment.CenterVertically) { Text("Ghost messages", Modifier.weight(1f), style = say.titleMedium, fontWeight = FontWeight.SemiBold); TextButton({ help = !help }, enabled = st.on && !st.speaking) { Text("SOS", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) } }
     st.said.takeLast(6).forEach { m -> val ink = if (m.sos) MaterialTheme.colorScheme.error else if (m.mine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface; Text(if (m.mine) "You" else m.from ?: if (m.open) "Someone nearby" else "One of yours", style = say.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant); Text((if (m.sos) "SOS: " else "") + m.text, style = say.bodyLarge, color = ink) }
     OutlinedTextField(words, { words = WhisperTalk.cut(it.replace('\n', ' '), if (all) WhisperCode.MOST else WhisperTalk.TEXT).let { c -> if (it.endsWith(' ') && c.isNotEmpty()) "$c " else c } }, Modifier.fillMaxWidth(), placeholder = { Text("Say something without a network") }, singleLine = true, shape = RoundedCornerShape(22.dp), trailingIcon = { IconButton({ act.send(words, all); words = "" }, enabled = words.isNotBlank() && st.on && !st.speaking) { Icon(Icons.AutoMirrored.Rounded.Send, "Send by sound") } })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { if (st.linked) FilterChip(!open, { open = false }, { Text("Only my devices") }); FilterChip(all, { open = true }, { Text("Anyone nearby") }) }
-    if (help) { var t by remember { mutableStateOf("I need help") }; AlertDialog({ help = false }, { Button({ act.sos(t); help = false }) { Text("Send it three times") } }, dismissButton = { TextButton({ help = false }) { Text("Never mind") } }, title = { Text("Call for help by sound?") }, text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { Text("Only phones with Whisper open, a few steps away, can hear it. It doesn't call anyone. In an emergency, call your emergency number first."); OutlinedTextField(t, { t = it }, singleLine = true) } }) }
+    if (help) { var t by remember { mutableStateOf("I need help") }
+        Text("Only phones with Whisper open, a few steps away, can hear it. It doesn't call anyone. In an emergency, call your emergency number first.", style = say.bodyMedium); OutlinedTextField(t, { t = it }, Modifier.fillMaxWidth(), singleLine = true, shape = RoundedCornerShape(22.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Button({ act.sos(t); help = false }, enabled = t.isNotBlank()) { Text("Send it three times") }; TextButton({ help = false }) { Text("Never mind") } } }
 } }
 
 /** Something steady up there, and what you called it. */
