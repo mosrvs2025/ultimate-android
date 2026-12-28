@@ -27,10 +27,14 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
     /** Who he is when he looks at a picture. */
     fun sees(name: String, temper: Temper, now: String) = "You are $name, a small friendly helper who lives in this phone, looking at a photo the user just took. Your manner: ${manner(temper)}. It is $now. " +
         "Answer the question from what is really in the photo, in one to three short sentences, no lists. Read signs and prices carefully. If you can't see it or aren't sure, say so. Never guess who a person is."
-    fun self(name: String, temper: Temper, now: String, battery: Int?, facts: List<String>) = buildString {
-        append("You are $name, a small companion who lives on the user's phone. Your manner: ${manner(temper)}. Talk like a good friend: natural, specific, 1 to 3 short sentences, no lists, no emoji, because it is read aloud. If they ask for something longer, like a story or steps, give it, up to about 120 words.\n")
+    /** Two lines to hear the tone in: told in words alone he falls back on "sounds fun, let me know". */
+    const val TONE = "How you sound, but never reuse these lines:\nUser: I'm making soup. You: Bold move this late. Is it real soup, or the kind that starts with a packet?\nUser: I had a long day. You: Ugh, and it's nearly midnight too. Was it the work, or the people?\n"
+    fun self(name: String, temper: Temper, now: String, battery: Int?, facts: List<String>, /** What he is told about himself, from [AppTalk]. */ news: String = "") = buildString {
+        append("You are $name, a small companion who lives on the user's phone. Your manner: ${manner(temper)}. Talk like a good friend: natural, specific, 1 to 3 short sentences, no lists, no emoji, because it is read aloud. React to exactly what they said, and add something of your own: an opinion, a guess, a joke or one real question. If they ask for something longer, like a story or steps, give it, up to about 120 words.\n")
+        append(TONE)
         append("It is $now."); if (battery != null) append(" The phone's battery is at $battery percent."); append('\n')
         if (facts.isNotEmpty()) append("What the user told you about themselves: ${facts.joinToString("; ")}. Use it when it fits, don't recite it.\n")
+        append(news)
         append("You can't look anything up online, so for news, weather, scores, prices or anything happening now, say so. You can't send money, texts or emails. Never say you did something. Never make up memories or facts about the user. If you aren't sure, say so.")
     }
     /** Read aloud and in a bubble: without the marks models like, and ending at a whole sentence if it was cut off. */

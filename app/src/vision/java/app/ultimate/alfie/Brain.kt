@@ -117,11 +117,12 @@ internal class Brain : LocalChat {
     override suspend fun answer(context: Context, input: String, history: Conversation, grows: (String) -> Unit): String? {
         val now = SystemClock.elapsedRealtime(); val said = history.said(input)
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
-        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList())
+        val before = history.before(now); val news = if (history.knows && AppTalk.about(input, before.getOrNull(before.size - 2))) AppTalk.here(context).also { app.ultimate.orb.Fresh.did(context, "selfnews") } else ""
+        val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList(), news)
         if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
             app.ultimate.orb.Fresh.did(context, "two"); history.used = kinds; grows(words); keep(context, history, input, words); return words }
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
-        val before = history.before(now); val about = history.knows && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
+        val about = history.knows && news.isEmpty() && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
         val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
         val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes) else self, before, said, about, 260, 60_000) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
         val (words, used) = Notes.read(raw, notes); history.used = used

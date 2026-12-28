@@ -7,7 +7,8 @@ import app.ultimate.home.Changelog
 import app.ultimate.insights.KnownFixes
 
 /** Something a version brought that is worth trying. [id] is marked done the first time you use it, by [Fresh.did]. */
-data class FreshThing(val id: String, val version: String, val say: String, val tool: String, /** Only once this one is done. */ val after: String? = null, /** Only for people who have opened this tool. */ val uses: String? = null)
+data class FreshThing(val id: String, val version: String, val say: String, val tool: String, /** Only once this one is done. */ val after: String? = null, /** Only for people who have opened this tool. */ val uses: String? = null,
+    /** What it is, in a few words, for when he talks about himself. */ val name: String? = null)
 
 /** What is known about each thing: when it was last brought up, and whether it is done. */
 data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String, Long> = emptyMap())
@@ -16,23 +17,24 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
-        FreshThing("weather", "3.83.0", "I can show the real weather on your home screen. Want it?", "launcher"),
-        FreshThing("episode", "3.83.0", "I made a film about your day. Want to watch it?", "episode"),
-        FreshThing("stage", "3.82.0", "My dressing room is new. Want to push me through some outfits?", "orb"),
-        FreshThing("inner", "3.80.0", "Want to breathe through your seven centers with me? It takes two minutes.", "journal"),
-        FreshThing("journal", "3.79.0", "You have a journal now, and every day you write becomes a star. Want to light the first one?", "journal"),
-        FreshThing("feel", "3.77.0", "I can learn what your work feels like and count your runs. Want to teach me?", "shift"),
-        FreshThing("whisper", "3.76.0", "Your phones can find each other by sound now, and each one has its own song. Want to hear them?", "whisper"),
-        FreshThing("roomeyes", "3.75.0", "Stand two phones in your room and I can see you in 3D. Then put a button in the air.", "roomeyes"),
-        FreshThing("orbit", "3.74.0", "I moved into the middle of your watch, with everything circling me. Go spin it.", "watch", uses = "watch"),
-        FreshThing("ghost", "3.73.0", "Want to race yourself? I'll stand your best set next to you and count for you both.", "health", uses = "health"),
-        FreshThing("taps", "3.72.0", "Show me your fingers and your watch learns them. Then two taps on a table can change the song.", "watch", uses = "watch"),
+        FreshThing("selfnews", "3.84.0", "Ask me what you should try next. I keep track of what's new in me now.", "orb", after = "brain", name = "knowing what is new in myself"),
+        FreshThing("weather", "3.83.0", "I can show the real weather on your home screen. Want it?", "launcher", name = "the real sky and weather on home"),
+        FreshThing("episode", "3.83.0", "I made a film about your day. Want to watch it?", "episode", name = "Today's Episode, a film of their day"),
+        FreshThing("stage", "3.82.0", "My dressing room is new. Want to push me through some outfits?", "orb", name = "my dressing room, with tricks and outfits"),
+        FreshThing("inner", "3.80.0", "Want to breathe through your seven centers with me? It takes two minutes.", "journal", name = "breathing through seven centers of light"),
+        FreshThing("journal", "3.79.0", "You have a journal now, and every day you write becomes a star. Want to light the first one?", "journal", name = "the journal, where every day is a star"),
+        FreshThing("feel", "3.77.0", "I can learn what your work feels like and count your runs. Want to teach me?", "shift", name = "counting runs at work from the pocket"),
+        FreshThing("whisper", "3.76.0", "Your phones can find each other by sound now, and each one has its own song. Want to hear them?", "whisper", name = "phones that find each other by sound"),
+        FreshThing("roomeyes", "3.75.0", "Stand two phones in your room and I can see you in 3D. Then put a button in the air.", "roomeyes", name = "two phones that see you in 3D"),
+        FreshThing("orbit", "3.74.0", "I moved into the middle of your watch, with everything circling me. Go spin it.", "watch", uses = "watch", name = "the globe of tools on the watch"),
+        FreshThing("ghost", "3.73.0", "Want to race yourself? I'll stand your best set next to you and count for you both.", "health", uses = "health", name = "racing your own best set"),
+        FreshThing("taps", "3.72.0", "Show me your fingers and your watch learns them. Then two taps on a table can change the song.", "watch", uses = "watch", name = "finger taps the watch understands"),
         FreshThing("stays", "3.71.0", "I can remember when you get places and when you leave. Open Places and say yes, then ask me anytime.", "identities"),
-        FreshThing("smart", "3.70.0", "Squeeze can find the smallest size that still looks the same. Pick a video, then Smart.", "squeeze"),
+        FreshThing("smart", "3.70.0", "Squeeze can find the smallest size that still looks the same. Pick a video, then Smart.", "squeeze", name = "the smallest video size that looks the same"),
         FreshThing("week", "3.69.0", "Want the story of your last week? It's in my diary, behind the book in our chat.", "orb", after = "diary"),
         FreshThing("diary", "3.68.0", "Want me to think about your day at night? I'll keep a diary, and tell you if I notice something.", "orb", after = "brain"),
-        FreshThing("talk", "3.67.0", "Ask me something, then just keep talking. You can cut me off, too.", "orb"),
-        FreshThing("sight", "3.67.0", "Tap the eye on my card and I'll look at things with you while we talk.", "orb", after = "brain"),
+        FreshThing("talk", "3.67.0", "Ask me something, then just keep talking. You can cut me off, too.", "orb", name = "talking on without tapping, and cutting me off"),
+        FreshThing("sight", "3.67.0", "Tap the eye on my card and I'll look at things with you while we talk.", "orb", after = "brain", name = "looking at things with me through the camera"),
         FreshThing("sixth", "3.66.0", "Lost something? If it was in a room you scanned, I'll walk you to it.", "roomscan", after = "whereis"),
         FreshThing("pin", "3.66.0", "Show me where your keys live. Scan the room, put the dot on them and tap the pin.", "roomscan", uses = "roomscan"),
         FreshThing("two", "3.65.0", "Ask me if you sleep better on days you walk more. I can compare any two things.", "orb", after = "brain"),

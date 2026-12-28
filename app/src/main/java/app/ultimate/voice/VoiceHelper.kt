@@ -27,6 +27,7 @@ import android.net.Uri
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateFormat
+import app.ultimate.alfie.AppTalk
 import app.ultimate.alfie.Conversation
 import app.ultimate.alfie.Known
 import app.ultimate.alfie.Notes
@@ -421,7 +422,9 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         if (line == null && !installed && !Conversation.direct(text)) return VoiceReply(external.title, external.detail, external.rows + entry(false, input), spoken = external.spoken, pass = true)
         val rows = listOf(entry(installed, if (answer == null) input else "")) + if (setup || answer != null) emptyList() else external.rows
         val from = if (answer == null) emptyList() else history.used.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } }
-        if (line != null) return VoiceReply("", line, from + rows, spoken = line)
+        // He told you about something of his you haven't used: it is one tap away.
+        val show = if (answer != null && AppTalk.about(input)) AppTalk.named(answer, AppTalk.open(app))?.let { f -> app.tools.firstOrNull { it.id == f.tool }?.let { t -> AskRow("Show me", t.title, null) { tool(t.id) } } } else null
+        if (line != null) return VoiceReply("", line, listOfNotNull(show) + from + rows, spoken = line)
         val hint = if (installed) "I lost my train of thought. Say that again?" else "Give me a brain once, and we can talk about anything right here."
         return VoiceReply(if (installed) "Hmm" else "Chat with ${Called.now}", hint, rows, spoken = hint)
     }

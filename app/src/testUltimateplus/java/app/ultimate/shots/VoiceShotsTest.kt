@@ -1,5 +1,7 @@
 package app.ultimate.shots
 
+import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.layout.onSizeChanged
 import app.ultimate.orb.WardrobeCard
 import app.ultimate.orb.Mood
 import app.ultimate.orb.Style
@@ -102,6 +104,16 @@ class VoiceShotsTest {
 
     @Test fun listening() { show(VoiceScreen(VoiceMode.Listening)); save("voice-listening"); compose.onNodeWithText("Take me home").performClick(); assertEquals(listOf("Take me home"), said); compose.onNodeWithContentDescription("Done talking").assertIsDisplayed() }
     @Test fun hearing() { show(VoiceScreen(VoiceMode.Listening, heard = "where did I park")); save("voice-hearing") }
+    /** From the moment you stop talking until he answers there is something to see where the answer will be. */
+    @Test fun youSeeHimThink() { show(VoiceScreen(VoiceMode.Thinking, heard = "No I was just testing on this new feature"), cutIn = true, onSight = {}); compose.onAllNodesWithContentDescription("Thinking")[0].assertIsDisplayed(); compose.mainClock.advanceTimeBy(300); save("voice-thinking")
+        compose.mainClock.advanceTimeBy(5_500); compose.onNodeWithText("Still thinking").assertIsDisplayed() }
+    /** His bubble hangs in a window of its own. One that changes size on every frame flickers, so it may only do that when the words change. */
+    @Test fun hisBubbleHoldsStill() {
+        val t = androidx.compose.runtime.mutableStateOf(UpdateTalk.found("3.84.0", "d")); val sizes = ArrayList<Int>(); compose.mainClock.autoAdvance = false; var on by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize()) { Box(Modifier.onSizeChanged { if (sizes.lastOrNull() != it.height) sizes += it.height }) { ThoughtBubble(t.value, on, true, {}) {} } } } }
+        on = true; repeat(60) { compose.mainClock.advanceTimeByFrame() }; compose.mainClock.advanceTimeBy(1_500); assertEquals("$sizes", 1, sizes.size)
+        t.value = Thought(ThoughtKind.Update, "x:ok", "On it!"); compose.waitForIdle(); repeat(120) { compose.mainClock.advanceTimeByFrame() }; assertTrue("$sizes", sizes.size <= 4); compose.onNodeWithText("On it!").assertIsDisplayed()
+    }
     @Test fun answered() { show(VoiceScreen(VoiceMode.Answer, heard = "where did I park", reply = VoiceReply("Parked 2 hours ago", "Today at 3:10 PM · good to about 8 m", listOf(AskRow("Show it on the map") {})))); save("voice-answer"); compose.onNodeWithText("Show it on the map").performClick(); assertEquals(listOf("Show it on the map"), ran) }
     @Test fun handsOver() { show(VoiceScreen(VoiceMode.Answer, heard = "who won the game last night", reply = VoiceReply("That's not something on this phone", "I won't guess. Pass it on with one tap:", listOf("Ask Claude", "Ask ChatGPT", "Search the web").map { AskRow(it) {} }))); save("voice-elsewhere") }
     // ---- your AI apps

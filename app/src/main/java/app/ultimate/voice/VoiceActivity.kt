@@ -221,7 +221,7 @@ class VoiceActivity : ComponentActivity() {
                 VoiceEar.Result.Again -> if (again++ == 0) { listen(); screen = screen.copy(note = "Say that once more") } else screen = VoiceScreen(note = "I heard you, but this phone couldn't make out the words. Tap to try again.")
                 is VoiceEar.Result.Failed -> screen = VoiceScreen(note = r.why, offerTyping = r.why == VoiceEar.NEEDS)
             }
-        }.also { it.start(prefs.getBoolean("typing", false), lead, if (on) 5_000 else 6_000) }
+        }.also { e -> e.onHush = { if (screen.mode == VoiceMode.Listening) { window.decorView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); screen = screen.copy(mode = VoiceMode.Thinking) } }; e.start(prefs.getBoolean("typing", false), lead, if (on) 5_000 else 6_000) }
     }
 
     private fun hear(all: List<String>) {
@@ -297,7 +297,7 @@ internal fun VoiceCard(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
                 val dress = onDress?.takeIf { look != BuddyLook.Plain }; if (dress != null) Round(Icons.Rounded.Checkroom, "Dress ${app.ultimate.orb.Called.now} up", dress)
-                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> if (cutIn) "Just cut in" else "One moment"; else -> if (cutIn) "Just cut in" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "Thinking"; else -> if (cutIn) "Just cut in" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 // The words stay in the middle.
                 if (dress != null) Spacer(Modifier.size(48.dp)); Round(Icons.Rounded.Close, "Close", onClose)
             }
@@ -315,7 +315,9 @@ internal fun VoiceCard(
                     r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
                     r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
                 }
-                s.note?.let { Big(it, 18, Fg) }
+                // Where his answer will be, from the moment you stop talking.
+                if (s.mode == VoiceMode.Thinking && s.reply == null && s.note == null) Pondering()
+                s.note?.let { Big(it, if (s.mode == VoiceMode.Thinking) 20 else 18, Fg) }
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
                 if (s.offerMic) Wide("Allow the microphone", "", true, onMic)
                 if (news > 0 && s.reply == null && s.heard.isBlank()) Wide(if (news == 1) "1 new notification" else "$news new notifications", "Tap to see what they are", false, onNews)
@@ -337,6 +339,14 @@ internal fun VoiceCard(
                 } }
             ais?.let { AiRow(it, s.heard.isNotBlank(), s.reply?.pass == true) { options = true } }
         }
+    }
+}
+
+/** He heard you and is working on it. When it takes longer he says so, so it never looks stuck. */
+@Composable private fun Pondering() {
+    var long by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { delay(5_000); long = true }
+    Row(Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).padding(horizontal = 20.dp, vertical = 14.dp).semantics { contentDescription = "Thinking" }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        app.ultimate.orb.ThinkingDots(Teal, 9.dp); if (long) Text("Still thinking", color = Dim, fontSize = 16.sp)
     }
 }
 
@@ -410,6 +420,8 @@ internal fun moodOf(s: VoiceScreen, speaking: Boolean): Mood = when {
                 drawPath(p, Brush.linearGradient(listOf(Teal, Violet), Offset(c.x - r, c.y - r), Offset(c.x + r, c.y + r)), alpha = if (layer == 0) (if (mode == VoiceMode.Idle || mode == VoiceMode.Answer) 0.85f else 1f) else 0.22f)
             }
         }
+        // A comet runs around him while he thinks.
+        if (mode == VoiceMode.Thinking) Canvas(Modifier.size(104.dp)) { val w = 4.dp.toPx(); for (k in 0 until 14) drawArc(if (k % 2 == 0) Teal else Violet, time * 260f - k * 9f, 10f, false, Offset(w, w), androidx.compose.ui.geometry.Size(size.width - 2 * w, size.height - 2 * w), alpha = 1f - k / 14f, style = androidx.compose.ui.graphics.drawscope.Stroke(w * (1f - k / 20f), cap = androidx.compose.ui.graphics.StrokeCap.Round)) }
         if (look == BuddyLook.Plain) Icon(Icons.Rounded.Mic, null, tint = Color(0xFF07131C), modifier = Modifier.size(38.dp)) else BuddyFace(look, mood, Modifier.size(84.dp), level = level)
     }
 }
