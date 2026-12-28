@@ -7,7 +7,7 @@ import kotlin.math.ln
 /** [cause] goes with [effect] on the same day, or the day before it when [before]. [with] and [without]: how often the effect was there on days with and without the cause. */
 data class Link(val cause: String, val effect: String, val before: Boolean, val with: Double, val without: Double, val chance: Double, val days: Int)
 /** One thing on the way back from what you asked about: it really was there, [ago] days before. */
-data class Step(val thing: String, val ago: Int, val link: Link)
+data class Trace(val thing: String, val ago: Int, val link: Link)
 
 /**
  * The web between the things in your days, as memory works: what keeps happening together gets linked, and asking about one thing wakes up what it is linked to.
@@ -52,11 +52,11 @@ object Links {
     }
 
     /** From [effect] on [day] back along the links, only to what really was there. A cause of a cause goes behind it; the first is what came first. */
-    fun back(web: Web, effect: String, day: LocalDate, most: Int = 3): List<Step> {
-        val out = ArrayList<Step>(); var at = effect; var ago = 0; val seen = hashSetOf(effect)
+    fun back(web: Web, effect: String, day: LocalDate, most: Int = 3): List<Trace> {
+        val out = ArrayList<Trace>(); var at = effect; var ago = 0; val seen = hashSetOf(effect)
         while (out.size < most) {
             val l = to(web, at).filter { it.cause !in seen && web.on(it.cause, day.minusDays(ago + if (it.before) 1L else 0L)) == true }.minByOrNull { it.chance } ?: break
-            if (l.before) ago++; out += Step(l.cause, ago, l); seen += l.cause; at = l.cause
+            if (l.before) ago++; out += Trace(l.cause, ago, l); seen += l.cause; at = l.cause
         }
         return out.reversed()
     }
