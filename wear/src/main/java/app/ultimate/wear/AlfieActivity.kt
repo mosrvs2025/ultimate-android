@@ -190,7 +190,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
             }
             fun gone() { away = true; onAway(true); asked = null; says = null }
             fun comeIn() { away = false; onAway(false); asked = null; bowl.put(-half, 0f); bowl.throwIt(700f, -300f); lively++; sky.drop(Offset(0f, half * u), 1f) }
-            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else if (hint(c)) talk("Hold me and ask me anything", Mood.Waving) else play(Play.Waved, Mood.Waving) }
+            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else hint(c)?.let { talk(it, Mood.Waving) } ?: play(Play.Waved, Mood.Waving) }
             // Off to the phone, if it lets him in. No word within a second: he stays.
             LaunchedEffect(asked) { if (asked != null) { delay(1_500); if (asked != null) { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't find your phone", Mood.Dizzy) } } }
             LaunchedEffect(Unit) { Alfie.words.collect { w -> when (w) {
@@ -254,7 +254,9 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
 private fun opposite(w: app.ultimate.orb.Wall) = when (w) { app.ultimate.orb.Wall.Left -> "Right"; app.ultimate.orb.Wall.Right -> "Left"; app.ultimate.orb.Wall.Ceiling -> "Floor"; app.ultimate.orb.Wall.Floor -> "Ceiling" }
 
 /** The first few times he says what he can do; after that you know. */
-private fun hint(c: Context): Boolean { val p = c.getSharedPreferences("alfie", Context.MODE_PRIVATE); val n = p.getInt("hold_hint", 0); if (n >= 3) return false; p.edit().putInt("hold_hint", n + 1).apply(); return true }
+private val HINTS = listOf("Hold me and ask me anything", "Hold me and ask: am I free tomorrow?", "Hold me and ask: how did I sleep last night?", "Hold me and ask: do I need a jacket tonight?", "Hold me and ask: did I walk more yesterday than Friday?", "Hold me and ask: why am I so tired?")
+/** Something to ask him, a new one each of the first times you open him. */
+private fun hint(c: Context): String? { val p = c.getSharedPreferences("alfie", Context.MODE_PRIVATE); val n = p.getInt("ideas", 0); if (n >= HINTS.size) return null; p.edit().putInt("ideas", n + 1).apply(); return HINTS[n] }
 
 /** Three dots that take turns while he thinks. */
 @Composable

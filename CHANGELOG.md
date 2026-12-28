@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.86.0
+- Ask me about a day to come. Do I need to leave early tomorrow? I look at your calendar and the weather together, and tell you when you are free and whether it is wet when you have to go.
+- Two days in one question. Did I walk more yesterday than Friday? Your phone does the math, so I get it right.
+- Friday is the next one when you ask about what's coming, and the last one when you ask how it went.
+- How did I sleep last night? You get the real number, next to your usual.
+- What I may look at now has the weather in it, with its own switch, like the rest. It needs the weather turned on at home.
+- All of it works from your watch too, and I give you ideas for what to ask there. Watch 1.34.0.
+
 ## 3.85.0
 - Ask me why. Why am I so tired? I walk back through your own days, like late shift, then short sleep, and tell you what probably led to it.
 - I only blame what keeps happening together, far more than chance would do it. When your days don't say, I don't make something up.

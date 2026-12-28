@@ -13,6 +13,7 @@ enum class NoteKind(val label: String, val sees: String, val tool: String) {
     People("People", "Who writes to you most, not what they say", "inbox"),
     Road("Drives", "How often and how far you drive", "drive"),
     Journal("Your journal", "What you wrote, when you ask about it. Not while the journal is locked", "journal"),
+    Sky("Weather", "The weather where you are, when you turned it on at home", ""),
     Making("Photos and focus", "How much you shoot, record and focus", "timeline"),
 }
 
@@ -69,9 +70,9 @@ object Notes {
     }
 
     /** What goes in front of his answer: the notes, numbered so he can say which he used. */
-    fun prompt(notes: List<Note>): String = if (notes.isEmpty()) "\nYou were given no notes about the user for this. Say you don't know yet, and that they can choose what you see in your settings."
-        else "\nNotes from this phone about the user, numbered:\n" + notes.mapIndexed { i, n -> "${i + 1}. ${n.kind.label}: ${n.text.replace('\n', ' ').take(260)}" }.joinToString("\n") +
-            "\nAnswer from the notes. Put the number of each note you used in square brackets, like [3]. Use the numbers as written and never work out new ones. If the notes don't say, say you don't know. Things that happen together don't prove that one causes the other."
+    fun prompt(notes: List<Note>, coming: Boolean = false): String = if (notes.isEmpty()) "\nYou were given no notes about the user for this. Say you don't know yet, and that they can choose what you see in your settings."
+        else "\nNotes from this phone about the user, numbered:\n" + notes.mapIndexed { i, n -> "${i + 1}. ${n.kind.label}: ${n.text.replace('\n', ' ').take(if (n.kind == NoteKind.Plans) 420 else 260)}" }.joinToString("\n") +
+            "\nAnswer from the notes. Put the number of each note you used in square brackets, like [3]. Use the numbers as written and never work out new ones. If the notes don't say, say you don't know. Things that happen together don't prove that one causes the other." + if (coming) Lookup.COMING else ""
 
     private val CITE = Regex("\\s*[\\[(]\\s*(?:notes?\\s*)?(\\d{1,2}(?:\\s*(?:,|and|&)\\s*(?:notes?\\s*)?\\d{1,2})*)\\s*[])]", RegexOption.IGNORE_CASE)
     /** His answer without the marks, and the notes it rests on. When he points at nearly all of them he used none: that is how he says he doesn't know. */
