@@ -32,4 +32,13 @@ class LinksTest {
     }
     @Test fun `chance is counted exactly`() { assertEquals(1.0, Links.chance(0, 5, 5, 20), 1e-9); assertEquals(1.0 / 15504, Links.chance(5, 5, 5, 20), 1e-9); assertEquals(0.5, Links.chance(1, 1, 5, 10), 1e-9) }
     @Test fun `a day that wasn't recorded says nothing`() { val w = Links.Web(life(1, 30) + DayRow(start.plusDays(40), mapOf(Measure.Steps to 9_000.0))); assertEquals(null, w.on("late shift", start.plusDays(40))); assertEquals(null, w.on(Links.low(Measure.Sleep), start.plusDays(40))) }
+    @Test fun `a why finds its day and its chain`() {
+        val l = life(3, 30).toMutableList(); val today = l.last().day; l[28] = l[28].copy(tags = setOf("late shift", "song 1")); l[29] = DayRow(today, mapOf(Measure.Sleep to 5.2))
+        val n = Why.note("Why am I so tired today?", l, today)!!; println(n.text); assertEquals(NoteKind.Body, n.kind); assertTrue(n.text, "late shift (yesterday), then 5 h 12 min of sleep last night, less than usual" in n.text); assertTrue(n.text.length < 260)
+        l[29] = DayRow(today, mapOf(Measure.Sleep to 7.4)); assertEquals("an ordinary night explains nothing", null, Why.note("Why am I so tired today?", l, today))
+    }
+    @Test fun `only a why about you`() {
+        listOf("why am I so tired", "how come I slept so badly?", "why can't I sleep well").forEach { assertEquals(it, Links.low(Measure.Sleep), Why.of(it)) }
+        assertEquals(Links.high(Measure.Screen), Why.of("why was I on my phone so much yesterday")); listOf("am I tired", "why is the sky blue", "why do cats sleep so little").forEach { assertEquals(it, null, Why.of(it)) }
+    }
 }

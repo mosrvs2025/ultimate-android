@@ -72,3 +72,28 @@ object Links {
         return (both..minOf(with, hit)).filter { with - it <= n - hit }.sumOf { exp(pick(hit, it) + pick(n - hit, with - it) - pick(n, with)) }.coerceAtMost(1.0)
     }
 }
+
+/** "Why am I so tired?" The phone walks back along the links and hands him the finished chain, because left to loose facts he skips a step. Pure. */
+object Why {
+    private val ASKS = Regex("\\bwhy\\b|\\bhow come\\b|\\bwhat(?:'s| is|s)? (?:making|made|keeps?|kept) me\\b", RegexOption.IGNORE_CASE)
+    private val CUES = listOf(
+        Regex("\\b(?:tired|sleepy|exhausted|drained|worn out|groggy|no energy|wiped)\\b|\\b(?:sleep|slept|sleeping)\\b.*\\b(?:bad|badly|less|little|poorly|terribl[ey]|worse)\\b|\\b(?:bad|badly|little|less|worse|poorly|not|n't)\\b.*\\b(?:sleep|slept|sleeping)\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Sleep),
+        Regex("\\b(?:on|use|using|used) my phone\\b|\\bscreen time\\b|\\bscrolling\\b", RegexOption.IGNORE_CASE) to Links.high(Measure.Screen),
+        Regex("\\b(?:walk(?:ed|ing)?|move|moved|steps)\\b.*\\b(?:less|little|so few|barely)\\b|\\b(?:less|little|few|barely)\\b.*\\b(?:walk(?:ed|ing)?|steps)\\b|\\blazy\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Steps),
+        Regex("\\b(?:can't|cannot|couldn't|not|n't)\\b.*\\b(?:focus|concentrate)\\w*\\b", RegexOption.IGNORE_CASE) to Links.low(Measure.Focus))
+
+    /** What a why is about, as one of the things in a day; null when it isn't one, or isn't about you. */
+    fun of(said: String): String? = if (!ASKS.containsMatchIn(said) || !Notes.mine(said)) null else CUES.firstOrNull { it.first.containsMatchIn(said) }?.second
+
+    /** The night before counts for today; the rest of today isn't over, so that is about yesterday. */
+    fun day(thing: String, said: String, today: LocalDate): LocalDate = if (thing == Links.low(Measure.Sleep) && !Regex("\\byesterday\\b", RegexOption.IGNORE_CASE).containsMatchIn(said)) today else today.minusDays(1)
+
+    /** One note with all of it, or null when that day wasn't out of the ordinary for you. */
+    fun note(said: String, days: List<DayRow>, today: LocalDate): Note? {
+        val thing = of(said) ?: return null; val day = day(thing, said, today); val web = Links.Web(days); if (web.on(thing, day) != true) return null
+        val m = Measure.entries.first { thing == Links.low(it) || thing == Links.high(it) }; fun at(ago: Int) = when (day.minusDays(ago.toLong())) { today -> "today"; today.minusDays(1) -> "yesterday"; else -> "the day before yesterday" }
+        val had = "${m.say(web.by.getValue(day).values.getValue(m))} of ${m.label} ${if (m == Measure.Sleep && day == today) "last night" else at(0)}, ${if (thing == Links.low(m)) "less" else "more"} than usual for you"
+        val back = Links.back(web, thing, day)
+        return Note(m.kind, if (back.isEmpty()) "$had. Nothing in the last month explains it" else "What probably led to it, first to last: " + back.joinToString(", then ") { "${it.thing} (${at(it.ago)})" } + ", then $had. It went together like that before this month: a pattern, not proof")
+    }
+}
