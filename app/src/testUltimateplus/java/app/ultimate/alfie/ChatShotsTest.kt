@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -90,4 +91,9 @@ class ChatShotsTest {
         ChatStore.delete(c, 9); ChatStore.all.value = null; assertEquals(0, ChatStore.load(c).size)
     }
     @Test fun aSavedChatGoesOn() { val m = Conversation(stays = true); val x = chats(1_000_000_000L)[1]; m.resume(x, 5_000); assertEquals(2L, m.id); assertEquals(listOf("What should I cook tonight?", "How about tacos?"), m.before(6_000)); m.before(900_000); assertEquals("however long you think", 2L, m.id) }
+    @Test fun whatHePickedUp() {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(); val d = java.time.LocalDate.now(); PickStore.set(c, true)
+        PickStore.all.value = listOf(Pick(d.minusDays(1), "Your sister is called Ana.", "my sister Ana is coming over on Saturday", 1), Pick(d.minusDays(1), "You said: \u201CI can't stand fish\u201D", "no fish please, I can't stand fish", 1), Pick(d.minusDays(3), "You are training for a half marathon.", "I'm training for a half marathon in April", 2))
+        try { show { BrainManage(listOf("my dog is called Rex"), {}, {}) {} }; compose.onNodeWithText("Learn from our chats").assertExists(); compose.onNodeWithText("Your sister is called Ana.").assertExists(); compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.ScrollBy) { it(0f, 0f) }; compose.mainClock.advanceTimeBy(800); save("chat-picks") } finally { PickStore.all.value = null; PickStore.set(c, false) }
+    }
 }

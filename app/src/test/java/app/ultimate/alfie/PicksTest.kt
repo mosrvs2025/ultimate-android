@@ -41,4 +41,24 @@ class PicksTest {
         assertTrue(Picks.tell(l, true).contains("Priya loves plants. You work nights on Fridays.")); assertTrue("Learn from our chats" in Picks.tell(emptyList(), false))
     }
     @Test fun `it comes back as it was written`() { val l = listOf(p("a \"b\"", 7)); assertEquals(l to mapOf(7L to 4), PickStore.read(PickStore.text(l, mapOf(7L to 4)))) }
+
+    /** Stands in for his brain. */
+    private class Reads(val says: (List<String>) -> String?) : LocalChat {
+        val asked = ArrayList<List<String>>(); override fun ready(context: android.content.Context) = true; override fun wake(context: android.content.Context, history: Conversation?) { }; override fun wakeEyes(context: android.content.Context) { }
+        override suspend fun meant(context: android.content.Context, input: String): String? = null; override suspend fun answer(context: android.content.Context, input: String, history: Conversation, grows: (String) -> Unit): String? = null; override suspend fun plan(context: android.content.Context, message: String): String? = null
+        override suspend fun page(context: android.content.Context, facts: List<Note>, week: Boolean): String? = null; override suspend fun look(context: android.content.Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit): String? = null; override suspend fun read(context: android.content.Context, picture: String): String? = null
+        override suspend fun recall(context: android.content.Context, said: List<String>): String? { asked += said; return says(said) }
+    }
+    @Test fun `a night over your chats`() = kotlinx.coroutines.runBlocking {
+        val c = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>(); ChatStore.clear(c); PickStore.without(c, null)
+        val e = Reads { if (it.any { m -> "Ana" in m }) "[1] Your sister is called Ana." else "NONE" }; LocalChat.forTests = e
+        try {
+            ChatStore.add(c, 1, "my sister Ana is coming over", "Nice!", emptyList()); ChatStore.add(c, 1, "my wifi password is tulip4821", "Okay.", emptyList()); ChatStore.add(c, 2, "how tall is the Eiffel tower", "Tall.", emptyList())
+            assertTrue(PickStore.left(c)); assertEquals(1, PickStore.go(c)); assertEquals("the password and the question stay out", listOf(listOf("my sister Ana is coming over")), e.asked); assertFalse("nothing left", PickStore.left(c)); assertEquals(0, PickStore.go(c)); assertEquals(1, e.asked.size)
+            ChatStore.add(c, 1, "I live near the old harbor", "Lovely.", emptyList()); assertEquals("only what is new", 0, PickStore.go(c)); assertEquals(listOf("I live near the old harbor"), e.asked.last())
+            val p = PickStore.load(c).single(); PickStore.forget(c, p); ChatStore.add(c, 3, "my sister Ana called", "Oh?", emptyList()); assertEquals("taken out stays out", 0, PickStore.go(c)); assertEquals(0, PickStore.load(c).size)
+            ChatStore.add(c, 4, "I hate fish and always did", "Noted.", emptyList()); assertEquals(1, PickStore.go(c)); ChatStore.delete(c, 4); assertEquals("a deleted chat takes it along", 0, PickStore.load(c).size)
+            LocalChat.forTests = Reads { null }; ChatStore.add(c, 5, "I work at the bakery", "Yum.", emptyList()); assertEquals("he couldn't, so he tries again", null, PickStore.go(c)); assertTrue(PickStore.left(c))
+        } finally { LocalChat.forTests = null; ChatStore.clear(c) }
+    }
 }

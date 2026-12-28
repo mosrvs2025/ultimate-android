@@ -24,7 +24,9 @@ internal interface LocalChat {
     /** The words in the [picture], or null when there are none. */
     suspend fun read(context: Context, picture: String): String?
     companion object {
-        val engine by lazy {
+        var forTests: LocalChat? = null
+        val engine get() = forTests ?: own
+        private val own by lazy {
             runCatching { Class.forName("app.ultimate.alfie.Brain").getConstructor().newInstance() as LocalChat }.getOrNull()
         }
     }

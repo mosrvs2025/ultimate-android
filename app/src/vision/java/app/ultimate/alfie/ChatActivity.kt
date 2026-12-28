@@ -325,12 +325,6 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
     val name by Called.flow.collectAsState(); var sure by remember { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }; Text("What $name knows about you", style = MaterialTheme.typography.titleLarge) }
-        val c = LocalContext.current; Text("When you ask about yourself, he may use:", style = MaterialTheme.typography.titleSmall)
-        NoteKind.entries.forEach { k -> var on by remember { mutableStateOf(NotesReader.sees(c, k)) }
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; NotesReader.set(c, k, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.label); Text(k.sees, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(on, null) } }
-        app.ultimate.core.alive.OutlinedButton({ c.startActivity(android.content.Intent(c, ChatActivity::class.java).putExtra("mind", true)) }, Modifier.fillMaxWidth()) { Text("See what goes with what") }
-        var plans by remember { mutableStateOf(PlanCatch.on(c)) }; Text("On his own", style = MaterialTheme.typography.titleSmall)
-        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(plans, role = androidx.compose.ui.semantics.Role.Switch) { plans = it; PlanCatch.set(c, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Catch plans in messages"); Text("He reads messages that name a day, here on the phone, and asks before adding anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(plans, null) }
         Learning()
         Text("What you told him", style = MaterialTheme.typography.titleSmall)
         if (facts.isEmpty()) Text("Nothing yet. Tell him something like \u201cremember that my dog is called Rex\u201d.")
@@ -340,6 +334,12 @@ internal fun BrainManage(facts: List<String>, onForget: (String) -> Unit, onRemo
         val found = facts.filter { find.isBlank() || OrbitRules.matches(find, it) }
         if (facts.isNotEmpty() && found.isEmpty()) Text("Nothing like that.")
         found.forEach { f -> Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) { Text(f, Modifier.weight(1f)); if (asked == f) TextButton({ onForget(f); asked = null }) { Text("Forget it", color = MaterialTheme.colorScheme.error) } else IconButton({ asked = f }) { Icon(Icons.Rounded.Close, "Forget this") } } }
+        val c = LocalContext.current; Text("When you ask about yourself, he may use:", style = MaterialTheme.typography.titleSmall)
+        NoteKind.entries.forEach { k -> var on by remember { mutableStateOf(NotesReader.sees(c, k)) }
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; NotesReader.set(c, k, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text(k.label); Text(k.sees, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(on, null) } }
+        app.ultimate.core.alive.OutlinedButton({ c.startActivity(android.content.Intent(c, ChatActivity::class.java).putExtra("mind", true)) }, Modifier.fillMaxWidth()) { Text("See what goes with what") }
+        var plans by remember { mutableStateOf(PlanCatch.on(c)) }; Text("On his own", style = MaterialTheme.typography.titleSmall)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).toggleable(plans, role = androidx.compose.ui.semantics.Role.Switch) { plans = it; PlanCatch.set(c, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("Catch plans in messages"); Text("He reads messages that name a day, here on the phone, and asks before adding anything", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(plans, null) }
         Text("All of this stays on the phone. He keeps what you ask him to remember, and what he picks up when you let him, never on the lock screen or his page on a computer, and you can look back at your chats, or stop saving them, from the clock at the top of the chat.", style = MaterialTheme.typography.bodySmall)
         TextButton({ if (sure) onRemove() else sure = true }) { Text(if (sure) "Tap again to remove his brain (2.6 GB)" else "Remove his brain", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium) }
     }
