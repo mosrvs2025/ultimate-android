@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.80.0
+- Your day is a film now. Open Today's Episode and watch it: your shift, your photos, the moments you kept and your own words, told out loud.
+- It starts under that morning's sky. Your shift is drawn as you walked it while the count climbs, and it ends with your journal's stars.
+- Nothing is made up. Every number comes from your phone, and counts that are guesses say so.
+- Tap a scene twice to leave it out, then save the film. It lands in your videos, ready to share, and nothing is posted by itself.
+- Want it your way? Edit first opens it in Studio with every scene as its own clip, so you can move them, add music or change anything.
+
 ## 3.79.0
 - You have a journal now. Every day you write becomes a star, better days shine higher, and each month grows its own constellation.
 - Too tired to write? One tap on how today was is enough. Miss a day and the sky is just dark there. No streaks to break.

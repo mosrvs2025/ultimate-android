@@ -43,6 +43,8 @@ sealed interface Say {
     data object Help : Say
     /** What the newest version of this app can do. */
     data object News : Say
+    /** The day as a short film: today's, or yesterday's. */
+    data class Episode(val yesterday: Boolean = false) : Say
     /** A page for your journal, or the journal itself when there are no words. */
     data class Journal(val text: String = "") : Say
     /** Going through the new things together. */
@@ -101,6 +103,7 @@ class VoiceParser(apps: List<AskName>) {
 
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
+        EPISODE.matchEntire(t)?.let { return Say.Episode("yesterday" in t) }
         journal(said, t)?.let { return it }
         keep(said, t)?.let { return it }
         app.ultimate.make.Make.parse(t)?.let { return Say.Do(it) }
@@ -120,6 +123,8 @@ class VoiceParser(apps: List<AskName>) {
         val job = m.groupValues.drop(1).first { it.isNotEmpty() }
         return if (job.split(' ').size > 3 || Regex("^(?:my way|it|that|this|the way|fire|hold|time|speaker|mute|vacation|holiday|home|well|good|great|fine|okay|ok)\\b").containsMatchIn(job)) null else Say.Work(WorkDo.On, tail(said, job), strip(said))
     }
+
+    private val EPISODE = Regex("(?:(?:play|make|show|watch|start|create|open)(?: me)? )?(?:(?:today|yesterday)'?s? |my |the |an )?(?:latest )?episode(?: (?:of|for|about) (?:my day|today|yesterday|the day))?(?: please)?|(?:make|turn) (?:a )?(?:film|movie|episode)? ?(?:of|out of )?(?:my day|today|yesterday)(?: into (?:a |an )?(?:film|movie|episode))")
 
     private fun journal(said: String, t: String): Say? {
         if (Regex("(?:show|open|see|view|read)(?: me)? (?:my |the )?(?:journal|diary)|my (?:journal|diary)|(?:start|write|make|new|let me write)(?: me)?(?: a)?(?: new)? (?:journal|diary)(?: entry| page)?|(?:journal|diary) entry|(?:i want to |let me )?(?:write|journal)(?: in my (?:journal|diary))?|dear (?:diary|journal)").matches(t)) return Say.Journal()
