@@ -74,7 +74,7 @@ import kotlinx.coroutines.launch
 internal enum class Planet(val label: String, val line: String, val hue: Color, val page: Class<*>?) {
     Update("Update", "A new version is ready", Color(0xFF3DDCD0), UpdateActivity::class.java),
     Music("Music", "Play, skip, louder", Color(0xFFFF7AB8), MusicActivity::class.java),
-    Moment("Save moment", "Time, place, song, heart", Color(0xFFFFC46B), KeepActivity::class.java),
+    Moment("Save moment", "Time, place and song", Color(0xFFFFC46B), KeepActivity::class.java),
     People("Who needs me", "Feel how many matter", Color(0xFF7DB8FF), GlanceActivity::class.java),
     Cameras("Cameras", "See them live", Color(0xFF6BE3C6), CamsActivity::class.java),
     Devices("My devices", "Ring, light, camera", Color(0xFFA68CFF), DevicesActivity::class.java),
@@ -134,7 +134,7 @@ private val dust = List(54) { GlobeMath.place(it, 54) }
 /** The first screen: everything the watch can do on a globe, like the one on the phone's home, with your helper on top. Push it any way, or turn the edge to go from one to the next; tap any of them to open it. */
 @Composable
 internal fun GlobeHome(planets: List<Planet>, front: Planet, clock: String, news: String?, sky: WatchSky, moves: Boolean, onAlfie: () -> Unit, onLight: () -> Unit, onOpen: (Planet) -> Unit, song: String? = null) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-    val u = LocalDensity.current.density; val view = LocalView.current; val scope = rememberCoroutineScope(); val half = minOf(maxWidth, maxHeight).value / 2f; val r = half * 0.60f; val up = half * 0.09f; val side = half * 0.20f
+    val u = LocalDensity.current.density; val view = LocalView.current; val scope = rememberCoroutineScope(); val half = minOf(maxWidth, maxHeight).value / 2f; val r = half * 0.56f; val up = half * 0.045f; val side = half * 0.20f
     val ball = remember(planets) { Ball(planets.size, planets.indexOf(front)) }; var frame by remember(planets) { mutableIntStateOf(0) }; val out = remember { Animatable(if (moves) 0f else 1f) }; var going by remember { mutableIntStateOf(-1) }; val grow = remember { Animatable(0f) }; val crown = remember { FocusRequester() }
     var touched by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; val move = remember { BuddyMove() }; var wound by remember { mutableFloatStateOf(0f) }
     val top by remember(planets) { derivedStateOf { frame; ball.front } }; val open by rememberUpdatedState(onOpen); val light by rememberUpdatedState(onLight); val alfie by rememberUpdatedState(onAlfie)
