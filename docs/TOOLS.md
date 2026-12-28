@@ -1,6 +1,6 @@
 # Every tool
 
-**61** in Ultimate+, **46** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**62** in Ultimate+, **47** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -23,6 +23,7 @@
 | **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
 | **Hologram** | Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box | yes |
 | **Home screen** | A calm home with a liquid letter rail | yes |
+| **Journal** | Write, talk or tap your day. Every day you do becomes a star | yes |
 | **Keepsakes** | Moments you saved, still beating | yes |
 | **Keyboard** | Your own keyboard, in every app | yes |
 | **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
