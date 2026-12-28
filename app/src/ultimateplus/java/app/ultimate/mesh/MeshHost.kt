@@ -1,6 +1,7 @@
 package app.ultimate.mesh
 
 import app.ultimate.R
+import app.ultimate.room.EyeHelp
 
 import android.content.Context
 import android.os.Build
@@ -52,6 +53,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
             val action = args["do"].orEmpty(); check(AirActions.CHOICES.any { it.first == action }) { "this phone doesn't know that spell" }
             WatchWand.perform(app as UltimateApp, action); return mapOf("ok" to "1")
         }
+        if (cmd == Cmd.EYES) return EyeHelp.answer(from.name, args)
         if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return Travel.receive(app, from.id, from.name, args) }
         if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
             // Every camera request goes through the gate: the camera must be on (armed on this phone by its owner), the asker on an allowed

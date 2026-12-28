@@ -38,6 +38,7 @@ import app.ultimate.core.Signal
 import app.ultimate.mesh.MeshManager
 import app.ultimate.orb.Fresh
 import app.ultimate.orb.OrbService
+import app.ultimate.room.RoomTrack
 import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
@@ -76,7 +77,7 @@ object WatchWand {
         app.senses.publish(Signal("watch", "wand_${s.key}", "You cast a spell: ${s.label.lowercase()}"))
         Whirls.cast(s.key)
         val action = action(app, s)
-        val there = if (near(app)) MeshManager.get(app).standingAt() else null
+        val there = RoomTrack.pointed() ?: if (near(app)) MeshManager.get(app).standingAt() else null
         if (there != null) MeshManager.get(app).wand(there, action) { ok -> if (ok) send("wand:done") else here(app, action, send) } else here(app, action, send)
     }
 

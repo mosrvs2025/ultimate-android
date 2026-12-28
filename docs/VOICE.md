@@ -17,6 +17,8 @@ is a switch, off to begin with; not every car sends that button to the phone.
 | "Make a note to buy milk" | A note on home |
 | "Remind me to call Mom at 5", "every weekday at 8 to clock in" | A [reminder](HELPER.md) |
 | "Record my screen", "record a video in the background", "stop filming" | [Capture](CAPTURE.md) |
+| "What's new?" | The newest version, in the words of its own notes, with a way to try it |
+| "Where do I customize you?" | His wardrobe |
 | "Hide", "come back" | The floating helper |
 | "Where did I park?", "how was my last drive?", "did Sam text me?" | Answered from the phone's own records, the same as [Ask](ASK.md) |
 | Anything about the world | It says it doesn't know, and passes your words to an AI app or the web when you tap |

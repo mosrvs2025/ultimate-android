@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.75.0", listOf(
+            "Two of your phones can now see you in 3D. Stand them in different spots, walk around for 20 seconds, and they know where your hands are.",
+            "Put a button in the air: hold your hand somewhere, choose what it does, and rest your hand there whenever you want it.",
+            "Point at one of the phones to pick it. Buttons in the air and your watch's magic wand then work on that phone.",
+            "You see yourself, your phones and your buttons in the room, and you can turn the picture with a finger.",
+            "The phones share where your joints are, never a picture, and the cameras run only while the page is open.",
+            "Ask Alfie \"What's new?\" and he tells you, with a button to try it.",
+            "Dressing Alfie up is one tap away: the hanger on his card opens his outfits, colors, name and personality. His page now has his name on it, too.",
+        ), tries = listOf("roomeyes")),
         Entry("3.74.0", listOf(
             "Your watch app is new. Alfie sits in the middle and everything circles him, so you turn the ring instead of scrolling a list.",
             "What you probably want is in front: music while it plays, or what you open most at this time of day.",

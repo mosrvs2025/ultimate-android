@@ -920,6 +920,9 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
         done(runCatching { kotlinx.coroutines.withContext(Dispatchers.IO) { node?.command(peerId, Cmd.WAND, mapOf("do" to action), timeoutMs = 1_500) } }.getOrNull()?.get("ok") == "1")
     }
 
+    /** What a helping phone saw after [since], for Room tracking. Throws when it doesn't help. Not on the screen's thread. */
+    fun eyes(peerId: String, since: Long): Map<String, String> = checkNotNull(node) { "Octopus Mesh is off" }.command(peerId, Cmd.EYES, mapOf("since" to "$since"), timeoutMs = 1_500)
+
     /** The last map, solved again from the distances kept from last time (shown before measuring anew). */
     fun loadHouse() {
         if (_state.value.house !is HouseState.Idle) return
