@@ -168,7 +168,8 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
     fun play(p: Play, m: Mood) { val t = PlayTalk.line(p, 0, told, temper = me.style.temper); told.addLast(t); if (told.size > 6) told.removeFirst(); talk(t, m) }
     // At night he sleeps here too, until you wake him.
     var asleep by remember { mutableStateOf(java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }) }
-    LaunchedEffect(said) { delay(maxOf(3_200L, (says?.length ?: 0) * 85L)); says = null; if (thinks == 0) mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
+    /** An answer you asked for stays until you touch him; small talk goes by itself. */ var keeps by remember { mutableStateOf(false) }
+    LaunchedEffect(said) { delay(if (keeps) 30_000L else maxOf(3_200L, (says?.length ?: 0) * 85L)); keeps = false; says = null; if (thinks == 0) mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
 
     WatchPage(0.35f, sky, rings = false) {
         BoxWithConstraints(Modifier.fillMaxSize().onRotaryScrollEvent { e ->
@@ -199,7 +200,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
                 is Alfie.Word.Stay -> { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't get in: ${w.why}", Mood.Dizzy) }
                 Alfie.Word.Sent -> { asleep = false; says = null; thinks = 1; mood = Mood.Thinking }
                 Alfie.Word.Thinks -> if (thinks > 0) { thinks = 2; mood = Mood.Thinking }
-                is Alfie.Word.Told -> { thinks = 0; talk(w.text, Mood.Happy); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+                is Alfie.Word.Told -> { thinks = 0; keeps = true; talk(w.text, Mood.Happy); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
                 is Alfie.Word.Say -> if (!away && thinks == 0) { talk(w.text, w.mood); view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
             } } }
             // The crown let go: he unwinds.
@@ -228,7 +229,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
                     .graphicsLayer { rotationZ = feet + wind * 320f; alpha = if (asked != null) 0f else 1f }
                     .semantics { contentDescription = "${me.name}. Hold to ask something, throw to play"; onLongClick("Ask something") { onAsk(); true } }
                     .pointerInput(bowl) { awaitEachGesture {
-                        val d = awaitFirstDown(); d.consume(); held = true; bowl.put(bowl.x, bowl.y); val path = ArrayList<Triple<Long, Float, Float>>(); var gone = 0f; var asks = false; mood = Mood.Whoa; sky.wake()
+                        val d = awaitFirstDown(); d.consume(); held = true; if (keeps) { keeps = false; says = null }; bowl.put(bowl.x, bowl.y); val path = ArrayList<Triple<Long, Float, Float>>(); var gone = 0f; var asks = false; mood = Mood.Whoa; sky.wake()
                         while (true) { val e = if (asks || gone >= 8f) awaitPointerEvent() else { val left = 500 - ((path.lastOrNull()?.first ?: d.uptimeMillis) - d.uptimeMillis)
                                 if (left <= 0) null else withTimeoutOrNull(left) { awaitPointerEvent() } }
                             // Held still: he listens.

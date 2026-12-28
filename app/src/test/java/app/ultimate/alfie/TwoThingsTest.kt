@@ -34,7 +34,7 @@ class TwoThingsTest {
 
     @Test fun daysBeforeTheFirstRecordSayNothing() {
         val t = LocalDate.of(2026, 3, 31); val r = DayRows(t.minusDays(30), t)
-        r.counted(Measure.Pings, listOf(t.minusDays(10) to 1.0, t.minusDays(8) to 1.0, t.minusDays(8) to 1.0, t to 9.0)); r.put(Measure.Sleep, t.minusDays(20), 7.0); r.tag(t.minusDays(8), " Sam "); val by = r.rows().associateBy { it.day }
+        r.counted(Measure.Pings, listOf(t.minusDays(10) to 1.0, t.minusDays(8) to 1.0, t.minusDays(8) to 1.0, t to 9.0)); r.put(Measure.Sleep, t.minusDays(20), 7.0); r.tag(t.minusDays(8), " Sam ", NoteKind.People); val by = r.rows().associateBy { it.day }
         assertNull(by[t.minusDays(20)]!!.values[Measure.Pings]); assertNull(by[t.minusDays(10)]); assertEquals(0.0, by[t.minusDays(9)]!!.values[Measure.Pings]!!, 0.0); assertEquals(2.0, by[t.minusDays(8)]!!.values[Measure.Pings]!!, 0.0); assertEquals(setOf("sam"), by[t.minusDays(8)]!!.tags); assertNull(by[t])
     }
     @Test fun onlyAQuestionAboutTwoThingsIsOne() {

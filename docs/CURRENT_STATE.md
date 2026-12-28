@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.84.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.85.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.84.0**, versionCode **292** (`app/build.gradle.kts`) |
-| Watch app | **1.32.0**, versionCode **33** (`wear/build.gradle.kts`) |
+| Version | **3.85.0**, versionCode **293** (`app/build.gradle.kts`) |
+| Watch app | **1.33.0**, versionCode **34** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -210,9 +210,11 @@ build still succeeds but Local AI is a stub**, which is why the release workflow
 pictures and turns loose words into something to tap; it never acts. The editions without it have the stubs in `src/noai`. Needle (6.7) stays for quick commands.
 **What it is told**: `NotesReader` and `Notes` (what you keep, one switch per kind), `PlanCatch` (plans in messages), `Known` (what you told him).
 **His Lab** (3.64.0): [ALFIE_LAB.md](ALFIE_LAB.md). **His camera** (3.62.0): `src/vision/lens`. **Your places on a map** (3.63.0): `src/ultimateplus/world`.
+**Why, and what goes with what** (3.85.0): `alfie/Links.kt` links things in the finished days of `DaysReader` (measures in outer thirds, tags, shifts and their jobs) with Fisher's exact test and a limit on false finds (Benjamini and Hochberg), because a month with sixty songs always has one that fits. `Why` walks back from what you ask to what really was there; it stops at a tag. The phone says it, not the model: tried in `scripts/brain/why.py`, the model left steps out. `LinkMemory` keeps only the links you crossed out. `MindPage` draws the web. On made-up days: the real cause in 20 of 20 lives of 60 days, 16 of 20 of 30 days, 5 false links among the 20. The records give about 30 days, and apps only a week. `DayBook` keeps up to 400 days when you ask for it on that page (off by default, `noBackupFilesDir/days.json`, thrown away when switched off): the last week is taken as it is now, so deleted things go there too; older days are only filled in. A record says nothing about days before it first named something, or an app would be blamed for last week.
+
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
-**Next for his brain, not built yet:** (0) a web of links between the things in your days (`scripts/brain/web.py`, tried on made-up days with planted causes): what happens together more often than chance gets linked, a question wakes up what it is linked to, and the phone hands him the finished chain, because left to loose facts he skips a step; build it on `DaysReader` and keep `TwoThings`' test against chance; (1) he plans what to look up, the phone fetches it, he answers from that and shows his sources (tried in `scripts/brain/planner.py`; one step at a time he gives up); (2) at night, while charging, he turns the day's chats into a few things to remember, which you can read and remove; (3) search by meaning over notes, journal and chats; (4) keeping his instructions loaded between questions, so the first word comes sooner.
+**Next for his brain, not built yet:** (1) he plans what to look up, the phone fetches it, he answers from that and shows his sources (tried in `scripts/brain/planner.py`; one step at a time he gives up); (2) at night, while charging, he turns the day's chats into a few things to remember, which you can read and remove; (3) search by meaning over notes, journal and chats; (4) keeping his instructions loaded between questions, so the first word comes sooner.
 
 **Talking on the watch** (3.84.0, watch 1.32.0): held, he opens the watch's own voice typing (which may use the internet, like any typing there) and sends `alfie:ask:<words>`; the phone says `alfie:hm`, thinks in `WatchAlfie.asked` with a `VoiceHelper` that is `afar`, and sends `alfie:told:<answer>`. `voice/FromAfar.kt` holds what works from a wrist: nothing that opens or calls, also not when his brain turns your words into a command.
 

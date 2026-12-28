@@ -119,6 +119,8 @@ internal class Brain : LocalChat {
         val battery = context.getSystemService(BatteryManager::class.java)?.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)?.takeIf { it in 0..100 }
         val before = history.before(now); val news = if (history.knows && AppTalk.about(input, before.getOrNull(before.size - 2))) AppTalk.here(context).also { app.ultimate.orb.Fresh.did(context, "selfnews") } else ""
         val self = BrainTalk.self(Called.now, Buddy.style(context).temper, LocalDateTime.now().format(DateTimeFormatter.ofPattern("EEEE, MMMM d, h:mm a", java.util.Locale.US)), battery, if (history.knows) Known.all(context) else emptyList(), news)
+        // Why something is so: the phone walks back through your days, and says it.
+        if (history.knows) LinkMemory.tell(context, input)?.let { (words, from) -> history.used = from; grows(words); keep(context, history, input, words); return words }
         if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
             app.ultimate.orb.Fresh.did(context, "two"); history.used = kinds; grows(words); keep(context, history, input, words); return words }
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.

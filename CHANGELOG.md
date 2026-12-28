@@ -3,6 +3,15 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.85.0
+- Ask me why. Why am I so tired? I walk back through your own days, like late shift, then short sleep, and tell you what probably led to it.
+- I only blame what keeps happening together, far more than chance would do it. When your days don't say, I don't make something up.
+- Am I wrong? Say "no, that's wrong" and I never blame that again.
+- See your days as a galaxy: what goes with what, with a spark running from what came first to what followed. It's in the chat, behind the gear.
+- Let me remember your days for a year, in the same place. Your phone forgets after a month. It is off until you tap it, stays on this phone, and stopping throws it all away.
+- It works without my big brain too, and nothing leaves your phone.
+- On your watch, an answer you asked for stays until you touch me. You can ask me why there too. Watch 1.33.0.
+
 ## 3.84.0
 - I know what's new in me now. Tell me you're testing things and I'll say what you haven't tried yet, with a button that takes you there.
 - You see me think. The moment you stop talking there are dots where my answer will be, and a light runs around me until it comes.

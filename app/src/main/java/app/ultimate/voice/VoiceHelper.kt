@@ -28,6 +28,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateFormat
 import app.ultimate.alfie.AppTalk
+import app.ultimate.alfie.LinkMemory
 import app.ultimate.alfie.Conversation
 import app.ultimate.alfie.Known
 import app.ultimate.alfie.Notes
@@ -392,6 +393,9 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             return VoiceReply("Cleared this voice conversation")
         }
         if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
+        // "Why am I so tired?" is answered from your days, also without a brain. "No, that's wrong" takes it back.
+        LinkMemory.tell(app, text)?.let { (words, from) -> history.record(text, words, android.os.SystemClock.elapsedRealtime())
+            return VoiceReply("", words, if (from.isEmpty()) emptyList() else from.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } } + if (BuildConfig.HAS_LOCAL_AI) listOf(AskRow("See what goes with what", "", null) { open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("mind", true)) }) else emptyList(), spoken = words) }
         if (Conversation.direct(text)) return chat(text)
         SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
         if (Cheers.asks(text) && has("inbox")) {
