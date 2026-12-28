@@ -37,7 +37,8 @@ class InnerTest {
     }
     @Test fun `what goes with better days needs enough of them`() {
         fun l(n: Int) = (0 until n).map { i -> page(i + 1L, day.minusDays(i.toLong()), if (i % 3 == 0) 5 else 3, if (i % 3 == 0) "out #walks" else "in", "Home") }
-        fun lifts(p: List<JournalPage>) = Inner.lifts(p, Inner.days(p, emptyList(), zone), zone, day); assertEquals(emptyList<Lift>(), lifts(l(9))); val x = lifts(l(12)).single(); assertEquals("Better on days with #walks: 5.0, other days 3.0 (4 of 12 days)", x.text)
+        fun lifts(p: List<JournalPage>) = Inner.lifts(p, Inner.days(p, emptyList(), zone), zone, day)
+        assertEquals(emptyList<Lift>(), lifts(l(9))); val x = lifts(l(12)).single(); assertEquals("Better on days with #walks: 5.0, other days 3.0 (4 of 12 days)", x.text)
         val c = (0 until 12).map { i -> check(day.minusDays(i.toLong()), if (i < 4) 2 else 4, practice = if (i < 4) "Swim" else null) }; assertFalse(Inner.lifts(emptyList(), Inner.days(emptyList(), c, zone), zone, day).single().up)
     }
     @Test fun `the store takes it and gives it back`() {

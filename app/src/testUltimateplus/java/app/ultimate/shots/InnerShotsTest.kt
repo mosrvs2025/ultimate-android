@@ -1,5 +1,7 @@
 package app.ultimate.shots
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import app.ultimate.core.UltimateTheme
