@@ -39,6 +39,8 @@ gradle :app:lintUltimateplusRelease :app:assembleRelease :wear:assembleRelease
 
 ## Before a release
 
+The watch gets something new in every release that people install, too (Maurice asked for this). Say in the notes what it is.
+
 1. Version in `app/build.gradle.kts` (and `wear/` if the watch changed), a note and a Try it for each new thing (`AboutInfo.kt`, `TryIt.kt`, `Fresh.kt`).
 2. `python3 scripts/changelog-md.py`, and `python3 scripts/tools-md.py` after the tests ran.
 3. The feature's page, `docs/CURRENT_STATE.md`, and the list below. `HandoffTest` fails when these still name an older version.

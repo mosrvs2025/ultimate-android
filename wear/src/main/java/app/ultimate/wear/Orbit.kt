@@ -1,17 +1,23 @@
 package app.ultimate.wear
 
 import android.content.Context
+import androidx.compose.foundation.layout.padding
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.unit.IntOffset
+import app.ultimate.home.GlobeMath
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import android.content.Intent
 import android.view.HapticFeedbackConstants
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -59,16 +65,12 @@ import androidx.wear.compose.material.Text
 import app.ultimate.orb.AlfieFace
 import app.ultimate.orb.BuddyMove
 import app.ultimate.orb.Mood
-import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.atan2
-import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-/** Everything the watch app does, as planets round Alfie. */
+/** Everything the watch app does, as small worlds on one globe. */
 internal enum class Planet(val label: String, val line: String, val hue: Color, val page: Class<*>?) {
     Update("Update", "A new version is ready", Color(0xFF3DDCD0), UpdateActivity::class.java),
     Music("Music", "Play, skip, louder", Color(0xFFFF7AB8), MusicActivity::class.java),
@@ -79,22 +81,41 @@ internal enum class Planet(val label: String, val line: String, val hue: Color, 
     Light("Flashlight", "On your phone", Color(0xFFFFE58A), null),
     Trackpad("Trackpad", "A cursor on your phone", Color(0xFF5FD0FF), PadActivity::class.java),
     Magic("Magic", "Wave, cast, tap, flick", Color(0xFFC58BFF), MagicActivity::class.java),
+    Wand("Wand", "Cast spells with your arm", Color(0xFFFF9CE0), WandActivity::class.java),
+    Wave("Air cursor", "Point with your arm", Color(0xFF7FE8A9), WaveActivity::class.java),
+    Taps("Finger taps", "Tap fingers, no touching", Color(0xFFFFA27A), TapsActivity::class.java),
+    Face("Watch face", "Alfie tells the time", Color(0xFF8FA8FF), FaceActivity::class.java),
     More("Your watch", "Sharing and setup", Color(0xFF9FB0CC), MoreActivity::class.java),
 }
 
-/** Where things are on the ring. [turn] counts planets: at 2.0 the third one is on top. Pure. */
-internal object Ring {
-    fun front(turn: Float, n: Int) = ((turn.roundToInt() % n) + n) % n
-    /** In radians, 0 to the right and growing clockwise, as the screen has it. */
-    fun angle(i: Int, turn: Float, n: Int) = ((i - turn) / n * 2 * PI - PI / 2).toFloat()
-    /** How far [i] is from the top, in planets, the short way: 0 is on top. */
-    fun away(i: Int, turn: Float, n: Int): Float { val d = (((i - turn) % n) + n) % n; return minOf(d, n - d) }
-    fun size(away: Float) = if (away < 1f) 1.32f - 0.36f * away else 0.96f - 0.05f * (away - 1f)
-    /** The nearest turn that puts [i] on top, so it never goes the long way round. */
-    fun to(i: Int, turn: Float, n: Int): Float { val d = ((((i - turn) % n) + n + n / 2f) % n) - n / 2f; return turn + d }
-    /** How far a finger went round the middle between two places, in planets. */
-    fun swept(ax: Float, ay: Float, bx: Float, by: Float, n: Int): Float { var d = atan2(by, bx) - atan2(ay, ax); if (d > PI) d -= (2 * PI).toFloat(); if (d < -PI) d += (2 * PI).toFloat(); return (d / (2 * PI) * n).toFloat() }
-    fun hit(x: Float, y: Float, turn: Float, n: Int, radius: Float): Int? { if (hypot(x, y) < radius * 0.62f) return null; return (0 until n).minByOrNull { away(it, turn + swept(0f, -1f, x, y, n), n) } }
+/** How the ball moves: thrown, it runs out and settles on what is nearest; sent somewhere, it swings there on a spring. One speed for both, so one flows into the other. Pure. */
+internal class Ball(private val n: Int, first: Int) {
+    private val home = List(n) { GlobeMath.place(it, n) }; private val way = GlobeMath.tour(n)
+    var lie = GlobeMath.Lie.START.let { it.facing(it.of(home[first.coerceIn(0, n - 1)])) }; private set
+    var right = 0f; private set
+    var down = 0f; private set
+    /** The one it is on its way to, or null while it runs free. */ var goal: Int? = first.coerceIn(0, n - 1); private set
+    var held = false; private set
+    fun spots() = home.map(lie::of)
+    val front get() = GlobeMath.facing(spots())
+    val speed get() = hypot(right, down)
+    val still get() = !held && speed < 0.004f && goal?.let { val (r, d) = GlobeMath.toFront(lie.of(home[it])); hypot(r, d) < 0.003f } == true
+    fun to(i: Int) { held = false; goal = i }
+    /** [by] steps of the crown, along a way that passes everything. */
+    fun step(by: Int) { held = false; val from = way.indexOf(goal ?: front); goal = way[(((from + by) % n) + n) % n] }
+    fun hold() { held = true; goal = null; right = 0f; down = 0f }
+    /** Under a finger, in radii, over [dt] seconds. */
+    fun push(r: Float, d: Float, dt: Float) { lie = lie.roll(r, d); val t = dt.coerceAtLeast(0.004f); right = (right * 0.6f + r / t * 0.4f).coerceIn(-11f, 11f); down = (down * 0.6f + d / t * 0.4f).coerceIn(-11f, 11f) }
+    fun release() { held = false }
+    /** At once, for a watch with animations off. */
+    fun arrive() { val g = goal ?: front; goal = g; right = 0f; down = 0f; lie = lie.facing(lie.of(home[g])) }
+    fun move(seconds: Float) { if (held) return; var left = seconds.coerceIn(0f, 0.1f); while (left > 0f) { val dt = minOf(left, 0.008f); left -= dt; val g = goal
+        if (g == null) { val s = kotlin.math.exp(-1.7f * dt); right *= s; down *= s; if (speed < 1.5f) goal = coming() }
+        else { val (r, d) = GlobeMath.toFront(lie.of(home[g])); right += (PULL * r - DRAG * right) * dt; down += (PULL * d - DRAG * down) * dt }
+        lie = lie.roll(right * dt, down * dt) } }
+    /** What will be in front a moment from now, so it never turns back on itself to settle. */
+    private fun coming() = GlobeMath.facing(lie.roll(right * 0.3f, down * 0.3f).let { l -> home.map(l::of) })
+    companion object { const val PULL = 70f; const val DRAG = 11.5f }
 }
 
 /** What comes to the front by itself: an update, then music that is playing, then what you open most at this time of day. Kept on the watch. Pure but for [Habit]. */
@@ -108,54 +129,68 @@ internal object Habit {
     fun uses(c: Context, hour: Int) = Planet.entries.associateWith { prefs(c).getInt(key(it, hour), 0) }
 }
 
-/** The first screen: Alfie in the middle, everything else round him. Turn the edge or drag the ring to bring one to the top; tap any of them to open it. */
-@Composable
-internal fun OrbitHome(planets: List<Planet>, front: Planet, clock: String, news: String?, sky: WatchSky, moves: Boolean, onAlfie: () -> Unit, onLight: () -> Unit, onOpen: (Planet) -> Unit, song: String? = null) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
-    val n = planets.size; val u = LocalDensity.current.density; val view = LocalView.current; val scope = rememberCoroutineScope(); val half = minOf(maxWidth, maxHeight).value / 2f; val r = half * 0.77f; val ball = half * 0.31f
-    val turn = remember(planets) { Animatable(planets.indexOf(front).coerceAtLeast(0).toFloat()) }; val out = remember { Animatable(if (moves) 0f else 1f) }; var going by remember { mutableIntStateOf(-1) }; val grow = remember { Animatable(0f) }; val crown = remember { FocusRequester() }
-    var touched by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; val move = remember { BuddyMove() }; var wound by remember { mutableFloatStateOf(0f) }
-    val top = Ring.front(turn.value, n); val open by rememberUpdatedState(onOpen); val light by rememberUpdatedState(onLight); val alfie by rememberUpdatedState(onAlfie)
-    LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) out.animateTo(1f, spring(0.62f, 90f)) }
-    LaunchedEffect(top) { if (touched) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); sky.wake() } }
-    // What matters may change while you look, but it never turns away under your finger.
-    LaunchedEffect(front) { if (!touched) planets.indexOf(front).takeIf { it >= 0 }?.let { turn.animateTo(Ring.to(it, turn.value, n), spring(0.8f, Spring.StiffnessLow)) } }
-    fun go(i: Int) { if (going >= 0) return; touched = true; val p = planets[i]; view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); val a = Ring.angle(i, turn.value, n); sky.drop(Offset((half + r * cos(a)) * u, (half + r * sin(a)) * u), 1f)
-        scope.launch { turn.animateTo(Ring.to(i, turn.value, n), spring(0.7f, 500f)) }
-        if (p == Planet.Light) { light(); return }
-        scope.launch { going = i; if (moves) grow.animateTo(1f, tween(230)); open(p); kotlinx.coroutines.delay(500); grow.snapTo(0f); going = -1 } }
+private val dust = List(54) { GlobeMath.place(it, 54) }
 
-    Box(Modifier.fillMaxSize().onRotaryScrollEvent { e -> touched = true; wound += e.verticalScrollPixels / (44f * u); val by = wound.toInt(); if (by != 0) { wound -= by; val to = turn.targetValue.roundToInt() + by.coerceIn(-2, 2); scope.launch { turn.animateTo(to.toFloat(), spring(0.72f, 420f)) } }; true }.focusRequester(crown).focusable()
+/** The first screen: everything the watch can do on a globe, like the one on the phone's home, with your helper on top. Push it any way, or turn the edge to go from one to the next; tap any of them to open it. */
+@Composable
+internal fun GlobeHome(planets: List<Planet>, front: Planet, clock: String, news: String?, sky: WatchSky, moves: Boolean, onAlfie: () -> Unit, onLight: () -> Unit, onOpen: (Planet) -> Unit, song: String? = null) = BoxWithConstraints(Modifier.fillMaxSize(), Alignment.Center) {
+    val u = LocalDensity.current.density; val view = LocalView.current; val scope = rememberCoroutineScope(); val half = minOf(maxWidth, maxHeight).value / 2f; val r = half * 0.60f; val up = half * 0.09f; val side = half * 0.20f
+    val ball = remember(planets) { Ball(planets.size, planets.indexOf(front)) }; var frame by remember(planets) { mutableIntStateOf(0) }; val out = remember { Animatable(if (moves) 0f else 1f) }; var going by remember { mutableIntStateOf(-1) }; val grow = remember { Animatable(0f) }; val crown = remember { FocusRequester() }
+    var touched by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; val move = remember { BuddyMove() }; var wound by remember { mutableFloatStateOf(0f) }
+    val top by remember(planets) { derivedStateOf { frame; ball.front } }; val open by rememberUpdatedState(onOpen); val light by rememberUpdatedState(onLight); val alfie by rememberUpdatedState(onAlfie)
+    /** Lets it go on; with animations off it is simply there. */
+    fun stir() { if (!moves && !ball.held) ball.arrive(); frame++ }
+    LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) out.animateTo(1f, spring(0.6f, 80f)) }
+    LaunchedEffect(top) { if (touched) { view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK); sky.wake() } }
+    // Every frame while it moves, and none at all once it rests.
+    if (moves) LaunchedEffect(ball) { while (true) { snapshotFlow { frame; !ball.still && !ball.held }.first { it }; var last = 0L; while (!ball.still && !ball.held) withFrameNanos { t -> if (last != 0L) { ball.move((t - last) / 1e9f); move.vx = (ball.right * 0.12f).coerceIn(-0.6f, 0.6f); frame++ }; last = t }; move.still() } }
+    LaunchedEffect(top) { mood = Mood.Happy; delay(900); mood = Mood.Calm }
+    // What matters may change while you look, but it never turns away under your finger.
+    LaunchedEffect(front) { if (!touched) planets.indexOf(front).takeIf { it >= 0 }?.let { ball.to(it); stir() } }
+    /** Where one is on the screen, in dp from the middle. A turn of the wrist leans the whole ball. */
+    fun lean() = ball.lie.roll(sky.lean.x * 0.16f, -sky.lean.y * 0.16f)
+    fun where(s: GlobeMath.Spot) = Offset(s.x * r, -s.y * r - up)
+    val places = remember(planets) { List(planets.size) { GlobeMath.place(it, planets.size) } }
+    fun go(i: Int) { if (going >= 0) return; touched = true; val p = planets[i]; view.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); val at = where(lean().of(places[i])); sky.drop(Offset((half + at.x) * u, (half + at.y) * u), 1f); ball.to(i); stir()
+        if (p == Planet.Light) { light(); return }
+        scope.launch { going = i; if (moves) grow.animateTo(1f, tween(260)); open(p); delay(500); grow.snapTo(0f); going = -1 } }
+
+    Box(Modifier.fillMaxSize().onRotaryScrollEvent { e -> touched = true; wound += e.verticalScrollPixels / (44f * u); val by = wound.toInt(); if (by != 0) { wound -= by; ball.step(by.coerceIn(-3, 3)); stir() }; true }.focusRequester(crown).focusable()
         .pointerInput(planets) { awaitEachGesture {
-            val d = awaitFirstDown(); val mid = Offset(size.width / 2f, size.height / 2f); val from = d.position - mid; val ring = from.getDistance() > r * u * 0.62f; var gone = 0f; var last = d.position; var at = turn.value; var speed = 0f; var time = d.uptimeMillis
-            // A sideways swipe closes the page, except on the ring, where it turns it. From the very edge it always closes.
-            if (ring && d.position.x > size.width * 0.12f) view.parent?.requestDisallowInterceptTouchEvent(true)
-            while (true) { val p = awaitPointerEvent().changes.first(); gone += (p.position - last).getDistance()
-                if (ring && gone > 10 * u && !p.isConsumed) { touched = true; val a = last - mid; val b = p.position - mid; val by = -Ring.swept(a.x, a.y, b.x, b.y, n); at += by; val dt = (p.uptimeMillis - time).coerceAtLeast(1); speed = speed * 0.6f + by / dt * 0.4f; val to = at; scope.launch { turn.snapTo(to) }; p.consume() }
+            val d = awaitFirstDown(); val from = (d.position - Offset(size.width / 2f, size.height / 2f)) / u; var gone = 0f; var last = d.position; var time = d.uptimeMillis; var turning = false
+            // From the very edge a swipe closes the page, as everywhere on the watch. Anywhere else it turns the ball.
+            val mine = d.position.x > size.width * 0.12f; if (mine) view.parent?.requestDisallowInterceptTouchEvent(true)
+            while (true) { val p = awaitPointerEvent().changes.first(); val by = p.position - last; gone += by.getDistance()
+                if (mine && gone > 9 * u && !p.isConsumed) { if (!turning) { turning = true; touched = true; ball.hold() }; ball.push(by.x / (r * u), by.y / (r * u), (p.uptimeMillis - time) / 1000f); frame++; p.consume() }
                 last = p.position; time = p.uptimeMillis; if (!p.pressed) break }
-            if (gone <= 10 * u) { val i = Ring.hit(from.x, from.y, turn.value, n, r * u); if (i != null) go(i) else if (from.y > half * u * 0.12f) go(Ring.front(turn.value, n)) else { mood = Mood.Whoa; alfie() } }
-            else if (ring) { val to = (at + speed * 160f).roundToInt().toFloat(); scope.launch { turn.animateTo(to, spring(0.7f, 180f)) } }
+            if (turning) { ball.release(); stir() }
+            else if (gone <= 9 * u) { val s = lean().let { l -> places.map(l::of) }
+                if (from.y < -up - r * 0.98f && abs(from.x) < half * 0.24f) { mood = Mood.Whoa; alfie() } else (GlobeMath.hit(s, from.x / r, -(from.y + up) / r, 25f / r) ?: ball.front.takeIf { from.y > half * 0.52f })?.let(::go) }
         } }) {
-        Canvas(Modifier.fillMaxSize()) { val c = Offset(size.width / 2, size.height / 2); val o = out.value.coerceIn(0f, 1f)
-            drawCircle(Color.White.copy(alpha = 0.10f * o), r * u, c, style = Stroke(1.2f * u))
-            for (i in planets.indices.sortedByDescending { Ring.away(it, turn.value, n) }) { val a = Ring.angle(i, turn.value, n) - (1 - out.value) * 2.4f; val away = Ring.away(i, turn.value, n); val g = if (going == i) grow.value else 0f
-                val p = c + Offset(cos(a), sin(a)) * (r * u * out.value * (1 - g)) + sky.lean * (3f * u * Ring.size(away)); val b = ball * u / 2 * Ring.size(away) * (0.3f + 0.7f * o) * (1 + g * 9f); planet(planets[i], p, b, (1f - 0.35f * (away / n * 2)) * o * (1 - 0.75f * g) * (if (going >= 0 && going != i) 1 - grow.value else 1f), away < 0.5f, sky.clock) } }
-        // For TalkBack and switches: each planet is a button of its own.
-        planets.forEachIndexed { i, p -> val a = Ring.angle(i, turn.value, n); Box(Modifier.align(Alignment.Center).offset((r * cos(a)).dp, (r * sin(a)).dp).size(ball.dp).semantics { role = Role.Button; contentDescription = "${p.label}. ${p.line}"; onClick { go(i); true } }) }
-        Column(Modifier.align(Alignment.Center).width((r * 1.32f).dp).graphicsLayer { alpha = out.value.coerceIn(0f, 1f) * (1 - grow.value); translationY = 2f * u }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
-            Text(clock, fontSize = 13.sp, color = Color(0xFFB8C4E0))
-            // He looks at what is on top while it turns.
-            LaunchedEffect(turn.isRunning) { if (!turn.isRunning) { move.still(); mood = Mood.Calm } else mood = Mood.Happy }
-            LaunchedEffect(turn.value) { move.vx = if (turn.isRunning) ((turn.targetValue - turn.value) * 0.25f).coerceIn(-0.6f, 0.6f) else 0f }
-            val me by Alfie.me.collectAsState(); AlfieFace(me.look, mood, Modifier.size((half * 0.46f).dp).semantics { role = Role.Button; contentDescription = "Play with ${me.name}"; onClick { alfie(); true } }, move = move, style = me.style, awake = sky.awake)
+        Canvas(Modifier.fillMaxSize()) { frame; val o = out.value.coerceIn(0f, 1f); val c = Offset(size.width / 2, size.height / 2 - up * u); val l = lean(); val R = r * u * (0.35f + 0.65f * out.value); val fade = o * (1 - grow.value)
+            // The ball itself: a breath of glass with light on its shoulder, and dust that shows it turning.
+            drawCircle(Brush.radialGradient(0f to Color(0xFF8E7CFF).copy(alpha = 0.20f), 0.62f to Color(0xFF4FC3F7).copy(alpha = 0.08f), 1f to Color.Transparent, center = c, radius = R * 1.45f), R * 1.45f, c, fade)
+            drawCircle(Brush.linearGradient(listOf(Color.White.copy(alpha = 0.30f), Color.White.copy(alpha = 0.02f), Teal.copy(alpha = 0.16f)), c - Offset(R, R), c + Offset(R, R)), R, c, fade, Stroke(1.1f * u))
+            for (d in dust) { val s = l.of(d); drawCircle(Color(0xFFCFE2FF), (0.5f + 0.45f * (s.z + 1) / 2) * u, c + Offset(s.x * R, -s.y * R), (0.10f + 0.34f * (s.z + 1) / 2) * fade) }
+            val at = places.map(l::of); for (i in at.indices.sortedBy { at[it].z }) { val s = at[i]; val g = if (going == i) grow.value else 0f; val near = ((s.z - 0.80f) / 0.20f).coerceIn(0f, 1f)
+                val b = side * u * GlobeMath.size(s.z) * (1f + 0.30f * near * near) * (0.3f + 0.7f * o) * (1 + g * 8f); val dim = GlobeMath.shine(s.z) * o * (1 - 0.75f * g) * (if (going >= 0 && going != i) 1 - grow.value else 1f)
+                planet(planets[i], c + Offset(s.x * R, -s.y * R) * (1 - g), b, dim, i == top) } }
+        // For TalkBack and switches: each one is a button of its own.
+        planets.forEachIndexed { i, p -> Box(Modifier.align(Alignment.Center).offset { frame; val at = where(ball.lie.of(places[i])); IntOffset((at.x * u).roundToInt(), (at.y * u).roundToInt()) }.size((side * 2).dp).semantics { role = Role.Button; contentDescription = "${p.label}. ${p.line}"; onClick { go(i); true } }) }
+        val shown = Modifier.graphicsLayer { alpha = out.value.coerceIn(0f, 1f) * (1 - grow.value) }
+        Text(clock, Modifier.align(Alignment.TopCenter).padding(top = (half * 0.045f).dp).then(shown), fontSize = 12.sp, color = Color(0xFFB8C4E0))
+        // He sits on top of the world, as on the phone, and looks where it turns.
+        val me by Alfie.me.collectAsState(); AlfieFace(me.look, mood, Modifier.align(Alignment.Center).offset(y = (-up - r - half * 0.10f).dp).size((half * 0.30f).dp).then(shown).semantics { role = Role.Button; contentDescription = "Play with ${me.name}"; onClick { alfie(); true } }, move = move, style = me.style, awake = sky.awake)
+        Column(Modifier.align(Alignment.BottomCenter).padding(bottom = (half * 0.075f).dp).width((half * 1.24f).dp).then(shown), horizontalAlignment = Alignment.CenterHorizontally) {
             val p = planets[top]
-            Text(p.label, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, color = lerp(p.hue, Color.White, 0.45f))
-            Text(news ?: (if (p == Planet.Music) song else null) ?: p.line, fontSize = 12.sp, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp, color = if (news != null) Teal else Color(0xFFB8C4E0))
+            Text(p.label, fontSize = 16.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center, maxLines = 1, color = lerp(p.hue, Color.White, 0.45f))
+            Text(news ?: (if (p == Planet.Music) song else null) ?: p.line, Modifier.width((half * 1.06f).dp), fontSize = 11.5.sp, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis, color = if (news != null) Teal else Color(0xFFB8C4E0))
         }
     }
 }
 
 /** A small world: lit from above, darker below, some with a ring, and its sign on it. */
-private fun DrawScope.planet(p: Planet, c: Offset, r: Float, alpha: Float, front: Boolean, clock: Float) {
+private fun DrawScope.planet(p: Planet, c: Offset, r: Float, alpha: Float, front: Boolean) {
     if (alpha <= 0.01f) return
     if (front) drawCircle(Brush.radialGradient(listOf(p.hue.copy(alpha = 0.55f), Color.Transparent), c, r * 1.75f), r * 1.75f, c, alpha)
     drawCircle(Brush.radialGradient(0f to lerp(p.hue, Color.White, 0.35f), 0.5f to lerp(p.hue, Color(0xFF1B2450), 0.35f), 1f to lerp(p.hue, Color(0xFF070B1C), 0.78f), center = c - Offset(r * 0.35f, r * 0.45f), radius = r * 1.75f), r, c, alpha)
@@ -180,6 +215,10 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Light -> { line(-0.55f, -0.95f, 0.55f, -0.95f, 0.55f, -0.5f, 0.28f, -0.1f, 0.28f, 0.95f, -0.28f, 0.95f, -0.28f, -0.1f, -0.55f, -0.5f, close = true); dot(0f, 0.25f, 0.14f) }
         Planet.Trackpad -> line(-0.6f, -0.85f, 0.75f, 0.1f, 0.1f, 0.25f, -0.2f, 0.9f, close = true, fill = true)
         Planet.Magic -> { line(-0.8f, 0.85f, 0.1f, -0.05f); star(0.45f, -0.45f, 0.6f); star(-0.55f, -0.55f, 0.25f); star(0.65f, 0.6f, 0.22f) }
+        Planet.Wand -> { line(-0.85f, 0.9f, 0.25f, -0.2f); star(0.5f, -0.5f, 0.55f) }
+        Planet.Wave -> { line(-0.55f, 0.9f, -0.55f, -0.9f, 0.7f, 0.25f, 0.05f, 0.3f, close = true); line(0.45f, -0.85f, 0.9f, -0.45f) }
+        Planet.Taps -> { dot(0f, 0f, 0.3f); ring(0f, 0f, 0.85f) }
+        Planet.Face -> { ring(0f, 0f, 0.92f); line(0f, -0.5f, 0f, 0.05f, 0.4f, 0.3f) }
         Planet.More -> { line(-0.9f, -0.45f, 0.9f, -0.45f); line(-0.9f, 0.45f, 0.9f, 0.45f); dot(0.35f, -0.45f, 0.34f); dot(-0.35f, 0.45f, 0.34f) }
     }
 }

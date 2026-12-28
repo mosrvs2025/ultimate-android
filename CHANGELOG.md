@@ -8,6 +8,7 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - Switches are a drop that jumps across, chips fill with light from the middle, and sliders swell while you hold them.
 - Back arrows and the small round buttons answer your touch with the same ring of light as everything else.
 - Nothing on them moves unless you touch it or it changes, so it costs no battery to look at.
+- Your watch opens on a globe like the one here: push it any way, or turn the edge to glide from one thing to the next. The wand, the air cursor, finger taps and the watch face are on it too. Watch 1.29.0.
 
 ## 3.80.0
 - Your journal, your moods and your chakras are one thing now. Say how you feel on Home, in You or on a page, and it counts everywhere.
