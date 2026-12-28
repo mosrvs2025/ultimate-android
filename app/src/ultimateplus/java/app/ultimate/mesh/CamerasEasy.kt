@@ -1,5 +1,6 @@
 package app.ultimate.mesh
 
+import app.ultimate.core.alive.DropdownMenu
 import app.ultimate.core.alive.Card
 import android.app.Activity
 import android.graphics.BitmapFactory
@@ -53,11 +54,11 @@ import androidx.compose.material.icons.rounded.Visibility
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -424,7 +425,7 @@ fun AddDeviceButton(onShowCode: () -> Unit, onScan: () -> Unit) {
     var open by remember { mutableStateOf(false) }
     Box {
         TextButton({ open = true }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(4.dp)); Text("Add device") }
-        androidx.compose.material3.DropdownMenu(open, { open = false }) {
+        DropdownMenu(open, { open = false }) {
             androidx.compose.material3.DropdownMenuItem({ Text("Show my code") }, { open = false; onShowCode() }, leadingIcon = { Icon(Icons.Rounded.QrCode2, null) })
             androidx.compose.material3.DropdownMenuItem({ Text("Scan a code") }, { open = false; onScan() }, leadingIcon = { Icon(Icons.Rounded.QrCodeScanner, null) })
         }
@@ -449,7 +450,7 @@ fun DeviceCard(v: DeviceCardView, cam: CamRegistry.Cam?, a: DeviceCardActions, l
                 var menu by remember { mutableStateOf(false) }
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Rounded.MoreVert, "More for ${v.label}") }
-                    androidx.compose.material3.DropdownMenu(menu, { menu = false }) {
+                    DropdownMenu(menu, { menu = false }) {
                         androidx.compose.material3.DropdownMenuItem({ Text("Rename") }, { menu = false; a.onRename() }, leadingIcon = { Icon(Icons.Rounded.Edit, null) })
                     }
                 }

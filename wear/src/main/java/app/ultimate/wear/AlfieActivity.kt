@@ -142,13 +142,17 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
     var away by remember { mutableStateOf(false) }; var mood by remember { mutableStateOf(Mood.Happy) }; var says by remember { mutableStateOf<String?>(null) }; var said by remember { mutableIntStateOf(0) }
     val pep = remember { pepOf(c) }; val told = remember { ArrayDeque<String>() }; val crown = remember { FocusRequester() }
     var wind by remember { mutableFloatStateOf(0f) }; var turned by remember { mutableIntStateOf(0) }
+    /** A tap: he does the trick that goes with his clothes. */
+    val act = remember { app.ultimate.orb.Act() }; var tricks by remember { mutableIntStateOf(0) }; LaunchedEffect(tricks) { if (tricks > 0 && moves) act.play(me.style) }
     fun talk(text: String, m: Mood) { says = text; mood = m; said++ }
     fun play(p: Play, m: Mood) { val t = PlayTalk.line(p, 0, told, temper = me.style.temper); told.addLast(t); if (told.size > 6) told.removeFirst(); talk(t, m) }
-    LaunchedEffect(said) { delay(3_200); says = null; mood = if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
+    // At night he sleeps here too, until you wake him.
+    var asleep by remember { mutableStateOf(java.time.LocalTime.now().hour.let { it >= 23 || it < 6 }) }
+    LaunchedEffect(said) { delay(3_200); says = null; mood = if (asleep) Mood.Sleepy else if (pep.vigor < 0.2f) Mood.Tired else Mood.Calm }
 
     WatchPage(0.35f, sky, rings = false) {
         BoxWithConstraints(Modifier.fillMaxSize().onRotaryScrollEvent { e ->
-            if (!away) { val by = e.verticalScrollPixels / (220f * u); wind = (wind + by).coerceIn(-4f, 4f); turned++; sky.whirl(by * 2.4f); mood = Mood.Whoa; says = null; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; true
+            if (!away) { val by = e.verticalScrollPixels / (220f * u); wind = (wind + by).coerceIn(-4f, 4f); turned++; sky.whirl(by * 2.4f); if (asleep) { asleep = false; play(Play.SpunAwake, Mood.Whoa) } else { mood = Mood.Whoa; says = null }; view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK) }; true
         }.focusRequester(crown).focusable(), Alignment.Center) {
             val half = minOf(maxWidth, maxHeight).value / 2f; val big = half * 0.62f; val bowl = remember(half) { Bowl(half - big / 2f) }; val move = remember { BuddyMove() }
             var at by remember { mutableStateOf(Offset.Zero) }; var feet by remember { mutableFloatStateOf(0f) }; var lively by remember { mutableIntStateOf(0) }; var held by remember { mutableStateOf(false) }
@@ -165,7 +169,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
             }
             fun gone() { away = true; onAway(true); asked = null; says = null }
             fun comeIn() { away = false; onAway(false); asked = null; bowl.put(-half, 0f); bowl.throwIt(700f, -300f); lively++; sky.drop(Offset(0f, half * u), 1f) }
-            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); play(Play.Waved, Mood.Waving) }
+            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else play(Play.Waved, Mood.Waving) }
             // Off to the phone, if it lets him in. No word within a second: he stays.
             LaunchedEffect(asked) { if (asked != null) { delay(1_500); if (asked != null) { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't find your phone", Mood.Dizzy) } } }
             LaunchedEffect(Unit) { Alfie.words.collect { w -> when (w) {
@@ -205,8 +209,8 @@ internal fun AlfiePage(send: (String) -> Unit, onAway: (Boolean) -> Unit) {
                         while (true) { val e = awaitPointerEvent(); val p = e.changes.first(); val by = (p.position - p.previousPosition).let { v -> val a = Math.toRadians(feet.toDouble()); val s = kotlin.math.sin(a).toFloat(); val k = kotlin.math.cos(a).toFloat(); Offset(v.x * k - v.y * s, v.x * s + v.y * k) } / u
                             gone += by.getDistance(); bowl.put(bowl.x + by.x, bowl.y + by.y); at = Offset(bowl.x, bowl.y); path += Triple(p.uptimeMillis, bowl.x, bowl.y); p.consume(); if (!p.pressed) break }
                         held = false; val (fx, fy) = Body.flick(path)
-                        if (gone < 8f) play(Play.Petted, Mood.Happy) else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
-                    } }, move = move, pep = pep, style = me.style, awake = sky.awake)
+                        if (asleep) { asleep = false; play(if (gone < 8f) Play.Woken else Play.ThrownAwake, Mood.Whoa); if (gone >= 8f) bowl.throwIt(fx * 1.6f, fy * 1.6f) } else if (gone < 8f) { play(Play.Petted, Mood.Happy); tricks++ } else { mood = Mood.Happy; bowl.throwIt(fx * 1.6f, fy * 1.6f) }; lively++
+                    } }, move = move, pep = pep, style = me.style, act = act, awake = sky.awake)
             }
             AnimatedVisibility(says != null && !away, Modifier.align(if (at.y > 0f) Alignment.TopCenter else Alignment.BottomCenter).padding(vertical = (half * 0.2f).dp), enter = fadeIn(), exit = fadeOut()) {
                 var shown by remember { mutableStateOf("") }; says?.let { shown = it }

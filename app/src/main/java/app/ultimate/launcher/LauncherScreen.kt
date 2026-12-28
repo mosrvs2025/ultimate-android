@@ -39,7 +39,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -198,7 +198,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = styles) { styles = false }
     BackHandler(enabled = !settingsOpen && searching) { searching = false }
     // The clock opened into the month, and the notes you write from the dial.
-    var clockOpen by remember { mutableStateOf(false) }
+    var clockOpen by remember { mutableStateOf(false) }; var weatherOpen by remember { mutableStateOf(false) }
     var notesOpen by remember { mutableStateOf(false) }
     var noteFirst by remember { mutableStateOf<Long?>(null) }
     fun closeMonth() {
@@ -407,6 +407,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         }
         ) {
         if (galaxy != null) GalaxyHome(galaxy, LocalLauncherTheme.current, tilt, homePresses, fxNow.drift)
+        // With animations off the sky is still the real one; it only doesn't move.
+        val realSky = settings.effects.sky && settings.effects.on && HomeSky.suits(settings.backdrop) && !SkyFixed.none
+        if (realSky) HomeSkyLayer(galaxy, if (travel.on) ({ travel.at }) else null, homePresses, motion) { dockTop }
         // Double tap and press-and-hold on empty space: a layer behind everything, so an app row's own hold (its menu), the rail and the
         // buttons keep their touches and only the bare background reaches this.
         Box(Modifier.fillMaxSize().pointerInput(Unit) {
@@ -419,7 +422,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (fxNow.night) NightHome(dark, nightTouch, look.fg, motion)
         val sky by animateFloatAsState(if (travel.on) 1f else 0f, androidx.compose.animation.core.tween(if (motion) 350 else 0), label = "sky")
         val zone = remember { java.time.ZoneId.systemDefault() }
-        Box(Modifier.fillMaxSize().daySky(travel, zone) { sky })
+        if (!realSky) Box(Modifier.fillMaxSize().daySky(travel, zone) { sky })
 
         // ---- left: clock, favourites, or the letter's apps
         // A look with centred favourites centres everything, with the same room either side (the rail is out of the way, or hidden).
@@ -497,13 +500,15 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
             val hasCards = settings.homeStyle != HomeStyle.Desktop && settings.cards.isNotEmpty() && !(inCar && !styled && homeRoom.level >= RoomMath.CARDS)
             val hasNow = settings.suggestions && nowItems.isNotEmpty() && moment == null
             if (!headed) headerBottom = 0f
-            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = null }
+            val small by repo.sceneMemory.collectAsState()
+            val mayAsk = roomToAsk(); val airShown = app.ultimate.weather.WeatherStore.let { a -> val yes by a.allowed.collectAsState(); val got by a.flow.collectAsState(); a.can && !SkyFixed.none && yes != false && (if (yes == null) mayAsk else got != null) }
+            LaunchedEffect(scene?.key) { homeRoom.sceneOpen = if (scene != null && scene.kind in small.small) false else null }
             LaunchedEffect(homeRoom.music) { homeRoom.musicOpen = null }
             // While the month, the day or a letter is open, or things are being moved, home stays folded as it is.
             val resting = !styled && current == null && !clockOpen && !travel.on && !place.on && restShown
             if (resting) {
-                val things = listOf(scene != null, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
-                val key = listOf(scene?.key, moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH)
+                val things = listOf(scene != null && !scene.away, homeRoom.music, moment != null, homeRoom.sceneOpen == true, homeRoom.musicOpen == true).count { it }
+                val key = listOf(scene?.key, scene?.away, sideCards.isNotEmpty(), moment?.key, homeRoom.music, homeRoom.sceneOpen, homeRoom.musicOpen, settings.cards, settings.favLayout, settings.dockLabels, settings.dockIcons, arrange, favs.size, dockH, rootH, airShown)
                 LaunchedEffect(key) { homeRoom.shows(key, things, rootH) }
             }
             arrange.order.forEachIndexed { at, part -> androidx.compose.runtime.key(part) {
@@ -520,6 +525,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                     .touchClock(clockOpen, onTap = { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); if (travel.on) travel.goHome() else { if (clockOpen) closeMonth() else clockOpen = true; repo.hints.finish(HomeHint.Month) } },
                                     onEdit = { haptic.performHapticFeedback(HapticFeedbackType.LongPress); clockOpen = false; travel.stop(); place.picked = HomePart.Clock; repo.hints.finish(HomeHint.Move) }),
                                     horizontalAlignment = if (centred) Alignment.CenterHorizontally else Alignment.Start) { ClockBlock(onOpenUltimate, settings, entry = !dockShown, ride = if (travel.on) ({ travel.at }) else null) }
+                                if (!clockOpen && !travel.on) WeatherLine(Modifier.padding(top = 6.dp)) { weatherOpen = true }
                                 if (!clockOpen && !travel.on) app.ultimate.capture.RecordingLine(LocalLook.current.fg, LocalLook.current.face, Modifier.padding(top = 14.dp))
                                 if (settings.liveLine && settings.homeStyle != HomeStyle.Desktop && !clockOpen && !travel.on && scene?.kind != SceneKind.Buds) LiveLineView(repo, Modifier.padding(top = 14.dp))
                                 androidx.compose.animation.AnimatedVisibility(travel.on,
@@ -536,7 +542,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         }
                         // While a letter's apps are open they need the room. Clear of the rail, so the letters keep theirs.
                         MomentSlot(repo, moment.takeIf { current == null && !clockOpen && !travel.on }, onOpenTool, Modifier.padding(top = 14.dp, end = railPad))
-                        SceneSlot(repo, scene.takeIf { current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, brief = moment?.kind == app.ultimate.moments.MomentKind.Driving, modifier = Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
+                        SceneSlot(repo, scene?.takeIf { !it.away && current == null && !clockOpen && !travel.on }, tight = moment != null || scene?.kind == SceneKind.Car, onMonth = { clockOpen = true }, brief = moment?.kind == app.ultimate.moments.MomentKind.Driving, modifier = Modifier.padding(top = if (scene?.kind == SceneKind.Car) 4.dp else 14.dp, end = railPad))
                     }
                     HomePart.Cards -> {
                         if (at == 1 && scene?.kind != SceneKind.Car) Spacer(Modifier.height(if (hasCards) 24.dp else 36.dp))
@@ -577,10 +583,10 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                                 RoomMath.icons(dock.size, maxWidth.value - railPad.value, free, if (inCar) 64f else maxOf(44f, 30f * settings.dockIcons.scale * spotScale)) else null
                             val bigger by animateFloatAsState(if (rowed && !icons) HomeScenes.grow(scene?.grow ?: 1f, dock.size, row, free) else 1f,
                                 if (motion) spring(0.8f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "bigger")
-                            val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight < 170.dp) null else SideRoom.width(maxWidth.value, bigger)?.dp
+                            val dialWide = if (sideCards.isEmpty() || centred || fit != null || maxHeight.value < RoomMath.DIAL) null else SideRoom.width(maxWidth.value, bigger)?.dp
                             val need = RoomMath.need(dock.size, rowed, row, icon, homeRoom.level, inCar)
                             val names = RoomMath.need(dock.size, rowed, row, icon, RoomMath.CARDS, inCar)
-                            LaunchedEffect(maxHeight, need, names, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need, names) } }
+                            LaunchedEffect(maxHeight, need, names, homeRoom.level, resting) { if (resting) { delay(90); homeRoom.settled(maxHeight.value, need, names, side = sideCards.isNotEmpty() && !centred && !inCar && SideRoom.width(maxWidth.value) != null) } }
                             // Never half under the dock: without room for one, none is drawn. The dock and search still have them.
                             val seenAtAll = place.on || maxHeight.value >= minOf(if (rowed && !icons) row else icon, need) * 0.85f
                             ArrangePart(part, place, if (gap == gapSet) arrange else arrange.with(part, arrange.spot(part).copy(gap = gap.roundToInt())), centred, keep, Modifier.fillMaxWidth().padding(end = if (dialWide != null) DIAL_RAIL + dialWide + 6.dp else railPad), shown = dock.isNotEmpty() && seenAtAll) {
@@ -756,6 +762,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (peopleOpen && onPerson != null) PeopleSheet(remember { People.get(view.context) }, repo, allApps, onGo = onPerson, onClose = { peopleOpen = false })
         BackHandler(enabled = shadeUp) { shade.close() }
         if (shadeUp) UltimateShade(repo, shade, remember { ShadeHost(tool = { onOpenTool(it, null) }, android = { repo.pullShade(true) }, record = { runCatching { view.context.startActivity(app.ultimate.capture.Record.ask(view.context)) } }) })
+        if (weatherOpen) WeatherPage(settings.effects.sky, { on -> repo.update { it.copy(effects = it.effects.copy(sky = on)) } }) { weatherOpen = false }
         if (confirmClose) PendingCloseDialog(
             onApply = { draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },
             onDiscard = { draft = null; confirmClose = false; settingsOpen = false; settingsPage = null },

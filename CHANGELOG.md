@@ -3,6 +3,44 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.83.0
+- Home has the real sky now. The sun crosses it by day, it glows orange as the sun goes down, and at night the moon hangs there just as full as it really is.
+- Weather too, if you want it: under your clock, with the hours and days ahead a tap away. When it rains outside, it rains on your home screen and lands on the dock.
+- Slide the clock through your day and the sky goes with it: sunset, moonrise and the rain that is coming.
+- Ask Alfie: do I need a jacket, when is sunset, is it a full moon? He tells you in the morning, and when rain is about to start.
+- Only your place, rounded to about a kilometre, goes to the weather service, only after you say yes, and only while you look at home. The sun and moon need nothing.
+- Your watch wears the day around its edge: gold while the sun is up, with the sun and moon where they are now. Watch 1.31.0.
+- Your day is a film now. Open Today's Episode and watch it: your shift, your photos, the moments you kept and your own words, told out loud.
+- It starts under that morning's sky. Your shift is drawn as you walked it while the count climbs, and it ends with your journal's stars.
+- Nothing is made up. Every number comes from your phone, and counts that are guesses say so.
+- Tap a scene twice to leave it out, then save the film. It lands in your videos, ready to share, and nothing is posted by itself.
+- Want it your way? Edit first opens it in Studio with every scene as its own clip, so you can move them, add music or change anything.
+
+## 3.82.0
+- Alfie has a real dressing room. Tap the part of him you want to change, push him to the side for the next thing, and tap again for his trick.
+- Dress him as the sun and moon: a sun by day, orange as it goes down, and at night the moon in the phase it really is.
+- His clothes move. Capes stream behind, hats bounce when he lands, ties and bells swing, wings beat and a jetpack burns when he flies.
+- Every outfit has its own trick, from a tip of the hat to a little magic. Stroke him or give him a high five and he does it on your screen too.
+- Put your own mix together and keep it with your outfits. New to wear: space helmet, unicorn horn, propeller cap, wings, jetpack, medal and a nightcap, which he puts on to sleep.
+- On your watch his clothes move as well, and a tap gets you his trick.
+
+## 3.81.0
+- Every button in the app is made of the same stuff now: dark glass while it rests, light when it is on, and it gives under your finger and springs back.
+- Wake Alfie up and he knows it: he startles, yelps when you spin him, and once he has landed tells you what came up and asks what you need. Let him sleep on and he will. The first throws always get a word now.
+- The dial on your home screen stays put: cards such as Winding down fold up to leave it room. The arrow makes one small and it stays that way, and a push to the side or the ✕ puts it away until next time.
+- Switches are a drop that jumps across, chips fill with light from the middle, and sliders swell while you hold them.
+- Back arrows and the small round buttons answer your touch with the same ring of light as everything else.
+- Nothing on them moves unless you touch it or it changes, so it costs no battery to look at.
+- Your watch opens on a globe like the one here: push it any way, or turn the edge to glide from one thing to the next. The wand, the air cursor, finger taps and the watch face are on it too. Watch 1.29.0.
+
+## 3.80.0
+- Your journal, your moods and your chakras are one thing now. Say how you feel on Home, in You or on a page, and it counts everywhere.
+- Your seven centers are in the journal, each as a flower of light. Tap one to say how it is, or let it ask you something to write about.
+- Breathe through all seven: two slow breaths each, with light, touch and a soft chord that rises with you. Or just say: breathe with me.
+- Every star wears that day's centers as a ring of colour. Tap a star to see how the day felt, and what you told You about it.
+- The journal counts what goes with your better days: a tag, a place, a practice. It needs ten days first, and never claims to know why.
+- Share this sky makes a picture of your month, with none of your words in it.
+
 ## 3.79.0
 - You have a journal now. Every day you write becomes a star, better days shine higher, and each month grows its own constellation.
 - Too tired to write? One tap on how today was is enough. Miss a day and the sky is just dark there. No streaks to break.

@@ -28,9 +28,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue

@@ -1,5 +1,7 @@
 package app.ultimate.voice
 
+import app.ultimate.weather.WeatherStore
+import app.ultimate.weather.WeatherTalk
 import app.ultimate.keeps.KeepTalk
 import app.ultimate.make.Found
 import app.ultimate.make.Make
@@ -143,6 +145,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Work -> work(s)
         is Say.Keep -> keep(s)
         is Say.Journal -> journal(s)
+        is Say.Episode -> if (!has("episode")) VoiceReply("Episodes aren't in this app") else VoiceReply(if (s.yesterday) "Yesterday's episode" else "Today's episode", "Tap play when you're ready", done = true) { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "episode").putExtra(MainActivity.EXTRA_QUERY, java.time.LocalDate.now().minusDays(if (s.yesterday) 1 else 0).toString())) }
+        Say.Rise -> if (!has("journal")) VoiceReply("The breathing isn't in this app") else VoiceReply("Seven centers, two breaths each", spoken = "Okay. Breathe with the light.", done = true) { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "journal").putExtra(MainActivity.EXTRA_QUERY, "rise")) }
         is Say.Do -> make(s.make)
         is Say.That -> that(s)
         is Say.Question -> question(s.text)
@@ -383,6 +387,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             history.clear()
             return VoiceReply("Cleared this voice conversation")
         }
+        if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
         if (Conversation.direct(text)) return chat(text)
         SmallTalk.answer(text)?.let { (t, d) -> return VoiceReply(t, d, if (d.isEmpty()) emptyList() else EXAMPLES.take(4).map { AskRow(it, "", null) {} }) }
         if (Cheers.asks(text) && has("inbox")) {

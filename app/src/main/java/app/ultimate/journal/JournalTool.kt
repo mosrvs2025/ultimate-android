@@ -23,11 +23,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarDuration
@@ -64,6 +64,7 @@ import app.ultimate.core.ToolLaunch
 import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.Scaffold
 import app.ultimate.core.alive.TopAppBar
+import app.ultimate.health.ChakraCenter
 import app.ultimate.health.SecureWindowEffect
 import app.ultimate.launcher.HomeNotes
 import app.ultimate.orb.Fresh
@@ -93,7 +94,8 @@ class JournalTool : Tool {
     override suspend fun refresh() = Unit
     @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) {
         val c = LocalContext.current; val app = c.applicationContext as UltimateApp
-        Lock(onExit) { JournalScreen(remember { JournalStore.get(c) }, onExit, launch.query?.toLongOrNull(), day = { d -> NotesReader.day(app, d).map { it.text } }, place = { NotesReader.placeNow(app).orEmpty() }) }
+        Lock(onExit) { val door = remember { YouDoor(app) { app.youLock.unlock(c) } }; if (app.youLock.enabled) SecureWindowEffect(); LaunchedEffect(app.youLock.locked, app.youJournal.version.collectAsState().value) { door.refresh() }
+            JournalScreen(remember { JournalStore.get(c) }, onExit, launch.query?.toLongOrNull(), door = door, start = launch.query, day = { d -> NotesReader.day(app, d).map { it.text } }, place = { NotesReader.placeNow(app).orEmpty() }) }
     }
 }
 
@@ -128,7 +130,7 @@ internal val NIGHT = Color(0xFF0B0E22); internal val PAPER = Color(0xFF151934); 
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long? = null, fixed: Long? = null, live: Boolean = true, day: suspend (LocalDate) -> List<String> = { emptyList() }, place: () -> String = { "" }) {
+internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long? = null, fixed: Long? = null, live: Boolean = true, day: suspend (LocalDate) -> List<String> = { emptyList() }, place: () -> String = { "" }, door: InnerDoor? = null, start: String? = null) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val snack = remember { SnackbarHostState() }; val zone = remember { ZoneId.systemDefault() }
     val read by store.all.collectAsState(); LaunchedEffect(Unit) { withContext(Dispatchers.IO) { store.load() } }
     val now = fixed ?: System.currentTimeMillis(); val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
@@ -136,12 +138,16 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
     var open by rememberSaveable { mutableStateOf(first) }; var fresh by rememberSaveable { mutableLongStateOf(now) }; var ways by rememberSaveable { mutableStateOf(false) }
     var words by rememberSaveable { mutableStateOf("") }; var seeking by rememberSaveable { mutableStateOf(false) }; var tag by rememberSaveable { mutableStateOf<String?>(null) }; var star by rememberSaveable { mutableStateOf(false) }
     var ym by rememberSaveable { mutableStateOf(YearMonth.from(today).toString()) }; val month = YearMonth.parse(ym); var picked by rememberSaveable { mutableStateOf<String?>(null) }; val on = picked?.let(LocalDate::parse)
+    var about by rememberSaveable { mutableStateOf(start?.takeIf { Inner.find(it) != null }) }; var rising by rememberSaveable { mutableStateOf(start == "rise") }; LaunchedEffect(Unit) { if (about != null && open == null) open = 0L }
+    val checks = door?.checks?.collectAsState()?.value.orEmpty(); val trouble = door?.trouble?.collectAsState()?.value; LaunchedEffect(trouble) { trouble?.let { snack.showSnackbar(it) } }
     val all = read ?: run { Box(Modifier.fillMaxSize().background(NIGHT)); return }
 
+    val days = remember(all, checks) { Inner.days(all, checks, zone) }
     fun write(at: Long = fixed ?: System.currentTimeMillis()) { fresh = at; open = 0L }
-    fun gone(p: JournalPage) { open = null; if (store.remove(p.id) != null) scope.launch { if (snack.showSnackbar("Page deleted", "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) store.put(p) } }
+    fun gone(p: JournalPage) { open = null; if (store.remove(p.id) != null) { door?.gone(p); scope.launch { if (snack.showSnackbar("Page deleted", "Undo", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) store.put(p)?.let { door?.mood(it, zone) } } } }
     val at = open; val page = if (at == 0L) remember(fresh) { store.blank(fresh).copy(place = if (java.time.Instant.ofEpochMilli(fresh).atZone(zone).toLocalDate() == today) place() else "") } else at?.let { x -> all.firstOrNull { it.id == x } }
-    if (at != null && page != null) { key(at, fresh) { PageScreen(store, page, today, zone, live, day, { open = null }, ::gone) }; return }
+    if (rising) { RiseScreen(onBack = { rising = false }, onMood = { door?.breathed(it); Fresh.did(c, "inner") }) { rising = false; about = null; write() }; return }
+    if (at != null && page != null) { key(at, fresh) { PageScreen(store, page, today, zone, live, day, { open = null; about = null }, ::gone, door, checks, Inner.find(about)) }; return }
     if (ways) { WaysScreen(store, all, Journal.find(all, words, tag, star, on, zone).takeIf { words.isNotBlank() || tag != null || star || on != null }, month, today, zone) { ways = false }; return }
 
     BackHandler { if (seeking || words.isNotEmpty() || tag != null || star || on != null) { seeking = false; words = ""; tag = null; star = false; picked = null } else onExit() }
@@ -151,7 +157,7 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
     Box(Modifier.fillMaxSize().background(NIGHT)) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 110.dp)) {
             item(key = "sky") { Box(Modifier.fillMaxWidth().height(330.dp)) {
-                MonthSky(all, month, on, zone, live, Modifier.fillMaxSize()) { picked = it?.toString() }
+                MonthSky(all, month, on, zone, live, Modifier.fillMaxSize(), days) { picked = it?.toString() }
                 Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(60.dp).background(Brush.verticalGradient(listOf(Color.Transparent, NIGHT))))
                 Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }; Text("Journal", color = Color.White, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -160,13 +166,15 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
                         DropdownMenu(menu, { menu = false }) {
                             DropdownMenuItem({ Text("Export or bring in") }, { menu = false; ways = true }, leadingIcon = { Icon(Icons.Rounded.IosShare, null) })
                             DropdownMenuItem({ Text(if (locked) "Unlock for good" else "Lock with my finger or PIN") }, { menu = false; locked = !locked; JournalStore.lock(c, locked); scope.launch { snack.showSnackbar(if (locked) "Locked from now on. Alfie can add pages, but not read them." else "It opens without asking now.") } }, leadingIcon = { Icon(if (locked) Icons.Rounded.LockOpen else Icons.Rounded.Lock, null) })
+                            if (days.isNotEmpty() || all.isNotEmpty()) DropdownMenuItem({ Text("Share this sky") }, { menu = false; scope.launch { val f = withContext(Dispatchers.IO) { runCatching { val (b, n) = fonts(c); val x = Poster.draw(all, days, month, zone, b, n); File(File(c.cacheDir, "exports").apply { mkdirs() }, "my-sky-$month.png").also { f -> f.outputStream().use { x.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) } } }.getOrNull() }
+                                if (f == null) snack.showSnackbar("That picture couldn't be made") else { val u = FileProvider.getUriForFile(c, "${c.packageName}.files", f); c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("image/png").putExtra(Intent.EXTRA_STREAM, u).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply { clipData = ClipData.newRawUri(null, u) }, null)) } } }, leadingIcon = { Icon(Icons.Rounded.AutoAwesome, null) })
                             if (waiting.isNotEmpty()) DropdownMenuItem({ Text("Copy in ${waiting.size} quick ${if (waiting.size == 1) "note" else "notes"}") }, { menu = false; scope.launch { val n = withContext(Dispatchers.IO) { waiting.count { store.put(JournalPage(0, it.id, it.text)) != null } }; snack.showSnackbar("$n copied in. They're still on your home screen too.") } }, leadingIcon = { Icon(Icons.Rounded.StickyNote2, null) })
                         } }
                 }
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ ym = month.minusMonths(1).toString(); picked = null }) { Icon(Icons.Rounded.ChevronLeft, "Month before", tint = SOFT) }
                     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) { Text(DateTimeFormatter.ofPattern(if (month.year == today.year) "MMMM" else "MMMM yyyy", Locale.US).format(month), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-                        val n = remember(all, month) { Journal.month(all, month, zone).size }; Text(on?.let { Journal.ago(it, today) } ?: if (n == 0) "Waiting for its first star" else if (n == 1) "1 star" else "$n stars", color = SOFT, fontSize = 13.sp) }
+                        val n = remember(all, month, days) { SkyMap.stars(all, month, zone, days).size }; Text(on?.let { Journal.ago(it, today) } ?: if (n == 0) "Waiting for its first star" else if (n == 1) "1 star" else "$n stars", color = SOFT, fontSize = 13.sp) }
                     IconButton({ ym = month.plusMonths(1).toString(); picked = null }, enabled = month < YearMonth.from(today)) { Icon(Icons.Rounded.ChevronRight, "Month after", tint = if (month < YearMonth.from(today)) SOFT else SOFT.copy(alpha = 0.2f)) }
                 }
             } }
@@ -175,10 +183,13 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
                 if (all.any { it.star }) item { Pill("Starred", star, Icons.Rounded.Star) { star = !star } }; items(tags.take(30)) { t -> Pill("#$t", tag == t) { tag = if (tag == t) null else t } } } }
             if (store.unread > 0) item(key = "bad") { Text("${store.unread} ${if (store.unread == 1) "page" else "pages"} couldn't be read. The files are still there, untouched.", color = MOOD[1], fontSize = 14.sp, modifier = Modifier.padding(18.dp, 8.dp)) }
             if (plain) {
-                if (all.none { it.day(zone) == today }) item(key = "today") { Today(today, { open = 0L; fresh = fixed ?: System.currentTimeMillis() }) { m -> scope.launch { val p = store.put(store.blank(fixed ?: System.currentTimeMillis()).copy(mood = m, place = place())); if (p == null) snack.showSnackbar(FULL) else { Fresh.did(c, "journal"); if (snack.showSnackbar("Today has its star.", "Add words") == SnackbarResult.ActionPerformed) open = p.id } } } }
+                if (days[today]?.mood == null && all.none { it.day(zone) == today }) item(key = "today") { Today(today, { open = 0L; fresh = fixed ?: System.currentTimeMillis() }) { m -> scope.launch { val p = store.put(store.blank(fixed ?: System.currentTimeMillis()).copy(mood = m, place = place())); if (p == null) snack.showSnackbar(FULL) else { door?.mood(p, zone); Fresh.did(c, "journal"); if (snack.showSnackbar("Today has its star.", "Add words") == SnackbarResult.ActionPerformed) open = p.id } } } }
+                else if (door != null) item(key = "inner") { InnerCard(today, days[today], false, door, { rising = true }, null) { about = "center:${it.id}"; write() } }
                 back.firstOrNull()?.let { (ago, p) -> item(key = "back") { Column(Modifier.padding(16.dp, 10.dp)) { Text(ago, color = GLOW, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 4.dp, bottom = 6.dp)); Card(store, p, zone) { open = p.id } } } }
             }
+            if (on != null && door != null && words.isBlank() && tag == null && !star) item(key = "inner") { InnerCard(on, days[on], true, door, null, all) { about = "center:${it.id}"; write(if (on == today) fixed ?: System.currentTimeMillis() else on.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()) } }
             if (shown.isEmpty() && !plain) item(key = "none") { Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) { Text(if (on != null) "Nothing here yet" else "Nothing found", color = SOFT, fontSize = 15.sp); if (on != null) Pill("Write about this day") { write(on.atTime(LocalTime.NOON).atZone(zone).toInstant().toEpochMilli()) } } }
+            val lifts = if (plain) Inner.lifts(all, days, zone, today) else emptyList(); if (lifts.isNotEmpty()) item(key = "lifts") { Lifts(lifts) }
             var last: LocalDate? = null
             shown.forEach { p -> val d = p.day(zone); if (d != last) { last = d; item(key = "d$d") { Text(Journal.ago(d, today), color = SOFT, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(20.dp, 14.dp, 20.dp, 6.dp)) } }
                 item(key = p.id) { Box(Modifier.padding(16.dp, 5.dp)) { Card(store, p, zone) { open = p.id } } } }
@@ -188,6 +199,22 @@ internal fun JournalScreen(store: JournalStore, onExit: () -> Unit, first: Long?
     }
 }
 internal const val FULL = "That couldn't be saved. Your phone may be out of space."
+
+/** The seven of a day, and what you told You about it. */
+@Composable
+private fun InnerCard(day: LocalDate, felt: Felt?, past: Boolean, door: InnerDoor, onRise: (() -> Unit)?, pages: List<JournalPage>?, onWrite: (ChakraCenter) -> Unit) = Column(Modifier.padding(16.dp, 10.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(PAPER).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val locked = door.locked; Row(verticalAlignment = Alignment.CenterVertically) { Text(if (past) "How it felt" else "Your seven centers", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f)); if (onRise != null) Pill("Breathe", icon = Icons.Rounded.SelfImprovement, onClick = onRise) }
+    if (locked) Pill("Your check-ins are locked. Unlock", icon = Icons.Rounded.Lock) { door.unlock() } else {
+        SevenLights(felt?.centers.orEmpty(), ask = { Inner.question(it, day) }, onRate = { c, n -> door.rate(day, c, n) }, onWrite = onWrite)
+        val own = pages?.mapTo(HashSet()) { Inner.idOf(it.id) }.orEmpty(); if (past) felt?.checks.orEmpty().filter { it.id !in own }.forEach { e -> val t = Inner.told(e); if (t.isNotEmpty() || !e.note.isNullOrBlank()) Column { if (t.isNotEmpty()) Text(DateTimeFormatter.ofPattern("h:mm a", Locale.US).format(java.time.Instant.ofEpochMilli(e.atMs).atZone(ZoneId.systemDefault())) + "  " + t, color = SOFT, fontSize = 13.sp); e.note?.takeIf { it.isNotBlank() }?.let { Text(it, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp) } } }
+    }
+}
+@Composable
+private fun Lifts(l: List<Lift>) = Column(Modifier.padding(20.dp, 14.dp, 20.dp, 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Text("What goes with better days", color = GLOW, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    l.forEach { x -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(if (x.up) Icons.Rounded.TrendingUp else Icons.Rounded.TrendingDown, null, tint = if (x.up) MOOD[3] else MOOD[1], modifier = Modifier.size(18.dp)); Text("  " + x.text, color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp) } }
+    Text("Counted from your last 90 days. It shows what goes together, not why.", color = SOFT, fontSize = 12.sp)
+}
 
 /** One tap is a whole entry on a day you're too tired to write. */
 @Composable
@@ -237,3 +264,5 @@ private fun WaysScreen(store: JournalStore, all: List<JournalPage>, shown: List<
     }
 }
 private fun about(c: Context, u: Uri): Pair<String, Long> { val now = System.currentTimeMillis(); return runCatching { c.contentResolver.query(u, null, null, null, null)?.use { q -> if (!q.moveToFirst()) null else (q.getString(q.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) ?: "page.txt") to (q.getColumnIndex("last_modified").takeIf { it >= 0 }?.let { q.getLong(it) }?.takeIf { it > 0 } ?: now) } }.getOrNull() ?: ("page.txt" to now) }
+
+private fun fonts(c: Context) = runCatching { androidx.core.content.res.ResourcesCompat.getFont(c, app.ultimate.R.font.outfit_semibold)!! to androidx.core.content.res.ResourcesCompat.getFont(c, app.ultimate.R.font.outfit_regular)!! }.getOrElse { android.graphics.Typeface.DEFAULT_BOLD to android.graphics.Typeface.DEFAULT }

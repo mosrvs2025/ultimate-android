@@ -125,8 +125,12 @@ fun Button(
     border: BorderStroke? = null, contentPadding: PaddingValues = ButtonDefaults.ContentPadding, interactionSource: MutableInteractionSource? = null, content: @Composable RowScope.() -> Unit,
 ) {
     val source = interactionSource ?: remember { MutableInteractionSource() }
-    if (LocalAlive.current == null || colors != null || !enabled) {
-        androidx.compose.material3.Button(onClick, modifier.sink(source, 0.95f), enabled, shape, colors ?: ButtonDefaults.buttonColors(), elevation, border, contentPadding, source, content)
+    if (LocalAlive.current == null) {
+        androidx.compose.material3.Button(onClick, modifier, enabled, shape, colors ?: ButtonDefaults.buttonColors(), elevation, border, contentPadding, source, content)
+        return
+    }
+    if (colors != null || !enabled) {
+        Shell(onClick, modifier, enabled, shape, if (!enabled) OFF else androidx.compose.ui.graphics.SolidColor(colors!!.containerColor), border, if (enabled) colors!!.contentColor else MaterialTheme.colorScheme.onSurface, source, contentPadding, 0.95f, content)
         return
     }
     val pressed by source.collectIsPressedAsState()

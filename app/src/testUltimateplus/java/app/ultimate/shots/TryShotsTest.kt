@@ -43,7 +43,7 @@ class TryShotsTest {
 
     @Test fun `from the first one to how it went`() {
         show(); save("try-start"); tap("Take me there"); assertEquals("talk", s.now); compose.onNodeWithText("Did he keep up with you?").assertExists(); save("try-going")
-        tap("Yes"); assertEquals(Verdict.Works, s.answers["talk"]!!.verdict); compose.onNodeWithText("Your journal").assertExists(); tap("Later"); compose.onNodeWithText("Look at things with him").assertExists(); compose.onNodeWithText("You need: his brain, downloaded").assertExists(); tap("Send how it went"); assertEquals(1, sent)
+        tap("Yes"); assertEquals(Verdict.Works, s.answers["talk"]!!.verdict); compose.onNodeWithText("Your day as a film").assertExists(); tap("Later"); compose.onNodeWithText("Your seven centers").assertExists(); tap("Send how it went"); assertEquals(1, sent)
     }
 
     @Test fun `what went wrong is asked once`() {
@@ -52,7 +52,7 @@ class TryShotsTest {
     }
 
     @Test fun `all tried`() {
-        Tries.all.forEachIndexed { i, t -> s = Tries.answer(s, t.id, if (i == 3) Verdict.Partly else if (i == 10) Verdict.No else Verdict.Works, "3.78.0", i.toLong()) }; s = Tries.note(Tries.note(s, "whisper", "Only up to two meters"), "feel", "Buzzed late")
-        show(); compose.onNodeWithText("You've tried them all. Send me how it went?").assertExists(); tap("12 of 12 tried"); save("try-done")
+        Tries.all.forEachIndexed { i, t -> s = Tries.answer(s, t.id, if (i == 4) Verdict.Partly else if (i == 11) Verdict.No else Verdict.Works, "3.78.0", i.toLong()) }; s = Tries.note(Tries.note(s, "whisper", "Only up to two meters"), "feel", "Buzzed late")
+        show(); compose.onNodeWithText("You've tried them all. Send me how it went?").assertExists(); tap("${Tries.all.size} of ${Tries.all.size} tried"); save("try-done")
     }
 }

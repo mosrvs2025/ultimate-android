@@ -136,6 +136,9 @@ internal fun ChakraDayView(
     risingLightProgress: Float = 0f,
     rippleOverride: Pair<ChakraCenter, Float>? = null,
     breathOverride: Float? = null,
+    /** Into the journal: a page about this center, and the breathing. Null where there is no journal. */
+    onWrite: ((ChakraCenter) -> Unit)? = null,
+    onRise: (() -> Unit)? = null,
 ) {
     val look = LocalLook.current
     val motion = motionOn()
@@ -247,6 +250,8 @@ internal fun ChakraDayView(
                 look = look,
                 onRate = { level -> tick(); triggerRate(asking.center, level); selected = null },
                 onClose = { selected = null },
+                onWrite = onWrite?.let { w -> { tick(); w(asking.center) } },
+                onRise = onRise?.let { r -> { tick(); r() } },
             )
 
             BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -908,6 +913,8 @@ private fun ChakraDirectRatePanel(
     look: LookTokens,
     onRate: (Int) -> Unit,
     onClose: () -> Unit,
+    onWrite: (() -> Unit)? = null,
+    onRise: (() -> Unit)? = null,
 ) {
     val color = chakraColor(reading.center, look)
     val panelBg = if (look.light) Color(0xFFF6F1E6) else Color(0xFF131E2C)
@@ -988,6 +995,10 @@ private fun ChakraDirectRatePanel(
                 }
             }
         }
-        Spacer(Modifier.height(0.dp))
+        if (onWrite != null || onRise != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            listOfNotNull(onWrite?.let { "Write about it" to it }, onRise?.let { "Breathe through all seven" to it }).forEach { (words, go) ->
+                Box(Modifier.weight(if (words.length > 16) 1.5f else 1f).height(44.dp).clip(RoundedCornerShape(12.dp)).background(color.copy(alpha = 0.14f)).clickable(role = Role.Button, onClick = go), contentAlignment = Alignment.Center) { Text(words, color = look.fg, fontSize = 13.sp, fontWeight = FontWeight.Medium, fontFamily = look.face, maxLines = 1) }
+            }
+        }
     }
 }

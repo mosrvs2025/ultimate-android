@@ -11,6 +11,8 @@ enum class CheckInMode {
     FullCheckIn,
     ChakraDirect,
     MigratedMood,
+    /** From a page of the journal, on its own five steps. */
+    Journal,
 }
 
 /**
@@ -181,6 +183,7 @@ object YouJournalMath {
 
     /** Compact one-line summary of a single entry for today's check-in list inside You. */
     fun entrySummary(entry: JournalEntry): String {
+        if (entry.mode == CheckInMode.Journal && entry.emotional != null) return CheckInPresets.emotionalWord(entry.emotional)
         if (entry.mode == CheckInMode.QuickMood || entry.mode == CheckInMode.MigratedMood) {
             val idx = entry.effectiveMoodIndex
             if (idx != null) {

@@ -19,11 +19,15 @@ import kotlin.random.Random
 /** The colour of his body, from the top left to the bottom right. */
 enum class Paint(val label: String, val a: Long, val b: Long) {
     Sky("Sky", 0xFF8E7CFF, 0xFF4FC3F7), Bubblegum("Bubblegum", 0xFFFF8AD1, 0xFFB57BFF), Mint("Mint", 0xFF7DF3C0, 0xFF2FB9A8), Sunset("Sunset", 0xFFFFB347, 0xFFFF5F7E),
-    Lava("Lava", 0xFFFF8A3D, 0xFFD7263D), Gold("Gold", 0xFFFFE27A, 0xFFE09A1B), Ocean("Ocean", 0xFF4FC3F7, 0xFF2747C9), Galaxy("Galaxy", 0xFFB44DFF, 0xFF2B1B7A), Silver("Silver", 0xFFF1F4FA, 0xFF8E99AE)
+    Lava("Lava", 0xFFFF8A3D, 0xFFD7263D), Gold("Gold", 0xFFFFE27A, 0xFFE09A1B), Ocean("Ocean", 0xFF4FC3F7, 0xFF2747C9), Galaxy("Galaxy", 0xFFB44DFF, 0xFF2B1B7A), Silver("Silver", 0xFFF1F4FA, 0xFF8E99AE),
+    /** The sun by day and the moon by night. */ Heaven("Sun & moon", 0xFFFFD54A, 0xFFFF9A2E)
 }
-enum class Topper(val label: String) { None("Nothing"), Cap("Cap"), Beanie("Beanie"), Crown("Crown"), TopHat("Top hat"), Cowboy("Cowboy hat"), Wizard("Wizard hat"), Pirate("Pirate hat"), Chef("Chef hat"), Flower("Flower"), Cat("Cat ears"), Bunny("Bunny ears"), Halo("Halo"), Horns("Horns"), Party("Party hat") }
+enum class Topper(val label: String) { None("Nothing"), Cap("Cap"), Beanie("Beanie"), Crown("Crown"), TopHat("Top hat"), Cowboy("Cowboy hat"), Wizard("Wizard hat"), Pirate("Pirate hat"), Chef("Chef hat"), Flower("Flower"), Cat("Cat ears"), Bunny("Bunny ears"), Halo("Halo"), Horns("Horns"), Party("Party hat"), Nightcap("Nightcap"), Propeller("Propeller cap"), Space("Space helmet"), Unicorn("Unicorn horn") }
 enum class Specs(val label: String) { None("Nothing"), Round("Round glasses"), Shades("Sunglasses"), Stars("Star glasses"), Hearts("Heart glasses"), Patch("Eye patch"), Monocle("Monocle"), Mustache("Mustache"), Blush("Rosy cheeks"), Freckles("Freckles") }
-enum class Neck(val label: String) { None("Nothing"), Bow("Bow tie"), Tie("Tie"), Scarf("Scarf"), Cape("Red cape"), Cloak("Star cloak"), Bandana("Bandana"), Chain("Gold chain"), Bell("Bell") }
+enum class Neck(val label: String) { None("Nothing"), Bow("Bow tie"), Tie("Tie"), Scarf("Scarf"), Cape("Red cape"), Cloak("Star cloak"), Bandana("Bandana"), Chain("Gold chain"), Bell("Bell"), Medal("Medal"), Wings("Wings"), Jetpack("Jetpack") }
+
+/** Whether it swings when he moves. */
+internal val Neck.hangs get() = this == Neck.Tie || this == Neck.Bell || this == Neck.Medal || this == Neck.Chain || this == Neck.Bow
 
 /** How he talks when you play with him. [says] is a taste of it. */
 enum class Temper(val label: String, val says: String) {
@@ -47,6 +51,7 @@ data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, va
             "Hero" to Style(Paint.Ocean, Topper.None, Specs.None, Neck.Cape), "Royal" to Style(Paint.Gold, Topper.Crown, Specs.None, Neck.Cape), "Pirate" to Style(Paint.Lava, Topper.Pirate, Specs.Patch, Neck.Chain),
             "Kitty" to Style(Paint.Bubblegum, Topper.Cat, Specs.Blush, Neck.Bell), "Gentleman" to Style(Paint.Silver, Topper.TopHat, Specs.Monocle, Neck.Bow), "Rock star" to Style(Paint.Lava, Topper.Horns, Specs.Stars, Neck.Chain),
             "Cozy" to Style(Paint.Mint, Topper.Beanie, Specs.Round, Neck.Scarf), "Angel" to Style(Paint.Silver, Topper.Halo, Specs.Blush, Neck.None), "Chef" to Style(Paint.Sunset, Topper.Chef, Specs.Mustache, Neck.Bandana),
+            "Sun and moon" to Style(Paint.Heaven), "Astronaut" to Style(Paint.Silver, Topper.Space, Specs.None, Neck.Jetpack), "Unicorn" to Style(Paint.Bubblegum, Topper.Unicorn, Specs.Blush, Neck.Wings), "Pilot" to Style(Paint.Sunset, Topper.Propeller, Specs.Round, Neck.Scarf),
             "Spring" to Style(Paint.Mint, Topper.Flower, Specs.Freckles, Neck.Bow), "Bunny" to Style(Paint.Bubblegum, Topper.Bunny, Specs.Blush, Neck.Bow),
         )
         /** Something he isn't wearing now; most of the time not everything at once. */
@@ -60,12 +65,14 @@ data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, va
 private val EDGE = Color(0xFF11151F); private val GOLD = Color(0xFFFFC857)
 
 /** What hangs behind him: only a cape's sides show. */
-internal fun DrawScope.cape(n: Neck, d: Float, c: Offset) {
+internal fun DrawScope.cape(n: Neck, d: Float, c: Offset, bx: Float = 0f, by: Float = 0f) {
     if (n != Neck.Cape && n != Neck.Cloak) return
     val (a, b) = if (n == Neck.Cape) Color(0xFFFF4B5C) to Color(0xFFA3122B) else Color(0xFF6B4DFF) to Color(0xFF1B1147)
-    val p = Path().apply { moveTo(c.x - d * 0.34f, c.y + d * 0.02f); quadraticTo(c.x - d * 0.47f, c.y + d * 0.28f, c.x - d * 0.5f, c.y + d * 0.49f); for (i in 0..3) { val x = c.x - d * 0.5f + d * 0.25f * i; quadraticTo(x + d * 0.125f, c.y + d * 0.42f, x + d * 0.25f, c.y + d * 0.49f) }; quadraticTo(c.x + d * 0.47f, c.y + d * 0.28f, c.x + d * 0.34f, c.y + d * 0.02f); close() }
+    val p = Path().apply { // The hem goes with the wind and the shoulders stay.
+        val hx = bx.coerceIn(-1f, 1f) * d * 0.2f; val hy = d * 0.49f + (by.coerceIn(-1f, 0.4f)) * d * 0.3f; val mid = hy - d * 0.07f
+        moveTo(c.x - d * 0.34f, c.y + d * 0.02f); quadraticTo(c.x - d * 0.47f + hx * 0.3f, c.y + hy * 0.57f, c.x - d * 0.5f + hx, c.y + hy); for (i in 0..3) { val x = c.x - d * 0.5f + hx + d * 0.25f * i; quadraticTo(x + d * 0.125f, c.y + mid, x + d * 0.25f, c.y + hy) }; quadraticTo(c.x + d * 0.47f + hx * 0.3f, c.y + hy * 0.57f, c.x + d * 0.34f, c.y + d * 0.02f); close() }
     drawPath(p, Brush.verticalGradient(listOf(a, b), c.y, c.y + d * 0.5f)); drawPath(p, EDGE.copy(alpha = 0.35f), style = Stroke(d * 0.012f, join = StrokeJoin.Round))
-    if (n == Neck.Cloak) for ((x, y) in listOf(-0.42f to 0.38f, 0.42f to 0.36f, -0.37f to 0.45f, 0.36f to 0.45f)) drawPath(Bits.star(c + Offset(x * d, y * d), d * 0.022f), GOLD)
+    if (n == Neck.Cloak) for ((x, y) in listOf(-0.42f to 0.38f, 0.42f to 0.36f, -0.37f to 0.45f, 0.36f to 0.45f)) drawPath(Bits.star(c + Offset(x * d + bx.coerceIn(-1f, 1f) * d * 0.2f * y / 0.49f, y * d + by.coerceIn(-1f, 0.4f) * d * 0.3f * y / 0.49f), d * 0.022f), GOLD)
 }
 
 /** What is round his neck, which on a ball is low in front. It moves a little with his head. */
@@ -85,6 +92,9 @@ internal fun DrawScope.neck(n: Neck, d: Float, c: Offset) {
             drawPath(p, Color(0xFFE5394F)); drawPath(p, EDGE, style = Stroke(d * 0.012f, join = StrokeJoin.Round)); for ((x, y) in listOf(-0.12f to 0.02f, 0.12f to 0.02f, 0f to 0.05f, 0f to 0.1f)) drawCircle(Color.White, d * 0.012f, at + Offset(x * d, y * d)) }
         Neck.Chain -> { band(GOLD, d * 0.035f); drawPath(Bits.star(at + Offset(0f, d * 0.045f), d * 0.07f), GOLD); drawPath(Bits.star(at + Offset(0f, d * 0.045f), d * 0.07f), Color(0xFF8A5A00), style = Stroke(d * 0.01f)) }
         Neck.Bell -> { band(Color(0xFFFF4B5C), d * 0.045f); drawCircle(GOLD, d * 0.06f, at + Offset(0f, d * 0.055f)); drawLine(Color(0xFF8A5A00), at + Offset(-d * 0.055f, d * 0.05f), at + Offset(d * 0.055f, d * 0.05f), d * 0.012f); drawCircle(Color(0xFF8A5A00), d * 0.014f, at + Offset(0f, d * 0.085f)) }
+        Neck.Medal -> { band(Color(0xFF4F8DFF), d * 0.04f); drawCircle(GOLD, d * 0.07f, at + Offset(0f, d * 0.055f)); drawCircle(Color(0xFF8A5A00), d * 0.07f, at + Offset(0f, d * 0.055f), style = Stroke(d * 0.012f)); drawPath(Bits.star(at + Offset(0f, d * 0.055f), d * 0.045f), Color(0xFFFFF3C4)) }
+        Neck.Wings -> Unit
+        Neck.Jetpack -> { for (s in intArrayOf(-1, 1)) drawLine(Color(0xFF3A435C), at + Offset(s * d * 0.33f, -d * 0.17f), at + Offset(s * d * 0.03f, d * 0.02f), d * 0.045f, StrokeCap.Round); drawCircle(Color(0xFFFF4B5C), d * 0.04f, at + Offset(0f, d * 0.02f)) }
         Neck.Cape, Neck.Cloak -> { band(if (n == Neck.Cape) Color(0xFFE5394F) else Color(0xFF6B4DFF), d * 0.05f); drawCircle(GOLD, d * 0.035f, at) }
     }
 }
@@ -111,7 +121,7 @@ internal fun DrawScope.specs(s: Specs, d: Float, c: Offset) {
 private fun heart(c: Offset, r: Float) = Path().apply { moveTo(c.x, c.y + r * 0.95f); cubicTo(c.x - r * 1.5f, c.y - r * 0.1f, c.x - r * 0.75f, c.y - r * 1.15f, c.x, c.y - r * 0.4f); cubicTo(c.x + r * 0.75f, c.y - r * 1.15f, c.x + r * 1.5f, c.y - r * 0.1f, c.x, c.y + r * 0.95f); close() }
 
 /** On his head. Nothing goes above the edge of where he is drawn, half of him from the middle. */
-internal fun DrawScope.topper(t: Topper, d: Float, c: Offset) {
+internal fun DrawScope.topper(t: Topper, d: Float, c: Offset, whirl: Float = 0f) {
     val top = c + Offset(0f, -d * 0.31f)
     fun p(build: Path.() -> Unit) = Path().apply(build)
     fun x(v: Float) = top.x + v * d
@@ -134,6 +144,11 @@ internal fun DrawScope.topper(t: Topper, d: Float, c: Offset) {
         Topper.Bunny -> for (k in intArrayOf(-1, 1)) rotate(k * 14f, Offset(x(0.12f * k), y(0.03f))) { val o = Offset(x(0.12f * k) - d * 0.062f, y(-0.17f)); drawOval(Color.White, o, Size(d * 0.124f, d * 0.25f)); drawOval(Color(0xFFB9C2D4), o, Size(d * 0.124f, d * 0.25f), style = Stroke(d * 0.012f)); drawOval(Color(0xFFFFB3CF), o + Offset(d * 0.032f, d * 0.04f), Size(d * 0.06f, d * 0.17f)) }
         Topper.Halo -> { val o = Offset(x(-0.21f), y(-0.165f)); drawOval(GOLD.copy(alpha = 0.35f), o - Offset(d * 0.01f, d * 0.01f), Size(d * 0.44f, d * 0.13f), style = Stroke(d * 0.055f)); drawOval(Color(0xFFFFF0A3), o, Size(d * 0.42f, d * 0.11f), style = Stroke(d * 0.03f)) }
         Topper.Horns -> for (k in intArrayOf(-1, 1)) shape(p { moveTo(x(0.12f * k), y(-0.05f)); quadraticTo(x(0.26f * k), y(-0.06f), x(0.27f * k), y(-0.17f)); quadraticTo(x(0.38f * k), y(-0.04f), x(0.26f * k), y(0.05f)); close() }, fade(0xFFFF8A5C, 0xFFB3122B))
+        Topper.Nightcap -> { shape(p { moveTo(x(-0.27f), y(0.02f)); cubicTo(x(-0.24f), y(-0.19f), x(0.02f), y(-0.2f), x(0.17f), y(-0.15f)); quadraticTo(x(0.36f), y(-0.09f), x(0.38f), y(0.1f)); quadraticTo(x(0.29f), y(-0.02f), x(0.26f), y(0.02f)); close() }, fade(0xFF7C8CFF, 0xFF3B3F9E)); for ((a, b) in listOf(-0.1f to -0.07f, 0.07f to -0.1f, 0.2f to -0.05f)) drawPath(Bits.star(Offset(x(a), y(b)), d * 0.024f), Color(0xFFFFE9A8)); drawRoundRect(Color(0xFFEFF2FF), Offset(x(-0.3f), y(-0.02f)), Size(d * 0.6f, d * 0.08f), CornerRadius(d * 0.04f)); drawCircle(Color.White, d * 0.05f, Offset(x(0.38f), y(0.12f))) }
+        Topper.Propeller -> { shape(p { moveTo(x(-0.26f), y(0.03f)); cubicTo(x(-0.25f), y(-0.17f), x(0.25f), y(-0.17f), x(0.26f), y(0.03f)); close() }, Brush.horizontalGradient(listOf(Color(0xFFFF5F6D), Color(0xFFFFC857), Color(0xFF4FC3F7), Color(0xFF7DF3C0)), x(-0.26f), x(0.26f))); drawLine(EDGE, Offset(x(0f), y(-0.12f)), Offset(x(0f), y(-0.165f)), d * 0.02f); val w = cos(whirl * PI.toFloat() / 180f).let { if (kotlin.math.abs(it) < 0.15f) 0.15f else it }
+            for ((s, ink) in listOf(-1 to Color(0xFFFF5F6D), 1 to Color(0xFF4FC3F7))) drawOval(ink, Offset(minOf(x(0f), x(0.19f * s * w)), y(-0.185f)), Size(kotlin.math.abs(d * 0.19f * w), d * 0.04f)); drawCircle(GOLD, d * 0.022f, Offset(x(0f), y(-0.165f))) }
+        Topper.Space -> { drawCircle(Brush.radialGradient(0.55f to Color.Transparent, 1f to Color(0xFF9FDBFF).copy(alpha = 0.35f), center = c, radius = d * 0.5f), d * 0.5f, c); drawCircle(Color(0xFFDCEBFF), d * 0.49f, c, style = Stroke(d * 0.022f)); drawArc(Color.White.copy(alpha = 0.75f), 200f, 48f, false, c - Offset(d * 0.42f, d * 0.42f), Size(d * 0.84f, d * 0.84f), style = Stroke(d * 0.035f, cap = StrokeCap.Round)); drawLine(Color(0xFFDCEBFF), Offset(x(0.24f), y(-0.1f)), Offset(x(0.3f), y(-0.17f)), d * 0.02f, StrokeCap.Round); drawCircle(Color(0xFFFF4B5C), d * 0.026f, Offset(x(0.3f), y(-0.17f))) }
+        Topper.Unicorn -> { for (k in intArrayOf(-1, 1)) shape(p { moveTo(x(0.3f * k), y(0.08f)); lineTo(x(0.29f * k), y(-0.11f)); lineTo(x(0.14f * k), y(-0.03f)); close() }, fade(0xFFFFFFFF, 0xFFE3D5FF)); for ((k, ink) in listOf(-0.1f to 0xFFFF9EC4, -0.03f to 0xFFB79CFF, 0.05f to 0xFF7DD8FF)) drawCircle(Color(ink), d * 0.055f, Offset(x(k), y(0.035f))); shape(p { moveTo(x(-0.055f), y(0.01f)); lineTo(x(0.02f), y(-0.188f)); lineTo(x(0.065f), y(0.01f)); close() }, fade(0xFFFFF3B0, 0xFFFFB53D)); for (k in 0..2) drawLine(Color(0xFFD98A1E), Offset(x(-0.04f + k * 0.018f), y(-0.03f - k * 0.045f)), Offset(x(0.052f - k * 0.012f), y(-0.05f - k * 0.045f)), d * 0.012f, StrokeCap.Round) }
         Topper.Party -> { shape(p { moveTo(x(-0.18f), y(0.03f)); lineTo(x(0f), y(-0.16f)); lineTo(x(0.18f), y(0.03f)); close() }, Brush.linearGradient(listOf(Color(0xFF7DF3E6), Color(0xFFB7A6FF)), top - Offset(d * 0.2f, 0f), top + Offset(d * 0.2f, 0f))); for ((a, b) in listOf(-0.08f to 0f, 0.06f to -0.01f, 0f to -0.07f)) drawCircle(Color(0xFFFFE066), d * 0.02f, Offset(x(a), y(b))); drawPath(Bits.star(Offset(x(0f), y(-0.145f)), d * 0.045f), Color(0xFFFFE066)) }
     }
 }

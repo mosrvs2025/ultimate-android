@@ -25,9 +25,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -89,17 +90,20 @@ internal class Draft(private val store: JournalStore, start: JournalPage) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDate, zone: ZoneId, live: Boolean, facts: suspend (LocalDate) -> List<String>, onBack: () -> Unit, onDelete: (JournalPage) -> Unit) {
+internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDate, zone: ZoneId, live: Boolean, facts: suspend (LocalDate) -> List<String>, onBack: () -> Unit, onDelete: (JournalPage) -> Unit, door: InnerDoor? = null, checks: List<app.ultimate.health.JournalEntry> = emptyList(), about: app.ultimate.health.ChakraCenter? = null) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val draft = remember { Draft(store, start) }; val began = start.id == 0L
     var v by remember { mutableStateOf(TextFieldValue(start.text, TextRange(start.text.length))) }; var feel by remember { mutableStateOf(start.mood) }; var pics by remember { mutableStateOf(start.photos) }; var star by remember { mutableStateOf(start.star) }
     var writing by remember { mutableStateOf(began || start.text.isBlank()) }; var turn by remember { mutableIntStateOf(0) }; var say by remember { mutableStateOf<String?>(null) }; var big by remember { mutableStateOf<String?>(null) }; var gone by remember { mutableStateOf(false) }
+    var centers by rememberSaveable { mutableStateOf(false) }; var center by remember { mutableStateOf(about) }; var told by remember { mutableStateOf(start.mood) }
+    /** Its mood goes to the rest of the app once the page has a number. */
+    fun tell() { val p = draft.page; if (p.id != 0L && p.mood != told) { told = p.mood; door?.mood(p, zone) } }
     val day = start.day(zone); val focus = remember { FocusRequester() }
     fun now() = start.copy(text = v.text, mood = feel, photos = pics, star = star)
     fun put(t: String, at: Int = t.length) { v = TextFieldValue(t, TextRange(at)) }
     /** On a line of its own, at the end. */
     fun add(l: String) { val t = v.text.trimEnd(); put(if (t.isEmpty()) l else "$t\n$l") }
-    fun leave() { if (!gone) { if (!draft.leave(now())) { say = FULL; return }; if (draft.page.id != 0L) Fresh.did(c, "journal") }; onBack() }
-    LaunchedEffect(v.text, feel, pics, star) { delay(500); if (!gone && !withContext(Dispatchers.IO) { draft.save(now()) }) say = FULL }
+    fun leave() { if (!gone) { if (!draft.leave(now())) { say = FULL; return }; if (!now().blank) tell() else if (told != null) door?.gone(start.copy(id = draft.page.id)); if (draft.page.id != 0L) Fresh.did(c, "journal") }; onBack() }
+    LaunchedEffect(v.text, feel, pics, star) { delay(500); if (!gone && !withContext(Dispatchers.IO) { draft.save(now()) }) say = FULL else if (!gone) tell() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (!gone) draft.save(now()) }
     BackHandler { if (big != null) big = null else leave() }
 
@@ -142,13 +146,15 @@ internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDat
                 if (pics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pics.forEach { n -> key(n) { Box { Photo(store, n, 700, Modifier.height(if (pics.size == 1) 230.dp else 190.dp).widthIn(min = 120.dp, max = (LocalConfiguration.current.screenWidthDp - 40).dp.coerceAtMost(if (pics.size == 1) 400.dp else 300.dp)).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "See it big") { big = n })
                     if (writing) IconButton({ pics = pics - n }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, "Take this photo off the page", tint = Color.White, modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp).size(16.dp)) } } } } }
                 if (writing) {
-                    val ask = Journal.question(day, turn)
+                    val ask = center?.let { Inner.question(it, day, turn) } ?: Journal.question(day, turn)
                     BasicTextField(v, { n -> v = Journal.entered(v.text, n.text, n.selection.start)?.let { (t, at) -> TextFieldValue(t, TextRange(at)) } ?: n }, Modifier.fillMaxWidth().heightIn(min = 220.dp).focusRequester(focus).semantics { contentDescription = "Your page" }, textStyle = TextStyle(color = Color.White, fontSize = 18.sp, lineHeight = 28.sp), cursorBrush = SolidColor(GLOW),
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences), visualTransformation = LOOKS, decorationBox = { inner -> Box { if (v.text.isEmpty() && part.isEmpty()) Text(ask, color = SOFT.copy(alpha = 0.5f), fontSize = 18.sp, lineHeight = 28.sp); inner() } })
                     if (began) LaunchedEffect(Unit) { delay(350); if (live && v.text.isEmpty()) runCatching { focus.requestFocus() } }
                     if (v.text.isEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Pill("Answer this", icon = Icons.Rounded.QuestionAnswer) { put("## $ask\n") }; Pill("Another question", icon = Icons.Rounded.Refresh) { turn++ } }
                 } else Words(v.text, { put(Journal.tick(v.text, it)) }) { writing = true }
                 if (part.isNotEmpty()) Text(part, color = GLOW, fontSize = 18.sp, lineHeight = 28.sp)
+                if (centers && door != null) Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PAPER).padding(12.dp)) {
+                    if (door.locked) Pill("Your check-ins are locked. Unlock", icon = Icons.Rounded.Lock) { door.unlock() } else SevenLights(remember(checks, day) { app.ultimate.health.ChakraEngine.computeDay(checks, day.toEpochDay()).mapNotNull { r -> r.level?.let { r.center to it } }.toMap() }, center, { Inner.question(it, day, turn) }, { x, n -> door.rate(day, x, n) }) { x -> center = x; writing = true; if (v.text.isNotBlank()) add("\n## ${Inner.question(x, day, turn)}\n") else put("## ${Inner.question(x, day, turn)}\n"); centers = false } }
                 known?.let { l -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(PAPER).padding(16.dp)) {
                     if (l.isEmpty()) Text("Your phone kept nothing about this day that it can tell.", color = SOFT, fontSize = 14.sp) else {
                         Text("Tap what you want to keep", color = SOFT, fontSize = 13.sp)
@@ -159,6 +165,7 @@ internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDat
         Row(Modifier.fillMaxWidth().background(PAPER).navigationBarsPadding().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Bar(if (ear != null) Icons.Rounded.Stop else Icons.Rounded.Mic, if (ear != null) "Stop" else "Talk", ear != null, level) { say = null; talk() }
             Bar(Icons.Rounded.AutoAwesome, if (asking) "Looking\u2026" else "My day", known != null) { if (!asking) mine() }
+            if (door != null) Bar(Icons.Rounded.SelfImprovement, "Centers", centers) { centers = !centers }
             Bar(Icons.Rounded.AddPhotoAlternate, "Photo") { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
             fun mark(w: String) { writing = true; Journal.mark(v.text, v.selection.start, w).let { (t, at) -> put(t, at) } }
             Bar(Icons.Rounded.Checklist, "To do") { mark("- [ ] ") }; Bar(Icons.Rounded.FormatListBulleted, "List") { mark("- ") }; Bar(Icons.Rounded.Title, "Title") { mark("## ") }

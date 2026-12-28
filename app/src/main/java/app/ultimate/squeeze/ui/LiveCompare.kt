@@ -1,5 +1,6 @@
 package app.ultimate.squeeze.ui
 
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.*
 import android.graphics.Bitmap
 import android.net.Uri
@@ -37,9 +38,9 @@ import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -223,15 +224,15 @@ fun LiveCompare(
             IconButton({ muted = !muted }) { Icon(if (muted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp, if (muted) "Unmute" else "Mute") }
         }
         Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            androidx.compose.material3.TextButton({
+            TextButton({
                 expanded = !expanded
                 zoom = 1f
                 pan = androidx.compose.ui.geometry.Offset.Zero
             }) { Text(if (expanded) "Close" else "Fullscreen") }
-            androidx.compose.material3.TextButton({ fraction = 1f }) { Text("Original") }
-            androidx.compose.material3.TextButton({ fraction = 0.5f }) { Text("Split") }
-            androidx.compose.material3.TextButton({ fraction = 0f }) { Text("Squeezed") }
-            if (expanded) androidx.compose.material3.TextButton({
+            TextButton({ fraction = 1f }) { Text("Original") }
+            TextButton({ fraction = 0.5f }) { Text("Split") }
+            TextButton({ fraction = 0f }) { Text("Squeezed") }
+            if (expanded) TextButton({
                 zoom = 1f
                 pan = androidx.compose.ui.geometry.Offset.Zero
             }) { Text("Reset zoom") }

@@ -1,5 +1,7 @@
 package app.ultimate.ssh
 
+import app.ultimate.core.alive.OutlinedButton
+import app.ultimate.core.alive.TextButton
 import android.Manifest
 import android.content.Context
 import android.content.Intent

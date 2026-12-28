@@ -59,17 +59,17 @@ import androidx.compose.material.icons.rounded.VisibilityOff
 import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
+import app.ultimate.core.alive.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import app.ultimate.core.alive.FilledTonalButton
+import app.ultimate.core.alive.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import app.ultimate.core.alive.OutlinedButton
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Slider
+import app.ultimate.core.alive.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import app.ultimate.squeeze.model.Planner
@@ -77,7 +77,7 @@ import app.ultimate.squeeze.model.CropShape
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -545,7 +545,7 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
                         // Quiet, so it is not pressed by accident, and plainly a stop.
                         // Adding more is the likely thing to do while it works, so it has the bigger share, by the thumb.
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            androidx.compose.material3.FilledTonalButton(onCancel, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(26.dp),
+                            FilledTonalButton(onCancel, Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(26.dp),
                                 colors = androidx.compose.material3.ButtonDefaults.filledTonalButtonColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHighest, contentColor = MaterialTheme.colorScheme.error)) { Text("Stop all", maxLines = 1) }
                             Button(onAdd, Modifier.weight(1.6f).height(52.dp), shape = RoundedCornerShape(26.dp)) { Text("Add videos", maxLines = 1) }
                         }
@@ -680,7 +680,7 @@ internal fun ResultActions(gone: Boolean, canDelete: Boolean, compare: () -> Uni
     androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth()) {
         val stacked = maxWidth < 340.dp * androidx.compose.ui.platform.LocalDensity.current.fontScale
         val actions: @Composable (Modifier) -> Unit = { button ->
-            androidx.compose.material3.FilledTonalButton(compare, modifier = button, enabled = !gone) {
+            FilledTonalButton(compare, modifier = button, enabled = !gone) {
                 Text("Compare")
             }
             when {

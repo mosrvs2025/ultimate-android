@@ -1,5 +1,10 @@
 package app.ultimate.echo
 
+import app.ultimate.core.alive.OutlinedButton
+import app.ultimate.core.alive.Switch
+import app.ultimate.core.alive.FilterChip
+import app.ultimate.core.alive.AssistChip
+import app.ultimate.core.alive.LinearProgressIndicator
 import androidx.lifecycle.compose.LifecycleStartEffect
 import app.ultimate.core.nightFill
 import app.ultimate.core.glassFill
@@ -34,13 +39,13 @@ import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Science
 import app.ultimate.core.alive.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
+import app.ultimate.core.alive.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -156,13 +161,13 @@ private fun HandJobs(job: HandJob, hands: EchoHands, stay: Boolean, on: Boolean)
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { allowed = hands.canLight() }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("Your hand", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { HandJob.entries.forEach { j -> androidx.compose.material3.FilterChip(job == j, { hands.pick(j) }, { Text(j.label) }) } }
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { HandJob.entries.forEach { j -> FilterChip(job == j, { hands.pick(j) }, { Text(j.label) }) } }
         Text(job.how, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (job == HandJob.Light && !allowed) FilledTonalButton({ runCatching { context.startActivity(android.content.Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, android.net.Uri.parse("package:${context.packageName}"))) } }) { Text("Allow changing the brightness") }
         if (job == HandJob.Volume) Text("It stays above ${percent(HandWorks.QUIETEST)}, because Echo listens for its own sound.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (on && (job == HandJob.Volume || job == HandJob.Light && allowed)) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable { hands.stay.value = !stay }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) { Text("Keep it on in other apps"); Text("Uses the microphone and speaker until you stop it, or after 20 minutes without a hand", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-            androidx.compose.material3.Switch(stay, { hands.stay.value = it })
+            Switch(stay, { hands.stay.value = it })
         }
     }
 }
@@ -453,10 +458,10 @@ private fun BenchDialog(bench: EchoBench, sonar: SonarEngine, onClose: () -> Uni
                         }
                     }
                     Button({ job = scope.launch { bench.run(android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL) } }, Modifier.fillMaxWidth().height(56.dp)) { Text("Start the test") }
-                    androidx.compose.material3.OutlinedButton({ showRuler = true }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Straighten, null); Text("  Open the ruler") }
+                    OutlinedButton({ showRuler = true }, Modifier.fillMaxWidth()) { Icon(Icons.Rounded.Straighten, null); Text("  Open the ruler") }
                 }
                 is EchoBench.Step.Prompt -> {
-                    androidx.compose.material3.LinearProgressIndicator(progress = { (s.index + 1f) / s.total }, Modifier.fillMaxWidth())
+                    LinearProgressIndicator(progress = { (s.index + 1f) / s.total }, Modifier.fillMaxWidth())
                     Text("Step ${s.index + 1} of ${s.total}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                     Text(s.title, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold)
                     Text(s.text, style = MaterialTheme.typography.titleMedium)
@@ -495,7 +500,7 @@ private fun BenchDialog(bench: EchoBench, sonar: SonarEngine, onClose: () -> Uni
                     CalibrateRow(r, sonar)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Button({ app.ultimate.core.copyText(context, "Echo bench", r.text); android.widget.Toast.makeText(context, "Copied", android.widget.Toast.LENGTH_SHORT).show() }, Modifier.weight(1f)) { Text("Copy results") }
-                        androidx.compose.material3.OutlinedButton({ bench.reset() }, Modifier.weight(1f)) { Text("Run again") }
+                        OutlinedButton({ bench.reset() }, Modifier.weight(1f)) { Text("Run again") }
                     }
                 }
             }
@@ -578,7 +583,7 @@ private fun LogCard(sonar: SonarEngine) {
         if (rec) {
             androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf("hand away", "hand at 10 cm", "hand at 20 cm", "hand at 30 cm", "hand moving", "something else").forEach { m ->
-                    androidx.compose.material3.AssistChip({ log.mark(m); android.widget.Toast.makeText(context, "Marked: $m", android.widget.Toast.LENGTH_SHORT).show() }, { Text(m) })
+                    AssistChip({ log.mark(m); android.widget.Toast.makeText(context, "Marked: $m", android.widget.Toast.LENGTH_SHORT).show() }, { Text(m) })
                 }
             }
         }

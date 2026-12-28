@@ -1,5 +1,7 @@
 package app.ultimate.watch
 
+import app.ultimate.core.alive.OutlinedButton
+import app.ultimate.core.alive.LinearProgressIndicator
 import app.ultimate.core.alive.Button
 import app.ultimate.core.glassFill
 import androidx.activity.compose.BackHandler
@@ -23,12 +25,12 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.MaterialTheme
 import app.ultimate.core.alive.Scaffold
-import androidx.compose.material3.Switch
+import app.ultimate.core.alive.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.alive.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -209,13 +211,13 @@ private fun InstallCard() {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button({ look() }) { Text("Install on my watch") }
                     // Paired before: the watch remembers this phone, so updating skips the code.
-                    host?.let { h -> androidx.compose.material3.OutlinedButton({ install(h, savedPort) }) { Text("Update it") } }
+                    host?.let { h -> OutlinedButton({ install(h, savedPort) }) { Text("Update it") } }
                 }
             }
             "looking" -> {
                 Text("Looking for your watch on this Wi-Fi… Keep \"Pair new device\" open on the watch.", style = MaterialTheme.typography.bodySmall)
-                androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
-                androidx.compose.material3.TextButton({ address = WatchInstaller.networkPrefix(); code = ""; message = ""; stage = "code" }) { Text("Type it in instead") }
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                TextButton({ address = WatchInstaller.networkPrefix(); code = ""; message = ""; stage = "code" }) { Text("Type it in instead") }
             }
             "code" -> {
                 if (message.isNotEmpty()) Text(message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -249,14 +251,14 @@ private fun InstallCard() {
             }
             "working" -> {
                 Text(message, style = MaterialTheme.typography.bodySmall)
-                if (progress > 0f) androidx.compose.material3.LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) else androidx.compose.material3.LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (progress > 0f) LinearProgressIndicator({ progress }, Modifier.fillMaxWidth()) else LinearProgressIndicator(Modifier.fillMaxWidth())
             }
             "done" -> {
                 Text(message, style = MaterialTheme.typography.bodyMedium)
                 Text("You can turn Wireless debugging off on the watch now. The watch and phone keep talking over Bluetooth.", style = MaterialTheme.typography.bodySmall)
             }
         }
-        androidx.compose.material3.TextButton({ showComputer = !showComputer }) { Text(if (showComputer) "Hide the computer method" else "Or install from a computer") }
+        TextButton({ showComputer = !showComputer }) { Text(if (showComputer) "Hide the computer method" else "Or install from a computer") }
         if (showComputer) Text("""
             1. On the watch: Settings → Developer options → turn on "ADB debugging" and "Wireless debugging"; "Pair new device" shows an address and a code.
             2. On a computer with Android's platform-tools: adb pair <address> <code>, then adb connect <address under Wireless debugging>, then adb install Ultimate-Plus-Watch-<version>.apk (from the release page).

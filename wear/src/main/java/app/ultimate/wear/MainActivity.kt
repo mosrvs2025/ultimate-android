@@ -18,7 +18,7 @@ import java.util.Calendar
 import kotlinx.coroutines.delay
 
 /**
- * Ultimate+ on the watch: Alfie in the middle and everything it does round him. It reaches the phone over Bluetooth or, when the
+ * Ultimate+ on the watch: everything it does on one globe, with Alfie on top. It reaches the phone over Bluetooth or, when the
  * phone is further away, Wi-Fi. Flicks start off on every visit and only listen while a page that uses them is showing.
  */
 class MainActivity : ComponentActivity() {
@@ -49,8 +49,8 @@ private fun WatchScreen(link: PhoneLink, sky: WatchSky) {
     // The phone answers our hello with the newer version, if it has one.
     val mine = remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode }.getOrDefault(0L) }; var newer by remember { mutableStateOf(UpdateNews.offer(c, mine)) }; LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(c, mine) } }
     var lit by remember { mutableStateOf<String?>(null) }; LaunchedEffect(lit) { if (lit != null) { delay(2_500); lit = null } }; var flick by remember { mutableStateOf<String?>(null) }; LaunchedEffect(felt) { val f = felt ?: return@LaunchedEffect; if (System.currentTimeMillis() - f.second < 1_500) { flick = f.first; delay(2_500); flick = null } }
-    val planets = remember(newer != null) { Planet.entries.filter { it != Planet.Update || newer != null } }; val uses = remember(hour) { Habit.uses(c, hour) }; val front = Front.pick(newer != null, now?.playing == true, uses)
-    OrbitHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
+    val planets = remember(newer != null) { Planet.entries.filter { (it != Planet.Update || newer != null) && (it != Planet.Face || FaceActivity.here) } }; val uses = remember(hour) { Habit.uses(c, hour) }; val front = Front.pick(newer != null, now?.playing == true, uses)
+    GlobeHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
         { link.send("button:torch") { ok -> lit = if (!ok) "Your phone is out of reach" else if (now?.able == false) "Allow it on your phone, in Watch" else "Sent to your phone" }; asked++ }, { p -> Habit.used(c, p, hour); openPlanet(c, p) }, if (now?.playing == true) now.title.takeIf { it.isNotBlank() } else null)
 }
 

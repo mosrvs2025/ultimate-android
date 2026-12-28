@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.core.alive.TextButton
 import app.ultimate.core.orSay
 import app.ultimate.core.nightFill
 import androidx.compose.foundation.BorderStroke
@@ -45,11 +46,11 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.ui.platform.testTag
 import app.ultimate.home.appSectionItems
-import androidx.compose.material3.DropdownMenu
+import app.ultimate.core.alive.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import app.ultimate.core.LiquidInput
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import app.ultimate.core.alive.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -306,8 +307,8 @@ internal fun PendingCloseDialog(onApply: () -> Unit, onDiscard: () -> Unit, onDi
     onDismissRequest = onDismiss,
     title = { Text("Apply your changes?") },
     text = { Text("You have choices in settings that your home screen doesn't have yet.") },
-    confirmButton = { androidx.compose.material3.TextButton(onApply) { Text("Apply") } },
-    dismissButton = { androidx.compose.material3.TextButton(onDiscard) { Text("Discard") } },
+    confirmButton = { TextButton(onApply) { Text("Apply") } },
+    dismissButton = { TextButton(onDiscard) { Text("Discard") } },
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -750,6 +751,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.effectItems(s: Launch
             Toggle("Water", "Ripples where you tap, and softly when you come home", e.water) { on -> set(e.copy(water = on)) }
             Toggle("Wobble", "Things bend like jelly when you move them around", e.wobble) { on -> set(e.copy(wobble = on)) }
             Toggle("Night sky", "With the lights off, home turns to stars and fireflies come to your finger", e.night) { on -> set(e.copy(night = on)) }
+            if (HomeSky.suits(s.backdrop)) Toggle("The real sky", "Sun, moon and light as they are outside right now, and the weather if you show it", e.sky) { on -> set(e.copy(sky = on)) }
             if (s.backdrop == Backdrop.Galaxy) {
                 Toggle("Star clock", "When the minute turns while you look, the digits scatter into stars and gather again", e.stars) { on -> set(e.copy(stars = on)) }
                 Toggle("Drifting galaxy", "It keeps moving slowly while you look at home. It rests when home is covered or the phone saves battery.", e.drift) { on -> set(e.copy(drift = on)) }

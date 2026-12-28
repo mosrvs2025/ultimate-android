@@ -1,5 +1,6 @@
 package app.ultimate.core
 
+import app.ultimate.core.alive.IconButton
 import app.ultimate.core.alive.TopAppBar
 import android.Manifest
 import android.content.ClipData
@@ -193,17 +194,17 @@ val LocalShellNav = androidx.compose.runtime.staticCompositionLocalOf<ShellNav?>
 @Composable
 fun ShellActions() {
     val nav = LocalShellNav.current ?: return
-    androidx.compose.material3.IconButton(nav.openActivity) { Icon(Icons.Rounded.History, "Activity") }
-    androidx.compose.material3.IconButton(nav.openLibrary) { Icon(Icons.Rounded.VideoLibrary, "Library") }
+    IconButton(nav.openActivity) { Icon(Icons.Rounded.History, "Activity") }
+    IconButton(nav.openLibrary) { Icon(Icons.Rounded.VideoLibrary, "Library") }
     // A one-tool app has no Home, so its version and settings open from here.
-    if (nav.standalone) androidx.compose.material3.IconButton(nav.openAbout) { Icon(Icons.Rounded.Info, "About and settings") }
+    if (nav.standalone) IconButton(nav.openAbout) { Icon(Icons.Rounded.Info, "About and settings") }
 }
 
 /** The tool's own back arrow, unless this build is the tool on its own. */
 @Composable
 fun ToolBackButton(onBack: () -> Unit) {
     if (LocalShellNav.current?.standalone == true) return
-    androidx.compose.material3.IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+    IconButton(onBack) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
 }
 
 /** Plain top bar for a tool's first screen. */
