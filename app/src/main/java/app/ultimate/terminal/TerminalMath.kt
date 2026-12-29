@@ -24,17 +24,20 @@ object Bridge {
 
     /** Ultimate's commands, each a shell function calling the app. */
     val COMMANDS = listOf("battery", "storage", "notify", "open", "share", "ring", "squeeze", "toaudio", "transcribe", "pluck",
-        "notifications", "torch", "vibrate", "myip")
+        "notifications", "torch", "vibrate", "myip", "last")
 
     /** The mksh startup file: the bridge function, the commands, a colored prompt and a welcome line. */
     fun rc(fifo: String): String = buildString {
         appendLine("export ULT_FIFO='$fifo'")
-        appendLine("_ult() { f=\"\$TMPDIR/ult.\$\$.\$RANDOM\"; mkfifo \"\$f\" || return 1; m=\$(printf '%s\\037' \"\$f\" \"\$PWD\" \"\$@\"); printf '%s\\036' \"\$m\" > \"\$ULT_FIFO\"; cat \"\$f\"; r=\$(cat \"\$f.rc\" 2>/dev/null); rm -f \"\$f\" \"\$f.rc\"; return \${r:-0}; }")
+        appendLine("_ult() { f=\"\$TMPDIR/ult.\${BASHPID:-\$\$}.\$RANDOM\"; mkfifo \"\$f\" || return 1; m=\$(printf '%s\\037' \"\$f\" \"\$PWD\" \"\$@\"); printf '%s\\036' \"\$m\" > \"\$ULT_FIFO\"; cat \"\$f\"; r=\$(cat \"\$f.rc\" 2>/dev/null); rm -f \"\$f\" \"\$f.rc\"; return \${r:-0}; }")
         appendLine("ult() { _ult \"\$@\"; }")
         appendLine("help() { _ult help \"\$@\"; }")
         COMMANDS.forEach { appendLine("$it() { _ult $it \"\$@\"; }") }
         // With no arguments and something piped in, clip copies it; otherwise it reads the clipboard history.
-        appendLine("clip() { if [ \$# -eq 0 ] && [ ! -t 0 ]; then _ult clip set \"\$(cat)\"; else _ult clip \"\$@\"; fi; }")
+        // Run from the watch there is no keyboard and nothing piped in either: then stdin is /dev/null, and must not count as something to copy.
+        appendLine("_piped() { [ ! -t 0 ] && ! { [ -n \"\$ULT_QUIET\" ] && [ -c /dev/stdin ]; }; }")
+        appendLine("alfie() { if _piped; then _ult alfie \"\$*\" \"\$(tail -c 8000)\"; else _ult alfie \"\$*\"; fi; }")
+        appendLine("clip() { if [ \$# -eq 0 ] && _piped; then _ult clip set \"\$(cat)\"; else _ult clip \"\$@\"; fi; }")
         appendLine("alias ll='ls -lh' la='ls -lah' ..='cd ..'")
         // mksh: a leading "\\001\\r" makes \\001 mark the invisible color codes, so line editing counts the prompt's width right.
         appendLine("PS1=\$'\\001\\r\\001\\e[1;35m\\001'ult\$'\\001\\e[0m\\001':\$'\\001\\e[1;34m\\001''\${PWD##*/}'\$'\\001\\e[0m\\001'' \$ '")
@@ -68,6 +71,7 @@ object Suggest {
         Rule(listOf(listOf("folder", "directory"), listOf("size", "big", "space"))) { _ ->
             listOf(Suggestion("du -sh * 2>/dev/null | sort -h", "Size of each folder here"))
         },
+        Rule(listOf(listOf("last", "newest", "latest"), listOf("video", "recording"))) { _ -> listOf(Suggestion("squeeze \"\$(last video)\"", "Make your last video smaller"), Suggestion("share \"\$(last video)\"", "Share your last video")) },
         Rule(listOf(listOf("battery", "charge", "charging"))) { _ -> listOf(Suggestion("battery", "Charge, state and temperature")) },
         Rule(listOf(listOf("ip", "address", "network"))) { _ -> listOf(Suggestion("myip", "This phone's addresses on your networks")) },
         Rule(listOf(listOf("clipboard", "copied", "clip"))) { _ ->

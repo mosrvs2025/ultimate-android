@@ -17,6 +17,9 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
+        FreshThing("dropterm", "3.99.0", "The terminal can drop down over any app. Give it one of your swipes in Edge gestures.", "terminal", uses = "terminal", name = "the drop-down terminal"),
+        FreshThing("alfiepipe", "3.99.0", "I can read what a command says. In Terminal, type: storage, a bar, then alfie what takes the most.", "terminal", after = "brain", uses = "terminal", name = "piping a command to me"),
+        FreshThing("wrist-commands", "3.99.0", "Your watch can run your own commands. Mark one in Terminal, then open Commands there.", "watch", uses = "terminal", name = "commands from your watch"),
         FreshThing("spaces", "3.98.0", "One home for work, one for the evening? Spread two fingers on home and make another.", "launcher", uses = "launcher", name = "Spaces"),
         FreshThing("wrist-spaces", "3.98.0", "Your watch can switch your phone's home screen. Open Spaces there.", "watch", uses = "watch", name = "Spaces from your watch"),
         FreshThing("past", "3.97.0", "Home not how you like it? I remember how it was. Hold an empty spot and go back.", "launcher", uses = "launcher", name = "How it was"),

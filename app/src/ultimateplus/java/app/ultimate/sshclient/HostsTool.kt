@@ -106,6 +106,7 @@ class HostsTool(context: Context) : Tool {
     private val app = context.applicationContext as UltimateApp
     val vault = VaultStore(File(context.filesDir, "ssh-client"), KeystoreSealer())
     val connector = Connector(app, vault)
+    init { app.terminal.saved.far = FarCommands(vault) }
     override val id = "hosts"
     override val title = "SSH hosts"
     override val tagline = "Connect to your servers"

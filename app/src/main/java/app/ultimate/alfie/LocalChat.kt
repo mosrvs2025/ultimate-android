@@ -23,6 +23,8 @@ internal interface LocalChat {
     suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit = {}): String?
     /** The words in the [picture], or null when there are none. */
     suspend fun read(context: Context, picture: String): String?
+    /** One question with its own instructions, [self], and no memory of a talk. At most [most] pieces of a word long. */
+    suspend fun plain(context: Context, self: String, said: String, most: Int, turns: List<String> = emptyList(), grows: (String) -> Unit = {}): String? = null
     companion object {
         var forTests: LocalChat? = null
         val engine get() = forTests ?: own

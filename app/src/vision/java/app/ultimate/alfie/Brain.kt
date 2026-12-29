@@ -131,6 +131,8 @@ internal class Brain : LocalChat {
 
     override suspend fun meant(context: Context, input: String): String? = ask(context, BrainTalk.ROUTE, BrainTalk.TURNS, input.take(300), true, 40, 25_000, slot = "route") {}?.let { BrainTalk.command(it.first) }?.takeIf { BrainTalk.holds(it, input) }
 
+    override suspend fun plain(context: Context, self: String, said: String, most: Int, turns: List<String>, grows: (String) -> Unit): String? = ask(context, self, turns, said, true, most, 90_000, grows = grows)?.first?.trim()?.ifEmpty { null }
+
     override suspend fun plan(context: Context, message: String): String? = ask(context, PlanTalk.ASK, PlanTalk.TURNS, message.take(600), true, 60, 30_000) {}?.first
 
     override suspend fun page(context: Context, facts: List<Note>, week: Boolean): String? = ask(context, if (week) Weeks.ASK else Night.ASK, if (week) Weeks.TURNS else Night.TURNS, Night.ask(facts).take(2_400), true, if (week) 220 else 170, 90_000) {}?.let { (t, cut) -> BrainTalk.tidy(t, cut) }

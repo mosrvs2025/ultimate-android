@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.ScreenRotation
 import androidx.compose.material.icons.rounded.Screenshot
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VerticalSplit
@@ -96,7 +97,8 @@ enum class QuickTool(val label: String, val icon: ImageVector, val honest: Strin
     Settings("Quick set", Icons.Rounded.Tune),
     Power("Power", Icons.Rounded.PowerSettingsNew),
     Apps("Apps", Icons.Rounded.Apps),
-    Note("Note", Icons.Rounded.EditNote);
+    Note("Note", Icons.Rounded.EditNote),
+    Terminal("Terminal", Icons.Rounded.Terminal);
 
     companion object {
         /** The twelve it starts with, in the order of One Hand Operation +'s. */

@@ -31,6 +31,7 @@ class WatchUpdateService : WearableListenerService() {
         WristCodes.fromPhone(this, text)
         Pages.fromPhone(this, text)
         Homes.fromPhone(text)
+        if (Commands.fromPhone(text)) return
         WaveService.fromPhone(this, text)
         WandService.fromPhone(this, text)
         TapsService.fromPhone(this, text)

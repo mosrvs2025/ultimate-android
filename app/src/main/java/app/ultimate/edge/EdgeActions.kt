@@ -117,6 +117,7 @@ object EdgeActions {
         fun shade()
         fun recentList()
         fun record()
+        fun terminal()
     }
 
     private val handler = Handler(Looper.getMainLooper())
@@ -153,6 +154,7 @@ object EdgeActions {
             EdgeAction.Brightness, EdgeAction.QuickTools -> ui.quickTools()
             EdgeAction.AppDrawer -> ui.appDrawer()
             EdgeAction.QuickNote -> ui.quickNote()
+            EdgeAction.Terminal -> ui.terminal()
             EdgeAction.Shade -> ui.shade()
             EdgeAction.RecentList -> ui.recentList()
             EdgeAction.RecordScreen -> ui.record()

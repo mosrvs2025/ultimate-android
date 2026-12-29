@@ -416,14 +416,14 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
 
     private val scrimTouch = MutableInteractionSource()
 
-    private fun openPanel(focusable: Boolean, whole: Boolean = false, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
+    private fun openPanel(focusable: Boolean, whole: Boolean = false, onBack: (() -> Unit)? = null, content: @androidx.compose.runtime.Composable (close: () -> Unit) -> Unit) {
         closePanel()
         val owner = OverlayOwner().also { it.start() }
         val compose = ComposeView(this).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
             setContent {
                 UltimateTheme {
-                    Box(Modifier.fillMaxSize().background(Color(if (whole) 0x33000000 else 0x66000000)).clickable(scrimTouch, null) { closePanel() }.padding(horizontal = if (whole) 0.dp else 18.dp), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize().background(Color(if (onBack != null) 0 else if (whole) 0x33000000 else 0x66000000)).clickable(scrimTouch, null) { closePanel() }.padding(horizontal = if (whole) 0.dp else 18.dp), contentAlignment = Alignment.Center) {
                         content { closePanel() }
                     }
                 }
@@ -432,7 +432,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         // Panels take focus while open so Back closes them (instead of going to the app underneath).
         val view = object : android.widget.FrameLayout(this) {
             override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
-                if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) { if (event.action == android.view.KeyEvent.ACTION_UP) closePanel(); return true }
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_BACK) { if (event.action == android.view.KeyEvent.ACTION_UP) (onBack ?: ::closePanel)(); return true }
                 return super.dispatchKeyEvent(event)
             }
         }.apply {
@@ -538,6 +538,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                         QuickTool.Power -> { close(); run(SlotAction(EdgeAction.PowerMenu)) }
                         QuickTool.Apps -> appDrawer()
                         QuickTool.Note -> quickNote()
+                        QuickTool.Terminal -> terminal()
                         QuickTool.Close -> close()
                     }
                 })
@@ -566,6 +567,12 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
     override fun record() {
         if (Capture.state.value.busy) { Capture.press(this); pill(if (Capture.state.value.rewind) "Saving the last ${Rewind.says(Capture.state.value.back)}" else "Saving…"); return }
         openPanel(false) { close -> RecordPanel(Capture.look(this), Color(colourInt), onLook = { Capture.keep(this, it) }, onRewind = { close(); EdgeControls.open(this, Capture.rewind(this)) }, onBegin = { m -> close(); EdgeControls.open(this, Capture.begin(m, this)) }) }
+    }
+
+    /** The same shells as the terminal's own page, hanging from the top. They go on when it is put away. */
+    override fun terminal() {
+        var leave by mutableStateOf(false); val moving = ValueAnimator.areAnimatorsEnabled(); val terminals = application as app.ultimate.UltimateApp
+        openPanel(true, whole = true, onBack = { leave = true }) { close -> app.ultimate.terminal.DropTerminal(terminals, Color(colourInt), moving, leave, onFull = { close(); EdgeControls.open(this, Intent(this, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "terminal")) }, onGone = close) }
     }
 
     override fun quickNote() {
@@ -627,6 +634,8 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
         @Volatile private var live: EdgeGestureService? = null
         /** Locks the phone, as the power button does. False when Edge gestures are off. */
         fun lock(): Boolean = android.os.Build.VERSION.SDK_INT >= 28 && live?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) == true
+        /** Brings the terminal down over what is open. False when Edge gestures are off, or a guest has the phone. */
+        fun terminal(): Boolean = live?.let { it.run(SlotAction(EdgeAction.Terminal)); true } == true
         internal val handleWindows = MutableStateFlow(-1)
         /** True while Android has the service switched on and connected. */
         val isRunning: StateFlow<Boolean> get() = running
