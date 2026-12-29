@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.98.0", listOf(
+            "Your phone can have more than one home screen now. They're called spaces.",
+            "Spread two fingers on home and turn through them like the sides of a cube. Each space has its own style, apps, dock, widgets, colours and gestures, and its own past to go back to. A new one starts as a copy of home without the widgets, and you can have six.",
+            "A space can come by itself: in the car, at a place you named in Places, or between two hours. You choose that for each one. It says so when it comes, Back is one tap, and if you pick another you stay there.",
+            "Switch from your watch: open Spaces, turn the crown and tap. It needs Watch controls the phone. Watch 1.46.0.",
+        ), tries = listOf("launcher")),
         Entry("3.97.0", listOf(
             "Something moved or gone on your home screen? You can go back to how it was.",
             "Home remembers how it was before you changed it: style, dock, favourites, the dial, widgets, colours and gestures. Hold an empty spot and tap Go back to how it was, or open How it was in Settings. Each one is a small picture, and Undo brings you forward again.",

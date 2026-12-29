@@ -148,6 +148,8 @@ object ShelfMath {
 object PinchMath {
     /** Two fingers that have drawn together to [zoom] of where they started (a pinch in) open the styles. */
     fun opens(zoom: Float): Boolean = zoom in 0.01f..0.72f
+    /** Two fingers spread this far apart open the spaces. */
+    fun spreads(zoom: Float): Boolean = zoom >= 1.45f
 
     /** How far a pinch at [zoom] is towards opening the styles, 0..1, so the home screen can shrink with the fingers on the way there. */
     fun progress(zoom: Float): Float = ((1f - zoom) / (1f - 0.72f)).coerceIn(0f, 1f)

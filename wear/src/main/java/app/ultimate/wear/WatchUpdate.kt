@@ -30,6 +30,7 @@ class WatchUpdateService : WearableListenerService() {
         app.ultimate.air.CoachBuzz.read(text)?.let { b -> runCatching { getSystemService(android.os.Vibrator::class.java)?.vibrate(android.os.VibrationEffect.createWaveform(b.wave, -1)) } }
         WristCodes.fromPhone(this, text)
         Pages.fromPhone(this, text)
+        Homes.fromPhone(text)
         WaveService.fromPhone(this, text)
         WandService.fromPhone(this, text)
         TapsService.fromPhone(this, text)

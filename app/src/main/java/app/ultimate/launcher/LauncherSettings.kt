@@ -73,7 +73,7 @@ enum class AppSort(val label: String) { AZ("A to Z"), ZA("Z to A"), Newest("Newe
 /** What a gesture on an empty part of the home screen can do. */
 enum class GestureAction(val label: String) {
     None("Nothing"), Apps("All your apps"), Search("Search or ask"), Notifications("Open notifications"), QuickSettings("Open quick settings"),
-    Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"), Styles("Change home style"), Shade("Ultimate's shade"),
+    Ultimate("Open Ultimate"), SystemSettings("Open phone settings"), EditPanel("Edit home screen"), Styles("Change home style"), Shade("Ultimate's shade"), Spaces("Your spaces"), NextSpace("Next space"),
 }
 
 enum class ClockStyle(val label: String) { System("Phone's setting"), H24("24-hour"), H12("12-hour") }
@@ -223,7 +223,7 @@ object SettingsCodec {
 enum class SettingsPage(val title: String, val subtitle: String, val words: String, val launcherOnly: Boolean = true) {
     Colours("Themes", "Whole looks, then colours, type, clock, favourites, rail and icons", "theme themes look looks living rule rules automatic time night day focus goal mirror pulse ice hud slim ringed saved save slots qr scan home homestyle pages hive honeycomb dial tiles prompt sketch draw letter bubbles shelves categories pinch grid command style styles colour color accent aurora sunset ocean meadow rose ember terminal paper zen tiles dusk font type typeface clock layout favourites rail icons shape share code"),
     Wallpaper("Wallpaper", "Background behind the home screen", "wallpaper background black graphite glow picture photo"),
-    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset adapt adapts automatic morning evening bedtime earbuds earphones tilt light motion dial note notes timer torch calendar cards activity rings heart rate camera cameras"),
+    Home("Home screen", "Clock, suggestions and the letter rail", "home clock date time suggestions now tick rail letters haptic favourites reset adapt adapts automatic morning evening bedtime earbuds earphones tilt light motion dial note notes timer torch calendar cards activity rings heart rate camera cameras spaces several homes desktops"),
     Dock("Favourites", "How many show, their size and names", "favourites favorites dock icons size labels names count"),
     Drawer("App list", "Order, icons and hidden apps", "app drawer list sort order icons hidden hide letters"),
     Gestures("Gestures", "What swipes, double tap and hold do", "gesture swipe up down double tap long press hold notifications"),

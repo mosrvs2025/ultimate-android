@@ -96,6 +96,9 @@ class IdentityManager(private val app: UltimateApp) {
     /** The place the phone is sure of, as the key its blueprint is kept under, and its name. */
     private fun here(d: IdentityDecision): Pair<String, String>? = d.identity.takeIf { it.kind.isPlaceBacked }?.let { (it.placeId ?: it.slug) to it.label }
 
+    /** The key of the place the phone is at now, when Places is on and sure. */
+    fun placeNow(): String? = _state.value.takeIf { it.config.enabled }?.let { here(it.decision)?.first }
+
     // ── Stays: when you came and went ──
     private val staysStore = StaysStore(app); @Volatile private var stays: List<Stay> = staysStore.load(); private var staysSaved = 0L
     @Synchronized private fun stay(all: List<Stay>, now: Long = System.currentTimeMillis()) {

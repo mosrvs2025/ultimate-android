@@ -48,13 +48,14 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.97.0**. Change this in the same pull request as the work.
+As of **3.98.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **Spaces**: several homes, each a whole `pastState` (`launcher/HomeSpaces.kt`, `SpacesView.kt`, `LauncherRepo.goSpace`, `air/SpaceWire.kt`, wear `SpacesActivity.kt`). Could follow: a wallpaper picture each, turning straight from one home to the next, saying "go to my work space" | `claude/spaces`, [SPACES.md](docs/SPACES.md) | 3.98.0. Not tried on a phone yet |
 | **How it was**: home as it was before each change, and back (`launcher/HomePast.kt`, `LauncherRepo.pastState`, `goBack`). A new home setting is covered once it is in `SettingsCodec.extras`; give it a name in `PastMath`. Also Journal on the watch (`air/PageWire.kt`, wear `JournalActivity.kt`) | `claude/home-back`, [LAUNCHER_LOOKS.md](docs/LAUNCHER_LOOKS.md) | 3.97.0. Not tried on a phone yet |
 | **AI models**: every download on one page (`src/vision/.../models/Models.kt`, `ModelsTool.kt`, `ai/ModelUse.kt`). A new download gets a line in `Models.all` or `MoreModels.all`, and `ModelUse.mark` where it is loaded. Also a QR code on the watch (`air/CodeWire.kt`, wear `CodeActivity.kt`) | `claude/models-page`, [LOCAL_AI.md](docs/LOCAL_AI.md) | 3.96.0. Not tried on a phone yet |
 | **Who said what**: voices told apart in a transcript (`voices/WhoSpoke.kt`, `VoicesUi.kt`), and **Time to go** (`identities/LeaveSoon.kt`, `air/LeaveWire.kt`). Could follow: transcripts without Android's recogniser, lines split where the voice changes | `claude/who-spoke`, [RECORDER.md](docs/RECORDER.md) | 3.95.0. Not tried on a phone yet |
@@ -90,13 +91,12 @@ Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A
 ## Next, in this order
 
 1. **Glasses** (Ray-Ban Meta Gen 2), below.
-2. **Spaces**: several homes, each with its own wallpaper, dock, apps and look. Swipe between them on a cube, pinch out to see them all, and let one come by itself with a place, a time or the car.
-3. **Keep looking**: he sees when asked since 3.67; next, he says what he sees as you move it. A phone from 2024 answers about one picture in a couple of seconds, so it is within reach.
-4. **Drop-down terminal** from the top edge, over any app: this phone, or a computer over SSH.
-5. **Pipes**: tools joined into one step, like `last video | squeeze | send to my computer`, said in words and shown before it runs.
-6. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
-7. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
-8. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
+2. **Keep looking**: he sees when asked since 3.67; next, he says what he sees as you move it. A phone from 2024 answers about one picture in a couple of seconds, so it is within reach.
+3. **Drop-down terminal** from the top edge, over any app: this phone, or a computer over SSH.
+4. **Pipes**: tools joined into one step, like `last video | squeeze | send to my computer`, said in words and shown before it runs.
+5. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
+6. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
+7. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
 
 ## Glasses: what is known (read in Meta's docs on 27 December 2026, nothing built)
 

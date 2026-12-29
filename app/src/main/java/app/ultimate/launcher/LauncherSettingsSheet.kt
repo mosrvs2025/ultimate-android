@@ -586,6 +586,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.homeItems(repo: Launc
         }
     }
     if (people) item {
+        GlassCard(title = "Spaces", accent = s.ink) {
+            Text("More than one home screen, each with its own look, apps, dock and widgets. On home, spread two fingers to see them all.", color = Liquid.dim, fontSize = 13.sp)
+            LiquidButton("Your spaces", { HomeSpaces.asked.value = true }, Modifier.fillMaxWidth())
+        }
+    }
+    if (people) item {
         GlassCard(title = "People", accent = s.inkB) {
             Text("Let someone else have their own home screen on this phone, or hand it to a guest with only the apps you pick.", color = Liquid.dim, fontSize = 13.sp)
             LiquidButton("Switch or add someone", { PeopleAsk.open.value = true }, Modifier.fillMaxWidth())
