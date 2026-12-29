@@ -48,13 +48,14 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.93.0**. Change this in the same pull request as the work.
+As of **3.94.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **Everyday tools**: cut out and erase (`cutout/`), karaoke (`karaoke/`), old photo fixer (`fix/`), GIFs and memes (`gif/`), QR codes (`qr/`), tuner and metronome (`pitch/`, wear `BeatActivity.kt`). Could follow: words that light up while you sing, drums and bass apart, more faces kept true | `claude/cutout`, [EVERYDAY_TOOLS.md](docs/EVERYDAY_TOOLS.md) | 3.94.0. Not tried on a phone yet |
 | **Scan and PDF**: paper into PDF, and PDFs merged, split, signed, shrunk and locked (`src/vision/.../paper/`). Next: searchable scans, form fields | `claude/rewind`, [PAPER.md](docs/PAPER.md) | 3.93.0. Not tried on a phone yet |
 | **Rewind**: the last 30 seconds to 2 minutes of the screen, kept in memory and saved after the fact, also from the watch (`capture/Rewind.kt`, `ScreenTape.save`) | `claude/rewind`, [CAPTURE.md](docs/CAPTURE.md) | 3.93.0. Not tried on a phone yet |
 | **Quick tools by the thumb**: brightness, volume, music and 12 buttons you can swap, from a held swipe (`edge/QuickTools.kt`) | `claude/next-392` | 3.92.0. Not tried on a phone yet |

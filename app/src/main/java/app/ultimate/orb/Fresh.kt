@@ -17,6 +17,12 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
+        FreshThing("cutout", "3.94.0", "Somebody walked through your photo? Touch them and I make them vanish.", "cutout", uses = "cutout", name = "Cut out and erase"),
+        FreshThing("karaoke", "3.94.0", "Want to sing it yourself? I can take the voice out of a song.", "karaoke", uses = "karaoke", name = "Karaoke"),
+        FreshThing("photofix", "3.94.0", "Got a small, blurry old picture? I can make it large and clear.", "photofix", uses = "photofix", name = "Old photo fixer"),
+        FreshThing("gif", "3.94.0", "Two seconds of a video make a good GIF. Pick one.", "gif", uses = "gif", name = "GIFs and memes"),
+        FreshThing("qr", "3.94.0", "Before you open a code, I can show you where it really goes.", "qr", uses = "qr", name = "QR codes"),
+        FreshThing("tuner", "3.94.0", "Is your guitar still in tune? Play one string and I'll listen.", "tuner", uses = "tuner", name = "Tuner and metronome"),
         FreshThing("paper", "3.93.0", "Got a letter or a form? Hold me over it and I'll make a clean PDF.", "paper", uses = "paper", name = "Scan and PDF"),
         FreshThing("rewind", "3.93.0", "Something happened on your screen a moment ago? With Rewind on, I can still save it.", "capture", uses = "capture", name = "Rewind, the last 30 seconds of your screen"),
         FreshThing("quicktools", "3.92.0", "Swipe in from the right edge and hold. All your quick buttons come out by your thumb.", "launcher", uses = "launcher", name = "the quick tools by the thumb"),

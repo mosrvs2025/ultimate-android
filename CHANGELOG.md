@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.94.0
+- Six tools that usually come with ads or a subscription are now simply here.
+- Cut out and erase: touch a person or a thing in a photo to lift it out, or make it vanish. Put what you cut out on a new background, or on your film in Studio.
+- Karaoke takes the voice out of a song, or keeps only the voice. One slider goes from one to the other while it plays. It needs a 39 MB download, once. In Ultimate+.
+- Old photo fixer makes small, blurry pictures large and clear, and brings faded colors back. It fills in detail that fits, so a tiny face can look a little different. In Ultimate+.
+- GIFs and memes: a few seconds of video become a GIF, forwards and backwards if you like. Big white words fit on pictures too.
+- QR codes: you see where a code really goes before anything opens. Make your own for a link, your Wi-Fi or a contact. They never expire.
+- A tuner for guitar, bass, ukulele and violin, and a metronome that doesn't drift.
+- Your watch has a Metronome too: feel the beat on your wrist, and turn the crown for the tempo. Watch 1.42.0.
+
 ## 3.93.0
 - Scan and PDF turns paper into a clean PDF, with no ads and no watermark.
 - Hold the phone over a page and it takes the picture by itself, flat and without shadows. Put PDFs together, take them apart, sign them, shrink them or lock them with a password. Nothing leaves your phone.
