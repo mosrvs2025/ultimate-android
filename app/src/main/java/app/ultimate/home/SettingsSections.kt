@@ -88,6 +88,7 @@ import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateWatcher
 import app.ultimate.files.allFilesIntent
 import app.ultimate.files.hasAllFiles
+import app.ultimate.insights.AlfieLog
 import app.ultimate.insights.InsightsSheet
 import app.ultimate.launcher.Chip
 import app.ultimate.launcher.SettingsPage
@@ -178,6 +179,8 @@ private fun AboutHero(app: UltimateApp, ink: Color) {
     val context = LocalContext.current
     val f = rememberBuildFacts(app)
     var showReport by remember { mutableStateOf(false) }
+    // Asked for by voice: it opens by itself.
+    val door by AlfieLog.door.collectAsState(); LaunchedEffect(door) { if (door) { AlfieLog.door.value = false; showReport = true } }
     GlassCard(accent = ink) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
@@ -198,7 +201,7 @@ private fun AboutHero(app: UltimateApp, ink: Color) {
         Spacer(Modifier.height(4.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Copy details", true, ink) { copyDetails(context, f.details) }
-            Chip("Usage report", false, ink) { showReport = true }
+            Chip("Report for Claude", false, ink) { showReport = true }
         }
     }
     if (showReport) InsightsSheet(app) { showReport = false }
@@ -486,10 +489,10 @@ private fun ReportCard(app: UltimateApp, accent: Color) {
     val f = rememberBuildFacts(app)
     var showReport by remember { mutableStateOf(false) }
     GlassCard(title = "Send a report", accent = accent) {
-        Text("Copy details puts the version, this phone and the last crashes in one block to paste into a message. The usage report shows what the app has counted on this phone, to read or send.", color = Liquid.dim, fontSize = 12.sp)
+        Text("Copy details puts the version, this phone and the last crashes in one block to paste into a message. The report for Claude tests Alfie and shows what the app has counted on this phone, to read, copy or send.", color = Liquid.dim, fontSize = 12.sp)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Chip("Copy details", false, accent) { copyDetails(context, f.details) }
-            Chip("Usage report", false, accent) { showReport = true }
+            Chip("Report for Claude", false, accent) { showReport = true }
         }
     }
     if (showReport) InsightsSheet(app) { showReport = false }

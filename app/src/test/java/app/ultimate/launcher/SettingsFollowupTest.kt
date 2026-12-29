@@ -106,7 +106,7 @@ class SettingsFollowupTest {
 
             // In-app entry lands on About: the version and its buttons, then what's new, then this phone and Privacy.
             compose.onNodeWithTag(SettingsTags.TITLE).assertTextEquals("What's new & version")
-            for (t in listOf("Version ${BuildConfig.VERSION_NAME}", "Copy details", "Usage report", "New in ${BuildConfig.VERSION_NAME}")) compose.onNode(inSettings(t)).assertExists()
+            for (t in listOf("Version ${BuildConfig.VERSION_NAME}", "Copy details", "Report for Claude", "New in ${BuildConfig.VERSION_NAME}")) compose.onNode(inSettings(t)).assertExists()
             for (t in listOf("Device", expectedDevice, "System", "Internet permission", "Privacy")) downTo(t)
             compose.onNode(inSettings("robolectric robolectric")).assertDoesNotExist()
 
@@ -172,7 +172,7 @@ class SettingsFollowupTest {
             // Open About from the hub and tap Usage report to verify the report dialog opens.
             list.performScrollToNode(hasText("What's new & version")); frames(5)
             compose.onNode(inSettings("What's new & version")).performClick(); settle()
-            compose.onNode(inSettings("Usage report")).performClick(); settle()
+            compose.onNode(inSettings("Report for Claude")).performClick(); settle()
             compose.onNode(hasText("Help shape Ultimate")).assertExists()
         }
     }

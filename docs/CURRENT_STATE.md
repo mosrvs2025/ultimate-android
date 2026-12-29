@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.0.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.1.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **4.0.0**, versionCode **308** (`app/build.gradle.kts`) |
-| Watch app | **1.48.0**, versionCode **49** (`wear/build.gradle.kts`) |
+| Version | **4.1.0**, versionCode **309** (`app/build.gradle.kts`) |
+| Watch app | **1.49.0**, versionCode **50** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -79,12 +79,12 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
   (`app.insights.crashes()`) on resume; launcher pages keep their static subtitles. `AboutHero` in `home/SettingsSections.kt`
   draws a circular accent `AutoAwesome` icon beside the edition and accent-coloured version, a compact Device / System /
   Internet permission table (`AboutFactRow`, with `AboutInfo.deviceLine` avoiding repeated manufacturer names and offline
-  editions showing `No (offline)`), side-by-side `Copy details` and `Usage report` (`InsightsSheet`) chips, and places
+  editions showing `No (offline)`), side-by-side `Copy details` and `Report for Claude` (`InsightsSheet`) chips, and places
   `Privacy` directly under the hero before "What is …?" and the tools card.
 - Tests: `launcher/SettingsUnifiedTest` (Robolectric, both entry points, Back, search, no-launcher edition),
   `launcher/SettingsPagesTest` (page model), `launcher/SettingsHubStatusTest` (JVM, `AboutInfo.deviceLine` and
   `hubSubtitle` fixtures), `launcher/SettingsFollowupTest` (Robolectric, hub live status lines, crash count, About hero
-  facts and Usage report dialog), screenshots `shots/SettingsUnifiedShotsTest`
+  facts and Report for Claude dialog), screenshots `shots/SettingsUnifiedShotsTest`
   (`docs/screenshots/settings-unified-*.png`). Verified on the build machine (Linux, Robolectric, no device): Ultimate+
   unit tests 1,348 total (1,252 executed, 96 skipped screenshot-only and hardware tests, 0 failures, 0 errors); watch 20
   run, 0 failures; lint (Ultimate+, watch) clean; Ultimate+, Ultimate and watch release builds; Ultimate's merged and
@@ -217,6 +217,12 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
+
+**Straight answers** (4.1.0): talk that only sounds like an order opens nothing, his guesses at a place, an app or a call wait for a tap, what the phone found shows before his words, and the ear on his card turns listening off. Tested with made-up sentences, not on a phone. [HELPER.md](HELPER.md).
+
+**Report for Claude** (4.1.0): the old usage report plus how Alfie does here: what is installed, his last 60 turns with times, what you marked as wrong, a test with six made-up questions, battery use. The test itself has not run on a phone yet.
+
+**Less work in the background** (4.1.0, watch 1.49.0): what was changed is in [BATTERY.md](BATTERY.md). How much it saves was not measured.
 
 **Several things in one sentence** (4.0.0): one file through up to five steps (smaller, sound, noise out, words, short version), then an app, your computer, the clipboard, your journal or your notes; also asked from the watch (1.48.0). Reading the sentences is tested; the work itself was not tried on a phone. [HELPER.md](HELPER.md).
 

@@ -65,7 +65,7 @@ private fun DevicesScreen(link: PhoneLink) {
     var status by remember { mutableStateOf("Asking your phone…") }
     var meshOff by remember { mutableStateOf(false) }
     var mesh by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(Unit) { while (true) { link.send(DevicesActivity.ASK) { ok -> if (!ok) status = "Your phone didn't answer. Is it close, with Ultimate+ on it?" }; delay(3_000) } }
+    WhileHere { while (true) { link.send(DevicesActivity.ASK) { ok -> if (!ok) status = "Your phone didn't answer. Is it close, with Ultimate+ on it?" }; delay(3_000) } }
     DisposableEffect(Unit) {
         val client = Wearable.getMessageClient(context)
         val l = MessageClient.OnMessageReceivedListener { e ->

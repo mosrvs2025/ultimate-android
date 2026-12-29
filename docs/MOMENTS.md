@@ -35,5 +35,5 @@ Share buttons open the other app's own screen with the file attached. You pick t
 
 ## Seeing whether it helps
 
-The on-phone usage counts (Usage report) have `moment.<kind>.shown`, `.dismissed` and one per button, so a report shows which moments
+The on-phone usage counts (Report for Claude) have `moment.<kind>.shown`, `.dismissed` and one per button, so a report shows which moments
 get used.

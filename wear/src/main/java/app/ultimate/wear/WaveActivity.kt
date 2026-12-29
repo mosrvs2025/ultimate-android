@@ -140,7 +140,7 @@ private fun Wave(link: PhoneLink) {
     }
 
     var turned by remember { mutableFloatStateOf(0f) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(90); if (kotlin.math.abs(turned) >= 1f) { link.stream("pad:scroll:%.1f".format(Locale.US, turned)); turned = 0f } } }
+    WhileHere { while (true) { kotlinx.coroutines.delay(90); if (kotlin.math.abs(turned) >= 1f) { link.stream("pad:scroll:%.1f".format(Locale.US, turned)); turned = 0f } } }
 
     WaveFace(if (training != null) step else null, hint, x, y, resting, trouble, ring.value, Modifier
         .onRotaryScrollEvent { turned += it.verticalScrollPixels / 48f; feel(VibrationEffect.EFFECT_TICK); true }

@@ -15,7 +15,7 @@ enum class Measure(val label: String, val unit: String, val kind: NoteKind, val 
     Focus("focus", "min", NoteKind.Making, "focus longer", "focus less", "focus|concentrate|get things done"),
     Photos("photos", "photos", NoteKind.Making, "take more photos", "take fewer photos", "photos?|pictures?|shoot"),
     Driving("driving", "min", NoteKind.Road, "drive more", "drive less", "driv\\w*|road|car");
-    fun say(v: Double) = if (unit == "h") "${v.toInt()} h ${((v - v.toInt()) * 60).toInt()} min" else "${"%,d".format(java.util.Locale.US, Math.round(v))} $unit"
+    fun say(v: Double) = if (unit == "h") "${v.toInt()} h ${((v - v.toInt()) * 60).toInt()} min" else if (unit == "min" && v >= 59.5) Math.round(v).let { "${it / 60} h" + if (it % 60 > 0) " ${it % 60} min" else "" } else "${"%,d".format(java.util.Locale.US, Math.round(v))} $unit"
 }
 
 /** One finished day: what was measured, and what was in it (people, artists, apps, places and calendar entries, in lower case). A measure that wasn't recorded is missing, never 0. */

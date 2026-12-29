@@ -77,6 +77,7 @@ internal fun MoreList(shared: Set<Share>, right: Boolean, calibrated: Boolean, v
         item { ToggleChip(right, onRight, label = { Text("On my right wrist") }, toggleControl = { Switch(right) }, modifier = Modifier.fillMaxWidth(), colors = glassToggle()) }
         item { Text(if (calibrated) "Flicks are tuned to your wrist." else "Flicks can be tuned to your wrist: on your phone, Watch, then Calibrate.", Modifier.padding(horizontal = 12.dp), fontSize = 12.sp, textAlign = TextAlign.Center, color = Color(0xFFB8C4E0)) }
         head("More")
+        item { Chip(onClick = { onOpen(BatteryActivity::class.java) }, label = { Text("Battery") }, secondaryLabel = { Text("What runs in the background") }, colors = glassChip(), modifier = Modifier.fillMaxWidth()) }
         if (face != null) item { Chip(onClick = { onOpen(FaceActivity::class.java) }, label = { Text("Alfie watch face") }, secondaryLabel = { Text(face) }, icon = { AlfieEyes(Modifier.size(30.dp)) }, colors = glassChip(), modifier = Modifier.fillMaxWidth()) }
         item { Chip(onClick = { onOpen(SceneActivity::class.java) }, label = { Text("Blueprint") }, secondaryLabel = { Text("Share wrist motion") }, colors = glassChip(), modifier = Modifier.fillMaxWidth()) }
         item { Text("Ultimate+ $version. Updates come from your phone.", Modifier.padding(12.dp, 6.dp), fontSize = 12.sp, textAlign = TextAlign.Center, color = Color(0xFF8E9BBB)) }

@@ -46,7 +46,7 @@ Readings are taken only by things that already run:
 | Source | Hook |
 | --- | --- |
 | `home` | `HomeActivity.onResume` (coming back to the launcher) |
-| `home-card` | `LauncherRepo.refreshCards`, only when the Battery card is switched on. Its existing once-a-minute loop keeps running while the launcher's process is alive, so with the card on there can be readings with the screen off until the phone dozes (still 1 per 5 min, no wakelock). |
+| `home-card` | `LauncherRepo.refreshCards`, only when the Battery card is switched on. Once a minute while home is in front of you, and since 4.1.0 not behind other apps or with the screen off. |
 | `tune` | `TuneManager.refresh` |
 | `timeline` | `TimelineReader.read` |
 | `charger` | runtime `ChargeReceiver` (process alive only) |
@@ -129,3 +129,15 @@ No Samsung "Protect battery" or other OEM keys are read; no RAM cleaner; no root
 - `Settings.Global.BOOT_COUNT` being reported on One UI.
 - The runtime `ChargeReceiver` firing when Ultimate is in the background but not frozen; inferred sessions otherwise.
 - Battery Saver Verified flow end to end (turn on in Settings, come back, re-measure).
+
+## What runs when nobody looks (4.1.0)
+
+The rule: what is looked up again and again, is looked up only while its page is in front of the person. Checked in the code; what it saves was not measured on a device yet.
+
+- **Home**: cards (every minute), spaces (every 20 s) and the Now row (every 30 s) stop behind other apps and with the screen off.
+- **Alfie's senses**: only with the screen on, and not with battery saver on. Which way is down is read about 16 times a second instead of 50.
+- **Spatial, kept on**: Bluetooth listens a quarter of the time instead of always. The watch may be silent for 15 s before it counts as gone.
+- **Watch pages** use `WhileHere` for asking the phone; before, Devices and Cameras went on asking after you went back to the watch face. New pages must use it too.
+- **Watch beacon**: four signals a second while the watch is lit, one otherwise. **Heart rate**: follows the phone's own messages about a recording instead of looking every 10 s, and never measures when only walking is shared.
+- **Watch, More, Battery** (`BatteryActivity.kt`) lists what goes on after you leave the app, with a switch each. Something new that runs in the background gets a line in `Runs`.
+- **Report for Claude** has the battery use of the last 24 hours, with the screen off, and which of our services run.

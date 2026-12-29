@@ -33,6 +33,8 @@ data class InsightsInput(
     val unmatched: List<String> = emptyList(),
     /** Label to value: permissions, speech, codecs, screen, automations. */
     val setup: List<Pair<String, String>> = emptyList(),
+    /** How Alfie does here; null where he isn't. */
+    val alfie: AlfieReport? = null,
 )
 
 /**
@@ -68,7 +70,7 @@ object ProblemNoise {
 object InsightsReport {
     const val PROMPT = "This is a usage report from my Ultimate Android app (a personal, ad-free, offline-first super app). " +
         "Using it, suggest which new tools to build into Ultimate next (especially ones that would let me uninstall the apps listed), " +
-        "what to improve in the tools I use most, and fixes for any crashes. Rank by impact."
+        "what to improve in the tools I use most, and fixes for any crashes. If there is a part about Alfie, start with what is marked WRONG, then with what is slow. Rank by impact."
 
     fun markdown(i: InsightsInput): String = buildString {
         val day = SimpleDateFormat("yyyy-MM-dd", Locale.US)
@@ -102,6 +104,7 @@ object InsightsReport {
             appendLine(i.notes.trim())
             appendLine()
         }
+        i.alfie?.let { appendLine(AlfieLog.markdown(it)); appendLine() }
         if (i.features.isNotEmpty()) {
             appendLine("## Features used")
             appendLine()

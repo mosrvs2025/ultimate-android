@@ -87,7 +87,9 @@ class WatchPagesTest {
     private fun beat() = page("watch-beat") { val sky = remember { WatchSky() }; WatchPage(0.75f, sky, rings = false) { BeatPage(app.ultimate.air.Beat(96, 4), true, 5, {}) {} } }
     private fun tape(name: String, t: TapeWire.Tape) = page("watch-tape-$name") { val sky = remember { WatchSky() }; WatchPage(0.5f, sky) { TapeFace(t, sky) {} } }
     private fun magic() = Trick.entries.forEachIndexed { i, t -> page("watch-magic-${t.name.lowercase()}", 1_500) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { MagicPages(sky, { if (it == Trick.Point) null else it == Trick.Wand }, { null }, i) {} } } }
-    private fun yours() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.29.0", "On your watch", { _, _ -> }, {}, {}) } }
+    private fun yours() { battery(); more() }
+    private fun battery() { page("watch-battery") { WatchPage(0.8f) { BatteryList(71, setOf(Runs.Taps, Runs.Wave, Runs.Heart), setOf(Runs.Taps, Runs.Heart), { _, _ -> }) {} } }; page("watch-battery-none") { WatchPage(0.8f) { BatteryList(71, emptySet(), emptySet(), { _, _ -> }) {} } } }
+    private fun more() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.29.0", "On your watch", { _, _ -> }, {}, {}) } }
     private val book = SpellBook.Book(true, mapOf("cast" to "Open Alfie", "right" to "Next track", "circle_right" to "Play / pause", "up" to "Volume up"))
     private fun wandFirstStep() = page("watch-wand", 2_800) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(null, book, sky, {}, {}) } }
     private fun wandAwake() = page("watch-wand-awake") { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { WandCoach(WandService.Shown("", WandService.Step.Awake), book, sky, {}, {}) } }

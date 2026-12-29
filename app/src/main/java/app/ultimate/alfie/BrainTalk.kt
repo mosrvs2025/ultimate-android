@@ -20,7 +20,23 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
 
     private val SOUND = Regex("\\b(?:loud|hear|ears?|quiet|silen|sound|volume|music|song|noise|noisy|blast|turn (?:it|this|that)|crank|audio|radio|louder|softer)", RegexOption.IGNORE_CASE)
     /** He once made "my feet hurt too" into "volume down". The volume is about something you hear, or it is talk. */
-    fun holds(command: String, said: String) = !command.startsWith("volume", true) || SOUND.containsMatchIn(said)
+    fun holds(command: String, said: String): Boolean {
+        val c = command.lowercase(); val s = said.lowercase()
+        /** A name, a place or a thing in the command has to come from you. */
+        fun from(what: String) = WORD.findAll(what).map { it.value }.filter { it !in EMPTY }.toList().let { l -> l.any { w -> WORD.findAll(s).any { x -> x.value == w || w.length > 4 && x.value.startsWith(w.take(4)) } } }
+        return when {
+            c.startsWith("volume") -> SOUND.containsMatchIn(s)
+            c.startsWith("record") -> Regex("\\b(?:record|captur|film|video of)").containsMatchIn(s)
+            "flashlight" in c -> Regex("\\b(?:dark|light|flash|torch|black|bright|can't see|lamp)").containsMatchIn(s)
+            c == "goodnight" -> Regex("\\b(?:sleep|bed|night|tired|nap)").containsMatchIn(s)
+            c.startsWith("take me") -> from(c.removePrefix("take me")) || "home" in c && Regex("\\bhouse\\b").containsMatchIn(s) || "work" in c && Regex("\\b(?:shift|job|office)\\b").containsMatchIn(s)
+            c.startsWith("play ") -> from(c.removePrefix("play ")) || SOUND.containsMatchIn(s) || Regex("\\b(?:play|listen|tunes?|beats?)\\b").containsMatchIn(s)
+            c.startsWith("open ") || c.startsWith("call ") || c.startsWith("note ") -> from(c.substringAfter(' '))
+            c.startsWith("remind me") -> from(c.removePrefix("remind me"))
+            else -> true
+        }
+    }
+    private val WORD = Regex("[\\p{L}\\p{N}]{2,}"); private val EMPTY = setOf("to", "the", "my", "at", "an", "and", "of", "in", "on", "for", "me", "it", "that", "this", "some", "is")
 
     private fun manner(t: Temper) = when (t) {
         Temper.Cheeky -> "witty, a little cheeky, never mean"; Temper.Sweet -> "warm, kind and encouraging"; Temper.Chill -> "laid back and calm, few words"

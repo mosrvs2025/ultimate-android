@@ -14,12 +14,17 @@ import app.ultimate.screentime.ScreenTime
 import app.ultimate.speech.Transcriber
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import app.ultimate.battery.BatteryRepository
+import app.ultimate.battery.BatteryDrain
+import app.ultimate.battery.ScreenDrain
+import app.ultimate.tune.TuneCollector
+import app.ultimate.alfie.LocalChat
 
 /** Gathers everything the report needs. Only launchable apps are listed, so background system parts stay out. */
 object InsightsCollector {
     private const val DAY = 86_400_000L
 
-    suspend fun collect(app: UltimateApp, includeApps: Boolean, notes: String): InsightsInput = withContext(Dispatchers.IO) {
+    suspend fun collect(app: UltimateApp, includeApps: Boolean, notes: String, words: Boolean = false, checks: List<AlfieCheck> = emptyList()): InsightsInput = withContext(Dispatchers.IO) {
         val stats = app.insights
         val tools = app.tools.map { t ->
             val lib = t.library.value
@@ -34,6 +39,7 @@ object InsightsCollector {
             apps = if (includeApps) otherApps(app, usage) else null, usageAccess = usage,
             crashes = stats.crashes(), notes = notes,
             features = stats.events(), problems = stats.problems(), unmatched = stats.unmatchedSearches(), setup = setup(app, usage),
+            alfie = if (!BuildConfig.HAS_ORB) null else AlfieReport(runCatching { LocalChat.engine?.setup(app) }.getOrNull().orEmpty(), AlfieLog.load(app), checks, words),
         )
     }
 
@@ -57,7 +63,17 @@ object InsightsCollector {
         add("Screen-recording watch" to if (app.automations.screenRecordings) "on" else "off")
         add("Daily limits set" to "${ScreenTime(app).limits().size}")
         add("Custom recipes" to "${app.recipes.custom.value.size}")
+        if (BuildConfig.HAS_ORB) runCatching { battery(app, usage) }.getOrNull()?.let(::addAll)
         add("Transcripts" to "${app.transcripts.all.value.size}")
+    }
+
+    /** How fast the battery goes here, and what of this app runs right now with nothing open. */
+    private fun battery(app: UltimateApp, usage: Boolean): List<Pair<String, String>> = buildList {
+        val now = System.currentTimeMillis(); val day = now - 24 * 3_600_000L; val l = BatteryRepository.get(app).since(day); val words = BatteryDrain::words
+        add("Battery use, last 24 h" to words(BatteryDrain.overWindow(l, day, now)))
+        if (usage) TuneCollector(app).readScreenEvents(day, now)?.let { add("Battery use with the screen off" to words(ScreenDrain.summarise(it, l, emptyList(), day, now).combined)) }
+        @Suppress("DEPRECATION") val on = app.getSystemService(android.app.ActivityManager::class.java).getRunningServices(100).filter { it.service.packageName == app.packageName }.map { it.service.className.substringAfterLast('.') }.distinct().sorted()
+        add("Running in the background now" to on.joinToString().ifEmpty { "nothing" })
     }
 
     private fun otherApps(context: Context, usage: Boolean): List<OtherApp> {

@@ -53,9 +53,14 @@ object Seeing {
     private val POINTS = Regex("\\b(?:this|that|these|those|it|its|they|them|there|here|see|look|looking|read|holding|pointing|front of|colou?rs?|how many|count|describe|picture|sign|label|left|right|behind|next to)\\b")
     private val NOT = Regex("\\b(?:songs?|playing|track|music|sings?|singing|weather|temperature|rain|raining|snowing|battery|calendar|alarm|timer|reminders?|messages?|notifications?|sleep|slept|steps|screen time)\\b|\\bwhat (?:time|day|date) is it|\\bhow(?: a|')re (?:you|things)\\b")
     private val START = Regex("(?:(?:hey|ok|okay|alfie)[, ]+)*(?:(?:have a |take a |can you |could you )?(?:look|see) (?:at|through) (?:this|that|these|the camera|what i see)|look here|what (?:do|can) you see|what am i looking at|(?:open|use) your eyes|let me show you(?: something)?|i want to show you something|can you see (?:this|that|it))")
+    /** While he is looking, also at the end of a longer sentence. */
+    private val LATER = Regex("\\b(?:can|could|do) you see\\b|\\bwhat(?:'s| is| are) (?:this|that|these|those)\\b")
+    private val SCREEN = Regex("\\b(?:can|could|do|are) you (?:\\w+ )?(?:see|seeing|look at|looking at|watch|watching|read|reading) (?:\\w+ ){0,5}?screen\\b")
+    /** Whether he can see your screen. He can't, and says so. */
+    fun screen(said: String) = SCREEN.containsMatchIn(clean(said))
     private fun clean(s: String) = s.lowercase().replace('’', '\'').replace(Regex("[?!.]+$"), "").trim()
     /** A question about what is in front of it. "What is this" is the song that's playing, except while he is looking. */
-    fun about(said: String): Boolean { val t = clean(said); return START.matches(t) || ASKS.containsMatchIn(t) && POINTS.containsMatchIn(t) && !NOT.containsMatchIn(t) }
+    fun about(said: String): Boolean { val t = clean(said); return START.matches(t) || (ASKS.containsMatchIn(t) && POINTS.containsMatchIn(t) || LATER.containsMatchIn(t)) && !NOT.containsMatchIn(t) }
     /** You want him to look, and the camera isn't open. */
     fun starts(said: String): Boolean = START.matches(clean(said))
 }

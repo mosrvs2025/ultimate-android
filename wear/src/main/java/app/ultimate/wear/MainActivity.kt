@@ -45,11 +45,11 @@ private fun WatchScreen(link: PhoneLink, sky: WatchSky) {
     val c = LocalContext.current; LaunchedEffect(Unit) { Alfie.load(c); Share.follow(c); if (WaveService.on(c)) WaveService.start(c); if (WandService.on(c)) WandService.start(c); if (TapsService.on(c)) TapsService.start(c) }
     WristEngine(link, hears = true)
     var asked by remember { mutableIntStateOf(0) }; val now = rememberNow(link, asked); val recording by StepActivity.phoneRecording.collectAsState(); val until by Wrist.streamUntil.collectAsState(); val felt by Wrist.last.collectAsState()
-    var time by remember { mutableLongStateOf(System.currentTimeMillis()) }; LaunchedEffect(Unit) { while (true) { time = System.currentTimeMillis(); delay(60_000 - time % 60_000 + 50) } }; val hour = remember(time) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    var time by remember { mutableLongStateOf(System.currentTimeMillis()) }; WhileHere { while (true) { time = System.currentTimeMillis(); delay(60_000 - time % 60_000 + 50) } }; val hour = remember(time) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
     // Which phone is in reach, checked every few seconds so the screen says when the link drops.
-    var phone by remember { mutableStateOf<String?>(null) }; var looked by remember { mutableIntStateOf(0) }; LaunchedEffect(Unit) { while (true) { link.phoneName { phone = it; looked++ }; delay(5_000) } }
+    var phone by remember { mutableStateOf<String?>(null) }; var looked by remember { mutableIntStateOf(0) }; WhileHere { while (true) { link.phoneName { phone = it; looked++ }; delay(5_000) } }
     // The phone answers our hello with the newer version, if it has one.
-    val mine = remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode }.getOrDefault(0L) }; var newer by remember { mutableStateOf(UpdateNews.offer(c, mine)) }; LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(c, mine) } }
+    val mine = remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode }.getOrDefault(0L) }; var newer by remember { mutableStateOf(UpdateNews.offer(c, mine)) }; WhileHere { while (newer == null) { delay(2_000); newer = UpdateNews.offer(c, mine) } }
     var lit by remember { mutableStateOf<String?>(null) }; LaunchedEffect(lit) { if (lit != null) { delay(2_500); lit = null } }; var flick by remember { mutableStateOf<String?>(null) }; LaunchedEffect(felt) { val f = felt ?: return@LaunchedEffect; if (System.currentTimeMillis() - f.second < 1_500) { flick = f.first; delay(2_500); flick = null } }
     // When you usually leave, if the phone knows and may say.
     var leave by remember { mutableStateOf<String?>(null) }; DisposableEffect(Unit) { val stop = link.listen { t -> LeaveWire.read(t)?.let { leave = it.ifEmpty { null } } }; onDispose { stop() } }; LaunchedEffect(time) { link.send(LeaveWire.ASK) }

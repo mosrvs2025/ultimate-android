@@ -25,6 +25,10 @@ internal interface LocalChat {
     suspend fun read(context: Context, picture: String): String?
     /** One question with its own instructions, [self], and no memory of a talk. At most [most] pieces of a word long. */
     suspend fun plain(context: Context, self: String, said: String, most: Int, turns: List<String> = emptyList(), grows: (String) -> Unit = {}): String? = null
+    /** Tries him with made-up questions and times it. [step] hears which one is next. */
+    suspend fun checkup(context: Context, step: (Int, Int) -> Unit = { _, _ -> }): List<app.ultimate.insights.AlfieCheck> = emptyList()
+    /** What is installed and how it runs here, for the report. */
+    fun setup(context: Context): List<Pair<String, String>> = emptyList()
     companion object {
         var forTests: LocalChat? = null
         val engine get() = forTests ?: own

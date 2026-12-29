@@ -6,6 +6,8 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.hardware.Sensor
@@ -83,12 +85,12 @@ class HeartService : Service() {
     }
 
     // While the phone is recording a walk or run, heart rate is measured every 15 s instead of every 5 minutes.
-    private val follow = Runnable { followPhone() }
-    private fun followPhone() {
-        val recording = StepActivity.phoneRecording.value?.let { System.currentTimeMillis() - it.at < 120_000 } == true
+    // The phone says how it goes while it records, so there is nothing to look at in between.
+    private val scope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.Main)
+    private fun followPhone() { scope.launch { StepActivity.phoneRecording.collect { r ->
+        val recording = r != null && System.currentTimeMillis() - r.at < 120_000 && getSharedPreferences("watch", MODE_PRIVATE).getBoolean("share_heart", false)
         if (recording && !raised) { raised = true; handler.removeCallbacks(measure); handler.removeCallbacks(finish); startWindow() }
-        handler.postDelayed(follow, 10_000)
-    }
+    } } }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -112,7 +114,7 @@ class HeartService : Service() {
     }
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        scope.cancel(); handler.removeCallbacksAndMessages(null)
         getSystemService(SensorManager::class.java)?.unregisterListener(listener)
         getSystemService(SensorManager::class.java)?.unregisterListener(stepListener); stepsOn = false
         link = null

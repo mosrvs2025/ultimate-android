@@ -18,12 +18,25 @@ import android.os.IBinder
 import android.os.ParcelUuid
 
 /**
- * The proximity beacon: the watch sends a small Bluetooth signal a few times a second carrying only Ultimate's own
+ * The proximity beacon: the watch sends a small Bluetooth signal one to four times a second carrying only Ultimate's own
  * id (no name, no data), so Ultimate+ on the phone can tell how close the watch is from how strongly it hears it.
  * Only while "Proximity beacon" is on; a notification with Stop shows while it runs.
  */
 class BeaconService : Service() {
     private val callback = object : AdvertiseCallback() {}
+    private val screen = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context, i: Intent) = signal(i.action == Intent.ACTION_SCREEN_ON) }
+    override fun onCreate() { super.onCreate(); registerReceiver(screen, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) }) }
+
+    /** Four times a second while you look at the watch, once a second otherwise. */
+    @SuppressLint("MissingPermission")
+    private fun signal(lit: Boolean) { runCatching {
+        val adv = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeAdvertiser ?: return@runCatching
+        adv.stopAdvertising(callback)
+        adv.startAdvertising(
+            AdvertiseSettings.Builder().setAdvertiseMode(if (lit) AdvertiseSettings.ADVERTISE_MODE_BALANCED else AdvertiseSettings.ADVERTISE_MODE_LOW_POWER)
+                .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(false).build(),
+            AdvertiseData.Builder().addServiceUuid(ParcelUuid(BEACON)).setIncludeDeviceName(false).setIncludeTxPowerLevel(false).build(), callback)
+    } }
     override fun onBind(intent: Intent?): IBinder? = null
 
     @SuppressLint("MissingPermission")
@@ -38,19 +51,13 @@ class BeaconService : Service() {
         runCatching {
             if (Build.VERSION.SDK_INT >= 30) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE) else startForeground(ID, n)
         }.onFailure { stopSelf(); return START_NOT_STICKY }
-        runCatching {
-            val adv = getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeAdvertiser ?: return@runCatching
-            adv.stopAdvertising(callback)
-            adv.startAdvertising(
-                AdvertiseSettings.Builder().setAdvertiseMode(AdvertiseSettings.ADVERTISE_MODE_BALANCED)
-                    .setTxPowerLevel(AdvertiseSettings.ADVERTISE_TX_POWER_LOW).setConnectable(false).build(),
-                AdvertiseData.Builder().addServiceUuid(ParcelUuid(BEACON)).setIncludeDeviceName(false).setIncludeTxPowerLevel(false).build(), callback)
-        }
+        signal(getSystemService(android.os.PowerManager::class.java)?.isInteractive == true)
         return START_STICKY
     }
 
     @SuppressLint("MissingPermission")
     override fun onDestroy() {
+        runCatching { unregisterReceiver(screen) }
         runCatching { getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeAdvertiser?.stopAdvertising(callback) }
         super.onDestroy()
     }
