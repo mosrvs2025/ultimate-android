@@ -48,13 +48,14 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.94.0**. Change this in the same pull request as the work.
+As of **3.95.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **Who said what**: voices told apart in a transcript (`voices/WhoSpoke.kt`, `VoicesUi.kt`), and **Time to go** (`identities/LeaveSoon.kt`, `air/LeaveWire.kt`). Could follow: transcripts without Android's recogniser, lines split where the voice changes | `claude/who-spoke`, [RECORDER.md](docs/RECORDER.md) | 3.95.0. Not tried on a phone yet |
 | **Everyday tools**: cut out and erase (`cutout/`), karaoke (`karaoke/`), old photo fixer (`fix/`), GIFs and memes (`gif/`), QR codes (`qr/`), tuner and metronome (`pitch/`, wear `BeatActivity.kt`). Could follow: words that light up while you sing, drums and bass apart, more faces kept true | `claude/cutout`, [EVERYDAY_TOOLS.md](docs/EVERYDAY_TOOLS.md) | 3.94.0. Not tried on a phone yet |
 | **Scan and PDF**: paper into PDF, and PDFs merged, split, signed, shrunk and locked (`src/vision/.../paper/`). Next: searchable scans, form fields | `claude/rewind`, [PAPER.md](docs/PAPER.md) | 3.93.0. Not tried on a phone yet |
 | **Rewind**: the last 30 seconds to 2 minutes of the screen, kept in memory and saved after the fact, also from the watch (`capture/Rewind.kt`, `ScreenTape.save`) | `claude/rewind`, [CAPTURE.md](docs/CAPTURE.md) | 3.93.0. Not tried on a phone yet |
@@ -79,7 +80,7 @@ As of **3.94.0**. Change this in the same pull request as the work.
 | **Room tracking**: two phones see you from different sides, for buttons in the air and pointing at a phone (`room/RoomEyes.kt`, `EyeWire.kt`, `RoomView.kt`, plus `EyeCamera.kt`, `RoomTrack.kt`, `RoomEyesTool.kt`). Could follow: gestures with a direction, the ghost in 3D, running from the watch or headset, Echo filling in when nobody is seen | `claude/room-eyes` | Tested with made-up cameras, not with real phones |
 | **Race your best**: a ghost of your best set beside you in the workout camera, and the watch counts (`health/Ghost.kt`, `GhostUi.kt`, `vision/WorkoutCamera.kt`, `shared/.../air/CoachBuzz.kt`). Could follow: the same for spells you teach the watch | `claude/ghost-coach` | Tested on made-up bodies only |
 | **Finger taps**: the camera teaches the watch which finger tapped (`shared/java/app/ultimate/air/Knocks.kt`, `air/TapCourse.kt`, `watch/TeachTaps.kt`, wear `TapsService.kt`). Missing: a real wrist. How well it does is unknown until it is tried | Released in 3.72 | Tested on made-up hands and knocks only |
-| **Stays**: when you came and went, on Places and for Alfie (`identities/Stays.kt`, `StaysCard.kt`). Missing: telling you when it is about time to leave, on the watch | `claude/places-now` |
+| **Stays**: when you came and went, on Places and for Alfie (`identities/Stays.kt`, `StaysCard.kt`). Telling you when it is about time to leave came in 3.95 | `claude/places-now` |
 | **Smart sizes in Squeeze**: a few seconds tried on the phone's own encoder, then the smallest that still looks the same (`squeeze/model/SameLook.kt`, `engine/SameLookTrial.kt`). Missing: making it the default, once it is tried on phones | `claude/squeeze-same` | 3.70.0, in its checks |
 
 Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A picture is answered in a couple of seconds.

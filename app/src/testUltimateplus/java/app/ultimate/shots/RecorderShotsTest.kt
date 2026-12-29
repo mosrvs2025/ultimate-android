@@ -1,6 +1,7 @@
 package app.ultimate.shots
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import app.ultimate.UltimateApp
@@ -47,6 +48,7 @@ class RecorderShotsTest {
         val m = RecorderManager(app)
         compose.setContent { UltimateTheme { RecordingView(m, "r1") {} } }
         compose.waitForIdle()
+        compose.onNodeWithText("Find who said what").assertExists()
         compose.onRoot().captureRoboImage(dir!!.apply { mkdirs() }.resolve("recorder-view.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
     }
 }
