@@ -112,7 +112,7 @@ private fun Pad(link: PhoneLink) {
     // Bezel or crown: scroll the phone, and a ring rolls in from the rim where the bezel turned.
     var turned by remember { mutableStateOf(0f) }
     var bezelAngle by remember { mutableStateOf(0.0) }
-    LaunchedEffect(Unit) { while (true) { kotlinx.coroutines.delay(90); val t = turned; if (abs(t) >= 1f) { turned = 0f; link.stream("pad:scroll:%.1f".format(java.util.Locale.US, t)) } } }
+    WhileHere { while (true) { kotlinx.coroutines.delay(90); val t = turned; if (abs(t) >= 1f) { turned = 0f; link.stream("pad:scroll:%.1f".format(java.util.Locale.US, t)) } } }
 
     Box(Modifier.fillMaxSize()
         .onRotaryScrollEvent { e ->

@@ -102,7 +102,7 @@ class SpatialEngine(private val context: Context, private val senses: Senses) {
         if (caps.ble && (Build.VERSION.SDK_INT < 31 || ok(Manifest.permission.BLUETOOTH_SCAN))) runCatching {
             context.getSystemService(BluetoothManager::class.java)?.adapter?.bluetoothLeScanner?.startScan(
                 listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(BEACON)).build()),
-                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), ble)
+                ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), ble)
         }
         job = scope.launch {
             var lastScan = 0L
@@ -128,7 +128,7 @@ class SpatialEngine(private val context: Context, private val senses: Senses) {
                     lastPlace = place?.place
                 }
                 // The watch: smoothed strength, and its zone once it has held.
-                val heard = t - watchFilter.lastAt < 5_000 && !watchFilter.estimate.isNaN()
+                val heard = t - watchFilter.lastAt < HUSH && !watchFilter.estimate.isNaN()
                 zones.feed(if (heard) watchFilter.estimate else null, t)?.let { z ->
                     senses.publish(Signal("spatial", "watch_" + z.name.lowercase(), when (z) {
                         ProximityZones.Zone.Near -> "Your watch came close to the phone"; ProximityZones.Zone.Mid -> "Your watch is within reach"
@@ -183,6 +183,8 @@ class SpatialEngine(private val context: Context, private val senses: Senses) {
     }
 
     companion object {
+        /** This long without a word from the watch is far away. It signals once a second with its screen off, and the phone listens a quarter of the time. */
+        private const val HUSH = 15_000L
         /** Ultimate's watch beacon id (the watch advertises it; nothing else uses it). */
         val BEACON: java.util.UUID = java.util.UUID.fromString("7c1d0b2a-5e8f-4c0a-9a51-0c0ffee5a7a1")
         fun slug(s: String) = s.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')

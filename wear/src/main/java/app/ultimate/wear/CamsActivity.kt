@@ -89,8 +89,8 @@ private fun CamsScreen(link: PhoneLink, phoneNow: Boolean) {
     fun phone() { status = "Opening your phone's camera…"; opening = true; big = CamsActivity.PHONE_ID; link.send(CamsActivity.PHONE) }
     LaunchedEffect(Unit) { if (phoneNow) phone() }; LaunchedEffect(opening) { if (opening) { delay(12_000); opening = false } }
     // Keep asking while this is on screen; the phone stops by itself a few seconds after the last ask.
-    LaunchedEffect(Unit) { while (true) { link.send(CamsActivity.ON) { answered = it }; delay(4_000) } }
-    LaunchedEffect(Unit) { while (true) { delay(1_000); clock++; val now = System.currentTimeMillis(); cams.keys.filter { now - cams[it]!!.at > CamsActivity.STALE_MS }.forEach { cams.remove(it) } } }
+    WhileHere { while (true) { link.send(CamsActivity.ON) { answered = it }; delay(4_000) } }
+    WhileHere { while (true) { delay(1_000); clock++; val now = System.currentTimeMillis(); cams.keys.filter { now - cams[it]!!.at > CamsActivity.STALE_MS }.forEach { cams.remove(it) } } }
     DisposableEffect(Unit) {
         val client = Wearable.getMessageClient(context)
         val l = MessageClient.OnMessageReceivedListener { e ->

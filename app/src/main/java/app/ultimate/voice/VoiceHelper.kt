@@ -88,6 +88,7 @@ import app.ultimate.orb.TryState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Date
+import app.ultimate.insights.AlfieLog
 
 /**
  * What came of a request. [title] and [detail] are shown and, unless [spoken] says otherwise, said. [done]: it happened, so the pop-up can
@@ -162,7 +163,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.News -> news()
         Say.Try -> trying()
-        Say.Report -> VoiceReply("Your report", "Test me, mark what went wrong, then copy it", spoken = "Here's your report.", done = true) { app.ultimate.insights.AlfieLog.door.value = true; open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }
+        Say.Report -> VoiceReply("Your report", "Test me, mark what went wrong, then copy it", spoken = "Here's your report.", done = true) { AlfieLog.door.value = true; open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }
         Say.Wardrobe -> { Fresh.did(app, "wardrobe"); VoiceReply("Dress me up", "Outfits, colors, my name and how I talk", done = true) { tool("orb") } }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)

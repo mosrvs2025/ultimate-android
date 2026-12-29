@@ -88,6 +88,7 @@ import app.ultimate.files.UpdateInstallActivity
 import app.ultimate.files.UpdateWatcher
 import app.ultimate.files.allFilesIntent
 import app.ultimate.files.hasAllFiles
+import app.ultimate.insights.AlfieLog
 import app.ultimate.insights.InsightsSheet
 import app.ultimate.launcher.Chip
 import app.ultimate.launcher.SettingsPage
@@ -179,7 +180,7 @@ private fun AboutHero(app: UltimateApp, ink: Color) {
     val f = rememberBuildFacts(app)
     var showReport by remember { mutableStateOf(false) }
     // Asked for by voice: it opens by itself.
-    val door by app.ultimate.insights.AlfieLog.door.collectAsState(); LaunchedEffect(door) { if (door) { app.ultimate.insights.AlfieLog.door.value = false; showReport = true } }
+    val door by AlfieLog.door.collectAsState(); LaunchedEffect(door) { if (door) { AlfieLog.door.value = false; showReport = true } }
     GlassCard(accent = ink) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(48.dp).clip(CircleShape).background(ink.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {

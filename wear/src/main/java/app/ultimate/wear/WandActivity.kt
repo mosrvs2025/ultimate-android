@@ -52,7 +52,7 @@ class WandActivity : ComponentActivity() {
         setContent {
             var book by remember { mutableStateOf<SpellBook.Book?>(null) }; var list by remember { mutableStateOf(false) }; val state by WandService.state.collectAsState(); val opened = remember { System.currentTimeMillis() }; val sky = remember { WatchSky() }; val view = LocalView.current
             DisposableEffect(Unit) { view.keepScreenOn = true; val stop = link.listen { t -> SpellBook.read(t)?.let { book = it } }; onDispose { stop(); view.keepScreenOn = false } }
-            LaunchedEffect(Unit) { while (book == null) { link.send(SpellBook.ASK); delay(3_000) } }
+            WhileHere { while (book == null) { link.send(SpellBook.ASK); delay(3_000) } }
             // What it did stays long enough to read, then the first step again.
             var shown by remember { mutableStateOf<WandService.Shown?>(null) }; LaunchedEffect(state) { shown = state?.takeIf { it.at >= opened }; sky.wake(); if (shown?.step != WandService.Step.Awake) { delay(3_500); shown = null; sky.wake() } }
             androidx.activity.compose.BackHandler(list) { list = false }

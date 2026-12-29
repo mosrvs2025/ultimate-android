@@ -290,19 +290,21 @@ class OrbService : Service() {
             sense(ax, ay, e.values[2], gx, gy, -gravity[2], e.timestamp)
         }
     }
-    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { left(i?.action); if (i?.action == Intent.ACTION_USER_PRESENT) return; Buddy.awake.value = i?.action != Intent.ACTION_SCREEN_OFF; sensing() } }
+    private val screenOnOff = object : android.content.BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { if (i?.action == android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) { sensing(); return }; left(i?.action); if (i?.action == Intent.ACTION_USER_PRESENT) return; Buddy.awake.value = i?.action != Intent.ACTION_SCREEN_OFF; sensing() } }
 
     /** Only while the screen is on: a dark phone has nobody to play with. */
     private fun watchMoves() {
         lastTurn = turnOf(); lastScreen = screen()
-        androidx.core.content.ContextCompat.registerReceiver(this, screenOnOff, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        androidx.core.content.ContextCompat.registerReceiver(this, screenOnOff, android.content.IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_USER_PRESENT); addAction(android.os.PowerManager.ACTION_POWER_SAVE_MODE_CHANGED) }, androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         scope.launch { Buddy.sensing.collect { sensing() } }
     }
     private fun sensing() {
         sensors.unregisterListener(moves); feel.rest(); around.forget(); knock.forget(); lift.forget(); hinge.forget(); perched = false; if (feels.value == Mood.Hiding) feels.value = null
         Buddy.outfit.value = Buddy.outfit.value.copy(lamp = false, shades = false); Buddy.dress(this)
-        if (!Buddy.senses(this) || !getSystemService(android.os.PowerManager::class.java).isInteractive) return
-        for (t in listOf(android.hardware.Sensor.TYPE_GRAVITY, android.hardware.Sensor.TYPE_LINEAR_ACCELERATION)) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_GAME) }
+        // With battery saver on he leaves the motion sensors alone; he still talks and can still be thrown.
+        val power = getSystemService(android.os.PowerManager::class.java); if (!Buddy.senses(this) || !power.isInteractive || power.isPowerSaveMode) return
+        // A jerk or a knock is over in a moment, which way is down is not.
+        for ((t, often) in listOf(android.hardware.Sensor.TYPE_GRAVITY to android.hardware.SensorManager.SENSOR_DELAY_UI, android.hardware.Sensor.TYPE_LINEAR_ACCELERATION to android.hardware.SensorManager.SENSOR_DELAY_GAME)) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, often) }
         // These say something only when it changes, or a few times a second. None needs a permission.
         for (t in listOf(android.hardware.Sensor.TYPE_LIGHT, android.hardware.Sensor.TYPE_PROXIMITY, android.hardware.Sensor.TYPE_PRESSURE, android.hardware.Sensor.TYPE_HINGE_ANGLE)) if (t != android.hardware.Sensor.TYPE_HINGE_ANGLE || Build.VERSION.SDK_INT >= 30) sensors.getDefaultSensor(t)?.let { sensors.registerListener(moves, it, android.hardware.SensorManager.SENSOR_DELAY_NORMAL) }
     }

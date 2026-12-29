@@ -103,6 +103,8 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import app.ultimate.insights.AlfieLog
+import app.ultimate.insights.AlfieTurn
 
 enum class VoiceMode { Listening, Thinking, Answer, Idle }
 
@@ -193,7 +195,7 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = flow, onFlow = ::flow, onWrong = { app.ultimate.insights.AlfieLog.wrong(this, turn) },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = flow, onFlow = ::flow, onWrong = { AlfieLog.wrong(this, turn) },
                 ais = shelf(), onDress = if (app.tools.any { it.id == "orb" }) ({ finish(); startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "orb")) }) else null, onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
@@ -252,14 +254,14 @@ class VoiceActivity : ComponentActivity() {
             // The first sentence is said while he is still thinking of the next.
             val aloud = if (prefs.getBoolean("talk", true) && mouth.flows()) Aloud() else null; var flow: VoiceMouth.Flow? = null
             fun out(l: List<String>) = l.map(VoiceWords::plain).filter { it.isNotBlank() }.forEach { s -> (flow ?: mouth.flow().also { flow = it }).add(s) }
-            val began = android.os.SystemClock.elapsedRealtime(); var shown = 0L; fun seen() { if (shown == 0L) shown = android.os.SystemClock.elapsedRealtime() - began }; app.ultimate.insights.AlfieLog.brain = null; helper.found.value = emptyList()
+            val began = android.os.SystemClock.elapsedRealtime(); var shown = 0L; fun seen() { if (shown == 0L) shown = android.os.SystemClock.elapsedRealtime() - began }; AlfieLog.brain = null; helper.found.value = emptyList()
             val grows = launch { helper.growing.collect { g -> aloud?.grown(g)?.let(::out); if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) { seen(); screen = screen.copy(note = g) } } }
             val finds = launch { helper.found.collect { f -> if (f.isNotEmpty() && screen.mode == VoiceMode.Thinking) { seen(); screen = screen.copy(facts = f) } } }
             val heard = screen.heard
             val r = try { helper.run(say) } finally { grows.cancel(); finds.cancel() }
             seen(); turn = System.currentTimeMillis()
             val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true; val words = BuildConfig.HAS_LOCAL_AI && !locked && ChatStore.saves(this@VoiceActivity)
-            app.ultimate.insights.AlfieTurn(turn, helper.took, shown, android.os.SystemClock.elapsedRealtime() - began, app.ultimate.insights.AlfieLog.brain, if (words) heard.take(300) else "", if (words) listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString(". ").take(500) else "").let { t -> launch(kotlinx.coroutines.Dispatchers.IO) { app.ultimate.insights.AlfieLog.add(this@VoiceActivity, t) } }
+            AlfieTurn(turn, helper.took, shown, android.os.SystemClock.elapsedRealtime() - began, AlfieLog.brain, if (words) heard.take(300) else "", if (words) listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString(". ").take(500) else "").let { t -> launch(kotlinx.coroutines.Dispatchers.IO) { AlfieLog.add(this@VoiceActivity, t) } }
             if (r.done && r.title.isEmpty()) { finish(); return@launch }
             screen = screen.copy(mode = VoiceMode.Answer, reply = r, note = null)
             val say_ = r.spoken ?: VoiceWords.of(r.title, r.detail)

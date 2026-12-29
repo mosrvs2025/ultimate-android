@@ -46,6 +46,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -138,7 +139,9 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val homeWidgets = androidx.compose.ui.platform.LocalContext.current.let { c -> remember { HomeWidgets.get(c) } }
     val todayBoard by homeWidgets.board.collectAsState()
     val deskNow by homeWidgets.desk.collectAsState()
-    LaunchedEffect(homePresses, settings.cards, settings.homeStyle, todayBoard?.let { HomeBoard.cards(it) }, DeskPages.cards(deskNow)) { while (true) { repo.refreshCards(); delay(60_000) } }
+    // What home looks up again and again, it looks up only while you see home.
+    val homeSeen = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(homePresses, settings.cards, settings.homeStyle, todayBoard?.let { HomeBoard.cards(it) }, DeskPages.cards(deskNow)) { homeSeen.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) { repo.refreshCards(); delay(60_000) } } }
     // Apps the owner hid stay out of the rail, the lists and search.
     val apps = remember(allApps, settings.hidden) { LauncherMath.visible(allApps, settings.hidden) }
     var settingsOpen by remember { mutableStateOf(false) }
@@ -176,7 +179,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     BackHandler(enabled = spacesOpen) { spacesOpen = false }
     // A space may come by itself, but never under your hands.
     val busy by androidx.compose.runtime.rememberUpdatedState(spacesOpen || settingsOpen || editing || searching || place.on || styles)
-    LaunchedEffect(homePresses) { while (true) { delay(1_200); if (!busy) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.lookSpaces() }; delay(20_000) } }
+    LaunchedEffect(homePresses) { homeSeen.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) { delay(600); if (!busy) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.lookSpaces() }; delay(20_000) } } }
     val spacesAsked by HomeSpaces.asked.collectAsState(); LaunchedEffect(spacesAsked) { if (spacesAsked) { HomeSpaces.asked.value = false; searching = false; settingsOpen = false; spacesOpen = true } }
     val spaceCame by repo.spaceCame.collectAsState(); LaunchedEffect(spaceCame) { spaceCame?.let { n -> repo.spaceCame.value = null; draft = null; val b = repo.spaces.book.value; spaceSaid = n to (b.from ?: "") } }
     // How far a pinch has got (0..1): home shrinks with the fingers, then springs into the styles or back if let go early.
@@ -452,12 +455,12 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         val senses = remember { (context.applicationContext as? app.ultimate.UltimateApp)?.senses }
         val recordingNow = senses?.sessions?.collectAsState()?.value?.any { it.id == "movement.record" } == true
         val inFront = androidx.lifecycle.compose.LocalLifecycleOwner.current
-        LaunchedEffect(homePresses, apps.size, onHome, recordingNow) { while (true) {
+        LaunchedEffect(homePresses, apps.size, onHome, recordingNow) { inFront.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { while (true) {
             nowItems = repo.now(onHome)
             // On home he asks about a walk himself.
-            if (inFront.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) app.ultimate.orb.OrbService.walk(context)
+            app.ultimate.orb.OrbService.walk(context)
             delay(30_000)
-        } }
+        } } }
         // The one thing you're in the middle of, if any.
         val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
         androidx.compose.runtime.SideEffect { repo.spaces.car = drive != null && (drive.driving || drive.carName != null) }

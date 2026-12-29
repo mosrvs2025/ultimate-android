@@ -66,6 +66,9 @@ import app.ultimate.checkup.engine.Collector
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.ultimate.core.GooeySwitch
+import app.ultimate.BuildConfig
+import app.ultimate.alfie.LocalChat
+import app.ultimate.orb.Called
 
 /** Builds the usage report: pick what goes in, add notes, preview it, then share, save or copy. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,7 +80,7 @@ fun InsightsSheet(app: UltimateApp, onDismiss: () -> Unit) {
     var usage by remember { mutableStateOf(Collector(app).hasUsageAccess()) }
     var text by remember { mutableStateOf<String?>(null) }
     var words by rememberSaveable { mutableStateOf(false) }; var checks by remember { mutableStateOf<List<AlfieCheck>>(emptyList()) }; var testing by remember { mutableStateOf<Pair<Int, Int>?>(null) }
-    val scope = androidx.compose.runtime.rememberCoroutineScope(); val brain = remember { if (app.ultimate.BuildConfig.HAS_ORB) app.ultimate.alfie.LocalChat.engine?.takeIf { it.ready(context) } else null }
+    val scope = androidx.compose.runtime.rememberCoroutineScope(); val brain = remember { if (BuildConfig.HAS_ORB) LocalChat.engine?.takeIf { it.ready(context) } else null }
     val turns by AlfieLog.turns.collectAsState(); LaunchedEffect(Unit) { kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AlfieLog.load(context) } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { usage = Collector(app).hasUsageAccess() }
     // Rebuild a moment after the last change, so typing notes does not rescan the phone on every key.
@@ -96,7 +99,7 @@ fun InsightsSheet(app: UltimateApp, onDismiss: () -> Unit) {
             )
             if (brain != null) {
                 Button({ testing = 0 to 0; scope.launch { try { checks = brain.checkup(context) { a, b -> testing = a to b } } finally { testing = null } } }, Modifier.fillMaxWidth(), enabled = testing == null) {
-                    Text(testing?.let { (a, b) -> if (a == 0) "Waking ${app.ultimate.orb.Called.now} up" else "Question $a of $b" } ?: if (checks.isEmpty()) "Test ${app.ultimate.orb.Called.now} on this phone" else "Test again") }
+                    Text(testing?.let { (a, b) -> if (a == 0) "Waking ${Called.now} up" else "Question $a of $b" } ?: if (checks.isEmpty()) "Test ${Called.now} on this phone" else "Test again") }
                 Text(if (checks.isEmpty()) "Six made-up questions, about a minute or two. It shows how fast he is here and what he gets wrong." else "${checks.count { it.ok != false }} of ${checks.size} went well. The times are in the report below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             val last = turns.filter { it.heard.isNotBlank() }.takeLast(5).reversed()
@@ -107,7 +110,7 @@ fun InsightsSheet(app: UltimateApp, onDismiss: () -> Unit) {
                     if (t.wrong) Text("Went wrong", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.error) } }
             }
             if (turns.any { it.heard.isNotBlank() }) Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text("Include what I said to ${app.ultimate.orb.Called.now}"); Text("Your words and the answers. It helps most, but it can be private, so read it first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column(Modifier.weight(1f)) { Text("Include what I said to ${Called.now}"); Text("Your words and the answers. It helps most, but it can be private, so read it first.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 GooeySwitch(words, { words = it })
             }
             OutlinedTextField(notes, { notes = it }, Modifier.fillMaxWidth(), label = { Text("What do you wish Ultimate did?") }, minLines = 2, maxLines = 6)
