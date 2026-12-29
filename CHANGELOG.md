@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.95.0
+- Recordings can now show who said what.
+- Open a transcript and tap Find who said what. Your phone tells the voices apart and marks every line as Speaker 1, 2, 3. Tap a name to change it. It needs a 33 MB download, once, and never knows who someone is by itself. In Ultimate+.
+- Wrong number of people? Tap how many there were and it sorts the voices again in a moment. Undo brings your own names back.
+- It can tell you when it's about time to go: a tap on your phone and watch about ten minutes before you usually leave. Turn it on in Places. It needs to have seen you leave four times at about the same time.
+- Your watch says when you usually leave, in the middle of its globe, in the last two hours before. Watch 1.43.0.
+
 ## 3.94.0
 - Six tools that usually come with ads or a subscription are now simply here.
 - Cut out and erase: touch a person or a thing in a photo to lift it out, or make it vanish. Put what you cut out on a new background, or on your film in Studio.

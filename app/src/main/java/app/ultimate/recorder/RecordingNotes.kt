@@ -47,7 +47,7 @@ fun NotesPanel(d: TranscriptDoc, onSeek: (Long) -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth().clickable { open = !open }) {
             Text("Notes", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(if (open) "Hide" else "${notes.chapters.size} parts · ${notes.actions.size} to do · ${notes.questions.size} questions", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Text(if (open) "Hide" else "${notes.chapters.size} ${if (notes.chapters.size == 1) "part" else "parts"} · ${notes.actions.size} to do · ${notes.questions.size} ${if (notes.questions.size == 1) "question" else "questions"}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
         }
         if (!open) return@Column
         Text("Picked out of the transcript on the phone. Every note is a line that was said, not a summary written by AI; tap one to hear it and check.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

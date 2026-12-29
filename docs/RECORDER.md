@@ -63,6 +63,21 @@ apart, at most 10. Ask: lines ranked by the IDF of the question's words they (or
 and "[m:ss] Name: text", lines up cues with our lines by time, and flags word similarity (word edit distance) under 70% or a different speaker
 name where we have assigned one. Tested in `ConversationNotesTest`.
 
+## 3.95.0: who said what (Ultimate+)
+
+`voices/WhoSpoke.kt`. Two models, one 33 MB download: one hears when up to three people talk in ten seconds, one turns a voice into a direction.
+A recording is heard in overlapping pieces of ten seconds, five minutes in memory at a time. Voices that point the same way are joined (average
+linkage, up to 0.68 apart), never two from the same piece; anything heard for less than 2.5 s is counted with the nearest voice. Every line then
+gets the voice heard most during it. The person can say how many people there were, which only sorts again. Names given before stay with their
+voice, and *Undo the names* goes back.
+
+- What it hears of a voice stays in memory while the page is open. Nothing is written down but "Speaker 1" on a line, and it never says who
+  someone is.
+- One line has one speaker, so a line where two people talk goes to the one who talks more. Split it by hand.
+- Measured on a computer with made-up talks from three LibriSpeech readers, with and without hiss: the right number of people in 15 of 15 while
+  choosing the limit, and in four new ones all 56 lines right. 45 seconds took about 1.5. Real rooms and a phone's own speed are unknown.
+- Tests: `VoicesTest`. The real models run when `VOICES` points at a folder with them.
+
 ## 2.40.0: around the phone, and sound tools
 
 - **Widget** (`home/QuickActions.kt`): the microphone opens the Recorder with `EXTRA_SOURCE = "start"`, which starts recording (asking for the

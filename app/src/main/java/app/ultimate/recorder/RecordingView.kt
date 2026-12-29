@@ -93,6 +93,8 @@ import app.ultimate.speech.TranscriptDoc
 import app.ultimate.speech.TranscriptEdit
 import app.ultimate.speech.TranscriptExport
 import app.ultimate.speech.TranscriptFormat
+import app.ultimate.voices.VOICES_NOTE
+import app.ultimate.voices.VoicesRow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -101,7 +103,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** Colours for speaker labels, readable on light and dark. They mark who you said was talking; nothing is inferred from the voice. */
+/** Colours for speaker labels, readable on light and dark. They mark who talks. A name is only ever one the person gave. */
 internal val SPEAKER_COLOURS = listOf(Color(0xFF3DDCD0), Color(0xFFFFB347), Color(0xFF9D8CFF), Color(0xFFFF7EB3), Color(0xFF7BE495), Color(0xFF4FC3F7), Color(0xFFFF8A65), Color(0xFFE6EE9C))
 private val RED = Color(0xFFE53935)
 
@@ -301,10 +303,11 @@ fun RecordingView(m: RecorderManager, id: String, autoTranscribe: Boolean = fals
                                 Text("Transcribed up to ${formatDuration(d.coveredMs)} of ${formatDuration(d.durationMs)}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                                 OutlinedButton(::transcribe) { Text("Transcribe all again") }
                             }
+                            if (d.complete) VoicesRow(d, ::save)
                             Speakers(d, onAdd = { val (n, _) = TranscriptEdit.addSpeaker(d); save(n) }, onRename = { renaming = it })
                             NotesPanel(d) { ms -> seek(ms); if (!playing) toggle() }
                             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), singleLine = true, placeholder = { Text("Find in transcript") })
-                            Text("Tap a line to play from there. Tap its speaker to change who said it. Speakers are only labels you give; Ultimate does not recognise voices.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Tap a line to play from there. Tap its speaker to change who said it. $VOICES_NOTE", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }

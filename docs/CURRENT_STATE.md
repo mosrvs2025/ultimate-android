@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.94.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 3.95.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **3.94.0**, versionCode **302** (`app/build.gradle.kts`) |
-| Watch app | **1.42.0**, versionCode **43** (`wear/build.gradle.kts`) |
+| Version | **3.95.0**, versionCode **303** (`app/build.gradle.kts`) |
+| Watch app | **1.43.0**, versionCode **44** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -217,6 +217,10 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
+
+**Who said what** (3.95.0): a transcript shows which lines are the same voice, never who that is. On a computer, four made-up talks between one, two and three real readers came out right on all 56 lines; real rooms, phones on a table and people talking at once were not tried. [RECORDER.md](RECORDER.md).
+
+**Time to go** (3.95.0): a notification about ten minutes before you usually leave, which Android passes on to the watch, and a line on the watch's globe. Tested with made-up weeks. [IDENTITIES.md](IDENTITIES.md).
 
 **Six everyday tools** (3.94.0): cut out and erase in photos, karaoke, an old photo fixer, GIFs and memes, QR codes, and a tuner with a metronome (also on the watch). All on the phone. Tested with made-up songs and pictures and a few openly licensed ones, not on a phone. [EVERYDAY_TOOLS.md](EVERYDAY_TOOLS.md).
 

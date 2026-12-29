@@ -108,3 +108,11 @@ Tap a place under **My places** to open it: where it is, what was picked up ther
 ## Your usual day (3.53.0)
 
 Under My places: 24 hours, a colour for each named place. Slide along it. It uses the hour counts each place already had.
+
+## 3.95.0: time to go
+
+`LeaveSoon.kt`. Off until switched on under *Remember when I come and go*. `Stays.leaves` knows when you usually leave after coming at about this
+time (four times or more, two thirds of them within 45 minutes). One inexact Android alarm waits for ten minutes before that, so nothing runs in
+between and it can come a few minutes late. When it rings it looks again whether you are still there, and says it once per stay. Android passes
+the notification on to a watch; the watch's globe also asks (`LeaveWire`) and shows it in the last two hours. It knows nothing about traffic or
+about today being different.

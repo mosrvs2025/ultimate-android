@@ -50,6 +50,23 @@ class StaysTest {
         assertEquals("You usually leave around 16:30, then Home", more[0]); assertEquals("Last time: yesterday, for 8 h 30 min", more[1]); assertEquals("38 h here in the last seven days", more[2])
         assertEquals("You've usually left by 16:30", StaysWords.more(all, s, t(4, 18), z, ::clock) { names[it] }[0])
     }
+    @Test fun aTapTenMinutesBeforeYouUsuallyLeave() {
+        var l = emptyList<Stay>(); for (d in 0..3) l = workday(l, d)
+        val noon = t(4, 12); val all = l.look("h", t(4, 6), t(4, 7, 30)).look(null, t(4, 7, 45), t(4, 7, 45), true).look("w", t(4, 8, 15), noon)
+        val n = LeaveSoon.next(all, noon, z)!!; assertEquals("16:20", clock(LeaveSoon.tapAt(n, noon)!!)); assertEquals("h", n.to)
+        assertEquals("About time to go" to "You usually leave around 16:30, then Home.", LeaveSoon.words(n, ::clock) { names[it] })
+        assertEquals("A place without a name isn't mentioned", "You usually leave around 16:30.", LeaveSoon.words(n, ::clock) { null }.second)
+        // Late, but not too late; after that it keeps quiet.
+        assertEquals("16:25", clock(LeaveSoon.tapAt(n, t(4, 16, 25))!!)); assertNull(LeaveSoon.tapAt(n, t(4, 16, 30))); assertNull(LeaveSoon.next(all, t(4, 16, 40), z))
+        assertTrue(LeaveSoon.still(all, all.last().from, noon)); assertTrue("Left already", !LeaveSoon.still(all.look(null, t(4, 12, 15), t(4, 12, 15), true), all.last().from, t(4, 12, 20)))
+        assertTrue("Not seen for hours", !LeaveSoon.still(all, all.last().from, t(4, 16, 20)))
+        assertNull("Hours before", LeaveSoon.line(n, noon, ::clock)); assertEquals("You usually leave at 16:30", LeaveSoon.line(n, t(4, 15), ::clock))
+        assertNull("Two days aren't a habit", LeaveSoon.next(workday(workday(emptyList(), 0), 1).look("w", t(2, 8), t(2, 9)), t(2, 9), z))
+    }
+    @Test fun theWatchHearsItInOneLine() {
+        assertEquals("You usually leave at 16:30", app.ultimate.air.LeaveWire.read(app.ultimate.air.LeaveWire.write("You usually leave at 16:30")))
+        assertEquals("", app.ultimate.air.LeaveWire.read(app.ultimate.air.LeaveWire.write(null))); assertNull(app.ultimate.air.LeaveWire.read("now:1"))
+    }
     @Test fun daysThatDifferSayNothing() {
         var l = emptyList<Stay>(); listOf(0, 0, 180, 300).forEachIndexed { d, late -> l = l.look("w", t(d, 8), t(d, 12) + late * 60_000L).look(null, t(d, 18), t(d, 18), true) }
         l = l.look("w", t(4, 8), t(4, 9)); assertNull(Stays.leaves(l, l.last(), z))

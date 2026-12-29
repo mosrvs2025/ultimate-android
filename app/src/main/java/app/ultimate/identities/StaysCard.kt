@@ -37,6 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.ultimate.core.GooeySwitch
 import app.ultimate.launcher.LocalLook
 import java.time.Instant
 import java.time.ZoneId
@@ -46,7 +47,7 @@ import java.util.Date
 
 /** How long you've been here, when you usually leave, and the day so far. Asks first: it keeps nothing until you say yes. */
 @Composable
-internal fun StaysCard(stays: List<Stay>?, places: List<LearnedPlace>, details: Map<String, Blueprint>, here: String?, now: Long, onKeep: (Boolean) -> Unit, onForget: (() -> Unit)?) {
+internal fun StaysCard(stays: List<Stay>?, places: List<LearnedPlace>, details: Map<String, Blueprint>, here: String?, now: Long, onKeep: (Boolean) -> Unit, onForget: (() -> Unit)?, leave: Boolean = false, onLeave: ((Boolean) -> Unit)? = null) {
     val look = LocalLook.current; val c = LocalContext.current; val z = ZoneId.systemDefault(); val f = android.text.format.DateFormat.getTimeFormat(c); val clock = { t: Long -> f.format(Date(t)) }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(look.fg.copy(alpha = 0.06f)).padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (stays == null) {
@@ -65,6 +66,13 @@ internal fun StaysCard(stays: List<Stay>?, places: List<LearnedPlace>, details: 
                 Text(StaysWords.since(s, now, z, clock), color = look.dim, fontSize = 14.sp, fontFamily = look.face)
                 StaysWords.more(stays, s, now, z, clock) { id -> place(id)?.takeIf { !PlaceWords.unnamed(it) }?.label }.forEach { Text(it, Modifier.padding(top = 3.dp), color = look.fg, fontSize = 15.sp, lineHeight = 20.sp, fontFamily = look.face) }
             }
+        }
+        if (onLeave != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text("Tell me when it's about time to go", color = look.fg, fontSize = 15.sp, fontFamily = look.face)
+                Text("About ten minutes before you usually leave, on your phone and watch. It needs to have seen you leave four times at about the same time.", color = look.dim, fontSize = 13.sp, lineHeight = 17.sp, fontFamily = look.face)
+            }
+            GooeySwitch(leave, onLeave)
         }
         // ── One day at a time ──
         var back by rememberSaveable { mutableIntStateOf(0) }; val today = Instant.ofEpochMilli(now).atZone(z).toLocalDate(); val day = today.minusDays(back.toLong())

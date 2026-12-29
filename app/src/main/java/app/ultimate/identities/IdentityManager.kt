@@ -100,7 +100,7 @@ class IdentityManager(private val app: UltimateApp) {
     private val staysStore = StaysStore(app); @Volatile private var stays: List<Stay> = staysStore.load(); private var staysSaved = 0L
     @Synchronized private fun stay(all: List<Stay>, now: Long = System.currentTimeMillis()) {
         if (all === stays) return; val more = all.size != stays.size || all.lastOrNull()?.let { it.place != stays.last().place || it.open != stays.last().open } == true
-        stays = Stays.prune(all, now); if (more || now - staysSaved !in 0 until 5 * 60_000L) { staysStore.save(stays); staysSaved = now }
+        stays = Stays.prune(all, now); if (more || now - staysSaved !in 0 until 5 * 60_000L) { staysStore.save(stays); staysSaved = now; LeaveSoon.plan(app, if (staysStore.on) stays else emptyList(), now) }
         _state.update { it.copy(stays = if (staysStore.on) stays else null) }
     }
     /** What this look says about being somewhere. Asleep is still at the place; walking, the car and not knowing are not. */
@@ -111,8 +111,9 @@ class IdentityManager(private val app: UltimateApp) {
     }
     fun keepStays(on: Boolean) {
         staysStore.on = on; if (on) noteStay(tracker.currentDecision, System.currentTimeMillis()) else stay(Stays.close(stays))
-        staysStore.save(stays); _state.update { it.copy(stays = if (on) stays else null) }
+        staysStore.save(stays); LeaveSoon.plan(app, if (on) stays else emptyList()); _state.update { it.copy(stays = if (on) stays else null) }
     }
+    fun tapToLeave(on: Boolean) = LeaveSoon.set(app, on, if (staysStore.on) stays else emptyList())
     val keptStays get() = stays.isNotEmpty()
     fun forgetStays() { stay(emptyList()); staysStore.save(emptyList()) }
 
