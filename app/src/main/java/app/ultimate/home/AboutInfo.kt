@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("3.96.0", listOf(
+            "All the AI models on your phone are now on one page.",
+            "AI models shows what each download is for, how much space it takes, who made it and when it last worked. Get, stop or remove any of them there. It's in Settings under App and AI, and in search.",
+            "Before anything goes, it says what stops working without it. Your chats, journal and transcripts always stay.",
+            "The small models that come inside the app are listed too, so you know everything that's in there.",
+            "Your watch can show a QR code: make one on your phone, tap Show on my watch, and someone can scan your Wi-Fi or contact from your wrist. It stays there without your phone. Watch 1.44.0.",
+        ), tries = listOf("models", "qr")),
         Entry("3.95.0", listOf(
             "Recordings can now show who said what.",
             "Open a transcript and tap Find who said what. Your phone tells the voices apart and marks every line as Speaker 1, 2, 3. Tap a name to change it. It needs a 33 MB download, once, and never knows who someone is by itself. In Ultimate+.",
