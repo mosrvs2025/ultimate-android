@@ -12,8 +12,8 @@ class DrainTest {
 
     @Test fun comparesWithAndWithout() {
         val l = run(0, 10, 90, 4, setOf("Finger taps")) + Sip(11 * h, 60, true, emptySet()) + run(12 * h, 20, 100, 2, emptySet()); val s = Drain.seen(l)
-        assertEquals(30.0, s.all!!.hours, 0.01); assertEquals(80 / 30.0, s.all!!.perHour, 0.01); assertEquals("4.0% an hour with it, 2.0% without", Drain.words(s.parts.single()))
-        assertEquals("2.7% an hour, over 30 h; Finger taps: 4.0% an hour with it, 2.0% without; on now: nothing", Drain.tell(l))
+        assertEquals(30.0, s.all!!.hours, 0.01); assertEquals(80 / 30.0, s.all!!.perHour, 0.01); assertEquals("4.0% an hour, 2.0% without", Drain.words(s.parts.single()))
+        assertEquals("2.7% an hour, over 30 h; Finger taps: 4.0% an hour, 2.0% without; on now: nothing", Drain.tell(l))
     }
     @Test fun saysNothingTooEarly() {
         assertEquals(null, Drain.tell(run(0, 7, 90, 3, emptySet()))); assertEquals(null, Drain.tell(emptyList()))

@@ -8,6 +8,9 @@ class HomeSpacesTest {
     private fun two(c: Comes = Comes.Never) = SpaceMath.add(SpaceBook(), " Work ", home)!!.let { b -> b.copy(all = b.all.map { if (it.id == "s2") it.copy(comes = c) else it }) }
     @Test fun theFirstOneYouMakeMakesTwo() { val b = two(); assertEquals(listOf("Home", "Work"), b.all.map { it.name }); assertEquals(SpaceMath.FIRST, b.now); assertEquals(home, b.all[0].state); assertEquals(setOf(7, 9), SpaceMath.widgets(home))
         assertTrue("one widget can't sit in two", SpaceMath.widgets(b.all[1].state).isEmpty()); assertEquals("the rest is the same", "Lists", b.all[1].state["homeStyle"]); assertNull(SpaceMath.add(b, "  ", home)) }
+    @Test fun youCanSayWhichOne() { val b = SpaceMath.add(two(), "Late evening", home)!!
+        assertEquals("Work", SpaceMath.named(b, "work")?.name); assertEquals("Late evening", SpaceMath.named(b, "evening")?.name); assertEquals("Home", SpaceMath.named(b, "home")?.name); assertEquals("the next one", "Work", SpaceMath.named(b, "")?.name)
+        assertNull(SpaceMath.named(b, "parking")); assertNull("two could be meant", SpaceMath.named(SpaceMath.add(b, "Work late", home)!!, "late")) }
     @Test fun noMoreThanSix() { var b = SpaceBook(); while (true) b = SpaceMath.add(b, "One more", home) ?: break; assertEquals(SpaceMath.MOST, b.all.size); assertEquals(SpaceMath.MOST, b.all.map { it.id }.toSet().size) }
     @Test fun leavingKeepsHowItIsNow() { val now = home + ("homeStyle" to "Grid"); val b = SpaceMath.go(two(), "s2", now)!!; assertEquals("s2", b.now); assertEquals(now, b.all[0].state); assertNull("already there", SpaceMath.go(b, "s2", now)); assertNull(SpaceMath.go(b, "gone", now)); assertEquals(SpaceMath.FIRST, SpaceMath.after(b)!!.id); assertNull(SpaceMath.after(SpaceBook())) }
     @Test fun neverTheOneYouAreIn() { val b = two(); assertEquals(b, SpaceMath.remove(b, b.now)); assertEquals(1, SpaceMath.remove(b, "s2").all.size) }

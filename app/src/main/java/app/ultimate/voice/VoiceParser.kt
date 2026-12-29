@@ -45,6 +45,8 @@ sealed interface Say {
     /** What the newest version of this app can do. */
     /** The report about the app and him, to read and send yourself. */
     data object Report : Say
+    /** Into the home screen called [name], or the next one when it is empty. */
+    data class Space(val name: String) : Say
     data object News : Say
     /** The day as a short film: today's, or yesterday's. */
     data class Episode(val yesterday: Boolean = false) : Say
@@ -95,6 +97,7 @@ class VoiceParser(apps: List<AskName>) {
         if (TRY.matches(bare)) return Say.Try
         if (NEWS.matches(bare)) return Say.News
         if (REPORT.matches(bare)) return Say.Report
+        SPACE.matchEntire(bare)?.let { m -> return Say.Space(m.groupValues[1].trim().takeIf { it !in setOf("next", "other", "another", "different") }.orEmpty()) }
         if (WARDROBE.matches(bare)) return Say.Wardrobe
         if (app.ultimate.lens.Lens.asked(t)) return Say.Look
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
@@ -319,6 +322,7 @@ class VoiceParser(apps: List<AskName>) {
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
         private val FRAME = Regex("(?:start|open|show|show me|turn on|be|become|turn into|make this(?: phone)?) (?:a |the |my )?(?:living |photo |picture )?frame|(?:show me |show |play )(?:my |the )?(?:photo|picture)s? ?(?:frame|slide ?show)|living frame|(?:photo|picture) frame")
         private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
+        private val SPACE = Regex("(?:please )?(?:go|switch|change|turn|move|jump|swap)(?: me)?(?: back)?(?: over)? (?:to |into )?(?:(?:my|the|a|an) )?(.{1,24}?)(?: home)? (?:space|home ?screen|home page)")
         private val REPORT = Regex("(?:run|make|give me|show me|create|open|write|get me|i want|build)(?: me)? (?:a |the |my |your |another )?(?:usage |app |alfie |feedback )?report(?: (?:on|about|for) (?:you|yourself|alfie|the app|this app|claude))?")
         private val NEWS = Regex("(?:so )?(?:what s|what is|whats|anything|tell me what s|show me what s) new(?: (?:with you|in (?:here|the app|this app|this version|this update|the (?:new|latest|last) (?:version|update)|ultimate)|with (?:the app|this app|ultimate|this update)|today|now))?|what (?:changed|did you (?:learn|get)|can you do now)(?: in (?:the|this)(?: new| latest| last)? (?:update|version))?|what s in (?:the|this)(?: new| latest| last)? (?:update|version)|(?:what are|show me|tell me about) (?:the |your )?(?:new|latest) (?:features|things|stuff|updates?)|what version (?:are you|is this|am i on)|release notes")
         private val TRY = Regex("(?:try|test) (?:it|things|stuff|everything|(?:the |some )?new (?:things|stuff|features|ones?))(?: out)?(?: with (?:me|you))?|what (?:should|can|could) i (?:try|test)(?: out)?(?: (?:next|first|now|today))?|what (?:haven t i|have i not) (?:tried|tested)(?: yet)?|what s (?:left|next) to (?:try|test)")

@@ -35,7 +35,7 @@ object Drain {
         return Seen(rate(steps), parts.sortedByDescending { it.on.perHour - it.off.perHour })
     }
     fun rate(v: Double) = String.format(Locale.US, "%.1f%%", v)
-    fun words(p: Part) = "${rate(p.on.perHour)} an hour with it, ${rate(p.off.perHour)} without"
+    fun words(p: Part) = "${rate(p.on.perHour)} an hour, ${rate(p.off.perHour)} without"
     /** One line for the phone's report. */
     fun tell(l: List<Sip>): String? { val s = seen(l); val a = s.all ?: return null
         return "${rate(a.perHour)} an hour, over ${Math.round(a.hours)} h" + s.parts.joinToString("") { "; ${it.name}: ${words(it)}" } + "; on now: " + l.last().on.joinToString().ifEmpty { "nothing" } }

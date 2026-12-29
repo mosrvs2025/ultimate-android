@@ -1,5 +1,6 @@
 package app.ultimate.watch
 
+import app.ultimate.insights.WatchDrain
 import android.content.Context
 import app.ultimate.keeps.Keeps
 import app.ultimate.UltimateApp
@@ -68,7 +69,7 @@ object WatchLink {
             p.getOrNull(1)?.toLongOrNull()?.let { watchVersion.value = it to (p.getOrNull(2) ?: "?"); Thread { runCatching { WatchUpdater.met(app, it) } }.start() }
             return
         }
-        if (text.startsWith("drain:")) { app.ultimate.insights.WatchDrain.keep(app, text.removePrefix("drain:"), now); return }
+        if (text.startsWith("drain:")) { WatchDrain.keep(app, text.removePrefix("drain:"), now); return }
         if (text == "update:please") { WatchUpdater.start(app); return }
         if (text.startsWith("update:")) { updateStatus.value = text.removePrefix("update:"); if (text == "update:installed") watchVersion.value = null; return }
         // "Save this moment" is pressed on the watch each time, so it isn't behind that switch either.

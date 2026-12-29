@@ -141,3 +141,11 @@ The rule: what is looked up again and again, is looked up only while its page is
 - **Watch beacon**: four signals a second while the watch is lit, one otherwise. **Heart rate**: follows the phone's own messages about a recording instead of looking every 10 s, and never measures when only walking is shared.
 - **Watch, More, Battery** (`BatteryActivity.kt`) lists what goes on after you leave the app, with a switch each. Something new that runs in the background gets a line in `Runs`.
 - **Report for Claude** has the battery use of the last 24 hours, with the screen off, and which of our services run.
+
+## What the watch really uses (4.2.0)
+
+`DrainLog` writes down how full the watch is, whether it charges and which of `Runs` are on, about every half hour. The alarm doesn't wake the watch: it waits until something else does. A week is kept, on the watch. Every six hours one line goes to the phone, for the report for Claude.
+
+`Drain` compares the hours a part was on with the hours it was off, from 8 hours of each on, and leaves out charging, holes of more than 8 hours and stretches in which it was switched. It is a comparison and no proof: a day at work and a night in bed differ in more than one switch.
+
+Finger taps no longer feel for knocks when no finger was taught.

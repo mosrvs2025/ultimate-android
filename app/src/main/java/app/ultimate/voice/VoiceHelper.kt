@@ -1,5 +1,8 @@
 package app.ultimate.voice
 
+import app.ultimate.launcher.goSpaceFromAfar
+import app.ultimate.launcher.SpaceMath
+import app.ultimate.launcher.LauncherRepo
 import app.ultimate.weather.WeatherStore
 import app.ultimate.weather.WeatherTalk
 import app.ultimate.keeps.KeepTalk
@@ -64,7 +67,6 @@ import app.ultimate.edge.EdgeControls
 import app.ultimate.launcher.AI_APPS
 import app.ultimate.launcher.AskState
 import app.ultimate.launcher.HomeNotes
-import app.ultimate.launcher.LauncherRepo
 import app.ultimate.launcher.SceneReader
 import app.ultimate.launcher.runQuick
 import app.ultimate.launcher.startMusic
@@ -136,6 +138,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
 
     /** You ask from your watch and the phone may be in your pocket: answers, notes, reminders and music, and nothing that opens or calls. Also for what his brain makes of your words. */
     var afar = false
+    /** Whether he may change your home from here. The watch needs its switch for that. */
+    var mayStep: () -> Boolean = { true }
     suspend fun run(s: Say): VoiceReply = if (afar && !FromAfar.fits(s)) VoiceReply("That one needs your phone") else does(s)
     private fun name(s: Say) = when (s) { is Say.Question -> "a question"; is Say.Go -> "directions"; is Say.Open -> "opening an app"; is Say.Play, is Say.Media, is Say.Volume -> "music"; is Say.Call -> "a call"; is Say.Film -> "recording"; is Say.Remind, is Say.Note, is Say.Journal -> "something to keep"; is Say.Control -> "a switch"; else -> "a command" }
     private suspend fun does(s: Say): VoiceReply { took = if (routed) "a guess at ${name(s)}" else name(s); return act(s) }
@@ -163,6 +167,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.News -> news()
         Say.Try -> trying()
+        is Say.Space -> space(s.name)
         Say.Report -> VoiceReply("Your report", "Test me, mark what went wrong, then copy it", spoken = "Here's your report.", done = true) { AlfieLog.door.value = true; open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }
         Say.Wardrobe -> { Fresh.did(app, "wardrobe"); VoiceReply("Dress me up", "Outfits, colors, my name and how I talk", done = true) { tool("orb") } }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
@@ -427,6 +432,18 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         else VoiceReply(if (calls.isEmpty()) a.title else "Which one?", if (calls.isEmpty()) a.detail else "", calls, a.need)
     }
 
+    /** Another of your home screens. It says so there too, with the way back. */
+    private suspend fun space(name: String): VoiceReply = withContext(Dispatchers.Main) {
+        if (!mayStep()) return@withContext VoiceReply("Turn on Watch controls the phone first", "On your phone: Ultimate+, Watch.")
+        val repo = LauncherRepo.shared(app); val b = repo.spaces.book.value
+        if (b.all.size < 2) return@withContext VoiceReply("You have one home so far", "Spread two fingers on home to make another, like one for work.")
+        val to = SpaceMath.named(b, name) ?: return@withContext VoiceReply("Which one?", if (b.all.size == 2 && name.isEmpty()) "" else "There's none called $name.", b.all.filter { it.id != b.now }.map { s -> AskRow(s.name, "", null) { step(repo, s.id) } }, spoken = "Which one?")
+        if (to.id == b.now) return@withContext VoiceReply("You're in ${to.name}", done = true)
+        repo.goSpaceFromAfar(to.id); Fresh.did(app, "spaces"); Fresh.did(app, "say-space"); VoiceReply(to.name, "Your home is changed", spoken = "Here's ${to.name}.", done = true) { home() }
+    }
+    private fun step(repo: LauncherRepo, id: String) { repo.goSpaceFromAfar(id); Fresh.did(app, "say-space"); home() }
+    private fun home() = open(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))
+
     // ---- questions
 
     /** His camera, while it is open in the card. */
@@ -445,8 +462,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             return VoiceReply("Cleared this voice conversation")
         }
         if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
-        // Without his brain the phone still knows the number.
-        if (LocalChat.engine?.ready(app) != true) NotesReader.lead(app, text)?.let { (words, from) -> history.record(text, words, android.os.SystemClock.elapsedRealtime()); return VoiceReply("", words, listOf(row(from)), spoken = words) }
+        // A plain number comes from the phone at once. With his brain he adds a word to it.
+        NotesReader.lead(app, text)?.let { (words, from) -> if (LocalChat.engine?.ready(app) == true) return chat(text); history.record(text, words, android.os.SystemClock.elapsedRealtime()); return VoiceReply("", words, listOf(row(from)), spoken = words) }
         // "Why am I so tired?" is answered from your days, also without a brain. "No, that's wrong" takes it back.
         LinkMemory.tell(app, text)?.let { (words, from) -> history.record(text, words, android.os.SystemClock.elapsedRealtime())
             return VoiceReply("", words, if (from.isEmpty()) emptyList() else from.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } } + if (BuildConfig.HAS_LOCAL_AI) listOf(AskRow("See what goes with what", "", null) { open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("mind", true)) }) else emptyList(), spoken = words) }
