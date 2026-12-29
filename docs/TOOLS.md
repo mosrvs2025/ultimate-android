@@ -1,6 +1,6 @@
 # Every tool
 
-**65** in Ultimate+, **50** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**71** in Ultimate+, **54** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -13,6 +13,7 @@
 | **Charging animation** | What happens when you plug in | yes |
 | **Clean up** | Swipe, de-duplicate and free space | yes |
 | **Clipboard** | Everything you copied, kept and searchable | yes |
+| **Cut out and erase** | Touch a thing in a photo to lift it out or make it vanish. No watermark, nothing uploaded | yes |
 | **Declutter** | Drop unused apps and ones Ultimate already does | yes |
 | **Drive** | Drive mode with big buttons, your speed and a dash cam that keeps the clip when something happens | yes |
 | **Echo** | Feel movement near the phone, with sound you can't hear | yes |
@@ -20,10 +21,12 @@
 | **Files** | Browse, organise and install from your storage | yes |
 | **Focus** | A little companion that keeps you on task | yes |
 | **Gesture Studio** | Every sense on one screen: teach a gesture once and the phone, watch and Echo all learn it | yes |
+| **GIFs and memes** | Turn a bit of video into a GIF, or put words on a picture. No watermark | yes |
 | **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
 | **Hologram** | Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box | yes |
 | **Home screen** | A calm home with a liquid letter rail | yes |
 | **Journal** | Write, talk or tap your day. Every day you do becomes a star | yes |
+| **Karaoke** | Take the voice out of any song and sing it yourself, or keep only the voice |  |
 | **Keepsakes** | Moments you saved, still beating | yes |
 | **Keyboard** | Your own keyboard, in every app | yes |
 | **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
@@ -33,11 +36,13 @@
 | **Network scanner** | Every device on your Wi-Fi and what it exposes |  |
 | **Notification history** | Search every notification, even unsent ones | yes |
 | **Octopus Mesh** | Your devices find each other, share sensors and work |  |
+| **Old photo fixer** | Make small, blurry and faded pictures large and clear again. The original stays |  |
 | **Phone checkup** | Security, privacy and what your apps can reach | yes |
 | **Photos** | Resize, crop and remove location from photos | yes |
 | **Places** | Knows if you're home, at work or in the car, and does what you want there | yes |
 | **Playground** | Play a piano on your desk, draw in the air, put stickers on your face | yes |
 | **Pluck** | Extract any app's APK and see what's inside | yes |
+| **QR codes** | See where a code really goes before you open it, and make your own. No ads in between | yes |
 | **Recipes** | Chain tools together and automate them | yes |
 | **Recorder** | Record voice or music, even with the screen off | yes |
 | **Room scan** | Scan a room in 3D, measure it, and remember it |  |
@@ -63,6 +68,7 @@
 | **Today's Episode** | Your real day as a short film, told by your helper | yes |
 | **Traffic inspector** | See who your apps talk to, live |  |
 | **Tune** | Speed, battery and thermal coach — no root | yes |
+| **Tuner and metronome** | Tune a guitar, bass, ukulele, violin or your voice, and keep the beat, also on your wrist | yes |
 | **Video to audio** | Pull the sound out of a video as MP3, plus cut, convert, speed up and join audio | yes |
 | **Walk with friends** | Tell your friends in Discord or Telegram when you start walking |  |
 | **Watch** | Control the phone from your watch: flick, twist and shake, or tap its buttons |  |
