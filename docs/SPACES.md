@@ -21,6 +21,10 @@ Spaces on the watch shows them round the edge in their own colours. Turn the cro
 
 `SpaceMath` is plain logic: adding, going, and what should happen when a moment begins or ends. `LauncherRepo.goSpace` writes home down as it is, and puts on the other one, with the same strings How it was uses.
 
+## Saying it (4.2)
+
+"Go to my work space", "switch to the evening home screen", "next space". `SpaceMath.named` finds the one you mean: its name, or the only one with that word in it. When it could be two, he asks. From the watch it needs "Watch controls the phone", like tapping one there.
+
 ## Not there
 
 - The wallpaper picture is Android's and the same everywhere. Each space has its own background and colours.

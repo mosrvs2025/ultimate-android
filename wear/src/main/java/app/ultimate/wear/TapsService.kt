@@ -75,6 +75,8 @@ class TapsService : Service() {
         val n = Notification.Builder(this, CHANNEL).setSmallIcon(R.mipmap.ic_launcher).setContentTitle("Finger taps").setContentText("Feels for a double tap while this screen is lit.").setOngoing(true)
             .addAction(Notification.Action.Builder(null, "Stop", stop).build()).build()
         runCatching { if (Build.VERSION.SDK_INT >= 34) startForeground(ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_HEALTH) else startForeground(ID, n) }.onFailure { stopSelf(); return START_NOT_STICKY }
+        // Nothing taught: every knock would be felt for nothing.
+        if (model.value == null) { stopSelf(); return START_NOT_STICKY }
         follow(getSystemService(PowerManager::class.java)?.isInteractive == true); return START_STICKY
     }
     override fun onDestroy() { runCatching { unregisterReceiver(screen) }; follow(false); super.onDestroy() }
@@ -97,7 +99,7 @@ class TapsService : Service() {
 
         fun fromPhone(c: Context, text: String) {
             if (!text.startsWith("taps:")) return
-            TapWire.readModel(text)?.let { m -> val some = m.fingers.isNotEmpty(); runCatching { if (some) file(c).writeText(text) else file(c).delete() }; model.value = m.takeIf { some }; if (!some && on(c)) set(c, false); if (some) PhoneLink(c).send("taps:got:${m.fingers.size}"); return }
+            TapWire.readModel(text)?.let { m -> val some = m.fingers.isNotEmpty(); runCatching { if (some) file(c).writeText(text) else file(c).delete() }; model.value = m.takeIf { some }; if (!some && on(c)) set(c, false) else if (some && on(c)) start(c); if (some) PhoneLink(c).send("taps:got:${m.fingers.size}"); return }
             when (text) { TapWire.DONE -> feel(c, VibrationEffect.EFFECT_TICK); TapWire.LOCKED -> { state.value = "Turn on the switch in Watch, on your phone"; feel(c, VibrationEffect.EFFECT_HEAVY_CLICK) } }
         }
         internal fun feel(c: Context, effect: Int) { runCatching { c.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(effect)) } }

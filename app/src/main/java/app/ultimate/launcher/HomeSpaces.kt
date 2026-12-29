@@ -59,6 +59,12 @@ internal object SpaceMath {
         if (id == b.now || b.all.none { it.id == id }) return b
         val all = b.all.filter { it.id != id }; return b.copy(all = all, came = b.came?.takeIf { it != id }, from = b.from?.takeIf { it != id })
     }
+    /** The space somebody means by [said]: its name, or the only one that begins like it or has it in it. The next one for nothing. */
+    fun named(b: SpaceBook, said: String): HomeSpace? {
+        fun n(s: String) = s.lowercase(java.util.Locale.ROOT).replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+        val t = n(said)
+        if (t.isEmpty()) return after(b)
+        return b.all.firstOrNull { n(it.name) == t } ?: b.all.filter { n(it.name).startsWith(t) || t.length > 2 && " $t " in " ${n(it.name)} " || n(it.name).length > 2 && " ${n(it.name)} " in " $t " }.singleOrNull() }
     fun after(b: SpaceBook): HomeSpace? = if (b.all.size < 2) null else b.all[(b.all.indexOfFirst { it.id == b.now } + 1).mod(b.all.size)]
 
     fun applies(c: Comes, s: SpaceSigns): Boolean = when (c) {

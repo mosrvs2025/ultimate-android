@@ -58,7 +58,7 @@ object WatchAlfie : Travel.Place {
         job = scope.launch {
             val awake = a.getSystemService(android.os.PowerManager::class.java).newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ultimate:alfie-wrist").apply { acquire(60_000) }
             try {
-                val h = helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; helper = it }; h.look()
+                val h = helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; it.mayStep = { WatchLink.enabled(a) }; helper = it }; h.look()
                 val told = withTimeoutOrNull(50_000) { try { h.run(h.understand(listOf(said))).let { FromAfar.short(it.title, it.detail, 420) } } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null } }
                 WatchLink.sendToWatch(a, "alfie:told:" + (told?.ifBlank { null } ?: "I lost my train of thought. Ask me again?"))
             } finally { if (awake.isHeld) awake.release() }
@@ -82,7 +82,7 @@ object WatchAlfie : Travel.Place {
             // Thrown through the edge of the watch: in here, or word back why not.
             "hop" -> Travel.hop(a, id, label, p.getOrNull(2), p.getOrNull(3)).let { WatchLink.sendToWatch(a, if (it == null) "alfie:there" else "alfie:stay:$it") }
             // You started talking to your wrist: he gets ready while you do.
-            "hear" -> scope.launch { (helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; helper = it }).wake() }
+            "hear" -> scope.launch { (helper ?: VoiceHelper(a, LauncherRepo.shared(a)).also { it.afar = true; it.mayStep = { WatchLink.enabled(a) }; helper = it }).wake() }
             "ask" -> asked(a, text.removePrefix("alfie:ask:").trim().take(400))
             "in" -> { open = true; answer?.complete(null) }
             "no" -> { open = false; answer?.complete(text.removePrefix("alfie:no:").ifEmpty { "it can't" }) }

@@ -9,5 +9,6 @@ local.properties
 .kotlin/
 app/src/main/cpp/needle/
 app/.cxx/
-app/src/vision/assets/
+app/src/vision/assets/*
+!app/src/vision/assets/towns.txt
 app/src/ultimateplus/assets/

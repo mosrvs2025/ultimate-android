@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.2.0
+- Ask me for a number and you get the number, exactly and right away.
+- How long did I sleep, how many steps, how long was I on my phone: your phone reads it from its own records and compares it with your usual. I only add a few words.
+- I stop when I have said it. No more made up question at the end of every answer about your day.
+- Weather for the place you want. Tap the weather on home: it now says which town it is for, and Change lets you pick any other, or follow your phone again.
+- Ask me about the weather in Paris, or any other town, and I look there. Names of towns come from a list on your phone.
+- Say go to my work space, or next space, and your home screen changes. It works from your watch too.
+- Your watch now measures its battery. More, then Battery shows how much goes in an hour, and after a day or so what each switch costs, with it and without. Watch 1.50.0.
+- The report for Claude has your watch's battery in it as well.
+
 ## 4.1.0
 - Talking with me feels smoother now, and I stop guessing where you want to go.
 - Ask about your day and what the phone found shows right away, while I look for the words. My card glides instead of jumping.

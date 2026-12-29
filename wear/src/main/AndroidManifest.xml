@@ -125,6 +125,8 @@
         <service android:name=".TapsService" android:exported="false" android:foregroundServiceType="health" />
         <activity android:name=".TapsActivity" android:exported="false" android:theme="@style/Pad" android:taskAffinity="" />
         <service android:name=".WandService" android:exported="false" android:foregroundServiceType="health" />
+        <!-- Notes the battery while the watch is awake anyway, for the Battery page. -->
+        <receiver android:name=".DrainLog" android:exported="false" />
         <receiver android:name=".WaveBoot" android:exported="false"><intent-filter><action android:name="android.intent.action.BOOT_COMPLETED" /></intent-filter></receiver>
         <service android:name=".HeartService" android:exported="false" android:foregroundServiceType="health" />
     </application>

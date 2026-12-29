@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -89,11 +90,12 @@ internal fun roomToAsk() = androidx.compose.ui.platform.LocalConfiguration.curre
 internal fun WeatherLine(modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val c = LocalContext.current; val look = LocalLook.current; remember(c) { WeatherStore.load(c); true }
     val on by WeatherStore.allowed.collectAsState(); val w by WeatherStore.flow.collectAsState(); val f by WeatherStore.fahrenheit.collectAsState(); if (!WeatherStore.can || on == false || SkyFixed.none) return
+    val chosen by WeatherStore.chosen.collectAsState(); val here by WeatherStore.here.collectAsState()
     val wall by rememberWallClock(); val now = SkyFixed.at ?: wall; val spot = WeatherStore.spot(now); val day = SkyMath.sun(now, spot).up
     if (on == null) { if (!roomToAsk()) return; Row(modifier.clip(RoundedCornerShape(14.dp)).background(look.fg.copy(alpha = 0.08f)).clickable(onClick = onOpen).padding(start = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(20.dp)) { airSign(Air.Part, true, 0.5f, Color.White) }; Spacer(Modifier.width(8.dp)); Text("Weather here?", color = look.fg, fontSize = 14.sp, fontFamily = look.face)
         Box(Modifier.size(40.dp).clip(RoundedCornerShape(20.dp)).clickable { WeatherStore.allow(c, false) }, Alignment.Center) { Icon(Icons.Rounded.Close, "No weather", Modifier.size(16.dp), tint = look.dim) } }; return }
-    val line = w?.let { WeatherTalk.line(it, now, day, f, ZoneId.systemDefault(), h24()) } ?: return; val air = w?.around(now)?.air ?: return
+    val line = w?.let { WeatherTalk.line(it, now, day, f, WeatherStore.zone(), h24(), chosen?.let { t -> "in ${t.name}" } ?: here) } ?: return; val air = w?.around(now)?.air ?: return
     Row(modifier.clip(RoundedCornerShape(14.dp)).clickable(onClick = onOpen).padding(vertical = 5.dp).semantics(mergeDescendants = true) { contentDescription = "Weather: $line" }, verticalAlignment = Alignment.CenterVertically) {
         Canvas(Modifier.size(22.dp)) { airSign(air, day, SkyMath.phase(now), Color(0xFFE6ECF7)) }; Spacer(Modifier.width(8.dp))
         Text(line, color = look.fg.copy(alpha = 0.92f), fontSize = 14.sp, fontFamily = look.face, maxLines = 2, overflow = TextOverflow.Ellipsis) }
@@ -103,19 +105,28 @@ internal fun WeatherLine(modifier: Modifier = Modifier, onOpen: () -> Unit) {
 @Composable
 internal fun WeatherPage(sky: Boolean, onSky: (Boolean) -> Unit, onClose: () -> Unit) = Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
     val c = LocalContext.current; val scope = rememberCoroutineScope(); val on by WeatherStore.allowed.collectAsState(); val w by WeatherStore.flow.collectAsState(); val f by WeatherStore.fahrenheit.collectAsState()
-    val now = remember { SkyFixed.at ?: System.currentTimeMillis() }; val zone = ZoneId.systemDefault(); val h24 = h24(); var lost by remember { mutableStateOf(false) }; var asking by remember { mutableStateOf(false) }
-    fun look() { asking = true; scope.launch { lost = !WeatherStore.refresh(c, force = true); asking = false } }
+    val now = remember { SkyFixed.at ?: System.currentTimeMillis() }; val chosen by WeatherStore.chosen.collectAsState(); val near by WeatherStore.here.collectAsState(); var picking by remember { mutableStateOf(false) }
+    val zone = remember(chosen, w) { WeatherStore.zone() }; val h24 = h24(); var lost by remember { mutableStateOf(false) }; var asking by remember { mutableStateOf(false) }
+    fun look() { if (SkyFixed.at != null) return; asking = true; scope.launch { lost = !WeatherStore.refresh(c, force = true); asking = false } }
+    fun pick(t: app.ultimate.weather.Town?) { picking = false; if (on != true) WeatherStore.allow(c, true); if (t != null) Fresh.did(c, "place"); WeatherStore.choose(c, t); look() }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { look() }
     LaunchedEffect(Unit) { if (on == true) { Fresh.did(c, "weather"); if (SkyFixed.at == null) WeatherStore.refresh(c) } }
     val spot = WeatherStore.spot(now); val day = SkyMath.sun(now, spot).up; val dim = Color(0xFFB8C6E4)
-    Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(Brush.verticalGradient(if (day) listOf(Color(0xFF17427F), Color(0xFF122446)) else listOf(Color(0xFF17193F), Color(0xFF0B1024)))).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(16.dp)) {
+    val back = Brush.verticalGradient(if (day) listOf(Color(0xFF17427F), Color(0xFF122446)) else listOf(Color(0xFF17193F), Color(0xFF0B1024)))
+    if (picking) { PlacePicker(back, dim, { picking = false }) { t -> if (t == null && !ShiftKeeper.mayPlace(c)) { picking = false; if (on != true) WeatherStore.allow(c, true); WeatherStore.choose(c, null); ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) } else pick(t) }; return@Dialog }
+    Column(Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().clip(RoundedCornerShape(30.dp)).background(back).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(16.dp)) {
         val here = w?.around(now)
+        if (on == true) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color.White.copy(alpha = 0.10f)).clickable { picking = true }.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Place, null, Modifier.size(20.dp), tint = Color.White); Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) { Text(chosen?.label() ?: near?.replaceFirstChar { it.uppercase() }?.removePrefix("In ") ?: "Where you are", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(if (chosen != null) "The place you picked" else "Where this phone is, roughly", color = dim, fontSize = 12.sp) }
+            Text("Change", color = Color(0xFF9FD0FF), fontSize = 14.sp, fontWeight = FontWeight.Medium) }
         if (on != true) {
             Text("The weather where you are", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
             Text("It shows under your clock, and home's sky does what the real one does. For that, your place, rounded to about a kilometre, is sent to Open-Meteo, a free weather service. Nothing else is, and only while you look at home.", color = dim, fontSize = 14.sp, lineHeight = 20.sp)
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.core.alive.Button({ WeatherStore.allow(c, true); if (ShiftKeeper.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Show it") }; TextButton({ WeatherStore.allow(c, false); onClose() }) { Text("No thanks") } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { app.ultimate.core.alive.Button({ WeatherStore.allow(c, true); if (ShiftKeeper.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Show it") }; TextButton({ picking = true }) { Text("Pick a place") }; TextButton({ WeatherStore.allow(c, false); onClose() }) { Text("No thanks") } }
         } else if (here == null) {
-            Text(if (asking) "Looking outside\u2026" else if (lost) "Android won't say where this phone is. Turn Location on, or allow it for this app." else "No answer from the weather service yet. Are you online?", color = Color.White, fontSize = 16.sp)
+            Text(if (asking) "Looking outside\u2026" else if (lost) "Android won't say where this phone is. Turn Location on, or pick a place above." else "No answer from the weather service yet. Are you online?", color = Color.White, fontSize = 16.sp)
             if (!asking) TextButton({ if (ShiftKeeper.mayPlace(c)) look() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) }) { Text("Try again") }
         } else { val v = w!!
             Row(verticalAlignment = Alignment.CenterVertically) { Canvas(Modifier.size(72.dp)) { airSign(here.air, day, SkyMath.phase(now), Color(0xFFE6ECF7)) }; Spacer(Modifier.width(14.dp))

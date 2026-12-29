@@ -225,3 +225,12 @@ Rules read the sentence (`make/Chain.kt`), not the model.
 - **"Not what I meant"** under an answer marks it for the report.
 
 **Report for Claude** (say "run a report", or Settings, where the version is): Test asks him six made-up questions and times them. The report has what is installed, how long his last turns took, what you marked, crashes, tools you use and battery use. What was said to him is left out unless you switch it on, and is never kept when chats aren't kept or the phone was locked. It is only sent if you copy or share it yourself.
+
+## Exact numbers (4.2.0)
+
+Tried with his real brain on a computer, eleven made-up questions with the notes in front of him: he answered four of the number questions around the number or wrong ("nine thousand twelve hundred steps"). Telling him to start with the number didn't help. So:
+
+- **The phone says the number.** `Lookup.lead` takes a question that asks for one measure and names one or two stretches of time, and nothing else. A name, a place or "why" in it goes to him as before. The answer has the number and how it compares with your usual. Today is never compared, because it isn't over.
+- **He adds a few words**, at most 15, from a short instruction (`BrainTalk.REMARK`). `BrainTalk.remark` drops anything with a number, a question or too much in it, and after six seconds the answer goes without. On the computer that took about a second.
+- **Answers about you end when they are said.** A question hung on the end is taken off. In ordinary talk he still asks.
+- **"Note"** as a guess by his brain needs a word that asks for one. "I accidentally hit something" is no note.

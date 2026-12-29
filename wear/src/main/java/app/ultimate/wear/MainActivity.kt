@@ -42,7 +42,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun WatchScreen(link: PhoneLink, sky: WatchSky) {
-    val c = LocalContext.current; LaunchedEffect(Unit) { Alfie.load(c); Share.follow(c); if (WaveService.on(c)) WaveService.start(c); if (WandService.on(c)) WandService.start(c); if (TapsService.on(c)) TapsService.start(c) }
+    val c = LocalContext.current; LaunchedEffect(Unit) { DrainLog.start(c); Alfie.load(c); Share.follow(c); if (WaveService.on(c)) WaveService.start(c); if (WandService.on(c)) WandService.start(c); if (TapsService.on(c)) TapsService.start(c) }
     WristEngine(link, hears = true)
     var asked by remember { mutableIntStateOf(0) }; val now = rememberNow(link, asked); val recording by StepActivity.phoneRecording.collectAsState(); val until by Wrist.streamUntil.collectAsState(); val felt by Wrist.last.collectAsState()
     var time by remember { mutableLongStateOf(System.currentTimeMillis()) }; WhileHere { while (true) { time = System.currentTimeMillis(); delay(60_000 - time % 60_000 + 50) } }; val hour = remember(time) { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
