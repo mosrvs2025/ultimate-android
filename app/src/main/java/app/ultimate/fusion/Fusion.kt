@@ -237,6 +237,8 @@ class FusedPath(val t: DoubleArray, val e: DoubleArray, val n: DoubleArray, val 
             // walk back and forth draws a scribble; GPS knows which way the line runs, steps know how far you went.
             val steps = live.firstOrNull { it.name == "inertial steps" }
             val camera = live.firstOrNull { it.name == "camera tracking" }
+            val uncertain = (steps as? PdrSource)?.result?.steps.orEmpty()
+                .filter { it.carryChange }.mapTo(HashSet()) { kotlin.math.ceil(it.t).toInt() }
             val gpsGood = gps != null && gps.absSigma <= 12.0
             while (t + 1.0 <= durationS + 1e-9) {
                 val t1 = t + 1.0
@@ -268,7 +270,10 @@ class FusedPath(val t: DoubleArray, val e: DoubleArray, val n: DoubleArray, val 
                         val d = f.turn(b[0] - a[0], b[1] - a[1])
                         val len = hypot(d[0], d[1])
                         if (len / 1.0 > 12.0) continue // a jump, not a movement
-                        cx += d[0]; cy += d[1]; ts += t1; es += cx; ns += cy; who += s.name; moved = true; break
+                        cx += d[0]; cy += d[1]; ts += t1; es += cx; ns += cy; who +=
+                            if (s === steps && t1.toInt() in uncertain) "inertial steps (phone tilted, direction uncertain)"
+                            else s.name
+                        moved = true; break
                     }
                 }
                 if (!moved) { ts += t1; es += cx; ns += cy; who += "none" }
