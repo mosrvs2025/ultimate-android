@@ -48,13 +48,16 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.99.0**. Change this in the same pull request as the work.
+As of **4.0.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **Several things in one sentence**: `make/Chain.kt` reads and checks it, `Maker.start` runs it, `VoiceHelper.chain` answers; from the watch the result comes back as `alfie:made:`. Rules read it, not the model. Could follow: his brain turning looser words into such a sentence, keeping one as a button, GIFs and cut-outs as steps | `claude/pipes`, [HELPER.md](docs/HELPER.md) | 4.0.0. Not tried on a phone yet |
+| **Cymatics**: sound as sand, light or water (`shared/.../plate/`, `src/vision/.../plate/PlateTool.kt`, wear `PlateActivity.kt`). Could follow: saving a picture, a scene for charging and Living Frame | `claude/pipes`, [CYMATICS.md](docs/CYMATICS.md) | 4.0.0. Not tried on a phone yet |
+| **Hidden layer**: art left at a place, seen through the camera there | `claude/hidden-layer` | Parked by Maurice. Written, never compiled |
 | **Drop-down terminal**: `terminal/DropTerminal.kt`, saved commands and running them without a screen (`terminal/Saved.kt`, `sshclient/FarCommands.kt`), `alfie` and `last` in the shell (`TerminalBridge.kt`, `CommandTalk.kt`), from the watch (`air/CommandWire.kt`, `watch/WatchCommands.kt`, wear `CommandsActivity.kt`). Could follow: tools joined by saying it, asking before a command that deletes, a pull from the top edge | `claude/drop-terminal`, [TERMINAL.md](docs/TERMINAL.md) | 3.99.0. Not tried on a phone yet |
 | **Spaces**: several homes, each a whole `pastState` (`launcher/HomeSpaces.kt`, `SpacesView.kt`, `LauncherRepo.goSpace`, `air/SpaceWire.kt`, wear `SpacesActivity.kt`). Could follow: a wallpaper picture each, turning straight from one home to the next, saying "go to my work space" | `claude/spaces`, [SPACES.md](docs/SPACES.md) | 3.98.0. Not tried on a phone yet |
 | **How it was**: home as it was before each change, and back (`launcher/HomePast.kt`, `LauncherRepo.pastState`, `goBack`). A new home setting is covered once it is in `SettingsCodec.extras`; give it a name in `PastMath`. Also Journal on the watch (`air/PageWire.kt`, wear `JournalActivity.kt`) | `claude/home-back`, [LAUNCHER_LOOKS.md](docs/LAUNCHER_LOOKS.md) | 3.97.0. Not tried on a phone yet |
@@ -93,10 +96,9 @@ Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A
 
 1. **Glasses** (Ray-Ban Meta Gen 2), below.
 2. **Keep looking**: he sees when asked since 3.67; next, he says what he sees as you move it. A phone from 2024 answers about one picture in a couple of seconds, so it is within reach.
-3. **Pipes**: tools joined into one step by saying it, and shown before it runs. Since 3.99 the terminal can (`squeeze "$(last video)"`, `notifications | alfie anything urgent`); next, without a terminal.
-4. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
-5. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
-6. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
+3. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
+4. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
+5. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
 
 ## Glasses: what is known (read in Meta's docs on 27 December 2026, nothing built)
 

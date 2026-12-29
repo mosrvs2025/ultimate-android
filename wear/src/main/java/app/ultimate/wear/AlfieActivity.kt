@@ -119,16 +119,19 @@ internal object Alfie {
             "stay" -> words.tryEmit(Word.Stay(s.removePrefix("alfie:stay:")))
             "hm" -> words.tryEmit(Word.Thinks)
             "often" -> s.removePrefix("alfie:often:").trim().take(80).takeIf { it.isNotEmpty() }?.let { words.tryEmit(Word.Often(it)) }
+            // Something you asked for from here is finished: he says it, or taps your wrist when his page is closed.
+            "made" -> s.removePrefix("alfie:made:").trim().takeIf { it.isNotEmpty() }?.let { t -> if (open) words.tryEmit(Word.Told(t)) else { load(c); if (knock(c, t)) waiting = t } }
             "told" -> words.tryEmit(Word.Told(s.removePrefix("alfie:told:")))
             "say" -> if (open) words.tryEmit(Word.Say(p.getOrNull(3).orEmpty(), Mood.entries.firstOrNull { it.name == p.getOrNull(2) } ?: Mood.Talking))
         }
     }
     private const val NOTE = 77
-    private fun knock(c: Context): Boolean {
+    /** What he came to say while his page was closed. */ @Volatile internal var waiting: String? = null
+    private fun knock(c: Context, done: String? = null): Boolean {
         val nm = c.getSystemService(NotificationManager::class.java); if (!nm.areNotificationsEnabled()) return false
         nm.createNotificationChannel(NotificationChannel("alfie", "Visits", NotificationManager.IMPORTANCE_HIGH))
         val go = PendingIntent.getActivity(c, NOTE, Intent(c, AlfieActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        nm.notify(NOTE, Notification.Builder(c, "alfie").setSmallIcon(R.mipmap.ic_launcher).setContentTitle("${me.value.name} is here").setContentText("Tap to see him").setContentIntent(go).setAutoCancel(true).build()); return true
+        nm.notify(NOTE, Notification.Builder(c, "alfie").setSmallIcon(R.mipmap.ic_launcher).setContentTitle(if (done != null) "${me.value.name} is done" else "${me.value.name} is here").setContentText(done ?: "Tap to see him").setStyle(done?.let { Notification.BigTextStyle().bigText(it) }).setContentIntent(go).setAutoCancel(true).build()); return true
     }
     fun seen(c: Context) = c.getSystemService(NotificationManager::class.java).cancel(NOTE)
 }
@@ -200,7 +203,7 @@ internal fun AlfiePage(send: (String) -> Unit, onAsk: () -> Unit = {}, onAway: (
             }
             fun gone() { away = true; onAway(true); asked = null; says = null }
             fun comeIn() { away = false; onAway(false); asked = null; bowl.put(-half, 0f); bowl.throwIt(700f, -300f); lively++; sky.drop(Offset(0f, half * u), 1f) }
-            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); if (asleep) mood = Mood.Sleepy else hint(c)?.let { talk(it, Mood.Waving) } ?: play(Play.Waved, Mood.Waving) }
+            LaunchedEffect(Unit) { runCatching { crown.requestFocus() }; if (moves) { bowl.put(-half, 0f); bowl.throwIt(650f, -260f); lively++ }; delay(700); val done = Alfie.waiting.also { Alfie.waiting = null }; if (done != null) { asleep = false; keeps = true; talk(done, Mood.Happy) } else if (asleep) mood = Mood.Sleepy else hint(c)?.let { talk(it, Mood.Waving) } ?: play(Play.Waved, Mood.Waving) }
             // Off to the phone, if it lets him in. No word within a second: he stays.
             LaunchedEffect(asked) { if (asked != null) { delay(1_500); if (asked != null) { asked = null; bowl.throwIt(-bowl.x * 6, -bowl.y * 6); lively++; talk("I can't find your phone", Mood.Dizzy) } } }
             LaunchedEffect(Unit) { Alfie.words.collect { w -> when (w) {

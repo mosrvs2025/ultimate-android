@@ -26,6 +26,8 @@ import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
 import app.ultimate.play.GameKind
 import app.ultimate.play.PlayActivity
+import app.ultimate.voice.Thing
+import app.ultimate.voice.ThatReader
 import app.ultimate.voice.VoiceActivity
 
 import androidx.compose.material.icons.rounded.Favorite
@@ -612,7 +614,7 @@ class OrbService : Service() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun stick(v: View) {
-        feel(Thump.splat(body.knock)); body.vx = 0f; body.vy = 0f; thrown = false; splat.wall = body.wall; splat.seed = (0..999).random(); splat.t = 0f; going = Going.Stuck
+        feel(Thump.splat(body.knock)); body.vx = 0f; body.vy = 0f; thrown = false; splat.pull = 0f; splat.wall = body.wall; splat.seed = (0..999).random(); splat.t = 0f; going = Going.Stuck
         tail.clear(); goo.stick(splat.wall, atWall(splat.wall), splat.seed); atWall(splat.wall).let { bump(it.x, it.y, 1.5f); goo.spray(it, splat.wall, splat.seed) }; removeSplat()
         val s = (orbPx * SplatMath.ROOM).roundToInt(); val p = overlayParams(s, s); splatParams = p
         val f = FrameLayout(this).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); contentDescription = "Ultimate helper, stuck. Tap to get it off." }
@@ -889,7 +891,9 @@ class OrbService : Service() {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
-                    stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying; halt(); if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
+                    stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying
+                    if (stuck) android.view.Choreographer.getInstance().removeFrameCallback(frame) else halt()
+                    if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; rouse()
                     if (!caught) v.postDelayed(hold, 420)
                     strokes.start(e.rawX / density, e.rawY / density, e.eventTime); petted = false
@@ -898,6 +902,25 @@ class OrbService : Service() {
                 MotionEvent.ACTION_MOVE -> {
                     val dx = e.rawX - downX; val dy = e.rawY - downY
                     path += Triple(e.eventTime, e.rawX, e.rawY); while (path.size > 40) path.removeAt(0)
+                    if (stuck && !dragging && going == Going.Stuck) {
+                        val away = when (splat.wall) {
+                            Wall.Left -> dx
+                            Wall.Right -> -dx
+                            Wall.Ceiling -> dy
+                            Wall.Floor -> -dy
+                        } / density
+                        val along = (if (splat.wall.side) dy else dx) / density
+                        val enabled = ValueAnimator.areAnimatorsEnabled()
+                        if (enabled && PeelMotion.holds(away, along, slop / density)) {
+                            splat.pull = PeelMotion.tension(away)
+                            return true
+                        }
+                        if (kotlin.math.abs(dx) <= slop && kotlin.math.abs(dy) <= slop) return true
+                        if (enabled && splat.pull > 0f && !DayReader.hushed(this@OrbService))
+                            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
+                        splat.pull = 0f
+                        halt()
+                    }
                     if (!dragging && (kotlin.math.abs(dx) > slop || kotlin.math.abs(dy) > slop)) { if (held) return true; dragging = true; tosses = Buddy.tosses(this@OrbService) && !DayReader.hushed(this@OrbService); playing = tosses && Power.on(this@OrbService); windup.clear(); wound = 0f; if (tosses) meter.start(Power.wall(this@OrbService), Power.best(this@OrbService)); bound = null; v.removeCallbacks(hold); if (thoughtView != null) goAway(); v.animate().scaleX(1f).scaleY(1f).setDuration(120).start() }
                     // Stroked: hearts, and you feel it purr.
                     if (dragging && look.value != BuddyLook.Plain && wound < 0.5f && strokes.move(e.rawX / density, e.rawY / density, e.eventTime) && !DayReader.hushed(this@OrbService)) { petted = true; feels.value = Mood.Happy; bits { hearts(it) }; v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK) }
@@ -941,7 +964,15 @@ class OrbService : Service() {
                             // Where you let go, not where it has got to on its way there.
                             else -> { meter.away(); out(); val fromX = orbParams.x; val fromY = orbParams.y; orbParams.x = goalX.toInt(); orbParams.y = goalY.toInt(); val (x, y) = resting(); orbParams.x = fromX; orbParams.y = fromY; goTo(x, y); if (petted) after = Play.Petted else if (roused) after = Play.Woken }
                         }
-                    } else if (stuck) { after = Play.Peeled; peel() }
+                    } else if (stuck) {
+                        splat.pull = 0f
+                        if (going == Going.Stuck) {
+                            if (e.actionMasked == MotionEvent.ACTION_CANCEL) {
+                                lastFrame = 0L
+                                android.view.Choreographer.getInstance().postFrameCallback(frame)
+                            } else { after = Play.Peeled; peel() }
+                        }
+                    }
                     else if (caught) resting().let { (x, y) -> goTo(x, y); if (midair) after = Play.Caught }
                     // A tap is already answered by what it opens.
                     else if (e.actionMasked == MotionEvent.ACTION_UP && !held) { roused = false; if (feels.value == Mood.Whoa) feels.value = null; when {
@@ -1085,13 +1116,17 @@ class OrbService : Service() {
         // Not in the car, in a call or on the lock screen: it waits for you.
         while (DayReader.hushed(this@OrbService) || !getSystemService(android.os.PowerManager::class.java).isInteractive || Buddy.voice.value != null) delay(3_000)
         think(Thought(ThoughtKind.Made, "made:${m.id}", m.said, buildList {
-            if (m.uri != null && m.ok) add(Choice(if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) "Send on Discord" else "Send it", ThoughtDo.Made, "send"))
+            if (m.computer && m.uri != null) add(Choice("To my computer", ThoughtDo.Made, "computer"))
+            else if ((m.uri != null || m.app != null) && m.ok) add(Choice(m.app?.let { p -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)) }.getOrNull()?.let { "Send on $it" } } ?: if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) "Send on Discord" else "Send it", ThoughtDo.Made, "send"))
             if (m.uri != null) add(Choice("Show me", ThoughtDo.Made, "show")); if (m.text != null) add(Choice("Copy", ThoughtDo.Made, "copy"))
         }, if (m.ok) Mood.Happy else Mood.Calm), 20_000)
         delay(1_000)
     } } }
     private fun made(m: Made, what: String) {
         if (what == "copy") { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("What was said", m.text)); think(Thought(ThoughtKind.Made, "made:${m.id}:ok", "Copied, all of it", mood = Mood.Happy), 2_600); return }
+        if (what == "computer") { val u = m.uri ?: return; (application as UltimateApp).sendServer.offer(listOf(u)); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "send").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; return }
+        // The app you named, with the file or the words in it. You pick who, and press send there.
+        if (what == "send" && m.app != null) { val t = Thing("", m.id, m.uri, m.mime, m.text); if (runCatching { startActivity(ThatReader.send(t, m.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return }
         val u = m.uri ?: return
         val i = if (what == "show") Intent(Intent.ACTION_VIEW).setDataAndType(u, m.mime) else Intent(Intent.ACTION_SEND).setType(m.mime).putExtra(Intent.EXTRA_STREAM, u).apply { clipData = android.content.ClipData.newRawUri(null, u) }
             .let { s -> if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) s.setPackage(DISCORD) else Intent.createChooser(s, null) }

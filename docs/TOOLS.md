@@ -1,6 +1,6 @@
 # Every tool
 
-**72** in Ultimate+, **55** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**73** in Ultimate+, **55** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -15,6 +15,7 @@
 | **Clean up** | Swipe, de-duplicate and free space | yes |
 | **Clipboard** | Everything you copied, kept and searchable | yes |
 | **Cut out and erase** | Touch a thing in a photo to lift it out or make it vanish. No watermark, nothing uploaded | yes |
+| **Cymatics** | See sound: sand, light and water shaped by the tones around you |  |
 | **Declutter** | Drop unused apps and ones Ultimate already does | yes |
 | **Drive** | Drive mode with big buttons, your speed and a dash cam that keeps the clip when something happens | yes |
 | **Echo** | Feel movement near the phone, with sound you can't hear | yes |

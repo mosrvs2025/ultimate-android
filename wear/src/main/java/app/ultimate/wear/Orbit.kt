@@ -85,6 +85,7 @@ internal enum class Planet(val label: String, val line: String, val hue: Color, 
     Page("Journal", "Say it, and it's written", Color(0xFFFFD27A), JournalActivity::class.java),
     Code("QR code", "Let someone scan your wrist", Color(0xFFE4EAFF), CodeActivity::class.java),
     Beat("Metronome", "Feel the beat", Color(0xFF7FE8A9), BeatActivity::class.java),
+    Shapes("Cymatics", "Sing to the sand", Color(0xFFFFE0A8), PlateActivity::class.java),
     People("Who needs me", "Feel how many matter", Color(0xFF7DB8FF), GlanceActivity::class.java),
     Cameras("Cameras", "See them live", Color(0xFF6BE3C6), CamsActivity::class.java),
     Pictures("Pictures", "Turn through your frame", Color(0xFFFFB38A), PicsActivity::class.java),
@@ -232,6 +233,7 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Homes -> { line(-0.9f, -0.6f, -0.2f, -0.85f, -0.2f, 0.85f, -0.9f, 0.6f, close = true); line(-0.2f, -0.85f, 0.9f, -0.6f, 0.9f, 0.6f, -0.2f, 0.85f) }
         Planet.Page -> { line(-0.7f, -0.85f, 0.7f, -0.85f, 0.7f, 0.85f, -0.7f, 0.85f, close = true); line(-0.35f, -0.35f, 0.35f, -0.35f); line(-0.35f, 0.05f, 0.35f, 0.05f); line(-0.35f, 0.45f, 0.1f, 0.45f) }
         Planet.Code -> { for ((x, y) in listOf(-0.55f to -0.55f, 0.55f to -0.55f, -0.55f to 0.55f)) line(x - .32f, y - .32f, x + .32f, y - .32f, x + .32f, y + .32f, x - .32f, y + .32f, close = true); dot(0.35f, 0.35f, 0.16f); dot(0.8f, 0.8f, 0.16f); dot(0.8f, 0.3f, 0.12f); dot(0.3f, 0.8f, 0.12f) }
+        Planet.Shapes -> { ring(0f, 0f, 0.92f); line(-0.62f, -0.62f, 0.62f, 0.62f); line(-0.62f, 0.62f, 0.62f, -0.62f); ring(0f, 0f, 0.42f) }
         Planet.Beat -> { line(-0.7f, 0.9f, -0.3f, -0.9f, 0.3f, -0.9f, 0.7f, 0.9f, close = true); line(0f, 0.45f, 0.6f, -0.6f); dot(0.42f, -0.28f, 0.15f) }
         Planet.People -> { dot(0f, -0.45f, 0.42f); line(-0.8f, 0.85f, -0.6f, 0.35f, 0.6f, 0.35f, 0.8f, 0.85f) }
         Planet.Cameras -> { line(-0.95f, -0.5f, 0.35f, -0.5f, 0.35f, 0.55f, -0.95f, 0.55f, close = true); line(0.35f, -0.05f, 0.95f, -0.45f, 0.95f, 0.5f, 0.35f, 0.1f) }

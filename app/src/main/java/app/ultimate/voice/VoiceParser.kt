@@ -62,6 +62,8 @@ sealed interface Say {
     data class Keep(val note: String = "", val show: Boolean = false) : Say
     /** Do something to your newest video, recording or photo. */
     data class Do(val make: app.ultimate.make.Make) : Say
+    /** Several things to one file, and where it goes then. */
+    data class Steps(val chain: app.ultimate.make.Chain) : Say
     /** "That" is whatever you just took, made, recorded or copied: send it [to] somewhere, or do [make] to it. */
     data class That(val to: String? = null, val make: app.ultimate.make.MakeDo? = null) : Say
     data class Work(val what: WorkDo, val job: String = "", val text: String = "", val from: Int = 0, val to: Int = 0) : Say
@@ -80,12 +82,14 @@ class VoiceParser(apps: List<AskName>) {
     private val named = apps.filter { it.label.length >= 2 }.map { it to norm(it.label) }.filter { it.second.isNotBlank() }.sortedByDescending { it.second.length }
 
     fun parse(said: String): Say {
-        val t = clean(said)
+        // "Hey Alfie, can you…": his name in front is how you call him, not part of what you want.
+        val name = app.ultimate.orb.Called.now.lowercase(Locale.ROOT); val whole = clean(said)
+        val t = listOf(name, "alfie").firstOrNull { it.isNotBlank() && whole.startsWith("$it ") }?.let { clean(whole.removePrefix("$it ")) }?.takeIf { it.isNotBlank() } ?: whole
         if (t.isBlank() || t in BYE) return Say.Stop
         if (HELP.matches(t)) return Say.Help
         if (NIGHT.matches(t)) return Say.Night
         if (FRAME.matches(t)) return Say.Frame
-        val name = app.ultimate.orb.Called.now.lowercase(Locale.ROOT); val bare = t.removePrefix("alfie ").removePrefix("$name ")
+        val bare = t.removePrefix("alfie ").removePrefix("$name ")
         if (TRY.matches(bare)) return Say.Try
         if (NEWS.matches(bare)) return Say.News
         if (WARDROBE.matches(bare)) return Say.Wardrobe
@@ -109,6 +113,8 @@ class VoiceParser(apps: List<AskName>) {
 
     private fun first(said: String, t: String): Say {
         work(said, t)?.let { return it }
+        // Only when every part of it is about one of your files, so it takes nothing from the rest.
+        (app.ultimate.make.Chain.parse(t) ?: if (',' !in said) null else app.ultimate.make.Chain.parse(listed(said, t)))?.let { return Say.Steps(it) }
         EPISODE.matchEntire(t)?.let { return Say.Episode("yesterday" in t) }
         if (RISE.matches(t)) return Say.Rise
         journal(said, t)?.let { return it }
@@ -118,6 +124,12 @@ class VoiceParser(apps: List<AskName>) {
         ThatWords.make(t)?.let { return Say.That(make = it) }
         if (asks(t)) return tell(t) ?: volume(t) ?: go(t) ?: control(t) ?: dash(t) ?: loose(t) ?: Say.Question(strip(said))
         return dash(t) ?: tell(t) ?: media(t) ?: volume(t) ?: note(said, t) ?: call(t) ?: go(t) ?: play(t) ?: control(t) ?: open(t) ?: loose(t) ?: Say.Question(strip(said))
+    }
+
+    /** "Clean it up, write it down and copy it": a comma between two things to do is an "and". Those before the request ("Alfie, …") don't count. */
+    private fun listed(said: String, t: String): String {
+        val s = said.lowercase(Locale.ROOT); val from = s.indexOf(t.substringBefore(' ')).coerceAtLeast(0)
+        return clean(s.substring(from).replace(Regex(",\\s*(?:and |then |and then )?"), " and "))
     }
 
     private fun work(said: String, t: String): Say? {

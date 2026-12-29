@@ -75,7 +75,7 @@ fun DrawScope.tail(beads: List<Tail.Bead>, orb: Float) {
 }
 
 /** Flat against a wall: how far along that is, read only while drawing. */
-class SplatMove { var t by mutableFloatStateOf(0f); var wall = Wall.Left; var seed = 0 }
+class SplatMove { var pull by mutableFloatStateOf(0f); var t by mutableFloatStateOf(0f); var wall = Wall.Left; var seed = 0 }
 
 object SplatMath {
     /** How wide its window is, in helpers. */
@@ -125,10 +125,10 @@ fun SplatFace(look: BuddyLook, m: SplatMove, modifier: Modifier = Modifier) {
         if (look != BuddyLook.Plain) Box(Modifier.layout { it, c ->
             val s = c.maxWidth; val o = (s / SplatMath.ROOM).roundToInt(); val p = it.measure(Constraints.fixed(o, o))
             layout(s, s) { p.placeWithLayer(0, 0) {
-                val g = SplatMath.spread(m.t); val out = o * (0.47f - 0.09f * g); val mid = (s - o) / 2f
+                val g = SplatMath.spread(m.t); val out = o * (0.47f - 0.09f * g + 0.22f * m.pull); val mid = (s - o) / 2f
                 translationX = when (m.wall) { Wall.Left -> out - o / 2f; Wall.Right -> s - out - o / 2f; else -> mid }
                 translationY = when (m.wall) { Wall.Ceiling -> out - o / 2f; Wall.Floor -> s - out - o / 2f; else -> mid + o * 0.05f * SplatMath.run(m.t) }
-                val flat = 1f - 0.16f * g; val wide = 1f + 0.26f * g
+                val flat = 1f - 0.16f * g + 0.23f * m.pull; val wide = 1f + 0.26f * g - 0.19f * m.pull
                 scaleX = if (m.wall.side) flat else wide; scaleY = if (m.wall.side) wide else flat
             } }
         }) { BuddyFace(look, Mood.Splat, Modifier.fillMaxSize(), body = false) }
@@ -139,7 +139,7 @@ private fun DrawScope.splat(look: BuddyLook, m: SplatMove) {
     val s = size.width; val o = s / SplatMath.ROOM; val g = SplatMath.spread(m.t); val c = s / 2
     fun at(a: Float, n: Float) = when (m.wall) { Wall.Left -> Offset(n * o, c + a * o); Wall.Right -> Offset(s - n * o, c + a * o); Wall.Ceiling -> Offset(c + a * o, n * o); Wall.Floor -> Offset(c + a * o, s - n * o) }
     val all = Brush.linearGradient(listOf(VIOLET, BLUE), at(-1f, 0f), at(1f, 0.6f)); val edge = SplatMath.edge(m.seed, g)
-    fun blob(k: Float) = Path().apply { edge.forEachIndexed { i, (a, n) -> val p = at(a * k, n * k); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
+    fun blob(k: Float) = Path().apply { edge.forEachIndexed { i, (a, n) -> val p = at(a * k * (1f - 0.16f * m.pull), n * k * (1f + 0.45f * m.pull)); if (i == 0) moveTo(p.x, p.y) else lineTo(p.x, p.y) }; close() }
     // Drops fly out first, then stay where they landed.
     val fly = (m.t / 0.16f).coerceIn(0f, 1f)
     for ((a, n, r) in SplatMath.drops(m.seed)) drawCircle(all, o * r * fly, at(a * (0.5f + 0.5f * fly), n * (0.6f + 0.4f * fly)))

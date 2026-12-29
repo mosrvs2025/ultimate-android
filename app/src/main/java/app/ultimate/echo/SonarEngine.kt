@@ -193,8 +193,11 @@ class SonarEngine(private val context: Context, private val senses: Senses) {
                         val at = (raw.rangeM / Sonar.M_PER_SAMPLE).toInt()
                         // The search must cover the spacing: 14 cm apart is up to 20 samples of difference.
                         val maxLag = hw.micSpacingM?.let { kotlin.math.ceil(it / (Sonar.SOUND / Sonar.RATE)).toInt() + 1 } ?: 4
-                        val lag = Bearing.lag(fix.motion, fix2.motion, at, span = maxLag * 3, maxLag = maxLag)
-                        if (hw.micSpacingM != null) bearing = Bearing.angle(lag, hw.micSpacingM) else lean = if (abs(lag) < 0.4) 0 else if (lag > 0) 1 else -1
+                        val lag = Bearing.clearLag(fix.motion, fix2.motion, at, span = maxLag * 3, maxLag = maxLag)
+                        if (lag != null) {
+                            if (hw.micSpacingM != null) bearing = Bearing.angle(lag, hw.micSpacingM)
+                            else lean = if (abs(lag) < 0.4) 0 else if (lag > 0) 1 else -1
+                        }
                     }
                     // The mic must hear the chirp: a weak direct path for two seconds means sound off or filtered.
                     silent = if (fix.linkSnr < 6) silent + 1 else 0

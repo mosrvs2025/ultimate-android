@@ -77,6 +77,11 @@ def weather(cx, cy):
     return cond(night + [(n, any_of(codes), [p(*(k or sun(cx, cy, 7)))]) for n, codes, k in kinds], [draw(dot(cx, cy, 2, G))])
 
 R = 207  # Where the corners' arcs run.
+# A corner's own ground: from its outer edge inwards. A Galaxy Watch reads BoundingArc's width as the OUTER edge and cuts off whatever is drawn
+# outside the band, so everything in a corner has to lie between OUT - DEEP and OUT. The emulator doesn't cut, so it can't show a mistake here.
+OUT, DEEP, SPARE = 224, 66, 9
+def within(what, lo, hi):
+    assert OUT - DEEP <= lo and hi <= OUT, "%s runs from %d to %d, outside its corner (%d to %d): a real watch would cut it off" % (what, lo, hi, OUT - DEEP, OUT)
 def spot(d, r=184): return 225 + r * math.sin(math.radians(d)), 225 - r * math.cos(math.radians(d))
 def label(name, d, icon, words, target):
     """At the top, just inside its arc: a small drawing [d] degrees round, and the words after it along the edge."""
@@ -159,6 +164,7 @@ def picture(kind, x, y, s): return el("PartImage", el("Image", resource="[COMPLI
 SHARE = "([COMPLICATION.RANGED_VALUE_VALUE] - [COMPLICATION.RANGED_VALUE_MIN]) / clamp([COMPLICATION.RANGED_VALUE_MAX] - [COMPLICATION.RANGED_VALUE_MIN], 0.001, 1000000)"
 
 def edge(i, a0, own, color, sample, provider="EMPTY"):
+    for what, lo, hi in (("the arc", R - 7, R + 7), ("words", 194 - 12, R - 6 + 12), ("words by an arc", 176 - 13, 191 + 13), ("a picture", 186 - 24, 186 + 24)): within(what, lo, hi)
     """A corner. Left empty it shows what this face knows by itself; hold the face, then Customise, puts anything else there. An arc for
     what has a scale, words along the edge for the rest."""
     top = a0 in (285, 15); at = lambda r: spot(a0 + 30, r); d = a0 + 20 if top else a0 + 40; x, y = spot(d)
@@ -171,7 +177,7 @@ def edge(i, a0, own, color, sample, provider="EMPTY"):
     scale = [gauge(a0, SHARE, color, not top), picture("MONOCHROMATIC_IMAGE", x - 12, y - 12, 24),
              curved(d + 7, a0 + 68, 176, 24, words, align="START") if top else curved(a0 - 8, d - 7, 191, 24, words, align="START", up=False)]
     kids = [el("DefaultProviderPolicy", defaultSystemProvider=sample[0] if FULL else provider, defaultSystemProviderType=sample[1] if FULL else ("EMPTY" if provider == "EMPTY" else "SHORT_TEXT")),
-            el("BoundingArc", centerX=225, centerY=225, width=370, height=370, thickness=76, startAngle=a0 - 6, endAngle=a0 + 66, isRoundEdge="FALSE"),
+            el("BoundingArc", centerX=225, centerY=225, width=2*OUT, height=2*OUT, thickness=DEEP, startAngle=a0 - SPARE, endAngle=a0 + 60 + SPARE, isRoundEdge="TRUE"),
             picked("RANGED_VALUE", *scale), picked("SHORT_TEXT", *said), picked("LONG_TEXT", *said), *[picked(k, picture(k, at(186)[0] - 24, at(186)[1] - 24, 48)) for k in PICS], picked("EMPTY", *own), ambient("alpha", 0)]
     return el("ComplicationSlot", kids, x=0, y=0, width=450, height=450, slotId=i, supportedTypes="RANGED_VALUE SHORT_TEXT LONG_TEXT SMALL_IMAGE MONOCHROMATIC_IMAGE EMPTY", displayName="slot_%d" % i, isCustomizable="TRUE")
 

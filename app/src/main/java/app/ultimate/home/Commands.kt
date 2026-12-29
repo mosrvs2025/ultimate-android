@@ -69,6 +69,7 @@ object Commands {
         listOf("record screen", "screen recorder", "screen recording", "record my screen", "film", "video camera", "background video", "capture") to Action("capture", "Record my screen or film", "Capture", "capture"),
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
         listOf("qr", "qr code", "scan qr", "scan code", "make a qr code", "wifi code", "barcode") to Action("qr", "Read or make a QR code", "QR codes", "qr"),
+        listOf("cymatics", "chladni", "sound visualizer", "visualizer", "sand plate", "see sound", "tone generator") to Action("cymatics", "See sound as shapes in sand, light or water", "Cymatics", "cymatics"),
         listOf("tuner", "guitar tuner", "metronome", "bpm", "tempo", "beat") to Action("tuner", "Tune an instrument or keep the beat", "Tuner and metronome", "tuner"),
         listOf("old photo", "fix photo", "restore", "sharpen", "unblur", "blurry", "enlarge", "upscale", "faded", "enhance") to Action("photofix", "Fix an old or blurry picture", "Old photo fixer", "photofix"),
         listOf("gif", "make a gif", "meme", "memes", "boomerang", "video to gif", "words on a picture") to Action("gif", "Make a GIF or a meme", "GIFs and memes", "gif"),

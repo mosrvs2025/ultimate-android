@@ -6,6 +6,7 @@ import android.content.Context
 import app.ultimate.UltimateApp
 import app.ultimate.orb.Fresh
 import app.ultimate.launcher.LauncherRepo
+import app.ultimate.make.Maker
 import app.ultimate.voice.FromAfar
 import app.ultimate.voice.VoiceHelper
 import app.ultimate.orb.Buddy
@@ -28,7 +29,9 @@ object WatchAlfie : Travel.Place {
     @Volatile private var answer: CompletableDeferred<String?>? = null
 
     /** Once, when the app starts. */
-    fun start(a: UltimateApp) { app = a; known = a.getSharedPreferences("watch_link", Context.MODE_PRIVATE).getBoolean("alfie", false); Travel.place(this) }
+    fun start(a: UltimateApp) { app = a; known = a.getSharedPreferences("watch_link", Context.MODE_PRIVATE).getBoolean("alfie", false); Travel.place(this)
+        // What you asked for from the watch, finished: the watch taps your wrist with it.
+        scope.launch { Maker.made.collect { m -> if (m.afar) { Fresh.did(a, "wrist-made"); WatchLink.sendToWatch(a, "alfie:made:" + FromAfar.short("", m.said, 420)) } } } }
 
     private fun often(a: UltimateApp) = if (ChatStore.saves(a)) Often.now(ChatStore.load(a), System.currentTimeMillis(), java.time.ZoneId.systemDefault(), 1).firstOrNull() else null
 

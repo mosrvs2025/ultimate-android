@@ -201,12 +201,28 @@ class OrbServiceTest {
         toss(0); idle(32); assertEquals("its tail", View.VISIBLE, tail().visibility); assertEquals("the tail is under it", 0, org.robolectric.shadow.api.Shadow.extract<org.robolectric.shadows.ShadowWindowManagerImpl>(context.getSystemService(WindowManager::class.java)).views.indexOf(tail()))
         idle(400); assertEquals("flat against the wall", 0f, orb.alpha, 0f); val splat = windows().single { it.contentDescription?.contains("stuck") == true }; assertEquals(2, windows().size)
         idle(500); assertEquals("it says so", 3, windows().size)
-        touch(splat, MotionEvent.ACTION_DOWN, 50f, 2_000); assertEquals(1f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_UP, 50f, 2_050); idle(200)
+        touch(splat, MotionEvent.ACTION_DOWN, 50f, 2_000); assertEquals("a finger on him is not a pull yet", 0f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_UP, 50f, 2_050); idle(200); assertEquals("a tap gets him off", 1f, orb.alpha, 0f)
         assertFalse(splat.isAttachedToWindow); assertEquals("a tap here only gets it off", null, shadowOf(context).nextStartedActivity)
         idle(4_500); assertTrue("back, and it talks", windows().size == 2); idle(4_000); assertEquals(listOf(orb), windows()); assertEquals("hidden again", View.GONE, tail().visibility)
         // Left alone it comes off by itself, and with talking off it is quiet about it.
         prefs.edit().putBoolean("banter", false).commit(); toss(20_000); idle(1_500); assertEquals(0f, orb.alpha, 0f); assertEquals(2, windows().size); idle(13_000); assertEquals(1f, orb.alpha, 0f); assertEquals(listOf(orb), windows())
         c.destroy(); assertTrue(windows().isEmpty()); prefs.edit().clear().commit()
+    }
+
+    /** Pulled away from the wall he stretches and holds on; pulled far enough he comes along with the finger. */
+    @Test fun aSlowPullStretchesHimBeforeHeLetsGo() {
+        ShadowSettings.setCanDrawOverlays(true)
+        val prefs = context.getSharedPreferences("orb", 0); prefs.edit().putInt("x", 100).putInt("y", 200).putString("place", "Free").putBoolean("aloud", false).putBoolean("banter", false).commit(); app.ultimate.orb.Buddy.setGames(context, false)
+        val c = Robolectric.buildService(OrbService::class.java).create(); val orb = windows().single(); val t = SystemClock.uptimeMillis(); val dp = context.resources.displayMetrics.density
+        fun idle(ms: Long) = repeat((ms / 16).toInt()) { shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(16)) }
+        fun touch(v: View, a: Int, x: Float, ms: Long) = v.dispatchTouchEvent(MotionEvent.obtain(t, t + ms, a, x, 10f, 0))
+        idle(50); touch(orb, MotionEvent.ACTION_DOWN, 10f, 0); for (k in 1..5) touch(orb, MotionEvent.ACTION_MOVE, 10f + 80f * k, 10L * k); touch(orb, MotionEvent.ACTION_UP, 490f, 60); idle(432)
+        val splat = windows().single { it.contentDescription?.contains("stuck") == true }
+        // Let go of by Android halfway (a call comes in): he stays stuck, and still comes off by himself later.
+        touch(splat, MotionEvent.ACTION_DOWN, 100f, 2_000); assertTrue("the finger is on him", splat.width > 100); touch(splat, MotionEvent.ACTION_MOVE, 100f - 15 * dp, 2_050); assertEquals("he holds on", 0f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_CANCEL, 100f - 15 * dp, 2_060); idle(200); assertTrue(splat.isAttachedToWindow)
+        touch(splat, MotionEvent.ACTION_DOWN, 100f, 3_000); touch(splat, MotionEvent.ACTION_MOVE, 100f - 15 * dp, 3_050); assertEquals(0f, orb.alpha, 0f); touch(splat, MotionEvent.ACTION_MOVE, 100f - 45 * dp, 3_400); assertEquals("and lets go", 1f, orb.alpha, 0f)
+        touch(splat, MotionEvent.ACTION_UP, 100f - 45 * dp, 4_000); idle(3_000); assertFalse(splat.isAttachedToWindow); assertEquals(listOf(orb), windows())
+        c.destroy(); prefs.edit().clear().commit()
     }
 
     /** As hard as anyone can: out through the side, gone for a moment, and up through the bottom. The points are kept, and nothing stays over the screen. */

@@ -287,16 +287,35 @@ class SonarTracker(private val maxRangeM: Double = 1.0, private val learn: Doubl
  */
 object Bearing {
     /** Delay of [b] behind [a] in samples, by cross-correlating the two motion profiles near the target. */
-    fun lag(a: FloatArray, b: FloatArray, around: Int, span: Int = 24, maxLag: Int = 4): Double {
+    fun lag(a: FloatArray, b: FloatArray, around: Int, span: Int = 24, maxLag: Int = 4): Double =
+        estimate(a, b, around, span, maxLag, false) ?: 0.0
+
+    /** Silence and competing reflections must not masquerade as a direction. */
+    fun clearLag(a: FloatArray, b: FloatArray, around: Int, span: Int = 24, maxLag: Int = 4): Double? =
+        estimate(a, b, around, span, maxLag, true)
+
+    private fun estimate(a: FloatArray, b: FloatArray, around: Int, span: Int, maxLag: Int, check: Boolean): Double? {
         val lo = (around - span).coerceAtLeast(0); val hi = (around + span).coerceAtMost(minOf(a.size, b.size) - 1)
-        if (hi - lo < 4) return 0.0
+        if (hi - lo < 4) return null
         val scores = DoubleArray(2 * maxLag + 1) { j ->
             val l = j - maxLag
             var s = 0.0
             for (i in lo..hi) { val k = i + l; if (k in b.indices) s += a[i] * b[k] }
             s
         }
-        return Sonar.peak(scores) - maxLag
+        val peak = Sonar.peak(scores)
+        if (check) {
+            val best = scores.maxOrNull() ?: return null
+            if (!best.isFinite() || best <= 0.0 || !peak.isFinite()) return null
+            for (i in scores.indices) {
+                // Ignore shoulders of the winning lobe. Endpoints can be real competitors.
+                if (abs(i - peak) < 2.0) continue
+                if (scores[i] >= 0.90 * best &&
+                    (i == 0 || scores[i] >= scores[i - 1]) &&
+                    (i == scores.lastIndex || scores[i] >= scores[i + 1])) return null
+            }
+        }
+        return peak - maxLag
     }
 
     /** Angle in degrees from straight ahead, for mics [spacingM] apart; clamped, because noise can exceed the geometry. */

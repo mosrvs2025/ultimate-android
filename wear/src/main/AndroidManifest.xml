@@ -4,6 +4,8 @@
     <!-- Wrist gestures use the motion sensors; vibration confirms each one. Nothing else. -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Cymatics: sand moved by the sound around you, only while that page is open. Nothing is kept. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- Updates sent from Ultimate+ on the phone; Android still asks for a tap on every install. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Android lets an app update itself without another tap, once installing was allowed. Only Ultimate+ from the phone, same key. -->
@@ -83,6 +85,7 @@
         <!-- Installs the watch face that comes with the app. -->
         <activity android:name=".MusicActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".BeatActivity" android:exported="false" android:taskAffinity="" />
+        <activity android:name=".PlateActivity" android:exported="false" android:taskAffinity="" />
         <service android:name=".PagesJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <activity android:name=".SpacesActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".CommandsActivity" android:exported="false" android:taskAffinity="" />

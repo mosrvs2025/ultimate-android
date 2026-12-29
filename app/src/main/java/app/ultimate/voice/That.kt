@@ -38,7 +38,7 @@ object ThatWords {
     fun fits(d: MakeDo, of: MakeOf?): Boolean = when (d) {
         is MakeDo.Fit, MakeDo.Smaller -> of == MakeOf.Video || of == MakeOf.Screen || of == MakeOf.Photo
         MakeDo.Sound -> of == MakeOf.Video || of == MakeOf.Screen
-        MakeDo.Words -> of != null && of != MakeOf.Photo
+        MakeDo.Words, MakeDo.Clean, MakeDo.Sum -> of != null && of != MakeOf.Photo
     }
 
     /** The newest thing from just now that it could be about. */

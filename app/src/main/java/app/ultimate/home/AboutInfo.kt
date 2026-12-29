@@ -73,6 +73,17 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.0.0", listOf(
+            "Ask me for several things in one sentence now, and I do them one after another.",
+            "Like: shrink my last video and send it to Discord. Or: clean up my last recording, write it down and put it in my journal. I say what I'll do first. Your original stays, and a file only leaves the phone when you tap Send.",
+            "Say sum it up and my brain makes a long recording or a copied text short. It can go into your notes or your journal. This stays on the phone and needs the brain.",
+            "The watch face's four corners show what you pick for them now, and they sit at the edge instead of over his eyes. Update the watch app, then open Watch face there and tap Update it.",
+            "Ask on your watch too: sum up my last recording and save it as a note. When it's ready I tap your wrist with it. Watch 1.48.0.",
+            "Cymatics: see sound as shapes, like sand on a shaking metal plate. Sing, hum or play music near the phone and the figure follows the pitch. Sand, light or water. Nothing is recorded.",
+            "It plays pure tones too, so one phone can play while another draws. And it's on the watch: open Cymatics there and hum at your wrist.",
+            "When I'm splatted on a wall, pull me off slowly: I stretch and hold on before I let go. A tap still pops me off at once.",
+            "Echo no longer guesses a side when two echoes look alike. Movement says when you moved the phone and the direction is unsure. World Scan leaves more of a walk where it was when it can't tell.",
+        ), tries = listOf("orb", "cymatics")),
         Entry("3.99.0", listOf(
             "The terminal can drop down over any app now, and Alfie reads what's in it.",
             "Give a swipe in Edge gestures to Drop-down terminal, or put it in Quick tools. It hangs from the top; pull its lower edge to size it, throw it up to put it away. Your shells go on.",
