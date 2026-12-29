@@ -41,6 +41,7 @@ class HomePastShotsTest {
         assertEquals(changed, LauncherRepo(ApplicationProvider.getApplicationContext()).pastState()) }
     @Test fun favouritesThePhoneGuessedAreRemembered() { val r = repo(); r.seed(apps, apps.take(2).map { it.pkg }); r.past.see(r.pastState(), System.currentTimeMillis() - 7_200_000); r.setFavourites(listOf(apps[5].pkg)); r.notePast()
         r.goBack(r.past.book.value!!.old.single()); assertEquals(apps.take(2).map { it.pkg }, r.favourites.value) }
+    @Test fun noFavouritesOnPurposeStaysThatWay() { val r = repo(); r.setFavourites(emptyList()); r.past.see(r.pastState(), System.currentTimeMillis() - 7_200_000); r.setFavourites(listOf(apps[1].pkg)); r.notePast(); val p = r.past.book.value!!.old.single(); assertTrue(r.favouritesOf(p.state).isEmpty()); r.goBack(p); assertTrue(r.favourites.value.isEmpty()) }
     @Test fun aWidgetThatIsGoneIsSaid() { val r = repo(); val w = HomeWidgets.get(ApplicationProvider.getApplicationContext()); val s = r.pastState() + ("placed" to "77:160") + ("board" to "c:Battery,w:77:160"); assertEquals(1, r.goBack(PastHome(0, 1, s))); assertTrue(w.placed.value.isEmpty()); assertEquals(listOf<BoardItem>(BoardItem.Card(HomeCard.Battery)), w.board.value) }
 
     @Test fun thePage() { val r = repo(); val now = System.currentTimeMillis(); val h = 3_600_000L; r.setFavourites(apps.take(4).map { it.pkg }); r.past.see(r.pastState(), now - 80 * h); r.update { it.copy(homeStyle = HomeStyle.Tiles, accent = Accent.entries[2], backdrop = Backdrop.entries[3]) }; r.past.see(r.pastState(), now - 26 * h)

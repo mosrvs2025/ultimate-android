@@ -261,19 +261,19 @@ class LauncherRepo(context: Context) {
     /** Everything that makes home what it is, as the strings it is kept as. Saved looks are left out: going back never takes one away. */
     internal fun pastState(): Map<String, String> { val s = _settings.value
         return mapOf("accent" to s.accent.name, "backdrop" to s.backdrop.name, "clock" to s.clock.name, "showDate" to "${s.showDate}", "railTicks" to "${s.railTicks}", "favsShown" to "${s.favouritesShown}", "suggestions" to "${s.suggestions}", "hidden" to SettingsCodec.encodeHidden(s.hidden)) +
-            (SettingsCodec.extras(s) - "slots") + mapOf("favs" to prefs.getString("favs", null).orEmpty(), "dockPinned" to DockOrder.encode(_dockPinned.value), "dockHidden" to _dockHidden.value.sorted().joinToString(",")) + HomeWidgets.get(app).pastState() }
+            (SettingsCodec.extras(s) - "slots") + mapOf("favs" to (prefs.getString("favs", null) ?: HomePast.GUESSED), "dockPinned" to DockOrder.encode(_dockPinned.value), "dockHidden" to _dockHidden.value.sorted().joinToString(",")) + HomeWidgets.get(app).pastState() }
     /** Looks whether home changed. Never half way through [goBack]. */
     internal fun notePast() = synchronized(past) { past.see(pastState()) }
     /** The settings in [state]; what it doesn't know about stays as it is now. */
     internal fun settingsOf(state: Map<String, String>): LauncherSettings { val s = _settings.value
         val d = SettingsCodec.decode(state["accent"], state["backdrop"], state["clock"], state["showDate"] != "false", state["railTicks"] != "false", state["favsShown"]?.toIntOrNull() ?: s.favouritesShown, state["suggestions"] != "false", state["hidden"])
         return SettingsCodec.withExtras(s.copy(accent = d.accent, backdrop = d.backdrop, clock = d.clock, showDate = d.showDate, railTicks = d.railTicks, favouritesShown = d.favouritesShown, suggestions = d.suggestions, hidden = d.hidden)) { state[it] } }
-    internal fun favouritesOf(state: Map<String, String>): List<String> = state["favs"]?.takeIf { it.isNotBlank() }?.split(',') ?: _favourites.value
+    internal fun favouritesOf(state: Map<String, String>): List<String> = state["favs"]?.takeIf { it != HomePast.GUESSED }?.split(',')?.filter { it.isNotBlank() } ?: _favourites.value
     /** Puts home back how it was. How it is now goes on the list first. Returns how many widgets are gone for good. */
     internal fun goBack(p: PastHome): Int = synchronized(past) {
         past.see(pastState()); val old = p.state
         update { settingsOf(old) }
-        old["favs"]?.takeIf { it.isNotBlank() }?.let { f -> val have = _apps.value.mapTo(HashSet()) { it.pkg }; prefs.edit().putString("favs", f).apply(); _favourites.value = f.split(',').filter { it in have } }
+        old["favs"]?.takeIf { it != HomePast.GUESSED }?.let { f -> val have = _apps.value.mapTo(HashSet()) { it.pkg }; prefs.edit().putString("favs", f).apply(); _favourites.value = f.split(',').filter { it in have } }
         old["dockPinned"]?.let { setDockPinned(DockOrder.decode(it)) }
         old["dockHidden"]?.let { h -> _dockHidden.value = h.split(',').filter { it.isNotBlank() }.toSet(); prefs.edit().putString("dockHidden", h).apply() }
         val lost = HomeWidgets.get(app).goBack(old); past.see(pastState(), keep = true); Fresh.did(app, "past"); tick(); lost

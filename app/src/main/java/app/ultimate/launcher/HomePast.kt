@@ -87,11 +87,12 @@ internal class HomePast(private val app: Context, who: String) {
     private val _book = MutableStateFlow(PastMath.read(prefs.getString("book", null)))
     val book: StateFlow<PastBook?> = _book
     /** The favourites were the phone's own guess until now; written down before you choose your own. */
-    @Synchronized fun guessed(favs: List<String>) { _book.value?.let { b -> if (b.now["favs"] == "" && favs.isNotEmpty()) _book.value = b.copy(now = b.now + ("favs" to favs.joinToString(","))) } }
+    @Synchronized fun guessed(favs: List<String>) { _book.value?.let { b -> if (b.now["favs"] == GUESSED && favs.isNotEmpty()) _book.value = b.copy(now = b.now + ("favs" to favs.joinToString(","))) } }
     @Synchronized fun see(state: Map<String, String>, at: Long = System.currentTimeMillis(), keep: Boolean = false) {
         val b = PastMath.see(_book.value, state, at, keep); if (b == _book.value) return
         _book.value = b; prefs.edit().putString("book", PastMath.write(b)).apply()
     }
+    companion object { /** Favourites nobody chose yet. An empty list is one you emptied yourself. */ const val GUESSED = "-" }
 }
 
 /** How home was before ([book]), each as a small picture of itself, and one tap to go back. */
