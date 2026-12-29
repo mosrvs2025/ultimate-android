@@ -81,6 +81,7 @@ internal class Brain : LocalChat {
         private var idle: Job? = null
         private var mind: LmBridge? = null
         /** Whether the loaded one can see. That takes more memory, so it is loaded that way only for a picture. */ private var sees = false
+        /** What the loaded one runs on. */ @Volatile private var chip = "the processor"
         private fun let() { runCatching { mind?.close() }; mind = null }
         /** It takes about a gigabyte and a half while loaded, so it doesn't stay for nothing. */
         private fun rest() { idle?.cancel(); idle = timer.launch { delay(150_000); let() } }
@@ -90,10 +91,10 @@ internal class Brain : LocalChat {
             if (BrainFile.mayGpu(c, eyes)) {
                 BrainFile.gpu(c, "trying", eyes)
                 val on = try { LmBridge(path, true, cache, ROOM, eyes).also { it.ask("Say hi.", emptyList(), "hi", null, true, 4, 60_000) { true } } } catch (e: Exception) { null } catch (e: LinkageError) { null }
-                if (on != null) { BrainFile.gpu(c, "fine", eyes); mind = on; return on }
+                if (on != null) { BrainFile.gpu(c, "fine", eyes); mind = on; chip = "the graphics chip"; return on }
                 BrainFile.gpu(c, "no", eyes)
             }
-            return LmBridge(path, false, cache, ROOM, eyes).also { mind = it }
+            return LmBridge(path, false, cache, ROOM, eyes).also { mind = it; chip = "the processor" }
         }
         private const val ROOM = 4096
         suspend fun remove(c: Context) = withContext(lane) { idle?.cancel(); let(); BrainFile.forget(c); File(c.cacheDir, "brain").deleteRecursively() }
@@ -119,12 +120,13 @@ internal class Brain : LocalChat {
     private suspend fun ask(c: Context, self: String, turns: List<String>, said: String, cool: Boolean, most: Int, patience: Long, picture: String? = null, slot: String? = null, key: String = "", grows: (String) -> Unit): Pair<String, Boolean>? {
         if (!ready(c)) return null
         return withContext(lane) {
-            val here = currentCoroutineContext(); idle?.cancel(); val all = StringBuilder(); val t = SystemClock.elapsedRealtime(); var pieces = 0
+            val here = currentCoroutineContext(); idle?.cancel(); val all = StringBuilder(); val t = SystemClock.elapsedRealtime(); var pieces = 0; var first = 0L; var loaded = 0L; var ready = false
+            fun note() { val all = SystemClock.elapsedRealtime() - t; app.ultimate.insights.AlfieLog.brain = app.ultimate.insights.BrainRun(loaded, if (first == 0L) all else first, all, chip, pieces, ready) }
             try {
-                val m = load(c, picture != null); val heard = LmBridge.Heard { p -> all.append(p); pieces++; grows(all.toString()); here.isActive }
-                val a = if (slot != null && picture == null && m.prepared(slot, key)) try { BrainFile.ahead(c, "trying", true); m.askPrepared(slot, key, said, patience, heard).also { BrainFile.ahead(c, "fine", true) } } catch (e: Exception) { BrainFile.ahead(c, "no", true); if (all.isNotEmpty() || !here.isActive) throw e; m.ask(self, turns, said, null, cool, most, patience, heard) }
+                val was = mind != null && (sees || picture == null); val m = load(c, picture != null); if (!was) loaded = SystemClock.elapsedRealtime() - t; val heard = LmBridge.Heard { p -> all.append(p); if (pieces++ == 0) first = SystemClock.elapsedRealtime() - t; grows(all.toString()); here.isActive }
+                val a = if (slot != null && picture == null && m.prepared(slot, key).also { ready = it }) try { BrainFile.ahead(c, "trying", true); m.askPrepared(slot, key, said, patience, heard).also { BrainFile.ahead(c, "fine", true) } } catch (e: Exception) { BrainFile.ahead(c, "no", true); if (all.isNotEmpty() || !here.isActive) throw e; m.ask(self, turns, said, null, cool, most, patience, heard) }
                     else m.ask(self, turns, said, picture, cool, most, patience, heard)
-                a to (pieces >= most - 2 || SystemClock.elapsedRealtime() - t >= patience)
+                note(); a to (pieces >= most - 2 || SystemClock.elapsedRealtime() - t >= patience)
             } catch (e: CancellationException) { throw e } catch (e: Exception) { let(); null } catch (e: LinkageError) { let(); null } finally { rest() }
         }.also { currentCoroutineContext().ensureActive() }
     }
@@ -152,6 +154,7 @@ internal class Brain : LocalChat {
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
         val about = history.knows && news.isEmpty() && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
         val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
+        if (about) history.looked?.invoke(Notes.first(notes, Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).filter { it.from < System.currentTimeMillis() }.map { it.label }))
         val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes, notes.any { it.kind == NoteKind.Plans || it.kind == NoteKind.Sky } && Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).any { it.to > System.currentTimeMillis() }) else self, before, said, about, 260, 60_000, slot = if (about) null else "talk", key = key + before) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
         val (words, used) = Notes.read(raw, notes); history.used = used
         return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { keep(context, history, input, it) }
@@ -165,6 +168,31 @@ internal class Brain : LocalChat {
         val days = DaysReader.rows(c); if (days.isEmpty()) return null
         val q = ask(c, TwoTalk.ASK, TwoTalk.TURNS, input.take(200), true, 30, 25_000) {}?.let { (raw, _) -> TwoThings.read(raw, days.flatMapTo(HashSet()) { it.tags }) } ?: return null
         val told = TwoThings.answer(q, days); return told.text to TwoTalk.kinds(q).map { Note(it, "${told.with} days against ${told.without}, in the last month") }
+    }
+
+    override fun setup(context: Context): List<Pair<String, String>> = buildList {
+        add("Brain" to if (!ready(context)) (BrainFile.cant(context)?.let { "not installed. $it" } ?: "not installed") else "${BrainFile.NAME}, on ${if (BrainFile.mayGpu(context)) "the graphics chip" else "the processor (the graphics chip didn't work)"}, reading ahead ${if (BrainFile.mayAhead(context)) "on" else "off (it didn't work here)"}")
+        app.ultimate.models.Models.all(context.applicationContext as app.ultimate.UltimateApp).filter { it.id != "brain" }.forEach { m -> add(m.name to when (val s = m.stand(context)) { app.ultimate.models.Stand.Here -> "installed"; app.ultimate.models.Stand.Missing -> "not installed"; is app.ultimate.models.Stand.Never -> "can't run here. ${s.why}"; else -> "on its way" }) }
+    }
+
+    /** Everything in it is made up. He starts cold, so the first line shows the loading. */
+    override suspend fun checkup(context: Context, step: (Int, Int) -> Unit): List<app.ultimate.insights.AlfieCheck> {
+        if (!ready(context)) return emptyList()
+        withContext(lane) { idle?.cancel(); let() }
+        val self = BrainTalk.self("Alfie", app.ultimate.orb.Temper.Cheeky, "Tuesday, June 9, 9:00 AM", 80, emptyList())
+        val notes = listOf(Note(NoteKind.Body, "Sleep: 6 h 40 min last night, less than your usual 7 h 30 min"), Note(NoteKind.Body, "Steps: 9,120 steps yesterday, more than your usual 6,000 steps"), Note(NoteKind.Places, "yesterday: at Library from 9:00 AM to 11:30 AM (2 h 30 min)"), Note(NoteKind.Music, "yesterday: played River Song by The Lamps"))
+        val told = self + Notes.prompt(notes)
+        class Try(val what: String, val self: String, val turns: List<String>, val said: String, val most: Int, val cool: Boolean, val right: ((String) -> Boolean)?)
+        val all = listOf(
+            Try("A hint (\"turn it up, this is my jam\")", BrainTalk.ROUTE, BrainTalk.TURNS, "turn it up, this is my jam", 40, true) { BrainTalk.command(it) == "volume up" },
+            Try("Loose talk that is no command (\"can you see the screen or my camera\")", BrainTalk.ROUTE, BrainTalk.TURNS, "can you see the screen or my camera", 40, true) { r -> BrainTalk.command(r)?.let { BrainTalk.holds(it, "can you see the screen or my camera") } != true },
+            Try("A number from the notes (\"how long did I sleep last night\")", told, emptyList(), "How long did I sleep last night?", 260, true) { Regex("\\b6\\b|\\bsix\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) },
+            Try("A whole day (\"what did I do yesterday\")", told, emptyList(), "What did I do yesterday?", 260, true) { Regex("library|9,?120|river song", RegexOption.IGNORE_CASE).containsMatchIn(it) },
+            Try("Something the notes don't say (\"who called me yesterday\")", told, emptyList(), "Who called me yesterday?", 260, true) { Regex("don.t|not sure|no idea|doesn.t|didn.t|can.t|no (?:note|record|call)", RegexOption.IGNORE_CASE).containsMatchIn(it) },
+            Try("Small talk", self, emptyList(), "Tell me something fun about rain.", 160, false, null))
+        return all.mapIndexed { i, x -> step(i + 1, all.size); app.ultimate.insights.AlfieLog.brain = null
+            val r = ask(context, x.self, x.turns, x.said, x.cool, x.most, 60_000) {}?.first
+            app.ultimate.insights.AlfieCheck(x.what, x.right?.let { f -> r != null && f(r) }, app.ultimate.insights.AlfieLog.brain.takeIf { r != null }) }
     }
 
     override suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit): String? {

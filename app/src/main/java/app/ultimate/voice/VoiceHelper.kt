@@ -111,7 +111,12 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     private fun has(id: String) = app.tools.any { it.id == id }
 
     /** The last few turns of a chat with Alfie: in memory only, gone after five quiet minutes. */
-    private val history = Conversation()
+    private val history = Conversation().also { it.looked = { l -> found.value = l.map(::row) } }
+    /** What the phone found for a question, there before he has the words. */
+    val found = kotlinx.coroutines.flow.MutableStateFlow<List<AskRow>>(emptyList())
+    private fun row(n: app.ultimate.alfie.Note) = AskRow(n.text.replaceFirstChar { it.uppercase() }, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) }
+    /** What he took your last words for, in a word, for the report. */
+    var took = ""; private set
     /** He gets ready while you talk. */
     fun wake() { LocalChat.engine?.wake(app, history) }
     /** Which saved chat this talk is, or 0 when nothing was said yet. */
@@ -131,7 +136,9 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     /** You ask from your watch and the phone may be in your pocket: answers, notes, reminders and music, and nothing that opens or calls. Also for what his brain makes of your words. */
     var afar = false
     suspend fun run(s: Say): VoiceReply = if (afar && !FromAfar.fits(s)) VoiceReply("That one needs your phone") else does(s)
-    private suspend fun does(s: Say): VoiceReply = when (s) {
+    private fun name(s: Say) = when (s) { is Say.Question -> "a question"; is Say.Go -> "directions"; is Say.Open -> "opening an app"; is Say.Play, is Say.Media, is Say.Volume -> "music"; is Say.Call -> "a call"; is Say.Film -> "recording"; is Say.Remind, is Say.Note, is Say.Journal -> "something to keep"; is Say.Control -> "a switch"; else -> "a command" }
+    private suspend fun does(s: Say): VoiceReply { took = if (routed) "a guess at ${name(s)}" else name(s); return act(s) }
+    private suspend fun act(s: Say): VoiceReply = when (s) {
         is Say.Play -> play(s)
         is Say.Media -> media(s.key)
         is Say.Volume -> { val a = app.getSystemService(AudioManager::class.java); repeat(kotlin.math.abs(s.steps)) { runCatching { a.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (s.steps > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0) } }
@@ -155,6 +162,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         Say.Night -> VoiceReply("Goodnight", "Let's get you ready for tomorrow", spoken = "", done = true) { NightActivity.open(app) }
         Say.News -> news()
         Say.Try -> trying()
+        Say.Report -> VoiceReply("Your report", "Test me, mark what went wrong, then copy it", spoken = "Here's your report.", done = true) { app.ultimate.insights.AlfieLog.door.value = true; open(Intent(app, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_NEWS, true)) }
         Say.Wardrobe -> { Fresh.did(app, "wardrobe"); VoiceReply("Dress me up", "Outfits, colors, my name and how I talk", done = true) { tool("orb") } }
         Say.Help -> VoiceReply("Try asking", rows = EXAMPLES.map { AskRow(it) {} }, spoken = "You can say things like: play Suno, take me home, keep that, set a timer for ten minutes, or, where did I park.")
         Say.Stop -> VoiceReply("", spoken = "", done = true)
@@ -429,6 +437,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     }
 
     private suspend fun question(text: String): VoiceReply {
+        if (Seeing.screen(text)) { val t = if (sight != null) "I see what your camera sees right now, but not your screen." else "Not your screen. Tap the eye and I can look through the camera."; return VoiceReply("", t, spoken = t) }
         if (sight != null && Seeing.about(text)) return looked(text)
         if (text.trim().equals("forget our chat",true)) {
             history.clear()
@@ -460,17 +469,18 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         val brain = LocalChat.engine; val installed = brain?.ready(app) == true
         if (setup && installed) return VoiceReply("I'm all ears", done = true) { openChat("") }
         // You hinted at something he can do: the same command as if you had said it plainly, and never one he doesn't have.
-        if (installed && !routed && !Conversation.direct(text) && !Notes.wide(text)) brain?.meant(app, input)?.let { c ->
+        if (installed && !routed && !Conversation.direct(text) && !Notes.mine(text)) brain?.meant(app, input)?.let { c ->
             routed = true
-            try { val s = VoiceParser(names).parse(c); if (s !is Say.Stop && (s !is Say.Question || ask.read(c, names).answers)) return run(s) } finally { routed = false }
+            try { val s = VoiceParser(names).parse(c); if (s !is Say.Stop && (s !is Say.Question || ask.read(c, names).answers)) return run(s).let { r -> if (s is Say.Go || s is Say.Open || s is Say.Call) maybe(r) else r } } finally { routed = false }
         }
         if (Conversation.needsLiveSource(input)) return external
-        val answer = if (input.isBlank() || !installed) null else brain?.answer(app, input, history) { growing.value = it }.also { growing.value = "" }
+        found.value = emptyList()
+        val answer = if (input.isBlank() || !installed) null else try { brain?.answer(app, input, history) { growing.value = it } } finally { growing.value = "" }
         val line = answer ?: Conversation.starter(input)
         // No chat model here and nothing to say: passing it on stays the quick answer, as it was.
         if (line == null && !installed && !Conversation.direct(text)) return VoiceReply(external.title, external.detail, external.rows + entry(false, input), spoken = external.spoken, pass = true)
         val rows = listOf(entry(installed, if (answer == null) input else "")) + if (setup || answer != null) emptyList() else external.rows
-        val from = if (answer == null) emptyList() else history.used.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } }
+        val from = if (answer == null) emptyList() else (found.value + history.used.map(::row)).distinctBy { it.title }.take(5)
         // He told you about something of his you haven't used: it is one tap away.
         val show = if (answer != null && AppTalk.about(input)) AppTalk.named(answer, AppTalk.open(app))?.let { f -> app.tools.firstOrNull { it.id == f.tool }?.let { t -> AskRow("Show me", t.title, null) { tool(t.id) } } } else null
         if (line != null) return VoiceReply("", line, listOfNotNull(show) + from + rows, spoken = line)
@@ -478,6 +488,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         return VoiceReply(if (installed) "Hmm" else "Chat with ${Called.now}", hint, rows, spoken = hint)
     }
     private var routed = false
+    /** Only his guess at what you meant, and it would take you somewhere else: you tap it. */
+    private fun maybe(r: VoiceReply): VoiceReply { val go = r.act ?: return r; return VoiceReply("Did you mean this?", rows = listOf(AskRow(r.title, r.detail, null) { go() }), spoken = "Did you mean this?") }
     /** The answer so far, while he is still thinking of the rest. */
     val growing = kotlinx.coroutines.flow.MutableStateFlow("")
 

@@ -57,6 +57,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.material.icons.rounded.Hearing
+import androidx.compose.material.icons.rounded.HearingDisabled
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -104,7 +107,8 @@ import kotlin.math.sin
 enum class VoiceMode { Listening, Thinking, Answer, Idle }
 
 /** What the pop-up shows. */
-data class VoiceScreen(val mode: VoiceMode = VoiceMode.Idle, val heard: String = "", val reply: VoiceReply? = null, val note: String? = null, val offerTyping: Boolean = false, val offerMic: Boolean = false)
+data class VoiceScreen(val mode: VoiceMode = VoiceMode.Idle, val heard: String = "", val reply: VoiceReply? = null, val note: String? = null, val offerTyping: Boolean = false, val offerMic: Boolean = false,
+    /** What the phone found, while he still looks for the words. */ val facts: List<app.ultimate.ask.AskRow> = emptyList())
 
 /**
  * The helper: a small card over whatever is on screen. It listens only while it is open and says so, and closes by itself when the thing you
@@ -117,7 +121,16 @@ class VoiceActivity : ComponentActivity() {
     /** Listens for you while he talks. Twice for nothing, and it leaves him be until the card opens again: this phone hears him too well. */
     private val cutIn = Listener { heard -> cuts = true; mouth.hush(); listen(true, heard) }
     private var cuts = false; private var vain = 0; private var open by mutableStateOf(false)
-    private val flows get() = prefs.getBoolean("flow", true) && prefs.getBoolean("talk", true)
+    private val flows get() = flow && prefs.getBoolean("talk", true)
+    /** Whether he listens again by himself after an answer. */
+    private var flow by mutableStateOf(true)
+    private fun flow(on: Boolean) {
+        prefs.edit().putBoolean("flow", on).apply(); flow = on; vain = 0; if (on) return
+        cutIn.stop(); open = false
+        // It means now, too: the microphone goes off at once.
+        if (screen.mode == VoiceMode.Listening) { ear?.cancel(); ear = null; level = 0f; audio.abandonAudioFocusRequest(hold); screen = if (screen.reply != null) screen.copy(mode = VoiceMode.Answer) else VoiceScreen() }
+    }
+    private var turn = 0L
     /** He has finished: your turn, without a tap, when there is something to go on about. */
     private fun yourTurn() { val r = screen.reply ?: return; if (flows && !isFinishing && lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) && screen.mode == VoiceMode.Answer && !r.done && !r.pass && r.need == null) listen(true) }
     /** His camera in this card. Opened by you, and gone with the card. */
@@ -170,7 +183,7 @@ class VoiceActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge(); chosen = AiApps.chosen(this)
+        enableEdgeToEdge(); chosen = AiApps.chosen(this); flow = prefs.getBoolean("flow", true)
         setContent {
             val speaking by mouth.speaking.collectAsState()
             val mood = moodOf(screen, speaking); LaunchedEffect(mood) { Buddy.voice.value = mood }
@@ -180,7 +193,7 @@ class VoiceActivity : ComponentActivity() {
                 onNeed = { n -> if (n.permissions.isNotEmpty()) more.launch(n.permissions.toTypedArray()) else n.open?.let { runCatching { startActivity(it) }.orSay(this) } },
                 onTalk = { prefs.edit().putBoolean("talk", it).apply(); if (!it) mouth.hush() },
                 onTyping = { prefs.edit().putBoolean("typing", it).apply(); if (it && screen.offerTyping) start() },
-                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = prefs.getBoolean("flow", true), onFlow = { prefs.edit().putBoolean("flow", it).apply(); vain = 0; if (!it) cutIn.stop() },
+                onCarButton = { setCarButton(this, it) }, mood = mood, look = buddyLook, onLook = { Buddy.setLook(this, it); buddyLook = it }, stays = stays, onStay = if (BuildConfig.HAS_ORB) ::stay else null, news = if (stays) Buddy.news.collectAsState().value else 0, onNews = { finish(); OrbService.news(this) }, before = before, brainy = brainy, onChat = { finish(); helper.openChat("") }, sight = sight?.let { s -> { tall -> SightView(s, tall) } }, onSight = if (brainy == true) { { see(sight == null) } } else null, cutIn = open && speaking, flow = flow, onFlow = ::flow, onWrong = { app.ultimate.insights.AlfieLog.wrong(this, turn) },
                 ais = shelf(), onDress = if (app.tools.any { it.id == "orb" }) ({ finish(); startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP).putExtra(MainActivity.EXTRA_TOOL, "orb")) }) else null, onAssistant = { runCatching { startActivity(Intent(Settings.ACTION_VOICE_INPUT_SETTINGS)) }.onFailure { runCatching { startActivity(Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS)) }.orSay(this) } })
         }
         goOn(); if (savedInstanceState == null) start()
@@ -239,12 +252,18 @@ class VoiceActivity : ComponentActivity() {
             // The first sentence is said while he is still thinking of the next.
             val aloud = if (prefs.getBoolean("talk", true) && mouth.flows()) Aloud() else null; var flow: VoiceMouth.Flow? = null
             fun out(l: List<String>) = l.map(VoiceWords::plain).filter { it.isNotBlank() }.forEach { s -> (flow ?: mouth.flow().also { flow = it }).add(s) }
-            val grows = launch { helper.growing.collect { g -> aloud?.grown(g)?.let(::out); if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) screen = screen.copy(note = g) } }
-            val r = try { helper.run(say) } finally { grows.cancel() }
+            val began = android.os.SystemClock.elapsedRealtime(); var shown = 0L; fun seen() { if (shown == 0L) shown = android.os.SystemClock.elapsedRealtime() - began }; app.ultimate.insights.AlfieLog.brain = null; helper.found.value = emptyList()
+            val grows = launch { helper.growing.collect { g -> aloud?.grown(g)?.let(::out); if (g.isNotBlank() && screen.mode == VoiceMode.Thinking) { seen(); screen = screen.copy(note = g) } } }
+            val finds = launch { helper.found.collect { f -> if (f.isNotEmpty() && screen.mode == VoiceMode.Thinking) { seen(); screen = screen.copy(facts = f) } } }
+            val heard = screen.heard
+            val r = try { helper.run(say) } finally { grows.cancel(); finds.cancel() }
+            seen(); turn = System.currentTimeMillis()
+            val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true; val words = BuildConfig.HAS_LOCAL_AI && !locked && ChatStore.saves(this@VoiceActivity)
+            app.ultimate.insights.AlfieTurn(turn, helper.took, shown, android.os.SystemClock.elapsedRealtime() - began, app.ultimate.insights.AlfieLog.brain, if (words) heard.take(300) else "", if (words) listOf(r.title, r.detail).filter { it.isNotBlank() }.joinToString(". ").take(500) else "").let { t -> launch(kotlinx.coroutines.Dispatchers.IO) { app.ultimate.insights.AlfieLog.add(this@VoiceActivity, t) } }
             if (r.done && r.title.isEmpty()) { finish(); return@launch }
             screen = screen.copy(mode = VoiceMode.Answer, reply = r, note = null)
-            val words = r.spoken ?: VoiceWords.of(r.title, r.detail)
-            if (prefs.getBoolean("talk", true)) { val f = flow; if (f != null) { out(aloud!!.rest(r.spoken ?: r.detail)); f.end(::yourTurn) } else if (words.isNotBlank()) mouth.say(words, then = ::yourTurn) }
+            val say_ = r.spoken ?: VoiceWords.of(r.title, r.detail)
+            if (prefs.getBoolean("talk", true)) { val f = flow; if (f != null) { out(aloud!!.rest(r.spoken ?: r.detail)); f.end(::yourTurn) } else if (say_.isNotBlank()) mouth.say(say_, then = ::yourTurn) }
             if (r.done) { delay(if (r.act != null) 500 else 1_300); r.act?.invoke(); if (r.act != null) delay(400); finish() }
         }
     }
@@ -287,17 +306,20 @@ internal fun VoiceCard(
     /** Whether it hears you if you talk over him now, and whether the talk goes on by itself. */
     cutIn: Boolean = false, flow: Boolean = true, onFlow: (Boolean) -> Unit = {},
     /** To his wardrobe; null where he has none. */ onDress: (() -> Unit)? = null,
+    /** You say that wasn't it: the report will tell. */ onWrong: (() -> Unit)? = null,
 ) {
     var options by remember { mutableStateOf(false) }
     BoxWithConstraints(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x99000000)))).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(12.dp), contentAlignment = Alignment.BottomCenter) {
         // A phone held sideways has no height to spare: the microphone goes beside the words.
         val flat = maxHeight < 480.dp && maxWidth > maxHeight
         Column(Modifier.widthIn(max = if (flat) 720.dp else 520.dp).fillMaxWidth().clip(RoundedCornerShape(32.dp)).background(Ink).border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp))
+            // It grows and shrinks with what he says instead of jumping.
+            .animateContentSize(androidx.compose.animation.core.spring(dampingRatio = 0.9f, stiffness = 380f))
             .clickable(remember { MutableInteractionSource() }, null) {}.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Round(Icons.Rounded.Settings, "Voice settings") { options = !options }
                 val dress = onDress?.takeIf { look != BuddyLook.Plain }; if (dress != null) Round(Icons.Rounded.Checkroom, "Dress ${app.ultimate.orb.Called.now} up", dress)
-                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "Thinking"; else -> if (cutIn) "Just cut in" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                Text(if (options) "Voice" else when (s.mode) { VoiceMode.Listening -> "Listening"; VoiceMode.Thinking -> "Thinking"; else -> if (cutIn) "Just cut in" else if (!flow && s.reply != null) "Tap me to talk" else "" }, color = Dim, fontSize = 15.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                 // The words stay in the middle.
                 if (dress != null) Spacer(Modifier.size(48.dp)); Round(Icons.Rounded.Close, "Close", onClose)
             }
@@ -308,19 +330,24 @@ internal fun VoiceCard(
             val words: @Composable (Modifier) -> Unit = { m -> Column(m.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 before.forEach { Earlier(it) }
                 Column(Modifier.fillMaxWidth().onGloballyPositioned { now = it.positionInParent().y.toInt() }.padding(top = if (before.isEmpty()) 0.dp else 6.dp).semantics { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                if (s.heard.isNotBlank()) Big(s.heard, if (s.reply == null) 26 else 16, if (s.reply == null) Fg else Dim)
+                // Your words step back as soon as his begin, once, and softly.
+                val quiet = s.reply != null || s.mode == VoiceMode.Thinking && s.note != null; val size by androidx.compose.animation.core.animateFloatAsState(if (quiet) 16f else 26f, label = "heard"); val tone by androidx.compose.animation.animateColorAsState(if (quiet) Dim else Fg, label = "tone")
+                if (s.heard.isNotBlank()) Big(s.heard, size, tone)
                 s.reply?.let { r ->
                     if (r.title.isNotBlank()) Big(r.title, 26, Fg)
                     if (r.detail.isNotBlank()) Big(r.detail, if (r.title.isBlank()) 20 else 16, if (r.title.isBlank()) Fg else Dim)
                     r.need?.let { n -> Wide(n.label, "", true) { onNeed(n) } }
-                    r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
+                    r.rows.filterNot { row -> r.pass && ais != null && ais.shown.any { it.pkg == row.pkg } || brainy == true && row.title == "Keep talking" }.take(6).forEach { row -> if (row.title in VoiceHelper.EXAMPLES) Wide(row.title, "", false) { onSay(row.title) } else Wide(row.title, row.sub, false) { onRow(row) } }
+                    if (onWrong != null && s.mode != VoiceMode.Thinking && s.heard.isNotBlank() && !r.done) { var told by remember(r) { mutableStateOf(false) }
+                        Text(if (told) "Thanks. It's in your report." else "Not what I meant", color = Dim, fontSize = 14.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).clickable(enabled = !told) { told = true; onWrong() }.heightIn(min = 48.dp).padding(horizontal = 18.dp, vertical = 14.dp)) }
                 }
                 // Where his answer will be, from the moment you stop talking.
                 if (s.mode == VoiceMode.Thinking && s.reply == null && s.note == null) Pondering()
                 s.note?.let { Big(it, if (s.mode == VoiceMode.Thinking) 20 else 18, Fg) }
+                if (s.reply == null) s.facts.forEach { f -> Wide(f.title, f.sub, false) { onRow(f) } }
                 if (s.offerTyping) Wide("Use the phone's voice typing", "It may use the internet", true) { onTyping(true) }
                 if (s.offerMic) Wide("Allow the microphone", "", true, onMic)
-                if (news > 0 && s.reply == null && s.heard.isBlank()) Wide(if (news == 1) "1 new notification" else "$news new notifications", "Tap to see what they are", false, onNews)
+                if (news > 0 && before.isEmpty() && s.reply == null && s.heard.isBlank()) Wide(if (news == 1) "1 new notification" else "$news new notifications", "Tap to see what they are", false, onNews)
                 if (before.isEmpty() && s.reply == null && s.heard.isBlank() && s.note == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     VoiceHelper.EXAMPLES.take(4).forEach { e -> Text(e, color = Fg, fontSize = 16.sp, modifier = Modifier.clip(RoundedCornerShape(24.dp)).background(Color.White.copy(alpha = 0.08f)).clickable { onSay(e) }.padding(horizontal = 16.dp, vertical = 14.dp)) }
                 }
@@ -334,6 +361,8 @@ internal fun VoiceCard(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.weight(1f).heightIn(min = 54.dp).clip(RoundedCornerShape(27.dp)).background(Color.White.copy(alpha = 0.08f)).border(1.dp, Brush.linearGradient(listOf(Teal.copy(alpha = 0.7f), Violet.copy(alpha = 0.7f))), RoundedCornerShape(27.dp)).clickable(onClickLabel = "Open the chat", onClick = onChat).padding(horizontal = 18.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (has) "Message $name" else "Give $name a brain", color = Fg, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)); Icon(if (has) Icons.Rounded.Keyboard else Icons.Rounded.AutoAwesome, null, tint = Teal, modifier = Modifier.size(24.dp)) }
+                Box(Modifier.size(54.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.08f)).clickable { onFlow(!flow) }, contentAlignment = Alignment.Center) {
+                    Icon(if (flow) Icons.Rounded.Hearing else Icons.Rounded.HearingDisabled, if (flow) "Stop listening after each answer" else "Listen again after each answer", tint = if (flow) Teal else Dim, modifier = Modifier.size(24.dp)) }
                 onSight?.let { f -> Box(Modifier.size(54.dp).clip(CircleShape).background(if (sight != null) Teal else Color.White.copy(alpha = 0.08f)).clickable(onClick = f), contentAlignment = Alignment.Center) {
                     Icon(if (sight != null) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility, if (sight != null) "Stop looking" else "Let $name see", tint = if (sight != null) Color(0xFF06201D) else Teal, modifier = Modifier.size(24.dp)) } }
                 } }
@@ -356,7 +385,8 @@ internal fun VoiceCard(
         modifier = Modifier.padding(start = if (l.mine) 44.dp else 0.dp, end = if (l.mine) 0.dp else 44.dp).clip(RoundedCornerShape(18.dp, 18.dp, if (l.mine) 5.dp else 18.dp, if (l.mine) 18.dp else 5.dp)).background(if (l.mine) Violet.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.08f)).padding(horizontal = 14.dp, vertical = 9.dp))
 }
 
-@Composable private fun Big(t: String, size: Int, c: Color) = Text(t, color = c, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = if (size > 20) FontWeight.Medium else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
+@Composable private fun Big(t: String, size: Int, c: Color) = Big(t, size.toFloat(), c)
+@Composable private fun Big(t: String, size: Float, c: Color) = Text(t, color = c, fontSize = size.sp, lineHeight = (size * 1.25f).sp, fontWeight = if (size > 20) FontWeight.Medium else FontWeight.Normal, textAlign = androidx.compose.ui.text.style.TextAlign.Center, modifier = Modifier.fillMaxWidth())
 
 @Composable private fun Round(i: androidx.compose.ui.graphics.vector.ImageVector, what: String, onClick: () -> Unit) =
     Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick), contentAlignment = Alignment.Center) { Icon(i, what, tint = Dim, modifier = Modifier.size(24.dp)) }

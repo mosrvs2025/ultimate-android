@@ -6,6 +6,8 @@ internal class Conversation(val knows: Boolean = true, /** A chat on screen stay
     var id = 0L; private set
     /** What his last answer rests on. */
     var used: List<Note> = emptyList()
+    /** Gets what the phone found for a question, before he has put it into words. */
+    var looked: ((List<Note>) -> Unit)? = null
     private val turns = ArrayDeque<Pair<String,String>>()
     private var last = 0L
     private fun clean(s: String) = s.replace('<','‹').replace('>','›').trim()

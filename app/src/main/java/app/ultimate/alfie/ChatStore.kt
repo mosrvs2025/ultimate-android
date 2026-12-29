@@ -11,7 +11,7 @@ import java.io.File
 internal object ChatStore {
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("chats", Context.MODE_PRIVATE)
     fun saves(c: Context) = prefs(c).getBoolean("save", true)
-    fun setSaves(c: Context, on: Boolean) { prefs(c).edit().putBoolean("save", on).apply() }
+    fun setSaves(c: Context, on: Boolean) { if (!on) app.ultimate.insights.AlfieLog.forgetWords(c); prefs(c).edit().putBoolean("save", on).apply() }
     val all = MutableStateFlow<List<Chat>?>(null)
     private fun file(c: Context) = AtomicFile(File(c.applicationContext.noBackupFilesDir, "chats.json"))
 
@@ -25,8 +25,8 @@ internal object ChatStore {
         write(c, Chats.keep(l, old.copy(last = now, lines = old.lines + Said(true, asked.trim()) + Said(false, answer, from))))
     }
     @Synchronized fun star(c: Context, id: Long, on: Boolean) = write(c, load(c).map { if (it.id == id) it.copy(star = on) else it })
-    @Synchronized fun delete(c: Context, id: Long) { write(c, load(c).filter { it.id != id }); PickStore.without(c, id) }
-    @Synchronized fun clear(c: Context) { write(c, emptyList()); PickStore.without(c, null) }
+    @Synchronized fun delete(c: Context, id: Long) { app.ultimate.insights.AlfieLog.forgetWords(c); write(c, load(c).filter { it.id != id }); PickStore.without(c, id) }
+    @Synchronized fun clear(c: Context) { app.ultimate.insights.AlfieLog.forgetWords(c); write(c, emptyList()); PickStore.without(c, null) }
 
     fun text(l: List<Chat>): String = JSONArray().apply { l.forEach { x -> put(JSONObject().put("id", x.id).put("last", x.last).put("star", x.star).put("lines", JSONArray().apply { x.lines.forEach { s -> put(JSONObject().put("me", s.mine).put("t", s.text).put("f", JSONArray(s.from.map { it.name }))) } })) } }.toString()
     fun read(t: String): List<Chat> { val a = JSONArray(t); return (0 until a.length()).mapNotNull { i -> runCatching { val o = a.getJSONObject(i); val s = o.getJSONArray("lines")

@@ -79,12 +79,12 @@ composable, with the page model in `launcher/LauncherSettings.kt` (`enum class S
   (`app.insights.crashes()`) on resume; launcher pages keep their static subtitles. `AboutHero` in `home/SettingsSections.kt`
   draws a circular accent `AutoAwesome` icon beside the edition and accent-coloured version, a compact Device / System /
   Internet permission table (`AboutFactRow`, with `AboutInfo.deviceLine` avoiding repeated manufacturer names and offline
-  editions showing `No (offline)`), side-by-side `Copy details` and `Usage report` (`InsightsSheet`) chips, and places
+  editions showing `No (offline)`), side-by-side `Copy details` and `Report for Claude` (`InsightsSheet`) chips, and places
   `Privacy` directly under the hero before "What is …?" and the tools card.
 - Tests: `launcher/SettingsUnifiedTest` (Robolectric, both entry points, Back, search, no-launcher edition),
   `launcher/SettingsPagesTest` (page model), `launcher/SettingsHubStatusTest` (JVM, `AboutInfo.deviceLine` and
   `hubSubtitle` fixtures), `launcher/SettingsFollowupTest` (Robolectric, hub live status lines, crash count, About hero
-  facts and Usage report dialog), screenshots `shots/SettingsUnifiedShotsTest`
+  facts and Report for Claude dialog), screenshots `shots/SettingsUnifiedShotsTest`
   (`docs/screenshots/settings-unified-*.png`). Verified on the build machine (Linux, Robolectric, no device): Ultimate+
   unit tests 1,348 total (1,252 executed, 96 skipped screenshot-only and hardware tests, 0 failures, 0 errors); watch 20
   run, 0 failures; lint (Ultimate+, watch) clean; Ultimate+, Ultimate and watch release builds; Ultimate's merged and

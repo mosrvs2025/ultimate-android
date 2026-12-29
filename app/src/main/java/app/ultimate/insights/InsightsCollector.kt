@@ -19,7 +19,7 @@ import kotlinx.coroutines.withContext
 object InsightsCollector {
     private const val DAY = 86_400_000L
 
-    suspend fun collect(app: UltimateApp, includeApps: Boolean, notes: String): InsightsInput = withContext(Dispatchers.IO) {
+    suspend fun collect(app: UltimateApp, includeApps: Boolean, notes: String, words: Boolean = false, checks: List<AlfieCheck> = emptyList()): InsightsInput = withContext(Dispatchers.IO) {
         val stats = app.insights
         val tools = app.tools.map { t ->
             val lib = t.library.value
@@ -34,6 +34,7 @@ object InsightsCollector {
             apps = if (includeApps) otherApps(app, usage) else null, usageAccess = usage,
             crashes = stats.crashes(), notes = notes,
             features = stats.events(), problems = stats.problems(), unmatched = stats.unmatchedSearches(), setup = setup(app, usage),
+            alfie = if (!BuildConfig.HAS_ORB) null else AlfieReport(runCatching { app.ultimate.alfie.LocalChat.engine?.setup(app) }.getOrNull().orEmpty(), AlfieLog.load(app), checks, words),
         )
     }
 

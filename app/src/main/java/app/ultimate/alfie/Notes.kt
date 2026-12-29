@@ -69,6 +69,10 @@ object Notes {
             .filter { sees(it.kind) }.take(8)
     }
 
+    /** The few of [notes] that are about the days you asked about, to show while he puts it into words. None when you named no day: then nobody knows yet which matter. */
+    fun first(notes: List<Note>, labels: List<String>, most: Int = 3): List<Note> = if (labels.isEmpty()) emptyList() else notes.filter { n -> n.kind != NoteKind.Told && labels.any { n.text.contains(it, true) } }.groupBy { it.kind }.values.let { g ->
+        (0 until most).flatMap { i -> g.mapNotNull { it.getOrNull(i) } }.take(most) }
+
     /** What goes in front of his answer: the notes, numbered so he can say which he used. */
     fun prompt(notes: List<Note>, coming: Boolean = false): String = if (notes.isEmpty()) "\nYou were given no notes about the user for this. Say you don't know yet, and that they can choose what you see in your settings."
         else "\nNotes from this phone about the user, numbered:\n" + notes.mapIndexed { i, n -> "${i + 1}. ${n.kind.label}: ${n.text.replace('\n', ' ').take(if (n.kind == NoteKind.Plans) 420 else 260)}" }.joinToString("\n") +

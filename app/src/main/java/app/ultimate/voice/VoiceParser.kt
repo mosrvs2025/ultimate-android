@@ -43,6 +43,8 @@ sealed interface Say {
     data object Night : Say
     data object Help : Say
     /** What the newest version of this app can do. */
+    /** The report about the app and him, to read and send yourself. */
+    data object Report : Say
     data object News : Say
     /** The day as a short film: today's, or yesterday's. */
     data class Episode(val yesterday: Boolean = false) : Say
@@ -92,6 +94,7 @@ class VoiceParser(apps: List<AskName>) {
         val bare = t.removePrefix("alfie ").removePrefix("$name ")
         if (TRY.matches(bare)) return Say.Try
         if (NEWS.matches(bare)) return Say.News
+        if (REPORT.matches(bare)) return Say.Report
         if (WARDROBE.matches(bare)) return Say.Wardrobe
         if (app.ultimate.lens.Lens.asked(t)) return Say.Look
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
@@ -223,6 +226,8 @@ class VoiceParser(apps: List<AskName>) {
     }
 
     private fun go(t: String): Say? {
+        // "I have an easy way to turn that off", "there's no way to know", "I drive to school every day": talk, not a place to go.
+        if (Regex("\\b(?:a|an|any|no|some|another|only|every)(?: \\w+){0,2} way to\\b|\\bway to (?:go|be|do|get(?! to)|turn|make|stop|fix|say|tell|use|have|see|find|keep|save|learn|put|take|start|open|close|send|watch|play|know|change|live|die|look|think)\\b|^(?:so |and |well )?(?:i|we|he|she|they|you)(?: usually| always| often| normally)? (?:drive|head) to\\b").containsMatchIn(t)) return null
         Regex("^.*\\b(?:directions|route|way|navigate|drive|head(?:ing)?) (?:to|towards) (?:the (?:nearest|closest) )?(.+)$").find(t)?.takeIf { !asks(t) || Regex("^(?:what s|what is|how do i|where s|which is) (?:get|the (?:best|fastest|quickest|way))").containsMatchIn(t) && Regex("^(?:the |a |my |\\d|get to )").containsMatchIn(it.groupValues[1]) }?.let { x ->
             val to = x.groupValues[1].removePrefix("get to ").removePrefix("the nearest ").removePrefix("the closest "); if (!Regex("^(?:my |the )?(?:home|house|work|office|bed|sleep)$").matches(to) && !Regex("^i\\b.*\\b(?:have|had|did)\\b").containsMatchIn(t)) return exact(to)?.let { Say.Open(it) } ?: Say.Go(to)
         }
@@ -314,6 +319,7 @@ class VoiceParser(apps: List<AskName>) {
         private val HOP = Regex("^(?:go|jump|hop|fly|run|travel|teleport|move|pop|head)(?: over)? (?:to|onto|on) ((?:my |the )?(?:other |spare |old |second )(?:phone|one|device|flip|fold|tablet)|(?:my |the )?(?:galaxy )?(?:z )?(?:flip|fold|tablet)(?: ?\\d)?)(?: now| please)?$|^visit (my .+|the .+)$")
         private val FRAME = Regex("(?:start|open|show|show me|turn on|be|become|turn into|make this(?: phone)?) (?:a |the |my )?(?:living |photo |picture )?frame|(?:show me |show |play )(?:my |the )?(?:photo|picture)s? ?(?:frame|slide ?show)|living frame|(?:photo|picture) frame")
         private val NIGHT = Regex("(?:say )?(?:good ?night|night night|nighty night|sleep well|sweet dreams)(?: (?:alfie|alfy|alphie|alfred|buddy|everyone))?|(?:i m |i am )?(?:going|heading|off|about to go) (?:off )?to (?:bed|sleep)|(?:it s )?(?:time for bed|bed ?time)")
+        private val REPORT = Regex("(?:run|make|give me|show me|create|open|write|get me|i want|build)(?: me)? (?:a |the |my |your |another )?(?:usage |app |alfie |feedback )?report(?: (?:on|about|for) (?:you|yourself|alfie|the app|this app|claude))?")
         private val NEWS = Regex("(?:so )?(?:what s|what is|whats|anything|tell me what s|show me what s) new(?: (?:with you|in (?:here|the app|this app|this version|this update|the (?:new|latest|last) (?:version|update)|ultimate)|with (?:the app|this app|ultimate|this update)|today|now))?|what (?:changed|did you (?:learn|get)|can you do now)(?: in (?:the|this)(?: new| latest| last)? (?:update|version))?|what s in (?:the|this)(?: new| latest| last)? (?:update|version)|(?:what are|show me|tell me about) (?:the |your )?(?:new|latest) (?:features|things|stuff|updates?)|what version (?:are you|is this|am i on)|release notes")
         private val TRY = Regex("(?:try|test) (?:it|things|stuff|everything|(?:the |some )?new (?:things|stuff|features|ones?))(?: out)?(?: with (?:me|you))?|what (?:should|can|could) i (?:try|test)(?: out)?(?: (?:next|first|now|today))?|what (?:haven t i|have i not) (?:tried|tested)(?: yet)?|what s (?:left|next) to (?:try|test)")
         private val WARDROBE = Regex("(?:(?:where|how) (?:can|do|could|would) i|(?:can|could|let me|let s|i want to|i wanna|i d like to)(?: i)?) (?:customi[sz]e|dress(?: up)?|style|redesign|change) (?:you|him|alfie|(?:your|his|alfie s) (?:look|looks|outfit|outfits|clothes|style|hat|color|colour|face|personality|appearance))(?: up)?|(?:open |show me |show |go to |where is |where s )?(?:your|his|the|alfie s) (?:wardrobe|closet|outfits|clothes)|customi[sz]e (?:you|yourself|him|alfie)|(?:dress|style) (?:you|him|alfie)(?: up)?|(?:open )?wardrobe")
