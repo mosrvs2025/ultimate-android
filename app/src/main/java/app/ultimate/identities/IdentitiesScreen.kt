@@ -1,5 +1,6 @@
 package app.ultimate.identities
 
+import app.ultimate.core.rememberNotificationConsent
 import app.ultimate.core.alive.houseBackdrop
 import app.ultimate.core.alive.houseContainer
 import app.ultimate.core.alive.houseLook
@@ -147,6 +148,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
     val startScan = { val need = manager.scanner.needed(); if (need.isEmpty() || asked) manager.scanNow() else scanPerms.launch(need.toTypedArray()) }
     androidx.compose.runtime.DisposableEffect(tab) { onDispose { if (tab == IdentitiesTab.Scan) manager.stopScan() } }
     val context = LocalContext.current; val app = remember { context.applicationContext as? UltimateApp }
+    val consent = rememberNotificationConsent(); var leave by remember { mutableStateOf(LeaveSoon.on(context)) }
     val rules = app?.rules?.rules?.collectAsStateWithLifecycle()?.value.orEmpty(); val here = state.decision.identity
     // Pulse is the default HUD surface for Identities when no outer look overrides LocalLook.
     val look = houseLook()
@@ -197,6 +199,7 @@ fun IdentitiesScreen(manager: IdentityManager, onExit: () -> Unit) {
             onRenamePlace = { id, newName -> manager.renamePlace(id, newName) },
             onForgetPlace = { manager.forgetPlace(it) },
             onJoinPlaces = manager::joinPlaces, onForgetDetails = manager::forgetDetails, onKeepDetails = manager::setKeepDetails,
+            leave = leave, onLeave = { on -> if (on) consent { leave = true; manager.tapToLeave(true) } else { leave = false; manager.tapToLeave(false) } },
             onKeepStays = { if (it) Fresh.did(context, "stays"); manager.keepStays(it) }, onForgetStays = if (forgot >= 0 && state.stays == null && manager.keptStays) ({ manager.forgetStays(); forgot++ }) else null,
             onExport = {
                 val json = manager.exportData()
@@ -262,6 +265,8 @@ internal fun IdentitiesHudContent(
     initiallyOpen: String? = null,
     onKeepStays: (Boolean) -> Unit = {},
     onForgetStays: (() -> Unit)? = null,
+    leave: Boolean = false,
+    onLeave: ((Boolean) -> Unit)? = null,
     now: Long = System.currentTimeMillis(),
 ) {
     // Places with a name come first. Ones it only noticed on its own can pile up (a week of errands), so just the few seen most are shown until asked.
@@ -390,7 +395,7 @@ internal fun IdentitiesHudContent(
                                     onOther = { lightTick(); showCorrectionPanel = true; onSelectTab(IdentitiesTab.Places) },
                                     onLocate = if (state.config.coarseGpsEnabled) null else ({ lightTick(); onToggleCoarseGps(true) }))
                             }
-                            item("stays") { StaysCard(state.stays, state.places, state.details, state.stays?.let { Stays.at(it, state.decision.identity) }, now, { lightTick(); onKeepStays(it) }, onForgetStays) }
+                            item("stays") { StaysCard(state.stays, state.places, state.details, state.stays?.let { Stays.at(it, state.decision.identity) }, now, { lightTick(); onKeepStays(it) }, onForgetStays, leave, onLeave) }
                             if (state.decision.identity.kind != IdentityKind.Unknown) item("here-does") { HereDoCard(state.decision.identity, hereDoes, { d, on -> lightTick(); onHereDo(d, on) }, onMoreRules) }
                             item("opt-in-toggle") { switch() }
                         }

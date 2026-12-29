@@ -1,10 +1,12 @@
 package app.ultimate.wear
 
+import app.ultimate.air.LeaveWire
 import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -49,15 +51,17 @@ private fun WatchScreen(link: PhoneLink, sky: WatchSky) {
     // The phone answers our hello with the newer version, if it has one.
     val mine = remember { runCatching { c.packageManager.getPackageInfo(c.packageName, 0).longVersionCode }.getOrDefault(0L) }; var newer by remember { mutableStateOf(UpdateNews.offer(c, mine)) }; LaunchedEffect(Unit) { while (newer == null) { delay(2_000); newer = UpdateNews.offer(c, mine) } }
     var lit by remember { mutableStateOf<String?>(null) }; LaunchedEffect(lit) { if (lit != null) { delay(2_500); lit = null } }; var flick by remember { mutableStateOf<String?>(null) }; LaunchedEffect(felt) { val f = felt ?: return@LaunchedEffect; if (System.currentTimeMillis() - f.second < 1_500) { flick = f.first; delay(2_500); flick = null } }
+    // When you usually leave, if the phone knows and may say.
+    var leave by remember { mutableStateOf<String?>(null) }; DisposableEffect(Unit) { val stop = link.listen { t -> LeaveWire.read(t)?.let { leave = it.ifEmpty { null } } }; onDispose { stop() } }; LaunchedEffect(time) { link.send(LeaveWire.ASK) }
     val planets = remember(newer != null) { Planet.entries.filter { (it != Planet.Update || newer != null) && (it != Planet.Face || FaceActivity.here) } }; val uses = remember(hour) { Habit.uses(c, hour) }; val front = Front.pick(newer != null, now?.playing == true, uses)
-    GlobeHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
+    GlobeHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time, leave), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
         { link.send("button:torch") { ok -> lit = if (!ok) "Your phone is out of reach" else if (now?.able == false) "Allow it on your phone, in Watch" else "Sent to your phone" }; asked++ }, { p -> Habit.used(c, p, hour); openPlanet(c, p) }, if (now?.playing == true) now.title.takeIf { it.isNotBlank() } else null)
 }
 
 /** The one thing worth saying in the middle, instead of what the front planet does. */
-internal fun news(alone: Boolean, rec: PhoneRecording?, streaming: Boolean): String? = when {
+internal fun news(alone: Boolean, rec: PhoneRecording?, streaming: Boolean, leave: String? = null): String? = when {
     alone -> "Looking for your phone…"
     rec != null -> "Phone is recording, " + (if (rec.metres >= 1000) "%.1f km".format(rec.metres / 1000) else "%.0f m".format(rec.metres)) + ", %d:%02d".format(rec.seconds / 60, rec.seconds % 60)
-    streaming -> "Showing live sensors on your phone"; else -> null }
+    streaming -> "Showing live sensors on your phone"; else -> leave }
 
 private fun moves(c: Context) = android.provider.Settings.Global.getFloat(c.contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
