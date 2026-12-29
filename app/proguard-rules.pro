@@ -76,6 +76,7 @@
 -keep class app.ultimate.paper.PaperTool { public <init>(); }
 -keep class app.ultimate.cutout.CutTool { public <init>(); }
 -keep class app.ultimate.qr.QrTool { public <init>(); }
+-keep class app.ultimate.fix.FixTool { public <init>(); }
 -keep class app.ultimate.gif.GifTool { public <init>(); }
 -keep class app.ultimate.pitch.PitchTool { public <init>(); }
 -keep class app.ultimate.karaoke.KaraokeTool { public <init>(); }

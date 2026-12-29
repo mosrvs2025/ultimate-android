@@ -70,6 +70,7 @@ object Commands {
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
         listOf("qr", "qr code", "scan qr", "scan code", "make a qr code", "wifi code", "barcode") to Action("qr", "Read or make a QR code", "QR codes", "qr"),
         listOf("tuner", "guitar tuner", "metronome", "bpm", "tempo", "beat") to Action("tuner", "Tune an instrument or keep the beat", "Tuner and metronome", "tuner"),
+        listOf("old photo", "fix photo", "restore", "sharpen", "unblur", "blurry", "enlarge", "upscale", "faded", "enhance") to Action("photofix", "Fix an old or blurry picture", "Old photo fixer", "photofix"),
         listOf("gif", "make a gif", "meme", "memes", "boomerang", "video to gif", "words on a picture") to Action("gif", "Make a GIF or a meme", "GIFs and memes", "gif"),
         listOf("karaoke", "remove vocals", "vocal remover", "instrumental", "stems", "acapella", "take the voice out") to Action("karaoke", "Take the voice out of a song", "Karaoke", "karaoke"),
         listOf("cut out", "cutout", "remove background", "background remover", "erase", "eraser", "magic eraser", "remove object", "remove person", "photo sticker") to Action("cutout", "Cut out or erase in a photo", "Cut out and erase", "cutout"),

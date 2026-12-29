@@ -40,3 +40,10 @@ if [ ! -s "$sg/find.onnx" ] || [ ! -s "$sg/read.onnx" ]; then
   unzip -p "$w/r.whl" rapidocr_onnxruntime/models/ch_PP-OCRv3_rec_infer.onnx > "$sg/read.onnx"
   rm -r "$w"
 fi
+
+# Old photo fixer (Ultimate+): Real-ESRGAN's small general model by Xintao Wang and others (BSD-3-Clause), packed for ONNX.
+# Its weights were compared with the project's own release (realesr-general-x4v3.pth, v0.2.5.0): the same, in half precision.
+fx=app/src/ultimateplus/assets/fix/sharpen.onnx
+mkdir -p "$(dirname "$fx")"
+[ -s "$fx" ] || curl -fsSL "https://huggingface.co/vlad-grig/realesr-general-x4v3-onnx/resolve/0e95d93e454cf6b5de9bdf5a1c9e7ec340d38231/onnx/model_fp16.onnx" -o "$fx"
+echo "19e86172c2f4345a40ac5b3467bcaa6702623d24f3defdf9feceb7a070f28288  $fx" | sha256sum -c --quiet -
