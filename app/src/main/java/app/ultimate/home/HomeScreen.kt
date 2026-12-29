@@ -484,9 +484,9 @@ private fun ShapeCard(onClick: () -> Unit) {
 /** Home's families of tools, in a fixed order; a tool not named here joins "More". */
 internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String, List<app.ultimate.core.Tool>>> {
     val families = linkedMapOf(
-        "Create" to listOf("capture", "paper", "studio", "squeeze", "audio", "recorder", "photos", "prompter"),
+        "Create" to listOf("capture", "paper", "cutout", "gif", "studio", "squeeze", "audio", "karaoke", "tuner", "recorder", "photos", "photofix", "prompter"),
         "Health" to listOf("health"),
-        "Phone" to listOf("launcher", "friends", "hid", "files", "storage", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint", "backup"),
+        "Phone" to listOf("launcher", "friends", "hid", "files", "qr", "storage", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint", "backup"),
         // Spatial sensing: sonar, camera hand tracking and the sensors they build on, together in one place.
         "Senses" to listOf("gesture-studio", "echo", "whisper", "air", "playground", "hologram", "spatial", "identities", "roomscan", "roomeyes", "spheres", "worldscan", "movement", "watch", "echo-teach", "echo-camera", "ruler", "sensors", "sound-meter"),
         "Network" to listOf("hosts", "ssh", "traffic", "network", "lan", "send", "mesh"),

@@ -46,7 +46,7 @@ class GlobeTest {
 @Config(sdk = [34], qualifiers = "w240dp-h240dp-round-watch-xhdpi", application = android.app.Application::class)
 class WatchPagesTest {
     /** One test for all of them: after the first test in a run the simulator loses Compose's frames, and later pages would stay at their first moment. */
-    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); tape("idle", TapeWire.Tape(TapeWire.Is.Idle)); tape("on", TapeWire.Tape(TapeWire.Is.On, 754_000, 3, 62)); tape("saved", TapeWire.Tape(TapeWire.Is.Idle, saved = "Recording Dec 28, 12:40")); tape("rewind", TapeWire.Tape(TapeWire.Is.Rewind, 30_000)); tape("off", TapeWire.Tape(TapeWire.Is.On, 12_000, able = false)); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers(); heGoesOn(); heKnowsWhatYouAsk() }
+    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); beat(); tape("idle", TapeWire.Tape(TapeWire.Is.Idle)); tape("on", TapeWire.Tape(TapeWire.Is.On, 754_000, 3, 62)); tape("saved", TapeWire.Tape(TapeWire.Is.Idle, saved = "Recording Dec 28, 12:40")); tape("rewind", TapeWire.Tape(TapeWire.Is.Rewind, 30_000)); tape("off", TapeWire.Tape(TapeWire.Is.On, 12_000, able = false)); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers(); heGoesOn(); heKnowsWhatYouAsk() }
     private fun page(name: String, after: Long = 2_500, /** His waits run by the real clock, which the simulator skips past. */ real: Boolean = false, content: @Composable () -> Unit) {
         // Frames 16 ms apart, as on a watch; by default the simulator draws without time passing, and nothing that moves in arrives.
         ShadowChoreographer.setPaused(true); ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
@@ -68,6 +68,7 @@ class WatchPagesTest {
     private fun homeWithAnUpdate() = page("watch-home-update") { home(Planet.Update, all = Planet.entries) }
     private fun music() = page("watch-music") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(true, 9, 15, true, "Midnight on the Water", "The Example Band"), sky) {} } }
     private fun musicNotAllowed() = page("watch-music-off") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(false, 4, 15, false), sky) {} } }
+    private fun beat() = page("watch-beat") { val sky = remember { WatchSky() }; WatchPage(0.75f, sky, rings = false) { BeatPage(app.ultimate.air.Beat(96, 4), true, 5, {}) {} } }
     private fun tape(name: String, t: TapeWire.Tape) = page("watch-tape-$name") { val sky = remember { WatchSky() }; WatchPage(0.5f, sky) { TapeFace(t, sky) {} } }
     private fun magic() = Trick.entries.forEachIndexed { i, t -> page("watch-magic-${t.name.lowercase()}", 1_500) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { MagicPages(sky, { if (it == Trick.Point) null else it == Trick.Wand }, { null }, i) {} } } }
     private fun yours() = page("watch-more") { WatchPage(0.8f) { MoreList(setOf(Share.Heart), false, true, "1.29.0", "On your watch", { _, _ -> }, {}, {}) } }

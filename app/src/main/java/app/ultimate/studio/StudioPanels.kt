@@ -207,18 +207,20 @@ internal fun TextEntryBar(entry: TextEntry, onDismiss: () -> Unit, onDone: (Stri
 /** Add, choose and style text or stickers. Where they sit is changed on the picture, and when they show on the timeline. */
 @Composable
 internal fun LayersPanel(project: StudioProject, playhead: Long, selected: String?, kind: LayerKind, manager: StudioManager, onSelect: (String?) -> Unit, onType: (TextEntry) -> Unit) {
-    val sel = project.layers.firstOrNull { it.id == selected && it.kind == kind }
+    val sel = project.layers.firstOrNull { it.id == selected && (it.kind == LayerKind.Text) == (kind == LayerKind.Text) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (sel == null || kind == LayerKind.Sticker) {
             if (kind == LayerKind.Text) FilledTonalButton({ onType(TextEntry(null, "")) }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("New text") }
-            else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            else Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                val pick = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) manager.addPicture(u, playhead)?.let(onSelect) }
+                FilledTonalButton({ pick.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Icon(Icons.Rounded.Add, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Picture") }
                 Layers.STICKERS.forEach { s -> Box(Modifier.size(48.dp).clip(CircleShape).glassFill(MaterialTheme.colorScheme.surfaceVariant).clickable { manager.addLayer(LayerKind.Sticker, s, playhead)?.let(onSelect) }, contentAlignment = Alignment.Center) { Text(s, fontSize = 26.sp) } }
             }
         }
         if (sel == null) {
-            project.layers.filter { it.kind == kind }.sortedBy { it.startMs }.forEach { l ->
+            project.layers.filter { (it.kind == LayerKind.Text) == (kind == LayerKind.Text) }.sortedBy { it.startMs }.forEach { l ->
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { onSelect(l.id) }.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(l.text.lineSequence().first(), Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${clock(l.startMs)}–${clock(l.endMs)}", style = MaterialTheme.typography.labelMedium)
+                    Text(l.label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis); Text("${clock(l.startMs)}–${clock(l.endMs)}", style = MaterialTheme.typography.labelMedium)
                 }
             }
             return@Column
@@ -277,7 +279,7 @@ internal fun LayerBar(l: StudioLayer, pxPerMs: Float, total: Long, stops: List<L
         Modifier.offset(x, y).width(w).height(LAYER_ROW - 2.dp).clip(RoundedCornerShape(5.dp)).background(if (selected) Accent else if (l.kind == LayerKind.Text) LayerColor else Color(0xFF7E57C2))
             .clickable(enabled = enabled, onClick = onTap).pull(0).padding(horizontal = 6.dp),
         contentAlignment = Alignment.CenterStart,
-    ) { Text(l.text.lineSequence().first(), color = if (selected) Color.Black else Color.White, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+    ) { Text(l.label, color = if (selected) Color.Black else Color.White, fontSize = 11.sp, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
     // The handles sit outside the bar, so even a very short one can be caught by an end.
     if (selected) listOf(-1 to x - 20.dp, 1 to x + w).forEach { (part, hx) ->
         Box(Modifier.offset(hx, y).size(20.dp, LAYER_ROW - 2.dp).pull(part), contentAlignment = if (part < 0) Alignment.CenterEnd else Alignment.CenterStart) {
@@ -347,9 +349,11 @@ internal fun LayersOnPreview(project: StudioProject, playhead: Long, playing: Bo
                         }
                     }
                     .then(when { l.kind != LayerKind.Text -> Modifier; l.style == LayerStyle.Box -> Modifier.background(Color(0xB3000000), RoundedCornerShape(25)); l.style == LayerStyle.Label -> Modifier.background(ink, RoundedCornerShape(25)); else -> Modifier })
-                    .padding(horizontal = pad, vertical = pad / 2),
+                    .padding(horizontal = if (l.kind == LayerKind.Picture) 0.dp else pad, vertical = if (l.kind == LayerKind.Picture) 0.dp else pad / 2),
             ) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                val photo = remember(l.text, l.kind) { LayerBitmaps.picture(l)?.let { it to it.asImageBitmap() } }
+                if (l.kind == LayerKind.Picture) photo?.let { (b, i) -> val (pw, ph) = LayerBitmaps.pictureSize(w.toInt(), l, b); val d = LocalDensity.current; androidx.compose.foundation.Image(i, "Picture", Modifier.size(with(d) { pw.toDp() }, with(d) { ph.toDp() })) }
+                else Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     val shade = when (l.style) { LayerStyle.Outline -> Shadow(Color.Black, blurRadius = px * 0.12f); LayerStyle.Glow -> Shadow(ink, blurRadius = px * 0.5f); else -> null }
                     (if (l.kind == LayerKind.Text) l.text.lines().take(4) else listOf(l.text)).forEach { line ->
                         Text(line, fontSize = font, lineHeight = font * 1.15f, fontWeight = if (l.kind == LayerKind.Text) FontWeight.Bold else null,

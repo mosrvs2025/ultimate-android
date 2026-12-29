@@ -82,6 +82,7 @@
         <!-- Your other devices (ring, flashlight, start camera); opened from the main screen. -->
         <!-- Installs the watch face that comes with the app. -->
         <activity android:name=".MusicActivity" android:exported="false" android:taskAffinity="" />
+        <activity android:name=".BeatActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".TapeActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".PicsActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".WandActivity" android:exported="false" android:taskAffinity="" />

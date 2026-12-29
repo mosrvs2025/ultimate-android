@@ -20,7 +20,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 **You:** [daily activity](ACTIVITY.md) · [workouts](WORKOUTS.md) · [what your records say](DEEP_FINDINGS.md) · [Moments](MOMENTS.md) · [Keepsakes](KEEPSAKES.md) · [Schedule](SCHEDULE.md) · [My shift](SHIFT.md) · [walk with friends](FRIENDS.md)
 
-**Making things:** [Scan and PDF](PAPER.md) · [Capture](CAPTURE.md) · [Recorder](RECORDER.md) · [Video to audio](AUDIO.md)
+**Making things:** [Everyday tools](EVERYDAY_TOOLS.md): cut out and erase, karaoke, old photos, GIFs, QR codes, tuner · [Scan and PDF](PAPER.md) · [Capture](CAPTURE.md) · [Recorder](RECORDER.md) · [Video to audio](AUDIO.md)
 
 **Controlling the phone:** [edge gestures](EDGE_GESTURES.md) · [keyboard](KEYBOARD.md) · [Tune](TUNE.md) · [battery](BATTERY.md) · [back up and restore](BACKUP.md)
 
