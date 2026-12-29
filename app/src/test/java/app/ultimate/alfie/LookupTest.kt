@@ -27,6 +27,14 @@ class LookupTest {
         fun day(q: String) = Lookup.windows(q, now, zone).single().from
         assertEquals(ms(today.plusDays(2), 0), day("Is Friday a good day to see Leo?")); assertEquals(ms(today.minusDays(5), 0), day("How was Friday, did I walk a lot?")); assertEquals(ms(today.plusDays(2), 0), day("Can I sleep in on Friday?"))
     }
+    @Test fun `a plain number is said by the phone`() {
+        fun lead(q: String) = Lookup.lead(q, days, now, zone) { true }?.first
+        assertEquals("You took 9,120 steps yesterday, more than your usual 6,000 steps.", lead("How many steps did I take yesterday?")); assertEquals("You slept 5 hours 12 minutes last night, less than your usual 7 hours.", lead("How long did I sleep last night?"))
+        assertEquals("You took 9,120 steps yesterday and 4,300 steps on Friday, so more yesterday.", lead("Did I walk more yesterday than Friday?")); assertEquals("You slept 7 hours a night last week, about your usual.", lead("How much did I sleep last week?"))
+        for (q in listOf("Why did I sleep so badly last night?", "How long was I at the library yesterday?", "How much did I walk with Leo yesterday?", "How many photos of Leo did I take yesterday?", "What did I do yesterday?", "How many steps did I take?", "How much was I on my phone yesterday?", "How is my sleep?")) assertEquals(q, null, lead(q))
+        val today = days.dropLast(1) + DayRow(today, mapOf(Measure.Steps to 2_000.0, Measure.Screen to 95.0)); assertEquals("You took 2,000 steps today so far.", Lookup.lead("How many steps did I take today?", today, now, zone) { true }?.first); assertEquals("You were on your phone for 1 hour 35 minutes today so far.", Lookup.lead("how much was I on my phone today", today, now, zone) { true }?.first)
+        assertEquals("what is switched off stays out", null, Lookup.lead("How many steps did I take yesterday?", days, now, zone) { it != NoteKind.Body })
+    }
     @Test fun `last night is the night you woke up from`() { assertEquals(listOf("Sleep: 5 h 12 min last night, less than your usual 7 h 0 min"), ask("How did I sleep last night?", days)); assertEquals(emptyList<String>(), ask("How did I sleep last night?", days.dropLast(1))) }
     @Test fun `the sky only when it matters`() { listOf("Do I need to leave early tomorrow?", "Should I wear a jacket tonight?", "Can I bike to work tomorrow?").forEach { assertTrue(it, Lookup.sky(it)) }; listOf("What did I listen to yesterday?", "Who texted me today?").forEach { assertTrue(it, !Lookup.sky(it)) } }
     @Test fun `when it rains tomorrow`() {

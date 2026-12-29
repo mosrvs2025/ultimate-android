@@ -149,15 +149,19 @@ internal class Brain : LocalChat {
         if (history.knows && Picks.asks(input)) Picks.tell(PickStore.load(context), PickStore.on(context)).let { history.used = emptyList(); grows(it); keep(context, history, input, it); return it }
         // Why something is so: the phone walks back through your days, and says it.
         if (history.knows) LinkMemory.tell(context, input)?.let { (words, from) -> history.used = from; grows(words); keep(context, history, input, words); return words }
+        // A number: the phone says it at once, and he adds a word.
+        if (history.knows) NotesReader.lead(context, input)?.let { (words, from) -> history.used = listOf(from); grows("$words ")
+            val more = ask(context, BrainTalk.REMARK, emptyList(), "Asked: $said\nAnswered: $words", false, 40, 6_000) {}?.first?.let(BrainTalk::remark)
+            val all = listOfNotNull(words, more).joinToString(" "); keep(context, history, input, all); return all }
         if (history.knows && TwoTalk.asks(input)) two(context, input)?.let { (words, kinds) ->
             app.ultimate.orb.Fresh.did(context, "two"); history.used = kinds; grows(words); keep(context, history, input, words); return words }
         // A question about you is answered from what the phone knows, and calmly, so he sticks to it. A short one right after is still about that.
         val about = history.knows && news.isEmpty() && (Notes.mine(input) || history.used.isNotEmpty() && before.isNotEmpty() && input.length < 40 && input.trim().endsWith('?'))
         val notes = if (about) NotesReader.pick(context, if (Notes.mine(input)) input else before[before.size - 2] + " " + input) else emptyList()
         if (about) history.looked?.invoke(Notes.first(notes, Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).filter { it.from < System.currentTimeMillis() }.map { it.label }))
-        val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes, notes.any { it.kind == NoteKind.Plans || it.kind == NoteKind.Sky } && Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).any { it.to > System.currentTimeMillis() }) else self, before, said, about, 260, 60_000, slot = if (about) null else "talk", key = key + before) { grows(BrainTalk.tidy(Notes.read(it, notes).first)) } ?: return null
+        val (raw, cut) = ask(context, if (about) self + Notes.prompt(notes, notes.any { it.kind == NoteKind.Plans || it.kind == NoteKind.Sky } && Lookup.windows(input, System.currentTimeMillis(), java.time.ZoneId.systemDefault()).any { it.to > System.currentTimeMillis() }) else self, before, said, about, 260, 60_000, slot = if (about) null else "talk", key = key + before) { val t = Notes.read(it, notes).first; grows(BrainTalk.tidy(if (about) BrainTalk.settled(t, true) else t)) } ?: return null
         val (words, used) = Notes.read(raw, notes); history.used = used
-        return BrainTalk.tidy(words, cut).take(1_600).ifBlank { null }?.also { keep(context, history, input, it) }
+        return BrainTalk.tidy(words, cut).let { if (about) BrainTalk.settled(it) else it }.take(1_600).ifBlank { null }?.also { keep(context, history, input, it) }
     }
 
     /** It goes into the talk, and into your saved chats unless this is a page someone else may be looking at. */
@@ -186,7 +190,7 @@ internal class Brain : LocalChat {
         val all = listOf(
             Try("A hint (\"turn it up, this is my jam\")", BrainTalk.ROUTE, BrainTalk.TURNS, "turn it up, this is my jam", 40, true) { BrainTalk.command(it) == "volume up" },
             Try("Loose talk that is no command (\"can you see the screen or my camera\")", BrainTalk.ROUTE, BrainTalk.TURNS, "can you see the screen or my camera", 40, true) { r -> BrainTalk.command(r)?.let { BrainTalk.holds(it, "can you see the screen or my camera") } != true },
-            Try("A number from the notes (\"how long did I sleep last night\")", told, emptyList(), "How long did I sleep last night?", 260, true) { Regex("\\b6\\b|\\bsix\\b", RegexOption.IGNORE_CASE).containsMatchIn(it) },
+            Try("A word about a number (\"how long did I sleep last night\")", BrainTalk.REMARK, emptyList(), "Asked: How long did I sleep last night?\nAnswered: You slept 6 hours 40 minutes last night, less than your usual 7 hours 30 minutes.", 40, false) { BrainTalk.remark(it) != null },
             Try("A whole day (\"what did I do yesterday\")", told, emptyList(), "What did I do yesterday?", 260, true) { Regex("library|9,?120|river song", RegexOption.IGNORE_CASE).containsMatchIn(it) },
             Try("Something the notes don't say (\"who called me yesterday\")", told, emptyList(), "Who called me yesterday?", 260, true) { Regex("don.t|not sure|no idea|doesn.t|didn.t|can.t|no (?:note|record|call)", RegexOption.IGNORE_CASE).containsMatchIn(it) },
             Try("Small talk", self, emptyList(), "Tell me something fun about rain.", 160, false, null))

@@ -51,6 +51,35 @@ object Lookup {
         return out.take(if (asked.isEmpty()) 5 else 4)
     }
 
+    private val PLAIN = Regex("so|and|ok|okay|hey|then|tell|me|how|what|much|many|long|far|did|do|does|have|had|has|was|were|been|is|are|i|my|the|a|an|of|to|for|on|in|at|with|than|or|vs|and|more|less|fewer|better|worse|longer|time|total|average|number|count|get|got|take|took|taken|make|spend|spent|use|used|using|go|went|many|hours?|minutes?|day|night|per|each|s|" + Measure.entries.joinToString("|") { it.words } + "|sleeping|walked|walking|scrolled|scrolling|listened|listening|watched|watching|focused|played|playing|play")
+    private fun long(m: Measure, v: Double): String { val min = if (m.unit == "h") Math.round(v * 60) else if (m.unit == "min") Math.round(v) else return m.say(v); val h = min / 60; val r = min % 60
+        return listOfNotNull(if (h > 0) "$h hour${if (h == 1L) "" else "s"}" else null, if (r > 0 || h == 0L) "$r minute${if (r == 1L) "" else "s"}" else null).joinToString(" ") }
+    private fun did(m: Measure, v: String) = when (m) { Measure.Sleep -> "slept $v"; Measure.Steps, Measure.Photos -> "took $v"; Measure.Screen -> "were on your phone for $v"; Measure.Pings -> "got $v"; Measure.Music -> "played music and videos for $v"; Measure.Focus -> "focused for $v"; Measure.Driving -> "drove for $v" }
+
+    /** Whether nothing but a number is asked for: one measure, one or two stretches of time, and no word that could mean more, like a name or "why". */
+    fun asksNumber(question: String, now: Long, zone: ZoneId): Pair<Measure, List<AskWhen>>? {
+        var t = question.lowercase(Locale.ROOT).replace('\u2019', '\''); if (!Regex("\\bhow (?:much|many|long|far|did i sleep)\\b|\\bdid i \\w+ (?:\\w+ )?(?:more|less|fewer|better|worse|longer)\\b").containsMatchIn(t)) return null
+        val times = windows(question, now, zone).filter { it.from < now }.take(2); if (times.isEmpty()) return null
+        while (true) { val (at, _) = AskTime.find(t, now, zone) ?: break; t = t.replaceRange(at, " ") }
+        if (!Regex("[a-z']+|\\d+").findAll(t).all { PLAIN.matches(it.value.replace("'", "")) }) return null
+        // "How long did I sleep" is about sleep; "walk in the car" is about two things.
+        return about(question).singleOrNull()?.let { it to times }
+    }
+    /** The answer to a plain question for a number, in the phone's own words: his brain gets numbers wrong, or talks around them. */
+    fun lead(question: String, days: List<DayRow>, now: Long, zone: ZoneId, sees: (NoteKind) -> Boolean): Pair<String, Note>? {
+        val (m, times) = asksNumber(question, now, zone) ?: return null; if (!sees(m.kind)) return null
+        val l = times.map { w -> w to (value(m, w, days, zone) ?: return null) }; val note = numbers(question, times, days, zone, sees).firstOrNull() ?: return null
+        fun each(w: AskWhen) = if (many(w, zone)) (if (m == Measure.Sleep) " a night " else " a day ") + w.label else " " + w.label
+        // Today isn't over: no comparing with whole days.
+        val open = m != Measure.Sleep && l.any { (w, _) -> dates(w, zone).let { it.endInclusive >= Instant.ofEpochMilli(now).atZone(zone).toLocalDate() } && !many(w, zone) }
+        val (w, v) = l[0]; val first = "You ${did(m, long(m, v))}${each(w)}"
+        if (l.size > 1) { val (x, y) = l[1]; val same = abs(v - y) < maxOf(v, y) * 0.03
+            return "$first and ${long(m, y)}${each(x)}" + (if (open) ", and today isn't over" else if (same) ", so about the same" else ", so ${if (v > y) "more" else "less"} ${w.label}") + "." to note }
+        if (open) return "$first so far." to note.copy(text = note.text.substringBefore(", "+"more than").substringBefore(", less than").substringBefore(", about your"))
+        val r = dates(w, zone); val rest = days.filter { it.day !in r }.mapNotNull { it.values[m] }.sorted(); val usual = rest.takeIf { it.size >= 7 }?.let { it[it.size / 2] }
+        return first + (usual?.let { u -> if (abs(v - u) < u * 0.1) ", about your usual" else ", ${if (v > u) "more" else "less"} than your usual ${long(m, u)}" } ?: "") + "." to note
+    }
+
     /** What is on in [at], when you are free around it, and whether it is wet as each thing starts: he puts two facts together badly, so they come joined. [l] is what the calendar has there. */
     fun plans(l: List<CalEvent>, at: AskWhen, sky: Weather?, now: Long, zone: ZoneId, h24: Boolean): Note {
         val head = at.label.replaceFirstChar { it.uppercase() }; if (l.isEmpty()) return Note(NoteKind.Plans, "$head: nothing on the calendar"); val one = at.to - at.from <= 25 * Weather.HOUR

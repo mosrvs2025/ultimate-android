@@ -445,6 +445,8 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             return VoiceReply("Cleared this voice conversation")
         }
         if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
+        // Without his brain the phone still knows the number.
+        if (LocalChat.engine?.ready(app) != true) NotesReader.lead(app, text)?.let { (words, from) -> history.record(text, words, android.os.SystemClock.elapsedRealtime()); return VoiceReply("", words, listOf(row(from)), spoken = words) }
         // "Why am I so tired?" is answered from your days, also without a brain. "No, that's wrong" takes it back.
         LinkMemory.tell(app, text)?.let { (words, from) -> history.record(text, words, android.os.SystemClock.elapsedRealtime())
             return VoiceReply("", words, if (from.isEmpty()) emptyList() else from.map { n -> AskRow(n.text, "From ${n.kind.label}", null) { NotesReader.open(app, n.kind) } } + if (BuildConfig.HAS_LOCAL_AI) listOf(AskRow("See what goes with what", "", null) { open(Intent().setClassName(app, "app.ultimate.alfie.ChatActivity").putExtra("mind", true)) }) else emptyList(), spoken = words) }

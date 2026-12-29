@@ -31,7 +31,9 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
             c == "goodnight" -> Regex("\\b(?:sleep|bed|night|tired|nap)").containsMatchIn(s)
             c.startsWith("take me") -> from(c.removePrefix("take me")) || "home" in c && Regex("\\bhouse\\b").containsMatchIn(s) || "work" in c && Regex("\\b(?:shift|job|office)\\b").containsMatchIn(s)
             c.startsWith("play ") -> from(c.removePrefix("play ")) || SOUND.containsMatchIn(s) || Regex("\\b(?:play|listen|tunes?|beats?)\\b").containsMatchIn(s)
-            c.startsWith("open ") || c.startsWith("call ") || c.startsWith("note ") -> from(c.substringAfter(' '))
+            // Your own words are always in it, so it also takes that you wanted something kept.
+            c.startsWith("note ") -> Regex("\\b(?:notes?|write|written|jot|remember|forget|save|keep|list|put (?:down|that|this)|buy|need)\\b").containsMatchIn(s) && from(c.substringAfter(' '))
+            c.startsWith("open ") || c.startsWith("call ") -> from(c.substringAfter(' '))
             c.startsWith("remind me") -> from(c.removePrefix("remind me"))
             else -> true
         }
@@ -58,6 +60,18 @@ CHAT is for questions about the world, ideas, writing, math, feelings, advice, n
         append("You can't look anything up online, so for news, weather, scores, prices or anything happening now, say so. You can't send money, texts or emails. Never say you did something. Never make up memories or facts about the user. If you aren't sure, say so.")
     }
     /** Read aloud and in a bubble: without the marks models like, and ending at a whole sentence if it was cut off. */
+    /** How he adds something to what the phone already answered. Short, so it takes a second, and with nothing in it he could get wrong. */
+    const val REMARK = "You are a small, cheeky companion on the user's phone, talking like a good friend. The user asked something and the phone already answered it. Add one short remark of your own that fits the answer, at most 15 words. Never repeat the answer, use no numbers, no emoji, ask nothing, and don't guess why it is so."
+    /** The remark, or null when it isn't one: with a number, a question, or going on and on. */
+    fun remark(raw: String): String? = tidy(raw).replace(Regex("[^\\p{L}\\p{N}\\p{P}\\p{Zs}]+"), "").trim().takeIf { t -> t.length in 4..140 && t.last() in ".!" && '?' !in t && t.none { it.isDigit() } && '\n' !in t }
+    private val ENDED = Regex("[.!?…]+[\"'”’)]*(?=\\s|$)")
+    /** An answer about you says what it has to say and stops. The question he likes to hang on the end goes, and while he is still [going], so does what may become one. */
+    fun settled(text: String, going: Boolean = false): String {
+        val l = ArrayList<String>(); var from = 0; for (m in ENDED.findAll(text)) { if (going && m.range.last == text.lastIndex) break; l += text.substring(from, m.range.last + 1); from = m.range.last + 1 }
+        val left = text.substring(from); if (!going && left.isNotBlank()) l += left
+        while (l.size > 1 && l.last().trimEnd('"', '\'', '”', '’', ')', ' ').endsWith('?')) l.removeAt(l.lastIndex)
+        return l.joinToString("").trimEnd()
+    }
     fun tidy(text: String, cut: Boolean = false): String {
         val t = text.replace(Regex("[*#`]+"), "").replace(Regex("[ \\t]+"), " ").replace(Regex("\n{3,}"), "\n\n").trim()
         if (!cut || t.isEmpty() || t.last() in ".!?…”\"") return t

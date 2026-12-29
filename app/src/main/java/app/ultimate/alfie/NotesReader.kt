@@ -43,6 +43,10 @@ internal object NotesReader {
     private class Kept(val at: Long, val locked: Boolean, val notes: List<Note>)
     @Volatile private var kept: Kept? = null
 
+    /** A plain question for a number, answered by the phone itself. */
+    suspend fun lead(c: Context, question: String): Pair<String, Note>? { val now = System.currentTimeMillis(); val z = ZoneId.systemDefault(); if (Lookup.asksNumber(question, now, z) == null) return null
+        return quietly(null) { Lookup.lead(question, DaysReader.untilNow(c), now, z) { sees(c, it) } } }
+
     /** The notes for this [question]. Reading a month of records takes a moment, so they are kept in memory for ten minutes. */
     suspend fun pick(c: Context, question: String): List<Note> = withContext(Dispatchers.IO) {
         // On the lock screen anyone could be asking.

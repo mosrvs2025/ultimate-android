@@ -40,6 +40,17 @@ class LooseTalkTest {
         for (s in listOf("clean the screen", "can you see this", "record my screen", "how much screen time did I have")) assertFalse(s, Seeing.screen(s))
         assertTrue("the question may come last", Seeing.about("okay so I put it down here, what is this")); assertFalse(Seeing.about("I was wondering what song is this"))
     }
+    @Test fun aRemarkIsShortAndTrue() {
+        assertEquals("Wow, you were really active!", BrainTalk.remark("Wow, you were really active! \uD83D\uDCAA")); assertEquals("Ooh, that sounds a bit short for you.", BrainTalk.remark("Ooh, that sounds a bit short for you."))
+        for (s in listOf("You slept 8 hours!", "Did you dream?", "Nice. Did you dream?", "Hmm", "", "This goes on and on ".repeat(12) + ".")) assertEquals(s, null, BrainTalk.remark(s))
+    }
+    @Test fun heStopsWhenItIsSaid() {
+        val t = "You spent the morning at the library. I bet it was quiet. Did you find anything interesting?"
+        assertEquals("You spent the morning at the library. I bet it was quiet.", BrainTalk.settled(t)); assertEquals("Which day do you mean?", BrainTalk.settled("Which day do you mean?")); assertEquals("At 3.5 miles, a good walk", BrainTalk.settled("At 3.5 miles, a good walk"))
+        // Growing, it never shows something it has to take back.
+        var last = ""; for (i in 1..t.length) { val g = BrainTalk.settled(t.take(i), true); assertTrue("$last | $g", g.startsWith(last)); assertFalse('?' in g); last = g }; assertTrue(BrainTalk.settled(t).startsWith(last))
+        assertFalse(BrainTalk.holds("note I accidentally hit something", "okay so maybe I accidentally hit something")); assertTrue(BrainTalk.holds("note milk", "we need milk"))
+    }
     @Test fun longTimesAreHours() { assertEquals("15 h 47 min", Measure.Screen.say(947.0)); assertEquals("2 h", Measure.Music.say(120.0)); assertEquals("45 min", Measure.Driving.say(45.0)); assertEquals("1 h", Measure.Screen.say(59.7)); assertEquals("9,120 steps", Measure.Steps.say(9_120.0)) }
     @Test fun whatShowsWhileHeThinks() {
         val l = listOf(Note(NoteKind.Told, "yesterday, you wrote: hello"), Note(NoteKind.Phone, "Screen time: 3 h yesterday"), Note(NoteKind.Phone, "Notifications: 90 notifications yesterday"), Note(NoteKind.Places, "yesterday: at Library from 9:00 AM"), Note(NoteKind.Music, "About 4 h a week"))
