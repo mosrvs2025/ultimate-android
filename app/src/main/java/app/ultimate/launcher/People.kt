@@ -69,7 +69,7 @@ class People private constructor(private val app: Context) {
     fun remove(id: String) {
         if (id == PeopleMath.OWNER || id == _now.value) return
         keep(_all.value.filter { it.id != id }); HomeWidgets.forget(app, id)
-        for (f in listOf("launcher", "launcher_widgets")) app.deleteSharedPreferences(PeopleMath.file(f, id))
+        for (f in listOf("launcher", "launcher_widgets", "launcher_past")) app.deleteSharedPreferences(PeopleMath.file(f, id))
         File(app.filesDir, PeopleMath.file("launcher_habits", id) + ".json").delete()
     }
 

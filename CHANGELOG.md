@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.97.0
+- Something moved or gone on your home screen? You can go back to how it was.
+- Home remembers how it was before you changed it: style, dock, favourites, the dial, widgets, colours and gestures. Hold an empty spot and tap Go back to how it was, or open How it was in Settings. Each one is a small picture, and Undo brings you forward again.
+- It keeps the last 15, on your phone only. Things you only tried for a few minutes are left out. A widget you took off has to be added again, because Android lets go of it.
+- Your journal is on your watch: open Journal, say something, and it's a page on your phone. Without your phone nearby it waits on the watch and goes over later. Watch 1.45.0.
+
 ## 3.96.0
 - All the AI models on your phone are now on one page.
 - AI models shows what each download is for, how much space it takes, who made it and when it last worked. Get, stop or remove any of them there. It's in Settings under App and AI, and in search.

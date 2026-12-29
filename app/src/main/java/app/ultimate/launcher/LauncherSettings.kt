@@ -231,6 +231,7 @@ enum class SettingsPage(val title: String, val subtitle: String, val words: Stri
     Charging("Charging", "What happens when you plug in", "charging charge charger plug plugged electric lightning glow animation animations battery buzz zap"),
     EdgeGestures("Edge gestures", "Swipe from the screen edges: goo, holds and quick tools", "edge swipe goo hold quick tools battery accessibility"),
     Search("Search", "How searching for apps behaves", "search web find apps keyboard engine google duckduckgo bing brave"),
+    Past("How it was", "Go back to home from before you changed it", "how it was before back undo restore yesterday history earlier previous old home disappeared missing snapshot"),
     About("What's new & version", "New things to try, every version so far, and this phone", "what's whats new changelog changes recent release releases notes history try about version build edition device model android api internet offline privacy details copy installed tools info information", launcherOnly = false),
     Setup("Permissions & setup", "What the app may do, and where to allow it", "permissions permission setup allow access notifications files usage overlay battery background disturb dnd", launcherOnly = false),
     Updates("Updates", "Install a newer build you downloaded", "update updates upgrade install apk download downloaded newer", launcherOnly = false),

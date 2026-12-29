@@ -18,7 +18,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 **Senses:** [Echo](ECHO_RESEARCH.md) · [Room scan](SPATIAL_SCAN.md) · [World Scan](WORLD_SCAN.md) · [Movement](MOVEMENT.md) · [Places](IDENTITIES.md) · [where did I leave it?](LEFT.md) · [Blueprint](Blueprint.md) · [Hologram](HOLOGRAM.md)
 
-**You:** [daily activity](ACTIVITY.md) · [workouts](WORKOUTS.md) · [what your records say](DEEP_FINDINGS.md) · [Moments](MOMENTS.md) · [Keepsakes](KEEPSAKES.md) · [Schedule](SCHEDULE.md) · [My shift](SHIFT.md) · [walk with friends](FRIENDS.md)
+**You:** [Journal](JOURNAL.md) · [daily activity](ACTIVITY.md) · [workouts](WORKOUTS.md) · [what your records say](DEEP_FINDINGS.md) · [Moments](MOMENTS.md) · [Keepsakes](KEEPSAKES.md) · [Schedule](SCHEDULE.md) · [My shift](SHIFT.md) · [walk with friends](FRIENDS.md)
 
 **Making things:** [Everyday tools](EVERYDAY_TOOLS.md): cut out and erase, karaoke, old photos, GIFs, QR codes, tuner · [Scan and PDF](PAPER.md) · [Capture](CAPTURE.md) · [Recorder](RECORDER.md) · [Video to audio](AUDIO.md)
 

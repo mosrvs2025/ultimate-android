@@ -10,6 +10,10 @@ import app.ultimate.air.WatchPad
 import app.ultimate.vision.WatchPadControl
 import app.ultimate.health.LiveHeart
 import app.ultimate.air.BeatWire
+import app.ultimate.air.PageWire
+import app.ultimate.journal.JournalPage
+import app.ultimate.journal.JournalStore
+import app.ultimate.orb.Fresh
 import app.ultimate.air.LeaveWire
 import app.ultimate.identities.LeaveSoon
 import app.ultimate.air.WristCalibration
@@ -54,6 +58,9 @@ object WatchLink {
     fun action(c: Context, gesture: String) = prefs(c).getString("g.$gesture", WatchMessages.DEFAULTS[gesture] ?: "none") ?: "none"
     fun setAction(c: Context, gesture: String, action: String) = prefs(c).edit().putString("g.$gesture", action).apply()
 
+    /** Whether the page is in the journal now, from this time or an earlier one. */
+    internal fun keepPage(store: JournalStore, at: Long, words: String): Boolean = store.load().any { it.at == at } || store.put(JournalPage(0, at, words)) != null
+
     fun receive(app: UltimateApp, text: String) {
         val now = System.currentTimeMillis()
         if (text.startsWith("hello:")) {
@@ -66,6 +73,8 @@ object WatchLink {
         // "Save this moment" is pressed on the watch each time, so it isn't behind that switch either.
         if (text == "moment:save") { android.os.Handler(android.os.Looper.getMainLooper()).post { sendToWatch(app, if (Keeps.get(app).saveSeen() != null) "moment:kept" else "moment:lost") }; return }
         if (text.startsWith("moment:heart:")) { text.removePrefix("moment:heart:").toIntOrNull()?.let { Keeps.get(app).heart(it) }; return }
+        // A page for the journal: you said it on the watch, so it isn't behind that switch. Sent again until it is kept, so the same one is only written once.
+        PageWire.read(text)?.let { (at, words) -> if (keepPage(JournalStore.get(app), at, words)) { sendToWatch(app, PageWire.kept(at)); Fresh.did(app, "wrist-journal") }; return }
         // Cameras on the watch: read-only, so not behind "Watch controls the phone".
         if (WatchCamFeed.receive(app, text)) return
         if (WatchPics.receive(app, text)) return
