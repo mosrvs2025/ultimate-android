@@ -63,9 +63,13 @@ class TerminalSmokeTest {
                 android.view.ViewGroup.LayoutParams(-1, -1))
         }
         awaitOutput("Ultimate terminal")
-        ui.onNodeWithText("Space left").performClick()
-        awaitOutput("free")
         val saved = app.terminal.saved
+        // First in the row, and a name nothing behind the panel has.
+        val before = saved.all.value
+        ui.runOnIdle { before.forEach { saved.remove(it.id) }; saved.put(SavedCommand("mine", "ult-check", "printf 'ULT_%s\\n' SAVED_OK")) }
+        ui.onNodeWithText("ult-check").performClick()
+        awaitOutput("ULT_SAVED_OK")
+        ui.runOnIdle { saved.remove("mine"); before.forEach(saved::put) }
         fun run(c: String) = kotlinx.coroutines.runBlocking { saved.run(SavedCommand("x", "x", c), 20) }
         run("battery").let { assertEquals(it.text, 0, it.code); assertTrue(it.text, it.text.contains("%")) }
         run("echo from the watch | clip").let { assertEquals(it.text, 0, it.code) }
