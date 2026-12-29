@@ -76,7 +76,8 @@
 -keep class app.ultimate.paper.PaperTool { public <init>(); }
 -keep class app.ultimate.cutout.CutTool { public <init>(); }
 -keep class app.ultimate.qr.QrTool { public <init>(); }
--keep class app.ultimate.tune.TuneTool { public <init>(); }
+-keep class app.ultimate.pitch.PitchTool { public <init>(); }
+-keep class app.ultimate.karaoke.KaraokeTool { public <init>(); }
 -keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
 -keep class com.tom_roush.pdfbox.filter.** { *; }
 -dontwarn com.gemalto.jp2.**

@@ -52,7 +52,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.ultimate.UltimateApp
-import app.ultimate.alfie.BrainGet
+import app.ultimate.alfie.GetRow
 import app.ultimate.core.LibraryItem
 import app.ultimate.core.LocalShellNav
 import app.ultimate.core.Tool
@@ -62,7 +62,6 @@ import app.ultimate.core.alive.FilterChip
 import app.ultimate.core.alive.IconButton
 import app.ultimate.core.alive.LinearProgressIndicator
 import app.ultimate.core.alive.OutlinedButton
-import app.ultimate.core.alive.TextButton
 import app.ultimate.orb.Fresh
 import kotlin.math.max
 import kotlin.math.min
@@ -71,7 +70,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -171,23 +169,7 @@ private fun CutHome(w: CutWork, choose: () -> Unit, onExit: () -> Unit) { BackHa
 
 /** The better eraser, which comes separately because of its size. */
 @Composable
-internal fun SmartRow() { val c = LocalContext.current; val dim = MaterialTheme.colorScheme.onSurfaceVariant; val ink = MaterialTheme.colorScheme.onBackground; val scope = rememberCoroutineScope()
-    var here by remember { mutableStateOf(EraserFile.ready(c)) }; var part by remember { mutableStateOf<Float?>(null) }; var said by remember { mutableStateOf(EraserFile.cant(c)) }; var going by remember { mutableIntStateOf(0) }
-    LaunchedEffect(going) { if (here) return@LaunchedEffect
-        while (true) { when (val a = BrainGet.at(c, EraserFile)) {
-            is BrainGet.At.Going -> { part = a.part; said = if (a.waits) "Waiting for Wi-Fi" else null }
-            is BrainGet.At.Broke -> { BrainGet.stop(c, EraserFile); part = null; said = a.why; return@LaunchedEffect }
-            BrainGet.At.None -> { part = null; return@LaunchedEffect }
-            BrainGet.At.Here -> { part = 1f; if (EraserFile.check(c)) { BrainGet.done(c, EraserFile); here = true } else { BrainGet.stop(c, EraserFile); EraserFile.forget(c); said = "The file didn't arrive whole. Try again." }; part = null; return@LaunchedEffect } }
-            delay(700) } }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { Text("Smart eraser", color = ink, fontSize = 16.sp)
-        Text(if (here) "On. It imagines what was behind a thing, on this phone." else "Erasing works right away. This makes it a lot better with busy backgrounds: a 92 MB download, once, and then it works without internet.", color = dim, fontSize = 14.sp)
-        said?.let { Text(it, color = ink, fontSize = 14.sp) }
-        val p = part; when { here -> TextButton({ EraserFile.forget(c); here = false }) { Text("Remove it") }
-            p != null -> { LinearProgressIndicator({ p }, Modifier.fillMaxWidth()); TextButton({ BrainGet.stop(c, EraserFile); part = null; going++ }) { Text("Stop") } }
-            EraserFile.cant(c) == null -> OutlinedButton({ if (EraserFile.room(c)) { said = null; BrainGet.start(c, false, EraserFile); scope.launch { going++ } } else said = "There isn't enough space on the phone." }) { Text("Get it over Wi-Fi") } } } }
-
-private val Glow = Color(0xFF35E0C2)
+internal fun SmartRow() = GetRow("Smart eraser", listOf(EraserFile), "On. It imagines what was behind a thing, on this phone.", "Erasing works right away. This makes it a lot better with busy backgrounds: a 92 MB download, once, and then it works without internet.")
 
 /** Where the picture lies inside a space, before anyone zooms. */
 private fun fit(space: Size, w: Int, h: Int): Pair<Offset, Float> { val s = min(space.width / w, space.height / h); return Offset((space.width - w * s) / 2, (space.height - h * s) / 2) to s }

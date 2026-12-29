@@ -68,7 +68,7 @@ object WatchLink {
         if (WatchDevices.receive(app, text)) return
         if (WatchNow.receive(app, text)) return
         if (WatchTape.receive(app, text)) return
-        if (text == app.ultimate.air.BeatWire.ASK) { sendToWatch(app, app.ultimate.air.BeatWire.write(app.ultimate.tune.Tempo.get(app))); return }
+        if (text == app.ultimate.air.BeatWire.ASK) { sendToWatch(app, app.ultimate.air.BeatWire.write(app.ultimate.pitch.Tempo.get(app))); return }
         if (WatchWave.receive(app, text)) return
         if (WatchWand.receive(app, text)) return
         if (WatchTaps.receive(app, text)) return

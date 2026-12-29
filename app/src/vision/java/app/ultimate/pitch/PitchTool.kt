@@ -1,4 +1,4 @@
-package app.ultimate.tune
+package app.ultimate.pitch
 
 import android.Manifest
 import android.annotation.SuppressLint
@@ -67,8 +67,8 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 /** A tuner that listens only while you see it, and a metronome that never drifts. */
-class TuneTool : Tool {
-    override val id = "tune"
+class PitchTool : Tool {
+    override val id = "tuner"
     override val title = "Tuner and metronome"
     override val tagline = "Tune a guitar, bass, ukulele, violin or your voice, and keep the beat, also on your wrist"
     override val icon = Icons.Rounded.GraphicEq
@@ -82,7 +82,7 @@ class TuneTool : Tool {
 }
 
 /** The tempo you last used, for the page and for the watch. */
-object Tempo { private fun p(c: Context) = c.applicationContext.getSharedPreferences("tune", Context.MODE_PRIVATE)
+object Tempo { private fun p(c: Context) = c.applicationContext.getSharedPreferences("tuner", Context.MODE_PRIVATE)
     fun get(c: Context) = Beat(p(c).getInt("bpm", 100).coerceIn(Beat.SLOW, Beat.FAST), p(c).getInt("bar", 4).coerceIn(1, 12))
     fun set(c: Context, b: Beat) { p(c).edit().putInt("bpm", b.bpm).putInt("bar", b.bar).apply() } }
 
@@ -106,7 +106,7 @@ private suspend fun listen(hear: suspend (Float?) -> Unit): Boolean = withContex
 private fun Tuner() { val c = LocalContext.current; var on by remember { mutableStateOf(false) }; var hz by remember { mutableStateOf<Float?>(null) }; var said by remember { mutableStateOf<String?>(null) }; val view = LocalView.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) on = true else said = "It needs the microphone to hear you. Nothing is recorded." }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { on = false }
-    LaunchedEffect(on) { hz = null; if (on) { said = null; Fresh.did(c, "tune"); if (!listen { h -> hz = h }) { on = false; said = "The microphone is busy or didn't start." } } }
+    LaunchedEffect(on) { hz = null; if (on) { said = null; Fresh.did(c, "tuner"); if (!listen { h -> hz = h }) { on = false; said = "The microphone is busy or didn't start." } } }
     DisposableEffect(on) { view.keepScreenOn = on; onDispose { view.keepScreenOn = false } }
     TunerFace(hz, on, said) { if (on) on = false else if (c.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) on = true else ask.launch(Manifest.permission.RECORD_AUDIO) } }
 
@@ -142,7 +142,7 @@ internal class Clicker { @Volatile var beat = Beat(); @Volatile var split = 1; @
 private fun Metronome() { val c = LocalContext.current; val view = LocalView.current; val k = remember { Clicker() }; var on by remember { mutableStateOf(false) }; var beat by remember { mutableStateOf(Tempo.get(c)) }; var split by remember { mutableIntStateOf(1) }; var n by remember { mutableStateOf<Long?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { on = false }
     SideEffect { k.beat = beat; k.split = split }; LaunchedEffect(beat) { Tempo.set(c, beat) }
-    DisposableEffect(on) { view.keepScreenOn = on; if (on) { k.start(); Fresh.did(c, "tune") }; onDispose { k.stop(); view.keepScreenOn = false } }
+    DisposableEffect(on) { view.keepScreenOn = on; if (on) { k.start(); Fresh.did(c, "tuner") }; onDispose { k.stop(); view.keepScreenOn = false } }
     LaunchedEffect(on) { n = null; if (on) while (true) { withFrameMillis { }; val now = k.now(); if (now != n) n = now } }
     BeatFace(beat, split, on, n, { beat = it }, { split = it }) { on = !on } }
 

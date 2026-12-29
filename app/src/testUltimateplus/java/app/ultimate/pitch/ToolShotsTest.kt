@@ -1,4 +1,4 @@
-package app.ultimate.tune
+package app.ultimate.pitch
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize

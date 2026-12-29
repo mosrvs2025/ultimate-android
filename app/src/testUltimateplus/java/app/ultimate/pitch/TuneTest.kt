@@ -1,4 +1,4 @@
-package app.ultimate.tune
+package app.ultimate.pitch
 
 import app.ultimate.air.Beat
 import app.ultimate.air.BeatWire
