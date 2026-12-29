@@ -58,6 +58,9 @@ class TerminalSmokeTest {
     /** The same shell from the top of the screen, a saved command by a tap, and commands run with no screen, as the watch does. */
     @Test fun dropsDownAndRunsSavedCommands() {
         val gone = java.util.concurrent.atomic.AtomicBoolean()
+        // An earlier test may have left the terminal's own page open, with the same buttons on it.
+        ui.runOnIdle { app.shell.showHome() }
+        ui.waitForIdle()
         ui.runOnUiThread {
             ui.activity.addContentView(androidx.compose.ui.platform.ComposeView(ui.activity).apply { setContent { DropTerminal(this@TerminalSmokeTest.app, androidx.compose.ui.graphics.Color.Cyan, true, onFull = {}, onGone = { gone.set(true) }) } },
                 android.view.ViewGroup.LayoutParams(-1, -1))
