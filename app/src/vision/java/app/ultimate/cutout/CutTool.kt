@@ -143,8 +143,8 @@ class CutTool : Tool {
         fun load(c: Context, u: Uri): Bitmap = ImageDecoder.decodeBitmap(ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE; d.isMutableRequired = true
             val s = min(1f, SIDE.toFloat() / max(i.size.width, i.size.height)); if (s < 1) d.setTargetSize(max(1, (i.size.width * s).roundToInt()), max(1, (i.size.height * s).roundToInt())) }
             .let { if (it.config == Bitmap.Config.ARGB_8888 && it.isMutable) it else it.copy(Bitmap.Config.ARGB_8888, true) }
-        fun store(c: Context, b: Bitmap, clear: Boolean): Uri { val r = c.contentResolver
-            val v = ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, "${if (clear) "Cutout" else "Photo"} ${System.currentTimeMillis()}.${if (clear) "png" else "jpg"}"); put(MediaStore.Images.Media.MIME_TYPE, if (clear) "image/png" else "image/jpeg"); put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Ultimate"); put(MediaStore.Images.Media.IS_PENDING, 1) }
+        fun store(c: Context, b: Bitmap, clear: Boolean, name: String = if (clear) "Cutout" else "Photo"): Uri { val r = c.contentResolver
+            val v = ContentValues().apply { put(MediaStore.Images.Media.DISPLAY_NAME, "$name ${System.currentTimeMillis()}.${if (clear) "png" else "jpg"}"); put(MediaStore.Images.Media.MIME_TYPE, if (clear) "image/png" else "image/jpeg"); put(MediaStore.Images.Media.RELATIVE_PATH, "Pictures/Ultimate"); put(MediaStore.Images.Media.IS_PENDING, 1) }
             val u = r.insert(MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v) ?: error("no storage")
             try { r.openOutputStream(u)!!.use { check(b.compress(if (clear) Bitmap.CompressFormat.PNG else Bitmap.CompressFormat.JPEG, 95, it)) }; r.update(u, ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }, null, null) } catch (e: Exception) { r.delete(u, null, null); throw e }
             return u }
