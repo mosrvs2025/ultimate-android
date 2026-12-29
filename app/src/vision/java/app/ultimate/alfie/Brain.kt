@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.BatteryManager
 import android.os.SystemClock
 import androidx.annotation.Keep
+import app.ultimate.ai.ModelUse
 import app.ultimate.orb.Buddy
 import app.ultimate.orb.Called
 import java.io.File
@@ -84,7 +85,7 @@ internal class Brain : LocalChat {
         /** It takes about a gigabyte and a half while loaded, so it doesn't stay for nothing. */
         private fun rest() { idle?.cancel(); idle = timer.launch { delay(150_000); let() } }
         private fun load(c: Context, eyes: Boolean = false): LmBridge {
-            mind?.let { if (sees || !eyes) return it }; let(); sees = eyes
+            ModelUse.mark(c, "brain"); mind?.let { if (sees || !eyes) return it }; let(); sees = eyes
             val path = BrainFile.file(c).absolutePath; val cache = File(c.cacheDir, "brain").apply { mkdirs() }.absolutePath
             if (BrainFile.mayGpu(c, eyes)) {
                 BrainFile.gpu(c, "trying", eyes)

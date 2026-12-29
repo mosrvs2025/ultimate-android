@@ -72,6 +72,11 @@ internal object Codes {
     fun find(px: IntArray, w: Int, h: Int): String? { val s = RGBLuminanceSource(w, h, px); val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.ALSO_INVERTED to true); return runCatching { MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(s)), hints).text }.getOrNull() ?: runCatching { MultiFormatReader().decode(BinaryBitmap(com.google.zxing.common.GlobalHistogramBinarizer(s)), hints).text }.getOrNull() }
     fun find(b: Bitmap): String? { val px = IntArray(b.width * b.height); b.getPixels(px, 0, b.width, 0, 0, b.width, b.height); return find(px, b.width, b.height) }
 
+    /** The squares of a code for the watch, as few as possible so they stay large. Null when it would be too fine to scan from a wrist. */
+    fun wrist(text: String, name: String): app.ultimate.air.WristCode? = if (text.isEmpty()) null else runCatching {
+        val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to ErrorCorrectionLevel.L, EncodeHintType.CHARACTER_SET to "UTF-8"))
+        app.ultimate.air.WristCode(name, m.width, BooleanArray(m.width * m.width) { m[it % m.width, it / m.width] }) }.getOrNull()
+
     /** Draws a code with round dots. Null when it wouldn't be read back as exactly [text], so a code that doesn't work is never handed out. */
     fun draw(text: String, ink: Int = Color.BLACK, side: Int = 1024): Bitmap? = if (text.isEmpty()) null else runCatching {
         val m = QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 0, EncodeHintType.ERROR_CORRECTION to if (text.length < 120) ErrorCorrectionLevel.Q else ErrorCorrectionLevel.M, EncodeHintType.CHARACTER_SET to "UTF-8")); val n = m.width; val u = side.toFloat() / (n + 8); val b = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888); val c = Canvas(b); c.drawColor(Color.WHITE)

@@ -486,7 +486,7 @@ internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String
     val families = linkedMapOf(
         "Create" to listOf("capture", "paper", "cutout", "gif", "studio", "squeeze", "audio", "karaoke", "tuner", "recorder", "photos", "photofix", "prompter"),
         "Health" to listOf("health"),
-        "Phone" to listOf("launcher", "friends", "hid", "files", "qr", "storage", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint", "backup"),
+        "Phone" to listOf("launcher", "friends", "hid", "files", "qr", "storage", "models", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint", "backup"),
         // Spatial sensing: sonar, camera hand tracking and the sensors they build on, together in one place.
         "Senses" to listOf("gesture-studio", "echo", "whisper", "air", "playground", "hologram", "spatial", "identities", "roomscan", "roomeyes", "spheres", "worldscan", "movement", "watch", "echo-teach", "echo-camera", "ruler", "sensors", "sound-meter"),
         "Network" to listOf("hosts", "ssh", "traffic", "network", "lan", "send", "mesh"),

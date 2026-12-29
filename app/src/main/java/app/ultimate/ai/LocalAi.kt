@@ -99,10 +99,11 @@ class LocalAi(private val context: Context) {
     /** Asks Needle what to do about [text]; confident proposals only, never acted on here. */
     suspend fun propose(text: String): List<AiCall> = withContext(thread) {
         if (_state.value != State.Ready) return@withContext emptyList()
+        ModelUse.mark(context, "commands")
         AiTools.parse(NeedleNative.complete(text, 256))
     }
 
-    fun remove() { scope.launch { file.delete(); _state.value = State.Missing } }
+    fun remove() { scope.launch { file.delete(); File(file.path + ".part").delete(); _state.value = State.Missing } }
 
     companion object {
         const val MODEL_URL = "https://huggingface.co/Cactus-Compute/needle3/resolve/main/needle3.cact"

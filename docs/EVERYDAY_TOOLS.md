@@ -30,6 +30,7 @@ MI-GAN was tried for erasing and left out: its weights come from work that is fo
 - The photo fixer fills in detail that fits. It can't know what was there, so a very small face can look a little different from the person.
 - "See where it ends" in QR codes (Ultimate+ only) asks each website in turn where it sends you, without opening the page, and stops at addresses inside your own network. The app never says that a link is safe, because it can't know.
 - A code you make is only shown once it reads back exactly.
+- Show on my watch (Ultimate+) sends the squares of the code, not what it says, to QR code on the watch. It stays there and works without the phone. A code with a lot in it is refused, because the squares would be too small to scan.
 - The tuner listens only while you see it. Nothing is recorded.
 - The metronome is counted in sound samples, so it doesn't drift. On the wrist the beat depends on the watch's motor, and the two don't start together.
 

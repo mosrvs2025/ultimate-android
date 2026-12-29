@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import app.ultimate.ai.ModelUse
 import app.ultimate.alfie.GetRow
 import app.ultimate.audio.engine.AudioConverter
 import app.ultimate.audio.engine.AudioProbe
@@ -84,7 +85,7 @@ fun VoicesRow(doc: TranscriptDoc, onDoc: (TranscriptDoc) -> Unit) {
                 val uri = Uri.parse(doc.uri); val source = withContext(Dispatchers.IO) { AudioProbe.probe(c, uri).audio } ?: error("This file has no sound.")
                 val conv = AudioConverter(c)
                 val l = withContext(Dispatchers.Default) {
-                    OnnxHearing(TurnsFile.file(c), SoundFile.file(c)).use { h -> Listener.listen({ a, b -> conv.speechPcm(uri, source, a, b) }, source.durationMs, h) { part = it } }
+                    ModelUse.mark(c, "voices"); OnnxHearing(TurnsFile.file(c), SoundFile.file(c)).use { h -> Listener.listen({ a, b -> conv.speechPcm(uri, source, a, b) }, source.durationMs, h) { part = it } }
                 }
                 got = l; apply(l, people)
             } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Throwable) { said = e.message ?: "That didn't work." } finally { part = null; job = null }

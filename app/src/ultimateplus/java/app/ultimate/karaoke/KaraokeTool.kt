@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import app.ultimate.UltimateApp
+import app.ultimate.ai.ModelUse
 import app.ultimate.alfie.GetRow
 import app.ultimate.audio.engine.AudioConverter
 import app.ultimate.audio.engine.AudioEntry
@@ -109,7 +110,7 @@ internal object Band { private val scope = CoroutineScope(SupervisorJob() + Disp
     var at by mutableStateOf<At>(At.None); var saving by mutableStateOf<Float?>(null); private set; var note by mutableStateOf<String?>(null); var saved by mutableStateOf<Uri?>(null)
     private fun dir(c: Context) = File(c.cacheDir, "karaoke").apply { mkdirs() }
 
-    fun open(c: Context, uri: Uri, parts: () -> Parts = { SpleeterParts(VoiceFile.file(c), MusicFile.file(c)) }) { val app = c.applicationContext; val before = job; close(); at = At.Busy("Listening to the song", 0f)
+    fun open(c: Context, uri: Uri, parts: () -> Parts = { ModelUse.mark(c, "karaoke"); SpleeterParts(VoiceFile.file(c), MusicFile.file(c)) }) { val app = c.applicationContext; val before = job; close(); at = At.Busy("Listening to the song", 0f)
         job = scope.launch { before?.join(); val d = dir(app); d.listFiles()?.forEach { it.delete() }; var song: Tape? = null; var voice: Tape? = null
             try { val p = AudioProbe.probe(app, uri); val src = p.audio ?: throw IOException("There is no sound I can read in that file."); if (src.durationMs > LONGEST) throw IOException("That is longer than half an hour. Cut it shorter first.")
                 if (d.usableSpace < src.durationMs * 360 + 100_000_000) throw IOException("There isn't enough space on the phone to take it apart.")

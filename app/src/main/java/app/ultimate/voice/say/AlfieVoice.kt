@@ -1,5 +1,6 @@
 package app.ultimate.voice.say
 
+import app.ultimate.ai.ModelUse
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -85,7 +86,7 @@ class VoiceModel private constructor(private val app: Context) {
     private fun open() = maker ?: VoiceMakers.open(app, file).also { maker = it }
     fun sleep() = later { maker?.close(); maker = null; styles.clear() }
     /** The sound of [text]. Only on [later]'s thread. */
-    fun say(text: String, v: AlfieVoice): FloatArray { val ids = SpeechSounds.ids(sounds.of(text)); return quietEnds(open().make(ids, style(v, ids.size - 2), v.speed)) }
+    fun say(text: String, v: AlfieVoice): FloatArray { ModelUse.mark(app, "voice"); val ids = SpeechSounds.ids(sounds.of(text)); return quietEnds(open().make(ids, style(v, ids.size - 2), v.speed)) }
 
     fun get() {
         if (state.value is State.Getting || state.value is State.Trying) return
@@ -117,7 +118,7 @@ class VoiceModel private constructor(private val app: Context) {
         check(sum.digest().joinToString("") { "%02x".format(it) } == SHA) { "The download didn't arrive whole. Try again" }
         check(tmp.renameTo(file)) { "Couldn't keep the file" }
     }
-    fun remove() = later { maker?.close(); maker = null; file.delete(); prefs.edit().remove("pace").remove("forAll").apply(); state.value = State.Missing }
+    fun remove() = later { maker?.close(); maker = null; file.delete(); java.io.File(file.path + ".part").delete(); prefs.edit().remove("pace").remove("forAll").apply(); state.value = State.Missing }
 
     companion object {
         /** Kokoro 82M by hexgrad (Apache 2.0), in the size made for phones by onnx-community. */

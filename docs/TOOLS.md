@@ -1,9 +1,10 @@
 # Every tool
 
-**71** in Ultimate+, **54** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**72** in Ultimate+, **55** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
+| **AI models** | What each download is for, how much space it takes, and removing it | yes |
 | **Air control** | Control your phone with hand gestures, from across the room | yes |
 | **Alfie** | His outfits, name and personality, and what he does over your apps | yes |
 | **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |

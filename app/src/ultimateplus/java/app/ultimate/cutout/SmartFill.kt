@@ -22,7 +22,7 @@ internal class SmartFill private constructor(private val file: File) : Filler {
     companion object {
         const val CAN = true
         /** Null when it isn't here, or there is no room for it just now. */
-        fun of(c: Context): Filler? { if (!EraserFile.ready(c)) return null; val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }; return if (m.lowMemory || m.availMem < 1_500_000_000L) null else SmartFill(EraserFile.file(c)) }
+        fun of(c: Context): Filler? { if (!EraserFile.ready(c)) return null; app.ultimate.ai.ModelUse.mark(c, "eraser"); val m = ActivityManager.MemoryInfo().also { c.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }; return if (m.lowMemory || m.availMem < 1_500_000_000L) null else SmartFill(EraserFile.file(c)) }
         fun from(f: File): Filler = SmartFill(f)
     }
 }

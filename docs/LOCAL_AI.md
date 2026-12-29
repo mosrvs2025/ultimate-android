@@ -79,3 +79,13 @@ The stock model was run with a draft of this tool list on 27 everyday requests:
 Needle was measured on 60 questions about the phone ("how long was I on Discord yesterday") before [Ask](ASK.md) was built: 26 right with one tool
 and a list of kinds, 27 with 13 tools, 31 by comparing its embeddings. A small classifier trained from example phrases did far better on the same
 questions, so Ask uses that. Needle still turns requests into actions on Ultimate's own Home.
+
+## All of them on one page
+
+**AI models** (Settings → App and AI, or search for "models") lists every download: what it is for, who made it, what it takes, when it last worked, and what stops without it. Get, stop and remove are there, whichever tool asked for the download.
+
+- Two files that only work together, as for Karaoke, count as one.
+- Removing always asks first, and goes through the same code as the tool's own button, so what is loaded is let go before its file is deleted. What you made with it stays.
+- "Last used" is only a time, kept on the phone and counted since 3.96. When it isn't known, nothing is said about it.
+- Plain Ultimate has no internet. There you copy the address, download on something that is online, and choose the file; it is checked before it is used.
+- The small ones inside the app are listed too. They can't be removed.

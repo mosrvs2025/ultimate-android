@@ -46,12 +46,12 @@ class GlobeTest {
 @Config(sdk = [34], qualifiers = "w240dp-h240dp-round-watch-xhdpi", application = android.app.Application::class)
 class WatchPagesTest {
     /** One test for all of them: after the first test in a run the simulator loses Compose's frames, and later pages would stay at their first moment. */
-    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); beat(); tape("idle", TapeWire.Tape(TapeWire.Is.Idle)); tape("on", TapeWire.Tape(TapeWire.Is.On, 754_000, 3, 62)); tape("saved", TapeWire.Tape(TapeWire.Is.Idle, saved = "Recording Dec 28, 12:40")); tape("rewind", TapeWire.Tape(TapeWire.Is.Rewind, 30_000)); tape("off", TapeWire.Tape(TapeWire.Is.On, 12_000, able = false)); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers(); heGoesOn(); heKnowsWhatYouAsk() }
-    private fun page(name: String, after: Long = 2_500, /** His waits run by the real clock, which the simulator skips past. */ real: Boolean = false, content: @Composable () -> Unit) {
+    @Test fun everyPageDraws() { home(); homeWithMusic(); homeWithAnUpdate(); music(); musicNotAllowed(); beat(); code(); tape("idle", TapeWire.Tape(TapeWire.Is.Idle)); tape("on", TapeWire.Tape(TapeWire.Is.On, 754_000, 3, 62)); tape("saved", TapeWire.Tape(TapeWire.Is.Idle, saved = "Recording Dec 28, 12:40")); tape("rewind", TapeWire.Tape(TapeWire.Is.Rewind, 30_000)); tape("off", TapeWire.Tape(TapeWire.Is.On, 12_000, able = false)); magic(); yours(); wandFirstStep(); wandAwake(); wandDid(); spells(); noCameras(); phoneCamera(); hisHint(); heThinks(); heAnswers(); heGoesOn(); heKnowsWhatYouAsk() }
+    private fun page(name: String, after: Long = 2_500, /** His waits run by the real clock, which the simulator skips past. */ real: Boolean = false, /** A QR code is black and white, nothing else. */ colours: Int = 5, content: @Composable () -> Unit) {
         // Frames 16 ms apart, as on a watch; by default the simulator draws without time passing, and nothing that moves in arrives.
         ShadowChoreographer.setPaused(true); ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val a = Robolectric.buildActivity(ComponentActivity::class.java).setup(); a.get().setContent { content() }; repeat((after / 50).toInt()) { if (real) Thread.sleep(50); shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50)) }
-        val v = a.get().window.decorView; assertTrue(v.width > 0); val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); assertTrue("something is drawn", (0 until b.width step 7).map { b.getPixel(it, b.height / 2) }.distinct().size > 4)
+        val v = a.get().window.decorView; assertTrue(v.width > 0); val b = Bitmap.createBitmap(v.width, v.height, Bitmap.Config.ARGB_8888); v.draw(Canvas(b)); assertTrue("something is drawn", listOf(-14, 0, 14).flatMap { r -> (0 until b.width step 7).map { b.getPixel(it, b.height / 2 + r) } }.distinct().size >= colours)
         System.getProperty("screenshots.dir")?.let { d -> File(d).mkdirs(); File(d, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) } }; a.pause().stop().destroy()
     }
     private val planets = Planet.entries - Planet.Update
@@ -68,6 +68,10 @@ class WatchPagesTest {
     private fun homeWithAnUpdate() = page("watch-home-update") { home(Planet.Update, all = Planet.entries) }
     private fun music() = page("watch-music") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(true, 9, 15, true, "Midnight on the Water", "The Example Band"), sky) {} } }
     private fun musicNotAllowed() = page("watch-music-off") { val sky = remember { WatchSky() }; WatchPage(0.55f, sky) { MusicFace(NowWire.Now(false, 4, 15, false), sky) {} } }
+    /** A code from the phone arrives square for square, stays, and is drawn. */
+    private fun code() { page("watch-code-none", colours = 2) { CodePage(null) }; val n = 33; val c = app.ultimate.air.WristCode("Wi-Fi: Example Guests", n, BooleanArray(n * n) { val x = it % n; val y = it / n; (x < 7 && y < 7 && (x % 6 == 0 || y % 6 == 0 || x in 2..4 && y in 2..4)) || x > 8 && y > 8 && (x * 7 + y * 13) % 5 < 2 })
+        assertTrue(WristCodes.fromPhone(org.robolectric.RuntimeEnvironment.getApplication(), app.ultimate.air.CodeWire.write(c))); val w = WristCodes.now.value!!; assertEquals("Wi-Fi: Example Guests", w.name); for (y in 0 until n) for (x in 0 until n) assertEquals(c.dark(x, y), w.dark(x, y))
+        page("watch-code", colours = 2) { CodePage(w) } }
     private fun beat() = page("watch-beat") { val sky = remember { WatchSky() }; WatchPage(0.75f, sky, rings = false) { BeatPage(app.ultimate.air.Beat(96, 4), true, 5, {}) {} } }
     private fun tape(name: String, t: TapeWire.Tape) = page("watch-tape-$name") { val sky = remember { WatchSky() }; WatchPage(0.5f, sky) { TapeFace(t, sky) {} } }
     private fun magic() = Trick.entries.forEachIndexed { i, t -> page("watch-magic-${t.name.lowercase()}", 1_500) { val sky = remember { WatchSky() }; WatchPage(0.6f, sky) { MagicPages(sky, { if (it == Trick.Point) null else it == Trick.Wand }, { null }, i) {} } } }

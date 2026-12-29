@@ -124,6 +124,7 @@ internal fun LazyListScope.appSectionItems(page: SettingsPage, app: UltimateApp,
         SettingsPage.Updates -> item { UpdatesCard(ink) }
         SettingsPage.App -> {
             item { AppLookCard(ink) }
+            if (app.tools.any { it.id == "models" }) item { ModelsLink(ink) }
             app.localAi?.let { ai -> item { LocalAiCard(ai, ink) } }
             item { HabitsCard(app.habits, inkB) }
             if (app.tools.size > 1) item { BottomBarCard(app, ink) }
@@ -381,6 +382,16 @@ private fun HabitsCard(habits: app.ultimate.context.HabitStore, accent: Color) {
             Text("Learned from $count opens", Modifier.weight(1f), color = accent, fontSize = 14.sp)
             if (count > 0) Chip("Forget", false, accent) { habits.forget() }
         }
+    }
+}
+
+/** To the page with every model on the phone. */
+@Composable
+private fun ModelsLink(accent: Color) {
+    val c = LocalContext.current
+    GlassCard(title = "AI models", accent = accent) {
+        Text("Everything you downloaded: what it is for, how much space it takes, and removing it.", color = Liquid.dim, fontSize = 12.sp)
+        Chip("Manage models", true, accent) { c.startActivity(Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "models")) }
     }
 }
 
