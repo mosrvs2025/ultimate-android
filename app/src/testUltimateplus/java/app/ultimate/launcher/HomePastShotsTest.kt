@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,7 +47,7 @@ class HomePastShotsTest {
 
     @Test fun thePage() { val r = repo(); val now = System.currentTimeMillis(); val h = 3_600_000L; r.setFavourites(apps.take(4).map { it.pkg }); r.past.see(r.pastState(), now - 80 * h); r.update { it.copy(homeStyle = HomeStyle.Tiles, accent = Accent.entries[2], backdrop = Backdrop.entries[3]) }; r.past.see(r.pastState(), now - 26 * h)
         r.update { it.copy(homeStyle = HomeStyle.Lists, clockLayout = ClockLayout.Digital, taskbar = true) }; r.setFavourites(emptyList()); r.past.see(r.pastState(), now - 2 * h)
-        compose.setContent { UltimateTheme { var page by remember { mutableStateOf<SettingsPage?>(SettingsPage.Past) }; LauncherSettingsSheet(r, apps, r.settings.value, page, { page = it }, {}) } }
+        compose.setContent { UltimateTheme { var page by remember { mutableStateOf<SettingsPage?>(SettingsPage.Past) }; val now by r.settings.collectAsState(); LauncherSettingsSheet(r, apps, now, page, { page = it }, {}) } }
         compose.onAllNodesWithText("Go back to this").assertCountEquals(2); save("home-past"); compose.onAllNodesWithText("Go back to this")[0].performClick(); compose.waitForIdle()
         assertEquals(HomeStyle.Tiles, r.settings.value.homeStyle); compose.onNodeWithText("Home is back how it was.").assertIsDisplayed(); save("home-past-back"); compose.onNodeWithText("Undo").performClick(); compose.waitForIdle(); assertEquals(HomeStyle.Lists, r.settings.value.homeStyle) }
 }
