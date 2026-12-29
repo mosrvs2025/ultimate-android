@@ -49,12 +49,12 @@ class CutTest {
     private fun off(b: Bitmap): Double { val t = Meadow.draw(false); var s = 0.0; var n = 0; for (y in 640..880 step 8) for (x in 330..570 step 8) { var a = 0; var c = 0; for (dy in 0..7) for (dx in 0..7) { a += Color.red(b.getPixel(x + dx, y + dy)) - Color.red(t.getPixel(x + dx, y + dy)); c += Color.green(b.getPixel(x + dx, y + dy)) - Color.green(t.getPixel(x + dx, y + dy)) }; s += abs(a / 64.0) + abs(c / 64.0); n++ }; return s / n }
 
     @Test fun erasingLeavesGrassAndNothingElseChanges() { val b = Meadow.draw(); val was = Meadow.draw(); val t = System.nanoTime(); val (at, old) = Cuts.erase(b, pick(b), PatchFill)!!; println("built in: ${(System.nanoTime() - t) / 1_000_000} ms, off ${off(b)}")
-        assertTrue("off by ${off(b)}", off(b) < 14); for (y in 560 until 1200 step 3) for (x in 0 until 900 step 3) assertFalse("red at $x,$y", Color.red(b.getPixel(x, y)) > Color.green(b.getPixel(x, y)) + 40)
+        assertTrue("off by ${off(b)}", off(b) < 8); for (y in 560 until 1200 step 3) for (x in 0 until 900 step 3) assertFalse("red at $x,$y", Color.red(b.getPixel(x, y)) > Color.green(b.getPixel(x, y)) + 40)
         for ((x, y) in listOf(5 to 5, 890 to 1190, 250 to 760, 450 to 580)) assertEquals("$x,$y", was.getPixel(x, y), b.getPixel(x, y))
         Canvas(b).drawBitmap(old, at.left.toFloat(), at.top.toFloat(), null); assertTrue("undone", b.sameAs(was)) }
 
     @Test fun aHoleOverEverythingDoesNotBreakIt() { val px = IntArray(40 * 40) { 0x336699 }; PatchFill.fill(px, BooleanArray(1600) { true }, 40, 40).also { assertEquals(1600, it.size) }; val thin = BooleanArray(1600) { it / 40 in 4..35 }; val o = PatchFill.fill(px, thin, 40, 40); assertTrue(o.all { it == 0x336699 }) }
 
     /** With the real download, on a computer that has it: SMART_ERASER=/path/to/inpainting_lama_2025jan.onnx */
-    @Test fun theSmartEraserWorksWithItsRealFile() { val f = System.getenv("SMART_ERASER")?.let(java.io::File); Assume.assumeTrue(f?.exists() == true); val b = Meadow.draw(); val t = System.nanoTime(); Cuts.erase(b, pick(b), SmartFill.from(f!!)); println("smart: ${(System.nanoTime() - t) / 1_000_000} ms, off ${off(b)}"); assertTrue("off by ${off(b)}", off(b) < 14) }
+    @Test fun theSmartEraserWorksWithItsRealFile() { val f = System.getenv("SMART_ERASER")?.let { java.io.File(it) }; Assume.assumeTrue(f?.exists() == true); val b = Meadow.draw(); val t = System.nanoTime(); Cuts.erase(b, pick(b), SmartFill.from(f!!)); println("smart: ${(System.nanoTime() - t) / 1_000_000} ms, off ${off(b)}"); assertTrue("off by ${off(b)}", off(b) < 8) }
 }

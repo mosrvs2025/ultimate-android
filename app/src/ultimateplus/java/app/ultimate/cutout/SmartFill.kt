@@ -10,7 +10,7 @@ import java.nio.FloatBuffer
 
 /** LaMa on ONNX Runtime. It needs a bit over a gigabyte while it works, so it is loaded for one job and let go right after. */
 internal class SmartFill private constructor(private val file: File) : Filler {
-    override val side = 512; override val most = 512
+    override val view = 3.4f; /* Seeing less, it paints a grey smudge. */ override val side = 512; override val most = 512
     override fun fill(rgb: IntArray, hole: BooleanArray, w: Int, h: Int): IntArray {
         require(w == side && h == side); val n = w * h; val env = OrtEnvironment.getEnvironment()
         val x = FloatArray(n * 3) { i -> (rgb[i % n] shr (16 - 8 * (i / n)) and 255) / 255f }; val m = FloatArray(n) { if (hole[it]) 1f else 0f }

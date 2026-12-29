@@ -25,10 +25,16 @@ internal object Sharpen { /** The longest side that goes in; four times that com
         val all = ((w + CORE - 1) / CORE) * ((h + CORE - 1) / CORE); var k = 0
         for (y0 in 0 until h step CORE) for (x0 in 0 until w step CORE) { if (!on(k.toFloat() / all)) { out.recycle(); return null }
             for (y in 0 until side) for (x in 0 until side) { val c = px[mirror(y0 + y - EDGE, h) * w + mirror(x0 + x - EDGE, w)]; val i = y * side + x; inn[i] = (c shr 16 and 255) / 255f; inn[n + i] = (c shr 8 and 255) / 255f; inn[2 * n + i] = (c and 255) / 255f }
-            val got = lens.look(inn, side); val s4 = side * 4; val n4 = s4 * s4; val cw = min(CORE, w - x0) * 4; val ch = min(CORE, h - y0) * 4; fun v(i: Int) = (got[i].coerceIn(0f, 1f) * 255 + 0.5f).toInt()
+            val got = lens.look(inn, side); keepColors(inn, got, side); val s4 = side * 4; val n4 = s4 * s4; val cw = min(CORE, w - x0) * 4; val ch = min(CORE, h - y0) * 4; fun v(i: Int) = (got[i].coerceIn(0f, 1f) * 255 + 0.5f).toInt()
             for (y in 0 until ch) for (x in 0 until cw) { val i = (y + EDGE * 4) * s4 + x + EDGE * 4; row[y * cw + x] = 0xFF shl 24 or (v(i) shl 16) or (v(n4 + i) shl 8) or v(2 * n4 + i) }
             out.setPixels(row, 0, cw, x0 * 4, y0 * 4, cw, ch); k++ }
         on(1f); return out }
+    /** The model may bleed colour around an edge. Seen from as far as the small picture, the large one has to look the same: what differs there, smoothed so that grain and blocks don't come back, is taken out. */
+    fun keepColors(inn: FloatArray, got: FloatArray, side: Int) { val n = side * side; val s4 = side * 4; val d = FloatArray(n); val t = FloatArray(n)
+        for (c in 0..2) { for (y in 0 until side) for (x in 0 until side) { var s = 0f; for (v in 0..3) for (u in 0..3) s += got[c * n * 16 + (y * 4 + v) * s4 + x * 4 + u].coerceIn(0f, 1f); d[y * side + x] = inn[c * n + y * side + x] - s / 16 }
+            repeat(2) { for (y in 0 until side) for (x in 0 until side) t[y * side + x] = (d[y * side + max(0, x - 1)] + 2 * d[y * side + x] + d[y * side + min(side - 1, x + 1)]) / 4; for (y in 0 until side) for (x in 0 until side) d[y * side + x] = (t[max(0, y - 1) * side + x] + 2 * t[y * side + x] + t[min(side - 1, y + 1) * side + x]) / 4 }
+            for (y in 0 until s4) { val fy = ((y + 0.5f) / 4 - 0.5f).coerceIn(0f, side - 1f); val a = fy.toInt(); val b = min(side - 1, a + 1); val v = fy - a; for (x in 0 until s4) { val fx = ((x + 0.5f) / 4 - 0.5f).coerceIn(0f, side - 1f); val l = fx.toInt(); val r = min(side - 1, l + 1); val u = fx - l
+                val i = c * n * 16 + y * s4 + x; got[i] = got[i].coerceIn(0f, 1f) + (d[a * side + l] * (1 - u) + d[a * side + r] * u) * (1 - v) + (d[b * side + l] * (1 - u) + d[b * side + r] * u) * v } } } }
     private fun mirror(i: Int, n: Int): Int { if (n == 1) return 0; val m = Math.floorMod(i, 2 * n - 2); return if (m < n) m else 2 * n - 2 - m } }
 
 /** Old prints fade, and not every colour fades as fast. This stretches each back to where it probably was, never wildly. */

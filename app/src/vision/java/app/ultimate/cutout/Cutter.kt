@@ -19,7 +19,7 @@ internal class MagicCutter(c: Context) : Cutter {
     override fun at(b: Bitmap, x: Float, y: Float, w: Int, h: Int): Veil? {
         val small = Bitmap.createScaledBitmap(b, w, h, true).let { if (it === b || it.config != Bitmap.Config.ARGB_8888) it.copy(Bitmap.Config.ARGB_8888, false) else it }
         val image = BitmapImageBuilder(small).build()
-        try { s.segment(image, InteractiveSegmenter.RegionOfInterest.create(NormalizedKeypoint.create(x, y))).use { r -> val m = r.confidenceMasks().orElse(null)?.lastOrNull() ?: return null
+        try { s.segment(image, InteractiveSegmenter.RegionOfInterest.create(NormalizedKeypoint.create(x, y))).let { r -> val m = r.confidenceMasks().orElse(null)?.lastOrNull() ?: return null
             val f = ByteBufferExtractor.extract(m).order(ByteOrder.nativeOrder()).asFloatBuffer(); val p = FloatArray(m.width * m.height); f.rewind(); f.get(p); return Veil.of(p, m.width, m.height, x, y)?.let { if (it.w == w && it.h == h) it else Veil(w, h).with(it, true) } }
         } finally { image.close() }
     }

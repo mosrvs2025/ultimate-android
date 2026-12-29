@@ -9,8 +9,10 @@ import app.ultimate.air.WatchMessages
 import app.ultimate.air.WatchPad
 import app.ultimate.vision.WatchPadControl
 import app.ultimate.health.LiveHeart
+import app.ultimate.air.BeatWire
 import app.ultimate.air.WristCalibration
 import app.ultimate.core.Signal
+import app.ultimate.pitch.Tempo
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -68,7 +70,7 @@ object WatchLink {
         if (WatchDevices.receive(app, text)) return
         if (WatchNow.receive(app, text)) return
         if (WatchTape.receive(app, text)) return
-        if (text == app.ultimate.air.BeatWire.ASK) { sendToWatch(app, app.ultimate.air.BeatWire.write(app.ultimate.pitch.Tempo.get(app))); return }
+        if (text == BeatWire.ASK) { sendToWatch(app, BeatWire.write(Tempo.get(app))); return }
         if (WatchWave.receive(app, text)) return
         if (WatchWand.receive(app, text)) return
         if (WatchTaps.receive(app, text)) return

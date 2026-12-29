@@ -65,7 +65,8 @@ internal object Codes {
 
     private fun safe(s: String) = buildString { s.forEach { if (it in "\\;,:\"") append('\\'); append(it) } }
     fun wifi(name: String, pass: String, hidden: Boolean) = "WIFI:T:${if (pass.isEmpty()) "nopass" else "WPA"};S:${safe(name)};${if (pass.isEmpty()) "" else "P:${safe(pass)};"}${if (hidden) "H:true;" else ""};"
-    fun person(name: String, phone: String, mail: String): String { fun e(s: String) = s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", " "); return listOfNotNull("BEGIN:VCARD", "VERSION:3.0", "N:${e(name)};;;;", "FN:${e(name)}", phone.trim().takeIf { it.isNotEmpty() }?.let { "TEL:${e(it)}" }, mail.trim().takeIf { it.isNotEmpty() }?.let { "EMAIL:${e(it)}" }, "END:VCARD").joinToString("\r\n") }
+    fun person(name: String, phone: String, mail: String): String { fun e(s: String) = s.replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", " ")
+        return listOfNotNull("BEGIN:VCARD", "VERSION:3.0", "N:${e(name)};;;;", "FN:${e(name)}", phone.trim().takeIf { it.isNotEmpty() }?.let { "TEL:${e(it)}" }, mail.trim().takeIf { it.isNotEmpty() }?.let { "EMAIL:${e(it)}" }, "END:VCARD").joinToString("\r\n") }
 
     /** Any common code in a picture. */
     fun find(px: IntArray, w: Int, h: Int): String? { val s = RGBLuminanceSource(w, h, px); val hints = mapOf(DecodeHintType.TRY_HARDER to true, DecodeHintType.ALSO_INVERTED to true); return runCatching { MultiFormatReader().decode(BinaryBitmap(HybridBinarizer(s)), hints).text }.getOrNull() ?: runCatching { MultiFormatReader().decode(BinaryBitmap(com.google.zxing.common.GlobalHistogramBinarizer(s)), hints).text }.getOrNull() }

@@ -135,7 +135,7 @@ internal object Band { private val scope = CoroutineScope(SupervisorJob() + Disp
 }
 
 /** Plays both halves together. Moving the slider is heard at once. */
-internal class Duo(private val o: Band.At.Open) { @Volatile var x = 0f; @Volatile private var run = 0; @Volatile var playing by mutableStateOf(false); private set; @Volatile private var pos = 0L; @Volatile private var track: AudioTrack? = null; @Volatile private var began = 0L
+internal class Duo(private val o: Band.At.Open) { @Volatile var x = 0f; @Volatile private var run = 0; var playing by mutableStateOf(false); private set; @Volatile private var pos = 0L; @Volatile private var track: AudioTrack? = null; @Volatile private var began = 0L
     val at: Float get() { val t = track; val f = if (playing && t != null) began + (runCatching { t.playbackHeadPosition.toLong() and 0xFFFFFFFFL }.getOrDefault(0L)) else pos; return (f.toFloat() / o.song.frames).coerceIn(0f, 1f) }
     fun play() { if (playing) return; val me = ++run; playing = true; if (pos >= o.song.frames) pos = 0; began = pos
         thread(name = "karaoke") { android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_AUDIO); val s = ShortArray(1764); val v = ShortArray(1764); val out = ShortArray(1764); var p = began; var t: AudioTrack? = null

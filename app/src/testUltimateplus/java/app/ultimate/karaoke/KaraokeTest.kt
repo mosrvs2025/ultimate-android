@@ -8,7 +8,12 @@ import kotlin.math.sin
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
+@RunWith(RobolectricTestRunner::class) @Config(sdk = [34], application = android.app.Application::class) @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class KaraokeTest { private val rate = Splitter.RATE
     /** Made up: low hum is the music, a high tone is the voice. The stand-in model knows the pitch where one ends and the other begins. */
     private fun song(n: Int, voice: Boolean = true) = ShortArray(n * 2) { i -> val t = (i / 2) / rate.toDouble(); ((sin(2 * PI * 200 * t) * 0.3 + (if (voice) sin(2 * PI * 3000 * t) * 0.3 else 0.0)) * (if (i % 2 == 0) 1.0 else 0.6) * 32767).toInt().toShort() }

@@ -98,8 +98,10 @@ internal fun QrApp(onExit: () -> Unit, given: Uri? = null, first: Said? = null) 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun SaidCard(s: Said) { val c = LocalContext.current; val scope = rememberCoroutineScope(); val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant
-    fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c); fun view(u: String) = go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
-    @Composable fun small(t: String) = Text(t, color = dim, fontSize = 14.sp); @Composable fun big(t: String) = SelectionContainer { Text(t, color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis) }
+    fun go(i: Intent) = runCatching { c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.orSay(c)
+    fun view(u: String) = go(Intent(Intent.ACTION_VIEW, Uri.parse(u)))
+    @Composable fun small(t: String) = Text(t, color = dim, fontSize = 14.sp)
+    @Composable fun big(t: String) = SelectionContainer { Text(t, color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 4, overflow = TextOverflow.Ellipsis) }
     var end by remember(s) { mutableStateOf<Follow.End?>(null) }; var going by remember(s) { mutableStateOf(false) }; var copied by remember(s) { mutableStateOf(false) }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (s) {

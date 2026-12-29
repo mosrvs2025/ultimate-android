@@ -92,12 +92,12 @@ internal object Cuts {
         r.setPixels(o, 0, x.width, 0, 0, x.width, x.height); x.recycle(); return r }
 
     /** The part of the picture that erasing looks at: the hole and enough around it to know what belongs there. */
-    fun around(b: Bitmap, box: RectF): Rect { val r = spot(b, box); val want = max(max(r.width(), r.height()) * 9 / 5, 384); val w = min(want, b.width); val h = min(want, b.height)
+    fun around(b: Bitmap, box: RectF, view: Float = 1.8f): Rect { val r = spot(b, box); val want = max((max(r.width(), r.height()) * view).toInt(), 384); val w = min(want, b.width); val h = min(want, b.height)
         val l = (r.centerX() - w / 2).coerceIn(0, b.width - w); val t = (r.centerY() - h / 2).coerceIn(0, b.height - h); return Rect(l, t, l + w, t + h) }
 
     /** Takes what is picked out of [b] itself. Gives back what that part looked like before, to undo it. */
     fun erase(b: Bitmap, v: Veil, by: Filler): Pair<Rect, Bitmap>? {
-        val box = v.box() ?: return null; val at = around(b, box); val old = Bitmap.createBitmap(b, at.left, at.top, at.width(), at.height()).let { if (it === b) b.copy(Bitmap.Config.ARGB_8888, false) else it }
+        val box = v.box() ?: return null; val at = around(b, box, by.view); val old = Bitmap.createBitmap(b, at.left, at.top, at.width(), at.height()).let { if (it === b) b.copy(Bitmap.Config.ARGB_8888, false) else it }
         val s = if (by.side > 0) 0f else min(1f, by.most.toFloat() / max(at.width(), at.height())); val w = if (by.side > 0) by.side else max(8, (at.width() * s).roundToInt()); val h = if (by.side > 0) by.side else max(8, (at.height() * s).roundToInt())
         // A little more than was picked, since the edge of a thing colors what is next to it.
         val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val m = v.bitmap(); val sx = w.toFloat() / at.width(); val sy = h.toFloat() / at.height()

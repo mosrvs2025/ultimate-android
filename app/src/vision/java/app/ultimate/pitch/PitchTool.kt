@@ -103,7 +103,7 @@ private suspend fun listen(hear: suspend (Float?) -> Unit): Boolean = withContex
     } finally { runCatching { r.stop() }; r.release() } }
 
 @Composable
-private fun Tuner() { val c = LocalContext.current; var on by remember { mutableStateOf(false) }; var hz by remember { mutableStateOf<Float?>(null) }; var said by remember { mutableStateOf<String?>(null) }; val view = LocalView.current
+private fun ColumnScope.Tuner() { val c = LocalContext.current; var on by remember { mutableStateOf(false) }; var hz by remember { mutableStateOf<Float?>(null) }; var said by remember { mutableStateOf<String?>(null) }; val view = LocalView.current
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) on = true else said = "It needs the microphone to hear you. Nothing is recorded." }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { on = false }
     LaunchedEffect(on) { hz = null; if (on) { said = null; Fresh.did(c, "tuner"); if (!listen { h -> hz = h }) { on = false; said = "The microphone is busy or didn't start." } } }
@@ -139,7 +139,7 @@ internal class Clicker { @Volatile var beat = Beat(); @Volatile var split = 1; @
     /** The beat that can be heard right now. */ fun now(): Long? = runCatching { maker?.beatAt((track ?: return null).playbackHeadPosition.toLong() and 0xFFFFFFFFL) }.getOrNull() }
 
 @Composable
-private fun Metronome() { val c = LocalContext.current; val view = LocalView.current; val k = remember { Clicker() }; var on by remember { mutableStateOf(false) }; var beat by remember { mutableStateOf(Tempo.get(c)) }; var split by remember { mutableIntStateOf(1) }; var n by remember { mutableStateOf<Long?>(null) }
+private fun ColumnScope.Metronome() { val c = LocalContext.current; val view = LocalView.current; val k = remember { Clicker() }; var on by remember { mutableStateOf(false) }; var beat by remember { mutableStateOf(Tempo.get(c)) }; var split by remember { mutableIntStateOf(1) }; var n by remember { mutableStateOf<Long?>(null) }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { on = false }
     SideEffect { k.beat = beat; k.split = split }; LaunchedEffect(beat) { Tempo.set(c, beat) }
     DisposableEffect(on) { view.keepScreenOn = on; if (on) { k.start(); Fresh.did(c, "tuner") }; onDispose { k.stop(); view.keepScreenOn = false } }

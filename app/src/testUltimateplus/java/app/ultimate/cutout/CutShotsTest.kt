@@ -31,7 +31,7 @@ class CutShotsTest {
     @get:Rule val compose = createComposeRule()
     private val app get() = ApplicationProvider.getApplicationContext<UltimateApp>()
     private fun save(name: String) { System.getProperty("screenshots.dir")?.let(::File)?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)) } }
-    private fun done(w: CutWork) { compose.waitUntil(30_000) { w.busy == null }; compose.waitForIdle() }
+    private fun done(w: CutWork) { compose.waitUntil(30_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); w.busy == null }; compose.waitForIdle() }
     private fun work(ball: Boolean = true) = CutWork(app, CoroutineScope(Dispatchers.Main.immediate)) { Meadow.eye }.also { it.start(Meadow.draw(ball)) }
     private val photo get() = compose.onNodeWithContentDescription("Your photo", substring = true)
 

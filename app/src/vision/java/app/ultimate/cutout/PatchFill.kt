@@ -6,7 +6,7 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /** Paints over [hole] so that what was there is gone. Colors are 0xRRGGBB. What is outside the hole must come back as it was. */
-internal interface Filler {
+internal interface Filler { /** How much of what is around a thing it wants to see, as a multiple of the thing. */ val view: Float get() = 1.8f;
     /** The picture has to be exactly this many pixels on both sides; 0 when anything up to [most] will do. */
     val side: Int; val most: Int
     fun fill(rgb: IntArray, hole: BooleanArray, w: Int, h: Int): IntArray
