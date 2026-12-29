@@ -53,8 +53,11 @@ private fun WatchScreen(link: PhoneLink, sky: WatchSky) {
     var lit by remember { mutableStateOf<String?>(null) }; LaunchedEffect(lit) { if (lit != null) { delay(2_500); lit = null } }; var flick by remember { mutableStateOf<String?>(null) }; LaunchedEffect(felt) { val f = felt ?: return@LaunchedEffect; if (System.currentTimeMillis() - f.second < 1_500) { flick = f.first; delay(2_500); flick = null } }
     // When you usually leave, if the phone knows and may say.
     var leave by remember { mutableStateOf<String?>(null) }; DisposableEffect(Unit) { val stop = link.listen { t -> LeaveWire.read(t)?.let { leave = it.ifEmpty { null } } }; onDispose { stop() } }; LaunchedEffect(time) { link.send(LeaveWire.ASK) }
-    val planets = remember(newer != null) { Planet.entries.filter { (it != Planet.Update || newer != null) && (it != Planet.Face || FaceActivity.here) } }; val uses = remember(hour) { Habit.uses(c, hour) }; val front = Front.pick(newer != null, now?.playing == true, uses)
-    GlobeHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time, leave), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
+    val planets = remember(newer != null) { Planet.entries.filter { (it != Planet.Update || newer != null) && (it != Planet.Face || FaceActivity.here) } }; val uses = remember(hour) { Habit.uses(c, hour) }; 
+    // The face is an app of its own: it only changes when you tap Update there, so say that one waits.
+    var face by remember { mutableStateOf(false) }; LaunchedEffect(Unit) { face = FaceActivity.here && kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { FaceActivity.state(c) } == FaceActivity.State.Update }
+    val front = if (face && newer == null) Planet.Face else Front.pick(newer != null, now?.playing == true, uses)
+    GlobeHome(planets, front, android.text.format.DateFormat.getTimeFormat(c).format(java.util.Date(time)), lit ?: flick ?: news(looked >= 2 && phone == null, recording, until > time, leave ?: if (face && newer == null) "Your watch face has an update" else null), sky, moves(c), { c.startActivity(android.content.Intent(c, AlfieActivity::class.java)) },
         { link.send("button:torch") { ok -> lit = if (!ok) "Your phone is out of reach" else if (now?.able == false) "Allow it on your phone, in Watch" else "Sent to your phone" }; asked++ }, { p -> Habit.used(c, p, hour); openPlanet(c, p) }, if (now?.playing == true) now.title.takeIf { it.isNotBlank() } else null)
 }
 

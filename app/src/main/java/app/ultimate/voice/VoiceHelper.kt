@@ -4,7 +4,13 @@ import app.ultimate.weather.WeatherStore
 import app.ultimate.weather.WeatherTalk
 import app.ultimate.keeps.KeepTalk
 import app.ultimate.make.Found
+import app.ultimate.make.Chain
+import app.ultimate.make.ChainEnd
+import app.ultimate.make.ChainTalk
+import app.ultimate.make.Made
 import app.ultimate.make.Make
+import app.ultimate.make.Stuff
+import app.ultimate.audio.engine.HushNets
 import app.ultimate.make.MakeDo
 import app.ultimate.make.MakeOf
 import app.ultimate.make.MakeTalk
@@ -158,6 +164,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         is Say.Episode -> if (!has("episode")) VoiceReply("Episodes aren't in this app") else VoiceReply(if (s.yesterday) "Yesterday's episode" else "Today's episode", "Tap play when you're ready", done = true) { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "episode").putExtra(MainActivity.EXTRA_QUERY, java.time.LocalDate.now().minusDays(if (s.yesterday) 1 else 0).toString())) }
         Say.Rise -> if (!has("journal")) VoiceReply("The breathing isn't in this app") else VoiceReply("Seven centers, two breaths each", spoken = "Okay. Breathe with the light.", done = true) { open(Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "journal").putExtra(MainActivity.EXTRA_QUERY, "rise")) }
         is Say.Do -> make(s.make)
+        is Say.Steps -> chain(s.chain)
         is Say.That -> that(s)
         is Say.Question -> question(s.text)
     }
@@ -310,19 +317,44 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             ?: VoiceReply("I'm not sure what you mean", "I look at what you took, recorded, made or copied in the last 20 minutes")
         Fresh.did(app, "that")
         if (s.make != null) { val of = t.of!!; return make(Make(if (of == MakeOf.Photo) MakeDo.Smaller else s.make, of), Found(t.uri!!, t.bytes, t.at)) }
+        return handOver(t, appFor(s.to.orEmpty()))
+    }
+    private fun handOver(t: Thing, pkg: String?): VoiceReply {
         val it = (if ("copied" in t.name) "The " else "Your ") + t.name; val ago = MakeTalk.ago(t.at, System.currentTimeMillis()).replaceFirstChar { c -> c.uppercase() }
-        val to = s.to.orEmpty(); val want = VoiceParser.norm(to)
-        val pkg = if (want == "email" || want == "mail") listOf("com.google.android.gm", "com.microsoft.office.outlook").firstOrNull { p -> names.any { it.id == p } } else names.firstOrNull { n -> want.isNotEmpty() && VoiceParser.norm(n.label) == want }?.id
         return VoiceReply(if (pkg != null) "$it, to ${label(pkg)}" else it, if (pkg != null) "$ago. Pick who, then press send" else "$ago. Pick where it goes", spoken = if (pkg != null) "$it. Pick who it's for." else "$it. Where to?", done = true) {
             if (!open(ThatReader.send(t, pkg)) && pkg != null) open(ThatReader.send(t, null)) }
     }
+
+    /** Says what it will do, step by step, and starts. Nothing leaves the phone by it: a file that is to be sent waits for your tap. */
+    private suspend fun chain(c: Chain): VoiceReply {
+        val of = c.of; val t = if (of == null) ThatWords.pick(ThatReader.all(app), System.currentTimeMillis()) { c.plan(it.stuff) != null } else {
+            Maker.needs(app, of).takeIf { it.isNotEmpty() }?.let { n -> return VoiceReply("I can't see your ${of.says}s yet", "Allow all of them, so the last one is really your last one", need = AskNeed("Allow it", n)) }
+            Maker.find(app, of)?.let { f -> Thing(of.says, f.at, f.uri, when (of) { MakeOf.Photo -> "image/*"; MakeOf.Voice -> "audio/*"; else -> "video/mp4" }, of = of, bytes = f.bytes) }
+        } ?: return if (of != null) VoiceReply("I can't find a ${of.says}") else ThatReader.needs(app).takeIf { it.isNotEmpty() }?.let { n -> VoiceReply("I can't see what you just took yet", "Allow photos and videos, then say it again", need = AskNeed("Allow photos and videos", n)) }
+            ?: VoiceReply("I'm not sure what you mean", "I look at what you took, recorded, made or copied in the last 20 minutes")
+        val steps = c.plan(t.stuff) ?: return VoiceReply("Those don't go together", "Say it with one thing less")
+        val gone = steps.firstOrNull { d -> when (d) { MakeDo.Words -> !has("recorder"); MakeDo.Sound -> !has("audio"); MakeDo.Clean -> !has("audio") || !HushNets.able(); MakeDo.Sum -> LocalChat.engine == null; else -> !has(if (t.stuff == Stuff.Photo) "photos" else "squeeze") } }
+        if (gone != null || c.end == ChainEnd.Computer && !has("send") || c.end == ChainEnd.Journal && !has("journal")) return VoiceReply("I can't do all of that here", if (gone != null) "This app can't ${ChainTalk.step(gone)}" else "")
+        if (MakeDo.Sum in steps && LocalChat.engine?.ready(app) != true) return VoiceReply("I need my brain to sum things up", "It's a download, and it stays on this phone", listOf(AskRow("Get it", "") { openChat("") }))
+        val pkg = (c.end as? ChainEnd.Send)?.let { appFor(it.to) }
+        // Nothing to make: the same as "send that".
+        if (steps.isEmpty() && c.end is ChainEnd.Send) return handOver(t, pkg)
+        if (steps.isEmpty()) { Maker.bring(Made(System.currentTimeMillis(), "Here's your ${t.name}, for your computer.", true, t.uri, t.mime, computer = true)); return VoiceReply("Got it", "Your ${t.name} ${MakeTalk.ago(t.at, System.currentTimeMillis())}", done = true) }
+        if (!Maker.start(app, t, steps, c.end, pkg, afar)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready", listOf(AskRow("Stop that one", "") { Maker.stop(app) }))
+        val mine = (if ("copied" in t.name) "The " else "Your ") + t.name + " " + MakeTalk.ago(t.at, System.currentTimeMillis())
+        return VoiceReply("On it", "$mine. ${ChainTalk.plan(steps, c.end, pkg?.let(::label))}", listOf(AskRow("Stop", "Your ${t.name} stays as it is") { Maker.stop(app) }), spoken = "On it. I'll tell you when it's ready.", done = true)
+    }
+    private val Thing.stuff get() = if (of != null) Chain.stuff(of) else if (mime.startsWith("audio")) Stuff.Sound else Stuff.Words
+    /** The app you named, when it is on this phone. */
+    private fun appFor(to: String): String? { val want = VoiceParser.norm(to)
+        return if (want == "email" || want == "mail") listOf("com.google.android.gm", "com.microsoft.office.outlook").firstOrNull { p -> names.any { it.id == p } } else names.firstOrNull { n -> want.isNotEmpty() && VoiceParser.norm(n.label) == want }?.id }
 
     private suspend fun make(m: Make, given: Found? = null): VoiceReply {
         val it = m.of.says; val photo = m.of == MakeOf.Photo
         if (!has(when { m.what == MakeDo.Words -> "recorder"; m.what == MakeDo.Sound -> "audio"; photo -> "photos"; else -> "squeeze" })) return VoiceReply("That isn't part of this app")
         if (given == null) Maker.needs(app, m.of).takeIf { n -> n.isNotEmpty() }?.let { n -> return VoiceReply("I can't see your ${if (photo) "photos" else "videos"} yet", "Allow all of them, so the last one is really your last one", need = AskNeed(if (photo) "Allow photos" else "Allow videos", n)) }
         val f = given ?: Maker.find(app, m.of) ?: return VoiceReply("I can't find a $it", when (m.of) { MakeOf.Video -> "I look at what your camera saved"; MakeOf.Screen -> "I look where screen recordings are saved"; MakeOf.Voice -> "I look at what you recorded here"; MakeOf.Photo -> "I look at what your camera saved" })
-        if (!Maker.start(app, m, f)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready")
+        if (!Maker.start(app, m, f, afar)) return VoiceReply("I'm still busy with the last one", "I'll tell you when it's ready")
         val other = if (m.what is MakeDo.Fit || m.what == MakeDo.Smaller && !photo) listOf(AskRow("Not that one", "Pick another in Squeeze") { tool("squeeze", if ((m.what as? MakeDo.Fit)?.place == "Discord") "discord" else null) }) else emptyList()
         return VoiceReply("On it", "Your $it ${MakeTalk.ago(f.at, System.currentTimeMillis())}, ${MakeTalk.size(f.bytes)}. I'll tell you when it's ready.", other, spoken = "On it. I'll tell you when it's ready.", done = true)
     }
@@ -465,7 +497,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
     companion object {
         /** The same words as CarLink.SOURCE_CAM, which the small editions don't have. Checked in a test. */
         const val START_CAM = "car+cam"
-        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Goodnight", "Make my last video fit Discord", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
+        val EXAMPLES = listOf("Play Suno", "Take me home", "Keep that", "Goodnight", "Make my last video fit Discord", "Clean up my last recording and write it down", "Where did I park?", "Set a timer for ten minutes", "How was my last drive?")
         fun span(s: Int): String = listOf(s / 3600 to "hour", s % 3600 / 60 to "minute", s % 60 to "second").filter { it.first > 0 }.joinToString(" ") { (n, w) -> "$n $w${if (n == 1) "" else "s"}" }
     }
 }

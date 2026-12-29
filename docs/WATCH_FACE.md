@@ -25,9 +25,12 @@ Every style has five places, one in each corner and one under the time:
 
 Hold the face and tap the pencil to change the style, one of eight sets of colours, and any of the five: recent apps, sunrise, the timer, whatever your watch offers. What has a scale becomes an arc, words run along the edge, and a picture stands in the corner. To get what the face shows by itself back, choose Empty.
 
+Since 1.4.0 the corners reach the edge of the screen. Before that, a real watch showed nothing in a corner you had filled yourself.
+
 When the wrist is down it is a thin clock on black, and nothing moves.
 
 ## How it is made
 
 A Galaxy Watch Ultra only takes faces in Google's Watch Face Format: drawings and rules, no code. `scripts/watch-face.py` writes `face/src/main/res/raw/watchface.xml`; change the script, not the file.
+A slot's `BoundingArc` is measured at its outer edge, and a Galaxy Watch cuts off what is drawn outside it. The emulator doesn't, so its pictures can't show such a mistake: the script checks it instead (`within`).
 `.github/workflows/watch-face.yml` puts every style on a Wear OS emulator and takes its picture.

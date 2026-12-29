@@ -9,6 +9,8 @@ sealed interface MakeDo {
     data object Smaller : MakeDo
     data object Sound : MakeDo
     data object Words : MakeDo
+    /** Wind and noise out of the talking. */ data object Clean : MakeDo
+    /** What was said, in a few lines, by his brain. */ data object Sum : MakeDo
 }
 
 data class Make(val what: MakeDo, val of: MakeOf) {
@@ -23,9 +25,13 @@ data class Make(val what: MakeDo, val of: MakeOf) {
         private val turn = Regex("(?:turn|convert|change|make) $OBJ (?:in)?to (?:an? |just )?(?:the )?(?:mp ?3|audio|sound|song)(?: file)?$END")
         private val words = Regex("(?:transcribe|(?:write|type)(?: down| out| up)?) (?:(?:what|everything)(?: (?:i|we|they|he|she|was|is|s|being|that|gets))* (?:said|say|saying|says) (?:in|on) |the words (?:in|of|from|on) )?$OBJ$END")
 
+        private fun of(w: String) = when { "screen" in w -> MakeOf.Screen; w in setOf("video", "clip", "movie") -> MakeOf.Video; w in setOf("photo", "picture", "pic", "selfie") -> MakeOf.Photo; else -> MakeOf.Voice }
+        private val named = Regex("(?<![a-z])(?=(?:the|that|this|my|last|latest|newest|recent) )$OBJ(?![a-z])")
+        /** Which of your files a sentence is about, and the sentence with "it" in its place. */
+        internal fun thing(t: String): Pair<MakeOf, String>? = named.find(t)?.let { m -> of(m.groupValues[1]) to t.replaceRange(m.range, "it") }
+
         /** [t] is what was said without its politeness, in small letters. Only a sentence that names one of your files counts. */
         fun parse(t: String): Make? {
-            fun of(w: String) = when { "screen" in w -> MakeOf.Screen; w in setOf("video", "clip", "movie") -> MakeOf.Video; w in setOf("photo", "picture", "pic", "selfie") -> MakeOf.Photo; else -> MakeOf.Voice }
             fit.matchEntire(t)?.let { m -> val o = of(m.groupValues[1]); val mb = m.groupValues[3].toIntOrNull()
                 return when { o == MakeOf.Voice -> null; o == MakeOf.Photo -> Make(MakeDo.Smaller, o); mb != null -> if (mb in 1..4000) Make(MakeDo.Fit(mb), o) else null; m.groupValues[2] == "discord" -> Make(MakeDo.Fit(10, "Discord"), o); else -> Make(MakeDo.Fit(25, "email"), o) } }
             (smaller.matchEntire(t) ?: shrink.matchEntire(t))?.let { m -> return of(m.groupValues[1]).takeIf { it != MakeOf.Voice }?.let { Make(MakeDo.Smaller, it) } }

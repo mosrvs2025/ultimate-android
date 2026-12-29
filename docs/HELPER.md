@@ -201,3 +201,17 @@ model compares numbers badly. Ask about a day and he also uses the facts of its 
 place that isn't in the message is dropped. He asks, and "Add it" opens your calendar app filled in. The messages aren't kept for this.
 
 Measured on a computer with made-up messages (`scripts/brain/plan.py`, `know.py`): 10 of 10 read right. Not tried on a phone.
+
+## Several things in one sentence (4.0.0)
+
+"Shrink my last video and send it to Discord." "Clean up my last recording, write it down and put it in my journal." "Sum that up and save it as a note."
+
+- **What it starts from:** your newest video, screen recording, recording or photo, or "that": what you took, made or copied in the last 20 minutes.
+- **Steps:** smaller, to a size or a place it has to fit, the sound out, the noise out, into words, the short version. Words are written down first where a step needs them.
+- **Where it goes:** an app you name, your computer, the clipboard, your journal, your notes.
+- He says the steps, then starts; Stop is on the card. If one part of the sentence is nothing he can do, none of it runs. If a step fails he says which one.
+- The original is never changed. A file only leaves the phone after your tap on Send, in the app you named.
+- The short version comes from his brain on the phone. It reads the first 9,000 characters and says so when there was more. It can get things wrong, so the words themselves stay under the recording.
+- **From the watch:** the same, for what ends on the phone or in his answer. He taps your wrist when it is ready. Sending needs your tap on the phone, so it is asked for there.
+
+Rules read the sentence (`make/Chain.kt`), not the model.

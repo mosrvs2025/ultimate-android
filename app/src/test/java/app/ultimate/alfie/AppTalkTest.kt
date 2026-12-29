@@ -39,6 +39,8 @@ class AppTalkTest {
         assertEquals("stage", AppTalk.named("Have you seen my dressing room yet?", open)?.id); assertEquals("episode", AppTalk.named("Try Today's Episode next.", open)?.id); assertNull(AppTalk.named("Sounds good to me.", open))
     }
     @Test fun `how long ago`() { assertEquals("just now", AppTalk.ago(5_000)); assertEquals("20 minutes ago", AppTalk.ago(20 * 60_000)); assertEquals("5 hours ago", AppTalk.ago(5 * 3_600_000)); assertEquals("3 days ago", AppTalk.ago(3 * 86_400_000L)) }
-    @Test fun `new things have a name he can say`() { val now = Fresh.all.maxWithOrNull { a, b -> KnownFixes.compare(a.version, b.version) }!!.version; val minor = now.split('.')[1].toInt()
-        Fresh.all.filter { it.version.startsWith("3.") && it.version.split('.')[1].toInt() > minor - 6 }.forEach { assertTrue(it.id, !it.name.isNullOrBlank()) } }
+    @Test fun `new things have a name he can say`() {
+        val newest = Fresh.all.map { it.version }.distinct().sortedWith { a, b -> KnownFixes.compare(b, a) }.take(6)
+        Fresh.all.filter { it.version in newest }.forEach { assertTrue(it.id, !it.name.isNullOrBlank()) }
+    }
 }

@@ -26,6 +26,8 @@ import app.ultimate.shift.ShiftKeeper
 import app.ultimate.shift.Shifts
 import app.ultimate.play.GameKind
 import app.ultimate.play.PlayActivity
+import app.ultimate.voice.Thing
+import app.ultimate.voice.ThatReader
 import app.ultimate.voice.VoiceActivity
 
 import androidx.compose.material.icons.rounded.Favorite
@@ -1085,13 +1087,17 @@ class OrbService : Service() {
         // Not in the car, in a call or on the lock screen: it waits for you.
         while (DayReader.hushed(this@OrbService) || !getSystemService(android.os.PowerManager::class.java).isInteractive || Buddy.voice.value != null) delay(3_000)
         think(Thought(ThoughtKind.Made, "made:${m.id}", m.said, buildList {
-            if (m.uri != null && m.ok) add(Choice(if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) "Send on Discord" else "Send it", ThoughtDo.Made, "send"))
+            if (m.computer && m.uri != null) add(Choice("To my computer", ThoughtDo.Made, "computer"))
+            else if ((m.uri != null || m.app != null) && m.ok) add(Choice(m.app?.let { p -> runCatching { packageManager.getApplicationLabel(packageManager.getApplicationInfo(p, 0)) }.getOrNull()?.let { "Send on $it" } } ?: if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) "Send on Discord" else "Send it", ThoughtDo.Made, "send"))
             if (m.uri != null) add(Choice("Show me", ThoughtDo.Made, "show")); if (m.text != null) add(Choice("Copy", ThoughtDo.Made, "copy"))
         }, if (m.ok) Mood.Happy else Mood.Calm), 20_000)
         delay(1_000)
     } } }
     private fun made(m: Made, what: String) {
         if (what == "copy") { getSystemService(android.content.ClipboardManager::class.java).setPrimaryClip(android.content.ClipData.newPlainText("What was said", m.text)); think(Thought(ThoughtKind.Made, "made:${m.id}:ok", "Copied, all of it", mood = Mood.Happy), 2_600); return }
+        if (what == "computer") { val u = m.uri ?: return; (application as UltimateApp).sendServer.offer(listOf(u)); runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "send").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }; return }
+        // The app you named, with the file or the words in it. You pick who, and press send there.
+        if (what == "send" && m.app != null) { val t = Thing("", m.id, m.uri, m.mime, m.text); if (runCatching { startActivity(ThatReader.send(t, m.app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return }
         val u = m.uri ?: return
         val i = if (what == "show") Intent(Intent.ACTION_VIEW).setDataAndType(u, m.mime) else Intent(Intent.ACTION_SEND).setType(m.mime).putExtra(Intent.EXTRA_STREAM, u).apply { clipData = android.content.ClipData.newRawUri(null, u) }
             .let { s -> if (m.place == "Discord" && packageManager.getLaunchIntentForPackage(DISCORD) != null) s.setPackage(DISCORD) else Intent.createChooser(s, null) }

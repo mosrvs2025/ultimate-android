@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.0.0
+- Ask me for several things in one sentence now, and I do them one after another.
+- Like: shrink my last video and send it to Discord. Or: clean up my last recording, write it down and put it in my journal. I say what I'll do first. Your original stays, and a file only leaves the phone when you tap Send.
+- Say sum it up and my brain makes a long recording or a copied text short. It can go into your notes or your journal. This stays on the phone and needs the brain.
+- The watch face's four corners show what you pick for them now, and they sit at the edge instead of over his eyes. Update the watch app, then open Watch face there and tap Update it.
+- Ask on your watch too: sum up my last recording and save it as a note. When it's ready I tap your wrist with it. Watch 1.48.0.
+
 ## 3.99.0
 - The terminal can drop down over any app now, and Alfie reads what's in it.
 - Give a swipe in Edge gestures to Drop-down terminal, or put it in Quick tools. It hangs from the top; pull its lower edge to size it, throw it up to put it away. Your shells go on.
