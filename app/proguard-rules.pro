@@ -35,6 +35,8 @@
 -keep class app.ultimate.room.RoomScanTool { public <init>(app.ultimate.UltimateApp); }
 # World Scan (Ultimate+): created by name, like Room scan.
 -keep class app.ultimate.worldscan.WorldScanTool { public <init>(app.ultimate.UltimateApp); }
+# Hidden layer (Ultimate+): created by name.
+-keep class app.ultimate.hidden.HiddenTool { public <init>(); }
 -keep class com.google.ar.** { *; }
 # MediaPipe logs through Flogger, which finds its backend by class name (DefaultPlatform); renamed by R8, the first
 # logger fails in its static initialiser and MediaPipe reports ExceptionInInitializerError (seen on a Fold, 1.62.1).

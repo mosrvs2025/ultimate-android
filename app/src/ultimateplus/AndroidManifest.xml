@@ -456,5 +456,12 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="User-started Blueprint motion and environment timeline while screen is off, with notification stop control and 12 hour timeout" />
         </service>
+        <!-- Hidden layer: Android says when you are near a piece you haven't found, if you turned that on. -->
+        <receiver android:name=".hidden.HiddenReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>
