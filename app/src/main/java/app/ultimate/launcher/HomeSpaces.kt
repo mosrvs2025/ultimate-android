@@ -106,3 +106,10 @@ internal class HomeSpaces(app: Context, who: String) {
     fun keep(b: SpaceBook) { if (b == _book.value) return; _book.value = b; prefs.edit().putString("book", SpaceMath.write(b)).commit() }
     companion object { /** Somebody asked to see them from elsewhere (Alfie, search). */ val asked = MutableStateFlow(false) }
 }
+
+/** For the watch: which space you are in, and each one's id, name and colour. Empty while there is only one home. */
+internal fun LauncherRepo.spacesForWatch(): Pair<String, List<Triple<String, String, androidx.compose.ui.graphics.Color>>> { val b = spaces.book.value
+    return b.now to b.all.takeIf { it.size > 1 }.orEmpty().map { s -> Triple(s.id, s.name, if (s.id == b.now) settings.value.ink else settingsOf(s.state).ink) } }
+
+/** Steps into a space from elsewhere. Home says so, with the way back. */
+internal fun LauncherRepo.goSpaceFromAfar(id: String): Boolean = goSpace(id).also { if (it) spaceCame.value = spaces.book.value.current?.name }
