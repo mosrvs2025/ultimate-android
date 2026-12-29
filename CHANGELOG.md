@@ -4,6 +4,9 @@ Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/ch
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
 ## 3.93.0
+- Scan and PDF turns paper into a clean PDF, with no ads and no watermark.
+- Hold the phone over a page and it takes the picture by itself, flat and without shadows. Put PDFs together, take them apart, sign them, shrink them or lock them with a password. Nothing leaves your phone.
+- Ask Alfie about a page and he tells you what it is and what it wants from you. This needs his brain, and he can be wrong.
 - Rewind saves the last 30 seconds of your screen after something already happened.
 - Turn it on once, and it waits in memory only. Nothing is written until you tap Save, say save that, or swipe for Record. It can reach back two minutes.
 - Its notification is there the whole time. Locking your phone turns it off and forgets everything. It uses battery while it is on.

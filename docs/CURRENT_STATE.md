@@ -218,6 +218,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
 
+**Scan and PDF** (3.93.0): the camera finds a page and takes it by itself; PDFs are merged, split, signed, shrunk and locked on the phone (PDFBox). [PAPER.md](PAPER.md).
+
 **Rewind** (3.93.0): the last 30 seconds to 2 minutes of the screen wait in memory and are written only when you save them, on the phone, by voice or from the watch. [CAPTURE.md](CAPTURE.md).
 
 **Clean speech** (3.92.0): wind, hum and rattle out of recordings, clips and Video to audio with GTCRN on the phone, Ultimate+ only; the watch can start, mark and stop a recording. [RECORDER.md](RECORDER.md).
