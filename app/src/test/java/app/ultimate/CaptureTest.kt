@@ -8,6 +8,7 @@ import app.ultimate.capture.HoldBack
 import app.ultimate.capture.Mixer
 import app.ultimate.capture.Mode
 import app.ultimate.capture.PauseClock
+import app.ultimate.capture.Rewind
 import app.ultimate.capture.SoundQueue
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -70,4 +71,21 @@ class CaptureTest {
         val ink = app.ultimate.capture.Ink(androidx.compose.ui.graphics.Color.Red, true, listOf(at(5, 5), at(8, 5)))
         assertTrue("a slip is no arrow", !app.ultimate.capture.InkMath.keep(ink, 16f)); assertTrue("but it is a dot", app.ultimate.capture.InkMath.keep(ink.copy(arrow = false), 16f))
     }
+
+    private data class P(val at: Long, val key: Boolean, val sound: Boolean = false, val size: Int = 10)
+    /** Pictures every 100, a whole one every 2000, and sound that arrives a little late. */
+    private fun film(r: Rewind<P>, upTo: Long, size: Int = 10) { for (t in 0..upTo step 100) { r.add(P(t, t % 2_000 == 0L, size = size)); if (t >= 150) r.add(P(t - 150, false, sound = true)) } }
+    private fun ring(keep: Long, most: Long = Long.MAX_VALUE) = Rewind<P>(keep, most, { it.at }, { it.key && !it.sound }, { it.size })
+
+    @Test fun rewindHasTheLastWhileAndStartsAtAWholePicture() {
+        val r = ring(30_000); assertEquals(0L, r.held); assertTrue(r.last(30_000).isEmpty()); film(r, 95_300)
+        val got = r.last(30_000); assertTrue(got.first().let { it.key && !it.sound }); assertEquals(95_300L, got.last { !it.sound }.at)
+        assertTrue("at least what you asked for, and hardly more", got.first().at in 63_300L..65_300L); assertTrue("no sound from before the picture", got.all { it.at >= got.first().at }); assertTrue(got.any { it.sound }); assertEquals(30_000L, r.held)
+        assertTrue("the rest is forgotten", r.bytes < 10L * 2 * 330); val less = r.last(5_000); assertTrue(less.first().at in 88_300L..90_300L)
+    }
+    @Test fun rewindCanLeaveOutTheShade() {
+        val r = ring(30_000); film(r, 60_000); assertEquals(58_200L, r.last(30_000, cut = 1_800).last { !it.sound }.at)
+        val young = ring(30_000); film(young, 3_000); assertEquals("nothing to spare yet", 3_000L, young.last(30_000, cut = 1_800).last { !it.sound }.at); assertEquals(3_000L, young.held)
+    }
+    @Test fun rewindNeverFillsTheMemory() { val r = ring(120_000, most = 50_000); film(r, 200_000, size = 1_000); assertTrue("${r.bytes}", r.bytes < 75_000); assertTrue("it says how far it really reaches", r.held in 1_000L..8_000L); assertTrue(r.last(120_000).first().key) }
 }

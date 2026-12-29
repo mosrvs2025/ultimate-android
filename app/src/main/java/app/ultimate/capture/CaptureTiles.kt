@@ -13,7 +13,9 @@ abstract class CaptureTile(private val mode: Mode) : TileService() {
     @SuppressLint("StartActivityAndCollapseDeprecated")
     override fun onClick() {
         super.onClick()
-        if (Capture.state.value.busy) { Capture.stop(this, tidy = true); qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }; return }
+        val now = Capture.state.value
+        if (now.rewind && mode == Mode.Camera) { android.widget.Toast.makeText(this, "Turn off Rewind first", android.widget.Toast.LENGTH_SHORT).show(); return }
+        if (now.busy) { Capture.press(this, tidy = true); if (!now.rewind) qsTile?.apply { state = Tile.STATE_INACTIVE; updateTile() }; return }
         val go = {
             val i = Capture.begin(mode, this)
             if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(PendingIntent.getActivity(this, 140 + mode.ordinal, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)) else @Suppress("DEPRECATION") startActivityAndCollapse(i)
@@ -22,7 +24,7 @@ abstract class CaptureTile(private val mode: Mode) : TileService() {
         if (isLocked) unlockAndRun { go() } else go()
     }
 
-    private fun refresh() { val s = Capture.state.value; val mine = s.busy && s.mode == mode; qsTile?.apply { state = if (mine) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; subtitle = if (mine) "Tap to stop" else if (mode == Mode.Screen) "Tap to record" else "Works screen off"; updateTile() } }
+    private fun refresh() { val s = Capture.state.value; val mine = s.busy && s.mode == mode; qsTile?.apply { state = if (mine) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE; subtitle = if (mine && s.rewind) "Save last ${s.back} s" else if (mine) "Tap to stop" else if (mode == Mode.Screen) "Tap to record" else "Works screen off"; updateTile() } }
 }
 
 class ScreenTile : CaptureTile(Mode.Screen)

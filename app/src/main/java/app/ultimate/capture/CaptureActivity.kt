@@ -58,22 +58,24 @@ import kotlinx.coroutines.delay
 class CaptureActivity : ComponentActivity() {
     private lateinit var mode: Mode
     private var on by mutableStateOf(false)
+    private var rewind = false
 
     private val allow = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { go() }
     private val screen = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val d = r.data
         if (r.resultCode != Activity.RESULT_OK || d == null) finish()
-        else start(Intent(this, CaptureService::class.java).setAction(CaptureService.SCREEN).putExtra(CaptureService.CODE, r.resultCode).putExtra(CaptureService.DATA, d))
+        else start(Intent(this, CaptureService::class.java).setAction(CaptureService.SCREEN).putExtra(CaptureService.CODE, r.resultCode).putExtra(CaptureService.DATA, d).putExtra(CaptureService.REWIND, rewind))
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
         mode = Mode.entries.firstOrNull { it.name == intent.getStringExtra(MODE) } ?: Mode.Screen
+        rewind = intent.getBooleanExtra(CaptureService.REWIND, false)
         setContent { UltimateTheme { if (on) CountDown(mode, onCancel = { Capture.stop(this) }, onDone = { finish() }) } }
         if (savedInstanceState != null) return
-        // Asked again while it runs: that means stop.
-        if (Capture.state.value.busy) { Capture.stop(this, tidy = true); finish(); return }
-        val missing = needs(mode, Capture.look(this)).filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
+        // Asked again while it runs: that means stop, or with Rewind, save what just happened.
+        if (Capture.state.value.busy) { Capture.press(this, tidy = true); finish(); return }
+        val missing = needs(mode, Capture.look(this).let { if (rewind) it.copy(face = false) else it }).filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
         if (missing.isEmpty()) go() else allow.launch(missing.toTypedArray())
     }
 
@@ -88,7 +90,7 @@ class CaptureActivity : ComponentActivity() {
         start(Intent(this, CaptureService::class.java).setAction(CaptureService.FILM))
     }
 
-    private fun start(i: Intent) { if (runCatching { ContextCompat.startForegroundService(this, i) }.isSuccess) on = true else { say("Android didn't let it start"); finish() } }
+    private fun start(i: Intent) { if (runCatching { ContextCompat.startForegroundService(this, i) }.isSuccess) { if (rewind) finish() else on = true } else { say("Android didn't let it start"); finish() } }
     private fun say(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
 
     companion object {

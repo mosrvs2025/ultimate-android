@@ -22,8 +22,8 @@ android {
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
-        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 300
-        versionName = "3.92.0"
+        versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 301
+        versionName = "3.93.0"
     }
 
     // One codebase, several apps. Each edition switches tools on with HAS_* flags; constants let R8 drop the others entirely.
@@ -334,6 +334,8 @@ dependencies {
     "ultimateplusImplementation"("com.github.MuntashirAkon:libadb-android:3.1.1")
     // Its own Bouncy Castle (MIT), used directly to make the phone's pairing certificate.
     "ultimateplusImplementation"("org.bouncycastle:bcprov-jdk15to18:1.81")
+    // Reads and writes PDFs on the phone (PDFBox for Android, Apache-2.0), with the same Bouncy Castle as above.
+    listOf("ultimate", "ultimateplus").forEach { e -> "${e}Implementation"("com.tom-roush:pdfbox-android:2.0.27.0"); listOf("bcprov", "bcpkix", "bcutil").forEach { "${e}Implementation"("org.bouncycastle:$it-jdk15to18:1.81") } }
     // Conscrypt (Apache-2.0), bundled: pairing needs TLS keying-material export, which the phone's own copy may not
     // offer (Samsung's didn't: NoSuchMethodException exportKeyingMaterial). libadb uses this copy when it's present.
     "ultimateplusImplementation"("org.conscrypt:conscrypt-android:2.5.3")

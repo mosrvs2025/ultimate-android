@@ -460,4 +460,11 @@ i'm good thanks|bye
         for (t in listOf("go to my flip", "Jump over to my other phone", "hop to the Z Flip 6 please", "go to the other one", "visit my flip")) assertTrue(t, p.parse(t) is Say.Hop)
         for (t in listOf("go to work", "go to my mom's house", "jump to the next song", "go to the store", "fly to Boston", "go to my phone")) assertTrue(t, p.parse(t) !is Say.Hop)
     }
+
+    @Test fun rewindByVoice() {
+        val p = VoiceParser(emptyList())
+        for (t in listOf("turn on rewind", "Start rewind", "turn the screen rewind on")) assertEquals(t, Say.Film(app.ultimate.capture.Mode.Screen, rewind = true), p.parse(t))
+        for (t in listOf("turn off rewind", "stop rewind")) assertEquals(t, Say.Film(null, rewind = true), p.parse(t))
+        for (t in listOf("save that", "save the last 30 seconds")) assertEquals(t, Say.Dash(DashDo.Keep), p.parse(t))
+    }
 }

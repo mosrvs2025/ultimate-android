@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -61,6 +62,7 @@ import androidx.compose.ui.unit.sp
 import app.ultimate.capture.CaptureLook
 import app.ultimate.capture.Hear
 import app.ultimate.capture.Mode
+import app.ultimate.capture.Rewind
 import app.ultimate.core.Liquid
 import kotlin.math.roundToInt
 
@@ -151,7 +153,7 @@ private fun Pill(text: String, colour: Color, onClick: () -> Unit) = Text(text, 
 
 /** What a quick swipe opens to record: what it hears, and one button. */
 @Composable
-fun RecordPanel(look: CaptureLook, colour: Color, onLook: (CaptureLook) -> Unit = {}, onBegin: (Mode) -> Unit = {}) {
+fun RecordPanel(look: CaptureLook, colour: Color, onLook: (CaptureLook) -> Unit = {}, onRewind: () -> Unit = {}, onBegin: (Mode) -> Unit = {}) {
     var l by remember { mutableStateOf(look) }
     fun set(n: CaptureLook) { l = n; onLook(n) }
     PanelShell(colour, "Record") {
@@ -165,7 +167,10 @@ fun RecordPanel(look: CaptureLook, colour: Color, onLook: (CaptureLook) -> Unit 
         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).clickable { onBegin(Mode.Camera) }.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Rounded.Videocam, null, Modifier.size(20.dp), tint = Color.White); Text("Film with the camera", color = Color.White, fontSize = 15.sp)
         }
-        Text("The same swipe stops it.", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(Color(0x1FFFFFFF)).clickable { onRewind() }.padding(vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Rounded.Replay, null, Modifier.size(20.dp), tint = Color.White); Text("Rewind: keep the last ${Rewind.says(l.back)}", color = Color.White, fontSize = 15.sp)
+        }
+        Text("The same swipe stops it, or saves with Rewind.", Modifier.fillMaxWidth(), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp, textAlign = TextAlign.Center)
     }
 }
 

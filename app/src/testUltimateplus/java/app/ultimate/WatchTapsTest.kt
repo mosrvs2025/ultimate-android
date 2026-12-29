@@ -6,6 +6,10 @@ import app.ultimate.air.TapModel
 import app.ultimate.air.TapWire
 import app.ultimate.air.NowWire
 import app.ultimate.air.TapeWire
+import app.ultimate.capture.Capture
+import app.ultimate.capture.CaptureService
+import app.ultimate.capture.CaptureState
+import app.ultimate.capture.Phase
 import app.ultimate.air.SpellBook
 import app.ultimate.air.WandSpells
 import app.ultimate.mesh.MeshDevices
@@ -49,6 +53,13 @@ class WatchTapsTest {
         assertNull(org.robolectric.Shadows.shadowOf(app).nextStartedActivity)
         WatchLink.setEnabled(app, true); say("tape:go"); val i = org.robolectric.Shadows.shadowOf(app).nextStartedActivity
         assertTrue("it shows itself, or asks for a tap", i?.component?.className == "app.ultimate.watch.WatchTapeActivity" || TapeWire.read(sent.last())!!.at == TapeWire.Is.TapPhone)
+    }
+    @Test fun theWatchSeesThatRewindIsOn() {
+        val sent = ArrayList<String>(); fun say(t: String) = WatchTape.receive(app, t) { sent += it }.also { org.robolectric.shadows.ShadowLooper.idleMainLooper() }
+        WatchLink.setEnabled(app, true); Capture.state.value = CaptureState(Phase.Rolling, ms = 30_000, rewind = true, kept = 2)
+        try { say("tape?"); assertEquals(TapeWire.Tape(TapeWire.Is.Rewind, 30_000, 2), TapeWire.read(sent.last())); say("tape:keep"); assertEquals(CaptureService.KEEP, org.robolectric.Shadows.shadowOf(app).nextStartedService.action)
+            WatchLink.setEnabled(app, false); say("tape:keep"); assertNull("only when the watch may control the phone", org.robolectric.Shadows.shadowOf(app).nextStartedService)
+        } finally { Capture.state.value = CaptureState() }
     }
     @Test fun whatTheRecorderSaysArrivesWhole() {
         val t = TapeWire.Tape(TapeWire.Is.On, 65_000, 2, 71, true, "Walk\tby the sea"); val r = TapeWire.read(TapeWire.write(t))!!

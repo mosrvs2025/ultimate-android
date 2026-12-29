@@ -71,3 +71,9 @@
 # The voice engine: its native code calls into its Java classes by name. Harmless where it is absent.
 -keep class ai.onnxruntime.** { *; }
 -dontwarn ai.onnxruntime.**
+
+# Scan and PDF: made by name, as it is only in the two full editions. PDFBox finds its parts by name.
+-keep class app.ultimate.paper.PaperTool { public <init>(); }
+-keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
+-keep class com.tom_roush.pdfbox.filter.** { *; }
+-dontwarn com.gemalto.jp2.**

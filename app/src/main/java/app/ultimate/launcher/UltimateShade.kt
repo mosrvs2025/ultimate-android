@@ -261,7 +261,7 @@ private fun Controls(host: ShadeHost, app: UltimateApp, ink: Color, away: (() ->
         })
         add(ShadeTile("Rotate", Icons.Rounded.ScreenRotation, turns) { if (mayWrite) { EdgeControls.toggleRotation(context); tick++ } else page(EdgeControls.writeSettingsIntent(context)) })
         host.screenshot?.let { shot -> add(ShadeTile("Picture", Icons.Rounded.Screenshot) { away(shot) }) }
-        if (app.tools.any { it.id == "capture" }) add(ShadeTile(if (filming.busy) CaptureMath.clock(filming.ms) else if (recording) "Recording" else "Record", Icons.Rounded.FiberManualRecord, recording.takeIf { it }) { away(host.record) })
+        if (app.tools.any { it.id == "capture" }) add(ShadeTile(if (filming.rewind && filming.busy) "Rewind" else if (filming.busy) CaptureMath.clock(filming.ms) else if (recording) "Recording" else "Record", Icons.Rounded.FiberManualRecord, recording.takeIf { it }) { away(host.record) })
         if (app.tools.any { it.id == "mesh" }) add(ShadeTile("Mesh", Icons.Rounded.Hub) { away { host.tool("mesh") } })
         host.lock?.let { lock -> add(ShadeTile("Lock", Icons.Rounded.Lock) { away(lock) }) }
         add(ShadeTile("Settings", Icons.Rounded.Settings) { page(Intent(Settings.ACTION_SETTINGS)) })

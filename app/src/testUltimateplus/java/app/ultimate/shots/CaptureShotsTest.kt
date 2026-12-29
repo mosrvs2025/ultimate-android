@@ -1,5 +1,7 @@
 package app.ultimate.shots
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
@@ -51,7 +53,7 @@ class CaptureShotsTest {
 
     private fun page(s: CaptureState, mode: Mode, level: Float = 0f) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { UltimateTheme { CapturePage(s, { level }, mode, look, emptyList(), {}, { did += it.name }, { look = it }, { did += "main" }, { did += "pause" }) } }
+        compose.setContent { UltimateTheme { CapturePage(s, { level }, mode, look, emptyList(), {}, { did += it.name }, { look = it }, { did += "main" }, { did += "pause" }, { did += "rewind" }, { did += "keep" }) } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(900)
     }
 
@@ -82,6 +84,16 @@ class CaptureShotsTest {
     @Test fun recording() {
         page(CaptureState(Phase.Rolling, Mode.Screen, ms = 134_000, hears = true), Mode.Screen, 0.7f); save("capture-rolling")
         compose.onNodeWithText("Pause").performClick(); compose.onNodeWithContentDescription("Stop").performClick(); assertEquals(listOf("pause", "main"), did)
+    }
+    @Test fun rewindSavesAndGoesOn() {
+        page(CaptureState(Phase.Rolling, Mode.Screen, ms = 30_000, rewind = true, kept = 1), Mode.Screen, 0.5f); save("capture-rewind")
+        compose.onNodeWithText("Pause").assertDoesNotExist(); compose.onNodeWithText("Save the last 30 seconds").performClick(); compose.onNodeWithText("Turn off").performClick(); assertEquals(listOf("keep", "main"), did)
+    }
+    @Test fun rewindIsOnTheCardToo() {
+        compose.mainClock.autoAdvance = false; var on by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF3A6B8A))) { RecordCard(if (on) RecordKind.Screen else null, false, {}, { did += it.name }, { did += "save" }, {}, {}, rewind = on, onRewind = { did += "rewind" }) } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(900); save("record-card"); compose.onNodeWithText("Save the last 30 seconds after it happened").performClick()
+        on = true; compose.mainClock.advanceTimeBy(300); compose.waitForIdle(); save("record-card-rewind"); compose.onNodeWithText("Save the last 30 seconds").performClick(); compose.onNodeWithText("Turn off Rewind").performClick(); assertEquals(listOf("rewind", "save", "rewind"), did)
     }
     @Test fun paused() { page(CaptureState(Phase.Paused, Mode.Camera, ms = 3_725_000), Mode.Camera); save("capture-paused"); compose.onNodeWithText("Go on").assertIsDisplayed(); compose.onNodeWithText("Nothing is recorded until you go on").assertIsDisplayed() }
 

@@ -81,8 +81,9 @@ class CaptureService : LifecycleService() {
     private var why: String? = null
     private var look = CaptureLook()
     private var rolledAt = 0L
+    private var keeping = false
 
-    private val locked = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { finish(tidy = false, "You locked the phone, so it was saved") } }
+    private val locked = object : BroadcastReceiver() { override fun onReceive(c: Context?, i: Intent?) { finish(tidy = false, if (Capture.state.value.rewind) null else "You locked the phone, so it was saved") } }
     private var watching = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -93,6 +94,7 @@ class CaptureService : LifecycleService() {
             FILM -> if (!st.busy) film()
             PAUSE -> if (st.phase == Phase.Rolling) { tape?.pause(); recording?.pause(); Capture.level.value = 0f; put(Capture.state.value.copy(phase = Phase.Paused)) }
             RESUME -> if (st.phase == Phase.Paused) { tape?.resume(); recording?.resume(); put(Capture.state.value.copy(phase = Phase.Rolling)) }
+            KEEP -> if (st.rewind && st.phase == Phase.Rolling) keepBack(intent.getBooleanExtra(TIDY, false))
             STOP -> if (st.busy) finish(intent.getBooleanExtra(TIDY, false), null) else stopSelf()
             else -> if (!st.busy) stopSelf()
         }
@@ -113,9 +115,10 @@ class CaptureService : LifecycleService() {
         look = Capture.look(this)
         val data = IntentCompat.getParcelableExtra(intent, DATA, Intent::class.java); val code = intent.getIntExtra(CODE, Activity.RESULT_CANCELED)
         val ears = has(Manifest.permission.RECORD_AUDIO); val hear = if (ears) look.hear else Hear.Nothing
-        val bubble = look.face && has(Manifest.permission.CAMERA) && Settings.canDrawOverlays(this) && !DriveSignal.dashLive
+        val rewind = intent.getBooleanExtra(REWIND, false)
+        val bubble = !rewind && look.face && has(Manifest.permission.CAMERA) && Settings.canDrawOverlays(this) && !DriveSignal.dashLive
         val types = ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION or if (Build.VERSION.SDK_INT < 30) 0 else (if (hear.mic) ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE else 0) or (if (bubble) ServiceInfo.FOREGROUND_SERVICE_TYPE_CAMERA else 0)
-        if (!show(types, CaptureState(Phase.Count, Mode.Screen, left = COUNT, hears = hear != Hear.Nothing)) || data == null || code != Activity.RESULT_OK) { fail("Android didn't let it record the screen"); return }
+        if (!show(types, CaptureState(Phase.Count, Mode.Screen, left = COUNT, hears = hear != Hear.Nothing, rewind = rewind, back = look.back)) || data == null || code != Activity.RESULT_OK) { fail("Android didn't let it record the screen"); return }
         val p = runCatching { getSystemService(MediaProjectionManager::class.java).getMediaProjection(code, data) }.getOrNull() ?: run { fail("Android didn't let it record the screen"); return }
         projection = p
         p.registerCallback(object : MediaProjection.Callback() { override fun onStop() { finish(tidy = true, null) } }, main)
@@ -123,9 +126,9 @@ class CaptureService : LifecycleService() {
         if (look.taps) Taps.start(this)
         if (bubble) face = FaceBubble(this, this).also { it.show() }
         lifecycleScope.launch {
-            for (n in COUNT downTo 1) { put(Capture.state.value.copy(left = n)); delay(1_000) }
+            if (!rewind) for (n in COUNT downTo 1) { put(Capture.state.value.copy(left = n)); delay(1_000) }
             if (ending) return@launch
-            runCatching { roll(p, hear) }.onFailure { finish(false, "It couldn't start: ${it.message ?: it.javaClass.simpleName}") }
+            runCatching { if (rewind) wait(p, hear) else roll(p, hear) }.onFailure { finish(false, "It couldn't start: ${it.message ?: it.javaClass.simpleName}") }
         }
     }
 
@@ -140,13 +143,40 @@ class CaptureService : LifecycleService() {
         if (look.pen) ink = ScreenInk(this).also { it.show() }
     }
 
+    /** Rewind: the same recorder, but into memory. Nothing is written until you save. */
+    private fun wait(p: MediaProjection, hear: Hear) {
+        @Suppress("DEPRECATION") val m = DisplayMetrics().also { getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(it) }
+        val (w, h) = ScreenTape.fit(m.widthPixels, m.heightPixels, look.sharp.short)
+        val t = ScreenTape(p, null, w, h, m.densityDpi, if (look.smooth) 60 else 30, hear, { Capture.level.value = it }, look.back) { msg -> main.post { finish(false, msg) } }
+        tape = t; t.start(); rolling(if (t.deaf) "Android kept one of the sounds back" else null) { t.held() }
+        android.widget.Toast.makeText(this, "Rewind is on. Save the last ${Rewind.says(look.back)} any time", android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    private fun keepBack(tidy: Boolean) {
+        val t = tape ?: return; if (keeping) return
+        if (free() < LEAST) { android.widget.Toast.makeText(this, "There's too little space left on the phone", android.widget.Toast.LENGTH_LONG).show(); return }
+        keeping = true
+        lifecycleScope.launch {
+            val (uri, ms) = withContext(Dispatchers.IO) {
+                val u = runCatching { contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, Capture.values(Mode.Screen).apply { put(MediaStore.MediaColumns.IS_PENDING, 1) }) }.getOrNull()
+                val long = if (u == null) 0L else runCatching { contentResolver.openFileDescriptor(u, "rw")!!.use { t.save(it.fileDescriptor, look.back, tidy && look.tidy) } }.getOrDefault(0L)
+                if (u != null) runCatching { if (long > 0) contentResolver.update(u, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) else contentResolver.delete(u, null, null) }
+                u to long
+            }
+            keeping = false
+            if (uri == null || ms <= 0) { android.widget.Toast.makeText(this@CaptureService, "Nothing to save yet. Try again in a moment", android.widget.Toast.LENGTH_LONG).show(); return@launch }
+            app.ultimate.orb.Fresh.did(this@CaptureService, "rewind"); Capture.saved.value++; buzz(40, 80, 40); ready(uri, Mode.Screen, ms, null)
+            Capture.state.value.let { if (it.rewind && it.busy) put(it.copy(kept = it.kept + 1)) }
+        }
+    }
+
     private fun rolling(note: String?, ms: (() -> Long)?) {
-        app.ultimate.orb.Fresh.did(this, "capture"); buzz(60); rolledAt = System.currentTimeMillis(); put(Capture.state.value.copy(phase = Phase.Rolling, left = 0, note = note))
+        if (!Capture.state.value.rewind) app.ultimate.orb.Fresh.did(this, "capture"); buzz(60); rolledAt = System.currentTimeMillis(); put(Capture.state.value.copy(phase = Phase.Rolling, left = 0, note = note))
         ticking = lifecycleScope.launch {
             var n = 0
             while (true) {
                 delay(250); if (ms != null && Capture.state.value.phase == Phase.Rolling) Capture.state.value = Capture.state.value.copy(ms = ms())
-                if (++n % 40 == 0 && free() < LEAST) { finish(false, "The phone is nearly full, so it was saved"); break }
+                if (++n % 40 == 0 && !Capture.state.value.rewind && free() < LEAST) { finish(false, "The phone is nearly full, so it was saved"); break }
             }
         }
     }
@@ -206,7 +236,7 @@ class CaptureService : LifecycleService() {
                 val ok = withContext(Dispatchers.IO) { t.stop(cut).also { runCatching { file?.close() } } }
                 val uri = target
                 if (uri != null) if (ok) runCatching { contentResolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null) } else runCatching { contentResolver.delete(uri, null, null) }
-                done(uri?.takeIf { ok }, ms)
+                done(uri?.takeIf { ok }, ms, quiet = st.rewind)
             }
             else -> { target?.let { runCatching { file?.close() }; runCatching { contentResolver.delete(it, null, null) } }; done(null, 0, quiet = because == null) }
         }
@@ -234,11 +264,11 @@ class CaptureService : LifecycleService() {
         val film = s.mode == Mode.Camera; val paused = s.phase == Phase.Paused
         return NotificationCompat.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_stat_recorder).setColor(0xFFE5484D.toInt()).setOngoing(true).setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE).setVisibility(NotificationCompat.VISIBILITY_PUBLIC).setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
-            .setContentTitle(when (s.phase) { Phase.Count -> if (film) "Getting the camera ready" else "Recording in ${s.left}"; Phase.Paused -> "Paused at ${CaptureMath.clock(s.ms)}"; Phase.Saving -> "Saving"; else -> if (film) "Filming" else "Recording your screen" })
-            .setContentText(if (film) (if (s.hears) "Picture and sound. You can lock the phone" else "Picture, no sound. You can lock the phone") else "Lock the phone or tap Stop to save it")
-            .setUsesChronometer(s.phase == Phase.Rolling).setShowWhen(s.phase == Phase.Rolling).setWhen(System.currentTimeMillis() - s.ms)
+            .setContentTitle(when (s.phase) { Phase.Count -> if (film) "Getting the camera ready" else "Recording in ${s.left}"; Phase.Paused -> "Paused at ${CaptureMath.clock(s.ms)}"; Phase.Saving -> "Saving"; else -> if (s.rewind) "Rewind is on" else if (film) "Filming" else "Recording your screen" })
+            .setContentText(if (s.rewind) "The last ${Rewind.says(s.back)} wait in memory. Nothing is saved until you tap Save" else if (film) (if (s.hears) "Picture and sound. You can lock the phone" else "Picture, no sound. You can lock the phone") else "Lock the phone or tap Stop to save it")
+            .setUsesChronometer(s.phase == Phase.Rolling && !s.rewind).setShowWhen(s.phase == Phase.Rolling && !s.rewind).setWhen(System.currentTimeMillis() - s.ms)
             .setContentIntent(PendingIntent.getActivity(this, 131, Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "capture").addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE))
-            .apply { if (s.phase == Phase.Rolling || paused) addAction(0, if (paused) "Go on" else "Pause", self(if (paused) RESUME else PAUSE, 132)); if (s.phase != Phase.Saving) addAction(0, "Stop", self(STOP, 133, tidy = true)) }.build()
+            .apply { if (s.rewind) { if (s.phase == Phase.Rolling) addAction(0, "Save the last ${Rewind.says(s.back)}", self(KEEP, 138, tidy = true)); addAction(0, "Turn off", self(STOP, 133)); return@apply }; if (s.phase == Phase.Rolling || paused) addAction(0, if (paused) "Go on" else "Pause", self(if (paused) RESUME else PAUSE, 132)); if (s.phase != Phase.Saving) addAction(0, "Stop", self(STOP, 133, tidy = true)) }.build()
     }
 
     private fun ready(uri: Uri, mode: Mode, ms: Long, note: String?) {
@@ -260,6 +290,7 @@ class CaptureService : LifecycleService() {
 
     companion object {
         const val SCREEN = "app.ultimate.capture.SCREEN"; const val FILM = "app.ultimate.capture.FILM"; const val STOP = "app.ultimate.capture.STOP"; const val PAUSE = "app.ultimate.capture.PAUSE"; const val RESUME = "app.ultimate.capture.RESUME"
+        /** Saves what Rewind has. */ const val KEEP = "app.ultimate.capture.KEEP"; const val REWIND = "rewind"
         const val CODE = "code"; const val DATA = "data"; const val TIDY = "tidy"; const val COUNT = 3
         private const val CHANNEL = "capture"; private const val READY = "capture_ready"; private const val ID = 130; private const val READY_ID = 137
         private const val LEAST = 400_000_000L

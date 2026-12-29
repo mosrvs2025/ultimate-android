@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.KeyboardVoice
 import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
@@ -108,7 +109,8 @@ class RecordActivity : ComponentActivity() {
                     onPick = { k ->
                         runCatching { startActivity(when (k) { RecordKind.Voice -> QuickActions.open(this, "recorder", "start"); RecordKind.Video -> Capture.begin(Mode.Camera, this); RecordKind.Screen -> Capture.begin(Mode.Screen, this) }) }.orSay(this); finish()
                     },
-                    onStop = { if (s.busy) Capture.stop(this) else (application as UltimateApp).recorder.stop(); finish() },
+                    rewind = s.rewind, back = if (s.rewind) s.back else Capture.look(this).back, onRewind = { if (s.rewind) Capture.stop(this) else runCatching { startActivity(Capture.rewind(this)) }.orSay(this); finish() },
+                    onStop = { if (s.busy) Capture.press(this) else (application as UltimateApp).recorder.stop(); finish() },
                     onMore = { runCatching { startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_TOOL, "recorder").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)) }.orSay(this); finish() },
                     onClose = { finish() })
             }
@@ -117,20 +119,22 @@ class RecordActivity : ComponentActivity() {
 }
 
 @Composable
-internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Unit, onPick: (RecordKind) -> Unit, onStop: () -> Unit, onMore: () -> Unit, onClose: () -> Unit, clock: String = "") {
+internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Unit, onPick: (RecordKind) -> Unit, onStop: () -> Unit, onMore: () -> Unit, onClose: () -> Unit, clock: String = "", rewind: Boolean = false, back: Int = 30, onRewind: (() -> Unit)? = null) {
     val motion = motionOn(); val up = remember { Animatable(if (motion) 0f else 1f) }
     LaunchedEffect(Unit) { up.animateTo(1f, spring(0.72f, 380f)) }
     Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.55f)).clickable(remember { MutableInteractionSource() }, null, onClick = onClose).safeDrawingPadding().padding(16.dp), contentAlignment = Alignment.BottomCenter) {
         Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().graphicsLayer { translationY = (1f - up.value) * 160.dp.toPx(); alpha = up.value.coerceIn(0f, 1f) }.clip(RoundedCornerShape(32.dp)).background(Brush.verticalGradient(listOf(Color(0xFF1F2733), Color(0xFF0D1219))))
             .border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(32.dp)).clickable(remember { MutableInteractionSource() }, null) {}.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(Modifier.fillMaxWidth().padding(start = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(if (running == null) "Record" else when (running) { RecordKind.Voice -> "Recording sound"; RecordKind.Video -> "Filming"; RecordKind.Screen -> "Recording your screen" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                Text(if (running == null) "Record" else when (running) { RecordKind.Voice -> "Recording sound"; RecordKind.Video -> "Filming"; RecordKind.Screen -> if (rewind) "Rewind is on" else "Recording your screen" }, color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
                 if (running != null && clock.isNotEmpty()) Text(clock, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(end = 4.dp))
                 Text(if (running == null) "Options" else "Open", color = WARM, fontSize = 15.sp, fontWeight = FontWeight.Medium, modifier = Modifier.clip(CircleShape).clickable(onClick = onMore).padding(horizontal = 14.dp, vertical = 14.dp))
             }
             if (running != null) Row(Modifier.fillMaxWidth().height(64.dp).clip(CircleShape).background(REC).clickable(role = Role.Button, onClick = onStop), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Stop, null, tint = Color(0xFF2A0907)); Text("Stop and save", color = Color(0xFF2A0907), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
-            } else {
+                Icon(if (rewind) Icons.Rounded.Replay else Icons.Rounded.Stop, null, tint = Color(0xFF2A0907)); Text(if (rewind) "Save the last ${Rewind.says(back)}" else "Stop and save", color = Color(0xFF2A0907), fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 8.dp))
+            }
+            if (running != null && rewind && onRewind != null) Text("Turn off Rewind", color = Color.White.copy(alpha = 0.85f), fontSize = 15.sp, modifier = Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onRewind).padding(horizontal = 20.dp, vertical = 14.dp))
+            if (running == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     RecordKind.entries.forEach { k ->
                         Column(Modifier.weight(1f).height(148.dp).clip(RoundedCornerShape(26.dp)).background(Color.White.copy(alpha = 0.07f)).clickable(role = Role.Button) { onPick(k) }.semantics(mergeDescendants = true) { contentDescription = "Record ${k.label.lowercase()}" }.padding(horizontal = 6.dp),
@@ -144,6 +148,9 @@ internal fun RecordCard(running: RecordKind?, front: Boolean, onFront: () -> Uni
                 Row(Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onFront).padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.Cameraswitch, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(20.dp))
                     Text(if (front) "Video uses the front camera" else "Video uses the back camera", color = Color.White.copy(alpha = 0.85f), fontSize = 14.sp, modifier = Modifier.padding(start = 10.dp))
+                }
+                if (onRewind != null) Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White.copy(alpha = 0.07f)).clickable(role = Role.Button, onClick = onRewind).padding(horizontal = 18.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.Replay, null, tint = WARM); Column(Modifier.padding(start = 14.dp)) { Text("Rewind", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold); Text("Save the last ${Rewind.says(back)} after it happened", color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp) }
                 }
             }
         }

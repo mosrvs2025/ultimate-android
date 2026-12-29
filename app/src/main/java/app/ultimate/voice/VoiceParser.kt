@@ -35,7 +35,7 @@ sealed interface Say {
     /** The helper goes over to your other phone, the one called [to]. */
     data class Hop(val to: String) : Say
     /** Record the screen or film with the camera; null stops it. */
-    data class Film(val what: app.ultimate.capture.Mode?) : Say
+    data class Film(val what: app.ultimate.capture.Mode?, /** Only the last while, kept in memory. */ val rewind: Boolean = false) : Say
     /** Look at something with his camera. */
     data object Look : Say
     /** Off to bed. */
@@ -92,6 +92,8 @@ class VoiceParser(apps: List<AskName>) {
         if (app.ultimate.lens.Lens.asked(t)) return Say.Look
         if (Regex("(?:start |begin )?(?:record|recording|capture|screen record) ?(?:my |the |this )?(?:phone )?screen(?: recording)?|(?:start |begin |open )?(?:a |the )?screen (?:recording|recorder|record|capture)").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen)
         if (Regex("(?:start |begin )?(?:record|recording|film|filming|take|shoot)(?: a| the| some)?(?: background)? video(?: in the background| with the screen off)?|(?:start |begin )?filming(?: this| in the background| with the screen off)|film (?:this|in the background|with the screen off)|(?:start |open )?(?:the |a )?background (?:video|camera)(?: recorder| recording)?").matches(t)) return Say.Film(app.ultimate.capture.Mode.Camera)
+        if (Regex("(?:turn on|switch on|start|begin|use) (?:the )?(?:screen )?rewind|turn (?:the )?(?:screen )?rewind on|(?:screen )?rewind(?: mode)? on").matches(t)) return Say.Film(app.ultimate.capture.Mode.Screen, rewind = true)
+        if (Regex("(?:turn off|switch off|stop|end) (?:the )?(?:screen )?rewind|turn (?:the )?(?:screen )?rewind off").matches(t)) return Say.Film(null, rewind = true)
         if (Regex("(?:stop|end|finish) (?:filming|(?:the |my )?(?:screen|video|background)(?: video)? ?(?:recording|recorder)?|recording (?:the |my )?(?:screen|video))").matches(t)) return Say.Film(null)
         if (Regex("(?:what are|show|show me|list|read|read me|do i have any) ?(?:all )?(?:my )?reminders|my reminders").matches(t)) return Say.Reminders
         if (Regex("(?:go |you can )?(?:hide|disappear)(?: yourself| now)?|go to sleep|leave me alone|get off (?:my|the) screen|(?:put|take) yourself away").matches(t)) return Say.Buddy(false)

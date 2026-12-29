@@ -1,6 +1,6 @@
 # Every tool
 
-**64** in Ultimate+, **49** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**65** in Ultimate+, **50** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -44,6 +44,7 @@
 | **Room tracking** | Two phones see you in 3D: point at a phone, or put buttons in the air |  |
 | **Ruler** | A true-size ruler on your screen | yes |
 | **Rules** | When this happens, do that | yes |
+| **Scan and PDF** | Scan paper, and merge, split, sign and shrink PDFs. No ads, nothing uploaded | yes |
 | **Schedule** | Your work hours and what's next today, from your phone's calendar | yes |
 | **Screen time** | Where your time goes, with gentle limits | yes |
 | **Send to computer** | Files to and from any computer on your Wi-Fi |  |
