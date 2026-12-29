@@ -18,6 +18,7 @@ object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
         FreshThing("numbers", "4.2.0", "Ask me how long you slept last night. You get the exact number now.", "orb", name = "exact numbers about your days"),
+        FreshThing("place", "4.2.0", "Pick the town for your weather. Tap the weather on home, then Change.", "launcher", uses = "launcher", name = "choosing the place for the weather"),
         FreshThing("say-space", "4.2.0", "Tell me: go to my work space. I change your home screen.", "launcher", after = "spaces", uses = "launcher", name = "changing home screens by saying it"),
         FreshThing("report", "4.1.0", "Say run a report. I test myself and you can send Claude what goes wrong.", "orb", name = "the report for Claude"),
         FreshThing("ear", "4.1.0", "Tap the ear on my card and I only listen when you tap me.", "orb", name = "the ear that turns listening off"),

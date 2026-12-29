@@ -461,6 +461,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
             history.clear()
             return VoiceReply("Cleared this voice conversation")
         }
+        if (WeatherTalk.where(text) != null) kotlinx.coroutines.withTimeoutOrNull(12_000) { WeatherStore.elsewhere(app, text) }?.let { (said, t) -> return VoiceReply(said, t.label(), spoken = "${t.name}: $said") }
         if (WeatherTalk.asks(text)) { WeatherStore.load(app); if (WeatherStore.allowed.value == true) kotlinx.coroutines.withTimeoutOrNull(6_000) { WeatherStore.refresh(app) }; WeatherStore.answer(app, text)?.let { return VoiceReply(it, spoken = it) } }
         // A plain number comes from the phone at once. With his brain he adds a word to it.
         NotesReader.lead(app, text)?.let { (words, from) -> if (LocalChat.engine?.ready(app) == true) return chat(text); history.record(text, words, android.os.SystemClock.elapsedRealtime()); return VoiceReply("", words, listOf(row(from)), spoken = words) }

@@ -37,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
+import androidx.compose.ui.test.performTextInput
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -65,6 +66,13 @@ class SkyShotsTest {
 
     @Test fun theRealSkyOverHome() { home(); sky("morning", at(8), Air.Clear, 5); sky("noon", at(12, 20), Air.Part, 45); sky("sunset", at(16, 35), Air.Part, 25); sky("moon", at(23, 10), Air.Clear, 0); sky("rain", at(14), Air.Rain, 95); sky("storm-night", at(21, 30), Air.Storm, 100); sky("snow", at(10), Air.Snow, 90); sky("fog", at(9), Air.Fog, 80) }
     @Test fun askedOnceAndThenItIsThere() { WeatherStore.allowed.value = null; home(); save("sky-offer"); compose.onNode(hasContentDescription("No weather")).performClick(); settle(); assertEquals(false, WeatherStore.allowed.value) }
+    @Test fun youPickThePlace() { fun shot(n: String) = compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(dir!!.resolve("$n.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5)))
+        fun wait(text: String) = compose.waitUntil(20_000) { org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); compose.onAllNodes(androidx.compose.ui.test.hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+        WeatherStore.choose(ctx, null); WeatherStore.here.value = "near Springfield"; SkyFixed.at = at(12); WeatherStore.flow.value = WeatherTalk.parse(WeatherTest.said(at(12)))
+        compose.setContent { UltimateTheme { WeatherPage(true, {}, {}) } }; compose.waitForIdle(); compose.onNodeWithText("Near Springfield").assertExists(); compose.onNodeWithText("Change").performClick(); compose.waitForIdle(); shot("place-pick")
+        compose.onNode(hasContentDescription("Type a town")).performTextInput("Paris"); wait("Texas"); shot("place-found"); compose.onNodeWithText("Texas").performClick(); compose.waitForIdle()
+        assertEquals("Paris", WeatherStore.chosen.value?.name); assertEquals(33.66, app.ultimate.orb.Heaven.spot!!.lat, 0.1); assertEquals("yesterday's place is gone", null, WeatherStore.flow.value); compose.onNodeWithText("The place you picked").assertExists()
+        assertEquals(listOf("Texas"), WeatherStore.lately(ctx).map { it.region }); WeatherStore.flow.value = WeatherTalk.parse(WeatherTest.said(at(12))); compose.waitForIdle(); shot("place-page"); WeatherStore.choose(ctx, null); assertEquals(null, WeatherStore.chosen.value) }
     @Test fun theHoursAndDaysAhead() { SkyFixed.at = at(12); WeatherStore.flow.value = WeatherTalk.parse(WeatherTest.said(at(12))); WeatherStore.units(ctx, true)
         compose.setContent { UltimateTheme { WeatherPage(true, {}, {}) } }; compose.waitForIdle(); compose.onNodeWithText("Cloudy · Rain around 3 PM").assertExists(); compose.onNode(androidx.compose.ui.test.isDialog()).captureRoboImage(dir!!.resolve("sky-page.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(resizeScale = 0.5))) }
 }

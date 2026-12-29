@@ -220,6 +220,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Exact numbers** (4.2.0): a plain question for one number about your days is answered by the phone, and his brain adds a few words. The words were tried with the real model on a computer, the rest with made-up days; not on a phone. [HELPER.md](HELPER.md).
 
+**A place for the weather** (4.2.0): the card says which town the weather is for and lets you pick another; the sun, moon and Alfie follow it. Towns are 64,816 from GeoNames in `towns.txt` (`scripts/towns.py` makes it), so naming where you are asks nobody; a search online for a village or postal code sends what you typed to Open-Meteo. "What's the weather in Paris?" looks there. `weather/Towns.kt`, `launcher/PlacePicker.kt`. Tested with made-up places, not on a phone.
+
 **Changing spaces by saying it** (4.2.0), also from the watch if it may control the phone. Not tried on a phone. [SPACES.md](SPACES.md).
 
 **What the watch uses, measured** (watch 1.50.0): the battery noted about every half hour without waking the watch, and compared with and without each background part. Tested with made-up days, not on a watch. [BATTERY.md](BATTERY.md).
