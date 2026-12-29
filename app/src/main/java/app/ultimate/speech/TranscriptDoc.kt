@@ -2,7 +2,7 @@ package app.ultimate.speech
 
 /**
  * A transcript as timed pieces you can correct: what was said, when, by which speaker (as you labelled them), how sure the recogniser
- * was (when it says), and whether you changed the words. Speakers are only ever labels you give; nothing guesses who a person is.
+ * was (when it says), and whether you changed the words. Speakers are labels: nothing here ever guesses who a person is.
  * Everything here is plain arithmetic and text, so it is tested without a phone.
  */
 data class Line(
