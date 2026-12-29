@@ -79,6 +79,7 @@
 -keep class app.ultimate.fix.FixTool { public <init>(); }
 -keep class app.ultimate.gif.GifTool { public <init>(); }
 -keep class app.ultimate.pitch.PitchTool { public <init>(); }
+-keep class app.ultimate.plate.PlateTool { public <init>(); }
 -keep class app.ultimate.karaoke.KaraokeTool { public <init>(); }
 -keep class app.ultimate.models.ModelsTool { public <init>(); }
 -keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }

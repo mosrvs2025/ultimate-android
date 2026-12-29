@@ -59,4 +59,10 @@ class ToolShotsTest {
     @Test fun aSongApart() { val d = createTempDir(); fun tape(n: String, every: Int) = File(d, n).let { f -> Tape.Writer(f).use { w -> val x = ShortArray(44_100 * 2); for (s in 0 until 12) { for (i in x.indices) x[i] = (kotlin.math.sin(i * 0.05) * (if ((s + 1) % every == 0) 26_000 else 9_000 + 1_500 * s)).toInt().toShort(); w.add(x, x.size) } }; Tape(f) }
         val a = tape("song", 4); val b = tape("voice", 3)
         val o = Band.At.Open("Made-up song", a, b, Band.wave(a), Band.wave(b)); compose.setContent { UltimateTheme { androidx.compose.material3.Surface { Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) { SongPage(o) } } } }; compose.onNodeWithText("Only the music").assertIsDisplayed(); compose.onNodeWithText("0:12").assertIsDisplayed(); compose.onNodeWithText("Save this").assertIsEnabled(); save("karaoke") }
+    private fun plate(name: String, look: app.ultimate.plate.PlateLook, tab: Int, vararg hz: Float) { val h = app.ultimate.plate.Heard(hz.mapIndexed { i, f -> app.ultimate.plate.Tone(f, 1f / (i + 1)) }, 0.8f); val scene = app.ultimate.plate.PlateScene(9_000); repeat(260) { scene.advance(h, look, it / 60f, 0.016f) }
+        compose.setContent { UltimateTheme { app.ultimate.plate.PlateFace(scene, 1, tab, look, true, h, hz[0], null, {}, {}, {}, {}, {}) } }; compose.onNodeWithText("Stop").assertIsDisplayed(); save(name) }
+    @Test fun sandOnAPlate() = plate("cymatics-sand", app.ultimate.plate.PlateLook.Sand, 0, 560f)
+    @Test fun aChordInLight() = plate("cymatics-light", app.ultimate.plate.PlateLook.Light, 0, 952f, 1_400f)
+    @Test fun waterFromATone() = plate("cymatics-water", app.ultimate.plate.PlateLook.Water, 1, 233f)
+    @Test fun theNextFigure() { val scene = app.ultimate.plate.PlateScene(10); var hz = 230f; compose.setContent { UltimateTheme { app.ultimate.plate.PlateFace(scene, 1, 1, app.ultimate.plate.PlateLook.Sand, false, app.ultimate.plate.Heard.Quiet, hz, null, {}, {}, {}, { hz = it }, {}) } }; compose.onNodeWithText("Next figure").performClick(); assertEquals(280f, hz, 0.5f) }
 }
