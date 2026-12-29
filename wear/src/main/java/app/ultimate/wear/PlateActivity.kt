@@ -7,6 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -40,12 +41,12 @@ class PlateActivity : ComponentActivity() {
                 if (!may) requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 7) else look = PlateLook.entries[(look.ordinal + 1) % PlateLook.entries.size] } } }
     override fun onResume() { super.onResume(); may = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; awake = true }
     override fun onPause() { awake = false; super.onPause() }
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); may = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED; no = !may }
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); may = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED; no = !may }
 }
 
 @Composable internal fun PlatePage(scene: PlateScene, frame: Long, heard: Heard, say: String?, onTap: () -> Unit) {
     Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = if (say == null) "Sand, light or water" else "Allow", onClick = onTap).semantics { contentDescription = "A plate that shows sound" }, Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) { @Suppress("UNUSED_EXPRESSION") frame; with(scene) { draw(PlateScene.square(size), true) } }
         val top = heard.tones.firstOrNull(); val t = say ?: top?.let { "${Hue.note(it.hz)} · ${it.hz.roundToInt()} Hz" }
-        if (t != null) Text(t, Modifier.align(if (say != null) Alignment.Center else Alignment.BottomCenter).padding(horizontal = 30.dp, vertical = 16.dp), fontSize = if (say != null) 16.sp else 13.sp, color = Color.White, textAlign = TextAlign.Center) }
+        if (t != null) Text(t, Modifier.align(if (say != null) Alignment.Center else Alignment.BottomCenter).padding(horizontal = 26.dp, vertical = 14.dp).background(Color(0xCC05070E), androidx.compose.foundation.shape.RoundedCornerShape(50)).padding(horizontal = 12.dp, vertical = 5.dp), fontSize = if (say != null) 16.sp else 13.sp, color = Color.White, textAlign = TextAlign.Center) }
 }

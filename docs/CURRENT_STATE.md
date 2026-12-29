@@ -222,6 +222,10 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Watch face corners** (face 1.4.0): on a real Galaxy Watch Ultra anything picked for a corner stayed invisible, because the watch reads a slot's width as its outer edge and cuts off the rest. Redrawn at the edge; the generator refuses to draw outside a slot. The emulator doesn't cut, so only a real watch can confirm it. [WATCH_FACE.md](WATCH_FACE.md).
 
+**Cymatics** (4.0.0, watch 1.48.0): sound drawn as sand, light or water on a plate. The maths and the pictures are tested with made-up tones; hearing real sound through a microphone was not tried. [CYMATICS.md](CYMATICS.md).
+
+**Peeling Alfie off a wall** and **sensors that say when they are unsure** (4.0.0, by Codex): he stretches before he lets go; Echo shows no side when two echoes compete, Movement marks steps where the phone was tilted, World Scan moves a piece only in directions the walls support. Tested here, not on a phone.
+
 **Drop-down terminal** (3.99.0): your shells over any app from an edge swipe, commands kept as buttons (on this phone or a saved SSH host), a command's output piped to Alfie's brain, and your marked commands run from the watch (1.47.0). The startup script was tried in Android's own shell and the panel on an emulator; the swipe, the keyboard over other apps, his answers and the watch were not tried on a phone. [TERMINAL.md](TERMINAL.md).
 
 **Spaces** (3.98.0): up to six home screens, each with its own everything except the wallpaper picture, on a cube you turn; one can come by itself in the car, at a place or at an hour, and the watch can switch (1.46.0). Tested with made-up homes; the spreading fingers, the car and the places were not tried on a phone. [SPACES.md](SPACES.md).

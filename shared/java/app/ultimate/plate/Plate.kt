@@ -148,4 +148,4 @@ class ToneMaker(private val rate: Int) { private var phase = 0.0; private var no
     val silent get() = gain < 0.0005f }
 
 /** How a glowing line fades with how far the plate swings there. */
-fun glow(swing: Float) = exp(-swing * swing * 90f)
+fun glow(swing: Float, sharp: Float = 90f) = exp(-swing * swing * sharp)

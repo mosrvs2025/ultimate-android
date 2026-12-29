@@ -19,6 +19,7 @@ object Fresh {
     val all = listOf(
         FreshThing("chain", "4.0.0", "Ask me for several things at once. Say: shrink my last video and send it to Discord.", "orb", name = "several things in one sentence"),
         FreshThing("wrist-made", "4.0.0", "Ask me on your watch to sum up your last recording. I tap your wrist when it's ready.", "watch", after = "brain", name = "asking for work from your watch"),
+        FreshThing("cymatics", "4.0.0", "Hum a long note at Cymatics and watch the sand make a figure.", "cymatics", name = "Cymatics, sound as shapes"),
         FreshThing("dropterm", "3.99.0", "The terminal can drop down over any app. Give it one of your swipes in Edge gestures.", "terminal", uses = "terminal", name = "the drop-down terminal"),
         FreshThing("alfiepipe", "3.99.0", "I can read what a command says. In Terminal, type: storage, a bar, then alfie what takes the most.", "terminal", after = "brain", uses = "terminal", name = "piping a command to me"),
         FreshThing("wrist-commands", "3.99.0", "Your watch can run your own commands. Mark one in Terminal, then open Commands there.", "watch", uses = "terminal", name = "commands from your watch"),

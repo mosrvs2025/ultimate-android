@@ -19,7 +19,6 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
@@ -62,14 +61,14 @@ class PlateScene(grains: Int, private val fine: Int = 128) {
     private fun sort(): Shot { var a = 0; var b = 0; var c = 0
         for (i in 0 until sand.count) { val g = sand.hop[i]; if (g < 0.08f) { still[a++] = sand.x[i]; still[a++] = sand.y[i] } else if (g < 0.35f) { low[b++] = sand.x[i]; low[b++] = sand.y[i] } else { high[c++] = sand.x[i]; high[c++] = sand.y[i] } }
         return Shot(still.copyOf(a), low.copyOf(b), high.copyOf(c), hz, loud, null) }
-    private fun light() { val base = tint(hz, 0.75f); val r = base.red * 255; val g = base.green * 255; val b = base.blue * 255; val n = plate.n; val s = plate.swing; val power = 0.35f + 0.65f * loud
+    private fun light() { val base = tint(hz, 0.75f); val r = base.red * 255; val g = base.green * 255; val b = base.blue * 255; val n = plate.n; val s = plate.swing; val power = 0.35f + 0.65f * loud; val sharp = 90f / last.tones.size.coerceAtLeast(1).let { it * it }.coerceAtMost(5) // Two tones together leave no place quite still, so what stands stillest glows.
         for (y in 0 until fine) for (x in 0 until fine) { val u = x * (n - 1f) / (fine - 1); val v = y * (n - 1f) / (fine - 1); val i = u.toInt().coerceAtMost(n - 2); val j = v.toInt().coerceAtMost(n - 2); val fu = u - i; val fv = v - j; val o = j * n + i
-            val a = (s[o] * (1 - fu) + s[o + 1] * fu) * (1 - fv) + (s[o + n] * (1 - fu) + s[o + n + 1] * fu) * fv; val line = glow(a) * power; val haze = 0.16f * a * loud; val hot = line * line
+            val a = (s[o] * (1 - fu) + s[o + 1] * fu) * (1 - fv) + (s[o + n] * (1 - fu) + s[o + n + 1] * fu) * fv; val line = glow(a, sharp) * power; val haze = 0.16f * a * loud; val hot = line * line
             ink[y * fine + x] = argb(r * (line + haze) + 160 * hot, g * (line + haze) + 160 * hot, b * (line + haze) + 160 * hot) } }
-    private fun water() { val c = tint(hz, 0.7f); val lift = loud * 7f
+    private fun water() { val c = tint(hz, 0.7f); val lift = loud * 9f
         for (y in 0 until fine) for (x in 0 until fine) { val o = y * fine + x; val h = field[o] * loud; val dx = (field[if (x < fine - 1) o + 1 else o] - field[if (x > 0) o - 1 else o]) * lift; val dy = (field[if (y < fine - 1) o + fine else o] - field[if (y > 0) o - fine else o]) * lift
-            // Light from the upper left on a moving surface, and a bright spot where it faces you.
-            val shade = (0.34f - (dx + dy) * 0.45f + h * 0.18f).coerceIn(0f, 1f); val shine = (1f - abs(dx + 0.35f) * 2.2f - abs(dy + 0.35f) * 2.2f).coerceAtLeast(0f).let { it * it }
+            // Lit straight from above, as a lamp over a dish: crests gather the light, slopes stay dark, so the figure keeps its symmetry.
+            val slope = dx * dx + dy * dy; val shade = (0.42f + h * 0.75f - slope * 0.10f).coerceIn(0.05f, 1f); val shine = (1f - slope * 2.6f).coerceAtLeast(0f) * (h * 2.4f - 0.35f).coerceIn(0f, 1f)
             ink[o] = argb((10 + c.red * 210) * shade + 230 * shine, (26 + c.green * 210) * shade + 235 * shine, (54 + c.blue * 200) * shade + 240 * shine) } }
 
     /** [round] cuts the plate to a disc, for a watch. */
