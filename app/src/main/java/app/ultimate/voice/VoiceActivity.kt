@@ -127,7 +127,7 @@ class VoiceActivity : ComponentActivity() {
     /** Whether he listens again by himself after an answer. */
     private var flow by mutableStateOf(true)
     private fun flow(on: Boolean) {
-        prefs.edit().putBoolean("flow", on).apply(); flow = on; vain = 0; if (on) return
+        prefs.edit().putBoolean("flow", on).apply(); flow = on; app.ultimate.orb.Fresh.did(this, "ear"); vain = 0; if (on) return
         cutIn.stop(); open = false
         // It means now, too: the microphone goes off at once.
         if (screen.mode == VoiceMode.Listening) { ear?.cancel(); ear = null; level = 0f; audio.abandonAudioFocusRequest(hold); screen = if (screen.reply != null) screen.copy(mode = VoiceMode.Answer) else VoiceScreen() }

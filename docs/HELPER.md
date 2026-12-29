@@ -215,3 +215,13 @@ Measured on a computer with made-up messages (`scripts/brain/plan.py`, `know.py`
 - **From the watch:** the same, for what ends on the phone or in his answer. He taps your wrist when it is ready. Sending needs your tap on the phone, so it is asked for there.
 
 Rules read the sentence (`make/Chain.kt`), not the model.
+
+## Straight answers, and a report (4.1.0)
+
+- **Talk is not an order.** "I have an easy way to turn that off" once opened Maps. Now a guess by his brain only counts when your own words hold it up, and one that would take you to a place, an app or a call is offered as a button.
+- **He shows what he found first.** For a question about your days, up to three facts from the phone appear while he words the answer. They stay under it.
+- **The ear** beside the eye: on, he listens again after each answer; off, only when you tap him. Off also stops the microphone right then.
+- **Your screen:** he can't see it, and says so. The eye is for the camera.
+- **"Not what I meant"** under an answer marks it for the report.
+
+**Report for Claude** (say "run a report", or Settings, where the version is): Test asks him six made-up questions and times them. The report has what is installed, how long his last turns took, what you marked, crashes, tools you use and battery use. What was said to him is left out unless you switch it on, and is never kept when chats aren't kept or the phone was locked. It is only sent if you copy or share it yourself.

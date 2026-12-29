@@ -73,6 +73,15 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.1.0", listOf(
+            "Talking with me feels smoother now, and I stop guessing where you want to go.",
+            "Ask about your day and what the phone found shows right away, while I look for the words. My card glides instead of jumping.",
+            "Say something like I have an easy way to do that and Maps stays shut. When I only guess at a place, an app or a call, I ask first and you tap.",
+            "The ear beside the eye: tap it and the microphone goes off at once. Then I only listen when you tap me.",
+            "A report for Claude. Say run a report. It tests me on this phone, you tap what went wrong, then copy it and paste it into a chat. What you said stays out unless you switch it on.",
+            "Easier on the battery. Home stops looking things up behind other apps, and with battery saver on I leave the motion sensors alone.",
+            "On your watch, pages stop asking the phone once you leave them. New there: More, then Battery shows what goes on after you close the app, with a switch for each. Watch 1.49.0.",
+        ), tries = listOf("orb", "watch")),
         Entry("4.0.0", listOf(
             "Ask me for several things in one sentence now, and I do them one after another.",
             "Like: shrink my last video and send it to Discord. Or: clean up my last recording, write it down and put it in my journal. I say what I'll do first. Your original stays, and a file only leaves the phone when you tap Send.",

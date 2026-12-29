@@ -69,6 +69,7 @@ import app.ultimate.core.GooeySwitch
 import app.ultimate.BuildConfig
 import app.ultimate.alfie.LocalChat
 import app.ultimate.orb.Called
+import app.ultimate.orb.Fresh
 
 /** Builds the usage report: pick what goes in, add notes, preview it, then share, save or copy. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -98,7 +99,7 @@ fun InsightsSheet(app: UltimateApp, onDismiss: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (brain != null) {
-                Button({ testing = 0 to 0; scope.launch { try { checks = brain.checkup(context) { a, b -> testing = a to b } } finally { testing = null } } }, Modifier.fillMaxWidth(), enabled = testing == null) {
+                Button({ testing = 0 to 0; Fresh.did(context, "report"); scope.launch { try { checks = brain.checkup(context) { a, b -> testing = a to b } } finally { testing = null } } }, Modifier.fillMaxWidth(), enabled = testing == null) {
                     Text(testing?.let { (a, b) -> if (a == 0) "Waking ${Called.now} up" else "Question $a of $b" } ?: if (checks.isEmpty()) "Test ${Called.now} on this phone" else "Test again") }
                 Text(if (checks.isEmpty()) "Six made-up questions, about a minute or two. It shows how fast he is here and what he gets wrong." else "${checks.count { it.ok != false }} of ${checks.size} went well. The times are in the report below.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
