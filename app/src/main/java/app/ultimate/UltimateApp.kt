@@ -100,6 +100,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_ORB) add(app.ultimate.capture.CaptureTool())
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.paper.PaperTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.cutout.CutTool").getConstructor().newInstance() as Tool) }
+            if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.gif.GifTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.qr.QrTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.pitch.PitchTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.karaoke.KaraokeTool").getConstructor().newInstance() as Tool) }

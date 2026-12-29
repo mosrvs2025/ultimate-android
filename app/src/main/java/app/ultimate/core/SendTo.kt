@@ -18,7 +18,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
 /** What handing a file to a tool means, in words. */
-private val verbs = mapOf("studio" to "Edit in Studio", "squeeze" to "Compress", "audio" to "Extract audio", "cutout" to "Cut out or erase")
+private val verbs = mapOf("studio" to "Edit in Studio", "squeeze" to "Compress", "audio" to "Extract audio", "cutout" to "Cut out or erase", "gif" to "Make a GIF or meme", "karaoke" to "Take the voice out", "qr" to "Read the QR code")
 
 /** "Send to…" buttons for every other tool that can open [uri], so tools flow into each other without the share sheet. */
 @Composable

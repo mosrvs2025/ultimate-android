@@ -10,6 +10,14 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import app.ultimate.UltimateApp
 import app.ultimate.air.Beat
 import app.ultimate.core.UltimateTheme
+import app.ultimate.gif.Cut
+import app.ultimate.gif.GifWork
+import app.ultimate.gif.StillPage
+import app.ultimate.gif.Words
+import app.ultimate.karaoke.Band
+import app.ultimate.karaoke.KaraokeApp
+import app.ultimate.karaoke.SongPage
+import app.ultimate.karaoke.Tape
 import app.ultimate.qr.Codes
 import app.ultimate.qr.QrApp
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -37,4 +45,11 @@ class ToolShotsTest {
     @Test fun aLinkBeforeItOpens() { compose.setContent { UltimateTheme { androidx.compose.material3.Surface { QrApp({}, first = Codes.read("https://parking.example@pay.test/lot/7")) } } }; compose.onNodeWithText("pay.test").assertIsDisplayed(); compose.onNodeWithText("Open it").assertIsDisplayed(); compose.onNodeWithText("See where it ends").assertIsDisplayed(); save("qr-read") }
     @Test fun makingOneForGuests() { compose.setContent { UltimateTheme { androidx.compose.material3.Surface { QrApp({}) } } }; compose.onNodeWithText("Make").performClick(); compose.onNodeWithText("Wi-Fi").performClick(); compose.onNodeWithText("Network name").performTextInput("Guest at Ada's"); compose.onNodeWithText("Password, or empty").performTextInput("short"); compose.waitForIdle(); compose.onNodeWithContentDescription("Your code").assertDoesNotExist()
         compose.onNodeWithText("Password, or empty").performTextInput("er than you think"); compose.waitUntil(20_000) { compose.onAllNodesWithContentDescription("Your code").fetchSemanticsNodes().isNotEmpty() }; compose.onNodeWithText("Share").assertIsEnabled(); save("qr-make") }
+    @Test fun wordsOnAPicture() { val b = sunset(1200, 900); compose.setContent { UltimateTheme { androidx.compose.material3.Surface { Column(Modifier.fillMaxSize().systemBarsPadding()) { StillPage(b, "WHEN THE LAST CART ROLLS IN", "BY ITSELF") } } } }; compose.onNodeWithText("Save").assertIsEnabled(); save("meme") }
+    @Test fun aFilmBecomesAGif() { val f = File.createTempFile("made", ".gif"); var seen = 0; GifWork.write(f, Cut(0, 1_000, back = true), { ms -> seen++; sunset(320, 180, ms / 1000f).also { Words.draw(it, "HELLO", "") } }) { true }; assertEquals("each moment is read once", 12, seen)
+        val r = javax.imageio.ImageIO.getImageReadersByFormatName("gif").next(); r.input = javax.imageio.ImageIO.createImageInputStream(f); assertEquals(22, r.getNumImages(true)); assertEquals(320, r.read(0).width); assertFalse(File(f.path + ".tmp").exists()); assertTrue("${f.length()}", f.length() < 600_000) }
+    private fun sunset(w: Int, h: Int, t: Float = 0.3f) = android.graphics.Bitmap.createBitmap(w, h, android.graphics.Bitmap.Config.ARGB_8888).also { b -> val c = android.graphics.Canvas(b); val p = android.graphics.Paint(1); p.shader = android.graphics.LinearGradient(0f, 0f, 0f, h.toFloat(), 0xFF2B1B6B.toInt(), 0xFFFF9A5A.toInt(), android.graphics.Shader.TileMode.CLAMP); c.drawPaint(p); p.shader = null; p.color = 0xFFFFE9A8.toInt(); c.drawCircle(w * (0.2f + 0.6f * t), h * 0.5f, h * 0.13f, p) }
+    @Test fun karaoke() { compose.setContent { UltimateTheme { androidx.compose.material3.Surface { KaraokeApp({}) } } }; compose.onNodeWithText("Pick a song").assertIsNotEnabled(); compose.onNodeWithText("Get it over Wi-Fi").assertExists(); save("karaoke-start") }
+    @Test fun aSongApart() { val d = createTempDir(); fun tape(n: String, every: Int) = File(d, n).let { f -> Tape.Writer(f).use { w -> val x = ShortArray(44_100 * 2); for (s in 0 until 12) { for (i in x.indices) x[i] = (kotlin.math.sin(i * 0.05) * (if ((s + 1) % every == 0) 26_000 else 9_000 + 1_500 * s)).toInt().toShort(); w.add(x, x.size) } }; Tape(f) }; val a = tape("song", 4); val b = tape("voice", 3)
+        val o = Band.At.Open("Made-up song", a, b, Band.wave(a), Band.wave(b)); compose.setContent { UltimateTheme { androidx.compose.material3.Surface { Column(Modifier.fillMaxSize().systemBarsPadding()) { SongPage(o) } } } }; compose.onNodeWithText("Only the music").assertIsDisplayed(); compose.onNodeWithText("0:12").assertIsDisplayed(); compose.onNodeWithText("Save this").assertIsEnabled(); save("karaoke") }
 }
