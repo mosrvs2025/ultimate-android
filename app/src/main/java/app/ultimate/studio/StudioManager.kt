@@ -181,6 +181,17 @@ class StudioManager(private val context: Context, private val hub: WorkHub) : Wo
         edit { it.copy(layers = it.layers + l) }
         return l.id
     }
+    /** Puts a picture on the film at [at]. The film keeps its own copy, so it doesn't matter what happens to the original. */
+    fun addPicture(b: android.graphics.Bitmap, at: Long): String? = runCatching {
+        val dir = java.io.File(context.filesDir, "studio-pictures").apply { mkdirs() }; val f = java.io.File(dir, java.util.UUID.randomUUID().toString() + ".png")
+        val s = minOf(1f, 1280f / maxOf(b.width, b.height)); val small = if (s < 1f) android.graphics.Bitmap.createScaledBitmap(b, maxOf(1, (b.width * s).toInt()), maxOf(1, (b.height * s).toInt()), true) else b
+        try { f.outputStream().use { check(small.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)) } } catch (e: Exception) { f.delete(); throw e } finally { if (small !== b) small.recycle() }
+        addLayer(LayerKind.Picture, f.path, at)
+    }.onFailure { error.value = "That picture couldn't be added" }.getOrNull()
+    fun addPicture(u: android.net.Uri, at: Long): String? = runCatching {
+        android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(context.contentResolver, u)) { d, i, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE
+            val s = 1280f / maxOf(i.size.width, i.size.height); if (s < 1f) d.setTargetSize(maxOf(1, (i.size.width * s).toInt()), maxOf(1, (i.size.height * s).toInt())) }
+    }.onFailure { error.value = "That picture couldn't be opened" }.getOrNull()?.let { addPicture(it, at) }
     fun updateLayer(id: String, change: (StudioLayer) -> StudioLayer) = edit { p -> p.copy(layers = p.layers.map { if (it.id == id) Layers.clamp(change(it), p.durationMs) else it }) }
     fun removeLayer(id: String) = edit { p -> p.copy(layers = p.layers.filterNot { it.id == id }) }
 

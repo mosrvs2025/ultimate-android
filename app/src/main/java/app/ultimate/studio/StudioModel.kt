@@ -48,8 +48,8 @@ data class StudioClip(
     /** Wind, hum and rattle taken out of the clip's sound, so voices stand out. */
     val clean: Boolean = false,
 ) { val durationMs: Long get() = ((endMs - startMs) / speed.toDouble()).roundToLong() }
-/** What a layer shows: text you type, or one emoji sticker. */
-enum class LayerKind { Text, Sticker }
+/** What a layer shows: text you type, one emoji sticker, or a picture of yours (its text is then the file in this app's own folder). */
+enum class LayerKind { Text, Sticker, Picture }
 
 /** How a text layer is drawn. */
 enum class LayerStyle(val label: String) { Outline("Outline"), Box("Box"), Label("Label"), Glow("Glow"), Clean("Clean") }
@@ -63,7 +63,11 @@ data class StudioLayer(
     val id: String = UUID.randomUUID().toString(), val kind: LayerKind, val text: String, val startMs: Long, val endMs: Long,
     val fx: Float = 0.5f, val fy: Float = 0.5f, val size: Float = 1f, val color: Int = 0xFFFFFF,
     val angle: Float = 0f, val style: LayerStyle = LayerStyle.Outline, val anim: LayerAnim = LayerAnim.None,
-) { val durationMs get() = endMs - startMs }
+) {
+    val durationMs get() = endMs - startMs
+    /** What it is called on the timeline and in lists. */
+    val label get() = if (kind == LayerKind.Picture) "Picture" else text.lineSequence().first()
+}
 
 data class StudioMusic(val uri: String, val name: String, val durationMs: Long, val startMs: Long = 0, val volume: Float = 0.5f)
 data class StudioProject(

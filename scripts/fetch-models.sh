@@ -24,6 +24,10 @@ echo "pose model: $(du -h "$pm" | cut -f1)"
 od=app/src/vision/assets/efficientdet_lite0.tflite
 [ -s "$od" ] || curl -fsSL "https://storage.googleapis.com/mediapipe-models/object_detector/efficientdet_lite0/int8/1/efficientdet_lite0.tflite" -o "$od"
 echo "object model: $(du -h "$od" | cut -f1)"
+# - MediaPipe Magic Touch (Apache-2.0): the thing you touch in a photo, for Cut out and erase.
+mt=app/src/vision/assets/magic_touch.tflite
+[ -s "$mt" ] || curl -fsSL "https://storage.googleapis.com/mediapipe-models/interactive_segmenter/magic_touch/float32/1/magic_touch.tflite" -o "$mt"
+echo "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25  $mt" | sha256sum -c --quiet -
 ./scripts/fetch-needle.sh
 
 # Road signs (Ultimate+): PP-OCRv3's text finder and reader (Apache-2.0, PaddlePaddle), as packed for ONNX Runtime by RapidOCR.

@@ -195,11 +195,19 @@ class SpeechCaptions(private val c: StudioClip, p: StudioProject, private val cl
 
 /** Draws layers into a transparent bitmap the size of the frame. Preview math and export share positions: centre at (fx, fy), height from [StudioLayer.size]. */
 object LayerBitmaps {
+    private val pictures = android.util.LruCache<String, android.graphics.Bitmap>(8)
+    /** The picture of a picture layer; null when its file is gone. */
+    fun picture(l: StudioLayer): android.graphics.Bitmap? = if (l.kind != LayerKind.Picture) null else pictures.get(l.text) ?: android.graphics.BitmapFactory.decodeFile(l.text)?.also { pictures.put(l.text, it) }
+    /** How large it is drawn: at size 1 the longer side is half the film's width. */
+    fun pictureSize(frameWidth: Int, l: StudioLayer, b: android.graphics.Bitmap): Pair<Float, Float> { val s = frameWidth * 0.5f * l.size / maxOf(b.width, b.height); return b.width * s to b.height * s }
+
     fun textPx(frameWidth: Int, l: StudioLayer) = frameWidth * 0.07f * l.size
 
     fun render(l: StudioLayer, width: Int, height: Int): android.graphics.Bitmap {
         val bmp = android.graphics.Bitmap.createBitmap(width, height, android.graphics.Bitmap.Config.ARGB_8888)
         val c = android.graphics.Canvas(bmp)
+        if (l.kind == LayerKind.Picture) { picture(l)?.let { p -> val (w, h) = pictureSize(width, l, p); val x = l.fx * width; val y = l.fy * height; c.rotate(l.angle, x, y)
+            c.drawBitmap(p, null, android.graphics.RectF(x - w / 2, y - h / 2, x + w / 2, y + h / 2), android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG or android.graphics.Paint.ANTI_ALIAS_FLAG)) }; return bmp }
         val px = textPx(width, l); val x = l.fx * width; val text = l.kind == LayerKind.Text
         val ink = 0xFF000000.toInt() or l.color
         val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = px; textAlign = android.graphics.Paint.Align.CENTER; if (text) { color = if (l.style == LayerStyle.Label) onLabel(l.color) else ink; isFakeBoldText = true } }

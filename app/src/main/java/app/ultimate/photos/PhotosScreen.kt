@@ -142,6 +142,7 @@ private fun Landing(tool: PhotosTool, onPick: () -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
         Button(onPick, Modifier.fillMaxWidth().height(60.dp), shape = RoundedCornerShape(20.dp)) { Text("Choose photos", style = MaterialTheme.typography.titleMedium) }
+        app.ultimate.core.LocalShellNav.current?.let { nav -> nav.tools.firstOrNull { it.id == "cutout" }?.let { t -> Spacer(Modifier.height(8.dp)); FilledTonalButton({ nav.send(t, emptyList()) }, Modifier.fillMaxWidth()) { Icon(t.icon, null); Spacer(Modifier.width(8.dp)); Text("Cut out or erase something") } } }
         Spacer(Modifier.height(20.dp))
         RecentResults(tool, "Recent photos", onOpenOwn = {}, limit = 6)
     }
