@@ -37,6 +37,7 @@ enum class EdgeAction(val label: String, val group: ActionGroup, val needs: Need
     RecentList("Last apps by your thumb", ActionGroup.PANELS, limit = "Keep your finger down, slide to an app and let go. Needs Usage access, asked for the first time. Android lets only its own Recent apps screen close apps."),
     AppDrawer("Floating app drawer", ActionGroup.PANELS),
     QuickTools("Quick tools panel", ActionGroup.PANELS),
+    Terminal("Drop-down terminal", ActionGroup.PANELS, limit = "Your shells over any app, with your own commands one tap away."),
     Shade("Ultimate's shade", ActionGroup.PANELS, limit = "Your controls, music and notifications in home's colours, over any app."),
     Chakra("Open Chakra", ActionGroup.APPS),
     LaunchApp("Open an app", ActionGroup.APPS),

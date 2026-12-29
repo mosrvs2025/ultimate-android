@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.99.0" to listOf("", "set:EdgeGestures#dropterm|Pick Drop-down terminal for a swipe, then try it over any app", "terminal|Tap the plus above the keys and keep a command", "terminal#alfiepipe|Type: battery | alfie should I charge", "watch#wrist-commands|Update your watch, then open Commands there"),
         "3.98.0" to listOf("", "launcher#spaces|Go home, spread two fingers and turn to the plus", "launcher|Spread two fingers on home, tap Change under a space and pick when it comes", "watch#wrist-spaces|Update your watch, then open Spaces there"),
         "3.97.0" to listOf("", "set:Past#past|Change something on home, come back here after ten minutes and tap Go back to this", "", "journal#wrist-journal|Update your watch, open Journal there and say something, then look here"),
         "3.96.0" to listOf("", "models#models|See what takes the most space, and tap a model for who made it", "", "models|Scroll down and tap Inside the app", "qr#wrist-code|Update your watch, make a code for your guest Wi-Fi, then tap Show on my watch"),

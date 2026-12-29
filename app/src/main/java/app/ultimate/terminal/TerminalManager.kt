@@ -18,6 +18,7 @@ import java.io.File
 /** The terminal's shell sessions. They live with the app, so leaving the screen keeps them (and anything running) going. */
 class TerminalManager(private val app: UltimateApp) {
     val bridge = TerminalBridge(app)
+    val saved by lazy { SavedCommands(app) }
     private val main = Handler(Looper.getMainLooper())
     private val _sessions = MutableStateFlow<List<TerminalSession>>(emptyList())
     val sessions: StateFlow<List<TerminalSession>> = _sessions.asStateFlow()
@@ -31,7 +32,11 @@ class TerminalManager(private val app: UltimateApp) {
     fun dismissError() { _error.value = null }
 
     /** The on-screen terminal, while the screen is shown. */
-    var view: TerminalView? = null
+    val view: TerminalView? get() = views.lastOrNull()
+    private val views = ArrayList<TerminalView>()
+    /** The drop-down can come down over the terminal's own page: the last one shown is the one that listens. */
+    fun show(v: TerminalView) { views.remove(v); views.add(v) }
+    fun hide(v: TerminalView) { val was = view; views.remove(v); if (was === v) view?.let { it.post { it.updateSize(); it.onScreenUpdated() } } }
     val ctrl = MutableStateFlow(false)
     val alt = MutableStateFlow(false)
 
@@ -135,6 +140,9 @@ class TerminalManager(private val app: UltimateApp) {
             _changes.value++
         }
     }
+
+    /** Everything the current shell still shows, onto the clipboard. */
+    fun copyAll() { val s = _current.value ?: return; val text = s.emulator?.screen?.transcriptTextWithoutJoinedLines?.trim().orEmpty(); if (text.isNotEmpty()) client.onCopyTextToClipboard(s, text) }
 
     /** Types [text] into the current shell; with [run] it also presses Enter. */
     fun type(text: String, run: Boolean) {

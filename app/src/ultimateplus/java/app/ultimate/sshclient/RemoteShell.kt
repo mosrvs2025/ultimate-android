@@ -92,15 +92,19 @@ class RemoteShell(
     fun resize(cols: Int, rows: Int) { runCatching { shell?.sendWindowChange(cols, rows) } }
 
     /** Runs one command on its own channel and returns what it printed; for small jobs such as installing a key. */
-    fun run(command: String, seconds: Long = 20): String {
+    fun run(command: String, seconds: Long = 20): String = exec(command, seconds).first
+
+    /** The same, with how it ended: null when it was still going after [seconds]. */
+    fun exec(command: String, seconds: Long): Pair<String, Int?> {
         val s = session ?: throw RemoteException("Not connected.")
         val out = java.io.ByteArrayOutputStream()
+        var code: Int? = null
         s.createExecChannel(command).use { ch ->
             ch.setOut(out); ch.setErr(out)
             ch.open().verify(Duration.ofSeconds(10))
-            ch.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), seconds * 1000)
+            if (ClientChannelEvent.CLOSED in ch.waitFor(EnumSet.of(ClientChannelEvent.CLOSED), seconds * 1000)) code = ch.exitStatus ?: 0
         }
-        return out.toString()
+        return out.toString() to code
     }
 
     fun close() { ending = true; stop(); finish(null) }

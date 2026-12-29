@@ -254,6 +254,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         GestureAction.EditPanel -> { if (settings.homeStyle == HomeStyle.Desktop) { drawer.hide(); deskOverview.open = true } else editing = true }
         GestureAction.Styles -> { searching = false; styles = true }
         GestureAction.Spaces -> { searching = false; drawer.hide(); spacesOpen = true }
+        GestureAction.Terminal -> if (!app.ultimate.edge.EdgeGestureService.terminal()) onOpenTool("terminal", null)
         GestureAction.NextSpace -> SpaceMath.after(repo.spaces.book.value)?.let { s -> stepInto(s.id) } ?: run { spacesOpen = true }
     } }
     val performNow by androidx.compose.runtime.rememberUpdatedState<(GestureAction) -> Unit>(::perform)

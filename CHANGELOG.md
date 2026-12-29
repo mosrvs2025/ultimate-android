@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 3.99.0
+- The terminal can drop down over any app now, and Alfie reads what's in it.
+- Give a swipe in Edge gestures to Drop-down terminal, or put it in Quick tools. It hangs from the top; pull its lower edge to size it, throw it up to put it away. Your shells go on.
+- Keep your own commands as buttons: a tap runs one, holding it changes it. With SSH hosts saved, one can run on your computer or server instead.
+- Pipe anything to him: ls | alfie what is newest. Or say what you want in the sparkle and he writes the command, for you to read and run. Both need his brain, and stay on this phone.
+- Run your commands from your watch: turn on Also from my watch for one, then open Commands there. What it said comes to your wrist. It needs Watch controls the phone. Watch 1.47.0.
+
 ## 3.98.0
 - Your phone can have more than one home screen now. They're called spaces.
 - Spread two fingers on home and turn through them like the sides of a cube. Each space has its own style, apps, dock, widgets, colours and gestures, and its own past to go back to. A new one starts as a copy of home without the widgets, and you can have six.

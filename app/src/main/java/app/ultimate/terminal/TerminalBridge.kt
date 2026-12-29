@@ -17,9 +17,12 @@ import androidx.core.app.NotificationCompat
 import app.ultimate.R
 import app.ultimate.UltimateApp
 import app.ultimate.audio.model.AudioSettings
+import app.ultimate.alfie.LocalChat
 import app.ultimate.core.formatBytes
 import app.ultimate.files.FileModel
 import app.ultimate.files.contentUri
+import app.ultimate.orb.Called
+import app.ultimate.orb.Fresh
 import app.ultimate.recipes.ToolActions
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -167,6 +170,14 @@ class TerminalBridge(private val app: UltimateApp) {
             "myip" -> NetworkInterface.getNetworkInterfaces()?.toList().orEmpty().filter { it.isUp && !it.isLoopback }.forEach { ni ->
                 ni.inetAddresses.toList().filterIsInstance<Inet4Address>().forEach { out.append("${ni.name.padEnd(8)} ${it.hostAddress}\n") }
             }
+            "last" -> out.append(LastThing.find(app, a.getOrNull(1) ?: "file") ?: error("I found no ${a.getOrNull(1) ?: "file"}. Ultimate may not be allowed to see your files yet")).append('\n')
+            "alfie" -> {
+                val mind = LocalChat.engine?.takeIf { it.ready(app) } ?: error("he needs his brain for that. In Ultimate, open AI models and give him one")
+                var shown = 0; var gone = false
+                fun more(t: String) { if (!gone && t.length > shown) { val add = t.substring(shown); shown = t.length; if (runCatching { out.append(add) }.isFailure) gone = true } }
+                val said = mind.plain(app, CommandTalk.ask(Called.now), CommandTalk.said(a.getOrNull(1).orEmpty(), a.getOrNull(2).orEmpty()), 260, grows = ::more) ?: error("he couldn't answer. Try again in a moment")
+                more(said); out.append('\n'); Fresh.did(app, "alfiepipe")
+            }
             else -> { out.append("ult: unknown command ${a[0]} · type help\n"); return 127 }
         }
         return 0
@@ -185,9 +196,33 @@ class TerminalBridge(private val app: UltimateApp) {
             |  pluck <package>        save an installed app as an APK
             |  open <link|file>       open with an app
             |  share <file>           share sheet
+            |  last [video|photo|recording|screenshot|file]   where the newest one is
+            |  alfie <question>       ask Alfie, or have him read: ls | alfie what is newest
             |  notify <text>          post a notification (e.g. after a long job)
             |  torch on|off · vibrate [ms] · ring [stop] · myip
+            |Together: squeeze "${"$"}(last video)" · notifications | alfie anything urgent
             |Tip: tap ✨ to describe what you want in plain English.
             |""".trimMargin()
+    }
+}
+
+/** The newest video, photo or recording on the phone, as a path other commands can use. */
+internal object LastThing {
+    fun find(app: UltimateApp, kind: String): String? {
+        val f = android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE
+        val where = when (kind.lowercase().trimEnd('s')) {
+            "video" -> "$f=${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO}"
+            "photo", "picture", "image" -> "$f=${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} AND _data NOT LIKE '%creenshot%'"
+            "screenshot" -> "$f=${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE} AND _data LIKE '%creenshot%'"
+            "recording", "audio", "sound" -> "$f=${android.provider.MediaStore.Files.FileColumns.MEDIA_TYPE_AUDIO}"
+            "file" -> "mime_type IS NOT NULL"
+            else -> error("last what? video, photo, recording, screenshot or file")
+        }
+        @Suppress("DEPRECATION") // The path is what a shell works with.
+        return app.contentResolver.query(android.provider.MediaStore.Files.getContentUri("external"), arrayOf("_data"), where, null, "date_added DESC, _id DESC")?.use { c ->
+            var path: String? = null; var tries = 0
+            while (path == null && tries++ < 20 && c.moveToNext()) path = c.getString(0)?.takeIf { File(it).isFile }
+            path
+        }
     }
 }
