@@ -35,7 +35,7 @@ object Pdr {
     private const val MIN_STEP_GAP_S = 0.27
     private const val MAX_STEP_GAP_S = 1.0
 
-    class Step(val t: Double, val peak: Double, val cadenceHz: Double, val length: Double, val headingRad: Double)
+    class Step(val t: Double, val peak: Double, val cadenceHz: Double, val length: Double, val headingRad: Double, val carryChange: Boolean = false)
     class Window(val span: Span, val gait: Gait, val cadenceHz: Double?, val bounceRms: Double, val confidence: Double)
     class Result(
         val steps: List<Step>, val windows: List<Window>, val gyroUsed: Boolean, val gyroBiasDegPerS: Double,
@@ -50,7 +50,7 @@ object Pdr {
          * cadence implies.) Directions are kept; positions are rebuilt from the corrected lengths.
          */
         fun correctedBy(ratio: Double): Result {
-            val fixed = steps.map { s -> Step(s.t, s.peak, s.cadenceHz * ratio, ratio * stride.length(s.cadenceHz * ratio), s.headingRad) }
+            val fixed = steps.map { s -> Step(s.t, s.peak, s.cadenceHz * ratio, ratio * stride.length(s.cadenceHz * ratio), s.headingRad, s.carryChange) }
             val e = DoubleArray(steps.size); val n = DoubleArray(steps.size)
             var x = 0.0; var y = 0.0; var px = 0.0; var py = 0.0
             for (i in steps.indices) {
@@ -126,7 +126,12 @@ object Pdr {
             val f = 1.0 / ivs.sorted()[ivs.size / 2]
             val len = stride.length(f)
             e += len * sin(heading[i]); nn += len * cos(heading[i])
-            steps += Step(g.t0 + i / FS, s[i], f, len, heading[i]); east += e; north += nn
+            // A sustained change in the gravity axis suggests the handset was reoriented.
+            // Flat yaw alone cannot distinguish a phone twist from a real turn.
+            val left = max(0, i - FS.toInt())
+            val right = min(n - 1, i + FS.toInt())
+            val changed = carryChange(mx[left], my[left], mz[left], mx[right], my[right], mz[right])
+            steps += Step(g.t0 + i / FS, s[i], f, len, heading[i], changed); east += e; north += nn
         }
 
         // Gait windows: 4 s, every 2 s.
@@ -160,6 +165,13 @@ object Pdr {
             f >= 1.1 -> Window(span, Gait.Walking, f, bounceRms, min(0.95, 0.6 + 0.3 * min(1.0, (2.15 - f).coerceAtLeast(0.0))))
             else -> Window(span, Gait.Other, f, bounceRms, 0.4)
         }
+    }
+
+    internal fun carryChange(x: Double, y: Double, z: Double, u: Double, v: Double, w: Double): Boolean {
+        val a = sqrt(x*x + y*y + z*z)
+        val b = sqrt(u*u + v*v + w*w)
+        // Require two plausible gravity readings and at least 60 degrees of tilt.
+        return a in 7.0..12.5 && b in 7.0..12.5 && x*u + y*v + z*w < 0.5*a*b
     }
 
     private class Grid(val t0: Double, val n: Int, val ax: DoubleArray, val ay: DoubleArray, val az: DoubleArray, val gx: DoubleArray, val gy: DoubleArray, val gz: DoubleArray, val hasGyro: Boolean)

@@ -85,7 +85,16 @@ object WalkFusion {
             val r = WalkAligner.register(sC, sBase, Prior(a0.yawDeg, 4f, a0.dx, a0.dz, 1.5f), minCells = 40, prebuilt = field)
             when {
                 r != null && !r.ambiguous && r.meanDist <= MAX_PIECE_DIST && r.meanDist < m0 - 0.01f -> {
-                    val a = r.alignment.copy(dy = dy); plans += ChunkFit(i, a, r.meanDist, r.inlier, "refined", null, c.t0Ns, c.t1Ns); moves += a to (r.meanDist <= TIGHT_DIST && r.inlier >= 0.5f)
+                    val local = r.alignment.copy(dy = dy)
+                    val fit = supportedFit(a0, local, r.meanDist) { WalkAligner.evaluate(field, sC, it).first }
+                    val (dist, fraction) = WalkAligner.evaluate(field, sC, fit)
+                    val constrained = fit != local
+                    val use = dist <= MAX_PIECE_DIST && dist < m0 - 0.01f && fraction >= r.inlier - 0.02f
+                    val a = if (use) fit else local
+                    val mean = if (use) dist else r.meanDist
+                    val inliers = if (use) fraction else r.inlier
+                    plans += ChunkFit(i, a, mean, inliers, "refined", null, c.t0Ns, c.t1Ns)
+                    moves += a to (!constrained && mean <= TIGHT_DIST && inliers >= 0.5f)
                 }
                 m0 <= MAX_PIECE_DIST -> { plans += ChunkFit(i, a0, m0, i0, "global", null, c.t0Ns, c.t1Ns); moves += a0 to (m0 <= TIGHT_DIST && i0 >= 0.5f) }
                 else -> { plans += ChunkFit(i, null, m0, i0, "left out (fits ${"%.0f".format(m0 * 100)} cm)", null, c.t0Ns, c.t1Ns); moves += null }
