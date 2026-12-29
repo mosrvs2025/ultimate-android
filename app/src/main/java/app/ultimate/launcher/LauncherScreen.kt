@@ -169,6 +169,16 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     // Pinch the home screen: every home style side by side, live; and, after picking one, which it was with Undo.
     var styles by remember { mutableStateOf(false) }
     var undoStyle by remember { mutableStateOf<Pair<HomeStyle, HomeStyle>?>(null) }
+    // Spread two fingers: every space you have. After stepping into one, its name and the way back.
+    var spacesOpen by remember { mutableStateOf(false) }; val spaceBook by repo.spaces.book.collectAsState()
+    var spaceSaid by remember { mutableStateOf<Pair<String, String>?>(null) }
+    fun stepInto(id: String) { val was = spaceBook.now; spacesOpen = false; draft = null; if (repo.goSpace(id)) { haptic.performHapticFeedback(HapticFeedbackType.LongPress); spaceSaid = repo.spaces.book.value.current!!.name to was } }
+    BackHandler(enabled = spacesOpen) { spacesOpen = false }
+    // A space may come by itself, but never under your hands.
+    val busy by androidx.compose.runtime.rememberUpdatedState(spacesOpen || settingsOpen || editing || searching || place.on || styles)
+    LaunchedEffect(homePresses) { while (true) { delay(1_200); if (!busy) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { repo.lookSpaces() }; delay(20_000) } }
+    val spacesAsked by HomeSpaces.asked.collectAsState(); LaunchedEffect(spacesAsked) { if (spacesAsked) { HomeSpaces.asked.value = false; searching = false; settingsOpen = false; spacesOpen = true } }
+    val spaceCame by repo.spaceCame.collectAsState(); LaunchedEffect(spaceCame) { spaceCame?.let { n -> repo.spaceCame.value = null; draft = null; val b = repo.spaces.book.value; spaceSaid = n to (b.from ?: "") } }
     // How far a pinch has got (0..1): home shrinks with the fingers, then springs into the styles or back if let go early.
     var livePinch by remember { mutableFloatStateOf(0f) }
     val pinchShown by animateFloatAsState(if (styles) 1f else livePinch, if (motion) spring(0.72f, Spring.StiffnessMediumLow) else spring(1f, 10_000f), label = "pinch")
@@ -176,7 +186,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
     val drawerScope = androidx.compose.runtime.rememberCoroutineScope()
     val drawer = remember { DrawerControl(drawerScope) }
     // Pressing Home while already home closes whatever is open, like every launcher.
-    LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; drawer.hide() }
+    LaunchedEffect(homePresses) { picking = false; deskOverview.open = false; deskOverview.homeTick = homePresses; searching = false; settingsOpen = false; editing = false; place.picked = null; peeking = false; draft = null; styles = false; spacesOpen = false; drawer.hide() }
     // The showy effects, as chosen in settings; none with animations off.
     val fxNow = if (motionOn()) settings.effects.now else Effects.Calm
     val fxScope = androidx.compose.runtime.rememberCoroutineScope()
@@ -243,6 +253,8 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         GestureAction.SystemSettings -> repo.openSystemSettings()
         GestureAction.EditPanel -> { if (settings.homeStyle == HomeStyle.Desktop) { drawer.hide(); deskOverview.open = true } else editing = true }
         GestureAction.Styles -> { searching = false; styles = true }
+        GestureAction.Spaces -> { searching = false; drawer.hide(); spacesOpen = true }
+        GestureAction.NextSpace -> SpaceMath.after(repo.spaces.book.value)?.let { s -> stepInto(s.id) } ?: run { spacesOpen = true }
     } }
     val performNow by androidx.compose.runtime.rememberUpdatedState<(GestureAction) -> Unit>(::perform)
 
@@ -376,6 +388,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
                         zoom *= event.calculateZoom()
                         livePinch = PinchMath.progress(zoom)
                         if (PinchMath.opens(zoom)) { event.changes.forEach { it.consume() }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(if (settingsNow.homeStyle == HomeStyle.Desktop) GestureAction.EditPanel else GestureAction.Styles); break }
+                        if (PinchMath.spreads(zoom) && !place.on) { event.changes.forEach { it.consume() }; haptic.performHapticFeedback(HapticFeedbackType.LongPress); performNow(GestureAction.Spaces); break }
                     }
                 } while (event.changes.any { it.pressed })
                 livePinch = 0f
@@ -446,6 +459,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         } }
         // The one thing you're in the middle of, if any.
         val drive = if (hasDrive) rememberDrive { onOpenTool("drive", it) } else null
+        androidx.compose.runtime.SideEffect { repo.spaces.car = drive != null && (drive.driving || drive.carName != null) }
         val floating by app.ultimate.core.PopOut.active.collectAsState()
         val offer by app.ultimate.core.PopOut.offer.collectAsState()
         val candidate = if (settings.moments) rememberMoment(repo, drive) else null
@@ -725,7 +739,7 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         if (searching) SearchSheet(repo, apps, settings, away, onClose = { searching = false }, hidden = settings.hidden.toSet())
         if (picking) DockPicker(repo, apps, pickFor, onClose = { picking = false; pickFor = null })
         if (editing && !settingsOpen) EditHomePanel(settings.accent, onWallpaper = { editing = false; repo.changeWallpaper() }, onColours = { openSettings(SettingsPage.Colours) },
-            onSettings = { openSettings() }, onArrange = { editing = false; place.picked = if (settings.clockLayout == ClockLayout.Hidden) HomePart.Apps else HomePart.Clock }, onPast = { openSettings(SettingsPage.Past) }, onClose = { editing = false })
+            onSettings = { openSettings() }, onArrange = { editing = false; place.picked = if (settings.clockLayout == ClockLayout.Hidden) HomePart.Apps else HomePart.Clock }, onPast = { openSettings(SettingsPage.Past) }, onSpaces = { editing = false; spacesOpen = true }, onClose = { editing = false })
         if (settingsOpen && !peeking) Box(Modifier.canLeave("settings")) { LauncherSettingsSheet(repo, allApps, ownSettings, settingsPage, onPage = { settingsPage = it }, onClose = { leave(false, null) },
             draft = draft, onDraft = { draft = it }, onPeek = { peeking = true }) }
         if (peeking) PeekBar(LookStudio.name(settings), settings.ink, onApply = { lightTick(); draft?.let { d -> repo.update { LookStudio.commit(d, it) } }; draft = null; peeking = false }, onKeepEditing = { peeking = false })
@@ -740,6 +754,20 @@ fun LauncherHome(repo: LauncherRepo, homePresses: Int, onOpenUltimate: () -> Uni
         undoStyle?.let { (before, now) ->
             LaunchedEffect(undoStyle) { delay(5_000); undoStyle = null }
             StyleToast(now.label, onUndo = { repo.update { it.copy(homeStyle = before) }; undoStyle = null }, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 124.dp))
+        }
+        // The spaces come towards you as you spread, and the one you pick grows past you.
+        androidx.compose.animation.AnimatedVisibility(spacesOpen && !settingsOpen,
+            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(220)) + androidx.compose.animation.scaleIn(spring(0.8f, Spring.StiffnessMediumLow), initialScale = 1.3f),
+            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(260)) + androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300), targetScale = 1.45f)) {
+            val h24 = when (settings.clock) { ClockStyle.H24 -> true; ClockStyle.H12 -> false; else -> android.text.format.DateFormat.is24HourFormat(view.context) }
+            val places = remember { if (People.guest(view.context)) emptyList() else (view.context.applicationContext as? app.ultimate.UltimateApp)?.identitiesManager?.state?.value?.takeIf { it.config.enabled }?.places.orEmpty().map { it.id to it.label } }
+            SpacesView(repo, allApps, favs, ownSettings, cardData, spaceBook, places, { m -> java.time.LocalTime.of(m / 60, m % 60).format(java.time.format.DateTimeFormatter.ofPattern(if (h24) "HH:mm" else "h:mm a")) }, motion,
+                SpaceActs(go = { stepInto(it) }, add = { n -> repo.addSpace(n)?.let { stepInto(it) } }, rename = { id, n -> repo.spaces.keep(spaceBook.copy(all = spaceBook.all.map { if (it.id == id) it.copy(name = n) else it })) },
+                    comes = { id, c -> repo.spaces.keep(spaceBook.copy(all = spaceBook.all.map { if (it.id == id) it.copy(comes = c) else it })) }, remove = { repo.removeSpace(it) }, close = { spacesOpen = false }))
+        }
+        spaceSaid?.let { (name, was) ->
+            LaunchedEffect(spaceSaid) { delay(6_000); spaceSaid = null }
+            if (!spacesOpen) SpaceToast(name, settings.ink, onBack = if (was.isEmpty()) null else ({ spaceSaid = null; repo.goSpace(was); Unit }), Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 124.dp))
         }
         // Once, after this update: how to find the new styles.
         val hints = remember { view.context.getSharedPreferences("launcher_hints", android.content.Context.MODE_PRIVATE) }

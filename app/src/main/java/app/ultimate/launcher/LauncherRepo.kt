@@ -258,6 +258,20 @@ class LauncherRepo(context: Context) {
 
     /** How home was before (see [PastMath]). */
     internal val past = HomePast(app, who)
+    /** Your home screens, when you have more than one. */
+    internal val spaces = HomeSpaces(app, who).also { past.turn(it.book.value.now) }
+    /** Which space came by itself just now, until it has been said. */
+    internal val spaceCame = MutableStateFlow<String?>(null)
+    internal fun spaceSigns() = java.time.LocalTime.now().let { SpaceSigns(it.hour * 60 + it.minute, spaces.car, if (People.guest(app)) null else (app as? app.ultimate.UltimateApp)?.takeIf { _ -> spaces.book.value.all.any { it.comes is Comes.At } }?.identitiesManager?.placeNow()) }
+    internal fun addSpace(name: String): String? = synchronized(past) { SpaceMath.add(spaces.book.value, name, pastState())?.let { spaces.keep(it); Fresh.did(app, "spaces"); it.all.last().id } }
+    /** Steps into another home: the one you leave is kept as it is now, and everything of the other comes at once. */
+    internal fun goSpace(id: String): Boolean = synchronized(past) {
+        past.see(pastState()); val b = SpaceMath.go(spaces.book.value, id, pastState()) ?: return@synchronized false
+        spaces.keep(b); past.turn(id); wear(b.current!!.state); past.see(pastState()); tick(); true }
+    internal fun removeSpace(id: String) = synchronized(past) { val b = spaces.book.value; val s = b.all.firstOrNull { it.id == id && id != b.now } ?: return@synchronized
+        spaces.keep(SpaceMath.remove(b, id)); past.forget(id); HomeWidgets.get(app).letGo(SpaceMath.widgets(s.state) - spaces.book.value.all.filter { it.id != b.now }.flatMap { SpaceMath.widgets(it.state) }.toSet() - SpaceMath.widgets(pastState())) }
+    /** Whether a space's moment began or ended. */
+    internal fun lookSpaces() { val (b, to) = synchronized(past) { SpaceMath.look(spaces.book.value, spaceSigns()).also { spaces.keep(it.first) } }; if (to != null && goSpace(to)) spaceCame.value = b.all.first { it.id == to }.name }
     /** Everything that makes home what it is, as the strings it is kept as. Saved looks are left out: going back never takes one away. */
     internal fun pastState(): Map<String, String> { val s = _settings.value
         return mapOf("accent" to s.accent.name, "backdrop" to s.backdrop.name, "clock" to s.clock.name, "showDate" to "${s.showDate}", "railTicks" to "${s.railTicks}", "favsShown" to "${s.favouritesShown}", "suggestions" to "${s.suggestions}", "hidden" to SettingsCodec.encodeHidden(s.hidden)) +
@@ -271,12 +285,15 @@ class LauncherRepo(context: Context) {
     internal fun favouritesOf(state: Map<String, String>): List<String> = state["favs"]?.takeIf { it != HomePast.GUESSED }?.split(',')?.filter { it.isNotBlank() } ?: _favourites.value
     /** Puts home back how it was. How it is now goes on the list first. Returns how many widgets are gone for good. */
     internal fun goBack(p: PastHome): Int = synchronized(past) {
-        past.see(pastState()); val old = p.state
+        past.see(pastState()); val lost = wear(p.state); past.see(pastState(), keep = true); Fresh.did(app, "past"); tick(); lost
+    }
+    /** Makes home be [old]. Returns how many of its widgets are gone. */
+    private fun wear(old: Map<String, String>): Int {
         update { settingsOf(old) }
         old["favs"]?.takeIf { it != HomePast.GUESSED }?.let { f -> val have = _apps.value.mapTo(HashSet()) { it.pkg }; prefs.edit().putString("favs", f).apply(); _favourites.value = f.split(',').filter { it in have } }
         old["dockPinned"]?.let { setDockPinned(DockOrder.decode(it)) }
         old["dockHidden"]?.let { h -> _dockHidden.value = h.split(',').filter { it.isNotBlank() }.toSet(); prefs.edit().putString("dockHidden", h).apply() }
-        val lost = HomeWidgets.get(app).goBack(old); past.see(pastState(), keep = true); Fresh.did(app, "past"); tick(); lost
+        return HomeWidgets.get(app).goBack(old)
     }
 
     fun setFavourites(pkgs: List<String>) { if (!prefs.contains("favs")) past.guessed(_favourites.value)

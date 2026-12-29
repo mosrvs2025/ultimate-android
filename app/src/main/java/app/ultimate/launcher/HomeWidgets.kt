@@ -176,6 +176,8 @@ class HomeWidgets private constructor(context: Context) {
         if (board != null) saveBoard(board.filterNot { it is BoardItem.Widget && it.id in gone }) else { _board.value = null; prefs.edit().remove("board").apply() }
         return gone.size
     }
+    /** Widgets of a space that was taken away. */
+    internal fun letGo(ids: Set<Int>) = ids.forEach { runCatching { host.deleteAppWidgetId(it) } }
     private fun write(l: List<PlacedWidget>) = l.joinToString(",") { "${it.id}:${it.heightDp}" }
 
     private fun save(l: List<PlacedWidget>) { _placed.value = l; prefs.edit().putString("placed", write(l)).apply() }
@@ -185,7 +187,8 @@ class HomeWidgets private constructor(context: Context) {
         private var one: HomeWidgets? = null
         /** Lets go of the widgets of somebody who is taken off the phone. */
         internal fun forget(c: Context, who: String) { val a = c.applicationContext
-            decode(a.getSharedPreferences(PeopleMath.file("launcher_widgets", who), Context.MODE_PRIVATE).getString("placed", null)).forEach { w -> runCatching { AppWidgetHost(a, HOST_ID).deleteAppWidgetId(w.id) } } }
+            val ids = decode(a.getSharedPreferences(PeopleMath.file("launcher_widgets", who), Context.MODE_PRIVATE).getString("placed", null)).map { it.id } + HomeSpaces(a, who).book.value.all.flatMap { SpaceMath.widgets(it.state) }
+            ids.distinct().forEach { id -> runCatching { AppWidgetHost(a, HOST_ID).deleteAppWidgetId(id) } } }
         fun get(context: Context): HomeWidgets = synchronized(this) { one?.takeIf { it.app === context.applicationContext && it.who == People.who(context) } ?: HomeWidgets(context).also { one = it } }
 
         /** "12:180,14:96" back into widgets; anything unreadable is dropped. */

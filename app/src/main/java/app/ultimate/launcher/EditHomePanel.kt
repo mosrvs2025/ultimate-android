@@ -40,7 +40,7 @@ import androidx.compose.ui.unit.sp
  * to change (the wallpaper, the colours, the rest of the settings). Tap anywhere above it, or press back, to put it away.
  */
 @Composable
-internal fun EditHomePanel(accent: Palette, onWallpaper: () -> Unit, onColours: () -> Unit, onSettings: () -> Unit, onArrange: () -> Unit, onPast: () -> Unit, onClose: () -> Unit) {
+internal fun EditHomePanel(accent: Palette, onWallpaper: () -> Unit, onColours: () -> Unit, onSettings: () -> Unit, onArrange: () -> Unit, onPast: () -> Unit, onSpaces: () -> Unit, onClose: () -> Unit) {
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(Color(0x99000000)).clickable(onClick = onClose).semantics { contentDescription = "Edit home screen. Tap to close" }) {
         Column(
@@ -55,7 +55,10 @@ internal fun EditHomePanel(accent: Palette, onWallpaper: () -> Unit, onColours: 
                 PanelAction(Icons.Rounded.Palette, "Colours", accent, onColours)
                 PanelAction(Icons.Rounded.Tune, "Launcher settings", accent, onSettings)
             }
-            Text("Go back to how it was", color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.CenterHorizontally).clip(RoundedCornerShape(50)).clickable(onClick = onPast).padding(horizontal = 20.dp, vertical = 14.dp))
+            Row(Modifier.align(Alignment.CenterHorizontally)) {
+                @Composable fun Word(t: String, go: () -> Unit) = Text(t, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center, modifier = Modifier.clip(RoundedCornerShape(50)).clickable(onClick = go).padding(horizontal = 16.dp, vertical = 14.dp))
+                Word("Your spaces", onSpaces); Word("How it was before", onPast)
+            }
         }
     }
 }

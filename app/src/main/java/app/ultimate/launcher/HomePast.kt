@@ -84,13 +84,18 @@ internal object PastMath {
 /** Remembers how home was, by looking now and then. Kept on the phone, for the person whose home it is. */
 internal class HomePast(private val app: Context, who: String) {
     private val prefs = app.getSharedPreferences(PeopleMath.file("launcher_past", who), Context.MODE_PRIVATE)
-    private val _book = MutableStateFlow(PastMath.read(prefs.getString("book", null)))
+    /** Each space has its own past (see [HomeSpaces]). */
+    private var key = "book"
+    private val _book = MutableStateFlow(PastMath.read(prefs.getString(key, null)))
+    /** You are in [space] now. */
+    @Synchronized fun turn(space: String) { val k = if (space == SpaceMath.FIRST) "book" else "book:$space"; if (k == key) return; key = k; _book.value = PastMath.read(prefs.getString(k, null)) }
+    fun forget(space: String) = prefs.edit().remove("book:$space").apply()
     val book: StateFlow<PastBook?> = _book
     /** The favourites were the phone's own guess until now; written down before you choose your own. */
     @Synchronized fun guessed(favs: List<String>) { _book.value?.let { b -> if (b.now["favs"] == GUESSED && favs.isNotEmpty()) _book.value = b.copy(now = b.now + ("favs" to favs.joinToString(","))) } }
     @Synchronized fun see(state: Map<String, String>, at: Long = System.currentTimeMillis(), keep: Boolean = false) {
         val b = PastMath.see(_book.value, state, at, keep); if (b == _book.value) return
-        _book.value = b; prefs.edit().putString("book", PastMath.write(b)).apply()
+        _book.value = b; prefs.edit().putString(key, PastMath.write(b)).apply()
     }
     companion object { /** Favourites nobody chose yet. An empty list is one you emptied yourself. */ const val GUESSED = "-" }
 }
