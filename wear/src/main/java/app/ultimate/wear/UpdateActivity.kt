@@ -89,6 +89,7 @@ class UpdateActivity : ComponentActivity() {
 class UpdatedReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
         if (i.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        DrainLog.start(c)
         java.io.File(c.cacheDir, "update.apk").delete(); UpdateNews.quiet(c); WatchUpdateService.report(c, WatchUpdateService.hello(c))
         if (WaveService.on(c)) WaveService.start(c)
     }

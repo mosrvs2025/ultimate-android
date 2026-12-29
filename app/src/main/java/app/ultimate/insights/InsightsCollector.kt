@@ -72,6 +72,7 @@ object InsightsCollector {
         val now = System.currentTimeMillis(); val day = now - 24 * 3_600_000L; val l = BatteryRepository.get(app).since(day); val words = BatteryDrain::words
         add("Battery use, last 24 h" to words(BatteryDrain.overWindow(l, day, now)))
         if (usage) TuneCollector(app).readScreenEvents(day, now)?.let { add("Battery use with the screen off" to words(ScreenDrain.summarise(it, l, emptyList(), day, now).combined)) }
+        WatchDrain.words(app, now)?.let { add("Watch battery" to it) }
         @Suppress("DEPRECATION") val on = app.getSystemService(android.app.ActivityManager::class.java).getRunningServices(100).filter { it.service.packageName == app.packageName }.map { it.service.className.substringAfterLast('.') }.distinct().sorted()
         add("Running in the background now" to on.joinToString().ifEmpty { "nothing" })
     }
