@@ -149,7 +149,7 @@ class EdgeGestureShotsTest {
 
     @Test fun recordCard() {
         var look = app.ultimate.capture.CaptureLook(); var began: app.ultimate.capture.Mode? = null
-        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(18.dp), contentAlignment = Alignment.Center) { app.ultimate.edge.RecordPanel(look, ice, { look = it }, { began = it }) } } }
+        compose.setContent { UltimateTheme { Box(Modifier.fillMaxSize().background(Color(0xFF0B1220)).padding(18.dp), contentAlignment = Alignment.Center) { app.ultimate.edge.RecordPanel(look, ice, { look = it }, onBegin = { began = it }) } } }
         if (dir != null) save("edge-record")
         compose.onNodeWithText("No sound").performClick(); org.junit.Assert.assertEquals(app.ultimate.capture.Hear.Nothing, look.hear)
         compose.onNodeWithText("Record the screen").performClick(); org.junit.Assert.assertEquals(app.ultimate.capture.Mode.Screen, began)

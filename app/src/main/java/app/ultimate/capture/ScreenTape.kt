@@ -26,8 +26,8 @@ import kotlin.concurrent.thread
  */
 class ScreenTape(
     private val projection: MediaProjection, out: FileDescriptor?, private val width: Int, private val height: Int, private val dpi: Int,
-    private val fps: Int, private val hear: Hear, private val onLevel: (Float) -> Unit, private val onBroken: (String) -> Unit,
-    /** Above 0 nothing is written: the last so many seconds stay in memory for [save]. */ back: Int = 0,
+    private val fps: Int, private val hear: Hear, private val onLevel: (Float) -> Unit,
+    /** Above 0 nothing is written: the last so many seconds stay in memory for [save]. */ back: Int = 0, private val onBroken: (String) -> Unit,
 ) {
     private class Piece(val track: Int, val data: ByteBuffer, val at: Long, val flags: Int)
 
@@ -203,7 +203,7 @@ class ScreenTape(
         runCatching { display?.release() }; listOf(mic, phone).forEach { r -> runCatching { r?.stop() }; runCatching { r?.release() } }
         listOf(video, audio).forEach { m -> runCatching { m?.stop() }; runCatching { m?.release() } }; runCatching { input?.release() }
         return synchronized(lock) {
-            if (muxer == null) return@synchronized false
+            val muxer = muxer ?: return@synchronized false
             if (started) held.rest(cut).forEach { runCatching { write(it) } }
             val ok = started && runCatching { muxer.stop() }.isSuccess; runCatching { muxer.release() }; ok && wrote
         }

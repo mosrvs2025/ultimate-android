@@ -147,7 +147,7 @@ private fun Leaf(store: PaperStore, s: Sheet, label: String, modifier: Modifier 
 private fun PaperHome(all: List<Paper>, store: PaperStore, work: PaperWork, onOpen: (String) -> Unit, onScan: () -> Unit, onPhotos: () -> Unit, onPdf: () -> Unit, onExit: () -> Unit) {
     BackHandler(onBack = onExit); val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }; Text("Scan and PDF", color = ink, style = MaterialTheme.typography.titleLarge) }
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink) }; Text("Scan and PDF", color = ink, style = MaterialTheme.typography.titleLarge) }
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
             if (work.busy != null || work.said != null) item(span = { GridItemSpan(2) }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Working(work) } }
             if (all.isEmpty()) item(span = { GridItemSpan(2) }) { Text("Hold the phone over a page and it takes the picture by itself, flat and without shadows. Or bring in PDFs to put together, take apart, sign or shrink.\n\nEverything stays on this phone until you share it.", color = dim, fontSize = 16.sp) }
@@ -171,9 +171,9 @@ private fun PaperPages(p: Paper, store: PaperStore, work: PaperWork, onPage: (St
     val sel = picked.orEmpty().let { s -> p.sheets.filter { it.id in s } }
     BackHandler { if (picked != null) picked = null else onBack() }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IconButton({ if (picked != null) picked = null else onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton({ if (picked != null) picked = null else onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink) }
             Text(if (picked != null) "${sel.size} picked" else p.title, Modifier.weight(1f).clickable(enabled = picked == null, onClickLabel = "Rename") { name = true }.padding(vertical = 10.dp), color = ink, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (picked == null) { TextButton({ picked = emptySet() }) { Text("Pick") }; IconButton({ gone = true }) { Icon(Icons.Rounded.Delete, "Delete this scan") } } else TextButton({ picked = p.sheets.mapTo(HashSet()) { it.id } }) { Text("All") } }
+            if (picked == null) { TextButton({ picked = emptySet() }) { Text("Pick") }; IconButton({ gone = true }) { Icon(Icons.Rounded.Delete, "Delete this scan", tint = ink) } } else TextButton({ picked = p.sheets.mapTo(HashSet()) { it.id } }) { Text("All") } }
         LazyVerticalGrid(GridCells.Fixed(2), Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 12.dp)) {
             if (work.busy != null || work.said != null) item(span = { GridItemSpan(2) }) { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { Working(work) } }
             itemsIndexed(p.sheets, key = { _, s -> s.id }) { i, s -> val on = picked?.contains(s.id) == true
@@ -188,7 +188,7 @@ private fun PaperPages(p: Paper, store: PaperStore, work: PaperWork, onPage: (St
             OutlinedButton({ store.put(p.copy(sheets = p.sheets.filter { it !in sel } + sel)) }, enabled = some) { Text("To the end") }
             OutlinedButton({ store.put(p.copy(sheets = p.sheets.filter { it !in sel })); picked = null }, enabled = some && sel.size < p.sheets.size) { Text("Remove") }
         } else Column(Modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onScan, Modifier.weight(1f), enabled = free) { Text("Scan more") }; OutlinedButton(onPdf, Modifier.weight(1f), enabled = free) { Text("Add PDF") }; OutlinedButton(onPhotos, Modifier.weight(1f), enabled = free) { Text("Photos") } }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { OutlinedButton(onScan, Modifier.weight(1f), enabled = free) { Text("Scan") }; OutlinedButton(onPdf, Modifier.weight(1f), enabled = free) { Text("Add PDF") }; OutlinedButton(onPhotos, Modifier.weight(1f), enabled = free) { Text("Photos") } }
             Button({ send = true }, Modifier.fillMaxWidth(), enabled = free) { Icon(Icons.Rounded.Share, null); Spacer(Modifier.width(8.dp)); Text("Share or save") }
         }
     }
@@ -207,8 +207,13 @@ private fun SendSheet(p: Paper, store: PaperStore, work: PaperWork, onClose: () 
     AlertDialog(onClose, confirmButton = { Button({ onClose(); work.run("Making your PDF\u2026") { val dir = File(c.cacheDir, "exports").apply { withContext(Dispatchers.IO) { deleteRecursively(); mkdirs() } }; val f = File(dir, fileName(p.title)); make(f); Fresh.did(c, "paper")
         val u = FileProvider.getUriForFile(c, "${c.packageName}.files", f); runCatching { c.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("application/pdf").putExtra(Intent.EXTRA_STREAM, u).apply { clipData = ClipData.newRawUri(null, u) }.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), null)) }.orSay(c) } }, enabled = !locking || lock.isNotEmpty()) { Text("Share") } },
         dismissButton = { TextButton({ runCatching { save.launch(fileName(p.title)) }.orSay(c) }, enabled = !locking || lock.isNotEmpty()) { Text("Save to phone") } }, title = { Text("Your PDF") },
-        text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Weight.entries.forEach { w -> FilterChip(weight == w, { weight = w }, { Text(w.label) }) }; FilterChip(locking, { locking = !locking }, { Text("Password") }) }
-            if (locking) { OutlinedTextField(lock, { lock = it.take(60) }, singleLine = true, label = { Text("Password") }); Text("Nobody can open it without this, you included. It isn't kept anywhere.", fontSize = 13.sp) }
-            Text("No watermark. Your scan here stays as it is.", fontSize = 13.sp) } })
+        text = { SendChoices(weight, { weight = it }, locking, { locking = it }, lock, { lock = it }) })
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun SendChoices(weight: Weight, onWeight: (Weight) -> Unit, locking: Boolean, onLocking: (Boolean) -> Unit, lock: String, onLock: (String) -> Unit) = Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { Weight.entries.forEach { w -> FilterChip(weight == w, { onWeight(w) }, { Text(w.label) }) }; FilterChip(locking, { onLocking(!locking) }, { Text("Password") }) }
+    if (locking) { OutlinedTextField(lock, { onLock(it.take(60)) }, singleLine = true, label = { Text("Its password") }); Text("Nobody can open it without this, you included. It isn't kept anywhere.", fontSize = 13.sp) }
+    Text("No watermark. Your scan here stays as it is.", fontSize = 13.sp)
 }

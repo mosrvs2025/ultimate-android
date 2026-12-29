@@ -81,15 +81,15 @@ object Pdfs {
             k.points.forEachIndexed { i, q -> val (x, y) = place(q, box, p.rotation); if (i == 0) { s.moveTo(x, y); if (k.points.size == 1) s.lineTo(x + 0.1f, y) } else s.lineTo(x, y) }; s.stroke() } }
     }
 
-    /** Large pictures inside PDF pages, made smaller. Only where that really saves something, and never where it would lose see-through parts. */
+    /** Large pictures inside PDF pages, made smaller. Only where that really saves something, and see-through parts stay see-through. */
     private fun shrink(d: PDDocument) {
         val done = HashMap<Any, PDImageXObject>(); val seen = HashSet<Any>()
         fun walk(r: PDResources?) { r ?: return; if (!seen.add(r.cosObject)) return
             for (n: COSName in r.xObjectNames.toList()) { val x = runCatching { r.getXObject(n) }.getOrNull()
                 if (x is PDFormXObject) walk(x.resources)
-                else if (x is PDImageXObject) { done[x.cosObject]?.let { r.put(n, it) }; if (x.cosObject in done || x.isStencil || max(x.width, x.height) < 700 || x.softMask != null || x.mask != null || x.bitsPerComponent < 8) continue
-                    runCatching { val b = x.image; val k = (Weight.Small.side.toFloat() / max(b.width, b.height)).coerceAtMost(1f); val s = if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).roundToInt(), (b.height * k).roundToInt(), true) else b
-                        val bytes = jpeg(s, Weight.Small.quality); if (bytes.size < x.cosObject.length * 0.85) { val y = JPEGFactory.createFromStream(d, ByteArrayInputStream(bytes)); done[x.cosObject] = y; r.put(n, y) } } } }
+                else if (x is PDImageXObject) { done[x.cosObject]?.let { r.put(n, it) }; if (x.cosObject in done || x.isStencil || max(x.width, x.height) < 700 || x.mask != null || x.softMask?.cosObject?.containsKey(COSName.getPDFName("Matte")) == true || x.bitsPerComponent < 8) continue
+                    runCatching { val see = x.cosObject.getItem(COSName.SMASK); val b = if (see != null) x.opaqueImage else x.image; val k = (Weight.Small.side.toFloat() / max(b.width, b.height)).coerceAtMost(1f); val s = if (k < 1f) Bitmap.createScaledBitmap(b, (b.width * k).roundToInt(), (b.height * k).roundToInt(), true) else b
+                        val bytes = jpeg(s, Weight.Small.quality); if (bytes.size < x.cosObject.length * 0.85) { val y = JPEGFactory.createFromStream(d, ByteArrayInputStream(bytes)); if (see != null) y.cosObject.setItem(COSName.SMASK, see); done[x.cosObject] = y; r.put(n, y) } }.onFailure { android.util.Log.w("Ultimate", "A picture in this PDF stays as it is", it) } } }
         }
         for (p in d.pages) walk(p.resources)
     }

@@ -2,6 +2,8 @@ package app.ultimate.paper
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -51,6 +53,7 @@ class PaperShotsTest {
         val store = PaperStore(app); Autograph.forget(app); store.put(Paper("p", "Form", 1, listOf(store.photo(Desk.on(Desk.LEAN))))); compose.setContent { UltimateTheme { PaperApp(store, {}) } }; compose.onNodeWithText("Form").performClick(); drawn(); compose.onNodeWithContentDescription("Page 1").performClick(); drawn(); compose.onNodeWithText("Sign").performClick()
         compose.onNodeWithText("Use it").assertIsNotEnabled(); compose.onNodeWithContentDescription("Draw here").performTouchInput { down(percentOffset(0.2f, 0.6f)); for (i in 1..12) moveTo(percentOffset(0.2f + i * 0.05f, if (i % 2 == 0) 0.6f else 0.3f)); up() }; compose.onNodeWithText("Use it").performClick(); assertTrue(Autograph.read(app).isNotEmpty()); drawn(); compose.onNodeWithText("Drag it where it belongs.").assertIsDisplayed()
     }
-    @Test fun sharingOffersSizeAndAPassword() { val store = PaperStore(app); store.put(Paper("p", "Form", 1, listOf(store.photo(Desk.on(Desk.LEAN))))); compose.setContent { UltimateTheme { PaperApp(store, {}) } }; compose.onNodeWithText("Form").performClick(); compose.onNodeWithText("Share or save").performClick(); compose.onNodeWithText("Small, for email").assertIsDisplayed(); compose.onNodeWithText("Password").performClick(); compose.onNodeWithText("Share").assertIsNotEnabled(); compose.onNodeWithText("Save to phone").assertIsNotEnabled() }
+    @Test fun sharingOffersSizeAndAPassword() { val store = PaperStore(app); store.put(Paper("p", "Form", 1, listOf(store.photo(Desk.on(Desk.LEAN))))); compose.setContent { UltimateTheme { PaperApp(store, {}) } }; compose.onNodeWithText("Form").performClick(); compose.onNodeWithText("Share or save").performClick(); compose.onNodeWithText("Small, for email").assertIsDisplayed(); compose.onNodeWithText("Share").assertIsEnabled(); compose.onNodeWithText("Save to phone").assertIsEnabled() }
+    @Test fun aPasswordIsAskedForOnlyWhenWanted() { var w = Weight.Normal; var on by androidx.compose.runtime.mutableStateOf(false); compose.setContent { UltimateTheme { SendChoices(w, { w = it }, on, { on = it }, "", {}) } }; compose.onNodeWithText("Its password").assertDoesNotExist(); compose.onNodeWithText("Small, for email").performClick(); assertEquals(Weight.Small, w); compose.onNodeWithText("Password").performClick(); compose.onNodeWithText("Its password").assertExists() }
     @Test fun theCameraShowsWhatItFound() { val b = Desk.on(Desk.LEAN); compose.setContent { UltimateTheme { Viewfinder(PaperStore.find(b), 0.6f, true, false, false, null, 2, Desk.page().asImageBitmap(), {}, {}, {}, {}, {}) { Image(b.asImageBitmap(), null, Modifier.fillMaxSize(), contentScale = ContentScale.FillBounds) } } }; drawn(); compose.onNodeWithText("Hold still").assertIsDisplayed(); compose.onNodeWithText("Done (2)").assertIsDisplayed(); save("paper-camera") }
 }

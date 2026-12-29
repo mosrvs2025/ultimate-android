@@ -85,8 +85,8 @@ internal fun PageEditor(p: Paper, s: Sheet, store: PaperStore, work: PaperWork, 
     val name by Called.flow.collectAsState(); val mind = LocalChat.engine; val ready = remember { mind?.ready(c) == true }
     BackHandler { if (doing != Doing.Look) doing = Doing.Look else onBack() }
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) { IconButton({ if (doing != Doing.Look) doing = Doing.Look else onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") }; Text("Page ${n + 1} of ${p.sheets.size}", Modifier.weight(1f), color = ink, style = MaterialTheme.typography.titleMedium)
-            if (doing == Doing.Look) { IconButton({ onGo(p.sheets[n - 1].id) }, enabled = n > 0) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Page before") }; IconButton({ onGo(p.sheets[n + 1].id) }, enabled = n < p.sheets.size - 1) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next page") } } }
+        Row(verticalAlignment = Alignment.CenterVertically) { IconButton({ if (doing != Doing.Look) doing = Doing.Look else onBack() }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink) }; Text("Page ${n + 1} of ${p.sheets.size}", Modifier.weight(1f), color = ink, style = MaterialTheme.typography.titleMedium)
+            if (doing == Doing.Look) { IconButton({ onGo(p.sheets[n - 1].id) }, enabled = n > 0) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, "Page before", tint = ink) }; IconButton({ onGo(p.sheets[n + 1].id) }, enabled = n < p.sheets.size - 1) { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, "Next page", tint = ink) } } }
         Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp), Alignment.Center) {
             if (doing == Doing.Corners) { val b = rememberWhole(store, s); if (b != null) Corners(b, quad) { quad = it } }
             else { val b = rememberPage(store, s, 1500); if (b != null) { val ratio = b.height.toFloat() / b.width; val t = remember(sign, ratio) { Autograph.tight(sign, 0.45f) }
@@ -139,7 +139,9 @@ private fun read(c: Context, store: PaperStore, s: Sheet, work: PaperWork, ask: 
 @Composable
 internal fun Corners(b: ImageBitmap, q: Quad, onChange: (Quad) -> Unit) { val now by rememberUpdatedState(q); val change by rememberUpdatedState(onChange); val line = MaterialTheme.colorScheme.primary
     Box(Modifier.aspectRatio(b.width.toFloat() / b.height)) { Image(b, "The photo", Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.FillBounds)
-        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Corners of the page" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); fun far(s: Spot) = hypot(s.x * size.width - d.position.x, s.y * size.height - d.position.y); val i = now.corners.indices.minBy { far(now.corners[it]) }; if (far(now.corners[i]) > 90.dp.toPx()) return@awaitEachGesture; d.consume()
+        Canvas(Modifier.fillMaxSize().semantics { contentDescription = "Corners of the page" }.pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown()
+            fun far(s: Spot) = hypot(s.x * size.width - d.position.x, s.y * size.height - d.position.y)
+            val i = now.corners.indices.minBy { far(now.corners[it]) }; if (far(now.corners[i]) > 90.dp.toPx()) return@awaitEachGesture; d.consume()
             // The finger stays beside the corner it holds, so you can see it.
             drag(d.id) { ch -> val m = ch.position - ch.previousPosition; val s = now.corners[i]; ch.consume(); change(now.with(i, Spot(s.x + m.x / size.width, s.y + m.y / size.height))) } } }) {
             val p = Path(); q.corners.forEachIndexed { i, s -> if (i == 0) p.moveTo(s.x * size.width, s.y * size.height) else p.lineTo(s.x * size.width, s.y * size.height) }; p.close(); drawPath(p, line.copy(alpha = 0.15f)); drawPath(p, line, style = Line(3.dp.toPx())); q.corners.forEach { s -> val o = Offset(s.x * size.width, s.y * size.height); drawCircle(line, 14.dp.toPx(), o, 0.35f); drawCircle(Color.White, 7.dp.toPx(), o) } } } }
@@ -148,8 +150,9 @@ internal fun DrawScope.stroke(s: Stroke) { if (s.points.isEmpty()) return; val p
 
 @Composable
 internal fun DrawPad(ink: List<Stroke>, width: Float, modifier: Modifier, onInk: (List<Stroke>) -> Unit) { val now by rememberUpdatedState(ink); val put by rememberUpdatedState(onInk); var live by remember { mutableStateOf<Stroke?>(null) }
-    Canvas(modifier.semantics { contentDescription = "Draw here" }.pointerInput(Unit) { awaitEachGesture { fun at(o: Offset) = Spot((o.x / size.width).coerceIn(0f, 1f), (o.y / size.height).coerceIn(0f, 1f)); val d = awaitFirstDown(); d.consume(); live = Stroke(listOf(at(d.position)), width, INK)
-        drag(d.id) { ch -> ch.consume(); live = live?.let { it.copy(points = it.points + ch.historical.map { h -> at(h.position) } + at(ch.position)) } }; live?.let { put(now + it) }; live = null } }) { ink.forEach { stroke(it) }; live?.let { stroke(it) } } }
+    Canvas(modifier.semantics { contentDescription = "Draw here" }.pointerInput(Unit) { awaitEachGesture { fun at(o: Offset) = Spot((o.x / size.width).coerceIn(0f, 1f), (o.y / size.height).coerceIn(0f, 1f))
+        val d = awaitFirstDown(); d.consume(); live = Stroke(listOf(at(d.position)), width, INK)
+        drag(d.id) { ch -> ch.consume(); live = live?.let { it.copy(points = it.points + at(ch.position)) } }; live?.let { put(now + it) }; live = null } }) { ink.forEach { stroke(it) }; live?.let { stroke(it) } } }
 private const val INK = 0xFF14213D.toInt()
 
 @Composable

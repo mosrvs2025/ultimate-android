@@ -47,7 +47,7 @@ object Desk {
 @RunWith(RobolectricTestRunner::class) @Config(sdk = [34]) @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PaperTest {
     private val c get() = ApplicationProvider.getApplicationContext<Context>()
-    private fun near(want: Quad, got: Quad?, by: Float = 0.02f) { assertNotNull("no sheet found", got); assertTrue("off by ${got!!.far(want)}: $got", got.far(want) < by) }
+    private fun near(want: Quad, got: Quad?, by: Float = 0.004f) { assertNotNull("no sheet found", got); assertTrue("off by ${got!!.far(want)}: $got", got.far(want) < by) }
 
     @Test fun findsASheet() {
         near(Desk.LEAN, PaperStore.find(Desk.on(Desk.LEAN))); near(Desk.LEAN, PaperStore.find(Desk.on(Desk.LEAN, Color.rgb(170, 160, 150))))
@@ -55,6 +55,16 @@ class PaperTest {
         val turned = Quad(Spot(0.30f, 0.12f), Spot(0.93f, 0.36f), Spot(0.70f, 0.90f), Spot(0.07f, 0.66f)); near(turned, PaperStore.find(Desk.on(turned)))
         val receipt = Quad(Spot(0.36f, 0.12f), Spot(0.62f, 0.13f), Spot(0.64f, 0.90f), Spot(0.35f, 0.89f)); near(receipt, PaperStore.find(Desk.on(receipt, page = Desk.page(400, 1300))))
     }
+    /** A real sheet [tall] times as high as wide, leaned back and sideways, as a phone's camera sees it. */
+    fun seen(tall: Double, back: Double, side: Double, spin: Double, w: Int = 1200, h: Int = 1600): Quad { val f = 0.75 * h; fun p(x: Double, y: Double): Spot { val x1 = x * Math.cos(spin) - y * Math.sin(spin); val y1 = x * Math.sin(spin) + y * Math.cos(spin); val y2 = y1 * Math.cos(back); val z2 = y1 * Math.sin(back); val x3 = x1 * Math.cos(side) + z2 * Math.sin(side); val z3 = -x1 * Math.sin(side) + z2 * Math.cos(side) + 1.6 * tall; return Spot((x3 / z3 * f / w + 0.5).toFloat(), (y2 / z3 * f / h + 0.5).toFloat()) }
+        return Quad(p(-0.5, -tall / 2), p(0.5, -tall / 2), p(0.5, tall / 2), p(-0.5, tall / 2)) }
+    @Test fun aLeaningPageKeepsItsShape() { for (tall in listOf(11 / 8.5, 297 / 210.0, 1.0, 2.6)) for ((b, s, r) in listOf(Triple(0.0, 0.0, 0.0), Triple(0.5, 0.0, 0.1), Triple(-0.45, 0.3, -0.2), Triple(0.2, -0.5, 0.05))) { val q = seen(tall, b, s, r); assertEquals("$tall leaned $b $s $r", tall.toFloat(), q.shape(1200, 1600)!!, 0.02f); val (w, h) = q.flat(1200, 1600); assertEquals(tall, h.toDouble() / w, 0.02) }
+        val q = seen(11 / 8.5, 0.5, 0.2, 0.1); near(q, PaperStore.find(Desk.on(q))); assertEquals("a whole photo keeps its own shape", 1200 to 1560, Quad.WHOLE.flat(1200, 1560)) }
+    /** Sixty sheets leaning every way on four tables, with grain and a pen beside them. The first version got 52 of these wrong. */
+    @Test fun findsThemLeaningOnAnyTable() { val r = Random(7); val missed = ArrayList<String>(); val tables = listOf(Color.rgb(92, 66, 48), Color.rgb(60, 62, 66), Color.rgb(150, 120, 90), Color.rgb(185, 175, 165))
+        repeat(60) { n -> val q = seen(listOf(11 / 8.5, 297 / 210.0, 2.4)[n % 3], r.nextDouble(-0.6, 0.6), r.nextDouble(-0.5, 0.5), r.nextDouble(-0.4, 0.4)); if (q.corners.any { it.x !in 0.01f..0.99f || it.y !in 0.01f..0.99f }) return@repeat
+            val far = PaperStore.find(Desk.on(q, tables[n % 4], seed = n))?.far(q); if (far == null || far > 0.01f) missed += "$n: $far" }
+        assertTrue("missed ${missed.size}: $missed", missed.size <= 1) }
     @Test fun seesNoSheetWhereThereIsNone() {
         val r = Random(4); assertNull(PageFinder.find(ByteArray(240 * 320) { (120 + r.nextInt(-9, 9)).toByte() }, 240, 320)); assertNull(PageFinder.find(ByteArray(240 * 320), 240, 320))
         val wood = Desk.on(Quad(Spot(0f, 0f), Spot(0.01f, 0f), Spot(0.01f, 0.01f), Spot(0f, 0.01f))); assertNull(PaperStore.find(wood))
@@ -81,10 +91,11 @@ class PaperTest {
     @Test fun mergesSplitsAndKeepsTextAsText() { val store = PaperStore(c); val a = store.pdf(pdf("a.pdf", "first page", "second page")); val b = store.pdf(pdf("b.pdf", "third page")); assertEquals(2, a.size)
         val f = made(store, listOf(b[0], a[1], a[0])); PDDocument.load(f).use { assertEquals(3, it.numberOfPages); assertEquals("Test", it.documentInformation.title) }
         assertEquals(listOf("third page", "second page", "first page"), (0..2).map { Pdfs.text(c, f, it) }); val one = made(store, listOf(a[1])); PDDocument.load(one).use { assertEquals(1, it.numberOfPages) }; assertEquals("second page", Pdfs.text(c, one, 0)) }
-    @Test fun aPhotoAndAPdfInOne() { val store = PaperStore(c); val p = store.photo(Desk.on(Desk.LEAN)); near(Desk.LEAN, p.quad); val f = made(store, listOf(p) + store.pdf(pdf("a.pdf", "typed"))); PDDocument.load(f).use { d -> assertEquals(2, d.numberOfPages); assertEquals(612f, d.getPage(0).mediaBox.width, 1f); assertTrue(d.getPage(0).mediaBox.height > 700) }; assertTrue("${f.length()}", f.length() in 20_000..2_500_000) }
+    @Test fun aPhotoAndAPdfInOne() { val store = PaperStore(c); val p = store.photo(Desk.on(Desk.LEAN)); near(Desk.LEAN, p.quad); val f = made(store, listOf(p) + store.pdf(pdf("a.pdf", "typed"))); PDDocument.load(f).use { d -> assertEquals(2, d.numberOfPages); assertEquals(612f, d.getPage(0).mediaBox.width, 1f); assertTrue(d.getPage(0).mediaBox.height > 600) }; assertTrue("${f.length()}", f.length() in 20_000..2_500_000) }
     @Test fun passwords() { val store = PaperStore(c); val u = pdf("l.pdf", "secret", password = "maple"); val e = runCatching { store.pdf(u) }.exceptionOrNull() as Pdfs.Locked; assertFalse(e.tried); assertTrue((runCatching { store.pdf(u, "oak") }.exceptionOrNull() as Pdfs.Locked).tried)
         val s = store.pdf(u, "maple"); assertEquals("secret", Pdfs.text(c, store.file(s[0]), 0)); val f = made(store, s, password = "birch"); assertTrue(runCatching { PDDocument.load(f) }.isFailure); PDDocument.load(f, "birch").use { assertEquals(1, it.numberOfPages); assertEquals(256, it.encryption.length) } }
-    @Test fun inkLandsWhereYouPutIt() { val box = PDRectangle(600f, 800f); fun p(r: Int) = Pdfs.place(Spot(0.25f, 0.10f), box, r); assertEquals(150f to 720f, p(0)); val (x9, y9) = p(90); assertEquals(60f, x9, 0.1f); assertEquals(200f, y9, 0.1f); val (x8, y8) = p(180); assertEquals(450f, x8, 0.1f); assertEquals(80f, y8, 0.1f); val (x7, y7) = p(270); assertEquals(540f, x7, 0.1f); assertEquals(600f, y7, 0.1f)
+    @Test fun inkLandsWhereYouPutIt() { val box = PDRectangle(600f, 800f); fun p(r: Int) = Pdfs.place(Spot(0.25f, 0.10f), box, r)
+        assertEquals(150f to 720f, p(0)); val (x9, y9) = p(90); assertEquals(60f, x9, 0.1f); assertEquals(200f, y9, 0.1f); val (x8, y8) = p(180); assertEquals(450f, x8, 0.1f); assertEquals(80f, y8, 0.1f); val (x7, y7) = p(270); assertEquals(540f, x7, 0.1f); assertEquals(600f, y7, 0.1f)
         val s = Sheet("a", "b", ink = listOf(Stroke(listOf(Spot(0.2f, 0.1f)), 0.01f, 0))); assertEquals(Spot(0.9f, 0.2f), s.turned().ink[0].points[0]); var t = s; repeat(4) { t = t.turned() }; assertEquals(0, t.turn); assertTrue(t.ink[0].points[0].let { abs(it.x - 0.2f) < 1e-4 && abs(it.y - 0.1f) < 1e-4 }) }
     @Test fun signsAPdf() { val store = PaperStore(c); val a = store.pdf(pdf("a.pdf", "sign here", turn = 90))[0].copy(ink = listOf(Stroke(listOf(Spot(0.5f, 0.5f), Spot(0.7f, 0.5f)), 0.01f, 0xFF14213D.toInt()))); val f = made(store, listOf(a)); assertEquals("sign here", Pdfs.text(c, f, 0)); val g = made(store, listOf(a.copy(ink = emptyList()))); assertTrue(f.length() > g.length()); PDDocument.load(f).use { assertEquals(90, it.getPage(0).rotation) } }
     @Test fun smallIsSmaller() { val r = Random(2); val b = Bitmap.createBitmap(2400, 2400, Bitmap.Config.ARGB_8888); val px = IntArray(2400 * 2400) { i -> val v = ((i % 2400) / 12 + (i / 2400) / 14 + r.nextInt(30)).coerceIn(0, 255); Color.rgb(v, 255 - v, 120) }; b.setPixels(px, 0, 2400, 0, 0, 2400, 2400)

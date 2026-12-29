@@ -84,9 +84,10 @@ class PaperStore(private val c: Context) {
         const val SIDE = 3400
         fun sample(have: Int, want: Int): Int { var s = 1; while (have / (s * 2) >= want) s *= 2; return s }
         fun fit(b: Bitmap, side: Int, deg: Int): Bitmap { val k = (side.toFloat() / max(b.width, b.height)).coerceAtMost(1f); if (k == 1f && deg == 0) return b; return Bitmap.createBitmap(b, 0, 0, b.width, b.height, Matrix().apply { postScale(k, k); postRotate(deg.toFloat()) }, true).also { if (it !== b) b.recycle() } }
-        fun find(b: Bitmap): Quad? { val k = 320f / max(b.width, b.height); val w = (b.width * k).roundToInt(); val h = (b.height * k).roundToInt(); if (w < 1 || h < 1) return null
+        fun find(b: Bitmap): Quad? { val (g, w, h) = grey(b, 320); val q = PageFinder.find(g, w, h) ?: return null; val (big, bw, bh) = grey(b, 1200); return PageFinder.sharpen(q, big, bw, bh) }
+        private fun grey(b: Bitmap, side: Int): Triple<ByteArray, Int, Int> { val k = (side.toFloat() / max(b.width, b.height)).coerceAtMost(1f); val w = (b.width * k).roundToInt().coerceAtLeast(1); val h = (b.height * k).roundToInt().coerceAtLeast(1)
             val s = Bitmap.createScaledBitmap(b, w, h, true).let { if (it.config == Bitmap.Config.ARGB_8888) it else it.copy(Bitmap.Config.ARGB_8888, false) }; val px = IntArray(w * h); s.getPixels(px, 0, w, 0, 0, w, h)
-            return PageFinder.find(ByteArray(w * h) { i -> val p = px[i]; (((p shr 16 and 255) * 77 + (p shr 8 and 255) * 151 + (p and 255) * 28) shr 8).toByte() }, w, h) }
+            return Triple(ByteArray(w * h) { i -> val p = px[i]; (((p shr 16 and 255) * 77 + (p shr 8 and 255) * 151 + (p and 255) * 28) shr 8).toByte() }, w, h) }
         fun flatten(b: Bitmap, q: Quad, look: Look, side: Int): Bitmap {
             val (fw, fh) = q.flat(b.width, b.height); val k = (side.toFloat() / max(fw, fh)).coerceAtMost(1f); val w = (fw * k).roundToInt().coerceAtLeast(1); val h = (fh * k).roundToInt().coerceAtLeast(1)
             val out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888); val m = Matrix(); val from = q.corners.flatMap { listOf(it.x * b.width, it.y * b.height) }.toFloatArray()

@@ -22,7 +22,23 @@ data class Quad(val a: Spot, val b: Spot, val c: Spot, val d: Spot) {
     /** How large the sheet is laid flat, in the pixels of a [w] x [h] picture. */
     fun flat(w: Int, h: Int): Pair<Int, Int> {
         fun side(p: Spot, q: Spot) = hypot((p.x - q.x) * w, (p.y - q.y) * h)
-        return max(side(a, b), side(d, c)).roundToInt().coerceAtLeast(8) to max(side(a, d), side(b, c)).roundToInt().coerceAtLeast(8)
+        var fw = max(side(a, b), side(d, c)); var fh = max(side(a, d), side(b, c)); val r = if (this == WHOLE) null else shape(w, h)
+        if (r != null && r / (fh / fw) in 0.7f..1.43f) { if (fh / fw < r) fh = fw * r else fw = fh / r }
+        return fw.roundToInt().coerceAtLeast(8) to fh.roundToInt().coerceAtLeast(8)
+    }
+    /**
+     * The sheet's real height over its width, worked out from how it leans: a page seen from an angle looks shorter than it is. It takes
+     * the lens of a phone's main camera. Close to letter, A4 or legal it is taken to be that. Null when it can't be told.
+     */
+    fun shape(w: Int, h: Int): Float? {
+        val f = 0.75 * max(w, h); fun x(s: Spot) = (s.x - 0.5) * w / f
+            fun y(s: Spot) = (s.y - 0.5) * h / f
+        val sx = x(a) - x(b) + x(c) - x(d); val sy = y(a) - y(b) + y(c) - y(d); val dx1 = x(b) - x(c); val dx2 = x(d) - x(c); val dy1 = y(b) - y(c); val dy2 = y(d) - y(c); val det = dx1 * dy2 - dx2 * dy1; if (abs(det) < 1e-9) return null
+        val g = (sx * dy2 - dx2 * sy) / det; val k = (dx1 * sy - sx * dy1) / det
+        fun long(p: Double, q: Double, z: Double) = Math.sqrt(p * p + q * q + z * z)
+        val r = long(x(d) - x(a) + k * x(d), y(d) - y(a) + k * y(d), k) / long(x(b) - x(a) + g * x(b), y(b) - y(a) + g * y(b), g); if (r.isNaN() || r <= 0) return null
+        for (s in doubleArrayOf(11 / 8.5, 297 / 210.0, 14 / 8.5)) { if (abs(r / s - 1) < 0.04) return s.toFloat(); if (abs(r * s - 1) < 0.04) return (1 / s).toFloat() }
+        return r.toFloat()
     }
     /** Whether going round it always turns the same way; anything else can't be a sheet. */
     val sound: Boolean get() { val p = corners; return (0..3).all { i -> val u = p[i]; val v = p[(i + 1) % 4]; val w = p[(i + 2) % 4]; (v.x - u.x) * (w.y - v.y) - (v.y - u.y) * (w.x - v.x) > 0.0005f } }
@@ -40,24 +56,27 @@ object PageFinder {
     /** [grey] is [w] x [h], a byte a pixel. Best at 200 to 400 on the long side. */
     fun find(grey: ByteArray, w: Int, h: Int): Quad? {
         if (w < 40 || h < 40) return null
-        val soft = blur(grey, w, h); val mag = FloatArray(w * h); val dir = FloatArray(w * h); var top = 0f
+        val soft = blur(FloatArray(w * h) { (grey[it].toInt() and 255).toFloat() }, w, h)
+        // Fine lines, like letters and the grain of wood, fade here; the edge of a sheet doesn't.
+        var far = soft; repeat(4) { far = blur(far, w, h) }
+        val mag = FloatArray(w * h); val dir = FloatArray(w * h); var top = 0f
         for (y in 1 until h - 1) for (x in 1 until w - 1) { val i = y * w + x
-            val gx = soft[i + 1 - w] + 2 * soft[i + 1] + soft[i + 1 + w] - soft[i - 1 - w] - 2 * soft[i - 1] - soft[i - 1 + w]
-            val gy = soft[i + w - 1] + 2 * soft[i + w] + soft[i + w + 1] - soft[i - w - 1] - 2 * soft[i - w] - soft[i - w + 1]
+            val gx = far[i + 1 - w] + 2 * far[i + 1] + far[i + 1 + w] - far[i - 1 - w] - 2 * far[i - 1] - far[i - 1 + w]
+            val gy = far[i + w - 1] + 2 * far[i + w] + far[i + w + 1] - far[i - w - 1] - 2 * far[i - w] - far[i - w + 1]
             mag[i] = hypot(gx, gy); dir[i] = atan2(gy, gx); top = max(top, mag[i]) }
-        if (top < 24f) return null
+        if (top < 14f) return null
         // Edges are what stands out in this picture, bright or dim: the strongest eighth.
-        val sorted = mag.filter { it > 4f }.sorted(); if (sorted.isEmpty()) return null
-        val least = max(sorted[(sorted.size * 0.80).toInt()] * 0.8f, 14f)
+        val sorted = mag.filter { it > 2f }.sorted(); if (sorted.isEmpty()) return null
+        val least = max(sorted[(sorted.size * 0.80).toInt()] * 0.8f, 8f)
         val lines = lines(mag, dir, w, h, least); if (lines.size < 4) return null
-        val flat = lines.filter { abs(sin(it.ang)) >= 0.70 }.take(11); val up = lines.filter { abs(cos(it.ang)) > 0.70 }.take(11)
+        val flat = lines.filter { abs(sin(it.ang)) >= 0.70 }.take(16); val up = lines.filter { abs(cos(it.ang)) > 0.70 }.take(16)
         var best: Quad? = null; var score = 0.0
         for (i in flat.indices) for (j in i + 1 until flat.size) for (k in up.indices) for (l in k + 1 until up.size) {
             val q = quad(flat[i], flat[j], up[k], up[l], w, h) ?: continue
-            val big = area(q); if (big < 0.10) continue
-            val sides = side(q, mag, dir, w, h, least) ?: continue
-            // A line of text is an edge as well, so the larger one wins when both hold.
-            val s = sides * Math.pow(big, 0.35); if (s > score) { score = s; best = q }
+            val big = area(q); if (big < 0.06) continue
+            val sides = side(q, soft, w, h) ?: continue
+            // A block of text has edges as well, so the larger one wins when both hold.
+            val s = sides * Math.pow(big, 0.2); if (s > score) { score = s; best = q }
         }
         return best
     }
@@ -70,42 +89,71 @@ object PageFinder {
             val t = ((dir[y * w + x] + 2 * PI) % PI) / PI * STEPS
             for (o in -3..3) { val a = Math.floorMod(t.roundToInt() + o, STEPS); votes[a][(x * co[a] + y * si[a] + off).roundToInt()] += min(m, least * 3) } }
         val out = ArrayList<Line>(); val taken = ArrayList<Pair<Int, Int>>(); val far = max(4, min(w, h) / 40)
-        val peaks = ArrayList<Triple<Float, Int, Int>>(); val floor = least * min(w, h) * 0.16f
+        val peaks = ArrayList<Triple<Float, Int, Int>>(); val floor = least * min(w, h) * 0.09f
         for (a in 0 until STEPS) for (r in 2 until n - 2) { val v = votes[a][r - 1] + votes[a][r] + votes[a][r + 1]; if (v > floor) peaks += Triple(v, a, r) }
         for ((_, a, r) in peaks.sortedByDescending { it.first }) {
             if (taken.any { (b, s) -> val d = abs(a - b); val turned = d > STEPS / 2; min(d, STEPS - d) <= 5 && abs((if (turned) (2 * off - r).toInt() else r) - s) <= far }) continue
-            taken += a to r; out += Line(a * PI / STEPS, r - off); if (out.size >= 26) break
+            taken += a to r; out += Line(a * PI / STEPS, r - off); if (out.size >= 40) break
         }
         return out
     }
 
     private fun meet(p: Line, q: Line): Pair<Double, Double>? { val d = p.nx * q.ny - p.ny * q.nx; if (abs(d) < 0.35) return null; return (p.rho * q.ny - q.rho * p.ny) / d to (q.rho * p.nx - p.rho * q.nx) / d }
     private fun quad(f1: Line, f2: Line, u1: Line, u2: Line, w: Int, h: Int): Quad? {
-        fun y(l: Line) = (l.rho - w / 2.0 * l.nx) / l.ny; fun x(l: Line) = (l.rho - h / 2.0 * l.ny) / l.nx
+        fun y(l: Line) = (l.rho - w / 2.0 * l.nx) / l.ny
+        fun x(l: Line) = (l.rho - h / 2.0 * l.ny) / l.nx
         val (top, low) = if (y(f1) < y(f2)) f1 to f2 else f2 to f1; val (left, right) = if (x(u1) < x(u2)) u1 to u2 else u2 to u1
-        if (y(low) - y(top) < h * 0.18 || x(right) - x(left) < w * 0.18) return null
+        if (y(low) - y(top) < h * 0.11 || x(right) - x(left) < w * 0.11) return null
         val c = listOf(meet(top, left), meet(top, right), meet(low, right), meet(low, left)).map { p -> if (p == null || p.first < -w * 0.04 || p.second < -h * 0.04 || p.first > w * 1.04 || p.second > h * 1.04) return null else Spot((p.first / w).toFloat().coerceIn(0f, 1f), (p.second / h).toFloat().coerceIn(0f, 1f)) }
         return Quad(c[0], c[1], c[2], c[3]).takeIf { it.sound }
     }
     private fun area(q: Quad): Double { val p = q.corners; return abs((0..3).sumOf { i -> val u = p[i]; val v = p[(i + 1) % 4]; (u.x * v.y - v.x * u.y).toDouble() }) / 2 }
 
-    /** How much of the outline really has an edge under it that runs along it, 0 to 1; null when one side has next to none. */
-    private fun side(q: Quad, mag: FloatArray, dir: FloatArray, w: Int, h: Int, least: Float): Double? {
-        var all = 0.0; val p = q.corners
+    /**
+     * How well the outline parts a sheet from what it lies on, 0 to 1. All the way round, the inside is brighter than the outside (or
+     * darker, for a dark sheet). A pen or the grain of a table is the same on both sides, so it can't be a side. Null when one side isn't one.
+     */
+    private fun side(q: Quad, soft: FloatArray, w: Int, h: Int): Double? {
+        val p = q.corners; val up = FloatArray(4); val down = FloatArray(4); val step = FloatArray(4)
         for (i in 0..3) { val x0 = p[i].x * (w - 1); val y0 = p[i].y * (h - 1); val x1 = p[(i + 1) % 4].x * (w - 1); val y1 = p[(i + 1) % 4].y * (h - 1)
-            val long = hypot(x1 - x0, y1 - y0); val n = max(12, (long / 4).toInt()); val nx = -(y1 - y0) / long; val ny = (x1 - x0) / long; var hit = 0; var inward = 0
-            for (k in 0 until n) { val t = (k + 0.5f) / n; val cx = x0 + (x1 - x0) * t; val cy = y0 + (y1 - y0) * t; var on = false; var into = false
-                for (o in -2..2) { val x = (cx + nx * o).roundToInt(); val y = (cy + ny * o).roundToInt(); if (x < 1 || y < 1 || x > w - 2 || y > h - 2) continue; val j = y * w + x
-                    if (mag[j] >= least * 0.7f) { val along = cos(dir[j]) * nx + sin(dir[j]) * ny; if (abs(along) > 0.90f) { on = true; if (along > 0) into = true } } }
-                if (on) hit++; if (into) inward++ }
-            val share = hit.toDouble() / n; if (share < 0.38) return null
-            // The same way round everywhere: paper is brighter than what it lies on, or darker, but not both.
-            all += share * (0.7 + 0.3 * max(inward, hit - inward) / max(hit, 1)) }
-        return (all / 4).takeIf { it > 0.5 }
+            val long = hypot(x1 - x0, y1 - y0); if (long < 12f) return null; val nx = -(y1 - y0) / long; val ny = (x1 - x0) / long; var u = 0; var d = 0; var sum = 0f; val n = 28
+            for (k in 0 until n) { val t = (k + 0.5f) / n; val cx = x0 + (x1 - x0) * t; val cy = y0 + (y1 - y0) * t
+                fun at(o: Float) = soft[(cy + ny * o).roundToInt().coerceIn(0, h - 1) * w + (cx + nx * o).roundToInt().coerceIn(0, w - 1)]
+                val v = at(4f) - at(-4f); if (v > 9f) u++ else if (v < -9f) d++; sum += v }
+            up[i] = u.toFloat() / n; down[i] = d.toFloat() / n; step[i] = abs(sum) / n
+            if (max(up[i], down[i]) < 0.6f) return null }
+        val m = if (up.min() >= down.min()) up else down; if (m.min() < 0.6f) return null
+        // As strong all round as it can be, so a side isn't drawn along something fainter beside the real one.
+        val strong = step.fold(1.0) { a, v -> a * min(1f, v / 60f) }
+        return m.fold(1.0) { a, v -> a * v } * Math.pow(strong, 0.25)
     }
 
-    private fun blur(g: ByteArray, w: Int, h: Int): FloatArray { val t = FloatArray(w * h); val o = FloatArray(w * h); fun v(i: Int) = (g[i].toInt() and 255).toFloat()
-        for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; t[i] = (v(if (x > 0) i - 1 else i) + 2 * v(i) + v(if (x < w - 1) i + 1 else i)) / 4 }
+    /**
+     * Puts the sides of a rough [q] exactly on the edges of the sheet, in a larger picture than it was found in: along each side, the
+     * strongest edge within [reach] pixels, a straight line through those, and the corners where the lines meet. A side it can't see stays.
+     */
+    fun sharpen(q: Quad, grey: ByteArray, w: Int, h: Int, reach: Int = max(6, max(w, h) / 45)): Quad {
+        fun v(x: Float, y: Float): Float { val xi = x.toInt().coerceIn(0, w - 2); val yi = y.toInt().coerceIn(0, h - 2); val fx = (x - xi).coerceIn(0f, 1f); val fy = (y - yi).coerceIn(0f, 1f); val i = yi * w + xi
+            fun g(i: Int) = (grey[i].toInt() and 255).toFloat()
+            return (g(i) * (1 - fx) + g(i + 1) * fx) * (1 - fy) + (g(i + w) * (1 - fx) + g(i + w + 1) * fx) * fy }
+        val p = q.corners; val lines = ArrayList<Line>()
+        for (s in 0..3) { val x0 = p[s].x * w; val y0 = p[s].y * h; val x1 = p[(s + 1) % 4].x * w; val y1 = p[(s + 1) % 4].y * h; val long = hypot(x1 - x0, y1 - y0); val nx = -(y1 - y0) / long; val ny = (x1 - x0) / long; val n = (long / 6).toInt().coerceIn(20, 160)
+            val at = FloatArray(n); val off = FloatArray(n); val big = FloatArray(n)
+            for (k in 0 until n) { val t = 0.04f + 0.92f * k / (n - 1); val cx = x0 + (x1 - x0) * t; val cy = y0 + (y1 - y0) * t; at[k] = t - 0.5f; var o = -reach.toFloat()
+                while (o <= reach) { val d = abs(v(cx + nx * (o + 1.5f), cy + ny * (o + 1.5f)) - v(cx + nx * (o - 1.5f), cy + ny * (o - 1.5f))); if (d > big[k]) { big[k] = d; off[k] = o }; o += 0.5f } }
+            // A line through most of them; those far from it (a shadow, a letter, a finger) lose their say.
+            val say = FloatArray(n) { if (big[it] > 12f) 1f else 0f }; var a = 0f; var b = 0f
+            repeat(6) { round -> var sw = 0f; var st = 0f; var so = 0f; var tt = 0f; var to = 0f; for (k in 0 until n) { val g = say[k]; sw += g; st += g * at[k]; so += g * off[k]; tt += g * at[k] * at[k]; to += g * at[k] * off[k] }
+                val det = sw * tt - st * st; if (sw < 6f || det < 1e-4f) { a = Float.NaN; return@repeat }; b = (sw * to - st * so) / det; a = (so - b * st) / sw; val near = max(1.2f, reach / (1.5f + round)); for (k in 0 until n) say[k] = if (big[k] <= 12f) 0f else 1f / (1f + ((off[k] - a - b * at[k]) / near).let { it * it * it * it }) }
+            if (a.isNaN() || say.count { it > 0.5f } < n * 0.4) { a = 0f; b = 0f }
+            // A hair inside the sheet, so nothing of the table comes along.
+            val e0 = a - b / 2 + 0.8f; val e1 = a + b / 2 + 0.8f; val ax = x0 + nx * e0; val ay = y0 + ny * e0; val bx = x1 + nx * e1; val by = y1 + ny * e1; val g = atan2((bx - ax).toDouble(), -(by - ay).toDouble()); lines += Line(g, ax * cos(g) + ay * sin(g)) }
+        val c = listOf(3 to 0, 0 to 1, 1 to 2, 2 to 3).map { (i, j) -> val m = meet(lines[i], lines[j]) ?: return q; Spot((m.first / w).toFloat().coerceIn(0f, 1f), (m.second / h).toFloat().coerceIn(0f, 1f)) }
+        return Quad(c[0], c[1], c[2], c[3]).takeIf { it.sound && it.far(q) < 0.06f } ?: q
+    }
+
+    private fun blur(g: FloatArray, w: Int, h: Int): FloatArray { val t = FloatArray(w * h); val o = FloatArray(w * h)
+        for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; t[i] = (g[if (x > 0) i - 1 else i] + 2 * g[i] + g[if (x < w - 1) i + 1 else i]) / 4 }
         for (y in 0 until h) for (x in 0 until w) { val i = y * w + x; o[i] = (t[if (y > 0) i - w else i] + 2 * t[i] + t[if (y < h - 1) i + w else i]) / 4 }
         return o }
 }

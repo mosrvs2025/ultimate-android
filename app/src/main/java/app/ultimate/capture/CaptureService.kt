@@ -147,7 +147,7 @@ class CaptureService : LifecycleService() {
     private fun wait(p: MediaProjection, hear: Hear) {
         @Suppress("DEPRECATION") val m = DisplayMetrics().also { getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY).getRealMetrics(it) }
         val (w, h) = ScreenTape.fit(m.widthPixels, m.heightPixels, look.sharp.short)
-        val t = ScreenTape(p, null, w, h, m.densityDpi, if (look.smooth) 60 else 30, hear, { Capture.level.value = it }, { msg -> main.post { finish(false, msg) } }, look.back)
+        val t = ScreenTape(p, null, w, h, m.densityDpi, if (look.smooth) 60 else 30, hear, { Capture.level.value = it }, look.back) { msg -> main.post { finish(false, msg) } }
         tape = t; t.start(); rolling(if (t.deaf) "Android kept one of the sounds back" else null) { t.held() }
         android.widget.Toast.makeText(this, "Rewind is on. Save the last ${Rewind.says(look.back)} any time", android.widget.Toast.LENGTH_LONG).show()
     }

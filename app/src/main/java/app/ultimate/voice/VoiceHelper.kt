@@ -49,6 +49,7 @@ import app.ultimate.ask.PhoneControl
 import app.ultimate.ask.Quick
 import app.ultimate.drive.DriveNav
 import app.ultimate.capture.Capture
+import app.ultimate.capture.Rewind
 import app.ultimate.capture.Mode
 import app.ultimate.drive.DriveSignal
 import app.ultimate.drive.MusicApp
@@ -294,7 +295,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         val busy = Capture.state.value.busy; val back = Capture.state.value.rewind
         return when {
             what == null && (back || rewind) -> if (!back) VoiceReply("Rewind isn't on") else { Capture.stop(app); VoiceReply("Rewind is off", spoken = "", done = true) }
-            back && busy -> VoiceReply("Rewind is on", "Say save that to keep the last ${app.ultimate.capture.Rewind.says(Capture.state.value.back)}")
+            back && busy -> VoiceReply("Rewind is on", "Say save that to keep the last ${Rewind.says(Capture.state.value.back)}")
             rewind && !busy -> VoiceReply("Turning on Rewind", "Then say save that, any time", spoken = "", done = true) { open(Capture.rewind(app)) }
             what == null -> if (!busy) VoiceReply("Nothing is recording") else { Capture.stop(app, tidy = true); VoiceReply("Saved", spoken = "", done = true) }
             busy -> VoiceReply("It's already recording", "Say stop filming to end it")
@@ -348,7 +349,7 @@ class VoiceHelper(private val app: UltimateApp, private val repo: LauncherRepo) 
         // "Stop recording" means whatever is recording.
         if (d == DashDo.Stop && !DriveSignal.dashLive && Capture.state.value.busy) return film(null)
         // "Save that" with Rewind on is the screen, unless the dash cam runs.
-        if (d == DashDo.Keep && !DriveSignal.dashLive && Capture.state.value.rewind) { Capture.keepBack(app); return VoiceReply("Saving the last ${app.ultimate.capture.Rewind.says(Capture.state.value.back)}", "It goes to your gallery", spoken = "Got it.", done = true) }
+        if (d == DashDo.Keep && !DriveSignal.dashLive && Capture.state.value.rewind) { Capture.keepBack(app); return VoiceReply("Saving the last ${Rewind.says(Capture.state.value.back)}", "It goes to your gallery", spoken = "Got it.", done = true) }
         if (!has("drive")) return VoiceReply("Drive isn't part of this app")
         fun tell(action: String) = runCatching { app.startService(Intent(action).setClassName(app, "app.ultimate.drive.DashCamService")) }.isSuccess
         return when (d) {

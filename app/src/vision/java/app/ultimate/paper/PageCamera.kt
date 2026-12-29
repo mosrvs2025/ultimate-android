@@ -83,7 +83,7 @@ internal fun PageCamera(store: PaperStore, onPages: (List<Sheet>) -> Unit, onExi
     DisposableEffect(owner) {
         camera.bindToLifecycle(owner); var last = 0L
         camera.setImageAnalysisAnalyzer(worker) { image -> image.use { i -> val t = System.currentTimeMillis(); if (t - last < 110) return@use; last = t
-            val p = i.planes[0]; val (g, w, h) = upright(p.buffer, p.rowStride, p.pixelStride, i.width, i.height, i.imageInfo.rotationDegrees); val q = PageFinder.find(g, w, h)
+            val p = i.planes[0]; val (g, w, h) = upright(p.buffer, p.rowStride, p.pixelStride, i.width, i.height, i.imageInfo.rotationDegrees); val q = PageFinder.find(g, w, h)?.let { PageFinder.sharpen(it, g, w, h) }
             c.mainExecutor.execute { now(q, steady.see(q, t)) } } }
         val light = androidx.lifecycle.Observer<Int> { torch = it == TorchState.ON }; camera.torchState.observe(owner, light)
         onDispose { camera.torchState.removeObserver(light); camera.clearImageAnalysisAnalyzer(); camera.unbind(); worker.shutdown() }
