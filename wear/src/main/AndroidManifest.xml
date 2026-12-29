@@ -83,6 +83,8 @@
         <!-- Installs the watch face that comes with the app. -->
         <activity android:name=".MusicActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".BeatActivity" android:exported="false" android:taskAffinity="" />
+        <service android:name=".PagesJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity android:name=".JournalActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".CodeActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".TapeActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".PicsActivity" android:exported="false" android:taskAffinity="" />

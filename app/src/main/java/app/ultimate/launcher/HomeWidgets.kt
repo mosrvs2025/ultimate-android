@@ -166,7 +166,19 @@ class HomeWidgets private constructor(context: Context) {
         l.add(j, l.removeAt(i)); save(l)
     }
 
-    private fun save(l: List<PlacedWidget>) { _placed.value = l; prefs.edit().putString("placed", l.joinToString(",") { "${it.id}:${it.heightDp}" }).apply() }
+    /** The widgets and pages as they are kept, for [HomePast]. "-" is a Today page nobody has seen yet. */
+    internal fun pastState() = mapOf("placed" to write(_placed.value), "board" to (_board.value?.let { HomeBoard.encode(it) } ?: "-"), "desk" to DeskPages.encode(_desk.value))
+    /** Puts them back. A widget taken off since then is gone, because Android let go of it; returns how many of those there are. */
+    internal fun goBack(old: Map<String, String>): Int {
+        val placed = decode(old["placed"] ?: return 0); val board = old["board"]?.takeIf { it != "-" }?.let { HomeBoard.decode(it) }; val desk = DeskPages.decode(old["desk"])
+        val all = placed.map { it.id }.toSet() + board.orEmpty().filterIsInstance<BoardItem.Widget>().map { it.id } + DeskPages.widgetIds(desk); val gone = all.filter { info(it) == null }.toSet()
+        save(placed.filter { it.id !in gone }); saveDesk(gone.fold(desk) { d, id -> DeskPages.dropWidget(d, id) })
+        if (board != null) saveBoard(board.filterNot { it is BoardItem.Widget && it.id in gone }) else { _board.value = null; prefs.edit().remove("board").apply() }
+        return gone.size
+    }
+    private fun write(l: List<PlacedWidget>) = l.joinToString(",") { "${it.id}:${it.heightDp}" }
+
+    private fun save(l: List<PlacedWidget>) { _placed.value = l; prefs.edit().putString("placed", write(l)).apply() }
 
     companion object {
         const val HOST_ID = 0x0517

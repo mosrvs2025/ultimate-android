@@ -48,13 +48,14 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **3.96.0**. Change this in the same pull request as the work.
+As of **3.97.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **How it was**: home as it was before each change, and back (`launcher/HomePast.kt`, `LauncherRepo.pastState`, `goBack`). A new home setting is covered once it is in `SettingsCodec.extras`; give it a name in `PastMath`. Also Journal on the watch (`air/PageWire.kt`, wear `JournalActivity.kt`) | `claude/home-back`, [LAUNCHER_LOOKS.md](docs/LAUNCHER_LOOKS.md) | 3.97.0. Not tried on a phone yet |
 | **AI models**: every download on one page (`src/vision/.../models/Models.kt`, `ModelsTool.kt`, `ai/ModelUse.kt`). A new download gets a line in `Models.all` or `MoreModels.all`, and `ModelUse.mark` where it is loaded. Also a QR code on the watch (`air/CodeWire.kt`, wear `CodeActivity.kt`) | `claude/models-page`, [LOCAL_AI.md](docs/LOCAL_AI.md) | 3.96.0. Not tried on a phone yet |
 | **Who said what**: voices told apart in a transcript (`voices/WhoSpoke.kt`, `VoicesUi.kt`), and **Time to go** (`identities/LeaveSoon.kt`, `air/LeaveWire.kt`). Could follow: transcripts without Android's recogniser, lines split where the voice changes | `claude/who-spoke`, [RECORDER.md](docs/RECORDER.md) | 3.95.0. Not tried on a phone yet |
 | **Everyday tools**: cut out and erase (`cutout/`), karaoke (`karaoke/`), old photo fixer (`fix/`), GIFs and memes (`gif/`), QR codes (`qr/`), tuner and metronome (`pitch/`, wear `BeatActivity.kt`). Could follow: words that light up while you sing, drums and bass apart, more faces kept true | `claude/cutout`, [EVERYDAY_TOOLS.md](docs/EVERYDAY_TOOLS.md) | 3.94.0. Not tried on a phone yet |
@@ -72,7 +73,7 @@ As of **3.96.0**. Change this in the same pull request as the work.
 | **His dressing room**: touch the part you want to change, clothes with weight, tricks, sun and moon (`shared/.../orb/Clothes.kt`, `Heaven.kt`, `orb/WardrobeCard.kt`) | `claude/wardrobe` | Written, being tested |
 | **One set of controls** in every screen (`core/alive/Controls.kt`) | `claude/fluid` | Being tested |
 | **One mood, seven centers**: journal, check-ins and chakras joined (`journal/Inner.kt`) | `claude/inner` | Tested here, not on a phone |
-| **Journal**: a page a day or many, a sky of stars, exports that come back in (`journal/`). Next: the sound of what you said kept beside the words, a week put together by his brain, writing from the watch | `claude/journal` | Tested here, not on a phone |
+| **Journal**: a page a day or many, a sky of stars, exports that come back in (`journal/`). Next: the sound of what you said kept beside the words, a week put together by his brain | `claude/journal` | Tested here, not on a phone |
 | **Try it with me**: leads you through what is new, asks how it went, one report (`orb/Tries.kt`, `home/TryPanel.kt`). Next: use what comes back to fix or cut | `claude/try-with-me` | Tested here, not on a phone |
 | **Shift replay**: learns from one-minute lessons what work feels like in a pocket, counts runs and plays a shift back in 3D (`shift/Feel.kt`, `FeelService.kt`, `FeelPanel.kt`). Next: lessons from glasses clips filmed while the phone feels (clips never go into this repository), thoughts said out loud pinned to where and when, correcting a wrong guess on the ribbon, GPS outdoors to put the way on a map | `claude/shift-replay` | Tested with made-up pockets, not at work |
 | Meta glasses | `claude/glasses` | Kotlin upgrade started, not compiled. See below |
@@ -93,10 +94,9 @@ Tried on a phone so far: his brain and his camera, on a closed Galaxy Z Fold6. A
 3. **Keep looking**: he sees when asked since 3.67; next, he says what he sees as you move it. A phone from 2024 answers about one picture in a couple of seconds, so it is within reach.
 4. **Drop-down terminal** from the top edge, over any app: this phone, or a computer over SSH.
 5. **Pipes**: tools joined into one step, like `last video | squeeze | send to my computer`, said in words and shown before it runs.
-6. **Snapshots of home**: go back to how it was yesterday.
-7. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
-8. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
-9. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
+6. **Fold to spin**: the hinge turns the cube, on a phone that folds. Everything also has to work on a narrow closed screen.
+7. Alfie: he asks whether a pattern he noticed is right; the day as a few lines; search by meaning; rules made by talking.
+8. **App pairs**: two apps side by side from one icon. Only worth it on a big screen.
 
 ## Glasses: what is known (read in Meta's docs on 27 December 2026, nothing built)
 

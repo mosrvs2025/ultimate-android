@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "3.97.0" to listOf("", "set:Past#past|Change something on home, come back here after ten minutes and tap Go back to this", "", "journal#wrist-journal|Update your watch, open Journal there and say something, then look here"),
         "3.96.0" to listOf("", "models#models|See what takes the most space, and tap a model for who made it", "", "models|Scroll down and tap Inside the app", "qr#wrist-code|Update your watch, make a code for your guest Wi-Fi, then tap Show on my watch"),
         "3.95.0" to listOf("", "recorder#voices|Open a recording with two people, transcribe it, then tap Find who said what", "", "identities#leave|Under where you are, turn on Tell me when it's about time to go", ""),
         "3.94.0" to listOf("", "cutout#cutout|Pick a photo with somebody in it, touch them, and tap Cut out", "karaoke#karaoke|Get the download, pick a song from your phone, press play and move the slider", "photofix#photofix|Pick a small or old picture, tap Fix it, then drag across to compare", "gif#gif|Pick a video, choose two seconds, turn on There and back and make the GIF", "qr#qr|Tap Scan a code and hold your phone over any code, or make one for your Wi-Fi", "tuner#tuner|Tap Start listening and play one string", "watch|Update your watch, then open Metronome on the globe and tap it"),

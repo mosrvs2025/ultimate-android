@@ -394,3 +394,14 @@ At the top of the list a pull down moves the sheet itself (`DrawerControl`); a f
 (`PullAway`), from its handle, its box or the end of its list. `WholeRows` leaves out a favourite that would be cut in half by the dock.
 
 Checked: `AppLinesTest`, `AppsSheetShotsTest` (renderings). Not checked on a phone: how the pull feels, and the keyboard going away as search is pulled.
+
+## How it was (3.97)
+
+Hold an empty spot on home and tap **Go back to how it was**, or Settings → How it was. Each earlier home is drawn small, with until when you had it, for how long, and what is different now.
+
+- Every half minute home is up, it looks whether anything about it changed: style, favourites, dock, dial, widgets and pages, cards, colours, clock, gestures, hidden apps, app list, search, rules and effects.
+- One that lasted less than ten minutes was only a try, and isn't kept. The last 15 are, for up to 60 days.
+- Going back puts all of it back at once, and what you had goes on top of the list, so Undo always works.
+- Saved looks are never taken away by going back. The wallpaper itself belongs to Android and stays as it is.
+- A widget you took off is gone, because Android let go of it. It is counted, and you add it again.
+- Each person on the phone has their own list. It isn't in a backup.

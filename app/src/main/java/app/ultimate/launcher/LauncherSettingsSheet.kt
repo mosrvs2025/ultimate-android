@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Dock
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.SwipeLeft
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PhoneAndroid
@@ -141,6 +142,8 @@ internal fun LauncherSettingsSheet(
             }
         }
         val current = page
+        val book by repo.past.book.collectAsState(); var wentBack by remember(page) { mutableStateOf<Int?>(null) }
+        androidx.compose.runtime.LaunchedEffect(page) { if (page == SettingsPage.Past) withContext(kotlinx.coroutines.Dispatchers.IO) { repo.notePast() } }
         // Read before it counts as seen, so everything since you last looked is open.
         val news = remember(current == SettingsPage.About) { app.ultimate.home.NewsState(app.ultimate.home.NewsSeen.last(newsFrom)) }
         androidx.compose.runtime.LaunchedEffect(current) { if (current == SettingsPage.About) { app.ultimate.home.NewsSeen.saw(newsFrom); unread = false } }
@@ -150,7 +153,7 @@ internal fun LauncherSettingsSheet(
             if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
             val stage = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * 0.27f).coerceIn(180f, 250f)
             Column(Modifier.widthIn(max = 560.dp).align(Alignment.CenterHorizontally).padding(horizontal = 16.dp, vertical = 8.dp)) { FxStage(shown.effects, shown.accent.a, shown.accent.b, stage.dp) }
-        } else if (current != null && current.launcherOnly && current != SettingsPage.Charging && current != SettingsPage.EdgeGestures) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
+        } else if (current != null && current.launcherOnly && current != SettingsPage.Charging && current != SettingsPage.EdgeGestures && current != SettingsPage.Past) StudioHeader(current, shown, s, live, onApply = apply, onUndo = { onDraft(null) }, onShuffle = { onDraft(LookStudio.shuffle(shown, kotlin.random.Random.Default)) }, onPeek = peek, edit = edit)
         else if (pending) PendingBar(shown.ink, onApply = apply, onUndo = { onDraft(null) }, onPeek = peek)
         if (current == null) SettingsHub(repo, ultimate, shown, pending, live, pages, launcher, hubList) { onPage(it) }
         else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).testTag(SettingsTags.PAGE), verticalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(bottom = 28.dp)) {
@@ -165,6 +168,7 @@ internal fun LauncherSettingsSheet(
                 SettingsPage.Charging -> item { androidx.compose.material3.MaterialTheme(androidx.compose.material3.darkColorScheme()) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides Color.White) { app.ultimate.glow.GlowControls() } } }
                 SettingsPage.EdgeGestures -> item { app.ultimate.edge.EdgeSettingsPage() }
                 SettingsPage.Search -> searchItems(shown, edit)
+                SettingsPage.Past -> pastItems(repo, allApps, cardData, s, book, wentBack) { p -> lightTick(); onDraft(null); wentBack = repo.goBack(p) }
                 SettingsPage.About, SettingsPage.Setup, SettingsPage.Updates, SettingsPage.App, SettingsPage.Export, SettingsPage.Crashes, SettingsPage.Licences ->
                     if (ultimate != null) appSectionItems(current, ultimate, shown.ink, shown.inkB, news, onPage)
             }
@@ -192,6 +196,7 @@ private fun pageIcon(p: SettingsPage) = when (p) {
     SettingsPage.Charging -> Icons.Rounded.Bolt
     SettingsPage.EdgeGestures -> Icons.Rounded.SwipeLeft
     SettingsPage.Search -> Icons.Rounded.Search
+    SettingsPage.Past -> Icons.Rounded.History
     SettingsPage.About -> Icons.Rounded.NewReleases
     SettingsPage.Setup -> Icons.Rounded.VerifiedUser
     SettingsPage.Updates -> Icons.Rounded.SystemUpdate
