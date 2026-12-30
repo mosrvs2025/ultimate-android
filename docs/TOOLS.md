@@ -1,11 +1,12 @@
 # Every tool
 
-**73** in Ultimate+, **55** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**74** in Ultimate+, **56** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
 | **AI models** | What each download is for, how much space it takes, and removing it | yes |
 | **Air control** | Control your phone with hand gestures, from across the room | yes |
+| **Air Strings** | Pull glowing strings between your hands and play them |  |
 | **Alfie** | His outfits, name and personality, and what he does over your apps | yes |
 | **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |
 | **Back up and restore** | Everything you'd miss, in one locked file | yes |
@@ -15,7 +16,7 @@
 | **Clean up** | Swipe, de-duplicate and free space | yes |
 | **Clipboard** | Everything you copied, kept and searchable | yes |
 | **Cut out and erase** | Touch a thing in a photo to lift it out or make it vanish. No watermark, nothing uploaded | yes |
-| **Cymatics** | See sound: sand, light and water shaped by the tones around you |  |
+| **Cymatics** | See sound: sand, light and water shaped by the tones around you | yes |
 | **Declutter** | Drop unused apps and ones Ultimate already does | yes |
 | **Drive** | Drive mode with big buttons, your speed and a dash cam that keeps the clip when something happens | yes |
 | **Echo** | Feel movement near the phone, with sound you can't hear | yes |

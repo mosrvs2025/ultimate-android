@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.3.0
+- You can play strings in the air now. Open Air Strings, lean the phone on something, pinch with both hands and pull a glowing string out of nothing. Flick it with a finger and it sounds.
+- Longer is lower, like a real string. Pinch an end to move it while it rings and the note changes. Push the ends together and it's gone.
+- Harp, guitar or glass. Always fits lets no wrong note through, so whatever you play sounds good.
+- One hand full? Tap Five strings and flick with the other, or stroke across the screen. The camera only looks for hands, and nothing is recorded.
+- A harp on your wrist: open Strings on the watch and stroke up or down. You feel every string, and the crown moves the notes. Watch 1.51.0.
+
 ## 4.2.0
 - Ask me for a number and you get the number, exactly and right away.
 - How long did I sleep, how many steps, how long was I on my phone: your phone reads it from its own records and compares it with your usual. I only add a few words.
