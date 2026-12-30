@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.4.0
+- Draw an instrument in the air and it's real. Air Strings is Air Band now: pinch and draw with one hand. A line is a string, a circle a drum, a box a piano, a triangle a bell, a zigzag a marimba. You see what it becomes before you let go.
+- Draw a curve and it sings. Trace it with a finger: higher up is higher, and it holds the note for as long as you stay.
+- Build a whole song by yourself. Hold a finger in the Loop ring, play, hold it there again to close it, then play on top. It finds your beat and tidies it up.
+- More than one string works better: a pinch that wobbles holds on, a relaxed hand no longer drags strings around, and starting near an old string makes a new one. Every new string gets its own note.
+- Pinch anything to move it, with both hands to make it bigger, or drag it out of the picture to throw it away. Your band is still there next time.
+- Air drums on your wrist: open Drums on the watch and swing down. Turn your wrist for boom, snap or ding. Watch 1.52.0.
+
 ## 4.3.0
 - You can play strings in the air now. Open Air Strings, lean the phone on something, pinch with both hands and pull a glowing string out of nothing. Flick it with a finger and it sounds.
 - Longer is lower, like a real string. Pinch an end to move it while it rings and the note changes. Push the ends together and it's gone.

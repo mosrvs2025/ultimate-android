@@ -34,7 +34,7 @@ class AirStringsTest {
         assertTrue(p.h.strings.single().hz > low * 1.5f); assertTrue("you hear the new note", heard.any { it.soft }); p.see(hand(Spot(0.35f, 0.4f), 0.15f)); assertEquals(1, p.h.strings.size) }
     @Test fun pushedTogetherItGoes() { val p = Play(); p.pull(Spot(0.1f, 0.4f), Spot(0.6f, 0.4f)); repeat(12) { p.see() }; repeat(6) { p.see(hand(Spot(0.6f, 0.4f))) }; for (i in 1..30) p.see(hand(Spot(0.6f - i * 0.0155f, 0.4f))); repeat(4) { p.see(hand(Spot(0.135f, 0.4f))) }; p.see(hand(Spot(0.135f, 0.4f), 0.15f)); assertTrue(p.h.strings.isEmpty()) }
     @Test fun aHandThatLeavesLetsGo() { val p = Play(); repeat(6) { p.see(hand(Spot(0.3f, 0.4f)), hand(Spot(0.4f, 0.4f))) }; for (i in 1..10) p.see(hand(Spot(0.3f - i * 0.02f, 0.4f)), hand(Spot(0.4f + i * 0.02f, 0.4f))); assertTrue(p.h.strings.single().making); p.see(); assertTrue("a missed picture is nothing", p.h.strings.single().making)
-        repeat(10) { p.see() }; assertFalse(p.h.strings.single().making) }
+        repeat(20) { p.see() }; assertFalse(p.h.strings.single().making) }
     @Test fun strummingPlaysThemAll() { val h = AirHarp(); h.ready(0.75f); assertEquals(5, h.strings.size); assertEquals(5, h.strings.map { it.hz }.distinct().size); assertEquals(h.strings.map { it.id }.toSet(), h.touch(Spot(0.37f, 0.05f), Spot(0.38f, 0.95f), 40, 5_000).map { it.id }.toSet()); assertTrue(h.touch(Spot(0.37f, 0.95f), Spot(0.38f, 0.05f), 40, 5_020).isEmpty())
         h.undo(); assertEquals(4, h.strings.size); repeat(9) { h.add(Spot(0.1f, 0.1f), Spot(0.5f, 0.1f)) }; assertEquals(AirHarp.MOST, h.strings.size) }
 
