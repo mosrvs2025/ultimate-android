@@ -133,7 +133,7 @@ private class Tone { @Volatile var on = false; @Volatile private var run = true
 private fun flash(c: Context): Pair<CameraManager, String>? = runCatching { val m = c.getSystemService(CameraManager::class.java); m.cameraIdList.firstOrNull { m.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.FLASH_INFO_AVAILABLE) == true && m.getCameraCharacteristics(it).get(android.hardware.camera2.CameraCharacteristics.LENS_FACING) == android.hardware.camera2.CameraCharacteristics.LENS_FACING_BACK }?.let { m to it } }.getOrNull()
 
 @Composable
-private fun Send() { val c = LocalContext.current; val view = LocalView.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val torch = remember { flash(c) }
+private fun ColumnScope.Send() { val c = LocalContext.current; val view = LocalView.current; val scope = rememberCoroutineScope(); val focus = LocalFocusManager.current; val torch = remember { flash(c) }
     var words by remember { mutableStateOf("SOS") }; var way by remember { mutableStateOf(if (torch != null) Way.Light else Way.Screen) }; var speed by remember { mutableIntStateOf(8) }; var again by remember { mutableStateOf(false) }
     var going by remember { mutableStateOf(false) }; var at by remember { mutableIntStateOf(-1) }; var said by remember { mutableStateOf<String?>(null) }; val phones = remember { MorseTo.phones() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { going = false }; DisposableEffect(going) { view.keepScreenOn = going; onDispose { view.keepScreenOn = false } }
@@ -178,7 +178,7 @@ internal fun squares(p: ImageProxy, out: FloatArray, across: Int, down: Int) { v
     for (k in out.indices) if (n[k] > 0) out[k] = sum[k] / n[k] }
 
 @Composable
-private fun Read() { val c = LocalContext.current; val view = LocalView.current; var how by remember { mutableIntStateOf(0) }; val log = remember { MorseLog() }; val seen = remember { MorseLog(45) }; var heard by remember { mutableStateOf<MorseRead.Heard?>(null) }; var level by remember { mutableFloatStateOf(0f) }; var pitch by remember { mutableStateOf<Int?>(null) }; var said by remember { mutableStateOf<String?>(null) }; var spot by remember { mutableIntStateOf(-1) }
+private fun ColumnScope.Read() { val c = LocalContext.current; val view = LocalView.current; var how by remember { mutableIntStateOf(0) }; val log = remember { MorseLog() }; val seen = remember { MorseLog(45) }; var heard by remember { mutableStateOf<MorseRead.Heard?>(null) }; var level by remember { mutableFloatStateOf(0f) }; var pitch by remember { mutableStateOf<Int?>(null) }; var said by remember { mutableStateOf<String?>(null) }; var spot by remember { mutableIntStateOf(-1) }
     val now = if (how == 2) seen else log; fun may(p: String) = c.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) how = 1 else said = "It needs the microphone to hear beeps. Nothing is recorded." }
     val cam = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) how = 2 else said = "It needs the camera to see a light blink. Nothing is saved." }
@@ -210,7 +210,7 @@ internal fun ColumnScope.ReadFace(how: Int, heard: MorseRead.Heard?, level: Floa
 // ---- tapping ----
 
 @Composable
-private fun TapIt() { val c = LocalContext.current; val log = remember { MorseLog(15) }; var heard by remember { mutableStateOf<MorseRead.Heard?>(null) }; val shaker = remember { c.getSystemService(Vibrator::class.java) }; val scope = rememberCoroutineScope(); var said by remember { mutableStateOf<String?>(null) }; val phones = remember { MorseTo.phones() }
+private fun ColumnScope.TapIt() { val c = LocalContext.current; val log = remember { MorseLog(15) }; var heard by remember { mutableStateOf<MorseRead.Heard?>(null) }; val shaker = remember { c.getSystemService(Vibrator::class.java) }; val scope = rememberCoroutineScope(); var said by remember { mutableStateOf<String?>(null) }; val phones = remember { MorseTo.phones() }
     var here by remember { mutableStateOf(true) }; LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { here = false }; LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { here = true }; var tone by remember { mutableStateOf<Tone?>(null) }; var down by remember { mutableStateOf(false) }
     DisposableEffect(here) { tone = if (here) Tone() else null; onDispose { tone?.close(); tone = null } }
     LaunchedEffect(here) { if (here) while (true) { if (!log.empty) heard = log.read(SystemClock.elapsedRealtime()); delay(80) } }
