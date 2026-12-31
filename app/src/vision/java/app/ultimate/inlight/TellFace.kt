@@ -76,7 +76,7 @@ internal fun TellFace(trip: Trip, end: LightEngine.End, facts: String, before: L
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { if (clip != null) done() }; DisposableEffect(Unit) { onDispose { clip?.stop() } }
     if (at == Telling.Draw) { DrawFace({ at = if (words.isBlank() && voice == null) Telling.Ask else Telling.Story }) { drawn = it; at = Telling.Story }; return }
     if (at != Telling.Story) TalkFace(at, end, facts, why, { level }, seconds, { if (at == Telling.Ask) talk() else if (at == Telling.Listening) done() }, { at = Telling.Story }, { at = Telling.Draw }, onSkip)
-    else StoryFace(trip, words, { words = it }, alfie, thinking, drawn, mood, { mood = it }, voice, why ?: said, stopped, { at = Telling.Draw }, onSkip) { val told = Told.of(words); onSave(mood, words, alfie, drawn ?: if (told.shapes.isEmpty() && told.inks.isEmpty()) null else picture(told.shapes, inks(told, trip)), voice) } }
+    else StoryFace(trip, words, { words = it }, alfie, thinking, drawn, mood, { mood = it }, voice, why ?: said, stopped, { story(words) }, { at = Telling.Draw }, onSkip) { val told = Told.of(words); if (told.bad != null && !stopped) { story(words); return@StoryFace }; onSave(mood, words, alfie, drawn ?: if (told.shapes.isEmpty() && told.inks.isEmpty()) null else picture(told.shapes, inks(told, trip)), voice) } }
 
 private fun inks(t: Told, trip: Trip) = t.inks.map { Color(it.argb) }.ifEmpty { trip.inks }
 
@@ -93,13 +93,13 @@ internal fun TalkFace(at: Telling, end: LightEngine.End, facts: String, why: Str
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun StoryFace(trip: Trip, words: String, onWords: (String) -> Unit, alfie: String?, thinking: Boolean, drawn: Bitmap?, mood: Int?, onMood: (Int?) -> Unit, voice: File?, note: String?, stopped: Boolean, onDraw: () -> Unit, onSkip: () -> Unit, onSave: () -> Unit) { val c = LocalContext.current; val told = remember(words) { Told.of(words) }; val seen = told.shapes.isNotEmpty() || told.inks.isNotEmpty()
+internal fun StoryFace(trip: Trip, words: String, onWords: (String) -> Unit, alfie: String?, thinking: Boolean, drawn: Bitmap?, mood: Int?, onMood: (Int?) -> Unit, voice: File?, note: String?, stopped: Boolean, onTell: () -> Unit, onDraw: () -> Unit, onSkip: () -> Unit, onSave: () -> Unit) { val c = LocalContext.current; val told = remember(words) { Told.of(words) }; val seen = told.shapes.isNotEmpty() || told.inks.isNotEmpty()
     Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal = 18.dp)) { Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), Arrangement.spacedBy(12.dp)) {
         if (drawn != null || seen) Box(Modifier.fillMaxWidth().padding(top = 12.dp).aspectRatio(1.05f).clip(RoundedCornerShape(32.dp)).background(Color(0xFF05040C)), Alignment.Center) { if (drawn != null) Image(drawn.asImageBitmap(), "Your drawing", Modifier.fillMaxSize()) else Moving(told.shapes, inks(told, trip), Modifier.fillMaxSize()) }
         else Spacer(Modifier.height(20.dp))
         if (alfie != null || thinking) Row(verticalAlignment = Alignment.CenterVertically) { BuddyFace(Buddy.look(c), if (thinking) Mood.Thinking else if (stopped) Mood.Calm else Mood.Happy, Modifier.size(58.dp)); Text(alfie ?: "Let me think about that", Modifier.padding(start = 12.dp).weight(1f), color = if (stopped) Gold else Pale, fontSize = 17.sp, lineHeight = 24.sp) }
         note?.let { Text(it, color = Gold, fontSize = 14.sp) }
         OutlinedTextField(words, onWords, Modifier.fillMaxWidth(), textStyle = TextStyle(color = Pale, fontSize = 16.sp, lineHeight = 23.sp), label = { Text(if (voice != null) "What you said" else "What you saw") })
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { voice?.let { HearIt(it) }; TextButton(onDraw) { Text(if (drawn == null) "Draw it instead" else "Draw it again") } }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { if (alfie == null && !thinking && words.isNotBlank()) app.ultimate.core.alive.OutlinedButton(onTell) { Text("Tell Alfie") }; voice?.let { HearIt(it) }; TextButton(onDraw) { Text(if (drawn == null) "Draw it instead" else "Draw it again") } }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Rough", "Low", "Okay", "Good", "Great").forEachIndexed { i, t -> FilterChip(mood == i + 1, { onMood(if (mood == i + 1) null else i + 1) }, { Text(t, fontSize = 13.sp) }) } } }
         Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) { Button(onSave, Modifier.weight(1f), enabled = words.isNotBlank() || drawn != null || voice != null || mood != null) { Text("Keep it") }; TextButton(onSkip) { Text("Don't keep") } } } }
