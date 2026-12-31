@@ -2,6 +2,8 @@
 
 Two phones, up to four, that act as one screen. Under Senses, in Ultimate+.
 
+![The code a friend scans](screenshots/glass-invite.png) ![Heartbeat on the watch](screenshots/watch-pulse.png)
+
 ## Joining
 
 One phone opens One Glass and shows a code. The others scan it with their camera and tap Join in the browser: any phone, tablet or computer, no app.

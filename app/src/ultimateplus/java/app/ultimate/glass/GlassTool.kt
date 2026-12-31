@@ -166,11 +166,11 @@ private val SOFT = Color(0xFFD6CDF2); private val MINT = Color(0xFF7DF3E6)
     Column(modifier.padding(20.dp).widthIn(max = 420.dp).fillMaxWidth().background(Color(0xE6140D30), RoundedCornerShape(32.dp)).verticalScroll(rememberScrollState()).padding(22.dp), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         Text(if (guests > 0) "One more?" else "Play with someone", color = Color.White, fontSize = 26.sp, lineHeight = 30.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
         if (join != null) { Text("1. They scan this to join your phone's own network", color = SOFT, fontSize = 15.sp, textAlign = TextAlign.Center); QrCode(CarNet.qr(join), Modifier.size(136.dp)); Text("2. Then this, to play", color = SOFT, fontSize = 15.sp, textAlign = TextAlign.Center) }
-        else Text("They scan this with their camera. Any phone works, and they don't need the app.", color = SOFT, fontSize = 15.sp, textAlign = TextAlign.Center)
+        else if (address != null) Text("They scan this with their camera. Any phone works, and they don't need the app.", color = SOFT, fontSize = 15.sp, textAlign = TextAlign.Center)
         if (address != null) { QrCode(address, Modifier.size(if (join != null) 136.dp else 188.dp)); Text(address.removePrefix("http://"), color = MINT, fontSize = 14.sp, fontFamily = FontFamily.Monospace, textAlign = TextAlign.Center) }
         else Text(if (up) "This phone isn't on Wi-Fi" else "Couldn't open a door for the other phone. Close this and try again.", color = Color.White, fontSize = 16.sp, textAlign = TextAlign.Center)
         if (wrong != null) Text(wrong, color = Color(0xFFFF9BB5), fontSize = 14.sp, textAlign = TextAlign.Center)
-        if (join == null) { Text("Both on the same Wi-Fi. Nothing goes through the internet.", color = SOFT, fontSize = 13.sp, textAlign = TextAlign.Center); TextButton(onOwn, enabled = !starting) { Text(if (starting) "Making a network…" else "No shared Wi-Fi? Use this phone's own", color = MINT, textAlign = TextAlign.Center) } }
+        if (join == null) { Text(if (address != null) "Both on the same Wi-Fi. Nothing goes through the internet." else "Join the same Wi-Fi as the other phone, or make one here.", color = SOFT, fontSize = 13.sp, textAlign = TextAlign.Center); TextButton(onOwn, enabled = !starting) { Text(if (starting) "Making a network…" else "No shared Wi-Fi? Use this phone's own", color = MINT, textAlign = TextAlign.Center) } }
         Button(onDone) { Text(if (guests > 0) "Back to it" else "Try it alone") }
     }
 }
