@@ -57,6 +57,7 @@ import app.ultimate.core.ToolLaunch
 import app.ultimate.core.alive.Button
 import app.ultimate.core.alive.IconButton
 import app.ultimate.core.alive.TextButton
+import app.ultimate.health.LiveHeart
 import app.ultimate.mesh.CarNetwork
 import app.ultimate.mesh.carNetPermission
 import app.ultimate.mesh.home.CarNet
@@ -114,6 +115,7 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
     @JavascriptInterface fun send(to: Int, text: String, moment: Boolean) = server.send(to, text, moment)
     @JavascriptInterface fun people(n: Int) { main.post { people.invoke(n) } }
 
+    fun heart(bpm: Int) = run("glassHeart($bpm)")
     fun listen() { for (t in listOf(Sensor.TYPE_GRAVITY, Sensor.TYPE_LINEAR_ACCELERATION)) sensors?.getDefaultSensor(t)?.let { sensors.registerListener(this, it, 10_000, main) } }
     fun deaf() { sensors?.unregisterListener(this) }
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
@@ -131,6 +133,8 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
     var up by remember { mutableStateOf(false) }; var address by remember { mutableStateOf<String?>(null) }
     // Asked again now and then, for as long as the code is showing: Wi-Fi may come and go.
     LaunchedEffect(asking, here, hosting) { while (asking && here) { address = if (up) GlassFiles.address(c, hosting != null)?.let { "http://$it:${link.server.port}/${link.server.code}/" } else null; kotlinx.coroutines.delay(2_000) } }
+    // Your pulse, while the watch has its Heartbeat page open. It stays on this phone and the screens that are playing.
+    LaunchedEffect(here) { if (here) LiveHeart.bpm.collect { h -> if (h != null && System.currentTimeMillis() - h.second < 6_000) link.heart(h.first) } }
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) { mine = true; net.host() } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { here = true; link.listen(); link.web?.onResume() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { here = false; link.deaf(); link.web?.onPause() }

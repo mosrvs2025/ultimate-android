@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.6.0
+- Two phones can be one screen now. Open One Glass, let a friend scan the code, put the tops together, and throw me across. They don't need the app.
+- Lying another way? Draw one line across both phones and they know how they lie: side by side, upside down, however. Up to four can join.
+- Play Hockey against each other with me as the puck, or Pour: tip your phone and the liquid runs into the other one.
+- Shockwave rolls from screen to screen when you thump the table. Fireflies slowly learn to blink together. In Surround each phone plays its own part of the song.
+- Heartbeat: open it on your watch and every screen in One Glass beats with your pulse. Without a watch, tap along. Watch 1.54.0.
+
 ## 4.5.0
 - Your phone is a skateboard now, and I ride it. Open Skate, tilt to steer, swipe down to push. Flick the phone over and I do a kickflip.
 - Skate on a big screen: tap Big screen and open the address on a computer, a TV or another phone. It's drawn there in 3D while the phone in your hands is the board. Same Wi-Fi, no internet.

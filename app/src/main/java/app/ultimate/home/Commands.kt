@@ -69,6 +69,7 @@ object Commands {
         listOf("record screen", "screen recorder", "screen recording", "record my screen", "film", "video camera", "background video", "capture") to Action("capture", "Record my screen or film", "Capture", "capture"),
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
         listOf("qr", "qr code", "scan qr", "scan code", "make a qr code", "wifi code", "barcode") to Action("qr", "Read or make a QR code", "QR codes", "qr"),
+        listOf("one glass", "connect two phones", "play with a friend", "two phones", "multiplayer", "air hockey", "table hockey", "fireflies", "shockwave", "play together") to Action("glass", "Two phones become one screen", "One Glass", "glass"),
         listOf("skate", "skateboard", "let's skate", "go skating", "kickflip", "skate game", "play skate", "phone skateboard") to Action("skate", "Your phone is the board", "Skate", "skate"),
         listOf("air band", "air strings", "strings", "harp", "air drums", "draw an instrument", "play in the air", "guitar in the air", "air guitar", "theremin", "play music with my hands") to Action("air-strings", "Draw instruments in the air and play them", "Air Band", "air-strings"),
         listOf("cymatics", "chladni", "sound visualizer", "visualizer", "sand plate", "see sound", "tone generator") to Action("cymatics", "See sound as shapes in sand, light or water", "Cymatics", "cymatics"),

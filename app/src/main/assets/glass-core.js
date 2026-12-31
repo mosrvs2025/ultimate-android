@@ -46,7 +46,7 @@ const Core = (() => {
   function hold(b, places, back) { let near = null, far = 1e18; for (const q of places) { const x = clamp(b.x, q[0], q[2]), y = clamp(b.y, q[1], q[3]), d = (x - b.x) ** 2 + (y - b.y) ** 2; if (d === 0) return 0; if (d < far) { far = d; near = [x, y]; } }
     if (!near) return 0; const d = Math.sqrt(far), nx = (near[0] - b.x) / d, ny = (near[1] - b.y) / d, v = b.vx * nx + b.vy * ny; b.x = near[0]; b.y = near[1]; if (v >= 0) return 0; b.vx -= (1 + back) * v * nx; b.vy -= (1 + back) * v * ny; return -v; }
 
-  const MODES = ['space', 'pour', 'hockey', 'ripple', 'flies', 'band'], ORBS = 11, DROPS = 110, WIN = 7, MALLET = 36, PUCK = 27;
+  const MODES = ['space', 'pour', 'hockey', 'ripple', 'flies', 'band', 'heart'], ORBS = 11, DROPS = 110, WIN = 7, MALLET = 36, PUCK = 27;
   class World {
     constructor(w, h) { this.ds = [{id: 0, a: 0, x: 0, y: 0, w, h, seat: 0, lined: false}]; this.mode = 'space'; this.t = 0; this.touch = new Map(); this.said = []; this.g = 0; this.fall = [0, 1]; this.salt = 7; this.begin(); }
     rnd() { this.salt = (this.salt * 16807) % 2147483647; return this.salt / 2147483647; }
@@ -67,6 +67,7 @@ const Core = (() => {
       if (m === 'pour') for (let i = 0; i < DROPS; i++) this.b.push({x: 24 + (i % 10) * (d.w - 48) / 9, y: d.h - 24 - Math.floor(i / 10) * 24, vx: 0, vy: 0, r: 13, c: 1 + Math.floor(i / 10) % 4});
       if (m === 'hockey') { this.b.push({x: 0, y: 0, vx: 0, vy: 0, r: PUCK, c: 0}); for (const p of this.sides()) this.b.push({x: 0, y: 0, vx: 0, vy: 0, r: MALLET, c: p ? 2 : 1}); this.serve(1); }
       if (m === 'flies') for (const e of this.ds) this.flies(e);
+      if (m === 'heart') this.hearts = this.hearts || [];
       if (m === 'band') this.from = this.t + 600; }
     flies(d) { const q = rect(d); for (let i = 0; i < 9; i++) this.b.push({x: q[0] + 26 + this.rnd() * (q[2] - q[0] - 52), y: q[1] + 60 + this.rnd() * (q[3] - q[1] - 120), vx: 0, vy: 0, r: 5, c: 4, f: this.rnd(), n: .52 + this.rnd() * .1, d: d.id}); this.calm = 0; }
 
@@ -97,17 +98,21 @@ const Core = (() => {
       for (const b of this.b) { b.f += (b.n + this.calm * .34 * r * Math.sin(at - b.f * TURN) + this.calm * .05) * dt; if (b.f >= 1) { b.f -= 1; many++; lit = b; } const w = this.t / 1000 + b.n * 90; b.vx = Math.sin(w * .7) * 12; b.vy = Math.cos(w * .9) * 12; for (const [, v] of this.touch) { const dx = b.x - v.x, dy = b.y - v.y, l = hypot(dx, dy); if (l < 120 && l > 0) { b.vx += dx / l * (120 - l) * 5; b.vy += dy / l * (120 - l) * 5; b.f = (b.f + this.rnd() * dt * 3) % 1; this.calm = Math.min(this.calm, .25); } } b.x += b.vx * dt; b.y += b.vy * dt; hold(b, this.room(8), 0); }
       if (lit) this.tell('blink', lit.x, lit.y, many / n); }
 
+    /** A heart on screen [id] beats this often a minute: felt by a watch, or tapped by a finger. Only how fast is known, not the very moment. */
+    pulse(id, bpm, how) { if (!(bpm >= 25 && bpm <= 240)) return; this.hearts = this.hearts || []; let h = this.hearts.find(q => q.d === id); if (!h) this.hearts.push(h = {d: id, p: 0}); if (how === 'tap' && h.how === 'watch' && this.t - h.at < 12000) return; h.bpm = bpm; h.how = how; h.at = this.t; this.g++; }
+    beat(dt) { this.hearts = (this.hearts || []).filter(h => this.dev(h.d) && (h.how !== 'watch' || this.t - h.at < 20000)); for (const h of this.hearts) { h.p += h.bpm / 60 * dt; if (h.p >= 1) { h.p -= 1; const q = rect(this.dev(h.d)); this.tell('beat', (q[0] + q[2]) / 2, (q[1] + q[3]) / 2, .6, {who: h.d}); } } }
+    tapped(id) { this.taps = this.taps || {}; const l = this.taps[id] = (this.taps[id] || []).filter(t => this.t - t < 2600); l.push(this.t); while (l.length > 5) l.shift(); if (l.length > 2) this.pulse(id, Math.round(60000 * (l.length - 1) / (l[l.length - 1] - l[0])), 'tap'); }
     /** A finger on screen [id]: k is down, move or up, at its own point p. */
-    finger(id, i, k, px, py) { const d = this.dev(id); if (!d) return; const q = id + '/' + i; if (k === 'up') { this.touch.delete(q); return; } const p = out(d, clamp(px, 0, d.w), clamp(py, 0, d.h)), was = this.touch.get(q); if (was) { was.x = p[0]; was.y = p[1]; } else if (k === 'down') { this.touch.set(q, {x: p[0], y: p[1], on: null}); if (this.mode === 'ripple') this.thump(p[0], p[1], .7); if (this.mode === 'band') this.tell('swap', p[0], p[1], .5, {who: id}); if (this.mode === 'hockey' && this.over && this.t - this.over.at > 1200) this.begin(); } }
+    finger(id, i, k, px, py) { const d = this.dev(id); if (!d) return; const q = id + '/' + i; if (k === 'up') { this.touch.delete(q); return; } const p = out(d, clamp(px, 0, d.w), clamp(py, 0, d.h)), was = this.touch.get(q); if (was) { was.x = p[0]; was.y = p[1]; } else if (k === 'down') { this.touch.set(q, {x: p[0], y: p[1], on: null}); if (this.mode === 'ripple') this.thump(p[0], p[1], .7); if (this.mode === 'heart') this.tapped(id); if (this.mode === 'band') this.tell('swap', p[0], p[1], .5, {who: id}); if (this.mode === 'hockey' && this.over && this.t - this.over.at > 1200) this.begin(); } }
     thump(x, y, p) { this.waves.push({x, y, p, r: 0}); if (this.waves.length > 6) this.waves.shift(); this.tell('ripple', x, y, p); }
     /** The wave rolls over the table, and whatever it reaches is thrown on. */
     roll(dt) { for (const w of this.waves) { const was = w.r; w.r += 820 * dt; for (const b of this.b) { const dx = b.x - w.x, dy = b.y - w.y, l = hypot(dx, dy); if (l >= was && l < w.r) { const f = 900 * w.p * Math.exp(-w.r / 900) / Math.sqrt(b.r / 24); b.vx += dx / (l || 1) * f; b.vy += dy / (l || 1) * f; } } } this.waves = this.waves.filter(w => w.r < 2600); }
     /** On by [ms]; small steps, so nothing fast gets through a wall. */
-    step(ms) { if (!(ms > 0)) return; ms = Math.min(ms, 100); const n = Math.max(1, Math.ceil(ms / 6)); for (let i = 0; i < n; i++) { this.t += ms / n; const dt = ms / n / 1000; if (this.mode === 'space') this.space(dt); else if (this.mode === 'ripple') { this.roll(dt); this.space(dt); } else if (this.mode === 'pour') this.pour(dt); else if (this.mode === 'hockey') this.hockey(dt); else if (this.mode === 'flies') this.fly(dt); } }
+    step(ms) { if (!(ms > 0)) return; ms = Math.min(ms, 100); const n = Math.max(1, Math.ceil(ms / 6)); for (let i = 0; i < n; i++) { this.t += ms / n; const dt = ms / n / 1000; if (this.mode === 'space') this.space(dt); else if (this.mode === 'ripple') { this.roll(dt); this.space(dt); } else if (this.mode === 'pour') this.pour(dt); else if (this.mode === 'hockey') this.hockey(dt); else if (this.mode === 'flies') this.fly(dt); else if (this.mode === 'heart') this.beat(dt); } }
     /** Everything another screen needs for this moment. */
     now() { const s = {k: 's', t: Math.round(this.t), g: this.g, b: []}; for (const b of this.b) s.b.push(Math.round(b.x * 10) / 10, Math.round(b.y * 10) / 10); if (this.mode === 'flies') s.f = this.b.map(b => Math.round(b.f * 100) / 100); return s; }
     /** And what changes only now and then. */
-    all() { return {k: 'w', mode: this.mode, ds: this.ds.map(({id, a, x, y, w, h, seat, lined}) => ({id, a, x, y, w, h, seat, lined})), g: this.g, r: this.b.map(b => Math.round(b.r)), c: this.b.map(b => b.c), score: this.score, over: this.over, from: this.from || 0}; }
+    all() { return {k: 'w', mode: this.mode, ds: this.ds.map(({id, a, x, y, w, h, seat, lined}) => ({id, a, x, y, w, h, seat, lined})), g: this.g, r: this.b.map(b => Math.round(b.r)), c: this.b.map(b => b.c), score: this.score, over: this.over, from: this.from || 0, hearts: (this.hearts || []).map(({d, bpm, how}) => ({d, bpm, how}))}; }
   }
 
   /** Where things were at time [t], from the pictures that came in; a little ahead when none has come yet. Both screens ask for the same moment, so nothing breaks at the seam. */
