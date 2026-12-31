@@ -1,6 +1,6 @@
 # Every tool
 
-**77** in Ultimate+, **58** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**82** in Ultimate+, **60** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -29,12 +29,15 @@
 | **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
 | **Hologram** | Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box | yes |
 | **Home screen** | A calm home with a liquid letter rail | yes |
+| **Inner light** | Close your eyes and let the flashlight paint patterns. It finds your speed and keeps what you saw | yes |
 | **Journal** | Write, talk or tap your day. Every day you do becomes a star | yes |
 | **Karaoke** | Take the voice out of any song and sing it yourself, or keep only the voice |  |
 | **Keepsakes** | Moments you saved, still beating | yes |
 | **Keyboard** | Your own keyboard, in every app | yes |
 | **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
 | **Living Frame** | A phone on its charger becomes a picture frame you can send photos to | yes |
+| **Morse code** | Send words with light, sound or buzzes, and read them back with the microphone or camera. No network needed | yes |
+| **Motion by radio** | Two phones lie still and notice someone moving between them, without a camera. An experiment |  |
 | **Movement** | Distance, laps and pace from your sensors, checked against each other |  |
 | **My shift** | Your steps, hours and jobs at work | yes |
 | **Network scanner** | Every device on your Wi-Fi and what it exposes |  |
@@ -61,6 +64,7 @@
 | **Sensors** | Every sensor in your phone, live | yes |
 | **Skate** | Your phone is the board | yes |
 | **Sound meter** | See your sound. Save and compare your space. | yes |
+| **Sound sessions** | Stereo tones with a slow swell and optional watch rhythm |  |
 | **Spatial** | Your watch's distance, Wi-Fi map, and the places you're in | yes |
 | **Squeeze** | Make a video smaller to save space or send it, without editing it | yes |
 | **SSH and SFTP** | Approved computers only |  |
@@ -77,6 +81,7 @@
 | **Tuner and metronome** | Tune a guitar, bass, ukulele, violin or your voice, and keep the beat, also on your wrist | yes |
 | **Video to audio** | Pull the sound out of a video as MP3, plus cut, convert, speed up and join audio | yes |
 | **Walk with friends** | Tell your friends in Discord or Telegram when you start walking |  |
+| **Walkie-talkie** | Hold Alfie and talk. Your voice comes out of your other phones, at home or far away |  |
 | **Watch** | Control the phone from your watch: flick, twist and shake, or tap its buttons |  |
 | **Whisper** | Your phones find and message each other by sound, with no network |  |
 | **World Scan** | Walk a street, map it in 3D, and improve it every time you return |  |
