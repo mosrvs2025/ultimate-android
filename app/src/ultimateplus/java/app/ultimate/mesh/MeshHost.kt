@@ -4,6 +4,8 @@ import app.ultimate.R
 import app.ultimate.room.EyeHelp
 
 import android.content.Context
+import app.ultimate.stir.StirBeacon
+import app.ultimate.stir.StirMark
 import app.ultimate.talk.TalkHub
 import android.os.Build
 import app.ultimate.UltimateApp
@@ -54,6 +56,8 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
             val action = args["do"].orEmpty(); check(AirActions.CHOICES.any { it.first == action }) { "this phone doesn't know that spell" }
             WatchWand.perform(app as UltimateApp, action); return mapOf("ok" to "1")
         }
+        if (cmd == Cmd.STIR) { check(accepts()) { "it isn't taking anything from your devices" }; when { args["stop"] == "1" -> { StirBeacon.stop(); return mapOf("ok" to "1") }; args["look"] == "1" -> return mapOf("levels" to StirBeacon.levels()); args["again"] == "1" -> { StirBeacon.again(); return mapOf("ok" to "1") } }
+            return mapOf("sets" to StirBeacon.start(app, DeviceNames.label(DeviceNames.decode(MeshStore(app).nicknames)[from.id], from.name), StirMark.run(args["run"]) ?: throw IllegalArgumentException("no name for it"), args["n"]?.toIntOrNull()?.takeIf { it in 0..9 } ?: 0).toString()) }
         if (cmd == Cmd.TALK) { check(accepts()) { "it isn't taking anything from your devices" }; return TalkHub.get(app).receive(from.id, from.name, args) }
         if (cmd == Cmd.EYES) return EyeHelp.answer(from.name, args)
         if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return Travel.receive(app, from.id, from.name, args) }

@@ -16,7 +16,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 **Alfie:** [who he is](HELPER.md) · [talking to him](VOICE.md) · [asking him to make things](MAKE.md) · [his Lab](ALFIE_LAB.md) · [his ears](HOME_BASE_EARS.md) · [the AI on the phone](LOCAL_AI.md) · [charging](CHARGING_GLOW.md)
 
-**Senses:** [Walkie-talkie and Morse](WALKIE.md) · [Beat Blades](BLADES.md) · [One Glass](GLASS.md) · [Skate](SKATE.md) · [Echo](ECHO_RESEARCH.md) · [Air Band](AIR_STRINGS.md) · [Cymatics](CYMATICS.md) · [Room scan](SPATIAL_SCAN.md) · [World Scan](WORLD_SCAN.md) · [Movement](MOVEMENT.md) · [Places](IDENTITIES.md) · [where did I leave it?](LEFT.md) · [Blueprint](Blueprint.md) · [Hologram](HOLOGRAM.md)
+**Senses:** [Walkie-talkie and Morse](WALKIE.md) · [Motion by radio](STIR.md) · [Beat Blades](BLADES.md) · [One Glass](GLASS.md) · [Skate](SKATE.md) · [Echo](ECHO_RESEARCH.md) · [Air Band](AIR_STRINGS.md) · [Cymatics](CYMATICS.md) · [Room scan](SPATIAL_SCAN.md) · [World Scan](WORLD_SCAN.md) · [Movement](MOVEMENT.md) · [Places](IDENTITIES.md) · [where did I leave it?](LEFT.md) · [Blueprint](Blueprint.md) · [Hologram](HOLOGRAM.md)
 
 **You:** [Journal](JOURNAL.md) · [daily activity](ACTIVITY.md) · [workouts](WORKOUTS.md) · [what your records say](DEEP_FINDINGS.md) · [Moments](MOMENTS.md) · [Keepsakes](KEEPSAKES.md) · [Schedule](SCHEDULE.md) · [My shift](SHIFT.md) · [walk with friends](FRIENDS.md)
 

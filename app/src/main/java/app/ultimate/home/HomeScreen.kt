@@ -488,7 +488,7 @@ internal fun toolSections(tools: List<app.ultimate.core.Tool>): List<Pair<String
         "Health" to listOf("health"),
         "Phone" to listOf("launcher", "friends", "hid", "files", "qr", "storage", "models", "cleanup", "declutter", "inbox", "clips", "checkup", "tune", "pluck", "footprint", "backup"),
         // Spatial sensing: sonar, camera hand tracking and the sensors they build on, together in one place.
-        "Senses" to listOf("gesture-studio", "walkie", "morse", "blades", "glass", "skate", "air-strings", "cymatics", "echo", "whisper", "air", "playground", "hologram", "spatial", "identities", "roomscan", "roomeyes", "spheres", "worldscan", "movement", "watch", "echo-teach", "echo-camera", "ruler", "sensors", "sound-meter"),
+        "Senses" to listOf("gesture-studio", "walkie", "morse", "stir", "blades", "glass", "skate", "air-strings", "cymatics", "echo", "whisper", "air", "playground", "hologram", "spatial", "identities", "roomscan", "roomeyes", "spheres", "worldscan", "movement", "watch", "echo-teach", "echo-camera", "ruler", "sensors", "sound-meter"),
         "Network" to listOf("hosts", "ssh", "traffic", "network", "lan", "send", "mesh"),
         "Smart" to listOf("journal", "episode", "keeps", "timeline", "focus", "rules", "recipes", "orb", "glow", "keys", "screentime", "terminal"),
     )

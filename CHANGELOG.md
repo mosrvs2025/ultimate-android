@@ -9,8 +9,8 @@ The newest version is first. The watch app has its own version (see `wear/build.
 - 3D file makes one file of your room for a computer, a headset or a 3D program.
 - Walkie-talkie: hold me and talk, and your voice comes out of your other phones. It works on your Wi-Fi, and away from home with Tailscale on both.
 - If the other phone is on silent, it only buzzes and keeps what you said until it's opened. I listen only while you hold me, and nothing is saved to a file.
-- Morse code: I send your words with the flashlight, sound, buzzes or my own eyes, and no network is needed.
-- I can read Morse too. Listen hears the beeps, Look watches a blinking light, and on Tap you make the dots and dashes yourself.
+- Morse code: I send your words with the flashlight, sound or buzzes, and read Morse I hear or see blinking. You can tap it too. No network is needed.
+- Motion by radio, an experiment: two phones lie still and feel someone moving between them, without a camera. With three or four, a map glows roughly where. Pets can fool it.
 - Your watch has both: Talk, to hold and speak into your wrist, and Morse, to tap words and send them to your phones. Watch 1.56.0.
 
 ## 4.7.0

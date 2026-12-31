@@ -222,6 +222,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Walkie-talkie** (4.8.0, watch 1.56.0, Ultimate+ only): hold Alfie and your voice plays on your other phones over Octopus Mesh. **Morse code** (4.8.0, both full editions): sent with the flashlight, sound, buzzes or the screen, read from the microphone, the camera or taps. The reading and the voice pieces are tested with made-up sound and light; two real phones, a real watch and a real flashlight were never tried. [WALKIE.md](WALKIE.md).
 
+**Motion by radio** (4.8.0, Ultimate+ only, an experiment): two phones that lie still notice someone moving by how a Bluetooth signal between them wavers; three or four show roughly where on a map. The Wi-Fi reading alone is the slow stand-in when there is one phone. Tested only with made-up rooms: how well it does in a real one is unknown. [STIR.md](STIR.md).
+
 **Beat Blades** (4.7.0, watch 1.55.0, Ultimate+ only): a slicing game to any song. The phone finds the beat and makes the course itself; fingers, or both hands in front of the camera, are the blades; the watch page Blade buzzes with each cut. The beat finder is tested on made songs in `scripts/blades-test.js`, and robots played it in a browser. Not tried with real songs, real hands or a real wrist. [BLADES.md](BLADES.md). One Glass got Relay, X-ray, Portal and Grab.
 
 **One Glass** (4.6.0, watch 1.54.0, Ultimate+ only): up to four screens lie on one table and show one picture; guests need only a browser. The rules are tested in `scripts/glass-test.js`, the server in `GlassServerTest`, and two real browsers played through the real server on one computer. Not tried on two phones. [GLASS.md](GLASS.md).

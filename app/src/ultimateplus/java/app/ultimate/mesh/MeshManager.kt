@@ -543,6 +543,9 @@ class MeshManager private constructor(private val app: Context) : DeviceFling.Pr
             .onFailure { fail(peerId, "stop the camera on", it) }
     }
 
+    /** Asks [peerId] for a Bluetooth signal to feel movement by, or to stop it. */
+    internal suspend fun stir(peerId: String, args: Map<String, String>): Map<String, String> = kotlinx.coroutines.withContext(Dispatchers.IO) { (node ?: throw IllegalStateException("Octopus Mesh is off")).command(peerId, Cmd.STIR, args, 4_000) }
+
     /** One piece of what is said, to [peerId]. Throws with the reason when it didn't arrive. */
     internal suspend fun talk(peerId: String, args: Map<String, String>): Map<String, String> = kotlinx.coroutines.withContext(Dispatchers.IO) { (node ?: throw IllegalStateException("Octopus Mesh is off")).command(peerId, Cmd.TALK, args, 6_000) }
 

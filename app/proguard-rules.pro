@@ -79,6 +79,7 @@
 -keep class app.ultimate.fix.FixTool { public <init>(); }
 -keep class app.ultimate.gif.GifTool { public <init>(); }
 -keep class app.ultimate.pitch.PitchTool { public <init>(); }
+-keep class app.ultimate.stir.StirTool { public <init>(); }
 -keep class app.ultimate.morse.MorseTool { public <init>(); }
 -keep class app.ultimate.talk.WalkieTool { public <init>(...); }
 -keep class app.ultimate.plate.PlateTool { public <init>(); }
