@@ -107,7 +107,11 @@ internal fun DrawScope.homeSky(s: HomeSky, t: Float, floor: Float) {
     if (s.rain > 0f) { val lean = 0.05f + 0.35f * s.wind; for (i in 0 until (DROPS.size * s.rain).toInt()) { val g = DROPS[i]; val p = (g[1] + t * (0.75f + 0.5f * g[2])) % 1f; val y = p * ground; val long = (10f + 12f * g[2]).dp.toPx(); val x = ((g[0] + p * lean) % 1f) * size.width
         drawLine(Color(0xFFBFD9FF), Offset(x - long * lean, y - long), Offset(x, y), 1.1.dp.toPx(), StrokeCap.Round, alpha = 0.20f + 0.26f * g[2])
         // A drop that lands leaves a ring for a moment.
-        val q = p / 0.10f; if (q < 1f && i % 2 == 0) { val r = (2f + 9f * q).dp.toPx(); val sx = ((g[0] + lean) % 1f) * size.width; drawOval(Color(0xFFCFE4FF), Offset(sx - r, ground - r * 0.3f), androidx.compose.ui.geometry.Size(r * 2, r * 0.6f), alpha = 0.45f * (1 - q), style = Stroke(1.dp.toPx())) } } }
+        val q = p / 0.16f; if (q < 1f) { val sx = ((g[0] + lean) % 1f) * size.width; val big = 0.7f + 0.6f * g[2]; val r = (2f + 15f * q).dp.toPx() * big
+            drawOval(Color(0xFFCFE4FF), Offset(sx - r, ground - r * 0.3f), androidx.compose.ui.geometry.Size(r * 2, r * 0.6f), alpha = 0.6f * (1 - q), style = Stroke(1.3.dp.toPx()))
+            if (q > 0.25f) { val b = r * 0.55f; drawOval(Color(0xFFCFE4FF), Offset(sx - b, ground - b * 0.3f), androidx.compose.ui.geometry.Size(b * 2, b * 0.6f), alpha = 0.4f * (1 - q), style = Stroke(1.dp.toPx())) }
+            // And it bursts: three little ones hop up and fall back.
+            val hop = q / 0.6f; if (hop < 1f) for (k in -1..1) drawCircle(Color(0xFFDDEBFF), (1.5f - 0.6f * hop).dp.toPx(), Offset(sx + (k * 9f + 3f * s.wind) * hop * big.dp.toPx(), ground - 4f * hop * (1 - hop) * (if (k == 0) 15f else 10f) * big.dp.toPx()), alpha = 0.7f * (1 - hop)) } } }
     if (s.snow > 0f) for (i in 0 until (DROPS.size * s.snow).toInt()) { val g = DROPS[i]; val p = (g[1] + t * (0.05f + 0.05f * g[2])) % 1f; val x = ((g[0] + p * 0.4f * s.wind + 0.03f * sin(t * (0.6f + g[2]) + i)) % 1f + 1f) % 1f; drawCircle(Color.White, (1.1f + 1.9f * g[2]).dp.toPx(), Offset(x * size.width, p * ground), alpha = 0.30f + 0.35f * g[2]) }
     // Far-off lightning: one soft glow behind the clouds now and then, never a flicker.
     if (s.storm) { val q = (t % 11f) / 0.9f; if (q < 1f) drawRect(Brush.radialGradient(listOf(Color(0xFFD9E2FF), Color.Transparent), Offset(size.width * (0.3f + 0.4f * ((t / 11f).toInt() % 2)), size.height * 0.12f), size.width * 0.9f), alpha = 0.34f * sin(q * PI.toFloat())) }

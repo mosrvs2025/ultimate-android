@@ -60,8 +60,9 @@ const Blades = (() => {
     swing(a, b, secs, t, h = null) { const W = WAYS[this.way], dx = b[0] - a[0], dy = b[1] - a[1], l = hypot(dx, dy); if (l < .02 || !(secs > 0) || l / secs < W.slow) return 0; let hit = 0; const ang = Math.atan2(dy, dx);
       for (let i = this.first; i < this.n.length; i++) { const n = this.n[i]; if (n.t - t > W.early) break; if (n.st || t - n.t > W.late) continue; const cx = n.x + .5, cy = n.y + .5, k = clamp(((cx - a[0]) * dx + (cy - a[1]) * dy) / (l * l), 0, 1), d = hypot(a[0] + dx * k - cx, a[1] + dy * k - cy); if (d > R) continue;
         // Two at once, one for each hand: the wrong one is left for the other hand.
-        if (h !== null && n.h !== h && this.n.some(o => o !== n && !o.st && o.h === h && Math.abs(o.t - n.t) < .05)) continue;
-        const off = n.a === -1 ? 0 : Math.abs(Math.atan2(Math.sin(ang - n.a), Math.cos(ang - n.a))), wrong = h !== null && n.h !== h ? 'hand' : off > HALF ? 'way' : null; n.cut = {a: ang, d: clamp(((cx - a[0]) * -dy + (cy - a[1]) * dx) / l, -R, R), v: Math.min(30, l / secs), t}; hit++;
+        if (h !== null && n.h !== h && this.n.some(o => o !== n && o.h === h && Math.abs(o.t - n.t) < .05)) continue;
+        const off = n.a === -1 ? 0 : Math.abs(Math.atan2(Math.sin(ang - n.a), Math.cos(ang - n.a))), wrong = h !== null && n.h !== h ? 'hand' : off > HALF ? 'way' : null; if (wrong && n.t - t > .06) continue; // a wide swing brushes the next one too: that is nobody's mistake
+        n.cut = {a: ang, d: clamp(((cx - a[0]) * -dy + (cy - a[1]) * dx) / l, -R, R), v: Math.min(30, l / secs), t}; hit++;
         if (wrong) { n.st = 2; this.bad++; this.combo = 0; this.life = Math.max(0, this.life - .08); this.tell('bad', n, {why: wrong}); }
         else { n.st = 1; this.cuts++; this.combo++; this.best = Math.max(this.best, this.combo); const pts = Math.round(50 * (1 - clamp((Math.abs(t - n.t) - .045) / .16, 0, 1)) + 30 * (1 - clamp((Math.abs(n.cut.d) - .1) / .5, 0, 1)) + 20 * (1 - clamp((off - .25) / 1, 0, 1))), x = Play.times(this.combo); n.pts = pts; this.score += pts * x; this.life = Math.min(1, this.life + .015); this.tell('cut', n, {pts, x}); } }
       return hit; }
