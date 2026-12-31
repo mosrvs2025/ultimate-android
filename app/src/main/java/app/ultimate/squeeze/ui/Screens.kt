@@ -532,7 +532,8 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
     BackHandler(enabled = !queue.active, onBack = onDone)
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420
     val firstDone = queue.jobs.firstNotNullOfOrNull { job -> (job.status as? Status.Done)?.libraryId?.let { id -> library.firstOrNull { it.id == id } } }
-    val celebrate = !queue.active && queue.jobs.any { it.status is Status.Done }
+    // Once for each lot that got done, not each time this page is opened again.
+    val celebrate = !queue.active && androidx.compose.runtime.remember(queue.active) { Cheered.first(queue.jobs.filter { it.status is Status.Done }.map { it.id }) }
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     var renaming by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<LibraryEntry?>(null) }
     app.ultimate.core.RenameHost(renaming, { it.name }, { e, typed, cb -> scope.launch { cb(vm.renameResult(e.id, typed)) } }) { renaming = null }
@@ -561,7 +562,7 @@ private fun RunScreen(queue: QueueState, library: List<LibraryEntry>, vm: Squeez
                 if (!queue.active && queue.jobs.any { it.status is Status.Failed || it.status is Status.Cancelled }) item {
                     Button(vm::retry, Modifier.fillMaxWidth()) { Text("Retry failed or cancelled videos") }
                 }
-                item { if (queue.active) ProgressHero(queue) else DoneHero(queue) }
+                item { if (queue.active) ProgressHero(queue) else DoneHero(queue, celebrate) }
                 item {
                     val lines by vm.log.lines.collectAsStateWithLifecycle()
                     Terminal(lines, live = queue.active, startExpanded = queue.active && !compact)

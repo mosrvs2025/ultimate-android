@@ -145,15 +145,16 @@ private fun statusLine(p: Float) = when {
 // ───────────────────────────── When finished ─────────────────────
 
 @Composable
-fun DoneHero(queue: QueueState) {
+fun DoneHero(queue: QueueState, fresh: Boolean = true) {
     val done = queue.jobs.filter { it.status is Status.Done }
     val compact = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp < 420
     val saved = queue.savedBytes
     val view = LocalView.current
     val onContainer = MaterialTheme.colorScheme.onPrimaryContainer
 
-    val count = remember { Animatable(0f) }
+    val count = remember { Animatable(if (fresh) 0f else saved.toFloat()) }
     LaunchedEffect(saved) {
+        if (!fresh) { count.snapTo(saved.toFloat()); return@LaunchedEffect }
         if (done.isNotEmpty()) {
             view.performHapticFeedback(if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.LONG_PRESS)
         }
@@ -287,3 +288,6 @@ fun Confetti(modifier: Modifier = Modifier) {
 }
 
 private const val DURATION_MS = 2800
+
+/** Which finished videos were cheered for already. */
+internal object Cheered { private val seen = HashSet<Any>(); @Synchronized fun first(done: List<Any>): Boolean = done.count { seen.add(it) } > 0 }

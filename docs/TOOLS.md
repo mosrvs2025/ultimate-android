@@ -1,15 +1,16 @@
 # Every tool
 
-**76** in Ultimate+, **56** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**77** in Ultimate+, **58** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
 | **AI models** | What each download is for, how much space it takes, and removing it | yes |
-| **Air Band** | Draw instruments in the air and play them |  |
+| **Air Band** | Draw instruments in the air and play them | yes |
 | **Air control** | Control your phone with hand gestures, from across the room | yes |
 | **Alfie** | His outfits, name and personality, and what he does over your apps | yes |
 | **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |
 | **Back up and restore** | Everything you'd miss, in one locked file | yes |
+| **Beat Blades** | Slice the beat of your own songs |  |
 | **Blueprint** | Record sound, video and changes in your surroundings | yes |
 | **Capture** | Record your screen, or film with the screen off | yes |
 | **Charging animation** | What happens when you plug in | yes |
@@ -58,7 +59,7 @@
 | **Screen time** | Where your time goes, with gentle limits | yes |
 | **Send to computer** | Files to and from any computer on your Wi-Fi |  |
 | **Sensors** | Every sensor in your phone, live | yes |
-| **Skate** | Your phone is the board |  |
+| **Skate** | Your phone is the board | yes |
 | **Sound meter** | See your sound. Save and compare your space. | yes |
 | **Spatial** | Your watch's distance, Wi-Fi map, and the places you're in | yes |
 | **Squeeze** | Make a video smaller to save space or send it, without editing it | yes |

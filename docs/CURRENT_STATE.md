@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.6.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.7.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **4.6.0**, versionCode **314** (`app/build.gradle.kts`) |
-| Watch app | **1.54.0**, versionCode **55** (`wear/build.gradle.kts`) |
+| Version | **4.7.0**, versionCode **315** (`app/build.gradle.kts`) |
+| Watch app | **1.55.0**, versionCode **56** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -218,6 +218,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
 
+**Beat Blades** (4.7.0, watch 1.55.0, Ultimate+ only): a slicing game to any song. The phone finds the beat and makes the course itself; fingers, or both hands in front of the camera, are the blades; the watch page Blade buzzes with each cut. The beat finder is tested on made songs in `scripts/blades-test.js`, and robots played it in a browser. Not tried with real songs, real hands or a real wrist. [BLADES.md](BLADES.md). One Glass got Relay, X-ray, Portal and Grab.
+
 **One Glass** (4.6.0, watch 1.54.0, Ultimate+ only): up to four screens lie on one table and show one picture; guests need only a browser. The rules are tested in `scripts/glass-test.js`, the server in `GlassServerTest`, and two real browsers played through the real server on one computer. Not tried on two phones. [GLASS.md](GLASS.md).
 
 **Skate** (4.5.0, watch 1.53.0): the phone is a skateboard and Alfie rides it, on the phone, in a browser on a big screen (Ultimate+) or on the watch. Reading the hand is tested with made-up movements, whole runs with a made-up player, the big screen in a desktop browser with a made-up ride. Not tried with a real hand. [SKATE.md](SKATE.md).
@@ -227,6 +229,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **Air Strings** (4.3.0, watch 1.51.0): strings pulled and played in front of the camera with both hands, and a small harp on the watch. The hand logic is tested with made-up hands and was tried on hand movements taken from a video; the sound's pitch is measured. Not tried with a phone's camera, and how late a note comes there is not known. [AIR_STRINGS.md](AIR_STRINGS.md).
 
 **Exact numbers** (4.2.0): a plain question for one number about your days is answered by the phone, and his brain adds a few words. The words were tried with the real model on a computer, the rest with made-up days; not on a phone. [HELPER.md](HELPER.md).
+
+**Rain as it is** (4.7.0): the forecast is asked for every 15 minutes instead of 45, again at once when you are some kilometres on, and also when home has no sky to draw. In the lower 48 states `weather/Radar.kt` (pure) reads NOAA's radar every 4 minutes while home is in front: always one of the same two-degree squares, so it doesn't say where you are. Radar and forecast settle together what falls (`Radar.air`); an echo with the sun out is not rain, and forecast rain goes only when the radar is clear and nothing was measured. Three pictures say when it starts or stops; on real pictures 81% of the rain it promised within half an hour came (13% by chance), and it says nothing when they don't agree. "Not what you see?" on the weather card puts it right for an hour. The map plays the last 90 minutes with towns from `towns.txt`. Outside the US it is the forecast alone.
 
 **A place for the weather** (4.2.0): the card says which town the weather is for and lets you pick another; the sun, moon and Alfie follow it. Towns are 64,816 from GeoNames in `towns.txt` (`scripts/towns.py` makes it), so naming where you are asks nobody; a search online for a village or postal code sends what you typed to Open-Meteo. "What's the weather in Paris?" looks there. `weather/Towns.kt`, `launcher/PlacePicker.kt`. Tested with made-up places, not on a phone.
 

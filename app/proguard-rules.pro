@@ -82,6 +82,8 @@
 -keep class app.ultimate.plate.PlateTool { public <init>(); }
 -keep class app.ultimate.strings.StringsTool { public <init>(); }
 -keep class app.ultimate.skate.SkateTool { public <init>(); }
+-keep class app.ultimate.blades.BladesTool { public <init>(); }
+-keepclassmembers class app.ultimate.blades.BladesLink { @android.webkit.JavascriptInterface <methods>; }
 -keep class app.ultimate.glass.GlassTool { public <init>(); }
 -keepclassmembers class app.ultimate.glass.GlassLink { @android.webkit.JavascriptInterface <methods>; }
 -keep class app.ultimate.karaoke.KaraokeTool { public <init>(); }

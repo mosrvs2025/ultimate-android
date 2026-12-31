@@ -189,7 +189,7 @@ private fun hint(s: StageState): String? { val h = s.harp; val pen = h.pens.maxB
 }
 
 /** The camera with two hands looked for in it. Each picture is dropped once the points are known. [onSeen] comes on the main thread. */
-@Composable private fun TwoHands(front: Boolean, onWrong: (String?) -> Unit, onSeen: (HandsSeen) -> Unit) {
+@Composable internal fun TwoHands(front: Boolean, onWrong: (String?) -> Unit, onSeen: (HandsSeen) -> Unit) {
     val c = LocalContext.current; val owner = LocalLifecycleOwner.current; val tell by rememberUpdatedState(onSeen); val main = remember { ContextCompat.getMainExecutor(c) }; val work = remember { Executors.newSingleThreadExecutor() }
     val hands = remember { runCatching { HandLandmarker.createFromOptions(c, HandLandmarker.HandLandmarkerOptions.builder().setBaseOptions(HandModel.base(c)).setRunningMode(RunningMode.LIVE_STREAM).setNumHands(2).setMinHandDetectionConfidence(0.3f).setMinHandPresenceConfidence(0.3f).setMinTrackingConfidence(0.3f).setResultListener { r, image -> val w = image.width / image.height.toFloat()
         val all = r.landmarks().filter { it.size >= 21 }.map { l -> l.map { Spot((if (front) 1 - it.x() else it.x()) * w, it.y()) } }; val seen = HandsSeen(all, w, r.timestampMs()); main.execute { tell(seen) } }.build()) }.getOrNull() }

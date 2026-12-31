@@ -98,6 +98,8 @@ internal fun StartMenu(repo: LauncherRepo, apps: List<HomeApp>, dock: List<Strin
     // An app opens at once, over the menu, so tapping never waits for an animation.
     fun start(pkg: String) { if (going) return; going = true; repo.launch(pkg); onClosed() }
     androidx.activity.compose.BackHandler { close() }
+    // He would sit on its buttons.
+    DisposableEffect(Unit) { app.ultimate.orb.Buddy.aside(true); onDispose { app.ultimate.orb.Buddy.aside(false) } }
     val shape = RoundedCornerShape(30.dp)
     Box(Modifier.fillMaxSize().drawBehind { drawRect(Color.Black, alpha = 0.42f * open.value.coerceIn(0f, 1f)) }
         .clickable(remember { MutableInteractionSource() }, null) { close() }.semantics { contentDescription = "Close the Start menu" }, contentAlignment = Alignment.BottomStart) {

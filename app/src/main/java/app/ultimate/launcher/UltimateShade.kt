@@ -128,7 +128,7 @@ internal fun UltimateShade(repo: LauncherRepo, pull: ShadePull, host: ShadeHost)
     fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_SHORT).show()
     fun away(then: () -> Unit) { pull.close(); then() }
     // His face is in here, so the one that floats steps aside until it is up again.
-    DisposableEffect(Unit) { Buddy.shade.value = true; onDispose { Buddy.shade.value = false } }
+    DisposableEffect(Unit) { Buddy.aside(true); onDispose { Buddy.aside(false) } }
 
     CompositionLocalProvider(LocalLook provides look, LocalLauncherTheme provides th) {
         BoxWithConstraints(Modifier.fillMaxSize().onSizeChanged { pull.sized(it.height.toFloat()) }

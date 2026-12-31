@@ -23,6 +23,10 @@ Drawing it in two strokes works too. Everything that happens then passes behind 
 | Shockwave | tap, or thump the table by the first phone. The wave throws what it reaches |
 | Fireflies | each blinks at its own pace and gives way a little to the others; in about half a minute they agree. A finger upsets them |
 | Surround | drums, bass, chords and melody, each from its own phone. Tap to swap |
+| Relay | Alfie skates along a track that runs over all screens. Tap to jump; whoever holds the phone he is on has to |
+| X-ray | hold one phone over the other: it is a lens, and shows what is hidden there |
+| Portal | each screen is a window into one 3D world. Turn the first phone and the view turns |
+| Grab | choose a photo. With the camera on, a fist takes it and an open hand drops it, on whichever screen you hold it to. Or swipe |
 | Heartbeat | the watch page Heartbeat sends your pulse. Others tap theirs. Only the rate is known, not the moment of each beat |
 
 ## How it works
@@ -35,7 +39,7 @@ Drawing it in two strokes works too. Everything that happens then passes behind 
 ## What a guest can reach
 
 `GlassServer` is its own small server, apart from Send to computer. Its code is new each time, it stops when you leave, and it serves the page, his
-picture and his name. Nothing else of the phone. Texts from guests are checked before use. Another website can't connect. Three guests at most.
+picture and his name, and in Grab the one photo you chose, made smaller and without where and when it was taken. Nothing else of the phone. Texts from guests are checked before use. Another website can't connect. Three guests at most.
 
 ## Tried
 

@@ -17,6 +17,13 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
+        FreshThing("blades", "4.7.0", "Slice the beat with me! There's a song in it already", "blades", name = "Beat Blades"),
+        FreshThing("blades-own", "4.7.0", "Put one of your own songs in Beat Blades. I'll find the beat", "blades", name = "your own song in Beat Blades"),
+        FreshThing("blades-air", "4.7.0", "Lean the phone on something and slice with your bare hands", "blades", name = "Beat Blades with your hands"),
+        FreshThing("blades-wrist", "4.7.0", "Open Blade on your watch and feel each cut", "blades", name = "Blade on the watch"),
+        FreshThing("rain-now", "4.7.0", "If I ever get the rain wrong, tap the weather and tell me", "launcher", name = "putting the weather right"),
+        FreshThing("alfie-draw", "4.7.0", "Draw something on me! It's in my dressing room", "orb", name = "drawing on him"),
+        FreshThing("glass-grab", "4.7.0", "Take a photo off the screen with your fist, in One Glass", "glass", name = "grabbing a photo"),
         FreshThing("glass", "4.6.0", "Put two phones together and I can jump from one to the other!", "glass", name = "One Glass"),
         FreshThing("glass-two", "4.6.0", "Let a friend scan the code in One Glass. They don't need the app", "glass", name = "playing with a friend"),
         FreshThing("skate", "4.5.0", "Your phone is a skateboard now. Flick it and I do a kickflip!", "skate", name = "Skate"),

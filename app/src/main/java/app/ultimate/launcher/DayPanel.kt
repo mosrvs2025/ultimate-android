@@ -273,6 +273,8 @@ internal fun DayPanel(day: DayTravel, modifier: Modifier = Modifier, onOpen: (Da
     val shape = RoundedCornerShape(26.dp)
     val facts = day.facts
     val near = DayRide.near(day.marks, day.at)
+    // While you look back he keeps off the card and its way home.
+    if (day.at != day.now) androidx.compose.runtime.DisposableEffect(Unit) { app.ultimate.orb.Buddy.aside(true); onDispose { app.ultimate.orb.Buddy.aside(false) } }
     Column(modifier.widthIn(max = 420.dp).fillMaxWidth().clip(shape).background(look.fg.copy(alpha = 0.07f)).border(1.dp, th.a.copy(alpha = 0.28f), shape).padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
             val zone = facts?.zone ?: ZoneId.systemDefault()

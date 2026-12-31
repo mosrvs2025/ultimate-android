@@ -57,6 +57,9 @@ object Buddy {
     val playing = kotlinx.coroutines.flow.MutableStateFlow(false)
     /** Ultimate's shade is down, with his face in it. */
     val shade = MutableStateFlow(false)
+    private var over = 0
+    /** Something he would sit on top of opens or closes. The last one to close lets him back. */
+    fun aside(on: Boolean) { over = (over + if (on) 1 else -1).coerceAtLeast(0); shade.value = over > 0 }
     /** Offers a game when you keep throwing him. */
     fun games(c: Context) = prefs(c).getBoolean("games", true)
     fun setGames(c: Context, on: Boolean) { prefs(c).edit().putBoolean("games", on).apply() }
