@@ -9,7 +9,6 @@ import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -33,12 +32,14 @@ import kotlin.math.floor
 class PulseActivity : ComponentActivity(), SensorEventListener {
     private val heard = ArrayList<Int>(); private var bpm by mutableStateOf<Int?>(null); private var may by mutableStateOf(true); private val link by lazy { PhoneLink(this) }; private var sent = 0L; private var last = 0
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
-    private val ask = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { may = KeepActivity.mayMeasure(this); listen() }
-    override fun onCreate(b: Bundle?) { super.onCreate(b); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); may = KeepActivity.mayMeasure(this); setContent { WatchPage(0.95f) { PulseFace(bpm, may) { ask.launch(arrayOf(if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else android.Manifest.permission.BODY_SENSORS)) } } } }
+    override fun onCreate(b: Bundle?) { super.onCreate(b); window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); may = KeepActivity.mayMeasure(this); setContent { WatchPage(0.95f) { PulseFace(bpm, may) { requestPermissions(arrayOf(if (Build.VERSION.SDK_INT >= 36) "android.permission.health.READ_HEART_RATE" else android.Manifest.permission.BODY_SENSORS), 9) } } } }
     private fun listen() { if (may) sensors?.getDefaultSensor(Sensor.TYPE_HEART_RATE)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) } }
     override fun onSensorChanged(e: SensorEvent) { val v = e.values.firstOrNull()?.toInt() ?: return; if (v !in 25..240) return; heard += v; if (heard.size > 5) heard.removeAt(0); val n = heard.sorted()[heard.size / 2]; bpm = n; val now = System.currentTimeMillis()
         if (n != last && now - sent > 900 || now - sent > 4_000) { sent = now; last = n; link.stream("hr:$n") } }
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
+    /** Refused for good, the watch asks no more; then its settings are the only way. */
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<String>, grantResults: IntArray) { super.onRequestPermissionsResult(requestCode, permissions, grantResults); val p = permissions.firstOrNull() ?: return
+        if (grantResults.firstOrNull() != android.content.pm.PackageManager.PERMISSION_GRANTED && !shouldShowRequestPermissionRationale(p)) runCatching { startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.fromParts("package", packageName, null))) } }
     override fun onResume() { super.onResume(); may = KeepActivity.mayMeasure(this); listen() }
     override fun onPause() { sensors?.unregisterListener(this); heard.clear(); bpm = null; super.onPause() }
 }
