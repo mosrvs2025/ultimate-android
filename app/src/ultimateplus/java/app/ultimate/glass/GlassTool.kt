@@ -142,7 +142,7 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
         val bars = a?.window?.let { WindowCompat.getInsetsController(it, it.decorView) }; bars?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE; bars?.hide(WindowInsetsCompat.Type.systemBars())
         // Without this the phone saves power by letting packets wait, and the other screen stutters.
         val quick = runCatching { c.getSystemService(WifiManager::class.java).createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "ultimate:glass").apply { setReferenceCounted(false); acquire() } }.getOrNull()
-        onDispose { link.deaf(); link.server.stop(); link.web?.destroy(); link.web = null; runCatching { quick?.release() }; if (mine) net.stop(); bars?.show(WindowInsetsCompat.Type.systemBars()); if (was != null) a.requestedOrientation = was } }
+        onDispose { link.deaf(); link.server.stop(); link.web = null; runCatching { quick?.release() }; if (mine) net.stop(); bars?.show(WindowInsetsCompat.Type.systemBars()); if (was != null) a.requestedOrientation = was } }
     Box(Modifier.fillMaxSize().background(Color(0xFF05040F))) {
         AndroidView({ x -> WebView(x).apply {
             keepScreenOn = true; isVerticalScrollBarEnabled = false; isHorizontalScrollBarEnabled = false; overScrollMode = WebView.OVER_SCROLL_NEVER; setBackgroundColor(0xFF05040F.toInt())
@@ -152,7 +152,7 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
                 // The page comes from inside the app, under a made-up address that never leaves the phone, and can't go anywhere else.
                 override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse { val f = if (r.url.host == HOST) GlassFiles.of(c, r.url.path.orEmpty().trim('/')) else null; return if (f == null) WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream()) else WebResourceResponse(f.first.substringBefore(';'), "utf-8", f.second.inputStream()) }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != HOST }
-            link.web = this; loadUrl("https://$HOST/") } }, Modifier.fillMaxSize())
+            link.web = this; loadUrl("https://$HOST/") } }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
         Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(12.dp)) { GlassKey(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }; Spacer(Modifier.weight(1f)); if (!asking) GlassKey({ asking = true }) { Icon(Icons.Rounded.GroupAdd, "Invite someone", tint = Color.White) } }
         if (asking) Invite(address, up, guests, hosting?.join, (own as? CarNetwork.State.Failed)?.why.takeIf { mine }, own is CarNetwork.State.Starting, { if (c.checkSelfPermission(carNetPermission()) == PackageManager.PERMISSION_GRANTED) { mine = true; net.host() } else allow.launch(carNetPermission()) }, Modifier.align(Alignment.Center)) { asking = false }
     }
