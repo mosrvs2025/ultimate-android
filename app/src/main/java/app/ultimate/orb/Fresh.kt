@@ -21,6 +21,7 @@ object Fresh {
         FreshThing("blades-own", "4.7.0", "Put one of your own songs in Beat Blades. I'll find the beat", "blades", name = "your own song in Beat Blades"),
         FreshThing("blades-air", "4.7.0", "Lean the phone on something and slice with your bare hands", "blades", name = "Beat Blades with your hands"),
         FreshThing("blades-wrist", "4.7.0", "Open Blade on your watch and feel each cut", "blades", name = "Blade on the watch"),
+        FreshThing("rain-now", "4.7.0", "If I ever get the rain wrong, tap the weather and tell me", "launcher", name = "putting the weather right"),
         FreshThing("alfie-draw", "4.7.0", "Draw something on me! It's in my dressing room", "orb", name = "drawing on him"),
         FreshThing("glass-grab", "4.7.0", "Take a photo off the screen with your fist, in One Glass", "glass", name = "grabbing a photo"),
         FreshThing("glass", "4.6.0", "Put two phones together and I can jump from one to the other!", "glass", name = "One Glass"),
