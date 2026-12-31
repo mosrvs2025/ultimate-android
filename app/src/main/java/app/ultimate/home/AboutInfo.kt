@@ -73,6 +73,13 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.5.0", listOf(
+            "Your phone is a skateboard now, and I ride it. Open Skate, tilt to steer, swipe down to push. Flick the phone over and I do a kickflip.",
+            "Skate on a big screen: tap Big screen and open the address on a computer, a TV or another phone. It's drawn there in 3D while the phone in your hands is the board. Same Wi-Fi, no internet.",
+            "Ramps, boxes and rails. Flick the top of the phone up to jump, land on a rail and I grind it. Tricks in a row multiply, but they only count if I land.",
+            "Hold on tight while you skate. A small flick is enough. You can also play with swipes: sideways flips, up spins, a tap jumps.",
+            "Skate on your watch: lean your arm to steer, flick it for a trick, tap to jump. Watch 1.53.0.",
+        ), tries = listOf("skate", "watch")),
         Entry("4.4.0", listOf(
             "Draw an instrument in the air and it's real. Air Strings is Air Band now: pinch and draw with one hand. A line is a string, a circle a drum, a box a piano, a triangle a bell, a zigzag a marimba. You see what it becomes before you let go.",
             "Draw a curve and it sings. Trace it with a finger: higher up is higher, and it holds the note for as long as you stay.",

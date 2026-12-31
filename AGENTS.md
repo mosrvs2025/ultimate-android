@@ -48,13 +48,14 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **4.4.0**. Change this in the same pull request as the work.
+As of **4.5.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
+| **Skate** (tool id `skate`): the phone as a skateboard (`shared/.../skate/`: `Grip` reads the hand, `Ride` is the game, `RideScene` look, `RideSound`; `src/vision/.../skate/SkateTool.kt`; `skate/BigScreen.kt` and `assets/skate.html` the big screen; wear `SkateActivity.kt`). Could follow: two phones racing, the watch or glasses as a second controller, more tricks, saving a run as a video | `claude/skate`, [SKATE.md](docs/SKATE.md) | 4.5.0. Not tried with a real hand yet |
 | **Air Band** (was Air Strings, tool id `air-strings`): draw a shape in the air and play it (`shared/.../strings/`: `AirHarp` hands and hits, `Sketch` reads shapes, `PluckBox` sounds, `Looper` the loop, `StringScene` look, `WristStick` watch drums; `src/vision/.../strings/StringsTool.kt`, wear `StringsActivity.kt`, `DrumsActivity.kt`). Could follow: saving a song as a recording, several saved bands, Alfie playing along, the watch hitting the phone's drums | `claude/air-band`, [AIR_STRINGS.md](docs/AIR_STRINGS.md) | 4.4.0. 4.3.0 was tried on a phone, this one not yet |
 | **Exact numbers**: `Lookup.lead` reads and says them, `BrainTalk.REMARK` has him add a word, `BrainTalk.settled` ends answers about you without a question. Changing spaces by voice (`Say.Space`). The watch measures its battery (`shared/.../air/Drain.kt`, wear `DrainLog.kt`) | `claude/plain-numbers`, [HELPER.md](docs/HELPER.md), [BATTERY.md](docs/BATTERY.md) | 4.2.0. Not tried on a phone yet |
 | **Straight answers and the report for Claude**: guesses need your words and a tap (`BrainTalk.holds`, `VoiceHelper.maybe`), what was found shows first (`Conversation.looked`), his turns are timed (`insights/AlfieLog.kt`) and he can be tested (`Brain.checkup`). Next: read the first real report, then fix what is slow or wrong | `claude/straight-answers`, [HELPER.md](docs/HELPER.md) | 4.1.0. Not tried on a phone yet |
