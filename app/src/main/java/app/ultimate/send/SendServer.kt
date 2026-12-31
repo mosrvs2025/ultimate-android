@@ -269,6 +269,9 @@ class SendServer(private val context: Context) {
             req.method == "GET" && (rest == "/friends" || rest == "/friends/") -> respond(out, 200, "text/html; charset=utf-8", context.assets.open("friends.html").use { it.readBytes() })
             // Him, on a computer: the page, and the little it asks for.
             rest == "/alfie" || rest.startsWith("/alfie/") -> { val r = app.ultimate.web.AlfieWeb.handle(context, req.method, rest.removePrefix("/alfie").trimStart('/'), req.query, req.headers["x-ultimate"] == "1", req.headers["content-length"]?.toIntOrNull() ?: 0, input); respond(out, r.status, r.type, r.body) }
+            // The skateboard on a big screen: the page, and the ride as it happens.
+            req.method == "GET" && rest == "/skate" -> respond(out, 200, "text/html; charset=utf-8", context.assets.open("skate.html").use { it.readBytes() })
+            req.method == "GET" && rest == "/skate/live" -> { client.tcpNoDelay = true; app.ultimate.skate.BigScreen.stream(out, { lastVisit = System.currentTimeMillis() }) { _state.value.running && !client.isClosed } }
             rest.startsWith("/friends/api/") -> friends(req, rest.removePrefix("/friends/api"), input, out)
             rest.startsWith("/api/") -> api.handle(req, rest.removePrefix("/api"), input, out)
             req.method == "GET" && rest == "/status" -> respond(out, 200, "application/json", status().toByteArray())
