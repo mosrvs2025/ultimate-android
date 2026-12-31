@@ -22,7 +22,7 @@ class ClothesTest {
         // A full moon on 24 December 2026 and a new one on 9 December.
         assertEquals(0.5f, at(12, 23, 18).phase, 0.03f); assertTrue(at(12, 8, 17).phase.let { it < 0.03f || it > 0.97f })
     }
-    @Test fun whereYouTouchHim() { assertEquals(Rack.Hat, Racks.part(0f, -0.4f)); assertEquals(Rack.Face, Racks.part(0.1f, 0f)); assertEquals(Rack.Neck, Racks.part(0f, 0.36f)); assertEquals(Rack.Color, Racks.part(0.42f, 0.05f)); assertNull(Racks.part(0.7f, 0f)) }
+    @Test fun whereYouTouchHim() { assertEquals(Rack.Hat, Racks.part(0f, -0.4f)); assertEquals(Rack.Eyes, Racks.part(0.1f, 0f)); assertEquals(Rack.Mouth, Racks.part(0f, 0.14f)); assertEquals(Rack.Neck, Racks.part(0f, 0.36f)); assertEquals(Rack.Body, Racks.part(0.42f, 0.05f)); assertNull(Racks.part(0.7f, 0f)) }
     @Test fun roundTheRack() { val l = Racks.of(Rack.Hat, Style()); assertEquals("Cap", Racks.next(l, 1)!!.name); assertEquals(Topper.entries.last().label, Racks.next(l, -1)!!.name); assertEquals("a mix starts at the first", "No outfit", Racks.next(Racks.of(Rack.Sets, Style(Paint.Lava, Topper.Bunny)), 1)!!.name) }
     @Test fun youCanAskForTheMoon() { assertEquals(Paint.Heaven, DressTalk.read("turn into the moon")?.paint); assertEquals(Neck.Jetpack, DressTalk.read("put on your jetpack")?.neck); assertEquals("Astronaut", DressTalk.read("dress up as an astronaut")?.set) }
 }
