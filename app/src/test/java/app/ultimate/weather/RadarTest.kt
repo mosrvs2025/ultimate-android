@@ -10,8 +10,8 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class) @Config(sdk = [34], application = android.app.Application::class)
 class RadarTest {
     private val n = RadarBox.SIDE; private val lat = 40.0; private val lon = -100.0; private val b = RadarBox.of(lat, lon)!!
-    /** A band of rain with ragged edges, [left] points from the left. */
-    private fun band(left: Int, wide: Int = 40, strong: Float = 32f, up: Int = 0) = FloatArray(n * n) { i -> val x = i % n; val y = i / n - up; val edge = left + (y * 7 % 11) + if (y in 60..90) 12 else 0; if (x in edge..edge + wide && y in 20..180) strong - (y % 5) else Radar.NONE }
+    /** A patchy band of rain with ragged edges, [left] points from the left. */
+    private fun band(left: Int, wide: Int = 40, strong: Float = 32f, up: Int = 0) = FloatArray(n * n) { i -> val x = i % n; val y = i / n - up; val edge = left + (y * 7 % 11) + if (y in 60..90) 12 else 0; if (x in edge..edge + wide && y in 20..180) strong - (y % 5) - 3f * kotlin.math.sin((x - left) * 0.45f) - 3f * kotlin.math.sin((x - left) * 0.17f + y * 0.1f) else Radar.NONE }
     private fun hour(air: Air, c: Double = 9.0, cloud: Int? = 40) = Hour(0, c, air, null, cloud, 5.0)
     @Test fun `it asks for a square and not for your place`() { val u = Radar.url(RadarBox.of(40.1234, -100.4321)!!); assertTrue(u, "bbox=-101.5,39.0,-99.5,41.0" in u); assertFalse("40.12" in u); assertEquals(RadarBox.of(40.1, -100.1), RadarBox.of(39.9, -99.9)); assertNull(RadarBox.of(48.8, 2.3)); assertNull("not over Hawaii", RadarBox.of(21.3, -157.8))
         for (i in 0..200) { val la = 25 + i * 0.12; val lo = -124 + i * 0.28; val q = RadarBox.of(la, lo)!!; assertTrue(q.x(lo) in 70.0..130.0 && q.y(la) in 70.0..130.0) }; assertTrue("time=1970-01-01T00:10:00Z" in Radar.url(b, 10 * 60_000L + 7)) }
