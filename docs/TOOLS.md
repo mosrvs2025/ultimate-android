@@ -1,11 +1,11 @@
 # Every tool
 
-**75** in Ultimate+, **57** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**76** in Ultimate+, **56** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
 | **AI models** | What each download is for, how much space it takes, and removing it | yes |
-| **Air Band** | Draw instruments in the air and play them | yes |
+| **Air Band** | Draw instruments in the air and play them |  |
 | **Air control** | Control your phone with hand gestures, from across the room | yes |
 | **Alfie** | His outfits, name and personality, and what he does over your apps | yes |
 | **Audio editor** | Trim, cut, fade, make louder and take out pauses, hearing every change | yes |
@@ -40,6 +40,7 @@
 | **Notification history** | Search every notification, even unsent ones | yes |
 | **Octopus Mesh** | Your devices find each other, share sensors and work |  |
 | **Old photo fixer** | Make small, blurry and faded pictures large and clear again. The original stays |  |
+| **One Glass** | Two phones become one screen |  |
 | **Phone checkup** | Security, privacy and what your apps can reach | yes |
 | **Photos** | Resize, crop and remove location from photos | yes |
 | **Places** | Knows if you're home, at work or in the car, and does what you want there | yes |
