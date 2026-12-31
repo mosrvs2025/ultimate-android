@@ -26,12 +26,12 @@ import org.robolectric.annotation.GraphicsMode
 /** The walkie-talkie and Morse pages, with made-up phones. Pictures only when asked for. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w360dp-h780dp-xhdpi")
+@Config(sdk = [34], qualifiers = "w384dp-h840dp-night-xxhdpi")
 class WalkieShotsTest {
     @get:Rule val compose = createComposeRule()
-    private val dir = System.getProperty("shots.dir")?.let(::File)
+    private val dir = System.getProperty("screenshots.dir")?.let(::File)
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun save(name: String) { if (dir != null) compose.onRoot().captureRoboImage(File(dir, "$name.png").path, RoborazziOptions(taskType = RoborazziTaskType.Record)) }
+    private fun save(name: String) { if (dir != null) compose.onRoot().captureRoboImage(File(dir.apply { mkdirs() }, "$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record)) }
     private fun page(content: @Composable () -> Unit) { compose.mainClock.autoAdvance = false; compose.setContent { UltimateTheme { Surface(Modifier.fillMaxSize()) { content() } } }; repeat(5) { compose.mainClock.advanceTimeBy(300); compose.waitForIdle() } }
     private val ears = listOf(Ear("a", "Kitchen phone", true), Ear("b", "Flip", true), Ear("c", "Old phone", false))
 
