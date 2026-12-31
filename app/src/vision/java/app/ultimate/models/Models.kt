@@ -1,5 +1,7 @@
 package app.ultimate.models
 
+import app.ultimate.speech.EarsFile
+import app.ultimate.speech.EarsVadFile
 import android.content.Context
 import android.net.Uri
 import app.ultimate.UltimateApp
@@ -119,6 +121,8 @@ internal object Models {
             "He can't chat, look at pictures or write his diary. Your chats stay.", listOf(BrainFile), "orb", tried = { Brain.tryOut(it) }, away = { Brain.remove(it) }, fresh = "brain"),
         FileModel("meaning", "Finding by meaning", "Finds journal pages, chats and answers without the exact words.", "EmbeddingGemma 2 270M by Google, Apache 2.0",
             "Search finds exact words only. Nothing you wrote is lost.", listOf(MeaningFile), "journal", tried = { Meanings().vectors(it, listOf("hello")) { } != null || !Meanings.failed }, away = { Meanings().remove(it) }),
+        FileModel("ears", "${Called.now}'s ears", "Writes recordings down on your phone: your journal, the recorder and what you tell him. English, Russian and Ukrainian.", "TinyASR by Telegram, Apache 2.0, with Silero VAD, MIT",
+            "Recordings are written down by your phone's own recognizer, where it has one.", listOf(EarsFile, EarsVadFile), "recorder", fresh = "ears"),
         SpeakModel().takeIf { BrainGet.CAN }, app.localAi?.let { CommandModel(it) },
     ) + MoreModels.all()).sortedByDescending { it.bytes }
 
