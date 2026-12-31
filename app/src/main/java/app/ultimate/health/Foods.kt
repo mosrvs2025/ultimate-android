@@ -38,10 +38,10 @@ class Foods(lines: Sequence<String>) {
     private fun called(said: String): String { var s = " ${said.lowercase(Locale.ROOT)} "; val put = ArrayList<String>(); for ((a, b) in LONGEST) if (" $a " in s) { s = s.replace(" $a ", " \u0001${put.size} "); put += b }; put.forEachIndexed { i, b -> s = s.replace("\u0001$i ", "$b ") }; return s }
 
     /** The best fits, best first. Empty when what was said isn't in it. */
-    fun find(said: String, most: Int = 6): List<Food> { val q = words(called(said)).distinct(); if (q.isEmpty()) return emptyList(); val all = q.sumOf { weight(it) }
+    fun find(said: String, most: Int = 6): List<Food> { val lean = Regex("\\b(?:no|without|dry)\\b").containsMatchIn(said.lowercase(Locale.ROOT)); val q = words(called(said)).distinct(); if (q.isEmpty()) return emptyList(); val all = q.sumOf { weight(it) }
         return rows.mapNotNull { r -> var hit = 0.0; var inName = 0; for (w in q) { if (w in r.name) { hit += weight(w); inName++ } else if (w in r.also) hit += weight(w) * 0.72 }; if (hit < all * 0.5 || q.none { it in r.name || it in r.also }) return@mapNotNull null
             // What people say first is mostly what it is; words nobody said make it something else.
-            val extra = r.name.count { it !in q && it !in PLAIN }; var s = hit / all; if (r.first in q) s += 0.22; if (q.last() == r.first || q.last() in r.name.take(2)) s += 0.12; s -= 0.055 * extra; if (r.name.any { it in PLAIN && it !in q }) s += 0.03; if (ODD.any { it in r.name && it !in q }) s -= 0.2; if ("no added fat" in r.food.name && q.none { it == "no" || it == "without" || it == "dry" }) s -= 0.15; r to s }.sortedWith(compareByDescending<Pair<Row, Double>> { it.second }.thenBy { it.first.name.size }).filter { it.second > 0.42 }.take(most).map { it.first.food } }
+            val extra = r.name.count { it !in q && it !in PLAIN }; var s = hit / all; if (r.first in q) s += 0.22; if (q.last() == r.first || q.last() in r.name.take(2)) s += 0.12; s -= 0.055 * extra; if (r.name.any { it in PLAIN && it !in q }) s += 0.03; if (ODD.any { it in r.name && it !in q }) s -= 0.2; if ("no added fat" in r.food.name && !lean) s -= 0.15; r to s }.sortedWith(compareByDescending<Pair<Row, Double>> { it.second }.thenBy { it.first.name.size }).filter { it.second > 0.42 }.take(most).map { it.first.food } }
     private fun weight(w: String) = rare[w] ?: 7.0
 
     /** "two eggs, toast with butter and a large coffee". Each piece by itself; a dish with "and" in its name stays one when the table knows it. */

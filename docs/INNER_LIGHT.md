@@ -1,5 +1,7 @@
 # Inner Light
 
+<img src="screenshots/inner-light.png" width="260" alt="Dive, Drift, Find my speed and Slow light"> <img src="screenshots/watch-breathe.png" width="200" alt="Breathe on the watch">
+
 You close your eyes, hold the phone in front of your face, and its flashlight blinks 7 to 12 times a second. Most people then see colours and patterns that aren't there. Under Senses, in both full editions.
 
 - **Questions first.** Epilepsy, a seizure ever, in the family, migraine, a head injury, medicine, pregnancy, eyes and age. One yes, and it never flashes for you: you get slow light that breathes instead. A few questions are asked every time.

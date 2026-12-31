@@ -1,5 +1,7 @@
 # Motion by radio
 
+<img src="screenshots/stir-map.png" width="260" alt="Four phones and a glow where something moves">
+
 From 4.8.0, Ultimate+ only, tool id `stir`. **An experiment.** Phones that lie still notice someone moving between them, without a camera or a microphone.
 
 ## How
