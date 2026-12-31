@@ -15,6 +15,18 @@ No ads, no analytics, no account.</p>
 
 <p align="center"><a href="https://github.com/mosrvs2025/ultimate-android/releases/latest"><b>Download the APK</b></a> · <a href="#get-it">How to install</a> · <a href="#privacy">Privacy</a> · <a href="CHANGELOG.md">What's new</a></p>
 
+## Things you haven't done with a phone
+
+<!-- films -->
+
+- **One Glass.** Lay up to four phones together and they become one screen. Throw Alfie across, play hockey with him as the puck, pour liquid from one phone into the next. Your friends don't need the app: they scan a code on the same Wi-Fi.
+- **Beat Blades.** Any song on your phone becomes a level. Prop the phone up, step back, and your hands are the blades. The camera follows them, and nothing is recorded.
+- **Air Band.** Draw an instrument in the air and play it. A line is a string, a circle a drum, a box a piano. Loop it, play on top, and you have a song.
+- **Skate.** The phone is the board. Tilt to steer, flick it over for a kickflip, and watch it in 3D on a TV or computer.
+- **Cymatics.** Sound as patterns in sand, light or water, from what the microphone hears or a tone you slide.
+- **Whisper.** Phones find and message each other with sound you can't hear. No Wi-Fi, no Bluetooth.
+- **Talk to him about what he sees.** Alfie's brain is a language model that runs on the phone itself. Download it once, on a 64-bit phone with about 6 GB of memory, then point the camera at something and ask. It works in airplane mode.
+
 ## A home screen made of light
 
 <img src="docs/readme/home.webp" width="100%" alt="Four home screens over a galaxy">
@@ -25,6 +37,8 @@ A galaxy turns slowly behind your apps. Stars shift as you tilt the phone, and r
 - **Start menu and taskbar.** Tap the bottom left corner for your apps, what you opened last, looks and lock, like on a computer.
 - **People.** Everyone who uses the phone gets their own home, and guests see only what you allow.
 - **It learns, and you can check.** Suggestions above your favourites follow the time and the place. Hold one to say not now, and Settings shows how often it was right.
+- **Weather you can see.** Real rain, sun, moon and stars over your home screen, for where you are or a place you pick.
+- **Spaces.** Several home screens, each with its own apps and look, for work, home or play. And if you change something you regret, **How it was** brings the old one back.
 - **Slide through your day.** Pull the clock back and home shows any moment of the last four weeks: what played, who wrote, how much battery was left.
 
 ## This is Alfie
@@ -33,7 +47,9 @@ A galaxy turns slowly behind your apps. Stars shift as you tilt the phone, and r
 
 He floats over whatever you're doing. Throw him and he splats on the glass; throw him hard enough and he goes through it and comes back in from the other side. He looks at you as you tilt the phone, gets sleepy with the battery, and waves back from your watch.
 
-He's useful too. Hold him and talk: "where did I park?", "play something", "send that to Mom", where *that* is whatever you just took, made or copied. When you pick up your phone after a while he says who needs you and how many can wait. He finds updates, reminds you, and passes a question on to the AI app you already use.
+Make him yours: a cat, a dragon, a ghost or your own drawing, with clothes, a voice and a temper.
+
+He's useful too. Tap him and talk: "where did I park?", "play something", "send that to Mom", where *that* is whatever you just took, made or copied. When you pick up your phone after a while he says who needs you and how many can wait. He remembers what you tell him, does several things from one sentence, and shows what he looked up. He finds updates, reminds you, and passes a question on to the AI app you already use.
 
 ## See him move
 
@@ -65,6 +81,10 @@ He's useful too. Hold him and talk: "where did I park?", "play something", "send
 | **Edge gestures** | Swipe in from the side for back, recent apps and tools, one-handed. |
 | **You, Places, Movement** | What your phone already knows about you, shown to you and to nobody else. |
 | **Tune and Storage** | What drains the battery and what fills the phone, with a before and after. |
+| **Journal** | Write, say or photograph a day. Every page is a star, and it joins up with your mood and check-ins. Exports that come back in. |
+| **Everyday tools** | Cut out and erase, old photo fixer, karaoke, GIFs and memes, QR codes, tuner and metronome. The kind that usually come with ads. |
+| **Scan and PDF** | Paper into PDF, then merge, split, sign, shrink and lock. |
+| **Rewind** | Turn it on and it keeps the last seconds of your screen in memory, so you can save what just happened. |
 | **Terminal, SSH and Octopus Mesh** | A real shell, your servers, and your other phones as cameras and helpers. |
 
 <details>
@@ -85,7 +105,11 @@ The whole list, counted from the app itself: **[docs/TOOLS.md](docs/TOOLS.md)**.
 
 <img src="docs/readme/watch.webp" width="100%" alt="The watch faces and the watch app">
 
-The same sky, on a Wear OS watch. Alfie's watch face looks where you tilt it and leaves five places for what you want to see. **Who needs me** buzzes once for each message that matters, so you know without looking. From the app you can save a moment, use the watch as a trackpad or point at your phone, and see your cameras live.
+The same sky, on a Wear OS watch. Alfie's watch face looks where you tilt it and leaves five places for what you want to see. **Who needs me** buzzes once for each message that matters, so you know without looking. Everything turns round Alfie like a globe: play drums on your wrist, tilt to skate, see your heartbeat on every phone in the room, control the music, or cast a spell at your phone with a flick of the wrist. You can save a moment, use the watch as a trackpad or point at your phone, and see your cameras live.
+
+## Tried and not tried
+
+This moves fast, and much of it was tested on a computer before anybody held it in a hand. **[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)** says for each feature what works, what doesn't and what was never tried on a real phone. Found something odd? [Open an issue](https://github.com/mosrvs2025/ultimate-android/issues).
 
 ## Get it
 
