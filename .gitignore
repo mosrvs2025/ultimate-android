@@ -11,4 +11,5 @@ app/src/main/cpp/needle/
 app/.cxx/
 app/src/vision/assets/*
 !app/src/vision/assets/towns.txt
+!app/src/vision/assets/foods.txt
 app/src/ultimateplus/assets/

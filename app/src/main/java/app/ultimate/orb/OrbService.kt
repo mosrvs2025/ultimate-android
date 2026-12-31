@@ -151,8 +151,12 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import app.ultimate.core.gooey
 import app.ultimate.voice.VoiceMouth
+import app.ultimate.glow.GlowChoice
+import app.ultimate.glow.GlowStyle
 import app.ultimate.glow.GlowBuzz
 import app.ultimate.glow.GlowShow
+import app.ultimate.glow.ZapMath
+import app.ultimate.glow.Zaps
 import app.ultimate.glow.Moment
 import app.ultimate.glow.PlugFacts
 import app.ultimate.core.motionOn
@@ -546,14 +550,15 @@ class OrbService : Service() {
                     if (jolted) spin.free(dt) else spin.upright(dt, feel.down, 45f, 7f)
                     // A jerk of the phone that is hard enough sticks him too; thrown, he has to be wound up or thrown really hard.
                     val sticks = thrown && if (jolted) body.knock > Body.SPLAT else Power.sticks(threw, wound, body.knock, meter.wall)
-                    if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count()
+                    val zapped = body.knock > 0f && leaving == null && zap()
+                    if (zapped) Unit else if (body.knock > 0f && (leaving != null || threw > 0f && thrown && Power.breaks(threw, wound, meter.wall))) { breakOut(v) } else if (body.knock > 0f) { count()
                         if (jolted) spin.v = (body.knock * 0.32f).coerceAtMost(900f) * if (spin.v > 0) -1 else 1
                         move.hit = (body.knock / 1_800f).coerceIn(0.25f, 1f); move.side = if (body.knockSide) 1f else 0f
                         if (!sticks) Thump.hit(body.knock)?.let { feel(it) }
                         if (body.knock > 420f && !sticks) atWall(body.wall).let { bump(it.x, it.y, (body.knock / 2_600f).coerceIn(0.25f, 0.9f)) }
                     }
-                    if (going == Going.Gone) Unit else if (sticks) stick(v)
-                    else if (still) { if (feels.value == Mood.Whoa) feels.value = null; body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (thrown) after = if (dizzy) Play.Wild else if (jolted) Play.Jolted else Play.Threw; thrown = false; jolted = false; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
+                    if (going == Going.Gone || zapped) Unit else if (sticks) stick(v)
+                    else if (still) { if (feels.value == Mood.Whoa) feels.value = null; body.vx = 0f; body.vy = 0f; val dizzy = body.hits >= 4; if (dizzy && thoughtView == null) feels.value = Mood.Dizzy; if (shock != null) { after = shock; shock = null } else if (thrown) after = if (dizzy) Play.Wild else if (jolted) Play.Jolted else Play.Threw; thrown = false; jolted = false; going = Going.Lying; lieUntil = now + if (dizzy) 1_500_000_000L else 500_000_000L }
                 }
                 Going.Hanging -> { hangT += dt; spin.angle = Spin.hang(quartersOff, hangT); if (hangT > Spin.HANG) { thrown = false; jolted = false; after = Play.Turned; run(Going.Flying) } }
                 Going.Lying -> if (now >= lieUntil) { if (feels.value == Mood.Dizzy) feels.value = null; orbParams.x = body.x.roundToInt(); orbParams.y = throwY; val (x, y) = resting(); goTo(x, y) }
@@ -572,7 +577,8 @@ class OrbService : Service() {
                 Going.Nowhere -> Unit
             }
             when (going) { Going.Lying -> spin.upright(dt, feel.down); Going.Resting, Going.Finger -> spin.upright(dt); else -> Unit }
-            v.rotation = spin.angle
+            v.rotation = spin.angle + if (shaking > 0f) { shaking -= dt; 9f * kotlin.math.sin(shaking * 95f) * (shaking / SHAKES).coerceIn(0f, 1f) } else 0f
+            if (Zaps.body != null) Zaps.moved(Offset(body.x + orbPx / 2f, body.y + orbPx / 2f))
             goo.step(dt.coerceAtMost(0.05f), (screen().second - navBar()).toFloat()) { bump(it.x, it.y, 0.3f) }
             smash.step(dt.coerceAtMost(0.05f)); meter.step(dt.coerceAtMost(0.05f)); if (smash.holes.isNotEmpty() && going != Going.Gone && smash.holes.last().age > 0.7f) smash.close()
             tail.add(body.x + orbPx / 2f, body.y + orbPx / 2f, body.speed, dt); tick.floatValue += 1f
@@ -582,6 +588,20 @@ class OrbService : Service() {
             if (going == Going.Nowhere) { val p = after; val l = landed; landed = null; halt(); if (l != null) l() else p?.let(::say) } else android.view.Choreographer.getInstance().let { it.removeFrameCallback(this); it.postFrameCallback(this) }
         }
     }
+
+    // ---- Electricity, while it charges ----
+
+    private var shock: Play? = null; private var shaking = 0f; private val shocks = ArrayList<Long>()
+    /** He flew into a wall that is live: lightning, a shake, and off he bounces, charged. False when it isn't. */
+    private fun zap(): Boolean { val now = SystemClock.elapsedRealtime(); val g = GlowChoice.load(this)
+        if (!ZapMath.live(GlowShow.plugged.value, g.on && g.style == GlowStyle.Electric, GlowShow.showing, body.knock, shocks.lastOrNull()?.let { (now - it) / 1000f })) return false
+        Fresh.did(this, "zap"); shocks += now; shocks.removeAll { now - it > 120_000 }; val at = atWall(body.wall); val me = Offset(body.x + orbPx / 2f, body.y + orbPx / 2f)
+        Zaps.charge(me, orbPx / 2f); Zaps.strike(at, 1f, me); GlowShow.zapping(this); feel(Thump.zap); bump(at.x, at.y, 0.8f); feels.value = Mood.Whoa; shaking = SHAKES; move.hit = 1f
+        // Away from the wall, faster than he came.
+        val kick = maxOf(900f, body.knock * 0.7f) * density; when (body.wall) { Wall.Left -> body.vx = kick; Wall.Right -> body.vx = -kick; Wall.Ceiling -> body.vy = kick * 0.6f; Wall.Floor -> body.vy = -kick }
+        shock = if (ZapMath.onPurpose(shocks, now)) Play.ZapAgain else Play.Zapped; return true }
+    /** Whoever touches him while he is charged gets it. */
+    private fun discharge(x: Float, y: Float, caught: Boolean) { if (Zaps.left < 0.12f) return; val me = Offset(orbParams.x + orbPx / 2f, orbParams.y + orbPx / 2f); Zaps.drained(); Zaps.strike(atWall(if (me.x < screen().first / 2f) Wall.Left else Wall.Right).copy(y = me.y), 0.5f, Offset(x, y)); GlowShow.zapping(this); feel(Thump.zap); if (!caught) say(Play.Static) }
 
     /** Off it goes, from where it is. */
     private fun run(g: Going) {
@@ -835,7 +855,9 @@ class OrbService : Service() {
     // ---- What happens to the phone, happens to it ----
 
     private val plugs = ArrayList<Long>()
-    private fun watchVibes() { scope.launch { GlowShow.felt.collect { m ->
+    private var sparked = 0L
+    private fun watchVibes() { scope.launch { Zaps.touched.collect { val t = SystemClock.elapsedRealtime(); if (sparked == 0L || t - sparked > 60_000) { sparked = t; delay(500); say(Play.Sparked) } } }
+        scope.launch { GlowShow.felt.collect { m ->
         val now = SystemClock.elapsedRealtime(); if (m is Moment.Plug || m == Moment.Unplug) { plugs += now; plugs.removeAll { now - it > 120_000 } }
         scope.launch { delay(if (m is Moment.Plug) 2_100 else 700); react(m) }
     } } }
@@ -897,6 +919,7 @@ class OrbService : Service() {
                     if (stuck) android.view.Choreographer.getInstance().removeFrameCallback(frame) else halt()
                     if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
                     downX = e.rawX; downY = e.rawY; startX = orbParams.x; startY = orbParams.y; dragging = false; held = false; rouse()
+                    shock = null; if (!stuck) discharge(e.rawX, e.rawY, caught)
                     if (!caught) v.postDelayed(hold, 420)
                     strokes.start(e.rawX / density, e.rawY / density, e.eventTime); petted = false
                     v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(90).start()
@@ -1510,6 +1533,8 @@ class OrbService : Service() {
     }
 
     companion object {
+        /** How long he shakes after a shock, in seconds. */ private const val SHAKES = 0.55f
+
         private const val RECALL = "app.ultimate.orb.RECALL"
         internal fun recall(c: Context): Boolean {
             if (!Settings.canDrawOverlays(c)) return false

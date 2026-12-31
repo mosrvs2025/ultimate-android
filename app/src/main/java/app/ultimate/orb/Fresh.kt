@@ -16,7 +16,16 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 /** The new things he brings up now and then until you have tried them. Kept on the phone. */
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
-    val all = listOf(
+    // Announce these only once the release notes ship.
+    private val upcoming = if (Changelog.entries.any { it.version == "4.9.0" }) listOf(
+        FreshThing("inner-light", "4.9.0", "Close your eyes. I'll paint something on them with the flashlight, if it's safe for you", "inner-light", name = "Inner Light"),
+        FreshThing("inner-light-draw", "4.9.0", "Draw what you saw behind your eyes, before it's gone", "inner-light", after = "inner-light", name = "drawing your inner light"),
+        FreshThing("food", "4.9.0", "Tell me what you ate, or show me. I won't judge the cookie", "health", name = "saying what you ate"),
+        FreshThing("zap", "4.9.0", "Plug me in, then throw me at the lightning. Actually, don't", "glow", name = "the electric walls"),
+        FreshThing("zap-touch", "4.9.0", "While the lightning is up, hold both sides of the screen", "glow", name = "touching the lightning"),
+    ) else emptyList()
+
+    val all = upcoming + listOf(
         FreshThing("room-colour", "4.8.0", "Scan a room with me! It fills in with its real colors now", "roomscan", name = "scanning a room in color"),
         FreshThing("room-inside", "4.8.0", "Step inside a room you scanned. I'll wait at the door", "roomscan", after = "room-colour", name = "stepping inside a room"),
         FreshThing("walkie", "4.8.0", "Hold me and talk. Your other phone says it out loud!", "walkie", name = "Walkie-talkie"),

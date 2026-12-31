@@ -85,6 +85,8 @@ internal class Edge(size: Size, corner: Float, inset: Float) {
     private val place = FloatArray((STEPS + 1) * 4).also { a -> for (i in 0..STEPS) { val d = length * i / STEPS; val p = measure.getPosition(d); val g = measure.getTangent(d); a[i * 4] = p.x; a[i * 4 + 1] = p.y; a[i * 4 + 2] = g.y; a[i * 4 + 3] = -g.x } }
     /** One number of the place at [t]: 0 and 1 are x and y, 2 and 3 the way inwards. */
     fun place(t: Float, k: Int): Float { val x = (t - kotlin.math.floor(t)) * STEPS; val i = x.toInt().coerceAtMost(STEPS - 1); val f = x - i; return place[i * 4 + k] * (1 - f) + place[i * 4 + 4 + k] * f }
+    /** The place on it nearest to [p]. */
+    fun near(p: Offset): Float { var best = 0; var least = Float.MAX_VALUE; for (i in 0 until STEPS) { val x = place[i * 4] - p.x; val y = place[i * 4 + 1] - p.y; val d = if (p.x > 9e5f) (if (place[i * 4] < place[0]) Float.MAX_VALUE else y * y) else x * x + y * y; if (d < least) { least = d; best = i } }; return best / STEPS.toFloat() }
     fun at(t: Float): Offset = measure.getPosition((t - kotlin.math.floor(t)) * length)
     /** Towards the middle of the screen from there. */
     fun inward(t: Float): Offset { val g = measure.getTangent((t - kotlin.math.floor(t)) * length); return Offset(g.y, -g.x) }
@@ -119,7 +121,7 @@ private fun DrawScope.fork(edge: Edge, t: Float, n: Int, k: Int, long: Float, tm
 }
 
 /** Sharp corners and a white-hot middle: lightning, where [glow] is soft light. */
-private fun DrawScope.arcs(p: Path, c: Color, w: Float, a: Float) {
+internal fun DrawScope.arcs(p: Path, c: Color, w: Float, a: Float) {
     for ((k, al) in HAZE) drawPath(p, c, alpha = (al * a).coerceIn(0f, 1f), style = Stroke(w * k, cap = StrokeCap.Round, join = StrokeJoin.Round), blendMode = BlendMode.Plus)
     drawPath(p, lerp(c, Color.White, 0.85f), alpha = a.coerceIn(0f, 1f), style = Stroke(w * 0.5f, cap = StrokeCap.Round, join = StrokeJoin.Miter), blendMode = BlendMode.Plus)
 }
