@@ -17,7 +17,9 @@ import app.ultimate.glow.GlowColor
 import app.ultimate.glow.ZapLayer
 import app.ultimate.glow.Zaps
 import app.ultimate.inlight.*
+import app.ultimate.sessions.SessionFace
 import app.ultimate.sessions.SessionTool
+import app.ultimate.sessions.Setting
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.RoborazziTaskType
@@ -51,6 +53,7 @@ class CalmShotsTest {
 
     @Test fun healthComesFirst() { page { Box(Modifier.fillMaxSize().background(Color(0xFF0A0A18))) { AskFace({}) {} } }; save("inner-light-ask"); compose.onNodeWithText("epilepsy?", substring = true).assertExists() }
     @Test fun picking() { page { Box(Modifier.fillMaxSize().background(Color(0xFF0A0A18))) { PickFace(true, true, true, 3, LightTaste(), {}, {}) {} } }; save("inner-light") }
-    @Test fun soundSessions() { page { SessionTool().Screen({}, ToolLaunch()) }; save("sound-sessions"); compose.onNodeWithText("Start · 5 min").assertExists() }
+    @Test fun soundSessions() { page { SessionTool().Screen({}, ToolLaunch()) }; save("sound-sessions"); compose.onNodeWithText("Start").assertExists() }
+    @Test fun aSessionBreathes() { var stop = 0; page { SessionFace(Setting(180, 6, true, true, false), {}, 5, {}, true, 187, { 0.8f }, 64, "", false, false, true, {}, {}, {}) { stop++ } }; save("sound-sessions-on"); compose.onNodeWithText("3:07").assertExists(); compose.onNodeWithText("Following your pulse, 64").assertExists(); compose.onNodeWithText("Stop").performSemanticsAction(SemanticsActions.OnClick); assertEquals(1, stop) }
     @Test fun lightning() { val now = System.nanoTime(); Zaps.clear(); Zaps.charge(Offset(700f, 1_250f), 110f); Zaps.strike(Offset(0f, 900f), 1f, Offset(700f, 1_250f)); Zaps.finger(1, Offset(1e6f, 1_700f)); page { Box(Modifier.fillMaxSize().background(Color(0xFF05060F))) { ZapLayer(GlowColor.Ocean.at(80), 40.dp, Modifier.fillMaxSize(), still = now + 120_000_000L) } }; save("zap"); Zaps.clear() }
 }

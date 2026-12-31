@@ -18,6 +18,9 @@ public final class SessionWave {
         frames = seconds * RATE;
     }
 
+    /** How far the tone has swelled, 0 to 1. */
+    public double full() { return (1 - Math.cos(swell)) / 2; }
+
     // One swell per ten beats, bounded to a slow range. Zero means no recent reading.
     public int fill(short[] pcm, int bpm, boolean tide) {
         double target = bpm >= 25 && bpm <= 240 ? Math.min(.16, Math.max(.08, bpm / 600.0)) : .1;
