@@ -165,28 +165,55 @@ object GlowShow {
         }
     }
 
+    /** Lightning is what is shown right now. */
+    val showing get() = shown != null && moment is Moment.Plug
+    private var zap: Pair<View, OverlayOwner>? = null
+    /** Makes sure what [Zaps] holds can be seen, over whatever is open, and is gone when it is over. Touches go through it. */
+    fun zapping(c: Context) { if (zap != null || !Settings.canDrawOverlays(c)) return
+        val wm = c.getSystemService(WindowManager::class.java); val owner = OverlayOwner().apply { start() }; val g = GlowChoice.load(c); val colors = g.color.at(PlugFacts.read(c).level)
+        val v = ComposeView(c).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); setContent { ZapLayer(colors, corner(wm, c), Modifier.fillMaxSize()) } }
+        if (runCatching { wm.addView(v, whole(c)) }.isFailure) { owner.stop(); return }; zap = v to owner
+        main.postDelayed(object : Runnable { override fun run() { if (Zaps.quiet()) { zap?.let { (w, o) -> zap = null; runCatching { wm.removeViewImmediate(w) }; o.stop() }; Zaps.clear() } else main.postDelayed(this, 300) } }, 700) }
+
+    /** Two strips a fingertip wide, for as long as the light is up. A swipe from the edge is still Back: Android takes that first. */
+    @android.annotation.SuppressLint("ClickableViewAccessibility")
+    private fun sides(c: Context, wm: WindowManager): List<View> = listOf(0, 1).mapNotNull { id -> val v = View(c); val d = c.resources.displayMetrics; v.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        v.setOnTouchListener { _, e -> when (e.actionMasked) { android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> { zapping(c); if (e.actionMasked == android.view.MotionEvent.ACTION_DOWN) tick(c); Zaps.finger(id, androidx.compose.ui.geometry.Offset(if (id == 0) 0f else 1e6f, e.rawY)) }; else -> Zaps.finger(id, null) }; if (Zaps.fingers.size > 1) app.ultimate.orb.Fresh.did(c, "zap-touch"); true }
+        val p = WindowManager.LayoutParams((22 * d.density).toInt(), (d.heightPixels * 0.7f).toInt(), WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY, WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT).apply { gravity = android.view.Gravity.CENTER_VERTICAL or if (id == 0) android.view.Gravity.LEFT else android.view.Gravity.RIGHT }
+        if (runCatching { wm.addView(v, p) }.isSuccess) v else null }
+    internal fun tick(c: Context) { runCatching { val e = android.os.VibrationEffect.createWaveform(longArrayOf(12, 18, 9, 22, 7), intArrayOf(190, 0, 120, 0, 70), -1); val m = c.getSystemService(android.os.Vibrator::class.java); if (Build.VERSION.SDK_INT >= 33) m.vibrate(e, android.os.VibrationAttributes.createForUsage(android.os.VibrationAttributes.USAGE_TOUCH)) else if (Settings.System.getInt(c.contentResolver, Settings.System.HAPTIC_FEEDBACK_ENABLED, 1) != 0) m.vibrate(e) } }
+
     /** Where the animation is chosen. */
     fun choose(c: Context) = runCatching { c.startActivity(Intent(c, app.ultimate.MainActivity::class.java).putExtra(app.ultimate.MainActivity.EXTRA_TOOL, "glow").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 
-    /** Over whatever is open. Touches go straight through to the app underneath, except on the pill, which is a small window of its own. */
-    private fun over(c: Context, g: GlowChoice, m: Moment) {
-        hide(c); val wm = c.getSystemService(WindowManager::class.java); val owner = OverlayOwner().apply { start() }; val f = PlugFacts.read(c)
-        fun view(content: @Composable () -> Unit) = ComposeView(c).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); setContent(content) }
-        val v = view { GlowScene(g, f, corner(wm, c), pill = false, m = m) { main.post { hide(c) } } }
-        val tap = if (m is Moment.Plug || m is Moment.Low) view { GlowPill(g, f, m) { hide(c); choose(c) } } else null
+    /** A window as big as the screen that lets every touch through. */
+    private fun whole(c: Context): WindowManager.LayoutParams {
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT)
         // Android only lets touches through a window over other apps when it is a little see-through.
         if (Build.VERSION.SDK_INT >= 31) p.alpha = runCatching { c.getSystemService(android.hardware.input.InputManager::class.java).maximumObscuringOpacityForTouch }.getOrDefault(0.8f)
         if (Build.VERSION.SDK_INT >= 30) { p.setFitInsetsTypes(0); p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS } else p.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        return p
+    }
+
+    /** Over whatever is open. Touches go straight through to the app underneath, except on the pill, which is a small window of its own. */
+    private fun over(c: Context, g: GlowChoice, m: Moment) {
+        hide(c); val wm = c.getSystemService(WindowManager::class.java); val owner = OverlayOwner().apply { start() }; val f = PlugFacts.read(c)
+        fun view(content: @Composable () -> Unit) = ComposeView(c).apply { setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner); setContent(content) }
+        val v = view { GlowScene(g, f, corner(wm, c), pill = false, m = m) { main.post { done(c) } } }
+        val tap = if (m is Moment.Plug || m is Moment.Low) view { GlowPill(g, f, m) { hide(c); choose(c) } } else null
+        val p = whole(c)
         val small = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED, PixelFormat.TRANSLUCENT).apply {
             gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; y = (48 * c.resources.displayMetrics.density).toInt()
         }
-        runCatching { wm.addView(v, p); shown = listOf(v) to owner; if (tap != null) runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner } }.onFailure { owner.stop(); inside.value++ }
+        runCatching { wm.addView(v, p); shown = listOf(v) to owner; if (tap != null) runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner }
+            if (m is Moment.Plug && g.style == GlowStyle.Electric) shown = shown?.let { (all, o) -> all + sides(c, wm) to o } }.onFailure { owner.stop(); inside.value++ }
     }
 
-    private fun hide(c: Context) { shown?.let { (all, o) -> shown = null; all.forEach { v -> runCatching { c.getSystemService(WindowManager::class.java).removeViewImmediate(v) } }; o.stop(); GlowBuzz.stop(c) } }
+    /** Over, unless your finger is still in it. */
+    private fun done(c: Context) { if (Zaps.fingers.isEmpty()) hide(c) else main.postDelayed({ if (shown != null) done(c) }, 400) }
+    private fun hide(c: Context) { Zaps.fingers.clear();  shown?.let { (all, o) -> shown = null; all.forEach { v -> runCatching { c.getSystemService(WindowManager::class.java).removeViewImmediate(v) } }; o.stop(); GlowBuzz.stop(c) } }
 
     /** How round this screen's own corners are, where Android says. */
     internal fun corner(wm: WindowManager, c: Context): Dp {
@@ -308,6 +335,7 @@ internal fun ChargeScreen(g: GlowChoice, f: PlugFacts, corner: Dp, look: app.ult
             Row(Modifier.padding(top = 18.dp), verticalAlignment = Alignment.CenterVertically) { Icon(Icons.Rounded.Bolt, null, Modifier.size(26.dp), tint = g.color.at(f.level).first()); Text(" ${f.level}%", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Medium); if (f.left != null) Text("   ${f.left}", color = Color.White.copy(alpha = 0.65f), fontSize = 16.sp) }
             clock.alarm?.let { Text("Alarm $it", Modifier.padding(top = 10.dp), color = Color.White.copy(alpha = 0.65f), fontSize = 15.sp) }
         }
+        if (!dim && motion && g.style == GlowStyle.Electric) { ZapLayer(g.color.at(f.level), corner, Modifier.fillMaxSize()); ZapSides(); LaunchedEffect(Unit) { Zaps.touched.collect { woke++; GlowShow.tick(c) } } }
         if (!dim) Text("Swipe up to unlock", Modifier.align(Alignment.BottomCenter).padding(bottom = 40.dp), color = Color.White.copy(alpha = 0.5f), fontSize = 14.sp)
     }
 }

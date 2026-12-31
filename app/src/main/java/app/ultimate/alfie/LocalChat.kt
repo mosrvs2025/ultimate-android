@@ -21,6 +21,8 @@ internal interface LocalChat {
     fun wakeEyes(context: Context)
     /** Answers a [question] about the [picture] in this file. */
     suspend fun look(context: Context, picture: String, question: String, history: Conversation, grows: (String) -> Unit = {}): String?
+    /** The food in the [picture], as [app.ultimate.health.FoodSeen] asks for it, not checked yet. */
+    suspend fun foods(context: Context, picture: String): String? = null
     /** The words in the [picture], or null when there are none. */
     suspend fun read(context: Context, picture: String): String?
     /** One question with its own instructions, [self], and no memory of a talk. At most [most] pieces of a word long. */

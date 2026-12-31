@@ -15,6 +15,8 @@ data class Thump(val ms: LongArray, val hard: IntArray) {
         const val SOFTEST = 150f
         /** As hard as it gets: a monster throw. */
         const val HARDEST = 6_500f
+        /** A shock: one hard snap, then it buzzes out. */
+        val zap = of(28 to 255, 14 to 0, 18 to 210, 12 to 0, 14 to 160, 16 to 0, 12 to 110, 20 to 0, 10 to 60)
         private fun of(vararg p: Pair<Int, Int>) = Thump(LongArray(p.size) { p[it].first.toLong() }, IntArray(p.size) { p[it].second.coerceIn(0, 255) })
 
         /** How hard that is, 0 to 1. A hand tells soft hits apart better than hard ones, so it climbs quickly at first. */

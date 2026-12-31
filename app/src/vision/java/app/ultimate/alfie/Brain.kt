@@ -206,6 +206,8 @@ internal class Brain : LocalChat {
         return BrainTalk.tidy(raw, cut).take(1_600).ifBlank { null }?.also { history.used = emptyList(); keep(context, history, question, it) }
     }
 
+    override suspend fun foods(context: Context, picture: String): String? = ask(context, app.ultimate.health.FoodSeen.SELF, emptyList(), app.ultimate.health.FoodSeen.ASK, true, 200, 90_000, picture) {}?.first
+
     override suspend fun read(context: Context, picture: String): String? =
         ask(context, "You copy text from pictures.", emptyList(), BrainTalk.READ, true, 400, 90_000, picture) {}?.first?.trim()?.takeUnless { it.equals("NONE", true) || it.isBlank() }?.take(3_000)
 }

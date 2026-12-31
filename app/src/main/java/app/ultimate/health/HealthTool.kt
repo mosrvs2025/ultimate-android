@@ -271,11 +271,12 @@ private fun FoodCard() {
     val today = app.ultimate.core.rememberToday()
     val now = FoodJournal.day(entries, water, today)
     val week = FoodJournal.week(entries, water, today)
-    if (adding) AddFoodDialog({ adding = false }) { meal, text, kcal -> entries = store.add(FoodEntry(java.util.UUID.randomUUID().toString(), today, System.currentTimeMillis(), meal, text, kcal)); adding = false }
+    var counts by remember { mutableStateOf(store.calories) }
+    if (adding) AddFood(remember(entries) { FoodJournal.usual(entries, FoodJournal.mealAt(java.time.LocalTime.now().hour), today) }, counts, { adding = false }, { entries = store.add(it.copy(day = today)); app.ultimate.orb.Fresh.did(context, "food"); adding = false })
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Food and water", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            now.kcal?.let { Text("$it kcal today", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
+            if (counts) now.kcal?.let { Text("about $it kcal today", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary) }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("💧 ${now.glasses} of ${FoodJournal.WATER_GOAL} glasses", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -284,35 +285,18 @@ private fun FoodCard() {
             FilledTonalButton({ water = store.setWater(today, now.glasses + 1) }) { Text("+ Glass") }
         }
         LinearProgressIndicator({ (now.glasses.toFloat() / FoodJournal.WATER_GOAL).coerceIn(0f, 1f) }, Modifier.fillMaxWidth())
-        if (now.entries.isEmpty()) Text("Nothing logged today. Tap Add to note a meal or snack.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (now.entries.isEmpty()) Text("Nothing logged today. Say what you had, or take a photo of it.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         now.entries.forEach { e ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) { Text(e.text, style = MaterialTheme.typography.bodyMedium); Text(e.meal + (e.kcal?.let { " · $it kcal" } ?: ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                Column(Modifier.weight(1f)) { Text(e.text, style = MaterialTheme.typography.bodyMedium); Text(e.meal + (if (counts) e.kcal?.let { k -> " · about $k kcal" + (if (e.low != null && e.high != null) ", ${e.low} to ${e.high}" else "") + e.protein?.let { " · $it g protein" }.orEmpty() }.orEmpty() else ""), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 TextButton({ entries = store.remove(e.id) }) { Text("✕") }
             }
         }
         Button({ adding = true }, Modifier.fillMaxWidth()) { Text("Add food or a drink") }
-        FoodJournal.summary(week)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-        Text("Kept on this phone only.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
+        Row(verticalAlignment = Alignment.CenterVertically) { Text("Show calories", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium); app.ultimate.core.alive.Switch(counts, { counts = it; store.calories = it }) }
+        FoodJournal.summary(week, counts)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        Text("Kept on this phone only, and photos are deleted after he looked. A guide, not medical advice: don't use it for allergies or to dose insulin.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.outline)
     }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AddFoodDialog(onDismiss: () -> Unit, onAdd: (String, String, Int?) -> Unit) {
-    var meal by remember { mutableStateOf(FoodJournal.MEALS[(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)).let { h -> if (h < 11) 0 else if (h < 16) 1 else if (h < 21) 2 else 3 }]) }
-    var text by remember { mutableStateOf("") }
-    var kcal by remember { mutableStateOf("") }
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss, title = { Text("Add to today") },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) { FoodJournal.MEALS.forEach { m -> FilterChip(meal == m, { meal = m }, { Text(m) }) } }
-            androidx.compose.material3.OutlinedTextField(text, { text = it }, label = { Text("What was it?") }, singleLine = true)
-            androidx.compose.material3.OutlinedTextField(kcal, { kcal = it.filter { c -> c.isDigit() }.take(5) }, label = { Text("Calories (optional)") }, singleLine = true, keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number))
-        } },
-        confirmButton = { TextButton({ onAdd(meal, text.trim(), kcal.toIntOrNull()) }, enabled = text.isNotBlank()) { Text("Add") } },
-        dismissButton = { TextButton(onDismiss) { Text("Cancel") } },
-    )
 }
 
 /** The step goal over the last week: a ring for how many days hit it, and a bar for each day that can be tapped. */

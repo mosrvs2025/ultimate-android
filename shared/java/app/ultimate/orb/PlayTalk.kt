@@ -1,7 +1,7 @@
 package app.ultimate.orb
 
 /** What just happened to it while you played. */
-enum class Play { /** You waved. */ Waved, Threw, Wild, Splat, Peeled, Slipped, Caught, /** Thrown right through the edge of the screen. */ Broke, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell, Peekaboo, Petted, Dark, Lit, Sun, Up, Down, Arrived, Opened, Pinched, /** Sitting on the fold. */ Perched, /** Two phones tapped together. */ HighFive, /** The phone wasn't used for hours. */ Missed, Morning, /** Picked up or stroked while he slept. */ Woken, /** Wound up while he slept. */ SpunAwake, /** Thrown or shaken while he slept. */ ThrownAwake, /** Woken again, only minutes later. */ WokenAgain }
+enum class Play { /** You waved. */ Waved, Threw, Wild, Splat, Peeled, Slipped, Caught, /** Thrown right through the edge of the screen. */ Broke, /** The phone was jerked. */ Jolted, /** Shaken off a wall. */ ShookOff, /** The screen turned under it. */ Turned, /** Held upside down or on its side. */ Tipped, /** The phone fell. */ Fell, Peekaboo, Petted, Dark, Lit, Sun, Up, Down, Arrived, Opened, Pinched, /** Sitting on the fold. */ Perched, /** Two phones tapped together. */ HighFive, /** The phone wasn't used for hours. */ Missed, Morning, /** Picked up or stroked while he slept. */ Woken, /** Wound up while he slept. */ SpunAwake, /** Thrown or shaken while he slept. */ ThrownAwake, /** Woken again, only minutes later. */ WokenAgain, /** Thrown into the electricity while it charges. */ Zapped, /** And again, and again. */ ZapAgain, /** He was charged, and gave it to you. */ Static, /** Your finger played with the electricity. */ Sparked }
 
 /** What it says about that. Only when you are playing with it, and never the same line twice in a row. Pure. */
 object PlayTalk {
@@ -29,6 +29,10 @@ object PlayTalk {
         Play.Opened to listOf("Ahh, so much room!", "Big screen time!", "Finally, I can stretch my legs", "Ta-da!"),
         Play.Pinched to listOf("Hey, watch the fingers!", "It's getting tight in here!", "Uh, you know I'm in here, right?"),
         Play.Perched to listOf("Nice, a bench", "I'll sit right here", "Best seat in the house"),
+        Play.Zapped to listOf("Whoa! Be careful where you're throwing me!", "BZZZT! That wall is ALIVE!", "Ow ow ow! Who left the electricity on?!", "I can taste purple", "My hair! ...do I have hair?", "I'm at a hundred percent and I don't like it", "Okay, NOW I'm awake"),
+        Play.ZapAgain to listOf("You're doing that on purpose!", "I am not a light bulb!", "Again?! I'm starting to glow", "Fine. Touch me. I dare you.", "This is how superheroes get made, right?"),
+        Play.Static to listOf("Ha! Got you back!", "Zap! Now we're even", "Did you feel that? I felt that", "Shocking, isn't it?", "That one was yours"),
+        Play.Sparked to listOf("Careful, that's my dinner!", "Ooh, do both sides at once!", "It tickles when you do that", "You've got the magic touch"),
         Play.HighFive to listOf("High five!", "Up top!", "Nailed it!", "Boom! Teamwork"),
         Play.Missed to listOf("You're back! I counted the pixels. Twice", "There you are! I had a whole nap", "Huh? What? I wasn't sleeping!", "I missed you! Did you bring snacks?", "Oh hey! I was just dreaming about you"),
         Play.Morning to listOf("Good morning! Did you sleep well?", "Mmm, five more minutes... oh, it's you!", "Morning! What are we doing today?", "Rise and shine! You first"),
@@ -58,5 +62,5 @@ object PlayTalk {
     }
     /** The first throws always get a word, later ones every other time; the rest always do. */
     fun speaks(p: Play, streak: Int) = p != Play.Threw || streak <= 3 || streak % 2 == 1 || streak in streaks
-    fun mood(p: Play) = when (p) { Play.Waved, Play.HighFive -> Mood.Waving; Play.Wild -> Mood.Dizzy; Play.Splat, Play.Jolted, Play.Tipped, Play.Pinched, Play.Lit, Play.WokenAgain -> Mood.Puzzled; Play.SpunAwake, Play.ThrownAwake -> Mood.Whoa; else -> Mood.Happy }
+    fun mood(p: Play) = when (p) { Play.Waved, Play.HighFive -> Mood.Waving; Play.Wild -> Mood.Dizzy; Play.Splat, Play.Jolted, Play.Tipped, Play.Pinched, Play.Lit, Play.WokenAgain -> Mood.Puzzled; Play.SpunAwake, Play.ThrownAwake, Play.Zapped, Play.ZapAgain -> Mood.Whoa; else -> Mood.Happy }
 }
