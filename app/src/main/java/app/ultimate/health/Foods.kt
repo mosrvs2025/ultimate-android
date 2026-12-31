@@ -74,7 +74,7 @@ class Foods(lines: Sequence<String>) {
         private val AMOUNT = Regex("^(\\d+ \\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?|half an?|a couple of|a couple|a few|a dozen|${listOf("half", "an", "a", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "twelve").joinToString("|")})(?![a-z])\\s*(?:x\\s+)?")
         private val UNIT = Regex("^(cups?|slices?|strips?|pieces?|bowls?|glass(?:es)?|cans?|bottles?|tablespoons?|tbsp|teaspoons?|tsp|ounces?|oz|grams?|g|kg|pounds?|lbs?|scoops?|servings?|handfuls?|ml)\\b")
         private val WEIGHT = mapOf("g" to 1.0, "gram" to 1.0, "kg" to 1000.0, "ounce" to 28.35, "oz" to 28.35, "pound" to 453.6, "lb" to 453.6, "ml" to 1.0)
-        private val ALIKE = mapOf("tbsp" to "tablespoon", "tsp" to "teaspoon", "bowl" to "cup"); private val PIECE = listOf("slice", "piece", "strip"); private val TINY = Regex("cocktail|miniature|bite|surface|hole", RegexOption.IGNORE_CASE)
+        private val ALIKE = mapOf("tbsp" to "tablespoon", "tsp" to "teaspoon", "bowl" to "cup"); private val PIECE = listOf("slice", "piece", "strip"); private val TINY = Regex("cocktail|\\bmini|bite|surface|hole", RegexOption.IGNORE_CASE)
         private val LIQUID = mapOf("glasse" to 240.0, "glass" to 240.0, "can" to 355.0, "bottle" to 500.0, "bowl" to 300.0, "handful" to 30.0)
         private val SIZES = linkedMapOf("extra large" to 1.6, "large" to 1.35, "big" to 1.35, "medium" to 1.0, "small" to 0.7, "little" to 0.7, "tiny" to 0.5)
         private val SMALL = setOf("a", "an", "of", "the", "or", "to", "as", "in", "on", "ns", "nfs", "with", "and", "from", "no", "added", "not", "further", "specified", "type", "kind", "s", "for", "made", "is")
