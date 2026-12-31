@@ -21,6 +21,8 @@ object Fresh {
         FreshThing("room-inside", "4.8.0", "Step inside a room you scanned. I'll wait at the door", "roomscan", after = "room-colour", name = "stepping inside a room"),
         FreshThing("walkie", "4.8.0", "Hold me and talk. Your other phone says it out loud!", "walkie", name = "Walkie-talkie"),
         FreshThing("walkie-wrist", "4.8.0", "Open Talk on your watch and speak into your wrist", "walkie", name = "Talk on the watch"),
+        FreshThing("zap", "4.9.0", "Plug me in, then throw me at the lightning. Actually, don't", "glow", name = "the electric walls"),
+        FreshThing("zap-touch", "4.9.0", "While the lightning is up, hold both sides of the screen", "glow", name = "touching the lightning"),
         FreshThing("stir", "4.8.0", "Lay two phones down and walk between them. I can feel you move!", "stir", name = "Motion by radio"),
         FreshThing("morse", "4.8.0", "I can blink in Morse! Type a word and I'll send it with the flashlight", "morse", name = "Morse code"),
         FreshThing("morse-read", "4.8.0", "Let me read some Morse. I can hear it, and I can see it", "morse", name = "reading Morse"),
