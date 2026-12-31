@@ -164,7 +164,8 @@ internal fun DrawScope.madeEye(e: Eyes, at: Offset, r: Float, h: Float, side: Fl
 }
 /** His mouth at [m], [w] half as wide, [smile] -1 to 1. While he talks his own mouth moves instead. */
 internal fun DrawScope.madeMouth(k: Mouth, m: Offset, w: Float, smile: Float, d: Float, ink: Color) {
-    val low = smile * d * 0.05f; fun curve(x: Float = w, deep: Float = low) = Path().apply { moveTo(m.x - x, m.y - deep * 0.3f); quadraticTo(m.x, m.y + deep * 1.2f, m.x + x, m.y - deep * 0.3f) }; val pen = Stroke(d * 0.028f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val low = smile * d * 0.05f; fun curve(x: Float = w, deep: Float = low) = Path().apply { moveTo(m.x - x, m.y - deep * 0.3f); quadraticTo(m.x, m.y + deep * 1.2f, m.x + x, m.y - deep * 0.3f) }
+    val pen = Stroke(d * 0.028f, cap = StrokeCap.Round, join = StrokeJoin.Round)
     when (k) { Mouth.Own -> Unit
         Mouth.Fangs -> { drawPath(curve(w * 1.25f), ink, style = pen); for (s in intArrayOf(-1, 1)) drawPath(Path().apply { val x = m.x + s * w * 0.62f; val y = m.y + low * 0.28f; moveTo(x - d * 0.018f, y); lineTo(x + d * 0.018f, y); lineTo(x, y + d * 0.05f); close() }, Color.White) }
         Mouth.Kitty, Mouth.Whiskers -> { drawPath(Path().apply { moveTo(m.x - w, m.y - d * 0.004f); quadraticTo(m.x - w * 0.5f, m.y + d * 0.042f, m.x, m.y - d * 0.004f); quadraticTo(m.x + w * 0.5f, m.y + d * 0.042f, m.x + w, m.y - d * 0.004f) }, ink, style = pen); drawOval(Color(0xFFFF8FB5), m - Offset(d * 0.021f, d * 0.028f), Size(d * 0.042f, d * 0.03f))
