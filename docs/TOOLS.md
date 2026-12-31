@@ -1,6 +1,6 @@
 # Every tool
 
-**74** in Ultimate+, **57** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**75** in Ultimate+, **57** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -57,6 +57,7 @@
 | **Screen time** | Where your time goes, with gentle limits | yes |
 | **Send to computer** | Files to and from any computer on your Wi-Fi |  |
 | **Sensors** | Every sensor in your phone, live | yes |
+| **Skate** | Your phone is the board |  |
 | **Sound meter** | See your sound. Save and compare your space. | yes |
 | **Spatial** | Your watch's distance, Wi-Fi map, and the places you're in | yes |
 | **Squeeze** | Make a video smaller to save space or send it, without editing it | yes |

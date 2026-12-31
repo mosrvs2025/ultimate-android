@@ -37,9 +37,20 @@ class RideScene {
         for (b in bits) { b.x += b.vx * dt; b.vy -= 7f * dt; b.y = max(0.02f, b.y + b.vy * dt); b.z += b.vz * dt; b.life -= dt }; bits.removeAll { it.life <= 0 }
     }
 
-    /** Draws it all but him; he goes where the answer says. [k] is how thick lines are. */
-    fun DrawScope.ride(r: Ride, k: Float): Rider {
-        val f = max(size.width * 1.02f, size.height * 0.62f) / wide; val hz = size.height * 0.36f; val cx = size.width / 2; val s0 = sin(turn); val c0 = cos(turn); val eyeY = 2.3f + camY; val j = shake * sin(r.z * 90f + shake * 60) * 6 * k
+    private fun lens(w: Float, h: Float) = max(w * 1.02f, h * 0.62f) / wide
+
+    /** Where he stands on a picture this big. Asked before it is drawn, so he never trails his board. */
+    fun rider(r: Ride, w: Float, h: Float, k: Float): Rider {
+        val lie = r.fall; val roll = r.roll.let { it - (it / TURN).toInt() * TURN }.coerceIn(-0.6f, 0.6f); val f = lens(w, h); val s0 = sin(turn); val c0 = cos(turn); val j = jolt(r, k)
+        // He stays above the board and level with it only as far as he leans himself; off it, he tumbles.
+        val x = r.x - lie * 0.9f + sin(roll) * 0.35f - camX; val y = r.y + 0.5f + r.hop + sin(lie * PI.toFloat()) * 0.8f - lie * 0.16f; val z = lie * 0.7f; val d = max(x * s0 + z * c0 + BACK, NEAR)
+        return Rider(Offset(w / 2 + (x * c0 - z * s0) * f / d + j, h * HORIZON - (y - 2.3f - camY) * f / d + j), 0.64f * f / d, roll * 40f + lie * 400f)
+    }
+    private fun jolt(r: Ride, k: Float) = shake * sin(r.z * 90f + shake * 60) * 6 * k
+
+    /** Draws it all but him; see [rider]. [k] is how thick lines are. */
+    fun DrawScope.ride(r: Ride, k: Float) {
+        val f = lens(size.width, size.height); val hz = size.height * HORIZON; val cx = size.width / 2; val s0 = sin(turn); val c0 = cos(turn); val eyeY = 2.3f + camY; val j = jolt(r, k)
         fun depth(x: Float, z: Float) = (x - camX) * s0 + (z - r.z) * c0 + BACK
         fun at(x: Float, y: Float, z: Float): Offset { val d = max(depth(x, z), NEAR); return Offset(cx + ((x - camX) * c0 - (z - r.z) * s0) * f / d + j, hz - (y - eyeY) * f / d + j) }
         drawRect(Brush.verticalGradient(0f to Color(0xFF05040F), 0.36f to Color(0xFF2A1458), 0.365f to Color(0xFF120A2C), 1f to Color(0xFF070613)))
@@ -54,10 +65,9 @@ class RideScene {
         for (i in -18..18) { val x = x0 + i * GRID; val a = 0.42f * (1 - abs(i) / 19f); drawLine(Brush.verticalGradient(listOf(FLOOR.copy(alpha = 0f), FLOOR.copy(alpha = a)), hz, hz + size.height * 0.25f), at(x, 0f, r.z + 60), at(x, 0f, r.z - BACK + NEAR), k * 1.1f) }
         val (near, far) = r.things.filter { depth(it.x, it.z + it.len) > NEAR && it.z - r.z < Ride.SEE }.sortedByDescending { it.z + it.len / 2 }.partition { it.z + it.len < r.z }
         for (t in far) thing(t, r, k, ::at, ::depth)
-        val rider = board(r, k, f, ::at, ::depth)
+        board(r, k, f, ::at, ::depth)
         for (t in near) thing(t, r, k, ::at, ::depth)
         for (b in bits) { val d = depth(b.x, b.z); if (d > NEAR) drawCircle(b.color.copy(alpha = (b.life * 2.2f).coerceIn(0f, 1f)), 0.035f * f / d, at(b.x, b.y, b.z)) }
-        return rider
     }
 
     private fun DrawScope.quad(c: Color, edge: Color?, k: Float, p: List<Offset>) { path.rewind(); path.moveTo(p[0].x, p[0].y); for (i in 1 until p.size) path.lineTo(p[i].x, p[i].y); path.close(); drawPath(path, c); if (edge != null) drawPath(path, edge, style = Stroke(k)) }
@@ -77,7 +87,7 @@ class RideScene {
         }
     }
 
-    private fun DrawScope.board(r: Ride, k: Float, f: Float, at: (Float, Float, Float) -> Offset, depth: (Float, Float) -> Float): Rider {
+    private fun DrawScope.board(r: Ride, k: Float, f: Float, at: (Float, Float, Float) -> Offset, depth: (Float, Float) -> Float) {
         val d = depth(r.x, r.z); val g = r.ground(r.x, r.z).let { if (r.grinding) 0f else it }; val sh = at(r.x, g, r.z); val sw = 0.55f * f / d * (1f - (r.y - g) * 0.22f).coerceAtLeast(0.4f)
         drawOval(Color.Black.copy(alpha = 0.5f), Offset(sh.x - sw, sh.y - sw * 0.3f), androidx.compose.ui.geometry.Size(sw * 2, sw * 0.6f))
         val lie = r.fall; val m = Pose(r.head + r.yaw + lie * 2.2f, r.pitch, r.roll + lie * 3.1f); val side = lie * 1.1f; val by = r.y + 0.17f
@@ -89,10 +99,6 @@ class RideScene {
         fun deck() { quad(Color(0xFF7A3BFF), null, k, (if (top) under else rim)); quad(if (top) Color(0xFF191426) else Color(0xFFFF5C8A), MINT, k * 1.4f, (if (top) rim else under))
             if (top) { for (z in listOf(0.4f, -0.4f)) for (x in listOf(-0.06f, 0.06f)) drawCircle(Color(0xFF8F97B8), k * 0.9f, p(x, 0.03f, z)) } else { quad(Color(0xFFFFE08A), null, k, listOf(p(-0.13f, -0.04f, 0.2f), p(0f, -0.04f, 0.34f), p(0.13f, -0.04f, 0.2f), p(0f, -0.04f, -0.34f))) } }
         if (top) { wheels(); deck() } else { deck(); wheels() }
-        // He stays above the board and level with it only as far as he leans himself; off it, he tumbles.
-        val roll = r.roll.let { it - (it / TURN).toInt() * TURN }.coerceIn(-0.6f, 0.6f); val air = sin(lie * PI.toFloat()) * 0.8f
-        val c = at(r.x - lie * 0.9f + sin(roll) * 0.35f, by + 0.33f + r.hop + air - (if (lie > 0) lie * 0.16f else 0f), r.z + lie * 0.7f)
-        return Rider(c, 0.64f * f / d, roll * 40f + lie * 400f)
     }
 
     /** Turned about up, then nose up, then over its long side. */
@@ -100,7 +106,7 @@ class RideScene {
         fun turn(x: Float, y: Float, z: Float): Triple<Float, Float, Float> { val a = x * cr + y * sr; val b = -x * sr + y * cr; val c = b * cp + z * sp; val d = -b * sp + z * cp; return Triple(a * cy + d * sy, c, -a * sy + d * cy) } }
 
     companion object {
-        const val BACK = 5f; private const val NEAR = 0.5f; private const val GRID = 2.5f; private const val TURN = (2 * PI).toFloat()
+        const val BACK = 5f; private const val HORIZON = 0.36f; private const val NEAR = 0.5f; private const val GRID = 2.5f; private const val TURN = (2 * PI).toFloat()
         val MINT = Color(0xFF7DF3E6); val GOLD = Color(0xFFFFD27A); private val RAIL = Color(0xFF7DF3E6); private val FLOOR = Color(0xFF9A6BFF)
         private val OUT = List(28) { i -> val a = i / 28f * TURN; val s = sin(a); val c = cos(a); fun soft(v: Float, p: Double) = (if (v < 0) -1 else 1) * Math.pow(abs(v).toDouble(), p).toFloat()
             Offset(soft(c, 0.45) * 0.21f, soft(s, 0.6) * 0.78f) }

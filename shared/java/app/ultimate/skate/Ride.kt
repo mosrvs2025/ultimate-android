@@ -84,8 +84,8 @@ class Ride(seed: Long = System.nanoTime(), private val limit: Float = 90f) {
             Phase.Down -> { down += dt; if (y > 0 && ground(x, z) < y) { vy -= G * dt; y = maxOf(ground(x, z), y + vy * dt) }; if (down >= DOWN) stand(); clock(dt); return }
             Phase.Go -> Unit
         }
-        // Tricks first: what's owed is turned at a steady pace, and he is off the board for as long.
-        for (i in 0..2) if (owed[i] != 0f) { val s = minOf(abs(owed[i]), SPIN[i] * dt * (asked[i] / TURN).coerceAtLeast(1f)); val d = if (owed[i] > 0) s else -s; owed[i] -= d; turned[i] += d }
+        // Tricks first: what's owed is turned at a steady pace (twice that at most, so asking for ever more ends in a fall), and he is off the board for as long.
+        for (i in 0..2) if (owed[i] != 0f) { val s = minOf(abs(owed[i]), SPIN[i] * dt * (asked[i] / TURN).coerceIn(1f, 2f)); val d = if (owed[i] > 0) s else -s; owed[i] -= d; turned[i] += d }
         val spin = owed.any { abs(it) > 0.05f }; hop += ((if (spin) 0.5f else 0f) - hop) * ease(dt, if (spin) 9f else 14f)
         val to = if (grinding) 0f else (hand * 1.15f).coerceIn(-MOST, MOST); head += (to - head) * ease(dt, if (air) 0.8f else 3.2f)
         speed = (speed - speed * 0.05f * dt).coerceAtLeast(3f)
