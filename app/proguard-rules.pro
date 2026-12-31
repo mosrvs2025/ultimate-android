@@ -95,3 +95,5 @@
 -keep class com.tom_roush.pdfbox.pdmodel.encryption.** { *; }
 -keep class com.tom_roush.pdfbox.filter.** { *; }
 -dontwarn com.gemalto.jp2.**
+
+-keep class app.ultimate.sessions.SessionTool { public <init>(); }

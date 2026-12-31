@@ -69,6 +69,7 @@ object Commands {
         listOf("record screen", "screen recorder", "screen recording", "record my screen", "film", "video camera", "background video", "capture") to Action("capture", "Record my screen or film", "Capture", "capture"),
         listOf("record", "voice", "memo", "dictate", "microphone") to Action("recorder", "Record something", "Recorder", "recorder"),
         listOf("qr", "qr code", "scan qr", "scan code", "make a qr code", "wifi code", "barcode") to Action("qr", "Read or make a QR code", "QR codes", "qr"),
+        listOf("sound sessions", "sound session", "my sound mix", "binaural beats") to Action("sound-session", "Open your local stereo mix", "Sound sessions", "sound-session"),
         listOf("beat blades", "beat saber", "beat game", "rhythm game", "slice the beat", "play my song", "music game", "suno game", "blades") to Action("blades", "Slice the beat of your own songs", "Beat Blades", "blades"),
         listOf("one glass", "connect two phones", "play with a friend", "two phones", "multiplayer", "air hockey", "table hockey", "fireflies", "shockwave", "play together") to Action("glass", "Two phones become one screen", "One Glass", "glass"),
         listOf("skate", "skateboard", "let's skate", "go skating", "kickflip", "skate game", "play skate", "phone skateboard") to Action("skate", "Your phone is the board", "Skate", "skate"),
