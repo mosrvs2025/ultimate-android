@@ -80,9 +80,9 @@ class OrbServiceTest {
         val at = windows().single().layoutParams as WindowManager.LayoutParams; val x = at.x; val y = at.y; val size = maxOf(at.width, 40)
         val player = android.graphics.Rect(x - 100, y - 10, x + size + 100, y + size + 10)
         try {
-            app.ultimate.orb.KeepClear.taken.value = player; main.idleFor(java.time.Duration.ofSeconds(3))
+            app.ultimate.orb.KeepClear.taken.value = player; repeat(250) { main.idleFor(java.time.Duration.ofMillis(16)) }
             assertTrue("$y to ${at.y}", at.y >= player.bottom || at.y + size <= player.top); assertEquals(x, at.x)
-            app.ultimate.orb.KeepClear.taken.value = null; main.idleFor(java.time.Duration.ofSeconds(3))
+            app.ultimate.orb.KeepClear.taken.value = null; repeat(250) { main.idleFor(java.time.Duration.ofMillis(16)) }
             assertEquals(x to y, at.x to at.y)
         } finally { app.ultimate.orb.KeepClear.taken.value = null; controller.destroy() }
     }
