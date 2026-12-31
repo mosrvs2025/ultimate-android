@@ -48,7 +48,7 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **4.9.0**. Change this in the same pull request as the work.
+As of **4.10.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ As of **4.9.0**. Change this in the same pull request as the work.
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
 | **Sound sessions** (Ultimate+ only, tool id `sound-session`, sessions/SessionTool.kt and SessionWave.java) | `codex/sound-sessions`, [Sound sessions](docs/SOUND_SESSIONS.md) | 4.9.0. Not tried on a phone yet |
-| **Inner Light** (tool id `inner-light`; `inlight/InnerLight.kt` rules, plan and taste, `src/vision/.../inlight/LightEngine.kt` the flashlight, `LightTool.kt` the page). The limits in `LightRules` are for safety: never loosen them. Next: your own songs with the light | `claude/inner-light`, [INNER_LIGHT.md](docs/INNER_LIGHT.md) | 4.9.0. Not tried on a phone yet |
+| **Inner Light** (tool id `inner-light`; `inlight/InnerLight.kt` rules, the run and motion, `Trips.kt` the experiences, `LightMusic.kt` the music, `Told.kt` what you said; `src/vision/.../inlight/` the flashlight, pages and art). The limits in `LightRules` are for safety: never loosen them. Next: your own songs with the light | `claude/inner-light`, [INNER_LIGHT.md](docs/INNER_LIGHT.md) | 4.9.0. Not tried on a phone yet |
 | **Food** (`health/Foods.kt` the table and the reading, `FoodPage.kt` the page, `scripts/foods.py` makes the table). Next: barcodes, from the watch, how big a portion is by depth | `claude/inner-light`, [FOOD.md](docs/FOOD.md) | 4.9.0. Photos never tried with the real brain |
 | **Electric walls** (`glow/Zap.kt`, `GlowShow.zapping`, `OrbService.zap`) | `claude/inner-light` | 4.9.0. Not tried on a phone yet |
 | **Rooms in color** (`room/Surface.kt` the painted map, `ModelView.kt`, `RoomModel.kt` and `Glb.kt` to look at it and share it; `ArScan.kt` makes it while scanning). Next: real photos on the surfaces, filling small holes, the same for World Scan, standing in a saved room with the camera | `claude/real-scan`, [SPATIAL_SCAN.md](docs/SPATIAL_SCAN.md) | 4.8.0. Not tried on a phone yet |

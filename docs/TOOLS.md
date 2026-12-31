@@ -29,7 +29,7 @@
 | **Health** | Steps, sleep, heart and body from your watch, and how they relate to your phone use | yes |
 | **Hologram** | Ink, a 3D octopus on your half-folded phone: follows your eyes, feels your hand, plays the squeeze-box | yes |
 | **Home screen** | A calm home with a liquid letter rail | yes |
-| **Inner light** | Close your eyes and let the flashlight paint patterns. It finds your speed and keeps what you saw | yes |
+| **Inner light** | Close your eyes: light, music and what you see. Then tell Alfie about it | yes |
 | **Journal** | Write, talk or tap your day. Every day you do becomes a star | yes |
 | **Karaoke** | Take the voice out of any song and sing it yourself, or keep only the voice |  |
 | **Keepsakes** | Moments you saved, still beating | yes |

@@ -143,6 +143,7 @@ internal fun PageScreen(store: JournalStore, start: JournalPage, today: LocalDat
             }
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (writing) Moods(feel) { feel = if (feel == it) null else it } else feel?.let { Row(verticalAlignment = Alignment.CenterVertically) { Box(Modifier.size(12.dp).clip(CircleShape).background(mood(it))); Text("  " + Journal.MOODS[it - 1], color = SOFT, fontSize = 14.sp) } }
+                if (start.voice.isNotEmpty()) HearIt(store.voice(start.voice))
                 if (pics.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) { pics.forEach { n -> key(n) { Box { Photo(store, n, 700, Modifier.height(if (pics.size == 1) 230.dp else 190.dp).widthIn(min = 120.dp, max = (LocalConfiguration.current.screenWidthDp - 40).dp.coerceAtMost(if (pics.size == 1) 400.dp else 300.dp)).clip(RoundedCornerShape(20.dp)).clickable(onClickLabel = "See it big") { big = n })
                     if (writing) IconButton({ pics = pics - n }, Modifier.align(Alignment.TopEnd)) { Icon(Icons.Rounded.Close, "Take this photo off the page", tint = Color.White, modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)).padding(5.dp).size(16.dp)) } } } } }
                 if (writing) {
@@ -202,3 +203,10 @@ internal fun Photo(store: JournalStore, name: String, side: Int, modifier: Modif
     var b by remember(name, side) { mutableStateOf<Bitmap?>(null) }; LaunchedEffect(name, side) { b = withContext(Dispatchers.IO) { runCatching { val p = store.photo(name).path; val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }; BitmapFactory.decodeFile(p, o); var s = 1; while (maxOf(o.outWidth, o.outHeight) / (s * 2) >= side) s *= 2; BitmapFactory.decodeFile(p, BitmapFactory.Options().apply { inSampleSize = s }) }.getOrNull() } }
     val x = b; if (x != null) Image(x.asImageBitmap(), "Photo", modifier, contentScale = scale) else Box(modifier.background(Color.White.copy(alpha = 0.06f)))
 }
+
+/** Plays a recording that belongs to a page. */
+@Composable fun HearIt(f: java.io.File, modifier: Modifier = Modifier) { var player by remember(f) { mutableStateOf<android.media.MediaPlayer?>(null) }; var broken by remember(f) { mutableStateOf(!f.exists()) }
+    fun stop() { player?.let { runCatching { it.release() } }; player = null }
+    DisposableEffect(f) { onDispose { stop() } }; LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { stop() }
+    if (broken) Text("The recording is gone", color = SOFT, fontSize = 14.sp)
+    else app.ultimate.core.alive.OutlinedButton({ if (player != null) stop() else { val p = android.media.MediaPlayer(); runCatching { p.setDataSource(f.path); p.setOnCompletionListener { stop() }; p.prepare(); p.start(); player = p }.onFailure { p.release(); broken = true } } }, modifier) { Text(if (player != null) "Stop" else "Hear yourself") } }

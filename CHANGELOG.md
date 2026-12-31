@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.10.0
+- Inner Light doesn't give up anymore. If your flashlight is slow, I find a rhythm it can keep, and the session goes on.
+- Your hand may move while you hold the phone. I only stop when you turn it away, drop it or shake it hard, or press a volume button.
+- Starting takes one tap. The health questions are one page, asked once every three months, and only for the flashing ones.
+- Nine to choose from: Deep space, Aurora, Under the sea, Temple, Pulse, and quiet ones for breathing or falling asleep.
+- Each has its own music, made on your phone and never twice the same. With headphones you can add a low tone that differs between your ears.
+- After a session, just tell me what you saw. I write it down, paint it from your words and answer. Your recording stays with the page in your journal.
+- I don't sit on your music buttons anymore. I move over, and go back when the music card is gone.
+- Breathe on your watch: turn the crown for one, three, five or ten minutes. Watch 1.58.0.
+
 ## 4.9.0
 - Inner Light: close your eyes and the flashlight paints patterns on them, in time with a slow sound. It finds the speed that shows you the most.
 - Inner Light asks about your health first. Flashing light can set off a seizure, also in people who never had one. If anything speaks against it, you get a version that never flashes.

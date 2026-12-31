@@ -22,6 +22,14 @@ object OrbMath {
         Free("Anywhere", "Stays exactly where you let go"),
     }
 
+    /** The nearest free place above or below something with buttons on it, given as left, top, right, bottom. Stays put when it isn't in the way or there is no room. */
+    fun beside(at: Pair<Int, Int>, taken: List<Int>, orb: Int, gap: Int, minY: Int, maxY: Int): Pair<Int, Int> {
+        val (x, y) = at; val (l, t, r, b) = taken
+        if (r <= l || b <= t || x + orb <= l || x >= r || y + orb <= t || y >= b) return at
+        val up = (t - gap - orb).takeIf { it >= minY }; val down = (b + gap).takeIf { it <= maxY }
+        return x to (listOfNotNull(up, down).minByOrNull { kotlin.math.abs(it - y) } ?: y)
+    }
+
     /** Where the orb (top-left corner) ends up under [mode]. [resist] is how near an edge counts as close, for [Place.Soft]. */
     fun place(mode: Place, x: Int, y: Int, orb: Int, screenW: Int, screenH: Int, margin: Int, topInset: Int, bottomInset: Int, resist: Int): Pair<Int, Int> {
         if (mode == Place.Edge) return snap(x, y, orb, screenW, screenH, margin, topInset, bottomInset)
