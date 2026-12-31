@@ -79,8 +79,9 @@ object Changelog {
             "Open Blade on your watch while you play and your wrist feels every cut. Watch 1.55.0.",
             "One Glass has four more: Relay, where I skate from phone to phone, X-ray, a second phone as a lens, Portal, a window into one 3D world, and Grab.",
             "In Grab you choose a photo, make a fist to take it from the screen, and open your hand to drop it on the other one.",
+            "Make your own me! 20 bodies, from ghost to dragon, patterns, eyes, mouths and auras, any color you like, and you can draw on me with your finger. I look like that everywhere, on your watch too.",
             "Raindrops burst on your dock now. I move out of the way of the Start menu and the day card, and Squeeze cheers once for each lot. Ask for your steps and I say how that compares with your usual.",
-        ), tries = listOf("blades", "glass", "watch")),
+        ), tries = listOf("blades", "orb", "glass", "watch")),
         Entry("4.6.0", listOf(
             "Two phones can be one screen now. Open One Glass, let a friend scan the code, put the tops together, and throw me across. They don't need the app.",
             "Lying another way? Draw one line across both phones and they know how they lie: side by side, upside down, however. Up to four can join.",

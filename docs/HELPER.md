@@ -129,6 +129,8 @@ Measured on a computer, not on a phone (`scripts/brain/route.py`): 19 of 22 loos
 
 ## His name, clothes and manners (3.60.0)
 
+**Making your own** (`shared/.../orb/Making.kt`, from 4.7.0): a body (20 besides his own), a pattern on it, eyes, a mouth, an aura, any color for his top, bottom and eyes, and up to 1,500 points drawn on him with a finger. It is all one line of text at the end of `Style.encode`, so it goes wherever his clothes go: the watch, One Glass, the web page. An older watch app leaves out what it doesn't know. His moods still show: a happy, sleepy or dizzy face wins from the eyes you chose. Pages in a browser draw his body and drawing as they are, but still give him his own eyes and mouth.
+
 His page has a wardrobe, one tap away with the hanger on his card, by asking "where do I customize you?", or by searching for "outfit": 14 outfits, or mix 9 colors, 14 hats, 9 things for his face and 8 for his neck (`Style`, `Wardrobe.kt`). He wears it everywhere he is shown. The day's own hat
 (Santa, party, witch) shows only when you gave him none, and sunglasses still come out in the sun.
 

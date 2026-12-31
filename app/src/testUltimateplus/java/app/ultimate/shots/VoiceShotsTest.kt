@@ -326,6 +326,35 @@ class VoiceShotsTest {
         } } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("alfie-wardrobe")
     }
+    /** Every body, pattern, eye, mouth and aura, and a few of them small. */
+    @Test fun whatYouCanMakeOfHim() {
+        compose.mainClock.autoAdvance = false; val art = Art(listOf(Line(2, 1, floatArrayOf(-0.7f, 0.5f, -0.2f, 0.8f, 0.4f, 0.75f, 0.7f, 0.45f)), Line(4, 2, floatArrayOf(-0.6f, -0.5f, -0.5f, -0.45f))))
+        val all = Shape.entries.map { Style(made = Making(it)) } + Skin.entries.drop(1).map { Style(Paint.Sunset, made = Making(skin = it)) } + Eyes.entries.drop(1).map { Style(Paint.Ocean, made = Making(eyes = it)) } + Mouth.entries.drop(1).map { Style(Paint.Mint, made = Making(mouth = it)) } + Aura.entries.drop(1).map { Style(Paint.Bubblegum, made = Making(aura = it)) } + Style(made = Making(high = 0xFF00AA, low = 0x00FFCC, eye = 0xFFEE00, art = art))
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(6.dp)) {
+            all.chunked(8).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { s -> BuddyFace(BuddyLook.Dots, Mood.Calm, Modifier.size(49.dp).padding(6.dp), style = s) } } }
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("alfie-making")
+    }
+    @Test fun charactersOfHim() {
+        compose.mainClock.autoAdvance = false; val sets = Style.SETS.map { it.second }.filter { !it.made.plain }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(Color(0xFF33506B)).padding(6.dp)) {
+            for (l in listOf(BuddyLook.Dots, BuddyLook.Drop)) sets.chunked(3).forEach { r -> androidx.compose.foundation.layout.Row { r.forEach { s -> BuddyFace(l, Mood.Calm, Modifier.size(100.dp).padding(14.dp), style = s) } } }
+        } } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(1_500); save("alfie-characters")
+    }
+    @Test fun whereYouDrawOnHim() {
+        Buddy.setStyle(app, Style(made = Making(Shape.Cat))); compose.mainClock.autoAdvance = false; fun go(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(12.dp)) { WardrobeCard(BuddyLook.Dots, Rack.Draw) {} } } }
+        go(); val stage = compose.onNode(androidx.compose.ui.test.hasContentDescription("Tap a part of him", substring = true))
+        stage.performTouchInput { down(androidx.compose.ui.geometry.Offset(width / 2f - 50.dp.toPx(), height * 0.72f)); repeat(12) { moveBy(androidx.compose.ui.geometry.Offset(8.dp.toPx(), if (it % 2 == 0) 6.dp.toPx() else -6.dp.toPx())) }; up() }; go()
+        assertEquals(1, Buddy.style(app).made.art.lines.size); save("alfie-draw"); compose.onNodeWithText("Undo").performClick(); go(); assertEquals(0, Buddy.style(app).made.art.lines.size); Buddy.setStyle(app, Style())
+    }
+    @Test fun whereYouColourHim() {
+        Buddy.setStyle(app, Style(made = Making(Shape.Ghost))); compose.mainClock.autoAdvance = false; fun go(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
+        compose.setContent { UltimateTheme { androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(12.dp)) { WardrobeCard(BuddyLook.Dots, Rack.Color) {} } } }
+        go(); compose.onNode(androidx.compose.ui.test.hasContentDescription("Color") and androidx.compose.ui.test.hasProgressBarRangeInfo(androidx.compose.ui.semantics.ProgressBarRangeInfo(Buddy.style(app).high.let { val h = FloatArray(3); android.graphics.Color.colorToHSV(android.graphics.Color.rgb((it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()), h); h[0] / 360f }, 0f..1f))).performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.35f, height / 2f)) }; go()
+        assertTrue(Buddy.style(app).made.high >= 0); save("alfie-colour"); Buddy.setStyle(app, Style())
+    }
     /** Touch the part of him you want, push him for the next thing, and keep what you put together. */
     @Test fun whereYouDressHim() {
         Buddy.setStyle(app, Style()); Buddy.setMine(app, emptyList()); compose.mainClock.autoAdvance = false; fun go(ms: Long = 1_600) { compose.waitForIdle(); androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications(); compose.mainClock.advanceTimeBy(ms) }
