@@ -12,6 +12,25 @@ live instead ([LEFT.md](LEFT.md)).
 
 The room is drawn from points that are sorted and measured once, when it opens. Before, each frame sorted up to 30,000 of them three times.
 
+## The room in its real colors (4.8.0)
+
+![The same recording as dots and as surfaces](screenshots/room-colour.jpg)
+
+*Drawn on a computer from the [TUM RGB-D recording](https://cvg.cit.tum.de/data/datasets/rgbd-dataset) `freiburg1_room` (Computer Vision Group, TU Munich, CC BY 4.0), made as coarse as phone depth with noise and gaps added. Not from a phone.*
+
+| Part | What it does |
+| --- | --- |
+| `Surface.kt` | A second map beside `RoomMap`: 3 cm cubes near surfaces hold how far the surface is (a truncated signed distance, averaged over views) and its color. `mesh()` puts one corner in every cube the surface crosses and joins them, drops crumbs, and evens out noise without shrinking (Taubin). At most 9,000 blocks of 24 cm, about 250 square meters. |
+| `RoomGeometry`, `RoomMap` | Unchanged. All measuring still comes from them, so a prettier picture can't change a number. |
+| `ArScan.kt` | Takes the camera's colors with each depth picture that was good enough, adds them on a thread of their own, and makes the mesh again for at most a sixth of the time. While scanning, what is still missing is gray and what has been scanned gets its colors back. The room so far turns in the corner. |
+| `RoomModel.kt`, `ModelView.kt` | The saved room: from outside (walls facing away are left out, so it opens like a doll's house), from above, or standing in it: turn the phone or drag to look, tap to walk. |
+| `RoomStore.kt` | `look.bin.gz` beside the shape. A new visit is laid onto how the room looked before it, only when the two fit within 9 cm, and Undo puts both back. |
+| `Glb.kt` | One `.glb` file (glTF 2.0, meters, colors in the corners) for a Quest, a computer or a 3D program. Made only when you tap 3D file. |
+
+Camera pictures aren't kept, only the surface's own colors. Rooms scanned before 4.8.0 stay dots until they are scanned again.
+
+**Checked:** in a made-up room 93% or more of the corners lie within 4 cm of the real wall; colors stay on their side; a second visit turned 35 degrees lands in place; saving, undoing and the 3D file; the viewer's shaders in desktop Chromium. **Not checked:** any phone: how fast it is, how warm it gets, how good ARCore's depth is on plain walls, and whether a Quest opens the file.
+
 ## 1. What the first real-device recording showed, and why
 
 All causes below were found in the 2.1.0 source and reproduced with a simulated phone (`SpatialEngineTest`,
