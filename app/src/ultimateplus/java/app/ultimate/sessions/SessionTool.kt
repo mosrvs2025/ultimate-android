@@ -13,7 +13,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material3.*
+import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ElevatedCard
+import app.ultimate.core.alive.Button
+import app.ultimate.core.alive.TextButton
+import app.ultimate.core.alive.Slider
+import app.ultimate.core.alive.FilterChip
+import app.ultimate.core.alive.Switch
+import app.ultimate.core.alive.LinearProgressIndicator
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier

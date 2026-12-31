@@ -208,7 +208,7 @@ object GlowShow {
             gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL; y = (48 * c.resources.displayMetrics.density).toInt()
         }
         runCatching { wm.addView(v, p); shown = listOf(v) to owner; if (tap != null) runCatching { wm.addView(tap, small); shown = listOf(v, tap) to owner }
-            if (m is Moment.Plug && g.style == GlowStyle.Electric) shown = shown?.let { (all, o) -> all + sides(c, wm) to o } }.onFailure { owner.stop(); inside.value++ }
+            if (plugged.value && m is Moment.Plug && g.style == GlowStyle.Electric) shown = shown?.let { (all, o) -> all + sides(c, wm) to o } }.onFailure { owner.stop(); inside.value++ }
     }
 
     /** Over, unless your finger is still in it. */
