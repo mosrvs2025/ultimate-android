@@ -36,7 +36,7 @@ object WeatherStore {
     /** What the weather is of, to put behind a temperature. */
     fun place(): String? = chosen.value?.let { "in ${it.name}" } ?: here.value
     /** When it last had an answer. */ val checked = MutableStateFlow(0L)
-    private var base: Weather? = null; private var seen: Now? = null; private var told: Now? = null; private var radarTried = 0L; private var last: Frame? = null
+    private var base: Weather? = null; private var seen: Now? = null; private var told: Now? = null; private var radarTried = 0L; private val frames = ArrayList<Frame>()
     private class Frame(val box: RadarBox, val at: Long, val d: FloatArray)
     /** What the service said, with what the radar saw or you said on top. You go first. */
     private fun show(now: Long = System.currentTimeMillis()) { flow.value = base?.copy(now = told?.takeIf { now < it.until } ?: seen?.takeIf { now < it.until }) }
@@ -48,7 +48,7 @@ object WeatherStore {
         if (allowed.value == true && flow.value == null) { base = WeatherTalk.parse(p.getString("said", null)); checked.value = p.getLong("asked", 0); show() }; chosen.value = p.getString("town", null)?.let(Towns::read); here.value = p.getString("near", null)?.substringAfter('|', "")?.ifBlank { null }
         p.getString("spot", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { Heaven.spot = Spot2(it[0], it[1]) }; chosen.value?.let { Heaven.spot = Spot2(it.lat, it.lon) } }
     fun allow(c: Context, on: Boolean) { allowed.value = on; tried = 0; prefs(c).edit().putBoolean("on", on).apply(); if (!on) { drop(); prefs(c).edit().remove("said").remove("asked").apply() } }
-    private fun drop() { base = null; seen = null; told = null; radarTried = 0; last = null; flow.value = null }
+    private fun drop() { base = null; seen = null; told = null; radarTried = 0; flow.value = null }
     /** From now on the weather, the sun and the moon of [t], or of where the phone is when it is null. */
     fun choose(c: Context, t: Town?) { load(c); if (t == chosen.value) return; val p = prefs(c); val e = p.edit(); tried = 0; drop(); e.remove("said").remove("asked")
         if (t == null) { e.remove("town"); Heaven.spot = p.getString("spot", null)?.split(',')?.mapNotNull { it.toDoubleOrNull() }?.takeIf { it.size == 2 }?.let { Spot2(it[0], it[1]) } }
@@ -92,12 +92,13 @@ object WeatherStore {
             true
         } finally { one.unlock() }
     }
-    /** Looks at the newest radar picture, and at one from ten minutes before when there is any rain about, to see where it goes. */
+    /** Looks at the newest radar picture, and at two from before when there is any rain about, to see where it goes. */
     private fun radar(spot: Spot2, town: Town?, force: Boolean) { val b = RadarBox.of(spot.lat, spot.lon); val now = System.currentTimeMillis(); if (b == null || base == null) { show(); return }
         if (!force && radarTried != 0L && SystemClock.elapsedRealtime() - radarTried < RADAR) { show(); return }; radarTried = SystemClock.elapsedRealtime()
         val d = picture(b, null)?.let { Radar.read(it) } ?: run { show(); return }; val e = Radar.at(d, b, spot.lat, spot.lon); val h = base?.said(now) ?: run { show(); return }
-        val old = if (d.any { it >= Radar.WET }) last?.takeIf { it.box == b && now - it.at in 8 * Weather.MIN..13 * Weather.MIN } ?: picture(b, now - 10 * Weather.MIN)?.let { Frame(b, now - 10 * Weather.MIN, Radar.read(it)) } else null
-        val next = old?.let { Radar.coming(it.d, d, (now - it.at) / 60_000f, b, spot.lat, spot.lon) }; if (last == null || last!!.box != b || now - last!!.at >= 8 * Weather.MIN) last = Frame(b, now, d)
+        fun before(min: Int, give: Int) = frames.filter { it.box == b && kotlin.math.abs(now - it.at - min * Weather.MIN) <= give * Weather.MIN }.minByOrNull { kotlin.math.abs(now - it.at - min * Weather.MIN) } ?: picture(b, now - min * Weather.MIN)?.let { Frame(b, now - min * Weather.MIN, Radar.read(it)) }?.also { frames += it }
+        val next = if (d.any { it >= Radar.WET }) before(20, 3)?.let { old -> before(10, 2)?.let { half -> Radar.coming(old.d, half.d, d, (now - old.at) / 60_000f, b, spot.lat, spot.lon) } } else null
+        frames.removeAll { it.box != b || now - it.at > 24 * Weather.MIN }; frames += Frame(b, now, d)
         val air = Radar.air(e, h, base?.fell) ?: h.air; if (allowed.value != true || chosen.value != town) return; checked.value = now
         seen = Now(now, air, now + 12 * Weather.MIN, force = e.strong?.takeIf { air.wet }?.let(Radar::force), rainAt = next?.rain?.takeIf { !air.wet }?.let { now + it * Weather.MIN }, dryAt = next?.dry?.takeIf { air.wet }?.let { now + it * Weather.MIN }); show(now) }
     private fun picture(b: RadarBox, at: Long?): IntArray? = bytes(Radar.url(b, at))?.let { a -> runCatching { android.graphics.BitmapFactory.decodeByteArray(a, 0, a.size) }.getOrNull() }?.takeIf { it.width == RadarBox.SIDE && it.height == RadarBox.SIDE }?.let { m -> IntArray(m.width * m.height).also { m.getPixels(it, 0, m.width, 0, 0, m.width, m.height) } }
