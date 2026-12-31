@@ -64,7 +64,8 @@ internal fun DrawScope.zapFrame(t: Long, colors: List<Color>, edge: Edge, tmp: P
     val f = Zaps.fingers.values.toList(); for ((k, p) in f.withIndex()) { val q = edge.near(p); bolt(edge, q - 0.07f, q + 0.07f, n, k, 16f * u, tmp, c, 2.4f * u, 0.85f); spark(edge.at(q), 46f * u, mid, 0.6f) }
     for (i in f.indices) for (j in i + 1 until f.size) { val a = edge.at(edge.near(f[i])); val b = edge.at(edge.near(f[j])); jump(a, b, n, 1, 34f * u, tmp, c, 3f * u, 0.9f); jump(a, b, n + 5, 2, 24f * u, tmp, mid, 1.8f * u, 0.6f) }
     // He is still charged: little arcs crawl over him.
-    Zaps.body?.let { (at, r) -> val a = ZapMath.charge((t - Zaps.charged) / 1e9f); if (a > 0f) for (k in 0..2) { val slow = n / 2; if (GlowMath.rnd(slow, k) > 0.35f + 0.5f * a) continue; val from = GlowMath.rnd(slow, k + 20) * 6.283f; val to = from + 0.7f + GlowMath.rnd(slow, k + 40); fun on(x: Float) = at + Offset(cos(x), sin(x)) * r * 1.06f; jump(on(from), on(to), n, k, r * 0.22f, tmp, c, 1.7f * u, 0.4f + 0.6f * a) } } }
+    Zaps.body?.let { (at, r) -> val a = ZapMath.charge((t - Zaps.charged) / 1e9f); if (a > 0f) for (k in 0..2) { val slow = n / 2; if (GlowMath.rnd(slow, k) > 0.35f + 0.5f * a) continue; val from = GlowMath.rnd(slow, k + 20) * 6.283f; val to = from + 0.7f + GlowMath.rnd(slow, k + 40); fun on(x: Float) = at + Offset(cos(x), sin(x)) * r * 1.06f
+        jump(on(from), on(to), n, k, r * 0.22f, tmp, c, 1.7f * u, 0.4f + 0.6f * a) } } }
 
 /** A bolt straight across, from [a] to [b]. */
 private fun DrawScope.jump(a: Offset, b: Offset, n: Int, k: Int, wild: Float, tmp: Path, c: Color, w: Float, al: Float) { val d = b - a; val l = hypot(d.x, d.y); if (l < 2f) return; val side = Offset(-d.y, d.x) / l; val steps = (l / (12 * density)).toInt().coerceIn(6, 48); tmp.reset()
@@ -72,6 +73,7 @@ private fun DrawScope.jump(a: Offset, b: Offset, n: Int, k: Int, wild: Float, tm
 
 /** Both sides can be touched. Only a strip as wide as a fingertip, so everything between stays as it was. */
 @Composable
-internal fun BoxScope.ZapSides() { for (right in listOf(false, true)) Box(Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).width(30.dp).fillMaxHeight(0.8f).pointerInput(right) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val id = if (right) 1 else 0; val wide = size.width.toFloat(); fun put(y: Float) = Zaps.finger(id, Offset(if (right) 1e6f else 0f, y + edgeTop(size.height))); put(d.position.y)
+internal fun BoxScope.ZapSides() { for (right in listOf(false, true)) Box(Modifier.align(if (right) Alignment.CenterEnd else Alignment.CenterStart).width(30.dp).fillMaxHeight(0.8f).pointerInput(right) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); val id = if (right) 1 else 0; val wide = size.width.toFloat(); fun put(y: Float) = Zaps.finger(id, Offset(if (right) 1e6f else 0f, y + edgeTop(size.height)))
+        put(d.position.y)
     try { while (true) { val e = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; e.consume(); if (e.changedToUp() || e.position.x !in -wide * 4..wide * 5) break; put(e.position.y) } } finally { Zaps.finger(id, null) } } }) }
 /** The strips are the middle 80% of the height. */ private fun edgeTop(h: Int) = h * 0.125f
