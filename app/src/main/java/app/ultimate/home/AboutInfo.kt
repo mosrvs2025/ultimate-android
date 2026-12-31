@@ -73,6 +73,17 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.9.0", listOf(
+            "Inner Light: close your eyes and the flashlight paints patterns on them, in time with a slow sound. It finds the speed that shows you the most.",
+            "Inner Light asks about your health first. Flashing light can set off a seizure, also in people who never had one. If anything speaks against it, you get a version that never flashes.",
+            "Draw what you saw behind your eyes, and it becomes a page in your journal.",
+            "Food: say what you had, or take a photo with my brain installed. You see what I understood, about how much it is and how sure I am. It all stays on your phone.",
+            "Slide for more or less, weigh it if you like, and what you often eat is one tap. You can hide calories completely.",
+            "Throw me into the charging lightning and I get zapped. Touch me after that and I zap you back!",
+            "The charging lightning follows your finger along the sides. Hold both sides at once and see.",
+            "Sound sessions: a calm tone for headphones that swells like breathing, and can follow the pulse from your watch.",
+            "Breathe on your watch: taps grow while you breathe in and stop while you let go, so you can close your eyes. Watch 1.57.0.",
+        ), tries = listOf("inner-light", "health", "glow", "sound-session", "watch")),
         Entry("4.8.0", listOf(
             "Scan a room and it fills in with its real colors as you go. Before, a room was a cloud of dots.",
             "Step inside a scanned room: turn your phone to look around, and tap where you want to stand. Rooms you scanned before turn into color once you scan them again.",

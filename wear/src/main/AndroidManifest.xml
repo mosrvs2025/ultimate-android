@@ -88,6 +88,7 @@
         <activity android:name=".PlateActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".StringsActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".BladeActivity" android:exported="false" android:taskAffinity="" />
+        <activity android:name=".BreatheActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".TalkActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".MorseActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".PulseActivity" android:exported="false" android:taskAffinity="" />

@@ -54,10 +54,6 @@ data class LightPlan(val name: String, val parts: List<LightPart>) { val seconds
         /** No flashing at all: for everybody, and for whoever may not have the rest. */
         val still = LightPlan("Slow light", listOf(LightPart(300, 0.0, 0.0, 0.6, "Breathe in as it gets brighter"))) } }
 
-/** Slow breathing, six a minute: in for four seconds, out for six. */
-object Breath { const val S = 10.0; private const val IN = 4.0
-    /** 0 empty, 1 full. */ fun full(t: Double): Double { val x = ((t % S) + S) % S; return if (x < IN) (1 - cos(PI * x / IN)) / 2 else (1 + cos(PI * (x - IN) / (S - IN))) / 2 } }
-
 /** Says when the light goes on and off. Speeds glide without a flash that comes too early: it counts turns, not seconds. */
 class Flasher(private val plan: LightPlan) { private var turn = 0.0; private var was = 0.0
     /** The light at [t] seconds: 0 off, up to 1. Ask again and again with a growing [t]. */

@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material3.Text
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ElevatedCard
@@ -40,7 +40,7 @@ class SessionTool : Tool {
     override val id = "sound-session"
     override val title = "Sound sessions"
     override val tagline = "Stereo tones with a slow swell and optional watch rhythm"
-    override val icon = Icons.Rounded.Bolt
+    override val icon = Icons.Rounded.Headphones
     override val acceptedMimePrefixes = emptyList<String>()
     override val headline = MutableStateFlow("Listen with stereo headphones")
     override val library = MutableStateFlow(emptyList<LibraryItem>())
@@ -126,9 +126,10 @@ private fun favorite(c: Context): Setting? {
                 if (setting.adapt) Text("Turn on Share heart rate on the watch. Only the swell changes. Readings expire after 30 seconds and aren't saved here.")
                 if (vibrator != null) Option("Phone pulse on each swell", setting.pulse) { setting = setting.copy(pulse = it) }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (m in listOf(1, 5, 10, 20)) FilterChip(minutes == m, { minutes = m }, { Text("$m m") })
+                    for (m in listOf(1, 5, 10, 20)) FilterChip(minutes == m, { minutes = m }, { Text("$m min") })
                 }
                 Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                    app.ultimate.orb.Fresh.did(c, "sessions")
                     remaining = minutes * 60
                     note = ""
                     job = scope.launch(start = CoroutineStart.LAZY) {
