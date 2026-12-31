@@ -3,6 +3,14 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.7.0
+- Beat Blades: blocks fly at you with the beat, and you slice them. Pick any song you have, your Suno ones too, and I find the beat and build the course.
+- Lean the phone on something, step back and choose Hands in the air. The camera sees your hands and they are the blades. Hold both up to start. The picture never leaves your phone.
+- Open Blade on your watch while you play and your wrist feels every cut. Watch 1.55.0.
+- One Glass has four more: Relay, where I skate from phone to phone, X-ray, a second phone as a lens, Portal, a window into one 3D world, and Grab.
+- In Grab you choose a photo, make a fist to take it from the screen, and open your hand to drop it on the other one.
+- Raindrops burst on your dock now. I move out of the way of the Start menu and the day card, and Squeeze cheers once for each lot. Ask for your steps and I say how that compares with your usual.
+
 ## 4.6.0
 - Two phones can be one screen now. Open One Glass, let a friend scan the code, put the tops together, and throw me across. They don't need the app.
 - Lying another way? Draw one line across both phones and they know how they lie: side by side, upside down, however. Up to four can join.

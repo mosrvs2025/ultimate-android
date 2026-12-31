@@ -95,13 +95,17 @@ internal class BladeSongs(private val c: Context) {
     private companion object { const val MOST = 40 }
 }
 
+/** The watch, while its Blade page is open. */
+object WristBlade { @Volatile var seen = 0L; fun tell(c: Context, cut: BladeWire.Cut) { if (System.currentTimeMillis() - seen < BladeWire.LONG) { app.ultimate.watch.WatchLink.sendToWatch(c, BladeWire.cut(cut)); Fresh.did(c, "blades-wrist") } } }
+
 /** What the page may ask of the phone. */
-private class BladesLink(c: Context, private val main: Handler, private val on: (String, String) -> Unit) { private val shaker = c.getSystemService(Vibrator::class.java)
+private class BladesLink(c: Context, private val main: Handler, private val on: (String, String) -> Unit) { private val app = c.applicationContext; private val shaker = c.getSystemService(Vibrator::class.java)
     @JavascriptInterface fun buzz(ms: Int) { runCatching { shaker?.vibrate(VibrationEffect.createOneShot(ms.coerceIn(1, 80).toLong(), if (ms > 30) 220 else 130)) } }
     @JavascriptInterface fun pick() { main.post { on("pick", "") } }
     @JavascriptInterface fun hands(want: Boolean) { main.post { on("hands", want.toString()) } }
     @JavascriptInterface fun playing(now: Boolean) { main.post { on("playing", now.toString()) } }
     @JavascriptInterface fun finished(grade: String) { main.post { on("finished", grade) } }
+    @JavascriptInterface fun cut(right: Boolean, good: Int, combo: Int) { WristBlade.tell(app, BladeWire.Cut(right, good, combo)) }
     @JavascriptInterface fun ready() { main.post { on("ready", "") } }
 }
 

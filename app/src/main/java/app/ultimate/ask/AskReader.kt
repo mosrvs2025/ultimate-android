@@ -335,7 +335,10 @@ class AskReader(private val app: UltimateApp, private val hidden: Set<String> = 
             Regex("far|distance|mile|kilomet|\\bkm\\b").containsMatchIn(t) -> total(days.mapNotNull { it.distanceM }) { TripText.distance(it, RoadStore.mph(app)) }
             else -> total(days.mapNotNull { it.steps?.toDouble() }) { "%,.0f steps".format(it) }
         } ?: return AskAnswer("Nothing recorded $label", "In the health data you allowed", more = more)
-        return AskAnswer(got.first, got.second, more = more)
+        // One day's steps say more next to your other days.
+        val plain = !sleep && !many && got.first.contains(" steps ")
+        val beside = if (!plain) null else runCatching { val all = HealthReader.days(app, kinds, (today - range.first + 15).toInt().coerceIn(1, 60), HealthReader.allowed(app)); all.firstOrNull { it.day == range.first }?.steps?.let { s -> Usual.steps(s.toLong(), all.filter { it.day < range.first && it.day >= range.first - 14 }.mapNotNull { it.steps?.toLong() }, range.first == today) } }.getOrNull()
+        return AskAnswer(got.first, beside ?: got.second, more = more)
     }
 
     private fun calendar(q: AskQuery): AskAnswer? {

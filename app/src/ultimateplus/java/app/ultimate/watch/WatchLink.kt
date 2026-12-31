@@ -85,6 +85,7 @@ object WatchLink {
         if (WatchTape.receive(app, text)) return
         if (WatchSpaces.receive(app, text)) return
         if (WatchCommands.receive(app, text)) return
+        if (text == app.ultimate.blades.BladeWire.HERE) { app.ultimate.blades.WristBlade.seen = now; return }
         if (text == BeatWire.ASK) { sendToWatch(app, BeatWire.write(Tempo.get(app))); return }
         if (text == LeaveWire.ASK) { sendToWatch(app, LeaveWire.write(LeaveSoon.forWatch(app))); return }
         if (WatchWave.receive(app, text)) return
