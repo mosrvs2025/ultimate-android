@@ -61,6 +61,14 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
     @Volatile var integrator = ScanIntegrator(map); private set
     private val worker = Executors.newSingleThreadExecutor()
     private val fuser = Executors.newSingleThreadExecutor()
+    /** The room's surfaces in colour, built beside the measuring map so that neither waits for the other. Only touched under its own lock. */
+    val surface = Surface()
+    private val painter = Executors.newSingleThreadExecutor(); private val painting = AtomicBoolean(false)
+    /** Off while you are led to something: the picture stays as it is then. */
+    @Volatile var colour = true
+    private var meshedAt = 0L; private var meshCost = 0L; private var meshedVersion = -1
+    private class Fresh3(val v: ByteBuffer, val i: ByteBuffer, val n: Int, val centre: P3, val wide: Float, val gain: Float)
+    @Volatile private var fresh3: Fresh3? = null; private var shown3: Fresh3? = null; private val model = ModelPainter(); private var grey = 0f; private var maskProg = 0
     private val detecting = AtomicBoolean(false)
     private val statsBusy = AtomicBoolean(false)
     private val fusing = AtomicBoolean(false)
@@ -140,8 +148,8 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
     /** Things you named before this space was saved. They go in with it. */
     @Volatile var pins: List<RoomObject> = emptyList()
     fun holdHeight(h: Float?) { heldHeight = h }
-    fun reset() { userFloor = null; userCeiling = null; userHeight = null; userWalls = emptyList(); heldHeight = null; bestStats = null; pins = emptyList(); synchronized(map) { map.clear(); integrator = ScanIntegrator(map) }; synchronized(memory) { memory.clear() }; measured.clear(); points = null; pointCount = 0; state.value = state.value.copy(stats = null, solid = 0, objects = emptyList(), measure = emptyList(), keyFrames = 0) }
-    fun close() { worker.shutdown(); fuser.shutdown(); runCatching { detector?.close() } }
+    fun reset() { painter.execute { synchronized(surface) { surface.clear() }; meshedVersion = -1; fresh3 = Fresh3(ByteBuffer.allocateDirect(0), ByteBuffer.allocateDirect(0), 0, P3(0f, 0f, 0f), 1f, 1f) }; userFloor = null; userCeiling = null; userHeight = null; userWalls = emptyList(); heldHeight = null; bestStats = null; pins = emptyList(); synchronized(map) { map.clear(); integrator = ScanIntegrator(map) }; synchronized(memory) { memory.clear() }; measured.clear(); points = null; pointCount = 0; state.value = state.value.copy(stats = null, solid = 0, objects = emptyList(), measure = emptyList(), keyFrames = 0) }
+    fun close() { worker.shutdown(); fuser.shutdown(); painter.shutdown(); runCatching { detector?.close() } }
 
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         val t = IntArray(1); GLES20.glGenTextures(1, t, 0); tex = t[0]
@@ -150,7 +158,11 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE); GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
         session.setCameraTextureName(tex)
         bgProg = program("attribute vec4 a_P; attribute vec2 a_T; varying vec2 v; void main(){ gl_Position = a_P; v = a_T; }",
-            "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES s; varying vec2 v; void main(){ gl_FragColor = texture2D(s, v); }")
+            "#extension GL_OES_EGL_image_external : require\nprecision mediump float; uniform samplerExternalOES s; uniform float u_G; varying vec2 v; void main(){ vec3 c = texture2D(s, v).rgb; gl_FragColor = vec4(mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 0.42, u_G), 1.0); }")
+        // What has been scanned lets the camera's colours back through: the room fills in as you go, and what is still grey is still missing.
+        maskProg = program("uniform mat4 u_M; attribute vec3 a_P; varying vec4 c; void main(){ gl_Position = u_M * vec4(a_P, 1.0); c = gl_Position; }",
+            "#extension GL_OES_EGL_image_external : require\nprecision highp float; uniform samplerExternalOES s; uniform vec2 u_0; uniform vec2 u_X; uniform vec2 u_Y; varying vec4 c; void main(){ vec2 p = c.xy / c.w * 0.5 + 0.5; gl_FragColor = vec4(texture2D(s, u_0 + p.x * u_X + p.y * u_Y).rgb, 1.0); }")
+        model.made(); shown3 = null
         ptProg = program("uniform mat4 u_M; uniform float u_F; attribute vec4 a_P; varying float hgt; varying float sure; void main(){ gl_Position = u_M * vec4(a_P.xyz, 1.0); sure = a_P.w; gl_PointSize = clamp(16.0 / gl_Position.w, 2.0, 9.0) * mix(0.6, 1.0, sure); hgt = a_P.y - u_F; }",
             "precision mediump float; varying float hgt; varying float sure; void main(){ float t = clamp(hgt / 2.5, 0.0, 1.0); gl_FragColor = vec4(mix(vec3(0.75, 0.95, 1.0), mix(vec3(0.1, 0.95, 0.6), vec3(0.45, 0.5, 1.0), t), sure), mix(0.3, 0.85, sure)); }")
     }
@@ -168,9 +180,10 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
         fpsN++; if (now - fpsAt >= 1000) { fps = fpsN * 1000f / (now - fpsAt).coerceAtLeast(1); fpsN = 0; fpsAt = now }
         if (frame.hasDisplayGeometryChanged() || frameNo == 0) { quad.position(0); uv.position(0); frame.transformCoordinates2d(Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad, Coordinates2d.TEXTURE_NORMALIZED, uv) }
         frameNo++
-        drawBackground()
         val cam = frame.camera
         val tracking = cam.trackingState == TrackingState.TRACKING
+        grey += ((if (colour && tracking && shown3 != null) 1f else 0f) - grey) * 0.06f
+        drawBackground()
         val view = FloatArray(16); val proj = FloatArray(16)
         var centre = state.value.centreM; var approx = state.value.centreApprox; var depthSize = state.value.depthSize
         if (tracking) {
@@ -179,7 +192,8 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
             pitch = Math.toDegrees(Math.asin((-pose[9]).toDouble().coerceIn(-1.0, 1.0))).toFloat(); camX = pose[12]; camZ = pose[14]
             if (state.value.depth) runCatching { depthStep(frame, pose, now)?.let { centre = it.first; approx = it.second; depthSize = it.third } }
             if (now - lastPlanes > 1000) { lastPlanes = now; planes = runCatching { session.getAllTrackables(Plane::class.java).filter { it.trackingState == TrackingState.TRACKING && it.subsumedBy == null && it.type != Plane.Type.VERTICAL }.map { PlaneHint(it.centerPose.ty(), it.extentX * it.extentZ, it.type == Plane.Type.HORIZONTAL_UPWARD_FACING) } }.getOrDefault(emptyList()) }
-            drawPoints(view, proj)
+            fresh3?.let { if (it !== shown3) { model.put(it.v, it.i, it.n); shown3 = it } }
+            val has = shown3?.takeIf { colour && it.n > 0 }; if (has == null) drawPoints(view, proj) else { drawMask(view, proj); drawSmall(has, pose) }
         }
         if (now - lastPublish > 100) {
             lastPublish = now
@@ -187,7 +201,7 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
             state.value = state.value.copy(tracking = tracking, centreM = centre, centreApprox = approx, solid = pointCount, view = if (tracking) view else null, proj = if (tracking) proj else null,
                 objects = synchronized(memory) { memory.confirmed() }, measure = measured.toList(), fps = fps, depthSize = depthSize, keyFrames = integrator.keyFrames, pitchDeg = pitch, wallMarks = userWalls.size,
                 light = frame.lightEstimate.takeIf { it.state == com.google.ar.core.LightEstimate.State.VALID }?.pixelIntensity,
-                coach = if (skip == "fast") "Slow down: moving this fast blurs the depth" else null,
+                coach = if (skip == "fast") "Slow down: moving this fast blurs the depth" else if (surface.full) "That's as much as fits in one space. Save it, and scan the rest as another." else null,
                 why = if (!state.value.depth) state.value.why else if (!tracking) "Move the phone slowly so it can find its place" else null)
         }
         if (now - lastStats > 450 && statsBusy.compareAndSet(false, true)) {
@@ -238,7 +252,8 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
                 // ARCore's filled-in depth too, where it has it: plain walls and ceilings have holes in the raw picture but not in this one.
                 val fillArr = if (smooth) runCatching { frame.acquireDepthImage16Bits().use { s -> val sb = s.planes[0].buffer.order(ByteOrder.nativeOrder()); val st = s.planes[0].rowStride; ShortArray(dw * dh) { i -> sb.getShort((i / dw * s.height / dh) * st + (i % dw * s.width / dw) * 2) } } }.getOrNull() else null
                 val f = DepthFrame(dw, dh, mm, cf, fx, fy, cx, cy, pose, depth.timestamp, fillArr); val it = integrator
-                fuser.execute { runCatching { it.integrate(f)?.let { r -> lastSkip = r; lastSkipAt = System.currentTimeMillis() } }; fusing.set(false) }
+                val paint = if (colour && !painting.get()) runCatching { colours(frame, dw * 2, dh * 2) }.getOrNull() else null
+                fuser.execute { val r = runCatching { it.integrate(f) }.getOrDefault("broken"); if (r != null) { lastSkip = r; lastSkipAt = System.currentTimeMillis() } else if (colour && painting.compareAndSet(false, true)) painter.execute { try { paint(f, paint) } catch (_: Exception) { } finally { painting.set(false) } }; fusing.set(false) }
             }
             fun metres(x: Int, y: Int): Float? {
                 if (x !in 0 until dw || y !in 0 until dh) return null
@@ -269,6 +284,27 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
             return Triple(centre, approx, "${dw}×$dh")
         } finally { depth.close(); conf.close() }
     }
+
+    /** The camera's colours, laid out like the depth picture. Sampled straight from the camera's own format; the picture itself isn't kept. */
+    private fun colours(frame: Frame, w: Int, h: Int): Paint3? { val image = try { frame.acquireCameraImage() } catch (e: Exception) { return null }
+        try { val o = FloatArray(6); frame.transformCoordinates2d(Coordinates2d.TEXTURE_NORMALIZED, floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f), Coordinates2d.IMAGE_PIXELS, o); return Yuv.sample(image, w, h, o) } finally { image.close() } }
+
+    /** Adds one picture to the surfaces and, now and then, makes the mesh again: never more than a fifth of the time, however big the room gets. */
+    private fun paint(f: DepthFrame, p: Paint3?) = synchronized(surface) { surface.add(f, p); val now = System.currentTimeMillis()
+        if (surface.version != meshedVersion && now - meshedAt > maxOf(700L, meshCost * 5)) { val m = surface.mesh(crumb = 60); meshCost = System.currentTimeMillis() - now; meshedAt = System.currentTimeMillis(); meshedVersion = surface.version
+            if (m.corners > 0) { val s = ModelShape(m); val (v, i) = ModelPainter.pack(m); fresh3 = Fresh3(v, i, m.tris.size, s.centre, maxOf(s.hi.x - s.lo.x, s.hi.z - s.lo.z, 1.5f), s.gain) } } }
+
+    private fun drawMask(view: FloatArray, proj: FloatArray) { val mvp = FloatArray(16); android.opengl.Matrix.multiplyMM(mvp, 0, proj, 0, view, 0)
+        GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glUseProgram(maskProg); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
+        fun u(n: String) = GLES20.glGetUniformLocation(maskProg, n)
+        GLES20.glUniformMatrix4fv(u("u_M"), 1, false, mvp, 0); val x0 = uv.get(0); val y0 = uv.get(1)
+        GLES20.glUniform2f(u("u_0"), x0, y0); GLES20.glUniform2f(u("u_X"), uv.get(2) - x0, uv.get(3) - y0); GLES20.glUniform2f(u("u_Y"), uv.get(4) - x0, uv.get(5) - y0); model.triangles(maskProg) }
+
+    /** The room so far, small in the corner, turned the way you look. */
+    private fun drawSmall(m: Fresh3, pose: FloatArray) { val d = context.resources.displayMetrics.density; val s = (minOf(w, h) * 0.34f).toInt().coerceAtMost((150 * d).toInt()); val x = w - s - (12 * d).toInt(); val y = (150 * d).toInt()
+        GLES20.glViewport(x, y, s, s); GLES20.glEnable(GLES20.GL_SCISSOR_TEST); GLES20.glScissor(x, y, s, s); GLES20.glClearColor(0.024f, 0.035f, 0.07f, 1f); GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+        val yaw = Math.toDegrees(kotlin.math.atan2(pose[8].toDouble(), pose[10].toDouble())).toFloat(); model.draw(ModelView.orbit(m.centre, yaw, 48f, m.wide * 1.25f), ModelView.lens(s, s), m.gain)
+        GLES20.glDisable(GLES20.GL_SCISSOR_TEST); GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glViewport(0, 0, w, h); GLES20.glClearColor(0f, 0f, 0f, 1f) }
 
     /**
      * Copies this frame's camera picture and, off the drawing thread, looks for household things in it. Each find is placed at the
@@ -316,7 +352,7 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
 
     private fun drawBackground() {
         GLES20.glDisable(GLES20.GL_DEPTH_TEST); GLES20.glDepthMask(false)
-        GLES20.glUseProgram(bgProg); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
+        GLES20.glUseProgram(bgProg); GLES20.glUniform1f(GLES20.glGetUniformLocation(bgProg, "u_G"), grey); GLES20.glActiveTexture(GLES20.GL_TEXTURE0); GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, tex)
         val p = GLES20.glGetAttribLocation(bgProg, "a_P"); val t = GLES20.glGetAttribLocation(bgProg, "a_T")
         quad.position(0); uv.position(0)
         GLES20.glVertexAttribPointer(p, 2, GLES20.GL_FLOAT, false, 0, quad); GLES20.glVertexAttribPointer(t, 2, GLES20.GL_FLOAT, false, 0, uv)
@@ -352,6 +388,12 @@ class ArScan(private val context: Context, val session: Session, val map: RoomMa
 
 /** Camera pictures arrive as brightness plus two colour planes; this turns one into ordinary colour pixels. */
 object Yuv {
+    /** [w] x [h] colours out of a camera picture. [at]: where the top left, top right and bottom left of what is wanted lie in it, in pixels. -1 where that is outside the picture. */
+    fun sample(image: android.media.Image, w: Int, h: Int, at: FloatArray): Paint3 { val iw = image.width; val ih = image.height; val out = IntArray(w * h); val yP = image.planes[0]; val uP = image.planes[1]; val vP = image.planes[2]; val yB = yP.buffer; val uB = uP.buffer; val vB = vP.buffer; val yRow = yP.rowStride; val cRow = uP.rowStride; val cPix = uP.pixelStride
+        for (j in 0 until h) for (i in 0 until w) { val a = (i + 0.5f) / w; val b = (j + 0.5f) / h; val x = (at[0] + (at[2] - at[0]) * a + (at[4] - at[0]) * b).toInt(); val y = (at[1] + (at[3] - at[1]) * a + (at[5] - at[1]) * b).toInt(); if (x !in 0 until iw || y !in 0 until ih) { out[j * w + i] = -1; continue }
+            val ci = (y shr 1) * cRow + (x shr 1) * cPix; out[j * w + i] = rgb(yB.get(y * yRow + x).toInt() and 0xFF, uB.get(ci).toInt() and 0xFF, vB.get(ci).toInt() and 0xFF) }
+        return Paint3(w, h, out) }
+    private fun rgb(yy: Int, uu: Int, vv: Int): Int { val c = 1192 * maxOf(yy - 16, 0); val u = uu - 128; val v = vv - 128; return (((c + 1634 * v) shr 10).coerceIn(0, 255) shl 16) or (((c - 833 * v - 400 * u) shr 10).coerceIn(0, 255) shl 8) or ((c + 2066 * u) shr 10).coerceIn(0, 255) }
     fun toArgb(image: android.media.Image): IntArray {
         val w = image.width; val h = image.height; val out = IntArray(w * h)
         val yP = image.planes[0]; val uP = image.planes[1]; val vP = image.planes[2]

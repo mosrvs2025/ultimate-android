@@ -25,6 +25,7 @@ class Surface(val cube: Float = 0.03f) {
     /** How far either side of a surface is kept. Wider than the depth is noisy, or a wall comes out double. */ private val reach = max(cube * 3f, 0.11f)
     private val side = cube * N
     val size get() = blocks.size
+    val full get() = blocks.size >= FULL
     /** Goes up when anything was added. */ @Volatile var version = 0; private set
     fun clear() { blocks.clear(); version++ }
 
@@ -45,7 +46,7 @@ class Surface(val cube: Float = 0.03f) {
         val near = HashSet<Long>()
         for (y in 0 until h step 2) for (x in 0 until w step 2) { val d = depth[y * w + x]; if (d == 0f) continue; var t = d - reach; while (t <= d + reach) { val nx = (x + 0.5f - f.cx) * t / f.fx; val ny = (f.cy - y - 0.5f) * t / f.fy
             near += block(p[0] * nx + p[4] * ny - p[8] * t + p[12], p[1] * nx + p[5] * ny - p[9] * t + p[13], p[2] * nx + p[6] * ny - p[10] * t + p[14]); t += side * 0.5f } }
-        for (k in near) blocks.getOrPut(k) { Block() }
+        for (k in near) if (k in blocks || blocks.size < FULL) blocks.getOrPut(k) { Block() }
         val half = side / 2
         for ((k, b) in blocks) { val bx = ux(k) * side; val by = uy(k) * side; val bz = uz(k) * side
             // Where its middle lies in the picture: most blocks are behind you or out of sight.
@@ -113,12 +114,17 @@ class Surface(val cube: Float = 0.03f) {
         for (pass in 0 until 6) { var left = 0; for (t in tris.indices) { val a = tris[t]; val b = tris[if (t % 3 == 2) t - 2 else t + 1]; if (ink[a] < 0 && ink[b] >= 0) ink[a] = ink[b] else if (ink[b] < 0 && ink[a] >= 0) ink[b] = ink[a] else if (ink[a] < 0) left++ }; if (left == 0) break }
         val to = IntArray(n) { -1 }; var m = 0; for (t in tris) if (to[t] < 0 && many[root(t)] >= crumb) to[t] = m++
         val x2 = FloatArray(m * 3); val n2 = FloatArray(m * 3); val c2 = IntArray(m); for (i in 0 until n) { val j = to[i]; if (j < 0) continue; for (q in 0..2) { x2[j * 3 + q] = xyz[i * 3 + q] }; val l = sqrt(nrm[i * 3] * nrm[i * 3] + nrm[i * 3 + 1] * nrm[i * 3 + 1] + nrm[i * 3 + 2] * nrm[i * 3 + 2]).coerceAtLeast(1e-6f); for (q in 0..2) n2[j * 3 + q] = nrm[i * 3 + q] / l; c2[j] = if (ink[i] < 0) 0x8A93A6 else ink[i] }
-        val t2 = Ints(); for (t in tris.indices step 3) if (to[tris[t]] >= 0) { t2.add(to[tris[t]]); t2.add(to[tris[t + 1]]); t2.add(to[tris[t + 2]]) }; return Mesh(x2, n2, c2, t2.done()) }
+        val t2 = Ints()
+        // Where little was seen the last noise can fold a triangle over; it is turned to face the way its surface does, or it would be a pinhole.
+        for (t in tris.indices step 3) { val i = to[tris[t]]; val j = to[tris[t + 1]]; val k = to[tris[t + 2]]; if (i < 0) continue; fun e(p: Int, q: Int) = x2[p * 3 + q] - x2[i * 3 + q]
+            fun n(q: Int) = n2[i * 3 + q] + n2[j * 3 + q] + n2[k * 3 + q]
+            val face = (e(j, 1) * e(k, 2) - e(j, 2) * e(k, 1)) * n(0) + (e(j, 2) * e(k, 0) - e(j, 0) * e(k, 2)) * n(1) + (e(j, 0) * e(k, 1) - e(j, 1) * e(k, 0)) * n(2); t2.add(i); t2.add(if (face < 0) k else j); t2.add(if (face < 0) j else k) }
+        return Mesh(x2, n2, c2, t2.done()) }
 
     fun write(out: OutputStream) = DataOutputStream(out).run { writeInt(MAGIC); writeFloat(cube); val l = blocks.filter { (_, b) -> b.w.any { it > 0.3f } }; writeInt(l.size); val row = ByteArray(N3 * 6)
         for ((k, b) in l) { writeLong(k); for (i in 0 until N3) { val seen = b.w[i] > 0.3f; row[i] = if (seen) (b.d[i] / 258).toByte() else 127; row[N3 + i] = if (seen) (b.w[i] * 4).toInt().coerceIn(1, 255).toByte() else 0; val ink = seen && b.cw[i] > 0f; row[2 * N3 + i] = if (ink) (b.c[i] shr 16).toByte() else 0; row[3 * N3 + i] = if (ink) (b.c[i] shr 8).toByte() else 0; row[4 * N3 + i] = if (ink) b.c[i].toByte() else 0; row[5 * N3 + i] = if (ink) (b.cw[i] * 16).toInt().coerceIn(1, 255).toByte() else 0 }; write(row) }; flush() }
 
-    companion object { private const val N = 8; private const val N3 = 512; private const val MOST = 40f; private const val MOST_INK = 6f; private const val MAGIC = 0x55535246; private const val OFF = 1 shl 20; private const val MASK = (1L shl 21) - 1
+    companion object { private const val N = 8; private const val N3 = 512; private const val MOST = 40f; /** About 250 square metres of walls, floor and furniture; more would not fit in memory. */ const val FULL = 9_000; private const val MOST_INK = 6f; private const val MAGIC = 0x55535246; private const val OFF = 1 shl 20; private const val MASK = (1L shl 21) - 1
         private fun key(x: Int, y: Int, z: Int) = ((x + OFF).toLong() shl 42) or ((y + OFF).toLong() shl 21) or (z + OFF).toLong()
         private fun ux(k: Long) = (k shr 42 and MASK).toInt() - OFF; private fun uy(k: Long) = (k shr 21 and MASK).toInt() - OFF; private fun uz(k: Long) = (k and MASK).toInt() - OFF
         private val EDGES = intArrayOf(0x01, 0x23, 0x45, 0x67, 0x02, 0x13, 0x46, 0x57, 0x04, 0x15, 0x26, 0x37)

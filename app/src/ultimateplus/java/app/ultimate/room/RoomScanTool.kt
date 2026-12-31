@@ -177,7 +177,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
             // The two other ways to keep a place.
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { listOf("worldscan" to "Walk a street", "spheres" to "Stand inside").forEach { (id, t) -> host.tools.firstOrNull { it.id == id }?.let { o -> FilledTonalButton({ host.shell.open(o) }) { Icon(o.icon, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(t) } } } }
             var limits by remember { mutableStateOf(false) }
-            Text(if (limits) "Needs a phone that supports ARCore depth. Distances come from the camera moving (most phones have no depth sensor), so expect a few centimetres of error up close and more across a large room, and worse on blank white walls, mirrors, glass and in dim light. Pictures are dropped after they are looked at. Everything stays on this phone." else "How exact is it?",
+            Text(if (limits) "Needs a phone that supports ARCore depth. Distances come from the camera moving (most phones have no depth sensor), so expect a few centimetres of error up close and more across a large room, and worse on blank white walls, mirrors, glass and in dim light. The room's shape and colors are kept, the pictures are not. Everything stays on this phone." else "How exact is it?",
                 Modifier.clickable { limits = !limits }.padding(vertical = 6.dp), style = MaterialTheme.typography.bodySmall, color = soft)
         }
     }
@@ -203,7 +203,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         val scope = rememberCoroutineScope()
         var allowed by remember { mutableStateOf(context.checkSelfPermission(Manifest.permission.CAMERA) == android.content.pm.PackageManager.PERMISSION_GRANTED) }
         val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
-        if (!allowed) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Scanning uses the camera. Pictures are looked at on the phone and dropped; only the room's shape is kept."); Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Allow the camera") } }; return }
+        if (!allowed) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text("Scanning uses the camera. Pictures are looked at on the phone and dropped; only the room's shape and colors are kept."); Button({ ask.launch(Manifest.permission.CAMERA) }) { Text("Allow the camera") } }; return }
 
         // ARCore may need installing or updating from the Play Store first; it asks, and we try again when you come back.
         var session by remember { mutableStateOf<Session?>(null) }
@@ -223,7 +223,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         val s = session
         if (s == null) { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { Text(problem ?: "Starting the camera…"); if (problem != null) Button({ retry++ }) { Text("Try again") } }; return }
 
-        val scan = remember(s) { ArScan(context, s) }
+        val scan = remember(s) { ArScan(context, s).also { it.colour = seeking == null } }
         val st by scan.state.collectAsState()
         val view = LocalView.current
         var gl by remember { mutableStateOf<GLSurfaceView?>(null) }
@@ -287,7 +287,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         if (naming) {
             var name by remember { mutableStateOf("") }
             AlertDialog(onDismissRequest = { naming = false }, title = { Text("Name this space") }, text = { OutlinedTextField(name, { name = it }, singleLine = true, label = { Text("Living room, office…") }) },
-                confirmButton = { TextButton({ naming = false; busy = true; scope.launch { val r = withContext(Dispatchers.IO) { synchronized(scan.map) { store.save(name, scan.map, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) } + scan.pins, st.stats) } }; busy = false; if (r != null) onSaved(r.id) else note = "Not enough scanned yet to save." } }, enabled = name.isNotBlank()) { Text("Save") } },
+                confirmButton = { TextButton({ naming = false; busy = true; scope.launch { val r = withContext(Dispatchers.IO) { synchronized(scan.map) { store.save(name, scan.map, synchronized(scan.memory) { scan.memory.confirmed() }.filter { RoomLabels.plausible(it, st.stats) } + scan.pins, st.stats) }?.also { r -> synchronized(scan.surface) { runCatching { store.saveLook(r.id, scan.surface) } } } }; busy = false; if (r != null) { app.ultimate.orb.Fresh.did(host, "room-colour"); onSaved(r.id) } else note = "Not enough scanned yet to save." } }, enabled = name.isNotBlank()) { Text("Save") } },
                 dismissButton = { TextButton({ naming = false }) { Text("Cancel") } })
         }
         if (askHeight) {
@@ -332,6 +332,8 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     val prev = room.sessions.lastOrNull()?.takeIf { !first && it.at == at }
                     val entry = ScanSession(at, (prev?.added ?: 0) + res.report.added, res.report.reinforced, (prev?.removed ?: 0) + res.report.removed, al.score, al.rmsCm, res.map.solid)
                     store.save(room.name, res.map, res.objects, res.stats ?: room.stats, room.id, room.at, room.kind, room.place, (if (prev != null) room.sessions.dropLast(1) else room.sessions) + entry, now, res.heightM, snapshot = first)
+                    // Its colours too, always onto how it looked before this visit, so nothing is counted twice. A loose fit would only blur them.
+                    if (al.rmsCm <= 9f) runCatching { val look = store.look(room.id, before = true) ?: Surface(); synchronized(scan.surface) { look.absorb(scan.surface, al) }; store.saveLook(room.id, look) }
                     visitAt = at; match = room to al
                     scan.pins = emptyList()
                     WhereIs.moves(res.objects, now).joinToString("") { "$it. " } + "${room.name} updated: ${"%,d".format(res.report.reinforced)} points confirmed, ${"%,d".format(res.report.added)} new, ${"%,d".format(res.report.removed)} cleared · fit ±${"%.0f".format(al.rmsCm)} cm" + (if (al.rmsCm > 9f) ". The fit is loose, so nothing was cleared." else "") + " Keep scanning to add more."
@@ -476,6 +478,12 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
     private fun Viewer(room: SavedRoom, finding: String?, onFind: (String?) -> Unit, onLead: (String) -> Unit, onScan: () -> Unit, onChanged: () -> Unit, onDeleted: () -> Unit) {
         var cloud by remember(room.id) { mutableStateOf<CloudShape?>(null) }
         LaunchedEffect(room.id, room.updatedAt) { cloud = withContext(Dispatchers.IO) { CloudShape(store.map(room.id)?.cleaned()?.let { if (it.size > 30_000) it.filterIndexed { i, _ -> i % (it.size / 30_000 + 1) == 0 } else it } ?: emptyList(), room.stats) } }
+        // In its real colours, for a room scanned since that was possible. Making the picture takes a second or two; the dots are there meanwhile.
+        var model by remember(room.id) { mutableStateOf<ModelShape?>(null) }; var inside by remember(room.id) { mutableStateOf(false) }; var making by remember { mutableStateOf(false) }
+        val context = LocalContext.current; val scope = rememberCoroutineScope()
+        LaunchedEffect(room.id, room.updatedAt) { model = withContext(Dispatchers.Default) { runCatching { store.look(room.id)?.mesh()?.takeIf { it.faces > 200 }?.let(::ModelShape) }.getOrNull() }; if (model == null) inside = false }
+        fun send() { val m = model ?: return; if (making) return; making = true; scope.launch { val f = withContext(Dispatchers.IO) { runCatching { File(File(context.cacheDir, "exports").apply { mkdirs() }, room.name.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_').ifBlank { "room" } + ".glb").also { f -> f.outputStream().buffered().use { Glb.write(m.mesh, room.name, it) } } }.getOrNull() }; making = false
+            if (f != null) app.ultimate.core.shareFiles(context, listOf(androidx.core.content.FileProvider.getUriForFile(context, "${context.packageName}.files", f))) } }
         val eye = remember(room.id) { RoomEye() }
         var dialog by remember { mutableStateOf("") }
         var showMissing by remember { mutableStateOf(false) }
@@ -507,8 +515,9 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
         }
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxWidth().weight(1f).background(Color(0xFF060912))) {
-                val shape = cloud
-                if (shape == null) Text("Loading…", Modifier.align(UiAlign.Center), color = Color.White)
+                val shape = cloud; val real = model
+                if (real != null) RoomModel(real, room, here, eye, inside, finding, Modifier.fillMaxSize()) { onFind(it.id) }
+                else if (shape == null) Text("Loading…", Modifier.align(UiAlign.Center), color = Color.White)
                 else if (shape.count == 0) Text("This room's shape couldn't be read.", Modifier.align(UiAlign.Center), color = Color.White)
                 else RoomCloud(shape, room, here, eye, finding, Modifier.fillMaxSize()) { onFind(it.id) }
                 // What you asked for or tapped: where it stands and when it was last seen there.
@@ -528,17 +537,19 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     chip("${RoomLabels.emoji(here.firstOrNull()?.label ?: "")} ${here.size} thing${if (here.size == 1) "" else "s"}") { dialog = "things" }()
                 }
                 Row(Modifier.align(UiAlign.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilledTonalButton({ eye.touched = true; eye.pitch = 89f; eye.yaw = -room.stats.headingDeg }) { Text("Plan") }; FilledTonalButton({ eye.touched = true; eye.pitch = 30f; eye.yaw = 35f }) { Text("3D") }
+                    if (real != null) FilledTonalButton({ inside = !inside }) { Text(if (inside) "Step out" else "Step inside") }
+                    if (!inside) FilledTonalButton({ eye.touched = true; eye.pitch = 89f; eye.yaw = -room.stats.headingDeg }) { Text("Plan") }; if (!inside) FilledTonalButton({ eye.touched = true; eye.pitch = 30f; eye.yaw = 35f }) { Text("3D") }
                 }
             }
             Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)).glassFill(MaterialTheme.colorScheme.surfaceContainer).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("${kindEmoji(room.kind)} ${room.name}" + (if (room.place.isNotBlank()) "  ·  ${room.place}" else "") + "  ·  ${room.sessions.size} scan${if (room.sessions.size == 1) "" else "s"}", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(detail(room.stats) + (room.stats.notes.firstOrNull()?.let { " · $it" } ?: ""), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.clickable { dialog = "notes" })
-                Button(onScan, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text("Scan again to improve") }
+                Button(onScan, Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(26.dp)) { Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(8.dp)); Text(if (model == null && cloud != null) "Scan again to see it in color" else "Scan again to improve") }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ActionTile(Icons.Rounded.Edit, "Rename", modifier = Modifier.weight(1f)) { dialog = "rename" }
                     ActionTile(Icons.Rounded.Undo, "Undo scan", enabled = store.canUndo(room.id), modifier = Modifier.weight(1f)) { store.undo(room.id); onChanged() }
-                    ActionTile(Icons.Rounded.History, "Scan log (${room.sessions.size})", modifier = Modifier.weight(1f)) { dialog = "log" }
+                    if (model != null) ActionTile(Icons.Rounded.ViewInAr, if (making) "Making…" else "3D file", enabled = !making, modifier = Modifier.weight(1f)) { send() }
+                    ActionTile(Icons.Rounded.History, "Log (${room.sessions.size})", modifier = Modifier.weight(1f)) { dialog = "log" }
                     ActionTile(Icons.Rounded.Delete, "Forget", danger = true, modifier = Modifier.weight(1f)) { dialog = "forget" }
                 }
             }
