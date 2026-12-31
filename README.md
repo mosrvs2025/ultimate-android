@@ -17,7 +17,12 @@ No ads, no analytics, no account.</p>
 
 ## Things you haven't done with a phone
 
-<!-- films -->
+<table><tr>
+<td width="64%" align="center"><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/one-glass.mp4"><img src="docs/readme/one-glass.webp" width="100%" alt="Alfie flies across three phones, a shockwave rolls through them, then liquid pours from one to the next"></a><br><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/one-glass.mp4"><b>Three phones, one screen</b></a></td>
+<td width="36%" align="center"><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/beat-blades.mp4"><img src="docs/readme/beat-blades.webp" width="100%" alt="Pink and blue blades cut flying blocks in time with the music while Alfie watches"></a><br><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/beat-blades.mp4"><b>Slice the beat</b></a></td>
+</tr></table>
+
+<p align="center"><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/whats-new.mp4"><img src="docs/readme/whats-new.webp" width="100%" alt="One Glass, Beat Blades, Skate, Cymatics and the watch in Ultimate, cut to music"></a><br><a href="https://cdn.jsdelivr.net/gh/mosrvs2025/ultimate-android@3c8860df6d97b82619f8598697ddf05a8b72a70e/docs/readme/whats-new.mp4"><b>Everything new in 31 seconds</b></a>, with sound</p>
 
 - **One Glass.** Lay up to four phones together and they become one screen. Throw Alfie across, play hockey with him as the puck, pour liquid from one phone into the next. Your friends don't need the app: they scan a code on the same Wi-Fi.
 - **Beat Blades.** Any song on your phone becomes a level. Prop the phone up, step back, and your hands are the blades. The camera follows them, and nothing is recorded.
@@ -139,4 +144,4 @@ gradle :app:assembleRelease                # every edition
 
 How it is put together, how to add a tool and how releases are made: **[docs/DEVELOPING.md](docs/DEVELOPING.md)**. What works, what doesn't yet and what has only been tested on a computer: **[docs/CURRENT_STATE.md](docs/CURRENT_STATE.md)**. Everything else: **[all the documents](docs/README.md)**.
 
-<sub>The pictures are the app's own screens and its own sky, drawn on a computer with made-up names and data. They aren't photos of a phone. The videos are made the same way: animations around the app's own screens.</sub>
+<sub>The pictures are the app's own screens and its own sky, drawn on a computer with made-up names and data. They aren't photos of a phone. The older videos are animations around the app's own screens. In the new ones the app's own game pages and game code are played by a script on a computer; the phones and watches round them are drawn.</sub>
