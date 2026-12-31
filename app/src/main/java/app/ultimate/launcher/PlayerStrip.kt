@@ -43,6 +43,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import app.ultimate.inbox.NotificationCatcher
+import app.ultimate.orb.keepClear
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 
@@ -200,7 +201,7 @@ internal fun PlayerStrip(
     onOpen: () -> Unit, onAction: (Transport) -> Unit,
 ) {
     val button = if (drive) 56.dp else 48.dp
-    BoxWithConstraints(modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(background)) {
+    BoxWithConstraints(modifier.keepClear().fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(background)) {
         val stacked = maxWidth < button * 3 + 112.dp
         val info: @Composable (Modifier) -> Unit = { area ->
             Row(area.heightIn(min = 48.dp).clickable(onClickLabel = "Open music app", onClick = onOpen)

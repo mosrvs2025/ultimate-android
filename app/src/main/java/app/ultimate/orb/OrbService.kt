@@ -143,6 +143,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -883,7 +884,16 @@ class OrbService : Service() {
     private fun halt() { going = Going.Nowhere; jolted = false; floatT = 0f; spin.still(); orbView?.rotation = 0f; android.view.Choreographer.getInstance().removeFrameCallback(frame); body.halt(); move.still(); after = null; dropTail(); orbView?.alpha = 1f; if (fingerOnSplat) splatView?.alpha = 0f else removeSplat(); if (feels.value == Mood.Dizzy || feels.value == Mood.Whoa) feels.value = null }
     private fun room(): Room { val (sw, sh) = screen(); val m = 6 * density; return Room(m, statusBar() + m, sw - orbPx - m, sh - navBar() - orbPx - m) }
     /** Where it comes to rest from here, by your setting. */
-    private fun resting(): Pair<Int, Int> { val (sw, sh) = screen(); return OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt()) }
+    private fun resting(): Pair<Int, Int> { val (sw, sh) = screen(); return clear(OrbMath.place(OrbSettings.place(this), orbParams.x, orbParams.y, orbPx, sw, sh, (6 * density).toInt(), statusBar(), navBar(), (28 * density).toInt())) }
+    private fun clear(at: Pair<Int, Int>): Pair<Int, Int> { val r = KeepClear.taken.value ?: return at; val m = (6 * density).toInt(); return OrbMath.beside(at, listOf(r.left, r.top, r.right, r.bottom), orbPx, m, statusBar() + m, screen().second - navBar() - orbPx - m) }
+    /** Where he sat before he made room, until you move him yourself. */
+    private var seat: Pair<Int, Int>? = null
+    private fun makeRoom() { scope.launch { KeepClear.taken.collectLatest { r ->
+        delay(250); if (touching || tucked.value || going != Going.Nowhere || orbView == null) return@collectLatest
+        val now = seat ?: (orbParams.x to orbParams.y); val to = clear(now)
+        if (r != null && to != now) seat = now
+        else { if (seat == null) return@collectLatest; seat = null }
+        bound = to; settleSoon(0) } } }
     private fun goTo(x: Int, y: Int) {
         if (Travel.away.value != null) { placeHole(); return }
         if (going == Going.Stuck || going == Going.Gone) halt()
@@ -914,7 +924,7 @@ class OrbService : Service() {
             if (leaving != null || going == Going.Gone && (asking || crossed != null)) return true
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true
+                    if (going == Going.Resting) bound = goalX.roundToInt() to goalY.roundToInt(); touching = true; seat = null
                     stuck = going == Going.Stuck; midair = going == Going.Flying || going == Going.Hanging; caught = midair || stuck || going == Going.Lying
                     if (stuck) android.view.Choreographer.getInstance().removeFrameCallback(frame) else halt()
                     if (thought.value?.kind == ThoughtKind.Play) goAway(); path.clear(); path += Triple(e.eventTime, e.rawX, e.rawY)
@@ -1328,6 +1338,7 @@ class OrbService : Service() {
         scope.launch { Buddy.shade.collect { show() } }
         scope.launch { Buddy.looking.collect { show() } }
         scope.launch { Buddy.driven.collect { show() } }
+        makeRoom()
         // The cursor flies from where he is.
         Buddy.where = { if (orbView?.visibility == View.VISIBLE) orbParams.x + orbPx / 2f to orbParams.y + orbPx / 2f else null }
         val a = app ?: return
