@@ -48,6 +48,7 @@ object JournalExport {
         all.sortedBy { it.at }.forEach { p -> val base = Journal.fileName(p, zone); var n = base; var i = 2; while (!taken.add(n.lowercase(Locale.ROOT))) n = "$base (${i++})"
             z.putNextEntry(ZipEntry("$n.md")); z.write(Journal.markdown(p, zone).toByteArray()); z.closeEntry() }
         all.flatMap { it.photos }.distinct().map(store::photo).filter { it.exists() }.forEach { f -> z.putNextEntry(ZipEntry("photos/${f.name}")); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
+        all.map { it.voice }.filter { it.isNotEmpty() }.distinct().map(store::voice).filter { it.exists() }.forEach { f -> z.putNextEntry(ZipEntry("voice/${f.name}")); f.inputStream().use { it.copyTo(z) }; z.closeEntry() }
         z.finish()
     }
 

@@ -12,7 +12,7 @@ import java.util.Locale
 
 /** One page of your journal. [id] never changes; [at] is the moment it is about. The words are plain text with light marks: `# title`, `- list`, `- [ ] to do`, `**bold**`, `#tag`. */
 data class JournalPage(val id: Long, val at: Long, val text: String, /** 1 rough to 5 great. */ val mood: Int? = null, /** File names in the journal's own photo folder. */ val photos: List<String> = emptyList(),
-    val place: String = "", val star: Boolean = false, val edited: Long = at) {
+    val place: String = "", val star: Boolean = false, val edited: Long = at, /** The recording it was told in, in the journal's own voice folder. */ val voice: String = "") {
     /** Its first line with anything in it, without the marks. */
     val title: String get() = text.lineSequence().map(Journal::bare).firstOrNull { it.isNotEmpty() }.orEmpty()
     /** What follows the first line, on one line. */
@@ -111,7 +111,7 @@ object Journal {
         appendLine("---"); appendLine("date: ${DateTimeFormatter.ISO_OFFSET_DATE_TIME.format(Instant.ofEpochMilli(p.at).atZone(zone).truncatedTo(ChronoUnit.SECONDS))}")
         p.mood?.let { appendLine("mood: ${MOODS[it - 1].lowercase()}") }; if (p.place.isNotBlank()) appendLine("place: ${quoted(p.place)}")
         if (p.tags.isNotEmpty()) appendLine("tags: [${p.tags.joinToString(", ")}]"); if (p.star) appendLine("starred: true"); appendLine("---"); appendLine()
-        append(p.text.trimEnd()); p.photos.forEach { append("\n\n![]($photos$it)") }; append('\n')
+        append(p.text.trimEnd()); if (p.voice.isNotEmpty()) append("\n\n[What you said](voice/${p.voice})"); p.photos.forEach { append("\n\n![]($photos$it)") }; append('\n')
     }
     private fun quoted(s: String) = "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace('\n', ' ') + "\""
 
