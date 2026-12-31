@@ -21,6 +21,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -38,6 +39,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
@@ -66,11 +68,15 @@ import app.ultimate.orb.BuddyLook
 import app.ultimate.orb.Called
 import app.ultimate.orb.Fresh
 import app.ultimate.send.QrCode
+import app.ultimate.strings.TwoHands
 import app.ultimate.web.AlfieWeb
 import java.net.Inet4Address
 import java.net.NetworkInterface
 import kotlin.math.abs
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /** Two phones, or up to four, that are one screen. The others need nothing but a browser. */
@@ -107,19 +113,25 @@ internal object GlassFiles {
 
 /** Carries texts between the game in the page and the guests, and tells the page how the phone is held. */
 private class GlassLink(private val c: Context, private val people: (Int) -> Unit) : SensorEventListener {
+    /** The one picture you chose to throw. Only while this page is open. */ @Volatile var thing: ByteArray? = null
     private val main = Handler(Looper.getMainLooper()); @Volatile var web: WebView? = null
-    val server = GlassServer({ GlassFiles.of(c, it) }, { from, text -> run("glassHear($from,${JSONObject.quote(text)})") }, {})
-    private val sensors = c.getSystemService(SensorManager::class.java); private var gx = 0f; private var gy = 0f; private var gz = 9.8f; private var told = 0L; private var hit = 0L
+    val server = GlassServer({ if (it == "thing") thing?.let { t -> "image/jpeg" to t } else GlassFiles.of(c, it) }, { from, text -> run("glassHear($from,${JSONObject.quote(text)})") }, {})
+    private val sensors = c.getSystemService(SensorManager::class.java); private var gx = 0f; private var gy = 0f; private var gz = 9.8f; private var told = 0L; private var hit = 0L; private var turned = 0L
     private fun run(js: String) { main.post { web?.evaluateJavascript("window.glassHear&&$js", null) } }
 
     @JavascriptInterface fun send(to: Int, text: String, moment: Boolean) = server.send(to, text, moment)
+    /** Which game is on: some need more of the phone. */ var mode by mutableStateOf("space"); private set
+    @JavascriptInterface fun mode(m: String) { main.post { mode = m } }
+    fun hand(kind: String, x: Float, y: Float) = run("glassHand('$kind',$x,$y)")
+    fun photo(n: Int, shape: Float) = run("glassPhoto($n,$shape)")
     @JavascriptInterface fun people(n: Int) { main.post { people.invoke(n) } }
 
     fun heart(bpm: Int) = run("glassHeart($bpm)")
-    fun listen() { for (t in listOf(Sensor.TYPE_GRAVITY, Sensor.TYPE_LINEAR_ACCELERATION)) sensors?.getDefaultSensor(t)?.let { sensors.registerListener(this, it, 10_000, main) } }
+    fun listen() { for (t in listOf(Sensor.TYPE_GRAVITY, Sensor.TYPE_LINEAR_ACCELERATION, Sensor.TYPE_GAME_ROTATION_VECTOR)) sensors?.getDefaultSensor(t)?.let { sensors.registerListener(this, it, 10_000, main) } }
     fun deaf() { sensors?.unregisterListener(this) }
     override fun onAccuracyChanged(s: Sensor?, a: Int) = Unit
     override fun onSensorChanged(e: SensorEvent) { val v = e.values; val now = e.timestamp / 1_000_000
+        if (e.sensor.type == Sensor.TYPE_GAME_ROTATION_VECTOR) { if (mode == "portal" && now - turned > 14) { turned = now; val q = FloatArray(4); SensorManager.getQuaternionFromVector(q, v); run("glassTurn(${q[1]},${q[2]},${q[3]},${q[0]})") }; return }
         if (e.sensor.type == Sensor.TYPE_GRAVITY) { gx = v[0]; gy = v[1]; gz = v[2]; if (now - told > 50) { told = now; run("glassTilt(${-gx / 7f},${gy / 7f})") } }
         // A fist on the table: a short knock, up or down, on a phone that lies flat.
         else if (abs(gz) > 9f && abs(v[2]) > THUMP && now - hit > 450) { hit = now; run("glassThump(${(abs(v[2]) / 9f).coerceIn(0.3f, 1f)})") } }
@@ -136,6 +148,10 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
     // Your pulse, while the watch has its Heartbeat page open. It stays on this phone and the screens that are playing.
     LaunchedEffect(here) { if (here) LiveHeart.bpm.collect { h -> if (h != null && System.currentTimeMillis() - h.second < 6_000) link.heart(h.first) } }
     val allow = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) { mine = true; net.host() } }
+    var sees by remember { mutableStateOf(false) }; var word by remember { mutableStateOf<String?>(null) }; var shown by remember { mutableIntStateOf(0) }; val scope = rememberCoroutineScope()
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { sees = it; if (!it) word = "Without the camera, swipe to throw." }
+    val photo = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { u -> if (u != null) scope.launch { val got = withContext(Dispatchers.IO) { Thrown.make(c, u) }; if (got == null) word = "I can't open that picture." else { link.thing = got.first; link.photo(++shown, got.second) } } }
+    LaunchedEffect(link.mode) { if (link.mode != "grab") sees = false }; LaunchedEffect(word) { if (word != null) { kotlinx.coroutines.delay(5_000); word = null } }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { here = true; link.listen(); link.web?.onResume() }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { here = false; link.deaf(); link.web?.onPause() }
     DisposableEffect(Unit) { val a = c.activity(); val was = a?.requestedOrientation; a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED; up = link.server.start(); Fresh.did(c, "glass")
@@ -150,10 +166,14 @@ private class GlassLink(private val c: Context, private val people: (Int) -> Uni
             addJavascriptInterface(link, "GlassPhone"); addOnLayoutChangeListener { v, l, t, r, b, _, _, _, _ -> v.systemGestureExclusionRects = listOf(Rect(0, 0, r - l, b - t)) }
             webViewClient = object : WebViewClient() {
                 // The page comes from inside the app, under a made-up address that never leaves the phone, and can't go anywhere else.
-                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse { val f = if (r.url.host == HOST) GlassFiles.of(c, r.url.path.orEmpty().trim('/')) else null; return if (f == null) WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream()) else WebResourceResponse(f.first.substringBefore(';'), "utf-8", f.second.inputStream()) }
+                override fun shouldInterceptRequest(v: WebView, r: WebResourceRequest): WebResourceResponse { val f = if (r.url.host != HOST) null else if (r.url.path == "/thing") link.thing?.let { "image/jpeg" to it } else GlassFiles.of(c, r.url.path.orEmpty().trim('/')); return if (f == null) WebResourceResponse("text/plain", "utf-8", 404, "Not here", emptyMap(), "".byteInputStream()) else WebResourceResponse(f.first.substringBefore(';'), "utf-8", f.second.inputStream()) }
                 override fun shouldOverrideUrlLoading(v: WebView, r: WebResourceRequest) = r.url.host != HOST }
             link.web = this; loadUrl("https://$HOST/") } }, Modifier.fillMaxSize(), onRelease = { it.destroy() })
         Row(Modifier.fillMaxWidth().safeDrawingPadding().padding(12.dp)) { GlassKey(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = Color.White) }; Spacer(Modifier.weight(1f)); if (!asking) GlassKey({ asking = true }) { Icon(Icons.Rounded.GroupAdd, "Invite someone", tint = Color.White) } }
+        if (link.mode == "grab" && !asking) { Row(Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = 18.dp), Arrangement.spacedBy(10.dp)) { Button({ photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { Text("Choose a photo") }; if (!sees) Button({ if (c.checkSelfPermission(android.Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) sees = true else camera.launch(android.Manifest.permission.CAMERA) }) { Text("Use my hand") } }
+            if (sees) { Box(Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(12.dp, 70.dp).size(90.dp, 120.dp).clip(RoundedCornerShape(18.dp)).background(Color.Black)) { TwoHands(true, { if (it != null) { sees = false; word = "Finding hands didn't start on this phone. Swipe to throw." } }) { h -> val p = h.hands.firstOrNull(); val f = p?.let { l -> Fist.of(FloatArray(l.size * 2) { i -> if (i % 2 == 0) l[i / 2].x else l[i / 2].y }) }; if (p == null) link.hand("none", 0f, 0f) else if (f != null) { link.hand(if (f) "fist" else "open", p[9].x / h.wide, p[9].y); if (f) Fresh.did(c, "glass-grab") } } }
+                Text("Make a fist to take it. Open your hand at the other screen.", Modifier.align(Alignment.TopStart).safeDrawingPadding().padding(start = 112.dp, top = 84.dp, end = 66.dp), color = Color.White, fontSize = 15.sp) } }
+        word?.let { Text(it, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(66.dp, 18.dp).background(Color(0xE6301440), RoundedCornerShape(18.dp)).padding(16.dp, 10.dp), color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center) }
         if (asking) Invite(address, up, guests, hosting?.join, (own as? CarNetwork.State.Failed)?.why.takeIf { mine }, own is CarNetwork.State.Starting, { if (c.checkSelfPermission(carNetPermission()) == PackageManager.PERMISSION_GRANTED) { mine = true; net.host() } else allow.launch(carNetPermission()) }, Modifier.align(Alignment.Center)) { asking = false }
     }
 }
@@ -174,3 +194,7 @@ private val SOFT = Color(0xFFD6CDF2); private val MINT = Color(0xFF7DF3E6)
         Button(onDone) { Text(if (guests > 0) "Back to it" else "Try it alone") }
     }
 }
+
+/** The picture to throw, made small enough to be there at once; what it says about place and time is left behind. */
+internal object Thrown { fun make(c: Context, u: android.net.Uri): Pair<ByteArray, Float>? = runCatching { val b = android.graphics.ImageDecoder.decodeBitmap(android.graphics.ImageDecoder.createSource(c.contentResolver, u)) { d, i, _ -> d.allocator = android.graphics.ImageDecoder.ALLOCATOR_SOFTWARE; val k = 1600f / maxOf(i.size.width, i.size.height); if (k < 1) d.setTargetSize((i.size.width * k).toInt().coerceAtLeast(1), (i.size.height * k).toInt().coerceAtLeast(1)) }
+    val o = java.io.ByteArrayOutputStream(); b.compress(android.graphics.Bitmap.CompressFormat.JPEG, 86, o); o.toByteArray() to b.width / b.height.toFloat() }.getOrNull() }

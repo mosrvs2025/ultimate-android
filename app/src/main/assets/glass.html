@@ -53,7 +53,7 @@ function heard(f, m) { // Only on the first phone. What others send is checked, 
 }
 let ends = [], begins = [];
 function match() { const t = world.t; ends = ends.filter(e => t - e[1].t < 4000).slice(-8); begins = begins.filter(e => t - e[1].t < 4000).slice(-8); for (const o of ends) for (const i of begins) if (o[0] !== i[0] && world.lines(o[0], o[1], i[0], i[1])) { ends = []; begins = []; tell(); return; } }
-function tell() { all = world.all(); mine = all.ds.find(d => d.id === 0); send(0, all); words(); try { GlassPhone.people(all.ds.length - 1); } catch (e) {} }
+let told = ''; function tell() { all = world.all(); if (told !== all.mode) { told = all.mode; try { GlassPhone.mode(told); } catch (e) {} } mine = all.ds.find(d => d.id === 0); send(0, all); words(); try { GlassPhone.people(all.ds.length - 1); } catch (e) {} }
 window.glassHear = (f, text) => { try { heard(f, JSON.parse(text)); } catch (e) { console.warn('left out', e.message); } };
 window.glassTilt = (x, y) => { if (world) world.fall = [Core.clamp(x, -1.2, 1.2), Core.clamp(y, -1.2, 1.2)]; };
 window.glassThump = p => { if (world && world.mode === 'ripple') world.thump(W / 2, H / 2, Core.clamp(p, .3, 1)); };
