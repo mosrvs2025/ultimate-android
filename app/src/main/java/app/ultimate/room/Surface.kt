@@ -19,10 +19,10 @@ class Mesh(val xyz: FloatArray, val normal: FloatArray, val rgb: IntArray, val t
  * What a room looks like, not only where something is: every cube near a surface knows how far it is from it, averaged over all the views, and its colour.
  * The surface is where that distance is nought, so it lies between the cubes and comes out smooth, while [RoomMap] keeps doing the measuring.
  */
-class Surface(val cube: Float = 0.04f) {
+class Surface(val cube: Float = 0.03f) {
     private class Block { val d = ShortArray(N3) { 32767 }; val w = FloatArray(N3); val c = IntArray(N3); val cw = FloatArray(N3) }
     private val blocks = HashMap<Long, Block>()
-    /** How far either side of a surface is kept. Wider than the depth is noisy, or a wall comes out double. */ private val reach = cube * 3.5f
+    /** How far either side of a surface is kept. Wider than the depth is noisy, or a wall comes out double. */ private val reach = max(cube * 3f, 0.11f)
     private val side = cube * N
     val size get() = blocks.size
     /** Goes up when anything was added. */ @Volatile var version = 0; private set
@@ -71,7 +71,8 @@ class Surface(val cube: Float = 0.04f) {
         for ((k, b) in o.blocks) { if (b.w.all { it == 0f }) continue; for (x in 0..2) for (y in 0..2) for (z in 0..2) { val q = a.apply(P3((ux(k) + x / 2f) * o.side, (uy(k) + y / 2f) * o.side, (uz(k) + z / 2f) * o.side)); near += block(q.x, q.y, q.z) } }
         for (k in near) { var b = blocks[k]; for (i in 0 until N3) { val q = a.invert(P3(ux(k) * side + ((i and 7) + 0.5f) * cube, uy(k) * side + ((i shr 3 and 7) + 0.5f) * cube, uz(k) * side + ((i shr 6) + 0.5f) * cube)); if (!o.at(q, got)) continue
             val t = b ?: Block().also { b = it; blocks[k] = it }; val w = t.w[i]; val s = got[1] * 0.9f; t.d[i] = ((t.d[i] * w + got[0] * 32767f * s) / (w + s)).toInt().toShort(); t.w[i] = min(w + s, MOST)
-            if (got[5] > 0f) { val h = t.cw[i]; val sum = h + got[5]; val c = t.c[i]; fun mix(sh: Int, v: Float) = (((c shr sh and 255) * h + v * got[5]) / sum + 0.5f).toInt().coerceIn(0, 255); t.c[i] = mix(16, got[2]) shl 16 or (mix(8, got[3]) shl 8) or mix(0, got[4]); t.cw[i] = min(sum, MOST_INK) } } }
+            if (got[5] > 0f) { val h = t.cw[i]; val sum = h + got[5]; val c = t.c[i]; fun mix(sh: Int, v: Float) = (((c shr sh and 255) * h + v * got[5]) / sum + 0.5f).toInt().coerceIn(0, 255)
+                t.c[i] = mix(16, got[2]) shl 16 or (mix(8, got[3]) shl 8) or mix(0, got[4]); t.cw[i] = min(sum, MOST_INK) } } }
         version++ }
     /** Distance, weight, red, green, blue and colour weight at a spot, between the eight cubes round it. */
     private fun at(p: P3, out: FloatArray): Boolean { val gx = p.x / cube - 0.5f; val gy = p.y / cube - 0.5f; val gz = p.z / cube - 0.5f; val x = floor(gx).toInt(); val y = floor(gy).toInt(); val z = floor(gz).toInt(); val fx = gx - x; val fy = gy - y; val fz = gz - z; out.fill(0f); var share = 0f; var light = 1e9f; var ink = 0f
@@ -80,7 +81,7 @@ class Surface(val cube: Float = 0.04f) {
         out[1] = light; if (ink > 0f) for (k in 2..4) out[k] /= ink; return share > 0f }
 
     /** The surface as triangles. Loose crumbs of fewer than [crumb] corners are left out. [sure]: how much has to have been seen. */
-    fun mesh(sure: Float = 1.2f, crumb: Int = 120): Mesh { val xyz = Floats(); val ink = Ints(); val nrm = Floats(); val tris = Ints(); val at = HashMap<Long, IntArray>(blocks.size * 2)
+    fun mesh(sure: Float = 0.5f, crumb: Int = 150): Mesh { val xyz = Floats(); val ink = Ints(); val nrm = Floats(); val tris = Ints(); val at = HashMap<Long, IntArray>(blocks.size * 2)
         val d = FloatArray(8); val nb = arrayOfNulls<Block>(8)
         for ((k, _) in blocks) { val bx = ux(k); val by = uy(k); val bz = uz(k); for (c in 0..7) nb[c] = blocks[key(bx + (c and 1), by + (c shr 1 and 1), bz + (c shr 2))]; var ids: IntArray? = null
             for (i in 0 until N3) { val x = i and 7; val y = i shr 3 and 7; val z = i shr 6; var signs = 0; var ok = true; var r = 0f; var g = 0f; var bl = 0f; var cs = 0f
@@ -100,7 +101,7 @@ class Surface(val cube: Float = 0.04f) {
                 for (a in 0..2) { val nx = x + (if (a == 0) 1 else 0); val ny = y + (if (a == 1) 1 else 0); val nz = z + (if (a == 2) 1 else 0); val o = blocks[key(nx shr 3, ny shr 3, nz shr 3)] ?: continue; val j = (nz and 7 shl 6) or (ny and 7 shl 3) or (nx and 7); if (o.w[j] < sure || (o.d[j] < 0) == inside) continue
                     val q0 = corner(x, y, z); val q1 = when (a) { 0 -> corner(x, y - 1, z); 1 -> corner(x, y, z - 1); else -> corner(x - 1, y, z) }; val q2 = when (a) { 0 -> corner(x, y - 1, z - 1); 1 -> corner(x - 1, y, z - 1); else -> corner(x - 1, y - 1, z) }; val q3 = when (a) { 0 -> corner(x, y, z - 1); 1 -> corner(x - 1, y, z); else -> corner(x, y - 1, z) }
                     if (q0 < 0 || q1 < 0 || q2 < 0 || q3 < 0) continue
-                    if (inside) { tris.add(q0); tris.add(q2); tris.add(q1); tris.add(q0); tris.add(q3); tris.add(q2) } else { tris.add(q0); tris.add(q1); tris.add(q2); tris.add(q0); tris.add(q2); tris.add(q3) } } } }
+                    if (!inside) { tris.add(q0); tris.add(q2); tris.add(q1); tris.add(q0); tris.add(q3); tris.add(q2) } else { tris.add(q0); tris.add(q1); tris.add(q2); tris.add(q0); tris.add(q2); tris.add(q3) } } } }
         return tidy(xyz.done(), nrm.done(), ink.done(), tris.done(), crumb) }
 
     /** Leaves out crumbs, evens out the last of the noise without shrinking anything, and gives corners nobody saw in colour that of their neighbours. */
@@ -122,7 +123,8 @@ class Surface(val cube: Float = 0.04f) {
         private fun ux(k: Long) = (k shr 42 and MASK).toInt() - OFF; private fun uy(k: Long) = (k shr 21 and MASK).toInt() - OFF; private fun uz(k: Long) = (k and MASK).toInt() - OFF
         private val EDGES = intArrayOf(0x01, 0x23, 0x45, 0x67, 0x02, 0x13, 0x46, 0x57, 0x04, 0x15, 0x26, 0x37)
         fun read(input: InputStream): Surface? { val i = DataInputStream(input); if (i.readInt() != MAGIC) return null; val s = Surface(i.readFloat().takeIf { it in 0.01f..0.3f } ?: return null); val n = i.readInt(); if (n !in 0..200_000) return null; val row = ByteArray(N3 * 6)
-            repeat(n) { val k = i.readLong(); i.readFully(row); val b = Block(); for (q in 0 until N3) { fun at(p: Int) = row[p * N3 + q].toInt() and 255; b.d[q] = (row[q] * 258).toShort(); b.w[q] = at(1) / 4f; b.c[q] = at(2) shl 16 or (at(3) shl 8) or at(4); b.cw[q] = at(5) / 16f }; s.blocks[k] = b }; return s } }
+            repeat(n) { val k = i.readLong(); i.readFully(row); val b = Block(); for (q in 0 until N3) { fun at(p: Int) = row[p * N3 + q].toInt() and 255
+                b.d[q] = (row[q] * 258).toShort(); b.w[q] = at(1) / 4f; b.c[q] = at(2) shl 16 or (at(3) shl 8) or at(4); b.cw[q] = at(5) / 16f }; s.blocks[k] = b }; return s } }
 }
 private class Floats { var a = FloatArray(4096); var n = 0; fun add(v: Float) { if (n == a.size) a = a.copyOf(n * 2); a[n++] = v }; fun done() = a.copyOf(n) }
 private class Ints { var a = IntArray(4096); var n = 0; fun add(v: Int) { if (n == a.size) a = a.copyOf(n * 2); a[n++] = v }; fun done() = a.copyOf(n) }
