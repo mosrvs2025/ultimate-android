@@ -1,5 +1,7 @@
 # Walkie-talkie and Morse code
 
+<img src="screenshots/walkie-talking.png" width="260" alt="Hold Alfie and talk"> <img src="screenshots/morse-send.png" width="260" alt="Sending ON MY WAY in Morse with the flashlight">
+
 From 4.8.0, watch 1.56.0.
 
 ## Walkie-talkie (`walkie`, Ultimate+ only)

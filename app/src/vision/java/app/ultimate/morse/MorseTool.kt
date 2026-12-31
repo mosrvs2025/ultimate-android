@@ -151,7 +151,7 @@ internal fun ColumnScope.SendFace(words: String, onWords: (String) -> Unit, way:
     val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant; val lit = going && at >= 0 && at % 2 == 0; val c = LocalContext.current
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.fillMaxWidth().height(if (way == Way.Screen) 260.dp else 190.dp).padding(top = 12.dp).clip(RoundedCornerShape(28.dp)).background(if (lit && way == Way.Screen) Color.White else Color.Transparent), Alignment.Center) {
-            Canvas(Modifier.fillMaxSize()) { if (lit && way != Way.Screen) drawCircle(Brush.radialGradient(listOf(Lit.copy(alpha = 0.75f), Color.Transparent), radius = size.minDimension * 0.62f), size.minDimension * 0.62f) }
+            Canvas(Modifier.fillMaxSize()) { if (lit && way != Way.Screen) drawCircle(Brush.radialGradient(listOf(Lit.copy(alpha = 0.75f), Color.Transparent), radius = size.minDimension * 0.5f), size.minDimension * 0.5f) }
             BuddyFace(Buddy.look(c), if (!going) Mood.Calm else if (lit) Mood.Whoa else Mood.Sleepy, Modifier.size(118.dp), follows = !going) }
         // Which letters are out already.
         val letters = remember(words) { Morse.clean(words) }; val gone = remember(letters, at) { if (at < 0) -1 else { var n = 0; var k = 0; for (ch in letters) { val s = Morse.sign(ch); if (s != null) { if (at < n + s.length * 2) break; n += s.length * 2 }; k++ }; k } }
@@ -199,7 +199,7 @@ internal fun ColumnScope.ReadFace(how: Int, heard: MorseRead.Heard?, level: Floa
     val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant; val c = LocalContext.current
     Box(Modifier.weight(1f).fillMaxWidth().padding(top = 12.dp).clip(RoundedCornerShape(28.dp)).background(if (how == 2) Color.Black else Color.Transparent), Alignment.Center) {
         if (how == 2) { eye(); if (spot < 0) Text("Point it at the blinking light and hold still", Modifier.align(Alignment.BottomCenter).padding(16.dp), color = Color.White, fontSize = 15.sp, textAlign = TextAlign.Center) }
-        else { Canvas(Modifier.fillMaxSize()) { val r = size.minDimension * 0.3f; if (level > 0) drawCircle(Brush.radialGradient(listOf(Lit.copy(alpha = 0.7f * level), Color.Transparent), radius = r * 1.8f), r * 1.8f); if (how == 1) drawCircle(Lit.copy(alpha = 0.3f + 0.7f * level), r * (1.05f + 0.12f * level), style = Stroke(3.dp.toPx())) }
+        else { Canvas(Modifier.fillMaxSize()) { val r = size.minDimension * 0.3f; if (level > 0) drawCircle(Brush.radialGradient(listOf(Lit.copy(alpha = 0.7f * level), Color.Transparent), radius = r * 1.62f), r * 1.62f); if (how == 1) drawCircle(Lit.copy(alpha = 0.3f + 0.7f * level), r * (1.05f + 0.12f * level), style = Stroke(3.dp.toPx())) }
             BuddyFace(Buddy.look(c), if (how == 0) Mood.Calm else if (level > 0.3f) Mood.Whoa else Mood.Listening, Modifier.size(130.dp)) } }
     Column(Modifier.fillMaxWidth().heightIn(min = 120.dp).padding(vertical = 10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         val t = heard?.text.orEmpty(); Text(if (t.isNotEmpty()) t.takeLast(120) else if (how == 0) "I'll read it for you" else if (how == 1) "Listening for beeps" else "Looking for a blinking light", color = if (t.isNotEmpty()) ink else dim, fontSize = if (t.isEmpty()) 19.sp else if (t.length > 40) 20.sp else 28.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)

@@ -4,15 +4,15 @@
 > physical device, it says so. Start with [AGENTS.md](../AGENTS.md), then this; `README.md` describes the product, `docs/ARCHITECTURE.md` the original
 > module design, and `CHANGELOG.md` every version.
 
-> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.8.0 and say so where it matters.
+> **How old each part is.** Sections 1 to 4 are current. Sections 5 to 8 were written between 1.89.0 and 4.9.0 and say so where it matters.
 > For anything newer, [CHANGELOG.md](../CHANGELOG.md) and the page for that feature ([list](README.md)) are right and this page is not.
 
 ## 1. Identity
 
 | | |
 | --- | --- |
-| Version | **4.8.0**, versionCode **316** (`app/build.gradle.kts`) |
-| Watch app | **1.56.0**, versionCode **57** (`wear/build.gradle.kts`) |
+| Version | **4.9.0**, versionCode **317** (`app/build.gradle.kts`) |
+| Watch app | **1.57.0**, versionCode **58** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -217,6 +217,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
+
+**Inner Light** (4.9.0, both full editions): the flashlight on closed eyes, never faster than 12 flashes a second, after health questions, with a version that never flashes ([INNER_LIGHT.md](INNER_LIGHT.md)). **Food** (4.9.0, both full editions): say or photograph a meal, and a table on the phone works out about how much it is ([FOOD.md](FOOD.md)). **Electric walls** (4.9.0): the charging lightning zaps Alfie when he is thrown into it, and follows fingers on the sides. **Sound sessions** (4.9.0, Ultimate+ only, by Codex): [SOUND_SESSIONS.md](SOUND_SESSIONS.md). **Breathe** (watch 1.57.0). All tested with made-up sessions, meals and throws. None of it was tried on a phone or watch: not how the light looks, not how well his brain names a real plate, not how a zap feels.
 
 **Rooms in color** (4.8.0, Ultimate+ only): a scan paints real surfaces instead of dots, a saved room can be turned like a doll's house or stood in, and it leaves as a `.glb` file. Tried on a real depth recording on a computer; never on a phone. [SPATIAL_SCAN.md](SPATIAL_SCAN.md).
 

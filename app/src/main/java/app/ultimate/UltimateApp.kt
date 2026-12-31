@@ -105,6 +105,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.qr.QrTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.pitch.PitchTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.stir.StirTool").getConstructor().newInstance() as Tool) }
+            if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.inlight.LightTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.morse.MorseTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.talk.WalkieTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.plate.PlateTool").getConstructor().newInstance() as Tool) }
@@ -123,6 +124,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.room.RoomScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.movement.MovementTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.blades.BladesTool").getConstructor().newInstance() as Tool) }
+            if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.sessions.SessionTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.glass.GlassTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.spheres.SpheresTool").getConstructor(android.content.Context::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.worldscan.WorldScanTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
