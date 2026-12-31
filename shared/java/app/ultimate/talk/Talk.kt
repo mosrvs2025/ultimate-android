@@ -29,6 +29,7 @@ object TalkWire {
     /** Samples in a piece: a fifth of a second. */ const val PIECE = 3_200
     /** Nobody holds the button longer than this. */ const val MOST_S = 60
     /** Watch and phone: the talk itself, and that the watch's page is open. */ const val WATCH = "talk:"; const val HERE = "talk-here"
+    /** Watch to phone: words tapped in Morse. */ const val MORSE = "talk-morse:"
     private val id = Regex("[A-Za-z0-9-]{1,40}")
     fun args(p: Piece) = mapOf("t" to p.talk, "n" to p.n.toString(), "e" to if (p.last) "1" else "0", "a" to Base64.getUrlEncoder().withoutPadding().encodeToString(p.sound))
     fun piece(a: Map<String, String>): Piece? { val t = a["t"]?.takeIf { id.matches(it) } ?: return null; val n = a["n"]?.toIntOrNull()?.takeIf { it in 0..MOST_S * 10 } ?: return null

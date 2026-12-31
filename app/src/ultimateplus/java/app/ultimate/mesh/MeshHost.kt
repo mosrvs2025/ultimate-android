@@ -4,6 +4,7 @@ import app.ultimate.R
 import app.ultimate.room.EyeHelp
 
 import android.content.Context
+import app.ultimate.talk.TalkHub
 import android.os.Build
 import app.ultimate.UltimateApp
 import app.ultimate.MainActivity
@@ -53,6 +54,7 @@ class MeshHost(context: Context, private val lends: () -> Boolean, private val o
             val action = args["do"].orEmpty(); check(AirActions.CHOICES.any { it.first == action }) { "this phone doesn't know that spell" }
             WatchWand.perform(app as UltimateApp, action); return mapOf("ok" to "1")
         }
+        if (cmd == Cmd.TALK) { check(accepts()) { "it isn't taking anything from your devices" }; return TalkHub.get(app).receive(from.id, from.name, args) }
         if (cmd == Cmd.EYES) return EyeHelp.answer(from.name, args)
         if (cmd == Cmd.BUDDY) { check(accepts()) { "it isn't taking anything from your devices" }; return Travel.receive(app, from.id, from.name, args) }
         if (cmd == Cmd.CAM_FRAME || cmd == Cmd.RTC_OFFER || cmd == Cmd.RTC_ANSWER || cmd == Cmd.RTC_BYE || cmd == Cmd.CAM_FLIP || cmd == Cmd.CAM_QUALITY || cmd == Cmd.CAM_STOP) {
