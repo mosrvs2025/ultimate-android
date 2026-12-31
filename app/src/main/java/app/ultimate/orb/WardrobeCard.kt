@@ -73,6 +73,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -154,7 +155,7 @@ internal fun WardrobeCard(look: BuddyLook, first: Rack = Rack.Sets, onWorn: () -
 }
 
 /** Him in the light, as big as there is room for. His clothes swing as you push him. */
-@Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class) @Composable
 private fun Stage(look: BuddyLook, now: Style, mood: Mood, act: Act, pieces: List<Piece>, rack: Rack, pen: ((List<Offset>) -> Unit)?, ink: Color, nib: Float, onPart: (Rack?) -> Unit, onNext: (Int) -> Unit) {
     val x = remember { Animatable(0f) }; val move = remember { BuddyMove() }; val scope = rememberCoroutineScope(); val motion = motionOn(); val haptic = LocalHapticFeedback.current
     val part by rememberUpdatedState(onPart); val next by rememberUpdatedState(onNext); val name by Called.flow.collectAsState(); val draw by rememberUpdatedState(pen); val dots = remember { androidx.compose.runtime.mutableStateListOf<Offset>() }
@@ -163,7 +164,7 @@ private fun Stage(look: BuddyLook, now: Style, mood: Mood, act: Act, pieces: Lis
         Box(Modifier.fillMaxWidth().height(236.dp).semantics { contentDescription = "$name, wearing $worn. Tap a part of him to change it"
                 customActions = listOf(CustomAccessibilityAction("Next one") { next(1); true }, CustomAccessibilityAction("One before") { next(-1); true }) }
             .pointerInput(pen != null) { if (pen != null) { fun at(p: Offset) = Offset((p.x - size.width / 2f) / (HIM.toPx() * 0.47f), (p.y - size.height * MIDDLE) / (HIM.toPx() * 0.47f))
-                androidx.compose.foundation.gestures.awaitEachGesture { val first = awaitFirstDown(); if (!onHim(at(first.position).x, at(first.position).y)) return@awaitEachGesture; first.consume(); dots.clear(); dots += at(first.position)
+                awaitEachGesture { val first = awaitFirstDown(); if (!onHim(at(first.position).x, at(first.position).y)) return@awaitEachGesture; first.consume(); dots.clear(); dots += at(first.position)
                     while (true) { val e = awaitPointerEvent(); val p = e.changes.firstOrNull { it.id == first.id } ?: break; for (h in p.historical) dots += at(h.position); dots += at(p.position); p.consume(); if (!p.pressed) break }; draw?.invoke(dots.toList()); dots.clear() } } }
             .pointerInput(pen != null) { if (pen == null) detectTapGestures { p -> val d = HIM.toPx(); part(Racks.part((p.x - size.width / 2f - x.value) / d, (p.y - size.height * MIDDLE) / d)) } }
             .pointerInput(pen != null) { if (pen != null) return@pointerInput
@@ -216,5 +217,6 @@ internal object ColourMath { fun at(t: Float): Pair<Float, Float> = if (t < 0.5f
     fun rgb(c: Color) = ((c.red * 255).toInt() shl 16) or ((c.green * 255).toInt() shl 8) or (c.blue * 255).toInt() }
 @Composable private fun Bar(name: String, at: Float, colours: List<Color>, onAt: (Float) -> Unit) { val to by rememberUpdatedState(onAt)
     Canvas(Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = name; progressBarRangeInfo = androidx.compose.ui.semantics.ProgressBarRangeInfo(at.coerceIn(0f, 1f), 0f..1f); setProgress { to(it.coerceIn(0f, 1f)); true } }
-        .pointerInput(Unit) { androidx.compose.foundation.gestures.awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun x(p: Offset) = ((p.x - 14.dp.toPx()) / (size.width - 28.dp.toPx())).coerceIn(0f, 1f); to(x(d.position)); while (true) { val e = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; to(x(e.position)); e.consume(); if (!e.pressed) break } } }) {
+        .pointerInput(Unit) { awaitEachGesture { val d = awaitFirstDown(); d.consume(); fun x(p: Offset) = ((p.x - 14.dp.toPx()) / (size.width - 28.dp.toPx())).coerceIn(0f, 1f)
+            to(x(d.position)); while (true) { val e = awaitPointerEvent().changes.firstOrNull { it.id == d.id } ?: break; to(x(e.position)); e.consume(); if (!e.pressed) break } } }) {
         val h = 26.dp.toPx(); val y = size.height / 2; drawRoundRect(Brush.horizontalGradient(colours), Offset(0f, y - h / 2), Size(size.width, h), androidx.compose.ui.geometry.CornerRadius(h / 2)); val x = 14.dp.toPx() + at.coerceIn(0f, 1f) * (size.width - 28.dp.toPx()); drawCircle(Color.Black.copy(alpha = 0.3f), 17.dp.toPx(), Offset(x, y + 1.dp.toPx())); drawCircle(Color.White, 16.dp.toPx(), Offset(x, y)); drawCircle(if (colours.size == 13) Color.hsv((at * 359.9f).coerceIn(0f, 359.9f), 0.85f, 1f) else colours[(at.coerceIn(0f, 1f) * (colours.size - 1)).toInt()], 12.dp.toPx(), Offset(x, y)) } }

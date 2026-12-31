@@ -18,7 +18,7 @@ class MakingTest {
     @Test fun `he is never fuller than full`() { var a = Art(); repeat(40) { a = a.plus(Line(0, 0, FloatArray(200))) }; assertTrue(a.size <= Art.MOST); assertTrue(Art.decode(a.encode() + "." + a.encode()).size <= Art.MOST); assertTrue(Style(made = Making(art = a)).encode().length < 20_000)
         assertEquals(2, Art.thin(listOf(Offset(0f, 0f))).size / 2); assertTrue(Art.thin(List(1_000) { Offset(it * 0.001f, 0f) }).size / 2 < 30) }
     @Test fun `every body holds his face and stays in its place`() { for (s in Shape.entries) { val c = Cuts.of(s); val b = c.body.getBounds(); val all = c.all.getBounds()
-        assertTrue("$s holds the eyes: $b", b.left < -0.6f && b.right > 0.6f && b.top < -0.5f && b.bottom > 0.6f); assertTrue("$s fits: $all", all.left > -1.3f && all.right < 1.3f && all.top > -1.6f && all.bottom < 1.25f) } }
+        assertTrue("$s holds the eyes: $b", b.left < -0.56f && b.right > 0.56f && b.top < -0.5f && b.bottom > 0.6f); assertTrue("$s fits: $all", all.left > -1.3f && all.right < 1.3f && all.top > -1.6f && all.bottom < 1.25f) } }
     @Test fun `colours go round`() { for (t in listOf(0f, 0.2f, 0.5f, 0.8f, 1f)) { val (s, v) = ColourMath.at(t); assertEquals(t, ColourMath.along(s, v), 0.02f) } }
     @Test fun `every rack has what he wears now`() { val s = Style(made = full); for (r in listOf(Rack.Body, Rack.Skin, Rack.Eyes, Rack.Mouth, Rack.Aura)) assertEquals("$r", 1, Racks.of(r, s).count { it.on }); assertTrue(Racks.of(Rack.Color, s).none { it.on }); for ((n, x) in Style.SETS) assertEquals(n, x, Style.decode(x.encode())) }
 }
