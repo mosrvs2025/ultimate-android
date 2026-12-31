@@ -1,5 +1,6 @@
 package app.ultimate.launcher
 
+import app.ultimate.orb.keepClear
 import app.ultimate.player.openFrom
 import android.content.BroadcastReceiver
 import android.content.ComponentName
@@ -611,7 +612,7 @@ internal fun MusicCard(repo: LauncherRepo, c: MediaController?, p: LiveLine.Play
     val swipe = remember { Animatable(0f) }
     val skipPx = with(density) { 72.dp.toPx() }
     val shape = RoundedCornerShape(22.dp)
-    Box(modifier.widthIn(max = 460.dp).fillMaxWidth().alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 16f }
+    Box(modifier.widthIn(max = 460.dp).fillMaxWidth().keepClear().alpha(enter.value.coerceIn(0f, 1f)).graphicsLayer { translationY = (1f - enter.value) * 16f }
         .background(Brush.horizontalGradient(listOf(tint.copy(alpha = 0.30f), tint.copy(alpha = 0.10f), look.fg.copy(alpha = 0.04f))), shape)
         .border(1.dp, Brush.horizontalGradient(listOf(tint.copy(alpha = 0.45f), tint.copy(alpha = 0.12f))), shape)
         .clip(shape).sheen(LocalTilt.current, 22.dp)
