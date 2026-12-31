@@ -56,7 +56,8 @@ class RoomStore(private val dir: File) {
             kind, place.trim().take(40), sessions ?: listOf(ScanSession(at, solid, 0, 0, 1f, 0f, solid)), updatedAt, height)
         val d = File(dir, id).apply { mkdirs() }
         val cur = File(d, "map.bin.gz"); val curMeta = File(d, "room.json")
-        if (snapshot && cur.exists() && curMeta.exists()) { cur.copyTo(File(d, "map.prev.gz"), true); curMeta.copyTo(File(d, "room.prev.json"), true) }
+        if (snapshot && cur.exists() && curMeta.exists()) { cur.copyTo(File(d, "map.prev.gz"), true); curMeta.copyTo(File(d, "room.prev.json"), true)
+            val s1 = File(d, LOOK); val s0f = File(d, LOOK_BEFORE); if (s1.exists()) s1.copyTo(s0f, true) else s0f.delete() }
         val tmp = File(d, "map.tmp"); GZIPOutputStream(tmp.outputStream()).use { map.write(it) }
         if (!tmp.renameTo(cur)) { tmp.copyTo(cur, true); tmp.delete() }
         curMeta.writeText(json(room)); changes++
@@ -68,15 +69,22 @@ class RoomStore(private val dir: File) {
     /** Puts the space back as it was before its last update. */
     fun undo(id: String): Boolean {
         val d = File(dir, id); val pm = File(d, "map.prev.gz"); val pj = File(d, "room.prev.json"); if (!pm.exists() || !pj.exists()) return false
-        pm.copyTo(File(d, "map.bin.gz"), true); pj.copyTo(File(d, "room.json"), true); pm.delete(); pj.delete(); changes++; return true
+        pm.copyTo(File(d, "map.bin.gz"), true); pj.copyTo(File(d, "room.json"), true); pm.delete(); pj.delete()
+        val now = File(d, LOOK); val was = File(d, LOOK_BEFORE); if (was.exists()) { was.copyTo(now, true); was.delete() } else now.delete(); changes++; return true
     }
+    /** What the room looks like, when it was scanned with its colours. [before]: as it was before its last update. */
+    fun look(id: String, before: Boolean = false): Surface? = runCatching { GZIPInputStream(File(File(dir, id), if (before) LOOK_BEFORE else LOOK).inputStream().buffered()).use { Surface.read(it) } }.getOrNull()
+    fun hasLook(id: String) = File(File(dir, id), LOOK).exists()
+    /** Goes with [save], after it, so its own copy for [undo] is already made. */
+    fun saveLook(id: String, s: Surface) { if (s.size == 0) return; val d = File(dir, id); if (!d.isDirectory) return; val tmp = File(d, "look.tmp"); GZIPOutputStream(tmp.outputStream().buffered()).use { s.write(it) }; val to = File(d, LOOK); if (!tmp.renameTo(to)) { tmp.copyTo(to, true); tmp.delete() }; changes++ }
     private fun edit(id: String, f: (SavedRoom) -> SavedRoom) { list().firstOrNull { it.id == id }?.let { File(File(dir, id), "room.json").writeText(json(f(it))); changes++ } }
     fun rename(id: String, name: String) = edit(id) { it.copy(name = name.trim().take(40).ifBlank { it.name }) }
     fun describe(id: String, kind: String, place: String) = edit(id) { it.copy(kind = kind, place = place.trim().take(40)) }
     /** Changes the things in a space (relabel or remove one). */
     fun editObjects(id: String, f: (List<RoomObject>) -> List<RoomObject>) = edit(id) { it.copy(objects = f(it.objects)) }
     fun delete(id: String) { File(dir, id).deleteRecursively(); changes++ }
-    companion object { /** Goes up whenever any room changes, so what is worked out from them isn't read again for nothing. */ @Volatile var changes = 0; private set }
+    companion object { private const val LOOK = "look.bin.gz"; private const val LOOK_BEFORE = "look.prev.gz"
+        /** Goes up whenever any room changes, so what is worked out from them isn't read again for nothing. */ @Volatile var changes = 0; private set }
     fun bytes(id: String): Long = File(dir, id).listFiles().orEmpty().sumOf { it.length() }
 
     private fun span(s: Span?) = s?.let { JSONObject().put("lo", it.lo.toDouble()).put("hi", it.hi.toDouble()).put("ok", it.complete) }

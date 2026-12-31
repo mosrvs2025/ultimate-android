@@ -21,6 +21,7 @@ import app.ultimate.air.WristCalibration
 import app.ultimate.core.Signal
 import app.ultimate.blades.BladeWire
 import app.ultimate.blades.WristBlade
+import app.ultimate.talk.TalkHub
 import app.ultimate.pitch.Tempo
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
@@ -87,6 +88,7 @@ object WatchLink {
         if (WatchTape.receive(app, text)) return
         if (WatchSpaces.receive(app, text)) return
         if (WatchCommands.receive(app, text)) return
+        if (TalkHub.watch(app, text)) return
         if (text == BladeWire.HERE) { WristBlade.seen = now; return }
         if (text == BeatWire.ASK) { sendToWatch(app, BeatWire.write(Tempo.get(app))); return }
         if (text == LeaveWire.ASK) { sendToWatch(app, LeaveWire.write(LeaveSoon.forWatch(app))); return }

@@ -85,6 +85,8 @@ internal enum class Planet(val label: String, val line: String, val hue: Color, 
     Page("Journal", "Say it, and it's written", Color(0xFFFFD27A), JournalActivity::class.java),
     Code("QR code", "Let someone scan your wrist", Color(0xFFE4EAFF), CodeActivity::class.java),
     Beat("Metronome", "Feel the beat", Color(0xFF7FE8A9), BeatActivity::class.java),
+    Talk("Talk", "Hold it, say it", Color(0xFFFF7A9A), TalkActivity::class.java),
+    Morse("Morse", "Tap words, feel the dots", Color(0xFFFFE08A), MorseActivity::class.java),
     Strings("Strings", "A harp on your wrist", Color(0xFFB9A2FF), StringsActivity::class.java),
     Drums("Drums", "Your wrist is the stick", Color(0xFFFF9BB0), DrumsActivity::class.java),
     Blade("Blade", "Feel each cut in Beat Blades", Color(0xFF45B8FF), BladeActivity::class.java),
@@ -239,6 +241,8 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Page -> { line(-0.7f, -0.85f, 0.7f, -0.85f, 0.7f, 0.85f, -0.7f, 0.85f, close = true); line(-0.35f, -0.35f, 0.35f, -0.35f); line(-0.35f, 0.05f, 0.35f, 0.05f); line(-0.35f, 0.45f, 0.1f, 0.45f) }
         Planet.Code -> { for ((x, y) in listOf(-0.55f to -0.55f, 0.55f to -0.55f, -0.55f to 0.55f)) line(x - .32f, y - .32f, x + .32f, y - .32f, x + .32f, y + .32f, x - .32f, y + .32f, close = true); dot(0.35f, 0.35f, 0.16f); dot(0.8f, 0.8f, 0.16f); dot(0.8f, 0.3f, 0.12f); dot(0.3f, 0.8f, 0.12f) }
         Planet.Strings -> { for (i in -2..2) { val x = i * 0.36f; line(x, -0.85f + 0.12f * (i + 2), x, 0.85f) }; line(-0.95f, -0.95f, 0.95f, -0.35f) }
+        Planet.Talk -> { line(-0.55f, -0.5f, 0.55f, -0.5f, 0.55f, 0.95f, -0.55f, 0.95f, close = true); line(0.3f, -0.5f, 0.3f, -0.98f); line(-0.2f, -0.05f, 0.2f, -0.05f); line(-0.2f, 0.3f, 0.2f, 0.3f) }
+        Planet.Morse -> { dot(-0.75f, 0f, 0.2f); line(-0.25f, 0f, 0.35f, 0f); dot(0.8f, 0f, 0.2f) }
         Planet.Blade -> { line(-0.7f, 0.7f, 0.75f, -0.75f); line(-0.6f, 0.2f, -0.2f, 0.6f) }
         Planet.Pulse -> { line(-0.85f, 0.05f, -0.4f, 0.05f); line(-0.4f, 0.05f, -0.15f, -0.6f); line(-0.15f, -0.6f, 0.15f, 0.6f); line(0.15f, 0.6f, 0.38f, 0.05f); line(0.38f, 0.05f, 0.85f, 0.05f) }
         Planet.Skate -> { line(-0.85f, -0.2f, -0.6f, 0.05f); line(-0.6f, 0.05f, 0.6f, 0.05f); line(0.6f, 0.05f, 0.85f, -0.2f); ring(-0.42f, 0.38f, 0.17f); ring(0.42f, 0.38f, 0.17f) }

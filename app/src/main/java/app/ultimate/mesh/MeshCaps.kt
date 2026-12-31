@@ -97,6 +97,10 @@ object Cmd {
     /** Turns the device's flashlight on ("on" = "1") or off. Only on a device that lends itself. */
     const val TORCH = "torch"
     /** Says "text" out loud on the device (a short message across the house, or to someone near it). Only on a device that lends itself. */
+    /** Asks for a Bluetooth signal to feel movement by ([app.ultimate.stir.Stir]). Follows "Accept what my devices send". */
+    const val STIR = "stir"
+    /** What someone says while they hold the button ([app.ultimate.talk.TalkWire]), or a message in Morse under "m". Follows "Accept what my devices send". */
+    const val TALK = "talk"
     const val SAY = "say"
     /** Rings the device loudly (even on silent) for up to 30 seconds so you can find it; [RING_STOP] stops it. Only on a device that lends itself. */
     const val RING = "ring"

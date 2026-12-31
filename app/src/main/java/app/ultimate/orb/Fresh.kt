@@ -17,6 +17,14 @@ data class FreshMemory(val done: Set<String> = emptySet(), val told: Map<String,
 object Fresh {
     /** Newest first. Every one has a `Fresh.did` where it is really used, so he never says it about something you just did. */
     val all = listOf(
+        FreshThing("room-colour", "4.8.0", "Scan a room with me! It fills in with its real colors now", "roomscan", name = "scanning a room in color"),
+        FreshThing("room-inside", "4.8.0", "Step inside a room you scanned. I'll wait at the door", "roomscan", after = "room-colour", name = "stepping inside a room"),
+        FreshThing("walkie", "4.8.0", "Hold me and talk. Your other phone says it out loud!", "walkie", name = "Walkie-talkie"),
+        FreshThing("walkie-wrist", "4.8.0", "Open Talk on your watch and speak into your wrist", "walkie", name = "Talk on the watch"),
+        FreshThing("stir", "4.8.0", "Lay two phones down and walk between them. I can feel you move!", "stir", name = "Motion by radio"),
+        FreshThing("morse", "4.8.0", "I can blink in Morse! Type a word and I'll send it with the flashlight", "morse", name = "Morse code"),
+        FreshThing("morse-read", "4.8.0", "Let me read some Morse. I can hear it, and I can see it", "morse", name = "reading Morse"),
+        FreshThing("morse-wrist", "4.8.0", "Tap a word in Morse on your watch and send it to your phones", "walkie", name = "Morse on the watch"),
         FreshThing("blades", "4.7.0", "Slice the beat with me! There's a song in it already", "blades", name = "Beat Blades"),
         FreshThing("blades-own", "4.7.0", "Put one of your own songs in Beat Blades. I'll find the beat", "blades", name = "your own song in Beat Blades"),
         FreshThing("blades-air", "4.7.0", "Lean the phone on something and slice with your bare hands", "blades", name = "Beat Blades with your hands"),

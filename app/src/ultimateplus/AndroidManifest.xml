@@ -197,6 +197,7 @@
         <!-- Air mode: the camera watches your hand while you use other apps (started only from Air control, with Stop in its notification). -->
         <!-- Drive mode: the dash cam (only while its notification shows) and noticing your car's Bluetooth. -->
         <service android:name="app.ultimate.drive.TripGpsService" android:exported="false" android:foregroundServiceType="location" />
+        <receiver android:name="app.ultimate.stir.StirBeacon$Stop" android:exported="false" />
         <receiver android:name="app.ultimate.watch.WatchUpdateGo" android:exported="false" />
         <!-- Capture: records the screen or films, only after your tap and only with its notification showing. -->
         <service android:name="app.ultimate.capture.CaptureService" android:exported="false" android:foregroundServiceType="mediaProjection|camera|microphone" />
