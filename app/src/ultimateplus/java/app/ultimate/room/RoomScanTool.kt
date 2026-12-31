@@ -537,7 +537,7 @@ class RoomScanTool(private val host: UltimateApp) : Tool {
                     chip("${RoomLabels.emoji(here.firstOrNull()?.label ?: "")} ${here.size} thing${if (here.size == 1) "" else "s"}") { dialog = "things" }()
                 }
                 Row(Modifier.align(UiAlign.BottomEnd).padding(8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (real != null) FilledTonalButton({ inside = !inside }) { Text(if (inside) "Step out" else "Step inside") }
+                    if (real != null) FilledTonalButton({ inside = !inside; if (inside) Fresh.did(host, "room-inside") }) { Text(if (inside) "Step out" else "Step inside") }
                     if (!inside) FilledTonalButton({ eye.touched = true; eye.pitch = 89f; eye.yaw = -room.stats.headingDeg }) { Text("Plan") }; if (!inside) FilledTonalButton({ eye.touched = true; eye.pitch = 30f; eye.yaw = 35f }) { Text("3D") }
                 }
             }

@@ -3,6 +3,16 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.8.0
+- Scan a room and it fills in with its real colors as you go. Before, a room was a cloud of dots.
+- Step inside a scanned room: turn your phone to look around, and tap where you want to stand. Rooms you scanned before turn into color once you scan them again.
+- 3D file makes one file of your room for a computer, a headset or a 3D program.
+- Walkie-talkie: hold me and talk, and your voice comes out of your other phones. It works on your Wi-Fi, and away from home with Tailscale on both.
+- If the other phone is on silent, it only buzzes and keeps what you said until it's opened. I listen only while you hold me, and nothing is saved to a file.
+- Morse code: I send your words with the flashlight, sound, buzzes or my own eyes, and no network is needed.
+- I can read Morse too. Listen hears the beeps, Look watches a blinking light, and on Tap you make the dots and dashes yourself.
+- Your watch has both: Talk, to hold and speak into your wrist, and Morse, to tap words and send them to your phones. Watch 1.56.0.
+
 ## 4.7.0
 - Beat Blades: blocks fly at you with the beat, and you slice them. Pick any song you have, your Suno ones too, and I find the beat and build the course.
 - Lean the phone on something, step back and choose Hands in the air. The camera sees your hands and they are the blades. Hold both up to start. The picture never leaves your phone.
