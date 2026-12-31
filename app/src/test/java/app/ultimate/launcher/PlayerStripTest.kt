@@ -39,7 +39,7 @@ class PlayerStripTest {
 
     @Test fun homesMusicCardKeepsAlfieOffWhileItIsThere() {
         ui.mainClock.autoAdvance = false; val there = androidx.compose.runtime.mutableStateOf(true)
-        val repo = LauncherRepo.get(androidx.test.core.app.ApplicationProvider.getApplicationContext())
+        val repo = LauncherRepo(androidx.test.core.app.ApplicationProvider.getApplicationContext())
         ui.setContent { MaterialTheme { Box(Modifier.requiredWidth(320.dp)) { if (there.value) MusicCard(repo, null, LiveLine.Playing("Slow river", "The Lanterns", true, "some.player"), null, Modifier) } } }
         repeat(8) { ui.mainClock.advanceTimeByFrame() }
         val taken = app.ultimate.orb.KeepClear.taken.value!!; val card = ui.onNodeWithContentDescription("Playing Slow river", substring = true).fetchSemanticsNode()
