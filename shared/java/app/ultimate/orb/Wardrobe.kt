@@ -35,8 +35,11 @@ enum class Temper(val label: String, val says: String) {
 }
 
 /** Everything you chose for him. He wears it wherever he is. */
-data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, val specs: Specs = Specs.None, val neck: Neck = Neck.None, val temper: Temper = Temper.Cheeky) {
-    fun encode() = listOf(paint, top, specs, neck, temper).joinToString(",") { it.name }
+data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, val specs: Specs = Specs.None, val neck: Neck = Neck.None, val temper: Temper = Temper.Cheeky, /** What you made of his body itself. */ val made: Making = Making.NONE) {
+    val high get() = if (made.high >= 0) Color(0xFF000000 or made.high.toLong()) else Color(paint.a)
+    val low get() = if (made.low >= 0) Color(0xFF000000 or made.low.toLong()) else Color(paint.b)
+    /** The sun and moon are round and have their own light, so they only show on his own body. */ val heavenly get() = paint == Paint.Heaven && made.shape == Shape.Own && made.high < 0
+    fun encode() = (listOf(paint, top, specs, neck, temper).map { it.name } + if (made.plain) emptyList() else made.encode()).joinToString(",")
     /** The same clothes, whatever his temper. */
     fun sameLook(o: Style) = copy(temper = o.temper) == o
     companion object {
@@ -44,7 +47,7 @@ data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, va
         fun decode(text: String?): Style {
             val p = text.orEmpty().split(',')
             fun <T : Enum<T>> at(i: Int, all: List<T>) = all.firstOrNull { it.name == p.getOrNull(i) } ?: all.first()
-            return Style(at(0, Paint.entries), at(1, Topper.entries), at(2, Specs.entries), at(3, Neck.entries), at(4, Temper.entries))
+            return Style(at(0, Paint.entries), at(1, Topper.entries), at(2, Specs.entries), at(3, Neck.entries), at(4, Temper.entries), Making.decode(p.drop(5)))
         }
         val SETS = listOf(
             "No outfit" to Style(), "Wizard" to Style(Paint.Galaxy, Topper.Wizard, Specs.None, Neck.Cloak), "Cowboy" to Style(Paint.Sunset, Topper.Cowboy, Specs.None, Neck.Bandana),
@@ -52,11 +55,17 @@ data class Style(val paint: Paint = Paint.Sky, val top: Topper = Topper.None, va
             "Kitty" to Style(Paint.Bubblegum, Topper.Cat, Specs.Blush, Neck.Bell), "Gentleman" to Style(Paint.Silver, Topper.TopHat, Specs.Monocle, Neck.Bow), "Rock star" to Style(Paint.Lava, Topper.Horns, Specs.Stars, Neck.Chain),
             "Cozy" to Style(Paint.Mint, Topper.Beanie, Specs.Round, Neck.Scarf), "Angel" to Style(Paint.Silver, Topper.Halo, Specs.Blush, Neck.None), "Chef" to Style(Paint.Sunset, Topper.Chef, Specs.Mustache, Neck.Bandana),
             "Sun and moon" to Style(Paint.Heaven), "Astronaut" to Style(Paint.Silver, Topper.Space, Specs.None, Neck.Jetpack), "Unicorn" to Style(Paint.Bubblegum, Topper.Unicorn, Specs.Blush, Neck.Wings), "Pilot" to Style(Paint.Sunset, Topper.Propeller, Specs.Round, Neck.Scarf),
+            "Ghost" to Style(Paint.Silver, made = Making(Shape.Ghost, eyes = Eyes.Big, aura = Aura.Halo)), "Dragon" to Style(Paint.Lava, Topper.None, Specs.None, Neck.Wings, made = Making(Shape.Dragon, Skin.Scales, Eyes.Cat, Mouth.Fangs, Aura.Flames)),
+            "Alien" to Style(Paint.Mint, made = Making(Shape.Alien, Skin.None, Eyes.Three, Mouth.Smirk, Aura.Ring)), "Slime" to Style(Paint.Mint, made = Making(Shape.Slime, Skin.Spots, Eyes.Sparkle, Mouth.Tongue, Aura.Bubbles)),
+            "Tiger" to Style(Paint.Sunset, made = Making(Shape.Cat, Skin.Tiger, Eyes.Cat, Mouth.Whiskers)), "Monster" to Style(Paint.Galaxy, Topper.Horns, made = Making(Shape.Spiky, Skin.Spots, Eyes.One, Mouth.Grin)),
+            "Robot" to Style(Paint.Silver, made = Making(Shape.Cube, Skin.Circuit, Eyes.Visor, Mouth.Zip, Aura.Bolts, eye = 0x3FF5E0)), "Skeleton" to Style(Paint.Silver, made = Making(Shape.Own, Skin.Bones, Eyes.Button, Mouth.Stitch)),
+            "Crystal" to Style(Paint.Ocean, made = Making(Shape.Crystal, Skin.None, Eyes.Sparkle, Mouth.Own, Aura.Sparkles)), "Froggy" to Style(Paint.Mint, Topper.Crown, made = Making(Shape.Frog, Skin.Spots, Eyes.Big, Mouth.Own)),
             "Spring" to Style(Paint.Mint, Topper.Flower, Specs.Freckles, Neck.Bow), "Bunny" to Style(Paint.Bubblegum, Topper.Bunny, Specs.Blush, Neck.Bow),
         )
         /** Something he isn't wearing now; most of the time not everything at once. */
         fun shuffle(now: Style, r: Random = Random): Style { while (true) {
-            val s = Style(Paint.entries.random(r), Topper.entries.random(r), if (r.nextInt(3) == 0) Specs.None else Specs.entries.random(r), if (r.nextInt(3) == 0) Neck.None else Neck.entries.random(r), now.temper)
+            val s = Style(Paint.entries.random(r), Topper.entries.random(r), if (r.nextInt(3) == 0) Specs.None else Specs.entries.random(r), if (r.nextInt(3) == 0) Neck.None else Neck.entries.random(r), now.temper,
+                Making(if (r.nextInt(3) == 0) Shape.Own else Shape.entries.random(r), if (r.nextInt(2) == 0) Skin.None else Skin.entries.random(r), if (r.nextInt(2) == 0) Eyes.Own else Eyes.entries.random(r), if (r.nextInt(2) == 0) Mouth.Own else Mouth.entries.random(r), if (r.nextInt(3) > 0) Aura.None else Aura.entries.random(r), art = now.made.art))
             if (!s.sameLook(now) && s.top != now.top) return s
         } }
     }
