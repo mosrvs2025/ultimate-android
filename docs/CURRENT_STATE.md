@@ -11,8 +11,8 @@
 
 | | |
 | --- | --- |
-| Version | **4.13.0**, versionCode **321** (`app/build.gradle.kts`) |
-| Watch app | **1.61.0**, versionCode **62** (`wear/build.gradle.kts`) |
+| Version | **4.14.0**, versionCode **322** (`app/build.gradle.kts`) |
+| Watch app | **1.62.0**, versionCode **63** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
