@@ -49,7 +49,8 @@ private const val HOST = "lanefall.ultimate.local"
 /** The game's own files. A friend's browser may fetch these and nothing else. */
 internal fun lanefallFile(c: Context, path: String): Pair<String, ByteArray>? = when (path) {
     "", "lanefall.html" -> "text/html; charset=utf-8" to "lanefall.html"
-    "lanefall-core.js", "lanefall-sound.js", "lanefall-pixel.js", "lanefall-3d.js", "lanefall-three.js" -> "text/javascript; charset=utf-8" to path
+    "powerclash.html" -> "text/html; charset=utf-8" to path
+    "powerclash-core.js", "lanefall-core.js", "lanefall-sound.js", "lanefall-pixel.js", "lanefall-3d.js", "lanefall-three.js" -> "text/javascript; charset=utf-8" to path
     else -> null
 }?.let { (type, name) -> runCatching { type to c.assets.open(name).use { it.readBytes() } }.getOrNull() }
 
