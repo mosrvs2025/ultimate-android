@@ -48,7 +48,7 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **4.12.0**. Change this in the same pull request as the work.
+As of **4.13.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -56,6 +56,7 @@ As of **4.12.0**. Change this in the same pull request as the work.
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
 | **Sound sessions** (Ultimate+ only, tool id `sound-session`, sessions/SessionTool.kt and SessionWave.java) | `codex/sound-sessions`, [Sound sessions](docs/SOUND_SESSIONS.md) | 4.9.0. Not tried on a phone yet |
+| **Board** (tool id `board`): the whiteboard (`assets/board-core.js` rules, `assets/board.html` page, `board/BoardTool.kt`, `BoardStore.kt`, wear `BoardActivity.kt`). The computer view reuses `GlassServer`. Next: Alfie tidying a board, searching boards, links between boards, reading Miro PDF exports | `claude/next-413` | 4.13.0. Not tried on a phone yet |
 | **Touch Bar** (`hid/TouchBar.kt` the layouts, `src/ultimateplus/.../hid/TouchBarFace.kt`). Next: layouts that follow the app in front, which needs a helper on the computer | `claude/next-412` | 4.12.0. Not tried with a computer yet |
 | **Ears** (TinyASR: `speech/Ears.kt`, `src/vision/.../speech/TinyAsr.kt`, `cpp/tinyasr_jni.c`, `scripts/fetch-tinyasr.sh`). Next: live words in `VoiceEar`, other languages | `claude/next-411`, [EARS.md](docs/EARS.md) | 4.11.0. Recordings only. Not tried on a phone yet |
 | **Inner Light** (tool id `inner-light`; `inlight/InnerLight.kt` rules, the run and motion, `Trips.kt` the experiences, `LightMusic.kt` the music, `Told.kt` what you said; `src/vision/.../inlight/` the flashlight, pages and art). The limits in `LightRules` are for safety: never loosen them. Next: your own songs with the light | `claude/inner-light`, [INNER_LIGHT.md](docs/INNER_LIGHT.md) | 4.9.0. Not tried on a phone yet |

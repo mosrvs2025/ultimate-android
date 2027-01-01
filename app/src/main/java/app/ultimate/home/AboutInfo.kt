@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.13.0", listOf(
+            "Board is an endless whiteboard: sticky notes, shapes, arrows that stay attached, pen, pictures, mind maps and frames you can present.",
+            "Work on it from your computer: tap Computer and type the address into a browser on the same Wi-Fi. If the phone is your computer's keyboard, it can type it for you. Nothing goes through the internet.",
+            "Moving from Miro: paste a list, or drop in a CSV export, and each line becomes a note. Boards stay on the phone and save as a picture.",
+            "New on the watch: Board turns through your frames, like a presentation clicker. Watch 1.61.0.",
+        ), tries = listOf("board", "watch")),
         Entry("4.12.0", listOf(
             "Your phone is a Touch Bar for your computer. Open Keyboard & mouse, connect, and tap Touch Bar: Windows shortcuts, web, video and call keys, and sliders for volume, brightness and scrolling.",
             "Make your own buttons under Mine, like Ctrl and Shift and T. Brightness only works on screens that listen to it, like a laptop's. If your computer was already paired, remove it and pair again.",
