@@ -87,6 +87,8 @@ class HidTool(context: android.content.Context) : Tool {
         val s by link.state.collectAsState()
         val askNearby = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) link.start() }
         val discover = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { link.refreshPaired() }
+        var bar by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+        if (bar) { TouchBarScreen(link) { bar = false }; return }
         Scaffold(containerColor = Liquid.bg, topBar = {
             TopAppBar(colors = TopAppBarDefaults.topAppBarColors(containerColor = Liquid.bg, titleContentColor = Color.White, navigationIconContentColor = Color.White),
                 title = { Text("Keyboard & mouse") }, navigationIcon = { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back") } })
@@ -118,6 +120,7 @@ class HidTool(context: android.content.Context) : Tool {
                     }
                 }
                 if (s.connected != null) {
+                    LiquidButton("Touch Bar: shortcuts, volume and your own buttons", { bar = true }, Modifier.fillMaxWidth())
                     Trackpad(link)
                     Keys(link)
                     GlassCard(title = "Your watch drives it", live = s.watchDrives, accent = Liquid.violet) {

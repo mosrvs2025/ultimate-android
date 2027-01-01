@@ -15,6 +15,7 @@ import kotlin.math.min
  *   pad:tap  pad:long           tap or long press where the cursor is
  *   pad:scroll:<amount>         the bezel or crown turned (positive scrolls down the page)
  *   pad:back  pad:home  pad:recents
+ *   pad:play                    two fingers tapped: play or pause
  * Phone → watch: pad:ready, pad:need:<what> (the phone cannot act yet, and why), pad:hit (a tap landed: the watch ripples).
  */
 object WatchPad {
@@ -23,6 +24,8 @@ object WatchPad {
         data class Move(val dx: Float, val dy: Float, val ms: Int) : Msg
         data class Point(val x: Float, val y: Float, val ms: Int) : Msg
         data object Tap : Msg; data object Long : Msg
+        /** Two fingers on the watch: play or pause. */
+        data object Play : Msg
         data class Scroll(val amount: Float) : Msg
         data object Back : Msg; data object Home : Msg; data object Recents : Msg
     }
@@ -31,7 +34,7 @@ object WatchPad {
         if (!text.startsWith("pad:")) return null
         val p = text.split(':')
         return when (p.getOrNull(1)) {
-            "on" -> Msg.On; "off" -> Msg.Off; "tap" -> Msg.Tap; "long" -> Msg.Long
+            "play" -> Msg.Play; "on" -> Msg.On; "off" -> Msg.Off; "tap" -> Msg.Tap; "long" -> Msg.Long
             "back" -> Msg.Back; "home" -> Msg.Home; "recents" -> Msg.Recents
             "m" -> {
                 val dx = p.getOrNull(2)?.toFloatOrNull(); val dy = p.getOrNull(3)?.toFloatOrNull(); val ms = p.getOrNull(4)?.toIntOrNull() ?: 16

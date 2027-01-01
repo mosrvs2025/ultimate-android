@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.12.0", listOf(
+            "Your phone is a Touch Bar for your computer. Open Keyboard & mouse, connect, and tap Touch Bar: Windows shortcuts, web, video and call keys, and sliders for volume, brightness and scrolling.",
+            "Make your own buttons under Mine, like Ctrl and Shift and T. Brightness only works on screens that listen to it, like a laptop's. If your computer was already paired, remove it and pair again.",
+            "Tap with two fingers on your watch's Trackpad to play or pause, on the computer or the phone. Watch 1.60.0.",
+        ), tries = listOf("hid", "watch")),
         Entry("4.11.0", listOf(
             "I can have my own ears now. Get them under Models, 35 MB, and I write down your recordings on your phone: journal, recorder and what you tell me after Inner Light.",
             "They're TinyASR, by Telegram. They work in English, Russian and Ukrainian, and on phones too old for Android's own recording transcripts. Without them, nothing changes.",

@@ -126,6 +126,8 @@ class HidLink private constructor(private val app: Context) {
     fun key(k: HidReports.Key, modifiers: Int = 0) { send(HidReports.KEYBOARD, HidReports.keyDown(HidReports.Stroke(modifiers, k.code))); send(HidReports.KEYBOARD, HidReports.KEYS_UP) }
     /** Types [text]; returns how many characters a US keyboard could not type. */
     fun type(text: String): Int { val t = HidReports.type(text); t.reports.forEach { send(HidReports.KEYBOARD, it) }; return t.skipped }
+    /** One Touch Bar button: a media key, or a key with whatever is held with it. */
+    fun press(p: TouchBar.Press) { p.media?.let { media(it); return }; send(HidReports.KEYBOARD, HidReports.keyDown(HidReports.Stroke(p.mods, p.code))); send(HidReports.KEYBOARD, HidReports.KEYS_UP) }
     fun media(m: HidReports.Media) = HidReports.media(m).forEach { send(HidReports.MEDIA, it) }
 
     /** Where the watch last pointed, to turn places into mouse steps. */
@@ -141,6 +143,7 @@ class HidLink private constructor(private val app: Context) {
                     // A computer's mouse only knows steps, so pointing becomes the step since last time.
                     is WatchPad.Msg.Point -> { pointed?.let { (x, y) -> move((m.x - x) * 1900f, (m.y - y) * 1100f) }; pointed = m.x to m.y }
                     WatchPad.Msg.Tap -> click()
+                    WatchPad.Msg.Play -> media(HidReports.Media.PlayPause)
                     WatchPad.Msg.Long -> click(HidReports.RIGHT)
                     is WatchPad.Msg.Scroll -> scroll(-m.amount.toInt().coerceIn(-10, 10))
                     WatchPad.Msg.Back -> key(HidReports.Key.Escape)
