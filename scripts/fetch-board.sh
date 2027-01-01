@@ -18,5 +18,6 @@ npm ci --no-audit --no-fund --loglevel=error
 npx vite build --base=./ --logLevel=warn
 # Left out: the installable-website parts, and a 13 MB Chinese font (the phone has its own).
 rm -rf dist/sw.js dist/manifest.webmanifest dist/icon-512.png dist/icon-192.png dist/fonts/Xiaolai
-rm -rf "$OUT"; mkdir -p "$(dirname "$OUT")"; cp -r dist "$OUT"; echo "$REV" > "$OUT/rev"
+rm -rf "$OUT"; mkdir -p "$(dirname "$OUT")"; cp -r dist "$OUT"; # Android packaging unpacks and renames ".gz" assets, so it is stored under another name (BoardTool serves it back).
+mv "$OUT/ocr/lang/eng.traineddata.gz" "$OUT/ocr/lang/eng.traineddata.gz.bin"; echo "$REV" > "$OUT/rev"
 echo "board: $(du -sh "$OUT" | cut -f1)"

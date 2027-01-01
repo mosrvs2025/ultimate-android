@@ -86,7 +86,7 @@ internal fun boardFile(c: Context, path: String): Pair<String, ByteArray>? = run
     when (path) {
         "", "index.html" -> "text/html; charset=utf-8" to c.assets.open("board/index.html").use { it.readBytes() }.decodeToString().replace("<head>", "<head><script src=\"bridge.js\"></script>").encodeToByteArray()
         "bridge.js" -> "text/javascript; charset=utf-8" to c.assets.open("board-bridge.js").use { it.readBytes() }
-        else -> boardType(path) to c.assets.open("board/$path").use { it.readBytes() }
+        else -> boardType(path) to c.assets.open("board/" + if (path.endsWith(".gz")) "$path.bin" else path).use { it.readBytes() }
     } }.getOrNull()
 
 internal fun boardType(path: String) = when (path.substringAfterLast('.')) {
