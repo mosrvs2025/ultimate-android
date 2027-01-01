@@ -245,6 +245,7 @@ internal fun DrawScope.glyph(p: Planet, c: Offset, s: Float, ink: Color, alpha: 
         Planet.Strings -> { for (i in -2..2) { val x = i * 0.36f; line(x, -0.85f + 0.12f * (i + 2), x, 0.85f) }; line(-0.95f, -0.95f, 0.95f, -0.35f) }
         Planet.Talk -> { line(-0.55f, -0.5f, 0.55f, -0.5f, 0.55f, 0.95f, -0.55f, 0.95f, close = true); line(0.3f, -0.5f, 0.3f, -0.98f); line(-0.2f, -0.05f, 0.2f, -0.05f); line(-0.2f, 0.3f, 0.2f, 0.3f) }
         Planet.Breathe -> { ring(0f, 0f, 0.35f); ring(0f, 0f, 0.65f); ring(0f, 0f, 0.95f) }
+        Planet.Board -> { line(-0.9f, -0.75f, 0.9f, -0.75f, 0.9f, 0.4f, -0.9f, 0.4f, close = true); line(-0.45f, 0.4f, -0.6f, 0.95f); line(0.45f, 0.4f, 0.6f, 0.95f); line(-0.5f, -0.15f, -0.1f, -0.4f, 0.15f, -0.05f, 0.5f, -0.3f) }
         Planet.Morse -> { dot(-0.75f, 0f, 0.2f); line(-0.25f, 0f, 0.35f, 0f); dot(0.8f, 0f, 0.2f) }
         Planet.Blade -> { line(-0.7f, 0.7f, 0.75f, -0.75f); line(-0.6f, 0.2f, -0.2f, 0.6f) }
         Planet.Pulse -> { line(-0.85f, 0.05f, -0.4f, 0.05f); line(-0.4f, 0.05f, -0.15f, -0.6f); line(-0.15f, -0.6f, 0.15f, 0.6f); line(0.15f, 0.6f, 0.38f, 0.05f); line(0.38f, 0.05f, 0.85f, 0.05f) }
