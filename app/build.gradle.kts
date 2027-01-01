@@ -6,7 +6,7 @@ plugins {
 
 android {
     namespace = "app.ultimate"
-    compileSdk = 35
+    compileSdk = 36
     ndkVersion = "27.2.12479018"
 
     // Local AI: a small JNI bridge to Cactus Needle. The engine is fetched by scripts/fetch-needle.sh; without it the
@@ -19,7 +19,9 @@ android {
     defaultConfig {
         applicationId = "app.ultimate"
         minSdk = 29
-        targetSdk = 35
+        targetSdk = 36
+        // Google Play and newer phones need native code that also loads with 16 KB memory pages; this NDK only builds it that way when asked.
+        externalNativeBuild { cmake { arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON" } }
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // CI companion builds supply their own increasing code; local builds stay above every companion default.
         versionCode = System.getenv("COMPANION_VERSION_CODE")?.toIntOrNull() ?: 322
@@ -449,6 +451,8 @@ val bundleWatchApp = tasks.register<BundleWatchApp>("bundleWatchApp") {
 androidComponents {
     // No phone or watch has these processors; emulators do, and they run the debug build. This was 32 MB of every download.
     onVariants(selector().withBuildType("release")) { it.packaging.jniLibs.excludes.addAll("lib/x86/**", "lib/x86_64/**") }
+    // Squeeze uses none of these (live video, the terminal, the AI on the phone); they were 18 MB of its download.
+    onVariants(selector().withFlavor("edition" to "squeeze")) { it.packaging.jniLibs.excludes.addAll("lib/*/libjingle_peerconnection_so.so", "lib/*/libtermux.so", "lib/*/libultimate_needle.so") }
     onVariants(selector().withFlavor("edition" to "ultimateplus").withBuildType("release")) { variant ->
         variant.sources.assets?.addGeneratedSourceDirectory(bundleWatchApp, BundleWatchApp::outputDir)
     }

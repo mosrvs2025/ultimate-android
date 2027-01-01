@@ -30,7 +30,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
       - name: Read the version
         id: v
         run: |
@@ -63,14 +63,14 @@ jobs:
           printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/ultimate.jks"
       - name: Fetch the local AI engine (Cactus Needle, Apache-2.0)
         run: ./scripts/fetch-models.sh
-      - name: Test and build every edition
+      - name: Test and build every edition (APKs to install, and bundles for Google Play)
         env:
           ULTIMATE_KEYSTORE_FILE: ${{ runner.temp }}/ultimate.jks
           ULTIMATE_KEYSTORE_PASSWORD: ${{ secrets.ULTIMATE_KEYSTORE_PASSWORD }}
           ULTIMATE_KEY_ALIAS: ultimate
           ULTIMATE_KEY_PASSWORD: ${{ secrets.ULTIMATE_KEYSTORE_PASSWORD }}
         # One task at a time, as in the PR build: two editions compiling at once in one Kotlin daemon ran out of memory (2.71.0).
-        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:testUltimateDebugUnitTest :app:testSqueezeDebugUnitTest :app:assembleRelease :wear:testReleaseUnitTest :wear:assembleRelease
+        run: gradle --no-daemon -Dorg.gradle.workers.max=1 :app:testUltimateplusDebugUnitTest :app:testUltimateDebugUnitTest :app:testSqueezeDebugUnitTest :app:assembleRelease :app:bundleRelease :wear:testReleaseUnitTest :wear:assembleRelease :wear:bundleRelease
       - name: Verify what was built (version, signer, models, AI engine)
         env:
           # The permanent Ultimate signing certificate (public). A different key would build fine but phones would refuse
@@ -103,13 +103,24 @@ jobs:
             unzip -l "$apk" | grep -q 'assets/board/index.html' || { echo "Board missing in $apk"; fail=1; }
             unzip -l "$apk" | grep -q 'lib/arm64-v8a/libultimate_tinyasr.so' || { echo "Speech engine (TinyASR) missing in $apk"; fail=1; }
           done
+          # Play takes bundles, signed with the same key, so a phone can move between a download from here and Play.
+          for aab in app/build/outputs/bundle/*Release/*.aab wear/build/outputs/bundle/release/wear-release.aab; do
+            got=$(keytool -printcert -jarfile "$aab" | sed -n 's/.*SHA256: //p' | head -1 | tr -d ':' | tr 'A-F' 'a-f')
+            [ "$got" = "$EXPECTED_CERT" ] || { echo "WRONG SIGNER: $aab"; fail=1; }
+          done
+          [ "$(ls app/build/outputs/bundle/*Release/*.aab | wc -l)" = 7 ] || { echo 'Expected a bundle for each of the 7 editions'; fail=1; }
+          for flavor in ultimate studio squeeze audio pluck; do
+            "$tools/aapt2" dump permissions "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" | grep -q 'android.permission.INTERNET' && { echo "$flavor declares INTERNET"; fail=1; }
+          done
+          # MediaPipe's usage statistics must have nowhere to go.
+          for flavor in ultimateplus ultimate; do
+            "$tools/aapt2" dump xmltree --file AndroidManifest.xml "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" | grep -q 'CctBackendFactory' && { echo "Google log uploader is back in $flavor"; fail=1; }
+          done
           # Emulator libraries were 32 MB of every download; they must not come back unnoticed.
           for apk in app/build/outputs/apk/*/release/*.apk; do unzip -l "$apk" | grep -q ' lib/x86' && { echo "EMULATOR LIBRARIES in $apk"; fail=1; }; done
           for need in assets/signs/find.onnx assets/signs/read.onnx; do
             unzip -l app/build/outputs/apk/ultimateplus/release/app-ultimateplus-release.apk | grep -q "$need" || { echo "MISSING $need in Ultimate+"; fail=1; }
           done
-          # The offline edition must have no internet permission; the networked one must.
-          "$tools/aapt2" dump permissions app/build/outputs/apk/ultimate/release/app-ultimate-release.apk | grep -q 'android.permission.INTERNET' && { echo "Ultimate (offline) declares INTERNET"; fail=1; }
           exit $fail
       - name: Name the files and write checksums
         id: pack
@@ -119,10 +130,12 @@ jobs:
           for pair in ultimateplus:Ultimate-Plus ultimate:Ultimate studio:Studio squeeze:Squeeze audio:Video-to-Audio pluck:Pluck traffic:Traffic-Inspector; do
             flavor=${pair%%:*}; name=${pair##*:}
             cp "app/build/outputs/apk/$flavor/release/app-$flavor-release.apk" "dist-apk/$name-$v.apk"
+            cp "app/build/outputs/bundle/${flavor}Release/app-$flavor-release.aab" "dist-apk/$name-$v.aab"
           done
           # Ultimate+ for the watch: same package and key as Ultimate-Plus, installed on the watch itself.
           cp wear/build/outputs/apk/release/wear-release.apk "dist-apk/Ultimate-Plus-Watch-$v.apk"
-          (cd dist-apk && sha256sum *.apk > SHA256SUMS.txt)
+          cp wear/build/outputs/bundle/release/wear-release.aab "dist-apk/Ultimate-Plus-Watch-$v.aab"
+          (cd dist-apk && sha256sum *.apk *.aab > SHA256SUMS.txt)
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           cert=$("$tools/apksigner" verify --print-certs "dist-apk/Ultimate-Plus-$v.apk" | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           test -n "$cert" || { echo 'APK is not signed'; exit 1; }
@@ -159,6 +172,8 @@ jobs:
           - **Ultimate**: the same tools without any internet permission. It cannot send anything anywhere.
           - **Studio, Squeeze, Video-to-Audio, Pluck, Traffic-Inspector**: single-purpose apps.
           - **Ultimate-Plus-Watch**: for a Wear OS watch (such as a Galaxy Watch), alongside Ultimate-Plus on the phone. Install it on the watch; Ultimate+ → Watch on the phone shows how.
+
+          The **.aab** files are for uploading to Google Play. A phone can't install them; take the .apk.
 
           ## Install
           Download an APK on your phone, open it and allow installing from your browser when asked. Android 10 or newer.

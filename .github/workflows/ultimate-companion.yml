@@ -27,7 +27,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
       - name: Restore permanent companion signing key
         env:
           KEYSTORE: ${{ secrets.COMPANION_KEYSTORE_BASE64 }}

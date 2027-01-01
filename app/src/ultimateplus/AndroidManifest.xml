@@ -3,7 +3,7 @@
     <!-- The traffic inspector relays the chosen apps' connections itself, and Phone checkup's "Ask AI" calls Anthropic with the user's own key, so this edition (and only this and the standalone inspector) needs the internet permission. -->
     <!-- Lets the Uninstall buttons work: from Android 9 the system's uninstall screen refuses an app that has not declared this. -->
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
-    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.INTERNET" tools:node="replace" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="replace" />
     <!-- Needed to list every installed app on Android 11+, which is the point of Pluck. -->
     <uses-permission
@@ -99,6 +99,11 @@
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <application android:requestLegacyExternalStorage="true">
+        <!-- MediaPipe (hand and face tracking) queues statistics about its own use for Google. This is the part that sends them;
+             without it the library throws each batch away. Never take this line out. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <!-- On big screens Android 16 ignores a page that holds the screen still (Skate, One Glass, Touch Bar). They still need to. -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <!-- Ultimate's home screen. Android only uses it after you choose it as your home app (Home screen tool), and you can switch back any time. -->
         <!-- "Send to my other device" in the Share menu: sends over Octopus Mesh only, to the owner's own paired devices. -->
         <activity android:name="app.ultimate.mesh.FlingShareActivity" android:exported="true" android:label="Send to my other device"

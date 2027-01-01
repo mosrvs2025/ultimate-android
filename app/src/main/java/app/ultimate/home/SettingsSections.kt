@@ -246,6 +246,11 @@ private fun PrivacyCard(accent: Color) {
             else "This edition has no internet permission, so it cannot send anything anywhere. Everything stays on this phone. No ads, no analytics, no accounts.",
             color = Liquid.dim, fontSize = 13.sp,
         )
+        // Opened in the browser, so no edition needs the internet for it.
+        TryPill("Privacy policy", null, accent) {
+            runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://mauricegarcia.com/ultimate/privacy"))) }
+                .onFailure { Toast.makeText(context, "No browser to open it with. It is at mauricegarcia.com/ultimate/privacy", Toast.LENGTH_LONG).show() }
+        }
     }
 }
 
