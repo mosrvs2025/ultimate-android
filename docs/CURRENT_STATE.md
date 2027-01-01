@@ -218,6 +218,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
 
+**Lanefall** (4.14.0, both full editions; friends need Ultimate+): a lane tower-wars game in 3D or pixel art. Played in browsers here, including a second one joining over the network; not on a phone or watch yet.
+
 **Board** (4.13.0, both full editions; the computer view is Ultimate+): Lumen, a canvas on Excalidraw, inside the app and offline. Tried with the real build in two browsers against a stand-in for the phone; not on a phone yet.
 
 **Touch Bar** (4.12.0, Ultimate+): Keyboard & mouse has a sideways bar of Windows shortcuts, sliders and your own buttons. Not tried with a computer yet.

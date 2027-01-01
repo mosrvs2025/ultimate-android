@@ -3,6 +3,12 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.14.0
+- New game: Lanefall. Wall your lane into a maze of towers, then send creatures at your neighbour. Every send raises your income. Play one to three computers.
+- Play friends: tap Invite, they scan the code and play in their own browser on your Wi-Fi or hotspot. No app, no account.
+- Two looks, 3D or pixel art, with meteor and freeze powers, boss warnings, combos, taunts, and sound and music made by the game.
+- New on the watch: send creatures from your wrist while your thumbs build. Watch 1.62.0.
+
 ## 4.13.0
 - Board is a whiteboard that thinks with you: your Lumen canvas, built on Excalidraw, now inside the app and working offline. Sketch, drop notes, present frames.
 - Work on it from your computer: tap Computer and type the address into a browser on the same Wi-Fi, or let the phone type it. You draw on both at once, with no account and nothing through the internet.
