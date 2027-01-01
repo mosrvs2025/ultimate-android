@@ -21,6 +21,9 @@
     titan: { name: 'Titan',  cost: 520, income: 50, hp: 3400, speed: 0.6, take: 8, bounty: 80, at: 360, armour: 10 }
   };
 
+  // Your two powers, paid for with charge that killing creatures earns.
+  var POWERS = { meteor: { name: 'Meteor', need: 100, radius: 1.7, dmg: 170, fall: 0.75 }, freeze: { name: 'Freeze', need: 60, time: 3.5, slowBy: 0.18 } };
+
   /** Steps to the bottom row from every open cell, or -1. The way creeps walk. */
   function field(blocked) {
     var d = [], q = [], i, x, y;
@@ -38,7 +41,7 @@
     return {
       t: 0, pay: PAY, winner: -1, seed: seed || 1, ids: 0, events: [],
       players: names.map(function (n) {
-        var p = { name: n, gold: START_GOLD, income: START_INCOME, lives: LIVES, towers: {}, creeps: [], dead: false, cool: {}, sent: 0, killed: 0 };
+        var p = { name: n, gold: START_GOLD, income: START_INCOME, lives: LIVES, towers: {}, creeps: [], dead: false, cool: {}, sent: 0, killed: 0, charge: 0, falls: [] };
         p.way = field({}); return p;
       })
     };
@@ -98,9 +101,27 @@
     if (!p || p.dead || g.winner >= 0 || !C || to < 0 || g.t < C.at || p.gold < C.cost || (p.cool[kind] || 0) > g.t) return false;
     p.gold -= C.cost; p.income += C.income; p.sent++; p.cool[kind] = g.t + 0.35;
     var hp = Math.round(C.hp * toughness(g.t));
+    if (kind === 'ox' || kind === 'titan') g.events.push({ e: 'boss', p: to, from: who, k: kind });
     for (var n = 0; n < (C.count || 1); n++)
       g.players[to].creeps.push({ id: ++g.ids, k: kind, from: who, x: 0.5 + Math.floor(rnd(g) * W), y: 0.15 - n * 0.22, hp: hp, max: hp, slow: 0, slowBy: 1, flies: !!C.flies, to: -1 });
     return true;
+  }
+
+  function power(g, who, kind, x, y) {
+    var p = g.players[who], P = POWERS[kind];
+    if (!p || p.dead || g.winner >= 0 || !P || p.charge < P.need) return false;
+    if (kind === 'meteor') { if (!(x >= 0 && x <= W && y >= 0 && y <= H)) return false; p.falls.push({ x: x, y: y, t: P.fall }); g.events.push({ e: 'meteor', p: who, x: x, y: y }); }
+    else { p.creeps.forEach(function (c) { c.slow = P.time; c.slowBy = P.slowBy; }); g.events.push({ e: 'nova', p: who }); }
+    p.charge -= P.need; return true;
+  }
+  function land(g, who) {
+    var p = g.players[who], P = POWERS.meteor;
+    p.falls = p.falls.filter(function (f) {
+      if ((f.t -= DT) > 0) return true;
+      var dmg = P.dmg * toughness(g.t);
+      p.creeps.forEach(function (c) { if (Math.hypot(c.x - f.x, c.y - f.y) <= P.radius) hurt(g, who, c, dmg); });
+      g.events.push({ e: 'impact', p: who, x: f.x, y: f.y }); return false;
+    });
   }
 
   function walk(p, c, step) {
@@ -124,7 +145,7 @@
   function hurt(g, who, c, dmg) {
     if (c.hp <= 0) return;
     c.hp -= Math.max(1, dmg - (CREEPS[c.k].armour || 0));
-    if (c.hp <= 0) { var p = g.players[who]; p.gold += CREEPS[c.k].bounty; p.killed++; g.events.push({ e: 'pop', p: who, x: c.x, y: c.y, k: c.k }); }
+    if (c.hp <= 0) { var p = g.players[who]; p.gold += CREEPS[c.k].bounty; p.killed++; p.charge = Math.min(100, p.charge + 3 + Math.sqrt(CREEPS[c.k].bounty) * 2); g.events.push({ e: 'pop', p: who, x: c.x, y: c.y, k: c.k, n: CREEPS[c.k].bounty }); }
   }
 
   /** How far it still has to go: towers shoot the one nearest the door. */
@@ -147,7 +168,7 @@
       var dmg = T.dmg[lv] * (best.flies && T.air ? T.air : 1);
       g.events.push({ e: 'shot', p: who, k: t.k, x: x, y: y, tx: best.x, ty: best.y });
       if (T.splash) { var at = { x: best.x, y: best.y }; p.creeps.forEach(function (o) { if (!o.flies && Math.hypot(o.x - at.x, o.y - at.y) <= T.splash) hurt(g, who, o, dmg); }); }
-      else { hurt(g, who, best, dmg); if (T.slow) { best.slow = 1.6; best.slowBy = T.slow[lv]; } }
+      else { hurt(g, who, best, dmg); if (T.slow) { best.slowBy = best.slow > 0 ? Math.min(best.slowBy, T.slow[lv]) : T.slow[lv]; best.slow = Math.max(best.slow, 1.6); } }
     }
   }
 
@@ -163,6 +184,7 @@
         var slow = 1; if (c.slow > 0) { c.slow -= DT; slow = c.slowBy; }
         walk(p, c, C.speed * slow * DT);
       });
+      land(g, who);
       fire(g, who);
       p.creeps = p.creeps.filter(function (c) {
         if (c.hp <= 0) return false;
@@ -193,6 +215,10 @@
     var p = g.players[who], S = SKILL[level] || SKILL.normal;
     if (p.dead || g.winner >= 0 || (p.next || 0) > g.t) return;
     p.next = g.t + S.every;
+    var P = POWERS.meteor, crowd = null, most = 0;
+    if (p.charge >= P.need) p.creeps.forEach(function (c) { var n = p.creeps.filter(function (o) { return Math.hypot(o.x - c.x, o.y - c.y) <= P.radius * 0.8; }).length + (CREEPS[c.k].take > 1 ? 4 : 0); if (n > most) { most = n; crowd = c; } });
+    if (crowd && most >= 5) power(g, who, 'meteor', crowd.x, crowd.y);
+    else if (level !== 'easy' && p.charge >= POWERS.freeze.need && p.creeps.filter(function (c) { return c.y > H * 0.6; }).length >= 3) power(g, who, 'freeze');
     var flyers = p.creeps.filter(function (c) { return c.flies; }).length;
     var spot = null, n = 0;
     for (var k = 0; k < PLAN.length; k++) { if (p.towers[PLAN[k][1] * W + PLAN[k][0]]) n++; else if (!spot) spot = PLAN[k]; }
@@ -212,6 +238,6 @@
     if (best) send(g, who, best);
   }
 
-  var api = { W: W, H: H, DT: DT, PAY: PAY, LIVES: LIVES, TOWERS: TOWERS, CREEPS: CREEPS, field: field, newGame: newGame, step: step, build: build, cannotBuild: cannotBuild, upgrade: upgrade, sell: sell, send: send, think: think, targetOf: targetOf };
+  var api = { W: W, H: H, DT: DT, PAY: PAY, LIVES: LIVES, TOWERS: TOWERS, CREEPS: CREEPS, field: field, newGame: newGame, step: step, build: build, cannotBuild: cannotBuild, upgrade: upgrade, sell: sell, send: send, power: power, POWERS: POWERS, think: think, targetOf: targetOf };
   if (typeof module !== 'undefined') module.exports = api; else root.Lanefall = api;
 })(this);

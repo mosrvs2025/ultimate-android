@@ -46,7 +46,7 @@ private const val HOST = "lanefall.ultimate.local"
 /** The game's own files. A friend's browser may fetch these and nothing else. */
 internal fun lanefallFile(c: Context, path: String): Pair<String, ByteArray>? = when (path) {
     "", "lanefall.html" -> "text/html; charset=utf-8" to "lanefall.html"
-    "lanefall-core.js", "lanefall-pixel.js", "lanefall-3d.js", "lanefall-three.js" -> "text/javascript; charset=utf-8" to path
+    "lanefall-core.js", "lanefall-sound.js", "lanefall-pixel.js", "lanefall-3d.js", "lanefall-three.js" -> "text/javascript; charset=utf-8" to path
     else -> null
 }?.let { (type, name) -> runCatching { type to c.assets.open(name).use { it.readBytes() } }.getOrNull() }
 
@@ -90,7 +90,7 @@ private fun Game(onExit: () -> Unit) {
     LaunchedEffect(Unit) { LanefallLinks.send.collect { what -> web?.evaluateJavascript("window.lanefallWatch&&lanefallWatch('$what')", null) } }
     Box(Modifier.fillMaxSize().background(Color(0xFF0D1020))) {
         AndroidView({ x -> WebView(x).apply {
-            settings.javaScriptEnabled = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false; settings.textZoom = 100
+            settings.javaScriptEnabled = true; settings.mediaPlaybackRequiresUserGesture = true; settings.domStorageEnabled = true; settings.allowFileAccess = false; settings.allowContentAccess = false; settings.textZoom = 100
             setBackgroundColor(0xFF0D1020.toInt())
             addJavascriptInterface(bridge, "LanefallPhone")
             webViewClient = object : WebViewClient() {

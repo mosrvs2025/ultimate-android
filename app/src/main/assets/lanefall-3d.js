@@ -208,7 +208,7 @@
     var env = world(scene);
     var composer = new T.EffectComposer(r, new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 })), bloom = new T.UnrealBloomPass(new THREE.Vector2(256, 256), 0.3, 0.22, 1.05);
     composer.addPass(new T.RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new T.OutputPass());
-    var towers = {}, beasts = {}, effects = [], time = 0, shake = 0, hurt = 0, home = new V(), look = new V(0, 0, 0.2), shown = null;
+    var intro = 0, party = 0, won = false, quake = 0, towers = {}, beasts = {}, effects = [], time = 0, shake = 0, hurt = 0, home = new V(), look = new V(0, 0, 0.2), shown = null;
     var ring = new THREE.Mesh(new THREE.RingGeometry(0.97, 1, 72), new THREE.MeshBasicMaterial({ color: 0x9fe8ff, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }));
     var disc = new THREE.Mesh(new THREE.CircleGeometry(1, 72), new THREE.MeshBasicMaterial({ color: 0x6fd8ff, transparent: true, opacity: 0.1, depthWrite: false }));
     ring.rotation.x = disc.rotation.x = -Math.PI / 2; ring.position.y = disc.position.y = 0.03; scene.add(ring, disc);
@@ -259,8 +259,56 @@
       add(wave, 0.3, function (f) { wave.scale.setScalar(0.2 + f * L.TOWERS.boom.splash * 0.8); wave.material.opacity = (1 - f) * 0.45; }, function () { wave.geometry.dispose(); wave.material.dispose(); });
       shake = Math.max(shake, 0.05);
     }
-    function pop(e) { var big = e.k === 'titan' || e.k === 'ox', at = new V(X(e.x), e.k === 'moth' ? 0.95 : 0.35, Z(e.y)); burst(at, COL[e.k], big ? 60 : 18, big ? 3.4 : 2, big ? 0.4 : 0.22); var s = flare(COL[e.k], 0.4); s.position.copy(at); add(s, 0.25, function (f) { s.scale.setScalar(0.4 + f * (big ? 3.5 : 1.3)); s.material.opacity = 1 - f; }); if (big) shake = 0.2; }
-    function leak(e) { hurt = 1; shake = Math.max(shake, 0.28); burst(new V(X(e.x), 0.5, H / 2), 0xff3060, 30, 2.8, 0.3); }
+    function pillar(at, color) {
+      var m = new THREE.MeshBasicMaterial({ color: color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), c = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 3, 24, 1, true), m); c.position.set(at.x, 1.5, at.z);
+      add(c, 0.5, function (f) { c.scale.set(1 - f * 0.7, 0.2 + f * 1.1, 1 - f * 0.7); m.opacity = (1 - f) * 0.7; c.rotation.y = f * 4; }, function () { c.geometry.dispose(); m.dispose(); });
+    }
+    function wave(x, z, color, size, life, y) {
+      var m = new THREE.MeshBasicMaterial({ color: color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }), r = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), m); r.rotation.x = -Math.PI / 2; r.position.set(x, y || 0.07, z);
+      add(r, life, function (f) { r.scale.setScalar(0.1 + (1 - Math.pow(1 - f, 2)) * size); m.opacity = (1 - f) * 0.7; }, function () { r.geometry.dispose(); m.dispose(); });
+    }
+    function dust(at, color) { wave(at.x, at.z, color, 0.75, 0.3); burst(new V(at.x, 0.08, at.z), color, 6, 0.9, 0.16); }
+    function chunks(at, color, n, size, power) {
+      for (var i = 0; i < n; i++) (function () {
+        var m = new THREE.Mesh(geo.low, skin(color)), a = Math.random() * 6.28, v = power * (0.4 + Math.random()), vx = Math.cos(a) * v, vz = Math.sin(a) * v, vy = power * (1 + Math.random()), sz = size * (0.5 + Math.random());
+        m.position.copy(at); m.scale.setScalar(sz);
+        add(m, 0.75, function (f, dt) { vy -= 11 * dt; m.position.x += vx * dt; m.position.z += vz * dt; m.position.y += vy * dt; if (m.position.y < 0.06) { m.position.y = 0.06; vy = -vy * 0.45; vx *= 0.7; vz *= 0.7; } m.rotation.x += dt * 12; m.rotation.z += dt * 9; m.scale.setScalar(sz * (f > 0.7 ? (1 - f) / 0.3 : 1)); });
+      })();
+    }
+    function fling(e) {
+      var best = null, bd = 0.8; for (var id in beasts) { var b = beasts[id], d = Math.hypot(b.sx - e.x, b.sy - e.y); if (b.kind === e.k && d < bd) { bd = d; best = id; } }
+      if (best === null) return;
+      var o = beasts[best].o, y0 = o.position.y, s0 = o.scale.x, spin = (Math.random() - 0.5) * 22, dx = (Math.random() - 0.5) * 1.2; scene.remove(beasts[best].bar); delete beasts[best];
+      add(o, 0.42, function (f, dt) { o.position.y = y0 + Math.sin(f * Math.PI * 0.75) * 1.1; o.position.x += dx * dt; o.rotation.y += spin * dt; o.rotation.z += spin * 0.5 * dt; o.scale.setScalar(s0 * (f < 0.25 ? 1 + f * 1.4 : 1.35 * (1 - (f - 0.25) / 0.75))); }, function () { burst(o.position, COL[e.k], 8, 1.4, 0.18); });
+    }
+    function meteor(e) {
+      var at = new V(X(e.x), 0, Z(e.y)), from = at.clone().add(new V(-4, 9, -3)), rock = new THREE.Group(), fall = L.POWERS.meteor.fall;
+      mesh(geo.low, std(0x3a1c18, { roughness: 0.9, flatShading: true }), 0.45, 0.45, 0.45, 0, 0, 0, rock); mesh(geo.low, glow(0xff6a20, 3), 0.33, 0.33, 0.33, 0.12, -0.08, 0.14, rock); flare(0xff8a30, 2.2, rock);
+      rock.position.copy(from);
+      add(rock, fall, function (f, dt) { rock.position.lerpVectors(from, at, f * f); rock.rotation.x += dt * 9; rock.rotation.y += dt * 7; burst(rock.position, 0xff8a30, 3, 0.5, 0.35); });
+      var mark = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 64), new THREE.MeshBasicMaterial({ color: 0xff5a2a, transparent: true, depthWrite: false, side: THREE.DoubleSide })); mark.rotation.x = -Math.PI / 2; mark.position.set(at.x, 0.08, at.z);
+      add(mark, fall, function (f) { mark.scale.setScalar(L.POWERS.meteor.radius * (1.5 - f * 0.5)); mark.material.opacity = 0.3 + 0.7 * Math.abs(Math.sin(f * 16)); }, function () { mark.geometry.dispose(); mark.material.dispose(); });
+    }
+    function impact(e) {
+      var at = new V(X(e.x), 0.2, Z(e.y)), R = L.POWERS.meteor.radius;
+      burst(at, 0xff9030, 90, 5.5, 0.45); burst(at, 0xfff0b0, 40, 3, 0.4); burst(at, 0xff3d20, 40, 4, 0.5); chunks(at, 0x6a3026, 14, 0.14, 3);
+      wave(at.x, at.z, 0xffb060, R * 2.2, 0.55); wave(at.x, at.z, 0xff5a2a, R * 1.5, 0.75, 0.1); pillar(at, 0xff8030);
+      var f1 = flare(0xffc070, 1); f1.position.copy(at); add(f1, 0.4, function (f) { f1.scale.setScalar(1 + f * 6); f1.material.opacity = 1 - f; });
+      var light = new THREE.PointLight(0xff8030, 80, 9, 1.4); light.position.set(at.x, 1.4, at.z); add(light, 0.6, function (f) { light.intensity = 80 * (1 - f); });
+      var scorch = new THREE.Mesh(new THREE.CircleGeometry(R * 0.8, 32), new THREE.MeshBasicMaterial({ color: 0x050308, transparent: true, depthWrite: false })); scorch.rotation.x = -Math.PI / 2; scorch.position.set(at.x, 0.045, at.z);
+      add(scorch, 3, function (f) { scorch.material.opacity = 0.6 * (1 - f); }, function () { scorch.geometry.dispose(); scorch.material.dispose(); });
+      shake = 0.55;
+    }
+    function nova() {
+      for (var i = 0; i < 3; i++) wave(0, Z(H * 0.5), i ? 0x6fd8ff : 0xffffff, H * (0.75 - i * 0.14), 0.6 + i * 0.2, 0.1 + i * 0.05);
+      for (var n = 0; n < 46; n++) (function () { var m = new THREE.Mesh(geo.low, glow(0x9be7ff, 2)), x = (Math.random() - 0.5) * W, z = (Math.random() - 0.5) * H, y = 2.5 + Math.random() * 2.5; m.scale.set(0.05, 0.16, 0.05); m.position.set(x, y, z); add(m, 0.9 + Math.random() * 0.5, function (f, dt) { m.position.y = Math.max(0.05, y - f * y * 1.4); m.rotation.y += dt * 6; }); })();
+    }
+    function firework() {
+      var at = new V((Math.random() - 0.5) * W, 2 + Math.random() * 3, (Math.random() - 0.5) * H * 0.7), c = [0xffd166, 0xff5d8a, 0x7df3e6, 0xc4a5ff, 0x7df3a0][Math.random() * 5 | 0];
+      burst(at, c, 60, 3.2, 0.3); burst(at, 0xffffff, 14, 1.4, 0.2);
+    }
+    function pop(e) { var big = e.k === 'titan' || e.k === 'ox', at = new V(X(e.x), e.k === 'moth' ? 0.95 : 0.35, Z(e.y)); fling(e); chunks(at, COL[e.k], big ? 16 : 5, big ? 0.13 : 0.06, big ? 2.6 : 1.7); wave(at.x, at.z, COL[e.k], big ? 1.8 : 0.7, 0.3); burst(at, COL[e.k], big ? 60 : 18, big ? 3.4 : 2, big ? 0.4 : 0.22); var s = flare(COL[e.k], 0.4); s.position.copy(at); add(s, 0.25, function (f) { s.scale.setScalar(0.4 + f * (big ? 3.5 : 1.3)); s.material.opacity = 1 - f; }); if (big) shake = 0.2; }
+    function leak(e) { hurt = 1; shake = Math.max(shake, 0.28); chunks(new V(X(e.x), 0.7, H / 2 + 0.4), 0xff5d8a, 10, 0.1, 2); wave(0, H / 2 + 0.6, 0xff3060, 2.4, 0.5); burst(new V(X(e.x), 0.5, H / 2), 0xff3060, 30, 2.8, 0.3); }
 
     function bar() {
       var s = new THREE.Group(), back = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x05060f, depthTest: false })), front = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x6dff9e, depthTest: false }));
@@ -268,17 +316,20 @@
     }
     function towerFor(key, t) {
       var o = makeTower(t.k, t.lv); o.position.set(X(key % W + 0.5), 0, Z(Math.floor(key / W) + 0.5)); o.scale.setScalar(0.01); scene.add(o);
-      return { o: o, sig: t.k + t.lv, born: 0, aim: 0, kick: 0, head: o.getObjectByName('head') };
+      return { o: o, sig: t.k + t.lv, born: 0, aim: 0, kick: 0, head: o.getObjectByName('head'), landed: false };
     }
-    function reset() { for (var k in towers) scene.remove(towers[k].o); for (var id in beasts) { scene.remove(beasts[id].o); scene.remove(beasts[id].bar); } effects.forEach(function (f) { scene.remove(f.o); if (f.done) f.done = null; }); towers = {}; beasts = {}; effects = []; }
+    function reset() { for (var k in towers) scene.remove(towers[k].o); for (var id in beasts) { scene.remove(beasts[id].o); scene.remove(beasts[id].bar); } effects.forEach(function (f) { scene.remove(f.o); if (f.done) f.done = null; }); towers = {}; beasts = {}; effects = []; party = 0; }
 
     function frame(dt, s) {
       time += dt; hurt = Math.max(0, hurt - dt * 2.5); shake = Math.max(0, shake - dt * 0.8);
       var p = s.g.players[s.view];
       if (shown !== s.view) { shown = s.view; reset(); }
       for (var key in p.towers) { var t = p.towers[key], have = towers[key];
-        if (!have || have.sig !== t.k + t.lv) { if (have) scene.remove(have.o); have = towers[key] = towerFor(+key, t); burst(have.o.position.clone().setY(0.3), COL[t.k], 16, 1.8); }
-        have.born = Math.min(1, have.born + dt * 4); var b = have.born; have.o.scale.setScalar(1 + Math.sin(b * Math.PI) * 0.18 - (1 - b));
+        if (!have || have.sig !== t.k + t.lv) { var raised = !!have; if (have) scene.remove(have.o); have = towers[key] = towerFor(+key, t); if (raised) { have.born = 1; have.landed = true; have.cheer = 1; pillar(have.o.position, COL[t.k]); burst(have.o.position.clone().setY(0.4), COL[t.k], 30, 2.6, 0.2); } }
+        have.born = Math.min(1, have.born + dt * 2.8); var b = have.born, drop = b < 0.55 ? 1 - Math.pow(b / 0.55, 2) : 0, squash = b > 0.55 && b < 1 ? Math.sin((b - 0.55) / 0.45 * Math.PI * 2) * (1 - b) * 0.7 : 0;
+        have.cheer = Math.max(0, (have.cheer || 0) - dt * 1.6);
+        have.o.position.y = drop * 3; have.o.scale.set(1 + squash, 1 - squash, 1 + squash).multiplyScalar(1 + Math.sin(have.cheer * Math.PI) * 0.22);
+        if (!have.landed && b >= 0.55) { have.landed = true; dust(have.o.position, COL[t.k]); shake = Math.max(shake, 0.05); }
         have.kick = Math.max(0, have.kick - dt * 6);
         var head = have.head, k = t.k;
         if (k === 'bolt' || k === 'boom') { var turn = Math.atan2(Math.sin(have.aim - head.rotation.y), Math.cos(have.aim - head.rotation.y)); head.rotation.y += turn * Math.min(1, dt * 18); var gun = head.getObjectByName('gun'); if (gun) gun.position.z = -have.kick * 0.09; }
@@ -292,7 +343,8 @@
         var b = beasts[c.id];
         if (!b) {
           var o = MAKE[c.k](); o.scale.setScalar(BIG[c.k] || 1.45); scene.add(o); var hp = bar(); hp.visible = false; scene.add(hp);
-          b = beasts[c.id] = { o: o, bar: hp, x: c.x, y: c.y, face: 0, walk: Math.random() * 6, fly: c.k === 'moth' ? 1.05 : c.k === 'mend' ? 0.65 : c.k === 'swarm' ? 0.48 : c.k === 'titan' ? 0.85 : 0.32, parts: { leg: [], wing: [], arm: [], tentacle: [], body: null, tail: null, halo: null }, born: 0 };
+          b = beasts[c.id] = { kind: c.k, o: o, bar: hp, x: c.x, y: c.y, face: 0, walk: Math.random() * 6, fly: c.k === 'moth' ? 1.05 : c.k === 'mend' ? 0.65 : c.k === 'swarm' ? 0.48 : c.k === 'titan' ? 0.85 : 0.32, parts: { leg: [], wing: [], arm: [], tentacle: [], body: null, tail: null, halo: null }, born: 0, hp: c.hp, wince: 0 };
+          if (c.y < 1.5) burst(new V(X(c.x), 0.6, -H / 2), 0xd06bff, 7, 1.4, 0.2);
           o.traverse(function (n) { if (Array.isArray(b.parts[n.name])) b.parts[n.name].push(n); else if (n.name in b.parts) b.parts[n.name] = n; }); b.base = b.parts.body.position.y;
         }
         seen[c.id] = 1; b.sx = c.x; b.sy = c.y;
@@ -300,8 +352,10 @@
         var mx = b.x - px, my = b.y - py, moved = Math.hypot(mx, my);
         if (moved > 0.002) { var want = Math.atan2(mx, my); b.face += Math.atan2(Math.sin(want - b.face), Math.cos(want - b.face)) * Math.min(1, dt * 10); }
         var pace = c.k === 'dash' ? 17 : c.k === 'mite' ? 15 : c.k === 'titan' || c.k === 'ox' ? 7 : 11; b.walk += dt * pace * (c.slow > 0 ? 0.5 : 1);
-        b.born = Math.min(1, b.born + dt * 2.5);
-        b.o.position.set(X(b.x), 0, Z(b.y)); b.o.rotation.y = b.face; b.o.visible = b.y > 0; b.o.scale.setScalar((BIG[c.k] || 1.45) * (0.3 + 0.7 * b.born));
+        b.born = Math.min(1, b.born + dt * 2.2);
+        if (c.hp < b.hp - 0.5) b.wince = 1; b.hp = c.hp; b.wince = Math.max(0, b.wince - dt * 7);
+        b.o.position.set(X(b.x), Math.sin(b.born * Math.PI) * 0.5, Z(b.y)); b.o.rotation.y = b.face; b.o.visible = b.y > 0; var big = (BIG[c.k] || 1.45) * (0.3 + 0.7 * b.born), wn = b.wince * 0.16; b.o.scale.set(big * (1 + wn), big * (1 - wn), big * (1 + wn));
+        if (c.k === 'titan' || c.k === 'ox') { var foot = Math.sin(b.walk) > 0; if (foot !== b.foot) { b.foot = foot; dust(b.o.position, 0x8a6aa8); if (c.k === 'titan') shake = Math.max(shake, 0.04); } }
         var P = b.parts, w = b.walk;
         P.body.position.y = b.base + (c.flies || c.k === 'mend' || c.k === 'swarm' ? Math.sin(w * 0.45) * 0.08 : Math.abs(Math.sin(w)) * 0.035);
         P.leg.forEach(function (l) { var ph = w + l.userData.phase; l.rotation.x = Math.sin(ph) * 0.55; l.position.z += 0; l.rotation.z = Math.max(0, Math.cos(ph)) * 0.18; });
@@ -317,7 +371,8 @@
 
       // Where a tower would reach.
       var at = null, range = 0, want = '';
-      if (s.view === s.me && s.chosen !== null && p.towers[s.chosen]) { at = [s.chosen % W + 0.5, Math.floor(s.chosen / W) + 0.5]; range = L.TOWERS[p.towers[s.chosen].k].range[p.towers[s.chosen].lv]; }
+      if (s.aiming && s.hover) { at = [s.hover.x + 0.5, s.hover.y + 0.5]; range = L.POWERS.meteor.radius; }
+      else if (s.view === s.me && s.chosen !== null && p.towers[s.chosen]) { at = [s.chosen % W + 0.5, Math.floor(s.chosen / W) + 0.5]; range = L.TOWERS[p.towers[s.chosen].k].range[p.towers[s.chosen].lv]; }
       else if (s.view === s.me && s.hover && s.tab === 'build' && !p.towers[s.hover.y * W + s.hover.x]) { at = [s.hover.x + 0.5, s.hover.y + 0.5]; range = L.TOWERS[s.picked].range[0]; want = s.picked; }
       ring.visible = disc.visible = !!at; if (at) { ring.position.x = disc.position.x = X(at[0]); ring.position.z = disc.position.z = Z(at[1]); ring.scale.setScalar(range); disc.scale.setScalar(range); }
       if (want !== ghostKind) { if (ghost) scene.remove(ghost); ghost = null; ghostKind = want; if (want) { ghost = makeTower(want, 0); ghost.traverse(function (n) { if (n.isMesh) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity = 0.45; n.castShadow = false; } }); scene.add(ghost); } }
@@ -325,7 +380,12 @@
 
       effects = effects.filter(function (e) { e.t += dt; var f = e.t / e.life; if (f >= 1) { scene.remove(e.o); if (e.done) e.done(); if (e.o.isSprite) e.o.material.dispose(); return false; } e.step(f, dt); return true; });
       env.tick(time, hurt);
-      camera.position.copy(home); if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
+      if (party > 0) { party -= dt; if (Math.random() < dt * (won ? 7 : 0)) firework(); if (!won && Math.random() < dt * 6) chunks(new V(0, 0.9, H / 2 + 0.7), 0xff5d8a, 4, 0.12, 2.4); }
+      if (quake > 0) { quake -= dt; shake = Math.max(shake, 0.12 * Math.abs(Math.sin(quake * 14))); }
+      // A swoop down to the board at the start.
+      intro = Math.max(0, intro - dt / 2.4); var k2 = intro * intro * intro;
+      camera.position.copy(home); camera.position.x += Math.sin(k2 * 2.6) * 16; camera.position.y += k2 * 9; camera.position.z += k2 * 5; camera.lookAt(look);
+      if (shake > 0) { camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
       composer.render();
     }
 
@@ -337,7 +397,7 @@
     }
     /** Where a cell is on the screen (for tests). */
     function where(x, y) { var b = canvas.getBoundingClientRect(), v = new V(X(x + 0.5), 0.1, Z(y + 0.5)).project(camera); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }
-    return { resize: resize, frame: frame, shot: shot, pop: pop, leak: leak, reset: reset, cell: cell, where: where, quality: function (low) { bloom.enabled = !low; r.shadowMap.enabled = !low; } };
+    return { resize: resize, frame: frame, shot: shot, pop: pop, leak: leak, reset: reset, meteor: meteor, impact: impact, nova: nova, intro: function () { intro = 1; }, quake: function () { quake = 1.1; }, celebrate: function (yes) { won = yes; party = 6; }, cell: cell, where: where, quality: function (low) { bloom.enabled = !low; r.shadowMap.enabled = !low; } };
   }
 
   /* ---------- pictures for the buttons, drawn from the same models ---------- */

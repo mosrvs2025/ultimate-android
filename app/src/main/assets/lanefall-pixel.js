@@ -70,7 +70,8 @@
   }
 
   function create(view) {
-    var out = view.getContext('2d'), low = canvas(BW, BH), x = low.getContext('2d'), land = ground(), scale = 1, ox = 0, oy = 0, dpr = 1, time = 0, at = {}, bits = [], shots = [], shake = 0, hurt = 0, built = {};
+    var rocks = [], frost = 0, party = 0, won = false, quake = 0, out = view.getContext('2d'), low = canvas(BW, BH), x = low.getContext('2d'), land = ground(), scale = 1, ox = 0, oy = 0, dpr = 1, time = 0, at = {}, bits = [], shots = [], shake = 0, hurt = 0, built = {};
+    var drops = {}, landed = {};
     var PX = function (v) { return Math.round(v * S); }, PY = function (v) { return Math.round(TOP + v * S); };
     function resize(w, h, d) {
       dpr = d; view.width = w * d; view.height = h * d;
@@ -80,9 +81,14 @@
     function burst(px, py, color, n, speed) { for (var i = 0; i < n; i++) { var a = Math.random() * 6.28, v = speed * (0.3 + Math.random()); bits.push({ x: px, y: py, vx: Math.cos(a) * v, vy: Math.sin(a) * v - speed * 0.5, t: 0, life: 0.3 + Math.random() * 0.3, c: color, s: Math.random() < 0.3 ? 2 : 1 }); } }
     var TINT = { bolt: '#ffd35a', boom: '#ff8a45', frost: '#bdeeff', zap: '#d98bff', mite: '#7ee06a', dash: '#ffd35a', swarm: '#bdeeff', shell: '#5fa8ff', moth: '#d98bff', mend: '#5ff0d8', ox: '#ff8a45', titan: '#ff4d6d' };
     function shot(e) { shots.push({ e: e, t: 0 }); }
-    function pop(e) { var big = e.k === 'ox' || e.k === 'titan'; burst(PX(e.x), PY(e.y), TINT[e.k], big ? 30 : 9, big ? 70 : 40); burst(PX(e.x), PY(e.y), '#ffffff', big ? 10 : 3, 30); if (big) shake = 0.35; }
+    var flung = [], rings = [];
+    function meteor(e) { rocks.push({ x: PX(e.x), y: PY(e.y), t: 0 }); }
+    function impact(e) { var x0 = PX(e.x), y0 = PY(e.y); burst(x0, y0, '#ff8a45', 60, 110); burst(x0, y0, '#ffef9a', 30, 70); burst(x0, y0, '#a81f45', 20, 60); rings.push({ x: x0, y: y0, r: L.POWERS.meteor.radius * S * 1.4, t: 0, c: '#ffef9a' }); shake = 0.6; }
+    function nova() { frost = 1.2; rings.push({ x: BW / 2, y: BH / 2, r: BH * 0.6, t: 0, c: '#bdeeff' }); }
+    function pop(e) { var big = e.k === 'ox' || e.k === 'titan';
+      flung.push({ k: e.k, x: PX(e.x), y: PY(e.y), vx: (Math.random() - 0.5) * 60, t: 0, turn: Math.random() < 0.5 ? 1 : -1 }); burst(PX(e.x), PY(e.y), TINT[e.k], big ? 30 : 9, big ? 70 : 40); burst(PX(e.x), PY(e.y), '#ffffff', big ? 10 : 3, 30); if (big) shake = 0.35; }
     function leak(e) { hurt = 1; shake = 0.4; burst(PX(e.x), BH - 8, '#ff4d6d', 24, 60); }
-    function reset() { at = {}; bits = []; shots = []; built = {}; }
+    function reset() { at = {}; bits = []; shots = []; built = {}; rocks = []; flung = []; rings = []; frost = 0; party = 0; }
 
     function frame(dt, s) {
       time += dt; shake = Math.max(0, shake - dt); hurt = Math.max(0, hurt - dt * 2);
@@ -95,7 +101,9 @@
       for (var key in p.towers) (function (key, t) {
         var tx = key % W, ty = key / W | 0;
         if (built[key] !== t.k + t.lv) { if (built[key] !== undefined || s.g.t > 1) burst(PX(tx + 0.5), PY(ty + 0.5), TINT[t.k], 10, 35); built[key] = t.k + t.lv; }
-        things.push({ y: ty + 0.9, draw: function () { x.fillStyle = '#0005'; x.fillRect(tx * S + 2, TOP + ty * S + 13, 13, 3); x.drawImage(tower(t.k, t.lv), tx * S - 1, TOP + ty * S - 2); if (t.k === 'zap' && Math.random() < 0.12) { x.fillStyle = '#fff'; x.fillRect(tx * S + 3 + (Math.random() * 9 | 0), TOP + ty * S - 1 + (Math.random() * 5 | 0), 1, 2); } } });
+        var born = drops[key] === undefined ? (drops[key] = s.g.t > 0.3 || time > 0 ? 0 : 1) : (drops[key] = Math.min(1, drops[key] + dt * 3.5)), lift = Math.round((1 - born * born) * 26);
+        if (born >= 1 && !landed[key]) { landed[key] = 1; rings.push({ x: PX(tx + 0.5), y: PY(ty + 0.9), r: 12, t: 0, c: '#d8c9a0' }); }
+        things.push({ y: ty + 0.9, draw: function () { x.fillStyle = '#0005'; x.fillRect(tx * S + 2, TOP + ty * S + 13, 13, 3); x.drawImage(tower(t.k, t.lv), tx * S - 1, TOP + ty * S - 2 - lift); if (t.k === 'zap' && Math.random() < 0.12) { x.fillStyle = '#fff'; x.fillRect(tx * S + 3 + (Math.random() * 9 | 0), TOP + ty * S - 1 + (Math.random() * 5 | 0), 1, 2); } } });
       })(+key, p.towers[key]);
       var seen = {}, follow = 1 - Math.exp(-dt * 14);
       p.creeps.forEach(function (c) {
@@ -124,6 +132,13 @@
         else { var mx = ax + (bx - ax) * f, my = ay + (by - ay) * f - (e.k === 'boom' ? Math.sin(f * Math.PI) * 18 : 0); if (e.k === 'boom') { x.fillStyle = '#141126'; x.fillRect(mx - 2, my - 2, 5, 5); x.fillStyle = '#ff8a45'; x.fillRect(mx - 1, my - 1, 3, 3); } else { x.fillStyle = '#ffef9a'; x.fillRect(mx - 1, my - 1, 3, 3); x.fillStyle = '#d99a24'; x.fillRect(mx - (bx - ax) * 0.12, my - (by - ay) * 0.12, 2, 2); } }
         return true;
       });
+      flung = flung.filter(function (f) { f.t += dt; if (f.t > 0.4) return false; var img = creep(f.k, 0), q = f.t / 0.4; x.save(); x.translate(f.x + f.vx * f.t, f.y - Math.sin(q * 2.4) * 22); x.rotate(f.turn * q * 7); x.scale(1 - q * q, 1 - q * q); x.drawImage(img, -(img.width >> 1), -(img.height >> 1)); x.restore(); return true; });
+      rocks = rocks.filter(function (r) { r.t += dt; var q = r.t / L.POWERS.meteor.fall; if (q >= 1) return false; ring(r.x, r.y, L.POWERS.meteor.radius * S * (1.4 - q * 0.4), '#ff4d6d'); var mx = r.x - 70 * (1 - q * q), my = r.y - 210 * (1 - q * q); x.fillStyle = '#141126'; x.fillRect(mx - 7, my - 7, 14, 14); x.fillStyle = '#c3521f'; x.fillRect(mx - 5, my - 5, 10, 10); x.fillStyle = '#ffef9a'; x.fillRect(mx - 1, my - 1, 5, 5); burst(mx - 4, my - 8, q > 0.5 ? '#ff8a45' : '#ffd35a', 2, 18); return true; });
+      rings = rings.filter(function (r) { r.t += dt; var q = r.t / 0.4; if (q >= 1) return false; x.globalAlpha = 1 - q; x.strokeStyle = r.c; x.lineWidth = 2; x.beginPath(); x.arc(r.x, r.y, 2 + r.r * q, 0, 7); x.stroke(); x.globalAlpha = 1; x.lineWidth = 1; return true; });
+      if (frost > 0) { frost -= dt; x.fillStyle = '#ffffff'; for (var sn = 0; sn < 60; sn++) x.fillRect((sn * 53 + time * 20 | 0) % BW, (sn * 97 + time * 130 | 0) % BH, 2, 2); }
+      if (party > 0) { party -= dt; if (won && Math.random() < dt * 7) { var fx = 20 + Math.random() * (BW - 40), fy = 30 + Math.random() * BH * 0.55; burst(fx, fy, ['#ffd35a', '#ff4d6d', '#5ff0d8', '#d98bff', '#7ee06a'][Math.random() * 5 | 0], 34, 75); burst(fx, fy, '#ffffff', 8, 35); } if (!won && Math.random() < dt * 8) burst(BW / 2, BH - 8, '#ff4d6d', 10, 70); }
+      if (quake > 0) { quake -= dt; shake = Math.max(shake, 0.25); }
+      if (s.aiming && s.hover) ring(PX(s.hover.x + 0.5), PY(s.hover.y + 0.5), L.POWERS.meteor.radius * S, '#ff8a45');
       bits = bits.filter(function (b) { b.t += dt; if (b.t > b.life) return false; b.vy += 120 * dt; b.x += b.vx * dt; b.y += b.vy * dt; x.fillStyle = b.c; x.fillRect(Math.round(b.x), Math.round(b.y), b.s, b.s); return true; });
       if (hurt > 0) { x.globalAlpha = hurt * 0.35; x.fillStyle = '#ff2050'; x.fillRect(0, BH - 60, BW, 60); x.globalAlpha = 1; }
 
@@ -133,7 +148,7 @@
     }
     function cell(cx, cy) { var b = view.getBoundingClientRect(), px = ((cx - b.left) * dpr - ox) / scale, py = ((cy - b.top) * dpr - oy) / scale - TOP, i = Math.floor(px / S), j = Math.floor(py / S); return i >= 0 && j >= 0 && i < W && j < H ? { x: i, y: j } : null; }
     function where(i, j) { var b = view.getBoundingClientRect(); return [b.left + (ox + (i + 0.5) * S * scale) / dpr, b.top + (oy + (TOP + (j + 0.5) * S) * scale) / dpr]; }
-    return { resize: resize, frame: frame, shot: shot, pop: pop, leak: leak, reset: reset, cell: cell, where: where };
+    return { resize: resize, frame: frame, shot: shot, pop: pop, leak: leak, reset: reset, meteor: meteor, impact: impact, nova: nova, quake: function () { quake = 1; }, celebrate: function (yes) { won = yes; party = 6; }, cell: cell, where: where };
   }
 
   var pics = {};
