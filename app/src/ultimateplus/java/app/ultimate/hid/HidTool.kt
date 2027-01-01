@@ -69,6 +69,7 @@ import kotlin.math.hypot
 /** Keyboard & mouse: this phone (and your watch through it) as a Bluetooth keyboard and mouse for any computer, TV or headset. */
 class HidTool(context: android.content.Context) : Tool {
     private val link = HidLink.get(context)
+    init { app.ultimate.board.BoardLinks.type = { text -> if (link.state.value.connected == null) false else { link.type(text); true } } }
     override val id = "hid"
     override val title = "Keyboard & mouse"
     override val tagline = "Your phone as a keyboard and trackpad for any computer, TV or headset"

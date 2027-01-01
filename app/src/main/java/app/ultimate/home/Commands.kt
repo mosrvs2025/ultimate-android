@@ -78,6 +78,7 @@ object Commands {
         listOf("walkie talkie", "walkie-talkie", "walkie", "talk to my other phone", "intercom", "push to talk", "radio") to Action("walkie", "Hold and talk to your other phones", "Walkie-talkie", "walkie"),
         listOf("inner light", "lumenate", "strobe", "closed eye patterns", "light meditation", "slow light") to Action("inner-light", "See patterns with your eyes closed", "Inner light", "inner-light"),
         listOf("motion by radio", "wifi motion", "wi-fi motion", "motion sensing", "motion sensor", "wifi camera", "is someone moving") to Action("stir", "Feel someone move between two phones", "Motion by radio", "stir"),
+        listOf("board", "whiteboard", "white board", "miro", "mind map board", "sticky notes", "brainstorm", "new board", "open my board") to Action("board", "An endless whiteboard, also on your computer", "Board", "board"),
         listOf("morse", "morse code", "sos", "flashlight signal", "blink a message", "read morse") to Action("morse", "Send and read Morse with light, sound or taps", "Morse code", "morse"),
         listOf("tuner", "guitar tuner", "metronome", "bpm", "tempo", "beat") to Action("tuner", "Tune an instrument or keep the beat", "Tuner and metronome", "tuner"),
         listOf("old photo", "fix photo", "restore", "sharpen", "unblur", "blurry", "enlarge", "upscale", "faded", "enhance") to Action("photofix", "Fix an old or blurry picture", "Old photo fixer", "photofix"),

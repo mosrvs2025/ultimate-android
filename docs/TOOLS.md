@@ -1,6 +1,6 @@
 # Every tool
 
-**82** in Ultimate+, **60** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**83** in Ultimate+, **60** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -12,6 +12,7 @@
 | **Back up and restore** | Everything you'd miss, in one locked file | yes |
 | **Beat Blades** | Slice the beat of your own songs |  |
 | **Blueprint** | Record sound, video and changes in your surroundings | yes |
+| **Board** | An endless whiteboard that thinks with you, also on your computer's big screen |  |
 | **Capture** | Record your screen, or film with the screen off | yes |
 | **Charging animation** | What happens when you plug in | yes |
 | **Clean up** | Swipe, de-duplicate and free space | yes |
