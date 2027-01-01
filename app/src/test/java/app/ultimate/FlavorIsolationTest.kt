@@ -43,6 +43,25 @@ class FlavorIsolationTest {
         assertEquals(BuildConfig.FLAVOR == "ultimateplus", meshPresent)
     }
 
+    // Libraries bring this permission along: WebRTC did in the four small editions until 4.13 without anyone noticing.
+    @Test fun onlyTheOnlineEditionsAskForTheInternet() {
+        assertEquals(BuildConfig.FLAVOR in setOf("ultimateplus", "traffic"), "android.permission.INTERNET" in requested)
+    }
+
+    @Test fun squeezeAsksForNothingButRunningInTheBackground() {
+        if (BuildConfig.FLAVOR != "squeeze") return
+        // WAKE_LOCK, boot and network state come with Android's background-work library.
+        val allowed = listOf("POST_NOTIFICATIONS", "FOREGROUND_SERVICE", "FOREGROUND_SERVICE_DATA_SYNC", "WAKE_LOCK", "RECEIVE_BOOT_COMPLETED")
+            .map { "android.permission.$it" } + "${ctx.packageName}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
+        assertEquals(emptySet<String>(), requested - allowed.toSet())
+    }
+
+    // MediaPipe would send Google figures about its own use through this. Zero telemetry means it is not there.
+    @Test fun nothingIsRegisteredThatUploadsUsageStatistics() {
+        val gone = ComponentName(ctx.packageName, "com.google.android.datatransport.runtime.backends.TransportBackendDiscovery")
+        assertTrue(runCatching { ctx.packageManager.getServiceInfo(gone, PackageManager.GET_META_DATA) }.isFailure)
+    }
+
     @Test fun cloudBackupStaysDisabledInEveryEdition() {
         assertEquals(0, ctx.applicationInfo.flags and ApplicationInfo.FLAG_ALLOW_BACKUP)
     }

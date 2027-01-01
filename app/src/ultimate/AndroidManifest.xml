@@ -89,6 +89,11 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <application android:requestLegacyExternalStorage="true">
+        <!-- MediaPipe (hand and face tracking) queues statistics about its own use for Google. This is the part that sends them;
+             without it the library throws each batch away. Never take this line out. -->
+        <service android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery" tools:node="remove" />
+        <!-- On big screens Android 16 ignores a page that holds the screen still (Skate, One Glass, Touch Bar). They still need to. -->
+        <property android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" android:value="true" />
         <!-- Ultimate's home screen. Android only uses it after you choose it as your home app (Home screen tool), and you can switch back any time. -->
         <!-- The voice helper: a card over whatever is open. It uses the microphone only while it is on screen. It becomes the phone's
              assistant only if the user picks it in Android's settings. -->

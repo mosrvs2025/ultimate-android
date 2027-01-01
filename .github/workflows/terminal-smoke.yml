@@ -23,7 +23,7 @@ jobs:
           log-accepted-android-sdk-licenses: false
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.14.3'
       - name: Fetch the object detector model (road watch)
         run: |
           mkdir -p app/src/vision/assets

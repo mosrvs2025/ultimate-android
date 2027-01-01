@@ -9,6 +9,9 @@
     </queries>
 
     <!-- Deliberately no INTERNET permission: Ultimate cannot talk to the network. -->
+    <!-- Libraries ask for it in their own manifests (WebRTC did, in every small edition until 4.13), so it is taken out here. The two
+         editions that go online put it back with tools:node="replace". -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <!-- Edition-specific pieces (app listing permission, share targets) live in src/<edition>/AndroidManifest.xml. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

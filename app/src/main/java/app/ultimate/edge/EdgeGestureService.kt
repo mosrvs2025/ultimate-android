@@ -436,6 +436,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 return super.dispatchKeyEvent(event)
             }
         }.apply {
+            onBackGesture(this) { (onBack ?: ::closePanel)() }
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)
             addView(compose)
         }
@@ -444,6 +445,17 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
                 else WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN
         }
         if (runCatching { wm.addView(view, p) }.isSuccess) { panel = view; panelOwner = owner } else owner.stop()
+    }
+
+    /** Apps for Android 16 get no Back key, only this. A window of our own has to ask for it once it is on screen. */
+    private fun onBackGesture(view: android.view.View, back: () -> Unit) {
+        if (Build.VERSION.SDK_INT < 33) return
+        view.addOnAttachStateChangeListener(object : android.view.View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: android.view.View) {
+                v.findOnBackInvokedDispatcher()?.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, android.window.OnBackInvokedCallback { back() })
+            }
+            override fun onViewDetachedFromWindow(v: android.view.View) {}
+        })
     }
 
     private var shadePull: ShadePull? = null
@@ -474,6 +486,7 @@ class EdgeGestureService : AccessibilityService(), EdgeActions.Ui {
             softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
             if (blur && Build.VERSION.SDK_INT >= 31) { this.flags = this.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND; blurBehindRadius = 0 }
         }
+        onBackGesture(view) { pull.close() }
         view.setViewTreeLifecycleOwner(owner); view.setViewTreeSavedStateRegistryOwner(owner); view.setViewTreeViewModelStoreOwner(owner)
         view.addView(ComposeView(this).apply {
             setViewTreeLifecycleOwner(owner); setViewTreeSavedStateRegistryOwner(owner); setViewTreeViewModelStoreOwner(owner)

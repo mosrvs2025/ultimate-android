@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "app.ultimate.wear"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         // The same application ID and signing key as Ultimate+ on the phone: Wear OS only lets an app talk to its own
         // counterpart, and this is how the two recognise each other.
         applicationId = "app.ultimate.plus"
         minSdk = 30
-        targetSdk = 35
+        targetSdk = 36
         // The watch is its own install on its own device, so it keeps its own version.
         versionCode = 62
         versionName = "1.61.0"

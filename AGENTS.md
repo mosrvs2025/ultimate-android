@@ -52,6 +52,7 @@ As of **4.13.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
+| **Google Play**: Squeeze first (SDK 36, `.aab` from `release.yml`). Then a `play` edition of Ultimate+ | `claude/play-groundwork`, [PLAY_STORE.md](docs/PLAY_STORE.md) | Not tried on a phone on Android 16 |
 | **Living Frame**: a spare phone shows pictures, the sky and your stars; other phones send pictures to it, the watch turns through them (`frame/`) | `claude/living-frame` | 3.89.0. Not tried on a phone yet |
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |

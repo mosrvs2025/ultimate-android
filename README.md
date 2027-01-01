@@ -137,7 +137,7 @@ The offline editions have no `INTERNET` permission, so they cannot reach the net
 ## Build it yourself
 
 ```sh
-export ANDROID_HOME=/path/to/android-sdk   # JDK 21, Gradle 8.9, platform 35
+export ANDROID_HOME=/path/to/android-sdk   # JDK 21, Gradle 8.14, platform 36
 gradle :app:testUltimateDebugUnitTest
 gradle :app:assembleRelease                # every edition
 ```

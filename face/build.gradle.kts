@@ -4,11 +4,11 @@ plugins { id("com.android.application") }
 // It travels inside the watch app, which hands it to Android's installer when you tap "Get the watch face".
 android {
     namespace = "app.ultimate.face"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
         applicationId = "app.ultimate.face"
         minSdk = 34
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 5
         versionName = "1.4.0"
     }
