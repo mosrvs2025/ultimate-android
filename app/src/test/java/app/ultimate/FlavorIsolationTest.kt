@@ -87,7 +87,7 @@ class FlavorIsolationTest {
         // 2.75.0: the Schedule card reads the calendar (read only, asked on tap) in the two full editions only.
         assertEquals("READ_CALENDAR only where the launcher's Schedule card is", BuildConfig.FLAVOR in setOf("ultimate", "ultimateplus"), "android.permission.READ_CALENDAR" in requested)
         assertFalse("never WRITE_CALENDAR", "android.permission.WRITE_CALENDAR" in requested)
-        assertTrue("USE_BIOMETRIC (normal permission) backs the optional You app lock in 2.65.0", "android.permission.USE_BIOMETRIC" in requested)
+        assertEquals("USE_BIOMETRIC backs the journal and private-people locks; Squeeze has neither", BuildConfig.FLAVOR != "squeeze", "android.permission.USE_BIOMETRIC" in requested)
         assertFalse("READ_HEALTH_DATA_HISTORY is not requested in 1B", "android.permission.health.READ_HEALTH_DATA_HISTORY" in requested)
     }
 

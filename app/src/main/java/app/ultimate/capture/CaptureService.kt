@@ -31,6 +31,7 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.view.Display
+import android.view.Surface
 import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -203,7 +204,7 @@ class CaptureService : LifecycleService() {
     private fun camera(p: ProcessCameraProvider, sound: Boolean) {
         val q = when (look.cameraSharp) { Sharp.Full -> Quality.UHD; Sharp.Normal -> Quality.FHD; Sharp.Small -> Quality.HD }
         val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD))).build()
-        val turn = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
+        val turn = getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
         val vc = VideoCapture.Builder(recorder).setTargetRotation(turn).build()
         p.unbindAll(); p.bindToLifecycle(this, if (look.front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA, vc)
         val to = MediaStoreOutputOptions.Builder(contentResolver, MediaStore.Video.Media.EXTERNAL_CONTENT_URI).setContentValues(Capture.values(Mode.Camera)).build()
