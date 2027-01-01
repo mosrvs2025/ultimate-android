@@ -307,6 +307,13 @@ function paint(now) {
 requestAnimationFrame(paint);
 
 if (guest) { ['bots', 'levels', 'invite', 'start'].forEach(function (i) { $(i).hidden = true; }); $('wait').hidden = false; connect(); } else lobby();
+// The watch: the cheapest creature, or the dearest there is gold for.
+window.lanefallWatch = function (what) {
+  if (!g) return;
+  var p = g.players[me.seat], best = 'mite';
+  if (what === 'big') for (var k in L.CREEPS) if (g.t >= L.CREEPS[k].at && p.gold >= L.CREEPS[k].cost && L.CREEPS[k].cost > L.CREEPS[best].cost) best = k;
+  if (p.gold >= L.CREEPS[best].cost) { order({ c: 'send', kind: best }); toast('Your watch sent: ' + L.CREEPS[best].name); } else toast('Not enough gold to send yet');
+};
 window.__lanefall = { state: function () { return { g: g, me: me, friends: friends }; } };
 </script>
 </body>
