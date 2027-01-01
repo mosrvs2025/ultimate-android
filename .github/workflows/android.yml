@@ -12,7 +12,8 @@ concurrency:
 jobs:
   android:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    # It had grown to 48 minutes; a run with nothing cached goes past 50.
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
