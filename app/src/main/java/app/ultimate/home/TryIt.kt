@@ -23,7 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
-        "4.13.0" to listOf("board#board|Double-tap to add a note, then add a branch from it", "board#board|Tap Computer at the top", "", "watch|Update the watch app and open Board on the watch"),
+        "4.13.0" to listOf("board#board|Open Board, draw a rough box, then try Tidy up on it", "board#board|Tap Computer at the bottom", "", "watch|Start Present on the board, then open Board on the watch"),
         "4.12.0" to listOf("hid#touchbar|Connect your computer, then tap Touch Bar", "", "watch|Update the watch app, open Trackpad and tap with two fingers"),
         "4.11.0" to listOf("models#ears|Find my ears in the list and get them over Wi-Fi", "", "watch|Update the watch app, open Breathe and start"),
         "4.10.0" to listOf("inner-light|Pick one and press Start", "", "", "inner-light|Try Temple with headphones", "inner-light|Choose Music and low tone", "inner-light#inner-light-tell|After a session, tap anywhere and talk", "", "watch|Update the watch app, open Breathe and turn the crown"),

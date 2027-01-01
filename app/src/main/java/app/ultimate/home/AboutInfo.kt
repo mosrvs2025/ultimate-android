@@ -74,10 +74,10 @@ object Changelog {
 
     val entries = listOf(
         Entry("4.13.0", listOf(
-            "Board is an endless whiteboard: sticky notes, shapes, arrows that stay attached, pen, pictures, mind maps and frames you can present.",
-            "Work on it from your computer: tap Computer and type the address into a browser on the same Wi-Fi. If the phone is your computer's keyboard, it can type it for you. Nothing goes through the internet.",
-            "Moving from Miro: paste a list, or drop in a CSV export, and each line becomes a note. Boards stay on the phone and save as a picture.",
-            "New on the watch: Board turns through your frames, like a presentation clicker. Watch 1.61.0.",
+            "Board is a whiteboard that thinks with you: your Lumen canvas, built on Excalidraw, now inside the app and working offline. Sketch, drop notes, present frames.",
+            "Work on it from your computer: tap Computer and type the address into a browser on the same Wi-Fi, or let the phone type it. You draw on both at once, with no account and nothing through the internet.",
+            "It opens Excalidraw files and reads text out of pictures. Boards stay on the phone. Its AI only runs if you add your own key.",
+            "New on the watch: Board turns your slides while you present, like a clicker. Watch 1.61.0.",
         ), tries = listOf("board", "watch")),
         Entry("4.12.0", listOf(
             "Your phone is a Touch Bar for your computer. Open Keyboard & mouse, connect, and tap Touch Bar: Windows shortcuts, web, video and call keys, and sliders for volume, brightness and scrolling.",

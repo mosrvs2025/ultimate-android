@@ -3,6 +3,7 @@
 # - MediaPipe Hand Landmarker (Apache-2.0), for camera-assisted Echo calibration.
 # - Cactus Needle's engine, via fetch-needle.sh.
 # - TinyASR, the speech recognizer, built from source by fetch-tinyasr.sh (needs Rust).
+# - Board, the whiteboard, built from its own repository by fetch-board.sh (needs Node).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 mkdir -p app/src/vision/assets
@@ -31,6 +32,7 @@ mt=app/src/vision/assets/magic_touch.tflite
 echo "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25  $mt" | sha256sum -c --quiet -
 ./scripts/fetch-needle.sh
 ./scripts/fetch-tinyasr.sh
+./scripts/fetch-board.sh
 
 # Road signs (Ultimate+): PP-OCRv3's text finder and reader (Apache-2.0, PaddlePaddle), as packed for ONNX Runtime by RapidOCR.
 sg=app/src/ultimateplus/assets/signs

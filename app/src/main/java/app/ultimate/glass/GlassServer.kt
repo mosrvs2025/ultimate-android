@@ -40,7 +40,7 @@ object Socketry {
  * page on this phone ([hear] and [send]); this only carries short texts between the two.
  */
 class GlassServer(private val file: (String) -> Pair<String, ByteArray>?, private val hear: (from: Int, text: String) -> Unit, private val coming: (Int) -> Unit,
-    private val most: Int = MOST, private val limit: Int = Socketry.MOST, private val wanted: Int = PORT) {
+    private val most: Int = MOST, private val limit: Int = Socketry.MOST, private val wanted: Int = PORT, private val rooms: Boolean = false) {
     val code: String = SecureRandom().let { r -> String(CharArray(8) { ALPHABET[r.nextInt(ALPHABET.length)] }) }
     @Volatile private var socket: ServerSocket? = null
     val port get() = socket?.localPort ?: 0
@@ -54,7 +54,7 @@ class GlassServer(private val file: (String) -> Pair<String, ByteArray>?, privat
     fun stop() { runCatching { socket?.close() }; socket = null; for (g in guests.values) runCatching { g.s.close() }; guests.clear() }
 
     /** To guest [to], or to all when 0. A [moment] (where things are right now) may be left out when the Wi-Fi is slow; the next is newer anyway. */
-    fun send(to: Int, text: String, moment: Boolean) { val f = Socketry.frame(1, text.toByteArray()); for (g in guests.values) if (to == 0 || g.id == to) {
+    fun send(to: Int, text: String, moment: Boolean, except: Int = 0) { val f = Socketry.frame(1, text.toByteArray()); for (g in guests.values) if ((to == 0 || g.id == to) && g.id != except) {
         if (moment) { if (g.out.size < 6) g.out.offer(true to f) } else if (!g.out.offer(false to f)) runCatching { g.s.close() } } }
 
     private fun serve(c: Socket) { c.soTimeout = 10_000; c.tcpNoDelay = true; val input = BufferedInputStream(c.getInputStream()); val out = c.getOutputStream()
@@ -62,7 +62,7 @@ class GlassServer(private val file: (String) -> Pair<String, ByteArray>?, privat
         val first = lines.firstOrNull()?.split(' ') ?: return; val heads = lines.drop(1).associate { it.substringBefore(':').trim().lowercase() to it.substringAfter(':', "").trim() }; val path = first.getOrNull(1)?.substringBefore('?').orEmpty()
         if (first[0] != "GET" || !(path == "/$code" || path.startsWith("/$code/"))) return answer(out, 404, "text/plain", "Not here".toByteArray())
         val rest = path.removePrefix("/$code").trim('/')
-        if (rest != "ws") { val f = file(rest) ?: return answer(out, 404, "text/plain", "Not here".toByteArray()); return answer(out, 200, f.first, f.second) }
+        if (rest != "ws" && !(rooms && rest.startsWith("room/"))) { val f = file(rest) ?: return answer(out, 404, "text/plain", "Not here".toByteArray()); return answer(out, 200, f.first, f.second) }
         val key = heads["sec-websocket-key"]
         // Only the page this phone served may talk to it, not another website that is open in the same browser.
         if (key == null || heads["origin"]?.removePrefix("http://") != heads["host"]) return answer(out, 403, "text/plain", "Not here".toByteArray())

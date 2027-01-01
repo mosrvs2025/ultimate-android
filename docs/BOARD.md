@@ -1,23 +1,30 @@
 # Board
 
-An endless whiteboard, in Ultimate and Ultimate+ since 4.13.0. **Not tried on a phone yet.**
+An endless whiteboard, since 4.13.0, in Ultimate and Ultimate+. **Not tried on a phone yet.**
 
-- Sticky notes, text, boxes, circles and diamonds, arrows that stay attached, a pen, pictures.
-- **Mind maps:** pick a note and add a branch (Tab on a computer).
-- **Frames:** named areas that move with what is inside them, and play in order with ▶. The watch's Board page turns through them.
-- Templates: mind map, to-do board, look-back board. As many boards as you like, saved as you go.
-- Paste a list, or drop a CSV file, and each line or cell becomes a note. Save a board as a picture (PNG).
+It is **Lumen** ([mosrvs2025/excalidraw](https://github.com/mosrvs2025/excalidraw)), a canvas built on the Excalidraw component, running from inside the app: nothing is fetched to open it. `scripts/fetch-board.sh` builds it at a pinned commit; to bring in a newer Lumen, change the commit there and check Board again.
+
+You get Excalidraw's drawing, shapes, arrows, frames, libraries and files, and Lumen's own: several boards with history, cleaning up rough shapes, turning an outline into a diagram or mind map, Mermaid, charts from CSV, reading text from pictures, and presenting frames as slides.
 
 ## On your computer (Ultimate+)
 
-Tap **Computer** and type the address into a browser on the same Wi-Fi (or over your own Tailscale). The phone keeps the boards; the browser works on the one that is open. Nothing to install and nothing goes through the internet.
+Tap **Computer** and type the address into a browser on the same Wi-Fi (or over your own Tailscale). The phone is the only relay: both draw at once, with each other's pointer, and nothing goes through the internet. The board you shared is the one the computer gets; for another board, share that one.
 
-The address has a new code each time. Anyone who has it and can reach the phone can change the open board until you stop sharing or leave. It is plain HTTP on your own network, so do not use it on a network you do not trust.
+The address has a new code each time. Anyone who has it and can reach the phone can change that board until you stop sharing or leave. It is plain HTTP on your own network, so do not use it on a network you do not trust. In a plain-HTTP browser some things (installing it, the microphone) are not available.
 
-Keys: V select, H hand, N note, T text, R shape, A arrow, P pen, F frame, Tab branch, Ctrl+Z, Ctrl+Y, Ctrl+D, Delete. Space and drag to move, Ctrl and wheel to zoom.
+## Private by default
 
-## Not there yet, compared with Miro
+The app lets the page reach nothing outside the phone, except the four AI services (Anthropic, OpenAI, Google, OpenRouter), which are only called if you put your own key in ✦ settings and ask it for something. Ultimate (without internet) cannot reach them at all.
 
-No accounts or sharing across the internet, no comments, no tables or documents on the board, no import of a whole Miro board (copy its text, or use its CSV export for the words).
+## Watch
 
-Code: `assets/board-core.js` (rules), `assets/board.html` (page), `board/BoardTool.kt`, `board/BoardStore.kt`.
+Start **Present**, then the watch's **Board** page turns the slides.
+
+## Limits
+
+- Boards live inside the app (the page's own storage): clearing the app's data removes them. Export what matters.
+- The large Chinese font is left out; the phone's own is used.
+- Lumen's agent connection (MCP) needs its own helper and is not wired up here.
+- Saved files go to Downloads.
+
+Code: `board/BoardTool.kt` (the page, the relay, saving), `assets/board-bridge.js` (what joins Lumen to the phone).
