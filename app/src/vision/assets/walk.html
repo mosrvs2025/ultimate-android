@@ -1,0 +1,115 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Walk into a photo</title>
+<style>
+html,body{margin:0;height:100%;background:#07070c;overflow:hidden;font:600 14px system-ui;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%}
+#bar{position:fixed;left:0;right:0;bottom:14px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:0 10px}
+button{background:#1b1b2ecc;color:#fff;border:2px solid #ffffff30;border-radius:18px;padding:9px 14px;font:700 13px system-ui}
+button.on{border-color:#35e0c2;background:#12453e}
+#tip{position:fixed;top:12px;left:0;right:0;text-align:center;color:#ffffffb0;font-weight:500;font-size:13px}
+</style></head><body>
+<canvas id="c"></canvas><div id="tip">Drag to look around. Pinch to step in.</div><div id="bar"></div>
+<script>
+'use strict';
+const PHOTOS = /*PHOTOS*/[];
+const cv = document.getElementById('c'), gl = cv.getContext('webgl', {antialias: true});
+const VS = `attribute vec3 p; attribute vec2 t; uniform vec3 eye; uniform float aspect, photo, zoom; varying vec2 uv; varying float z;
+void main(){ vec3 q = p; q.z -= eye.z;
+  // Things nearer than the middle slide one way and farther things the other, as when you move your head.
+  vec2 s = q.xy - eye.xy * q.z * 0.5; float persp = 2.4 / (2.4 - q.z);
+  s *= persp * zoom; float fit = min(aspect / photo, 1.0) * 1.16;
+  gl_Position = vec4(s.x * fit * photo / aspect, s.y * fit, -q.z * 0.5, 1.0); uv = t; z = p.z; }`;
+const FS = `precision mediump float; uniform sampler2D img; uniform vec2 px; uniform float focus, blur, light; uniform vec2 lamp; varying vec2 uv; varying float z;
+void main(){ float r = blur * clamp(abs(z - focus) * 2.2 - 0.08, 0.0, 1.0) * 9.0; vec3 c = texture2D(img, uv).rgb;
+  if (r > 0.3) { for (int i = 1; i <= 16; i++) { float a = float(i) * 2.39996, d = sqrt(float(i) / 16.0) * r; c += texture2D(img, uv + vec2(cos(a), sin(a)) * d * px).rgb; } c /= 17.0; }
+  if (light > 0.0) { float d = distance(vec2(uv.x * px.y / px.x, uv.y), vec2(lamp.x * px.y / px.x, lamp.y));
+    float k = exp(-d * d * 7.0) * (0.35 + smoothstep(-0.25, 0.4, z)); c = c * (0.28 + 2.1 * k * vec3(1.0, 0.82, 0.6)); }
+  gl_FragColor = vec4(c, 1.0); }`;
+function sh(type, src){ const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog); gl.useProgram(prog);
+const U = n => gl.getUniformLocation(prog, n), A = n => gl.getAttribLocation(prog, n);
+const load = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+
+// A mesh of the photo pushed out by its depth. Where depth jumps, the front is cut and a filled-in back layer shows.
+function mesh(depth, w, h, cut) {
+  const NX = 260, NY = Math.max(2, Math.round(NX * h / w)), pos = [], uv = [], idx = [], ds = [];
+  for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) {
+    const u = i / NX, v = j / NY, d = depth[Math.min(h - 1, Math.round(v * (h - 1))) * w + Math.min(w - 1, Math.round(u * (w - 1)))];
+    ds.push(d); pos.push((u * 2 - 1), (1 - v * 2) * h / w * (w / h), (d - 0.45) * 0.75); uv.push(u, v);
+  }
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const a = j * (NX + 1) + i, b = a + 1, c = a + NX + 1, e = c + 1;
+    for (const t of [[a, c, b], [b, c, e]]) { const v = t.map(k => ds[k]); if (!cut || Math.max(...v) - Math.min(...v) < cut) idx.push(...t); }
+  }
+  const buf = (data, kind) => { const b = gl.createBuffer(); gl.bindBuffer(kind, b); gl.bufferData(kind, data, gl.STATIC_DRAW); return b; };
+  return { p: buf(new Float32Array(pos), gl.ARRAY_BUFFER), t: buf(new Float32Array(uv), gl.ARRAY_BUFFER), i: buf(new Uint16Array(idx), gl.ELEMENT_ARRAY_BUFFER), n: idx.length };
+}
+// What is behind the near things: their edges are painted over from the farther surroundings.
+function behind(rgb, depth, w, h) {
+  const R = Math.max(8, Math.round(w * 0.045)), far = new Float32Array(w * h), tmp = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 1; for (let k = -R; k <= R; k += 2) { const a = Math.min(w - 1, Math.max(0, x + k)); m = Math.min(m, depth[y * w + a]); } tmp[y * w + x] = m; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 1; for (let k = -R; k <= R; k += 2) { const a = Math.min(h - 1, Math.max(0, y + k)); m = Math.min(m, tmp[a * w + x]); } far[y * w + x] = m; }
+  const out = new Uint8ClampedArray(rgb), todo = new Uint8Array(w * h); let list = [];
+  for (let p = 0; p < w * h; p++) if (depth[p] - far[p] > 0.07) { todo[p] = 1; list.push(p); }
+  while (list.length) { const next = [], done = [];
+    for (const p of list) { const x = p % w, y = (p / w) | 0; let n = 0, r = 0, g = 0, b = 0;
+      for (const q of [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1]) if (q >= 0 && !todo[q]) { n++; r += out[q * 4]; g += out[q * 4 + 1]; b += out[q * 4 + 2]; }
+      if (n) { out[p * 4] = r / n; out[p * 4 + 1] = g / n; out[p * 4 + 2] = b / n; done.push(p); } else next.push(p); }
+    if (!done.length) break; for (const p of done) todo[p] = 0; list = next; }
+  const d = new Float32Array(w * h); for (let p = 0; p < w * h; p++) d[p] = depth[p] - far[p] > 0.07 ? far[p] : depth[p];
+  return { rgb: out, depth: d };
+}
+function fatten(d, w, h, r) { const a = new Float32Array(d.length), o = new Float32Array(d.length);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -r; k <= r; k++) m = Math.max(m, d[y * w + Math.min(w - 1, Math.max(0, x + k))]); a[y * w + x] = m; }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let m = 0; for (let k = -r; k <= r; k++) m = Math.max(m, a[Math.min(h - 1, Math.max(0, y + k)) * w + x]); o[y * w + x] = m; }
+  return o; }
+function texture(src) { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); return t; }
+
+let scene = null, look = { x: 0, y: 0 }, want = null, zoom = 1, focus = 0.2, blur = 0, light = 0, lamp = [0.4, 0.35], idle = 0;
+async function open(k) {
+  const P = PHOTOS[k], im = await load(P.img), dm = await load(P.depth);
+  const w = Math.min(640, im.width), h = Math.round(im.height * w / im.width);
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d', {willReadFrequently: true});
+  x.drawImage(dm, 0, 0, w, h); const dd = x.getImageData(0, 0, w, h).data, depth = new Float32Array(w * h); for (let p = 0; p < w * h; p++) depth[p] = dd[p * 4] / 255;
+  x.drawImage(im, 0, 0, w, h); const data = x.getImageData(0, 0, w, h), fat = fatten(depth, w, h, 3), back = behind(data.data, fat, w, h);
+  const bc = document.createElement('canvas'); bc.width = w; bc.height = h; bc.getContext('2d').putImageData(new ImageData(back.rgb, w, h), 0, 0);
+  scene = { front: mesh(fat, w, h, 0.16), back: mesh(back.depth, w, h, 0), tf: texture(im), tb: texture(bc), depth, w, h, photo: w / h };
+  focus = (depth[(h >> 1) * w + (w >> 1)] - 0.45) * 0.75;
+}
+function draw(m, tex) {
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.p); gl.enableVertexAttribArray(A('p')); gl.vertexAttribPointer(A('p'), 3, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ARRAY_BUFFER, m.t); gl.enableVertexAttribArray(A('t')); gl.vertexAttribPointer(A('t'), 2, gl.FLOAT, false, 0, 0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, m.i); gl.drawElements(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0);
+}
+function frame(t) {
+  const R = Math.min(2, devicePixelRatio || 1), W = innerWidth * R, H = innerHeight * R; if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  gl.viewport(0, 0, W, H); gl.clearColor(0.03, 0.03, 0.05, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST);
+  if (scene) {
+    const s = t / 1000; const goal = want || { x: Math.sin(s * 1.1) * 0.22, y: Math.cos(s * 0.8) * 0.12 };
+    look.x += (goal.x - look.x) * 0.12; look.y += (goal.y - look.y) * 0.12;
+    gl.uniform3f(U('eye'), look.x, look.y, 0); gl.uniform1f(U('aspect'), W / H); gl.uniform1f(U('photo'), scene.photo); gl.uniform1f(U('zoom'), zoom);
+    gl.uniform2f(U('px'), 1 / scene.w, 1 / scene.h); gl.uniform1f(U('focus'), focus); gl.uniform1f(U('blur'), blur); gl.uniform1f(U('light'), light); gl.uniform2f(U('lamp'), lamp[0], lamp[1]);
+    draw(scene.back, scene.tb); gl.clear(gl.DEPTH_BUFFER_BIT); draw(scene.front, scene.tf);
+  }
+  requestAnimationFrame(frame);
+}
+const fingers = new Map(); let pinch = 0;
+cv.onpointerdown = e => { fingers.set(e.pointerId, [e.clientX, e.clientY]); cv.setPointerCapture(e.pointerId); move(e); };
+function move(e) {
+  if (!fingers.has(e.pointerId)) return; fingers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (fingers.size > 1) { const [a, b] = [...fingers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = Math.max(1, Math.min(2.2, zoom * d / pinch)); pinch = d; return; }
+  const nx = e.clientX / innerWidth - 0.5, ny = e.clientY / innerHeight - 0.5; want = { x: nx * 0.8, y: -ny * 0.5 };
+  if (light && scene) lamp = [e.clientX / innerWidth, Math.max(0, Math.min(1, 0.5 + ny * innerHeight / (innerWidth / scene.photo)))];
+}
+cv.onpointermove = move;
+cv.onpointerup = cv.onpointercancel = e => { fingers.delete(e.pointerId); pinch = 0; if (!fingers.size) { clearTimeout(idle); idle = setTimeout(() => want = null, 1500); } };
+addEventListener('deviceorientation', e => { if (fingers.size || e.gamma == null) return; want = { x: Math.max(-0.4, Math.min(0.4, e.gamma / 60)), y: Math.max(-0.25, Math.min(0.25, (e.beta - 45) / 80)) }; });
+const bar = document.getElementById('bar');
+function button(name, act) { const b = document.createElement('button'); b.textContent = name; b.onclick = () => act(b); bar.appendChild(b); return b; }
+PHOTOS.forEach((p, i) => { const b = button(p.name, () => { [...bar.querySelectorAll('[data-p]')].forEach(x => x.classList.toggle('on', x === b)); zoom = 1; open(i); }); b.dataset.p = 1; if (!i) b.classList.add('on'); });
+button('Lens blur', b => { blur = blur ? 0 : 1; b.classList.toggle('on', !!blur); });
+button('Lantern', b => { light = light ? 0 : 1; b.classList.toggle('on', !!light); });
+open(0); requestAnimationFrame(frame);
+window.__walk = { set(x, y, z) { want = { x, y }; if (z) zoom = z; }, ready: () => !!scene, blur(v) { blur = v; }, light(v, p) { light = v; if (p) lamp = p; }, open: async k => { await open(k); } };
+</script></body></html>
