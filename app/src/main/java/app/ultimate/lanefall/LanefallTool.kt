@@ -32,14 +32,17 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.ultimate.BuildConfig
 import app.ultimate.board.addresses
+import app.ultimate.core.LibraryItem
 import app.ultimate.core.Tool
 import app.ultimate.core.ToolLaunch
 import app.ultimate.core.alive.Button
-import app.ultimate.core.ui.QrCode
+import app.ultimate.send.QrCode
 import app.ultimate.glass.GlassServer
 import app.ultimate.orb.Fresh
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
 private const val HOST = "lanefall.ultimate.local"
 
@@ -58,11 +61,15 @@ internal fun lanefallFile(c: Context, path: String): Pair<String, ByteArray>? = 
 class LanefallTool : Tool {
     override val id = "lanefall"
     override val title = "Lanefall"
-    override val description = "Tower battles: build a maze, send creatures, outlast the computer or your friends"
+    override val tagline = "Tower battles: build a maze, send creatures, outlast the computer or your friends"
     override val icon = Icons.Filled.SportsEsports
-
-    @Composable
-    override fun Content(launch: ToolLaunch, onExit: () -> Unit) = Game(onExit)
+    override val headline: StateFlow<String> = MutableStateFlow("Hold your lane")
+    override val library: StateFlow<List<LibraryItem>> = MutableStateFlow(emptyList())
+    override val acceptedMimePrefixes: List<String> = emptyList()
+    override fun opensOwnScreen(item: LibraryItem) = false
+    override suspend fun remove(id: String, deleteFile: Boolean) = true
+    override suspend fun refresh() = Unit
+    @Composable override fun Screen(onExit: () -> Unit, launch: ToolLaunch) = Game(onExit)
 }
 
 private class Bridge(private val invited: () -> Unit, private val buzzed: (Int) -> Unit) {
