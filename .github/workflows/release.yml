@@ -99,6 +99,7 @@ jobs:
             done
             size=$(unzip -l "$apk" | awk '/lib\/arm64-v8a\/libultimate_needle.so/ {print $1}')
             [ "${size:-0}" -gt 500000 ] || { echo "Local AI engine missing (stub library, ${size:-0} bytes) in $apk"; fail=1; }
+            unzip -l "$apk" | grep -q 'assets/lanefall-three.js' || { echo "three.js missing in $apk"; fail=1; }
             unzip -l "$apk" | grep -q 'assets/board/index.html' || { echo "Board missing in $apk"; fail=1; }
             unzip -l "$apk" | grep -q 'lib/arm64-v8a/libultimate_tinyasr.so' || { echo "Speech engine (TinyASR) missing in $apk"; fail=1; }
           done

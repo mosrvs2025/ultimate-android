@@ -43,12 +43,12 @@ import java.io.ByteArrayInputStream
 
 private const val HOST = "lanefall.ultimate.local"
 
-/** The game's two files. A friend's browser may fetch these and nothing else. */
+/** The game's own files. A friend's browser may fetch these and nothing else. */
 internal fun lanefallFile(c: Context, path: String): Pair<String, ByteArray>? = when (path) {
     "", "lanefall.html" -> "text/html; charset=utf-8" to "lanefall.html"
-    "lanefall-core.js" -> "text/javascript; charset=utf-8" to path
+    "lanefall-core.js", "lanefall-pixel.js", "lanefall-3d.js", "lanefall-three.js" -> "text/javascript; charset=utf-8" to path
     else -> null
-}?.let { (type, name) -> type to c.assets.open(name).use { it.readBytes() } }
+}?.let { (type, name) -> runCatching { type to c.assets.open(name).use { it.readBytes() } }.getOrNull() }
 
 /**
  * Lanefall: wall your lane into a maze of towers and send creatures into your neighbour's. Against the computer, or

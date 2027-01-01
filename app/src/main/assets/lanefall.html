@@ -33,7 +33,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 #tabs{display:flex;gap:6px;padding:6px 10px 0}#tabs button{flex:1;padding:7px}
 #bar{display:grid;gap:6px;padding:8px 10px 10px;grid-template-columns:repeat(4,1fr);height:182px;align-content:start;overflow:hidden}
 .card{padding:4px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:1.15;height:80px;overflow:hidden}
-.card b{font-size:12px}.card .c{color:#ffd166}.card .p{color:#7df3a0;font-size:11px}.card canvas{position:static;width:24px;height:24px;flex:none}
+.card b{font-size:12px}.card .c{color:#ffd166}.card .p{color:#7df3a0;font-size:11px}.card img{width:40px;height:34px;object-fit:contain;flex:none;pointer-events:none}#field canvas{border-radius:0}
 #bar .wide{grid-column:1/-1;text-align:center}
 #over{position:absolute;inset:0;background:#0d1020e0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
 #over.show{display:flex}#over h2{font-size:32px}
@@ -45,6 +45,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
   <h1>Lanefall</h1>
   <p class="dim" id="blurb">Wall your lane into a maze of towers. Buy creatures and send them at your neighbour: every one raises your income. Last one standing wins.</p>
   <input id="name" maxlength="14" placeholder="Your name" aria-label="Your name">
+  <div class="row" id="styles"><button data-s="3d">3D</button><button data-s="pixel">Pixel art</button></div>
   <div id="seats"></div>
   <div class="row" id="bots"><button data-n="1" class="on">1 computer</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="0">None</button></div>
   <div class="row" id="levels"><button data-l="easy">Easy</button><button data-l="normal" class="on">Normal</button><button data-l="hard">Hard</button></div>
@@ -62,6 +63,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
   <div id="over"><h2 id="result"></h2><p class="dim" id="tally"></p><button class="big" id="again">Play again</button><button id="watch">Keep watching</button></div>
 </div>
 <script src="lanefall-core.js"></script>
+<script src="lanefall-three.js"></script>
+<script src="lanefall-3d.js"></script>
+<script src="lanefall-pixel.js"></script>
 <script>
 'use strict';
 var L = Lanefall, $ = function (id) { return document.getElementById(id); };
@@ -69,7 +73,13 @@ var phone = window.LanefallPhone, guest = !phone && location.protocol.indexOf('h
 var rand = function () { return Math.random().toString(36).slice(2, 10); };
 var me = { pid: rand() + rand(), tag: rand(), seat: 0 };
 try { var kept = JSON.parse(sessionStorage.getItem('lanefall') || 'null'); if (kept) me = kept; sessionStorage.setItem('lanefall', JSON.stringify(me)); } catch (e) {}
-var friends = [], bots = 1, level = 'normal', g = null, seats = [], view = 0, tab = 'build', picked = 'bolt', chosen = null, hover = null, shots = [], pops = [], toldOver = false, sock = null, lastSent = 0;
+var D = null, art = null, style = '3d';
+try { style = localStorage.getItem('lanefall-style') || '3d'; } catch (e) {}
+if (/[?&]pixel\b/.test(location.search)) style = 'pixel';
+try { if (style === '3d' && window.Lanefall3D) { D = Lanefall3D.create($('lane')); art = Lanefall3D; } } catch (e) {}
+if (!D) { var old = $('lane'), clean = old.cloneNode(); old.replaceWith(clean); D = LanefallPixel.create(clean); art = LanefallPixel; }
+[].forEach.call($('styles').children, function (b) { b.className = b.dataset.s === (art === window.Lanefall3D ? '3d' : 'pixel') ? 'on' : ''; b.onclick = function () { try { localStorage.setItem('lanefall-style', b.dataset.s); } catch (e) {} location.reload(); }; });
+var friends = [], bots = 1, level = 'normal', g = null, seats = [], view = 0, tab = 'build', picked = 'bolt', chosen = null, hover = null, toldOver = false, sock = null, lastSent = 0;
 try { $('name').value = localStorage.getItem('lanefall-name') || ''; } catch (e) {}
 
 function toast(t) { var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 1800); }
@@ -148,7 +158,7 @@ $('start').onclick = function () {
 $('again').onclick = function () { if (guest) return; g = null; show('lobby'); lobby(); announce(); };
 $('watch').onclick = function () { $('over').className = ''; toldOver = 2; };
 function show(id) { ['lobby', 'game'].forEach(function (s) { $(s).className = 'screen' + (s === id ? ' show' : ''); }); }
-function begin() { view = me.seat; toldOver = false; chosen = null; shots = []; pops = []; $('over').className = ''; $('again').hidden = guest; show('game'); bar(); size(); }
+function begin() { view = me.seat; toldOver = false; chosen = null; D.reset(); $('over').className = ''; $('again').hidden = guest; show('game'); bar(); size(); }
 
 /* ---------- time ---------- */
 var before = performance.now(), owed = 0, pile = [];
@@ -164,20 +174,18 @@ setInterval(function () {
 
 function effects(list) {
   list.forEach(function (e) {
-    if (e.e === 'shot' && e.p === view) shots.push({ e: e, t: 0 });
-    else if (e.e === 'pop' && e.p === view) pops.push({ x: e.x, y: e.y, t: 0, c: LOOK[e.k] });
-    else if (e.e === 'leak') { if (e.p === me.seat) { buzz(60); toast('One got through! −' + e.n + ' ♥'); } }
+    if (e.e === 'shot') { if (e.p === view) D.shot(e); }
+    else if (e.e === 'pop') { if (e.p === view) D.pop(e); }
+    else if (e.e === 'leak') { if (e.p === view) D.leak(e); if (e.p === me.seat) { buzz(60); toast('One got through! −' + e.n + ' ♥'); } }
     else if (e.e === 'pay' && e.p === me.seat) toast('+' + e.n + ' gold');
     else if (e.e === 'out') toast(g.players[e.p].name + ' is out');
   });
 }
 
 /* ---------- bars and numbers ---------- */
-var LOOK = { mite: '#8be36b', dash: '#ffd166', swarm: '#c9d1ff', shell: '#5fb3ff', moth: '#e29bff', mend: '#7df3e6', ox: '#ff9f6b', titan: '#ff5d73' };
-var TOWER = { bolt: '#ffd166', boom: '#ff9f6b', frost: '#7dd3fc', zap: '#c4a5ff' };
-function card(title, cost, extra, on, off, fn, colour, draw) {
+function card(title, cost, extra, on, off, fn, kind, lv) {
   var b = document.createElement('button'); b.className = 'card' + (on ? ' on' : ''); b.disabled = !!off;
-  var c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d'), 32, 32, 26); b.appendChild(c);
+  var c = document.createElement('img'); c.alt = ''; if (kind) c.src = art.icon(kind, lv || 0); else c.style.visibility = 'hidden'; b.appendChild(c);
   [['b', title, ''], ['span', cost, 'c'], ['span', extra, 'p']].forEach(function (r) { var e = document.createElement(r[0]); e.className = r[2]; e.textContent = r[1]; b.appendChild(e); });
   b.setAttribute('aria-label', title + ' ' + cost + ' ' + extra); b.dataset.id = title; b.onpointerdown = function (ev) { ev.preventDefault(); if (!b.disabled) fn(); }; return b;
 }
@@ -194,18 +202,18 @@ function bar() {
   if (p.dead) return say('Your lane fell. Tap a player above to watch.');
   if (tab === 'build' && t) {
     var T = L.TOWERS[t.k];
-    el.appendChild(card('Upgrade', t.lv < 2 ? '● ' + T.cost[t.lv + 1] : 'Top level', T.name + ' ' + (t.lv + 1), false, t.lv >= 2 || p.gold < T.cost[t.lv + 1], function () { order({ c: 'up', i: chosen }); }, null, function (x, cx, cy, r) { drawTower(x, cx, cy, r * 2, t.k, Math.min(2, t.lv + 1)); }));
-    el.appendChild(card('Sell', '+● ' + Math.floor(t.spent * 0.7), '', false, false, function () { order({ c: 'sell', i: chosen }); chosen = null; bar(); }, null, function (x, cx, cy, r) { drawTower(x, cx, cy, r * 2, t.k, t.lv); }));
-    el.appendChild(card('Done', '', '', false, false, function () { chosen = null; bar(); }, null, function () {}));
+    el.appendChild(card('Upgrade', t.lv < 2 ? '● ' + T.cost[t.lv + 1] : 'Top level', T.name + ' ' + (t.lv + 1), false, t.lv >= 2 || p.gold < T.cost[t.lv + 1], function () { order({ c: 'up', i: chosen }); }, t.k, Math.min(2, t.lv + 1)));
+    el.appendChild(card('Sell', '+● ' + Math.floor(t.spent * 0.7), '', false, false, function () { order({ c: 'sell', i: chosen }); chosen = null; bar(); }, t.k, t.lv));
+    el.appendChild(card('Done', '', '', false, false, function () { chosen = null; bar(); }));
     return say(T.hint + '.');
   }
   if (tab === 'build') {
-    Object.keys(L.TOWERS).forEach(function (k) { var T = L.TOWERS[k]; el.appendChild(card(T.name, '● ' + T.cost[0], '', picked === k, p.gold < T.cost[0] && picked !== k, function () { picked = k; barSig = ''; bar(); }, TOWER[k], function (x, cx, cy, r) { drawTower(x, cx, cy, r * 2, k, 0); })); });
+    Object.keys(L.TOWERS).forEach(function (k) { var T = L.TOWERS[k]; el.appendChild(card(T.name, '● ' + T.cost[0], '', picked === k, p.gold < T.cost[0] && picked !== k, function () { picked = k; barSig = ''; bar(); }, k)); });
     return say(L.TOWERS[picked].hint + '. Tap your lane to build, tap a tower to upgrade it.');
   }
   Object.keys(L.CREEPS).forEach(function (k) {
     var C = L.CREEPS[k], locked = g.t < C.at;
-    el.appendChild(card(C.name, locked ? 'in ' + clock(C.at - g.t) : '● ' + C.cost, '+' + C.income + ' income', false, locked || p.gold < C.cost, function () { order({ c: 'send', kind: k }); }, LOOK[k], function (x, cx, cy, r) { drawCreep(x, cx, cy, r * 0.8, k, 0); }));
+    el.appendChild(card(C.name, locked ? 'in ' + clock(C.at - g.t) : '● ' + C.cost, '+' + C.income + ' income', false, locked || p.gold < C.cost, function () { order({ c: 'send', kind: k }); }, k));
   });
 }
 [].forEach.call($('tabs').children, function (b) { b.onclick = function () { tab = b.dataset.t; chosen = null; [].forEach.call($('tabs').children, function (o) { o.className = o === b ? 'on' : ''; }); barSig = ''; bar(); }; });
@@ -222,7 +230,7 @@ function ui(now) {
     g.players.forEach(function (q, i) {
       var b = document.createElement('button'); b.className = 'rival' + (i === view ? ' view' : '') + (i === aim ? ' target' : '') + (q.dead ? ' dead' : '');
       var n = document.createElement('b'); n.textContent = i === me.seat ? 'Your lane' : q.name; var s = document.createElement('div'); s.textContent = '♥' + q.lives + '  +' + q.income; b.appendChild(n); b.appendChild(s); if (i === aim) { var to = document.createElement('em'); to.textContent = 'you send here'; b.appendChild(to); }
-      b.onclick = function () { view = i; chosen = null; shots = []; pops = []; rivalSig = ''; ui(true); }; $('rivals').appendChild(b);
+      b.onclick = function () { view = i; chosen = null; rivalSig = ''; ui(true); }; $('rivals').appendChild(b);
     });
   }
   bar();
@@ -234,75 +242,25 @@ function ui(now) {
   }
 }
 
-/* ---------- the picture ---------- */
-var cv = $('lane'), cx = cv.getContext('2d'), cell = 30, ox = 0, oy = 0, dpr = 1;
-function size() { var r = $('field').getBoundingClientRect(); dpr = Math.min(3, window.devicePixelRatio || 1); cv.width = r.width * dpr; cv.height = r.height * dpr; cell = Math.min((r.width - 16) / L.W, (r.height - 8) / L.H); ox = (r.width - cell * L.W) / 2; oy = (r.height - cell * L.H) / 2; }
+/* ---------- the picture: drawn by lanefall-3d.js or lanefall-pixel.js ---------- */
+function size() { var r = $('field').getBoundingClientRect(); D.resize(r.width, r.height, Math.min(2, window.devicePixelRatio || 1)); }
 new ResizeObserver(size).observe($('field'));
-function cellAt(ev) { var r = cv.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left - ox) / cell), y = Math.floor((ev.clientY - r.top - oy) / cell); return x >= 0 && y >= 0 && x < L.W && y < L.H ? { x: x, y: y } : null; }
-cv.addEventListener('pointerdown', function (ev) {
-  var c = cellAt(ev); if (!c || !g || view !== me.seat) return;
+$('lane').addEventListener('pointerdown', function (ev) {
+  var c = D.cell(ev.clientX, ev.clientY); if (!c || !g || view !== me.seat) return;
   var p = g.players[me.seat], i = String(c.y * L.W + c.x);
-  if (p.towers[i]) { chosen = i; if (tab !== 'build') $('tabs').children[0].onclick(); chosen = i; barSig = ''; bar(); return; }
+  if (p.towers[i]) { if (tab !== 'build') $('tabs').children[0].onclick(); chosen = i; barSig = ''; bar(); return; }
   chosen = null; if (tab !== 'build') return;
   var why = L.cannotBuild(g, me.seat, picked, c.x, c.y);
   if (why) toast(why); else order({ c: 'build', kind: picked, x: c.x, y: c.y });
   bar();
 });
-cv.addEventListener('pointermove', function (ev) { hover = ev.pointerType === 'mouse' ? cellAt(ev) : null; });
+$('lane').addEventListener('pointermove', function (ev) { hover = ev.pointerType === 'mouse' ? D.cell(ev.clientX, ev.clientY) : null; });
 addEventListener('keydown', function (e) { var k = Object.keys(L.TOWERS)[+e.key - 1]; if (k && g) { picked = k; chosen = null; $('tabs').children[0].onclick(); } });
-
-function drawTower(x, px, py, s, k, lv) {
-  var c = TOWER[k]; x.save(); x.translate(px, py);
-  x.fillStyle = '#2a3157'; x.beginPath(); x.roundRect(-s * 0.44, -s * 0.44, s * 0.88, s * 0.88, s * 0.2); x.fill();
-  x.fillStyle = c; x.strokeStyle = c; x.lineWidth = s * 0.08; x.lineCap = 'round'; x.beginPath();
-  if (k === 'bolt') { x.moveTo(0, -s * 0.3); x.lineTo(s * 0.22, s * 0.2); x.lineTo(-s * 0.22, s * 0.2); x.fill(); }
-  else if (k === 'boom') { x.arc(0, s * 0.03, s * 0.24, 0, 7); x.fill(); x.beginPath(); x.moveTo(s * 0.1, -s * 0.18); x.lineTo(s * 0.24, -s * 0.33); x.stroke(); }
-  else if (k === 'frost') { for (var a = 0; a < 3; a++) { x.moveTo(Math.cos(a * 1.047) * s * 0.28, Math.sin(a * 1.047) * s * 0.28); x.lineTo(-Math.cos(a * 1.047) * s * 0.28, -Math.sin(a * 1.047) * s * 0.28); } x.stroke(); }
-  else { x.moveTo(s * 0.08, -s * 0.32); x.lineTo(-s * 0.18, s * 0.06); x.lineTo(0, s * 0.04); x.lineTo(-s * 0.08, s * 0.32); x.lineTo(s * 0.2, -s * 0.07); x.lineTo(s * 0.01, -s * 0.05); x.fill(); }
-  x.fillStyle = '#fff'; for (var i = 0; i < lv; i++) { x.beginPath(); x.arc((i - (lv - 1) / 2) * s * 0.16, s * 0.34, s * 0.05, 0, 7); x.fill(); }
-  x.restore();
-}
-function drawCreep(x, px, py, r, k, t) {
-  x.save(); x.translate(px, py); x.fillStyle = LOOK[k];
-  var bob = Math.sin(t * 9 + px) * r * 0.08;
-  if (k === 'moth') { var f = Math.abs(Math.sin(t * 14)); [-1, 1].forEach(function (s) { x.beginPath(); x.ellipse(s * r * 0.75, -r * 0.1, r * 0.6 * (0.45 + f * 0.55), r * 0.45, s * 0.5, 0, 7); x.globalAlpha = 0.6; x.fill(); x.globalAlpha = 1; }); }
-  if (k === 'ox' || k === 'titan') { x.beginPath(); [-1, 1].forEach(function (s) { x.moveTo(s * r * 0.45, -r * 0.6); x.lineTo(s * r * 1.05, -r * 1.05); x.lineTo(s * r * 0.85, -r * 0.25); }); x.fill(); }
-  x.beginPath(); x.ellipse(0, bob, r * (k === 'dash' ? 0.7 : 0.9), r * (k === 'dash' ? 1 : 0.85), 0, 0, 7); x.fill();
-  if (k === 'shell') { x.strokeStyle = '#ffffffaa'; x.lineWidth = r * 0.18; x.beginPath(); x.arc(0, bob, r * 0.62, 3.4, 6); x.stroke(); }
-  if (k === 'mend') { x.fillStyle = '#fff'; x.fillRect(-r * 0.09, -r * 0.62 + bob, r * 0.18, r * 0.48); x.fillRect(-r * 0.24, -r * 0.47 + bob, r * 0.48, r * 0.18); }
-  x.fillStyle = '#10132a'; [-0.3, 0.3].forEach(function (s) { x.beginPath(); x.arc(s * r, r * 0.22 + bob, r * 0.15, 0, 7); x.fill(); });
-  x.restore();
-}
-var at = {}, last = performance.now();
+var last = performance.now();
 function paint(now) {
   requestAnimationFrame(paint);
   var dt = Math.min(0.1, (now - last) / 1000); last = now;
-  if (!g) return;
-  var p = g.players[view]; cx.setTransform(dpr, 0, 0, dpr, 0, 0); cx.clearRect(0, 0, cv.width, cv.height);
-  var X = function (x) { return ox + x * cell; }, Y = function (y) { return oy + y * cell; };
-  for (var y = 0; y < L.H; y++) for (var x = 0; x < L.W; x++) { cx.fillStyle = y === 0 ? '#2b1d33' : y === L.H - 1 ? '#3a1d2b' : (x + y) % 2 ? '#161a30' : '#181d35'; cx.fillRect(X(x), Y(y), cell + 0.5, cell + 0.5); }
-  cx.fillStyle = '#ffffff55'; cx.font = '600 ' + cell * 0.38 + 'px system-ui'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
-  cx.fillText('▼ they come in here ▼', X(L.W / 2), Y(0.5)); cx.fillText(view === me.seat ? 'your door' : p.name + '’s door', X(L.W / 2), Y(L.H - 0.5));
-  for (var i in p.towers) drawTower(cx, X(i % L.W + 0.5), Y(((i / L.W) | 0) + 0.5), cell, p.towers[i].k, p.towers[i].lv);
-  var ring = null;
-  if (view === me.seat && chosen !== null && p.towers[chosen]) ring = { x: chosen % L.W + 0.5, y: ((chosen / L.W) | 0) + 0.5, r: L.TOWERS[p.towers[chosen].k].range[p.towers[chosen].lv] };
-  else if (view === me.seat && hover && tab === 'build' && !p.towers[hover.y * L.W + hover.x]) { ring = { x: hover.x + 0.5, y: hover.y + 0.5, r: L.TOWERS[picked].range[0] }; cx.globalAlpha = 0.5; drawTower(cx, X(ring.x), Y(ring.y), cell, picked, 0); cx.globalAlpha = 1; }
-  if (ring) { cx.strokeStyle = '#ffffff55'; cx.lineWidth = 1.5; cx.beginPath(); cx.arc(X(ring.x), Y(ring.y), ring.r * cell, 0, 7); cx.stroke(); }
-  var seen = {};
-  p.creeps.forEach(function (c) {
-    var a = at[c.id] || (at[c.id] = { x: c.x, y: c.y }), k = guest ? Math.min(1, dt * 12) : 1; a.x += (c.x - a.x) * k; a.y += (c.y - a.y) * k; seen[c.id] = a;
-    if (a.y < -0.3) return;
-    var r = cell * (c.k === 'titan' ? 0.52 : c.k === 'ox' ? 0.42 : c.k === 'swarm' ? 0.18 : 0.3), px = X(a.x), py = Y(a.y);
-    drawCreep(cx, px, py, r, c.k, g.t);
-    if (c.slow > 0) { cx.strokeStyle = '#7dd3fc'; cx.lineWidth = 2; cx.beginPath(); cx.arc(px, py, r * 1.15, 0, 7); cx.stroke(); }
-    if (c.hp < c.max) { cx.fillStyle = '#0008'; cx.fillRect(px - r, py - r - 6, r * 2, 3); cx.fillStyle = '#7df3a0'; cx.fillRect(px - r, py - r - 6, r * 2 * Math.max(0, c.hp / c.max), 3); }
-  });
-  at = seen;
-  shots = shots.filter(function (s) { s.t += dt; var f = s.t / 0.14; if (f >= 1) return false; var e = s.e; cx.strokeStyle = TOWER[e.k]; cx.fillStyle = TOWER[e.k]; cx.globalAlpha = 1 - f * 0.6; cx.lineWidth = e.k === 'zap' ? 3 : 2;
-    if (e.k === 'boom') { cx.beginPath(); cx.arc(X(e.tx), Y(e.ty), cell * L.TOWERS.boom.splash * f, 0, 7); cx.stroke(); }
-    else { cx.beginPath(); cx.moveTo(X(e.x + (e.tx - e.x) * Math.max(0, f - 0.4)), Y(e.y + (e.ty - e.y) * Math.max(0, f - 0.4))); cx.lineTo(X(e.x + (e.tx - e.x) * Math.min(1, f + 0.4)), Y(e.y + (e.ty - e.y) * Math.min(1, f + 0.4))); cx.stroke(); }
-    cx.globalAlpha = 1; return true; });
-  pops = pops.filter(function (q) { q.t += dt; if (q.t > 0.35) return false; cx.fillStyle = q.c; cx.globalAlpha = 1 - q.t / 0.35; for (var a = 0; a < 6; a++) { cx.beginPath(); cx.arc(X(q.x) + Math.cos(a) * q.t * cell * 2.4, Y(q.y) + Math.sin(a) * q.t * cell * 2.4, cell * 0.07, 0, 7); cx.fill(); } cx.globalAlpha = 1; return true; });
+  if (g) D.frame(dt, { g: g, view: view, me: me.seat, chosen: chosen, hover: hover, picked: picked, tab: tab });
 }
 requestAnimationFrame(paint);
 
@@ -314,7 +272,7 @@ window.lanefallWatch = function (what) {
   if (what === 'big') for (var k in L.CREEPS) if (g.t >= L.CREEPS[k].at && p.gold >= L.CREEPS[k].cost && L.CREEPS[k].cost > L.CREEPS[best].cost) best = k;
   if (p.gold >= L.CREEPS[best].cost) { order({ c: 'send', kind: best }); toast('Your watch sent: ' + L.CREEPS[best].name); } else toast('Not enough gold to send yet');
 };
-window.__lanefall = { state: function () { return { g: g, me: me, friends: friends }; } };
+window.__lanefall = { three: function () { return D; }, state: function () { return { g: g, me: me, friends: friends }; } };
 </script>
 </body>
 </html>

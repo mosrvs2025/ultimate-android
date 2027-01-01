@@ -33,6 +33,7 @@ echo "e24338a717c1b7ad8d159666677ef400babb7f33b8ad60c4d96db4ecf694cd25  $mt" | s
 ./scripts/fetch-needle.sh
 ./scripts/fetch-tinyasr.sh
 ./scripts/fetch-board.sh
+./scripts/fetch-three.sh
 
 # Road signs (Ultimate+): PP-OCRv3's text finder and reader (Apache-2.0, PaddlePaddle), as packed for ONNX Runtime by RapidOCR.
 sg=app/src/ultimateplus/assets/signs
