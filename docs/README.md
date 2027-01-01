@@ -14,6 +14,7 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 
 **Home:** [looks](LAUNCHER_LOOKS.md) · [Spaces](SPACES.md) · [Terminal](TERMINAL.md) · [a home that adapts](HOME_SCENES.md) · [the space on it](HOME_SPACE.md) · [each style's toy](HOME_TOYS.md) · [effects](EFFECTS.md) · [dock and live line](SMART_DOCK.md) · [slide through your day](DAY_SLIDE.md) · [ask your phone](ASK.md)
 
+| [Touch Bar](TOUCH_BAR.md) | The phone as a bar of shortcuts for a Windows computer |
 **Alfie:** [who he is](HELPER.md) · [talking to him](VOICE.md) · [asking him to make things](MAKE.md) · [his Lab](ALFIE_LAB.md) · [his ears](HOME_BASE_EARS.md) · [the AI on the phone](LOCAL_AI.md) · [charging](CHARGING_GLOW.md)
 
 **Senses:** [Inner Light](INNER_LIGHT.md) · [Sound sessions](SOUND_SESSIONS.md) · [Food](FOOD.md) · [Walkie-talkie and Morse](WALKIE.md) · [Motion by radio](STIR.md) · [Beat Blades](BLADES.md) · [One Glass](GLASS.md) · [Skate](SKATE.md) · [Echo](ECHO_RESEARCH.md) · [Air Band](AIR_STRINGS.md) · [Cymatics](CYMATICS.md) · [Room scan](SPATIAL_SCAN.md) · [World Scan](WORLD_SCAN.md) · [Movement](MOVEMENT.md) · [Places](IDENTITIES.md) · [where did I leave it?](LEFT.md) · [Blueprint](Blueprint.md) · [Hologram](HOLOGRAM.md)

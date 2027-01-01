@@ -1,8 +1,9 @@
 package app.ultimate.hid
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.pm.ActivityInfo
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -37,13 +38,15 @@ import app.ultimate.core.alive.FilterChip
 import app.ultimate.core.alive.TextButton
 import app.ultimate.orb.Fresh
 
+private tailrec fun Context.activity(): Activity? = when (this) { is Activity -> this; is ContextWrapper -> baseContext.activity(); else -> null }
+
 /** The whole screen as a Touch Bar: sideways, stays on, and remembers your layout and your own buttons. */
 @Composable
 internal fun TouchBarScreen(link: HidLink, onClose: () -> Unit) {
     val c = LocalContext.current; val view = LocalView.current; val s by link.state.collectAsState()
     val kept = remember { c.getSharedPreferences("touchbar", Context.MODE_PRIVATE) }
     var own by remember { mutableStateOf(TouchBar.read(kept.getString("own", null))) }; var at by remember { mutableIntStateOf(kept.getInt("at", 0)) }
-    DisposableEffect(Unit) { val a = c as? ComponentActivity; val was = a?.requestedOrientation; a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; view.keepScreenOn = true
+    DisposableEffect(Unit) { val a = c.activity(); val was = a?.requestedOrientation; a?.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE; view.keepScreenOn = true
         onDispose { a?.requestedOrientation = was ?: ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED; view.keepScreenOn = false } }
     BackHandler(onBack = onClose)
     TouchBarFace(s.connected?.name, at, { at = it; kept.edit().putInt("at", it).apply() }, own, { own = it; kept.edit().putString("own", TouchBar.save(it)).apply() },
