@@ -87,6 +87,7 @@ object Commands {
         listOf("models", "ai models", "downloads", "manage models", "model storage", "gemma", "delete model", "brain size") to Action("models", "See and manage AI models", "AI models", "models"),
         listOf("who said what", "speakers", "diarization", "tell voices apart") to Action("recorder", "See who said what in a recording", "Recorder", "recorder"),
         listOf("karaoke", "remove vocals", "vocal remover", "instrumental", "stems", "acapella", "take the voice out") to Action("karaoke", "Take the voice out of a song", "Karaoke", "karaoke"),
+        listOf("photo editor", "edit photo", "filters", "filter", "retouch", "enhance", "touch up", "blemish", "skin", "makeup", "blur background", "hypic") to Action("retouch", "Edit a photo: enhance, filters, touch-ups", "Photo editor", "retouch"),
         listOf("cut out", "cutout", "remove background", "background remover", "erase", "eraser", "magic eraser", "remove object", "remove person", "photo sticker") to Action("cutout", "Cut out or erase in a photo", "Cut out and erase", "cutout"),
         listOf("scan document", "scanner", "scan paper", "scan a page", "pdf", "merge pdf", "split pdf", "sign", "signature", "receipt", "letter", "form") to Action("paper", "Scan paper or work on a PDF", "Scan and PDF", "paper"),
         listOf("photo", "picture", "image", "crop", "resize", "jpeg", "webp", "exif") to Action("photos", "Fix up photos", "Photos", "photos"),
