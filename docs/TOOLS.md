@@ -1,6 +1,6 @@
 # Every tool
 
-**83** in Ultimate+, **60** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
+**84** in Ultimate+, **61** in Ultimate, which has no internet permission. Made by `scripts/tools-md.py` from the app itself; don't edit it by hand.
 
 | Tool | What it says it does | Also in Ultimate |
 | --- | --- | --- |
@@ -12,7 +12,7 @@
 | **Back up and restore** | Everything you'd miss, in one locked file | yes |
 | **Beat Blades** | Slice the beat of your own songs |  |
 | **Blueprint** | Record sound, video and changes in your surroundings | yes |
-| **Board** | An endless whiteboard that thinks with you, also on your computer's big screen |  |
+| **Board** | An endless whiteboard that thinks with you, also on your computer's big screen | yes |
 | **Capture** | Record your screen, or film with the screen off | yes |
 | **Charging animation** | What happens when you plug in | yes |
 | **Clean up** | Swipe, de-duplicate and free space | yes |
@@ -36,6 +36,7 @@
 | **Keepsakes** | Moments you saved, still beating | yes |
 | **Keyboard** | Your own keyboard, in every app | yes |
 | **Keyboard & mouse** | Your phone as a keyboard and trackpad for any computer, TV or headset |  |
+| **Lanefall** | Tower battles: build a maze, send creatures, outlast the computer or your friends |  |
 | **Living Frame** | A phone on its charger becomes a picture frame you can send photos to | yes |
 | **Morse code** | Send words with light, sound or buzzes, and read them back with the microphone or camera. No network needed | yes |
 | **Motion by radio** | Two phones lie still and notice someone moving between them, without a camera. An experiment |  |
