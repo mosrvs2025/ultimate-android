@@ -256,7 +256,7 @@
       burst(at, 0xffa040, 26, 2.6, 0.34); burst(at, 0xfff0b0, 10, 1.5, 0.28);
       var f1 = flare(0xffa850, 0.5); f1.position.copy(at); add(f1, 0.22, function (f) { f1.scale.setScalar(0.5 + f * 1.4); f1.material.opacity = (1 - f) * 0.8; });
       var wave = new THREE.Mesh(new THREE.RingGeometry(0.9, 1, 48), new THREE.MeshBasicMaterial({ color: 0xffb060, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); wave.rotation.x = -Math.PI / 2; wave.position.set(at.x, 0.06, at.z);
-      add(wave, 0.3, function (f) { wave.scale.setScalar(0.2 + f * L.TOWERS.boom.splash * 0.8); wave.material.opacity = (1 - f) * 0.45; }, function () { wave.geometry.dispose(); wave.material.dispose(); });
+      add(wave, 0.3, function (f) { wave.scale.setScalar(0.2 + f * L.TOWERS.boom.splash * 0.65); wave.material.opacity = (1 - f) * 0.22; }, function () { wave.geometry.dispose(); wave.material.dispose(); });
       shake = Math.max(shake, 0.05);
     }
     function pillar(at, color) {
@@ -307,7 +307,7 @@
       var at = new V((Math.random() - 0.5) * W, 2 + Math.random() * 3, (Math.random() - 0.5) * H * 0.7), c = [0xffd166, 0xff5d8a, 0x7df3e6, 0xc4a5ff, 0x7df3a0][Math.random() * 5 | 0];
       burst(at, c, 60, 3.2, 0.3); burst(at, 0xffffff, 14, 1.4, 0.2);
     }
-    function pop(e) { var big = e.k === 'titan' || e.k === 'ox', at = new V(X(e.x), e.k === 'moth' ? 0.95 : 0.35, Z(e.y)); fling(e); chunks(at, COL[e.k], big ? 16 : 5, big ? 0.13 : 0.06, big ? 2.6 : 1.7); wave(at.x, at.z, COL[e.k], big ? 1.8 : 0.7, 0.3); burst(at, COL[e.k], big ? 60 : 18, big ? 3.4 : 2, big ? 0.4 : 0.22); var s = flare(COL[e.k], 0.4); s.position.copy(at); add(s, 0.25, function (f) { s.scale.setScalar(0.4 + f * (big ? 3.5 : 1.3)); s.material.opacity = 1 - f; }); if (big) shake = 0.2; }
+    function pop(e) { var big = e.k === 'titan' || e.k === 'ox', at = new V(X(e.x), e.k === 'moth' ? 0.95 : 0.35, Z(e.y)); fling(e); chunks(at, COL[e.k], big ? 16 : 4, big ? 0.13 : 0.06, big ? 2.6 : 1.7); if (big) wave(at.x, at.z, COL[e.k], 1.8, 0.3); burst(at, COL[e.k], big ? 60 : 18, big ? 3.4 : 2, big ? 0.4 : 0.22); var s = flare(COL[e.k], 0.4); s.position.copy(at); add(s, 0.25, function (f) { s.scale.setScalar(0.4 + f * (big ? 3.5 : 1.3)); s.material.opacity = 1 - f; }); if (big) shake = 0.2; }
     function leak(e) { hurt = 1; shake = Math.max(shake, 0.28); chunks(new V(X(e.x), 0.7, H / 2 + 0.4), 0xff5d8a, 10, 0.1, 2); wave(0, H / 2 + 0.6, 0xff3060, 2.4, 0.5); burst(new V(X(e.x), 0.5, H / 2), 0xff3060, 30, 2.8, 0.3); }
 
     function bar() {
@@ -378,7 +378,9 @@
       if (want !== ghostKind) { if (ghost) scene.remove(ghost); ghost = null; ghostKind = want; if (want) { ghost = makeTower(want, 0); ghost.traverse(function (n) { if (n.isMesh) { n.material = n.material.clone(); n.material.transparent = true; n.material.opacity = 0.45; n.castShadow = false; } }); scene.add(ghost); } }
       if (ghost && at) ghost.position.set(X(at[0]), 0, Z(at[1]));
 
-      effects = effects.filter(function (e) { e.t += dt; var f = e.t / e.life; if (f >= 1) { scene.remove(e.o); if (e.done) e.done(); if (e.o.isSprite) e.o.material.dispose(); return false; } e.step(f, dt); return true; });
+      // One effect ending can start another (a shell landing), so the list is rebuilt rather than filtered in place.
+      var live = effects; effects = [];
+      live.forEach(function (e) { e.t += dt; var f = e.t / e.life; if (f >= 1) { scene.remove(e.o); if (e.done) e.done(); if (e.o.isSprite) e.o.material.dispose(); return; } e.step(f, dt); effects.push(e); });
       env.tick(time, hurt);
       if (party > 0) { party -= dt; if (Math.random() < dt * (won ? 7 : 0)) firework(); if (!won && Math.random() < dt * 6) chunks(new V(0, 0.9, H / 2 + 0.7), 0xff5d8a, 4, 0.12, 2.4); }
       if (quake > 0) { quake -= dt; shake = Math.max(shake, 0.12 * Math.abs(Math.sin(quake * 14))); }
@@ -397,7 +399,7 @@
     }
     /** Where a cell is on the screen (for tests). */
     function where(x, y) { var b = canvas.getBoundingClientRect(), v = new V(X(x + 0.5), 0.1, Z(y + 0.5)).project(camera); return [b.left + (v.x + 1) / 2 * b.width, b.top + (1 - v.y) / 2 * b.height]; }
-    return { resize: resize, frame: frame, shot: shot, pop: pop, leak: leak, reset: reset, meteor: meteor, impact: impact, nova: nova, intro: function () { intro = 1; }, quake: function () { quake = 1.1; }, celebrate: function (yes) { won = yes; party = 6; }, cell: cell, where: where, quality: function (low) { bloom.enabled = !low; r.shadowMap.enabled = !low; } };
+    return { resize: resize, frame: frame, pending: function () { return effects.length; }, shot: shot, pop: pop, leak: leak, reset: reset, meteor: meteor, impact: impact, nova: nova, intro: function () { intro = 1; }, quake: function () { quake = 1.1; }, celebrate: function (yes) { won = yes; party = 6; }, cell: cell, where: where, quality: function (low) { bloom.enabled = !low; r.shadowMap.enabled = !low; } };
   }
 
   /* ---------- pictures for the buttons, drawn from the same models ---------- */
