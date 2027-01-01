@@ -73,6 +73,12 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.14.0", listOf(
+            "New game: Lanefall. Wall your lane into a maze of towers, then send creatures at your neighbour. Every send raises your income. Play one to three computers.",
+            "Play friends: tap Invite, they scan the code and play in their own browser on your Wi-Fi or hotspot. No app, no account.",
+            "Two looks, 3D or pixel art, with meteor and freeze powers, boss warnings, combos, taunts, and sound and music made by the game.",
+            "New on the watch: send creatures from your wrist while your thumbs build. Watch 1.62.0.",
+        ), tries = listOf("lanefall", "watch")),
         Entry("4.13.0", listOf(
             "Board is a whiteboard that thinks with you: your Lumen canvas, built on Excalidraw, now inside the app and working offline. Sketch, drop notes, present frames.",
             "Work on it from your computer: tap Computer and type the address into a browser on the same Wi-Fi, or let the phone type it. You draw on both at once, with no account and nothing through the internet.",

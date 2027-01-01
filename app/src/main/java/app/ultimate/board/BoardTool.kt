@@ -106,7 +106,7 @@ internal fun saveToDownloads(c: Context, name: String, dataUrl: String): Boolean
 }.isSuccess
 
 /** Where a computer finds this phone: on the Wi-Fi, and on a private network of your own such as Tailscale. */
-private fun addresses(c: Context): List<String> = runCatching {
+internal fun addresses(c: Context): List<String> = runCatching {
     val cm = c.getSystemService(ConnectivityManager::class.java); val joined = cm.getLinkProperties(cm.activeNetwork)?.interfaceName
     val all = NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { n -> n.inetAddresses.toList().filterIsInstance<Inet4Address>().map { n.name to it.hostAddress!! } }
     val wifi = all.filter { (n, _) -> listOf("wlan", "ap", "swlan", "eth").any(n::startsWith) }.sortedBy { if (it.first == joined) 0 else 1 }.map { it.second }

@@ -11,8 +11,8 @@
 
 | | |
 | --- | --- |
-| Version | **4.13.0**, versionCode **321** (`app/build.gradle.kts`) |
-| Watch app | **1.61.0**, versionCode **62** (`wear/build.gradle.kts`) |
+| Version | **4.14.0**, versionCode **322** (`app/build.gradle.kts`) |
+| Watch app | **1.62.0**, versionCode **63** (`wear/build.gradle.kts`) |
 | Package | `app.ultimate.plus` (Ultimate+), `app.ultimate` (Ultimate, offline); other editions below |
 | SDK | minSdk 29 (Android 10), targetSdk 35, compileSdk 35 |
 | Signing certificate (SHA-256, public) | `d2143ab20357ef4678fe3e4f87197860b3e6121fc1342591993bf7b8086bfd7d` |
@@ -217,6 +217,8 @@ pictures and turns loose words into something to tap; it never acts. The edition
 **He knows himself** (3.84.0): `alfie/AppTalk.kt` tells the model which version he is, when it was installed, and which of the new things (`Fresh`, `Tries`) you used, haven't, or said were broken. Only when the talk is about that, or he brings it up when you are tired. Give every new `FreshThing` a `name`. Measured with `scripts/brain/news.py`. `orb/InTurn.kt` lets one bubble wait for the other, and `ThoughtBubble` keeps its window one size while it grows, because a window resized every frame flickers.
 
 **Finding by meaning** (3.87.0): `alfie/Meaning.kt` has the rules (pages cut in pieces, vectors in one byte each, what stands out near the best) and `MeaningIndex`, one file per source in `noBackupFilesDir/meanings`, keyed by a hash of each piece, so only new text is read and deleted text is forgotten. The model is EmbeddingGemma 2 Text 270M (165 MB, pinned by hash, downloaded only after a tap, Ultimate+), run by `src/vision/.../Meanings.kt` through `EmBridge.java`, closed 30 seconds after its last use. Something is always closest, also when you never wrote about it, so it is shown as "Close in meaning" and never called the answer. Tried with `scripts/brain/meaning.py`: 21 of 23 questions right first and 23 in the top three, where matching words found none. Not timed on our phones yet.
+
+**Lanefall** (4.14.0, both full editions; friends need Ultimate+): a lane tower-wars game in 3D or pixel art. Played in browsers here, including a second one joining over the network; not on a phone or watch yet.
 
 **Board** (4.13.0, both full editions; the computer view is Ultimate+): Lumen, a canvas on Excalidraw, inside the app and offline. Tried with the real build in two browsers against a stand-in for the phone; not on a phone yet.
 

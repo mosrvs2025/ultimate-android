@@ -1,6 +1,7 @@
 package app.ultimate.watch
 
 import app.ultimate.board.BoardLinks
+import app.ultimate.lanefall.LanefallLinks
 import app.ultimate.insights.WatchDrain
 import android.content.Context
 import app.ultimate.keeps.Keeps
@@ -100,6 +101,7 @@ object WatchLink {
         if (WatchGlance.receive(app, text)) return
         if (WatchActivity.receive(app, text)) return
         if (BoardLinks.receive(text)) return
+        if (LanefallLinks.receive(text)) return
         // The watch as a trackpad: allowed by the same "Watch controls the phone" switch as gestures and buttons.
         WatchPad.parse(text)?.let { m ->
             WatchPadControl.receive(app, m, enabled(app))?.let { reply -> sendToWatch(app, reply) }

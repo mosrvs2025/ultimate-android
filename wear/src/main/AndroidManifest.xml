@@ -91,6 +91,7 @@
         <activity android:name=".BreatheActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".TalkActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".BoardActivity" android:exported="false" android:taskAffinity="" />
+        <activity android:name=".LanefallActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".MorseActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".PulseActivity" android:exported="false" android:taskAffinity="" />
         <activity android:name=".SkateActivity" android:exported="false" android:taskAffinity="" />

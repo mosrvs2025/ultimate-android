@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Lanefall</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;user-select:none}
+body{background:#0d1020;color:#eef0ff;font:14px system-ui,sans-serif;height:100dvh;overflow:hidden}
+button{font:inherit;color:inherit;border:0;background:#222842;border-radius:14px;padding:10px 14px;cursor:pointer}
+button:disabled{opacity:.38}
+button.on{background:#5b5bd6}
+button.big{background:#5b5bd6;font-weight:700;font-size:17px;padding:14px}
+.screen{position:fixed;inset:0;display:none;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.screen.show{display:flex}
+#lobby{align-items:center;justify-content:safe center;gap:14px;padding:22px;overflow:auto;text-align:center}
+#lobby>*{width:100%;max-width:360px}
+h1{font-size:42px;letter-spacing:-1px;background:linear-gradient(90deg,#7df3e6,#a78bfa,#ff9f6b);-webkit-background-clip:text;color:transparent}
+.dim{color:#9aa0c0;font-size:13px;line-height:1.45}
+.row{display:flex;gap:8px}.row>button{flex:1}
+#seats{display:flex;flex-direction:column;gap:6px}
+.seat{display:flex;justify-content:space-between;background:#171b30;border-radius:12px;padding:10px 14px}
+input{font:inherit;color:inherit;background:#171b30;border:1px solid #333a5e;border-radius:12px;padding:11px;text-align:center;user-select:text}
+#hud{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;gap:8px;font-weight:700;font-size:16px;font-variant-numeric:tabular-nums}
+#hud .gold{color:#ffd166}#hud .lives{color:#ff7b93}#hud small{color:#9aa0c0;font-weight:500;font-size:12px}
+#pay{height:3px;background:#222842;margin:0 12px;border-radius:2px;overflow:hidden}#pay i{display:block;height:100%;background:#ffd166}
+#rivals{display:flex;gap:6px;padding:6px 12px;justify-content:center}
+.rival{background:#171b30;border:2px solid transparent;border-radius:12px;padding:5px 9px;font-size:12px;line-height:1.35;text-align:left;min-width:0;flex:1;max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rival.view{border-color:#7df3e6}.rival.target{border-color:#ff9f6b66}.rival.target.view{border-color:#7df3e6}.rival em{display:block;font-style:normal;color:#ff9f6b;font-size:10px}.rival.dead{opacity:.4;text-decoration:line-through}
+#field{flex:1;min-height:0;position:relative}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+#toast{position:absolute;left:50%;top:8px;transform:translateX(-50%);background:#000c;border-radius:20px;padding:8px 14px;font-size:13px;white-space:nowrap;display:none;pointer-events:none}
+#tabs{display:flex;gap:6px;padding:6px 10px 0}#tabs button{flex:1;padding:7px}
+#bar{display:grid;gap:6px;padding:8px 10px 10px;grid-template-columns:repeat(4,1fr);height:182px;align-content:start;overflow:hidden}
+.card{padding:4px 2px;border-radius:12px;display:flex;flex-direction:column;align-items:center;font-size:12px;line-height:1.15;height:80px;overflow:hidden}
+.card b{font-size:12px}.card .c{color:#ffd166}.card .p{color:#7df3a0;font-size:11px}.card img{width:40px;height:34px;object-fit:contain;flex:none;pointer-events:none}#field canvas{border-radius:0}
+#bar .wide{grid-column:1/-1;text-align:center}
+#over{position:absolute;z-index:6;inset:0;background:#0d1020b8;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px}
+#over.show{display:flex}#over h2{font-size:32px}
+#mute{padding:2px 8px;font-size:14px;background:transparent}
+.power{position:absolute;bottom:8px;width:62px;height:62px;border-radius:50%;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:24px;line-height:1;background:conic-gradient(var(--c) var(--f,0%),#1a1f3acc 0);z-index:3}
+.power::before{content:"";position:absolute;inset:5px;border-radius:50%;background:#141830ee}
+.power span,.power small{position:relative}.power small{font-size:9px;font-weight:700;margin-top:2px}.power:disabled{opacity:.55}
+.power.ready{animation:ready 1s ease-in-out infinite;box-shadow:0 0 18px var(--c)}.power.aim{transform:scale(1.18);outline:3px solid #fff}
+@keyframes ready{50%{transform:scale(1.09)}}
+#meteor{left:8px;--c:#ff7a3d}#freeze{right:8px;--c:#6fd8ff}
+#emote{position:absolute;right:8px;top:8px;z-index:3;width:38px;height:38px;border-radius:50%;padding:0;background:#1a1f3acc}
+#emotes{position:absolute;right:52px;top:8px;z-index:3;display:none;gap:4px}#emotes.show{display:flex}#emotes button{width:38px;height:38px;padding:0;font-size:20px;border-radius:50%;background:#1a1f3aee}
+#banner{position:absolute;left:0;right:0;top:26%;text-align:center;font-weight:900;font-size:34px;letter-spacing:1px;pointer-events:none;z-index:4;opacity:0;text-shadow:0 3px 0 #000,0 0 24px currentColor}
+#banner.show{animation:slam 1.25s cubic-bezier(.2,1.6,.4,1) forwards}
+@keyframes slam{0%{transform:scale(2.6);opacity:0}16%{transform:scale(1);opacity:1}78%{transform:scale(1);opacity:1}100%{transform:scale(.9) translateY(-22px);opacity:0}}
+#danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 60px #ff2050;opacity:0;z-index:2;transition:opacity .25s}#danger.show{opacity:.9;animation:throb .7s ease-in-out infinite}@keyframes throb{50%{opacity:.35}}
+.coin{position:fixed;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff6c0,#ffb020);box-shadow:0 0 8px #ffd166;pointer-events:none;z-index:9}
+.float{position:fixed;font-weight:900;pointer-events:none;z-index:9;text-shadow:0 2px 0 #000}
+.bubble{position:fixed;font-size:34px;pointer-events:none;z-index:9}
+#gold.bump{display:inline-block;animation:bump .25s}@keyframes bump{50%{transform:scale(1.35)}}
+#over.show h2{animation:slam2 .6s cubic-bezier(.2,1.7,.4,1)}@keyframes slam2{from{transform:scale(3);opacity:0}}
+@media (min-width:760px){#game{max-width:760px;margin:0 auto}#bar{grid-template-columns:repeat(8,1fr);height:102px}}
+</style>
+</head>
+<body>
+<div id="lobby" class="screen show">
+  <h1>Lanefall</h1>
+  <p class="dim" id="blurb">Wall your lane into a maze of towers. Buy creatures and send them at your neighbour: every one raises your income. Last one standing wins.</p>
+  <input id="name" maxlength="14" placeholder="Your name" aria-label="Your name">
+  <div class="row" id="styles"><button data-s="3d">3D</button><button data-s="pixel">Pixel art</button></div>
+  <div id="seats"></div>
+  <div class="row" id="bots"><button data-n="1" class="on">1 computer</button><button data-n="2">2</button><button data-n="3">3</button><button data-n="0">None</button></div>
+  <div class="row" id="levels"><button data-l="easy">Easy</button><button data-l="normal" class="on">Normal</button><button data-l="hard">Hard</button></div>
+  <button id="invite">Invite friends</button>
+  <button id="start" class="big">Play</button>
+  <p class="dim" id="wait" hidden>Waiting for the game to start…</p>
+</div>
+<div id="game" class="screen">
+  <div id="hud"><span class="gold">● <span id="gold">0</span> <small id="inc"></small></span><small id="clock"></small><button id="mute" aria-label="Sound">🔊</button><span class="lives">♥ <span id="lives">0</span></span></div>
+  <div id="pay"><i></i></div>
+  <div id="rivals"></div>
+  <div id="field"><canvas id="lane" aria-label="Your lane"></canvas><div id="danger"></div><div id="banner"></div><div id="toast"></div><button class="power" id="meteor" aria-label="Meteor"><span>☄️</span><small>METEOR</small></button><button class="power" id="freeze" aria-label="Freeze"><span>❄️</span><small>FREEZE</small></button><button id="emote" aria-label="Taunt">😜</button><div id="emotes"></div></div>
+  <div id="tabs"><button data-t="build" class="on">Build</button><button data-t="send">Send</button></div>
+  <div id="bar"></div>
+  <div id="over"><h2 id="result"></h2><p class="dim" id="tally"></p><button class="big" id="again">Play again</button><button id="watch">Keep watching</button></div>
+</div>
+<script src="lanefall-core.js"></script>
+<script src="lanefall-three.js"></script>
+<script src="lanefall-3d.js"></script>
+<script src="lanefall-pixel.js"></script>
+<script src="lanefall-sound.js"></script>
+<script>
+'use strict';
+var L = Lanefall, $ = function (id) { return document.getElementById(id); };
+var phone = window.LanefallPhone, guest = !phone && location.protocol.indexOf('http') === 0 && !/[?&]host\b/.test(location.search);
+var rand = function () { return Math.random().toString(36).slice(2, 10); };
+var me = { pid: rand() + rand(), tag: rand(), seat: 0 };
+try { var kept = JSON.parse(sessionStorage.getItem('lanefall') || 'null'); if (kept) me = kept; sessionStorage.setItem('lanefall', JSON.stringify(me)); } catch (e) {}
+var D = null, art = null, style = '3d';
+try { style = localStorage.getItem('lanefall-style') || '3d'; } catch (e) {}
+if (/[?&]pixel\b/.test(location.search)) style = 'pixel';
+try { if (style === '3d' && window.Lanefall3D) { D = Lanefall3D.create($('lane')); art = Lanefall3D; } } catch (e) {}
+if (!D) { var old = $('lane'), clean = old.cloneNode(); old.replaceWith(clean); D = LanefallPixel.create(clean); art = LanefallPixel; }
+[].forEach.call($('styles').children, function (b) { b.className = b.dataset.s === (art === window.Lanefall3D ? '3d' : 'pixel') ? 'on' : ''; b.onclick = function () { try { localStorage.setItem('lanefall-style', b.dataset.s); } catch (e) {} location.reload(); }; });
+var Snd = window.LanefallSound, EMOTES = ['😂', '😱', '😎', '🔥', '👋', '💀'], said = {}, held = 0, aiming = false, streak = 0, streakAt = 0, wasCharge = {}, worry = 0;
+var friends = [], bots = 1, level = 'normal', g = null, seats = [], view = 0, tab = 'build', picked = 'bolt', chosen = null, hover = null, toldOver = false, sock = null, lastSent = 0;
+try { $('name').value = localStorage.getItem('lanefall-name') || ''; } catch (e) {}
+
+function toast(t) { var el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(function () { el.style.display = 'none'; }, 1800); }
+function buzz(ms) { if (phone && phone.buzz) phone.buzz(ms); }
+function myName() { return ($('name').value || '').trim().slice(0, 14) || (guest ? 'Guest' : 'You'); }
+
+/* ---------- the other devices ---------- */
+function tell(m) { var s = JSON.stringify(m); if (guest) { if (sock && sock.readyState === 1) sock.send(s); } else if (phone && phone.send) phone.send(s); else if (window.testSend) window.testSend(s); }
+window.lanefallHear = function (text) {
+  var m; try { m = JSON.parse(text); } catch (e) { return; }
+  if (!m || typeof m !== 'object') return;
+  if (guest) return heardFromHost(m);
+  if (typeof m.pid !== 'string') return;
+  var f = friends.filter(function (f) { return f.pid === m.pid; })[0];
+  if (m.k === 'hi') {
+    var name = String(m.name || 'Guest').slice(0, 14);
+    if (f) { f.name = name; f.seen = Date.now(); if (g && f.seat >= 0) g.players[f.seat].name = name; }
+    else if (friends.length < 3) friends.push({ pid: m.pid, tag: String(m.tag).slice(0, 12), name: name, seat: -1, seen: Date.now() });
+    lobby(); announce();
+  } else if (m.k === 'do' && f && g && f.seat >= 0) act(f.seat, m);
+};
+function act(seat, m) {
+  if (m.c === 'build') L.build(g, seat, String(m.kind), m.x, m.y);
+  else if (m.c === 'up') L.upgrade(g, seat, String(m.i));
+  else if (m.c === 'sell') L.sell(g, seat, String(m.i));
+  else if (m.c === 'send') L.send(g, seat, String(m.kind));
+  else if (m.c === 'power') L.power(g, seat, String(m.kind), +m.x, +m.y);
+  else if (m.c === 'say' && EMOTES[m.n] && !((said[seat] || 0) > g.t)) { said[seat] = g.t + 1.5; g.events.push({ e: 'say', p: seat, n: m.n | 0 }); }
+}
+function order(m) { if (!g || (g.players[me.seat].dead && m.c !== 'say')) return;
+  if (m.c === 'send') Snd.play('send'); buzz(12); if (guest) { m.k = 'do'; m.pid = me.pid; tell(m); } else { act(me.seat, m); ui(true); } }
+function announce() { if (!guest && !g) tell({ k: 'lobby', seats: table() }); }
+function table() { var t = [{ name: myName(), tag: me.tag }]; friends.forEach(function (f) { t.push({ name: f.name, tag: f.tag }); }); return t; }
+function snapshot(events) {
+  return { k: 'state', tags: seats, g: { t: g.t, pay: g.pay, winner: g.winner, events: events, players: g.players.map(function (p) {
+    var tw = {}; for (var i in p.towers) tw[i] = { k: p.towers[i].k, lv: p.towers[i].lv, spent: p.towers[i].spent };
+    return { name: p.name, gold: p.gold, income: p.income, lives: p.lives, dead: p.dead, charge: p.charge, sent: p.sent, killed: p.killed, cool: p.cool, towers: tw,
+      creeps: p.creeps.map(function (c) { return { id: c.id, k: c.k, x: +c.x.toFixed(2), y: +c.y.toFixed(2), hp: Math.ceil(c.hp), max: c.max, slow: c.slow > 0 ? 1 : 0, to: c.to, flies: c.flies, from: c.from }; }) };
+  }) } };
+}
+function heardFromHost(m) {
+  if (m.k === 'lobby' && Array.isArray(m.seats)) { if (g) { g = null; show('lobby'); } friends = m.seats.slice(1); $('seats').innerHTML = ''; m.seats.forEach(function (s, i) { seat(s.name, s.tag === me.tag ? 'you' : i ? 'friend' : 'host'); }); return; }
+  if (m.k !== 'state' || !m.g || !m.g.players) return;
+  var mine = m.tags.indexOf(me.tag); if (mine < 0) { $('wait').textContent = 'A game is on. You can join the next one.'; return; }
+  var fresh = !g; g = m.g; me.seat = mine; seats = m.tags;
+  g.players.forEach(function (p) { p.way = L.field(p.towers); });
+  if (fresh) begin(); effects(g.events); ui();
+}
+function connect() {
+  var base = location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '');
+  sock = new WebSocket(base.replace(/^http/, 'ws') + 'ws');
+  sock.onmessage = function (e) { window.lanefallHear(e.data); };
+  var hi = function () { tell({ k: 'hi', pid: me.pid, tag: me.tag, name: myName() }); };
+  sock.onopen = hi; clearInterval(connect.iv); connect.iv = setInterval(hi, 2000);
+  sock.onclose = function () { clearInterval(connect.iv); $('wait').textContent = 'Lost the phone. Trying again…'; setTimeout(connect, 1500); };
+}
+
+/* ---------- lobby ---------- */
+function seat(name, what) { var d = document.createElement('div'); d.className = 'seat'; var b = document.createElement('b'); b.textContent = name; var s = document.createElement('span'); s.className = 'dim'; s.textContent = what; d.appendChild(b); d.appendChild(s); $('seats').appendChild(d); }
+function botCount() { return Math.max(friends.length ? 0 : 1, Math.min(bots, 3 - friends.length)); }
+function lobby() {
+  if (guest) return;
+  $('seats').innerHTML = ''; friends.forEach(function (f) { seat(f.name, 'friend, joined'); });
+  var n = botCount(); [].forEach.call($('bots').children, function (b) { var k = +b.dataset.n; b.className = k === n ? 'on' : ''; b.disabled = friends.length ? k > 3 - friends.length : k === 0; });
+}
+[].forEach.call($('bots').children, function (b) { b.onclick = function () { bots = +b.dataset.n; lobby(); }; });
+[].forEach.call($('levels').children, function (b) { b.onclick = function () { level = b.dataset.l; [].forEach.call($('levels').children, function (o) { o.className = o === b ? 'on' : ''; }); }; });
+$('name').oninput = function () { try { localStorage.setItem('lanefall-name', $('name').value); } catch (e) {} announce(); };
+$('invite').onclick = function () { if (phone && phone.invite) phone.invite(); };
+$('invite').hidden = !(phone && phone.canInvite && phone.canInvite());
+$('start').onclick = function () {
+  var names = [myName()]; seats = [me.tag]; me.seat = 0;
+  friends.forEach(function (f) { f.seat = names.length; names.push(f.name); seats.push(f.tag); });
+  var n = botCount(), cpu = ['Rook', 'Juniper', 'Vex'];
+  for (var i = 0; i < n; i++) { names.push(cpu[i]); seats.push(''); }
+  g = L.newGame(names, 1 + Math.floor(Math.random() * 1e6)); g.bots = names.map(function (_, i) { return seats[i] === '' ? level : null; });
+  begin(); held = window.testSpeed === undefined ? 2.9 : 0; ui(true);
+};
+$('again').onclick = function () { if (guest) return; g = null; show('lobby'); lobby(); announce(); };
+$('watch').onclick = function () { $('over').className = ''; toldOver = 2; };
+function show(id) { ['lobby', 'game'].forEach(function (s) { $(s).className = 'screen' + (s === id ? ' show' : ''); }); }
+function begin() { view = me.seat; toldOver = false; chosen = null; aiming = false; said = {}; streak = 0; D.reset(); $('over').className = ''; $('again').hidden = guest; show('game'); bar(); size(); if (D.intro) D.intro(); countdown(); }
+var counting = [];
+function countdown() {
+  counting.forEach(clearTimeout); counting = [];
+  if (window.testSpeed !== undefined) return;
+  ['3', '2', '1', 'FIGHT!'].forEach(function (w, i) { counting.push(setTimeout(function () { banner(w, i < 3 ? '#fff' : '#ffd166'); Snd.play(i < 3 ? 'count' : 'go'); }, i * 750)); });
+}
+function banner(text, color) { var b = $('banner'); b.textContent = text; b.style.color = color || '#fff'; b.className = ''; void b.offsetWidth; b.className = 'show'; }
+function screenOf(x, y) { var r = D.where(x - 0.5, y - 0.5); return { x: r[0], y: r[1] }; }
+function fly(el, frames, ms) { document.body.appendChild(el); el.animate(frames, { duration: ms, easing: 'cubic-bezier(.4,0,.8,1)', fill: 'forwards' }).onfinish = function () { el.remove(); }; }
+/** Coins leap out of what you killed and into your purse. */
+function coins(x, y, n) {
+  if (document.querySelectorAll('.coin').length > 28) return;
+  var from = screenOf(x, y), to = $('gold').getBoundingClientRect(), f = document.createElement('div');
+  f.className = 'float'; f.textContent = '+' + n; f.style.cssText = 'left:' + (from.x - 8) + 'px;top:' + (from.y - 10) + 'px;color:#ffd166;font-size:' + Math.min(22, 12 + n / 3) + 'px';
+  fly(f, [{ transform: 'translateY(0) scale(.6)', opacity: 1 }, { transform: 'translateY(-34px) scale(1.15)', opacity: 0 }], 750);
+  for (var i = 0; i < Math.min(6, 1 + n / 4 | 0); i++) {
+    var c = document.createElement('div'); c.className = 'coin'; c.style.left = from.x + 'px'; c.style.top = from.y + 'px';
+    fly(c, [{ transform: 'translate(0,0) scale(.5)' }, { transform: 'translate(' + (Math.random() * 60 - 30) + 'px,' + (-20 - Math.random() * 30) + 'px) scale(1.3)', offset: 0.28 }, { transform: 'translate(' + (to.left - from.x) + 'px,' + (to.top + 6 - from.y) + 'px) scale(.8)' }], 520 + i * 70);
+  }
+  setTimeout(function () { var el = $('gold'); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); Snd.play('coin'); }, 560);
+}
+function bubble(seat, n) {
+  var card = $('rivals').children[seat]; if (!card) return;
+  var r = card.getBoundingClientRect(), b = document.createElement('div'); b.className = 'bubble'; b.textContent = EMOTES[n]; b.style.left = (r.left + r.width / 2 - 18) + 'px'; b.style.top = (r.bottom - 12) + 'px';
+  fly(b, [{ transform: 'scale(0) rotate(-30deg)' }, { transform: 'scale(1.5) rotate(8deg)', offset: 0.18 }, { transform: 'scale(1.2) rotate(-6deg)', offset: 0.75 }, { transform: 'translateY(-26px) scale(.6)', opacity: 0 }], 1800); Snd.play('say');
+}
+function killStreak() {
+  var now = performance.now(); streak = now - streakAt < 900 ? streak + 1 : 1; streakAt = now;
+  var word = { 4: ['COMBO!', '#7df3a0'], 8: ['SMASHING!', '#ffd166'], 14: ['RAMPAGE!', '#ff9f6b'], 22: ['UNSTOPPABLE!', '#ff5d8a'] }[streak];
+  if (word) { banner(word[0], word[1]); Snd.play('streak'); }
+}
+
+/* ---------- time ---------- */
+var before = performance.now(), owed = 0, pile = [];
+setInterval(function () {
+  var now = performance.now(), dt = Math.min((now - before) / 1000, 0.5); before = now;
+  if (guest || !g) return;
+  if (document.hidden && !friends.length) return;               // alone, it waits for you
+  if (held > 0) { held -= dt; if (friends.length && now - lastSent > 100) { lastSent = now; tell(snapshot(pile.slice(-60))); pile = []; } ui(); return; }
+  owed += dt * (window.testSpeed === undefined ? 1 : window.testSpeed);
+  while (owed >= L.DT) { owed -= L.DT; if (g.bots) g.bots.forEach(function (l, i) { if (l) L.think(g, i, l); }); L.step(g); if (g.events.length) { pile = pile.concat(g.events); effects(g.events); g.events = []; } }
+  if (friends.length && now - lastSent > 100) { lastSent = now; tell(snapshot(pile.slice(-60))); pile = []; }
+  ui();
+}, 50);
+
+function effects(list) {
+  list.forEach(function (e) {
+    var seen = e.p === view, mine = e.p === me.seat;
+    if (e.e === 'shot') { if (seen) { D.shot(e); Snd.play(e.k); } }
+    else if (e.e === 'pop') { if (seen) { D.pop(e); Snd.play('pop'); } if (mine) { if (seen) { coins(e.x, e.y, e.n); killStreak(); } } }
+    else if (e.e === 'leak') { if (seen) D.leak(e); if (mine) { buzz(60); Snd.play('leak'); toast('One got through! −' + e.n + ' ♥'); } }
+    else if (e.e === 'meteor') { if (seen) { D.meteor(e); Snd.play('meteor'); } }
+    else if (e.e === 'impact') { if (seen) { D.impact(e); Snd.play('impact'); buzz(mine ? 50 : 15); } }
+    else if (e.e === 'nova') { if (seen) { D.nova(); Snd.play('nova'); } if (mine) banner('FREEZE!', '#9be7ff'); }
+    else if (e.e === 'boss') { if (mine) { banner(L.CREEPS[e.k].name.toUpperCase() + ' INCOMING', '#ff5d73'); Snd.play('boss'); buzz(80); if (D.quake) D.quake(); } else if (e.from === me.seat) banner(L.CREEPS[e.k].name.toUpperCase() + ' SENT 😈', '#ff9f6b'); }
+    else if (e.e === 'say') bubble(e.p, e.n);
+    else if (e.e === 'pay' && mine) { toast('+' + e.n + ' gold'); Snd.play('coin'); }
+    else if (e.e === 'out') { toast(g.players[e.p].name + ' is out'); if (!mine) banner(g.players[e.p].name.toUpperCase() + ' FALLS', '#c4a5ff'); }
+  });
+}
+
+/* ---------- bars and numbers ---------- */
+function card(title, cost, extra, on, off, fn, kind, lv) {
+  var b = document.createElement('button'); b.className = 'card' + (on ? ' on' : ''); b.disabled = !!off;
+  var c = document.createElement('img'); c.alt = ''; if (kind) c.src = art.icon(kind, lv || 0); else c.style.visibility = 'hidden'; b.appendChild(c);
+  [['b', title, ''], ['span', cost, 'c'], ['span', extra, 'p']].forEach(function (r) { var e = document.createElement(r[0]); e.className = r[2]; e.textContent = r[1]; b.appendChild(e); });
+  b.setAttribute('aria-label', title + ' ' + cost + ' ' + extra); b.dataset.id = title; b.onpointerdown = function (ev) { ev.preventDefault(); if (!b.disabled) fn(); }; return b;
+}
+var barSig = '';
+function bar() {
+  if (!g) return;
+  var p = g.players[me.seat], el = $('bar'), sig;
+  var t = chosen !== null && p.towers[chosen];
+  if (p.dead) sig = 'dead';
+  else if (tab === 'build') sig = t ? ['t', chosen, t.k, t.lv, t.lv < 2 && p.gold >= L.TOWERS[t.k].cost[t.lv + 1]].join() : ['b', picked].concat(Object.keys(L.TOWERS).map(function (k) { return p.gold >= L.TOWERS[k].cost[0]; })).join();
+  else sig = ['s'].concat(Object.keys(L.CREEPS).map(function (k) { var C = L.CREEPS[k]; return [p.gold >= C.cost, g.t >= C.at ? 'o' : Math.ceil(C.at - g.t)].join(); })).join('|');
+  if (sig === barSig) return; barSig = sig; el.innerHTML = '';
+  var say = function (text) { var d = document.createElement('p'); d.className = 'dim wide'; d.textContent = text; el.appendChild(d); };
+  if (p.dead) return say('Your lane fell. Tap a player above to watch.');
+  if (tab === 'build' && t) {
+    var T = L.TOWERS[t.k];
+    el.appendChild(card('Upgrade', t.lv < 2 ? '● ' + T.cost[t.lv + 1] : 'Top level', T.name + ' ' + (t.lv + 1), false, t.lv >= 2 || p.gold < T.cost[t.lv + 1], function () { order({ c: 'up', i: chosen }); }, t.k, Math.min(2, t.lv + 1)));
+    el.appendChild(card('Sell', '+● ' + Math.floor(t.spent * 0.7), '', false, false, function () { order({ c: 'sell', i: chosen }); chosen = null; bar(); }, t.k, t.lv));
+    el.appendChild(card('Done', '', '', false, false, function () { chosen = null; bar(); }));
+    return say(T.hint + '.');
+  }
+  if (tab === 'build') {
+    Object.keys(L.TOWERS).forEach(function (k) { var T = L.TOWERS[k]; el.appendChild(card(T.name, '● ' + T.cost[0], '', picked === k, p.gold < T.cost[0] && picked !== k, function () { picked = k; barSig = ''; bar(); }, k)); });
+    return say(L.TOWERS[picked].hint + '. Tap your lane to build, tap a tower to upgrade it.');
+  }
+  Object.keys(L.CREEPS).forEach(function (k) {
+    var C = L.CREEPS[k], locked = g.t < C.at;
+    el.appendChild(card(C.name, locked ? 'in ' + clock(C.at - g.t) : '● ' + C.cost, '+' + C.income + ' income', false, locked || p.gold < C.cost, function () { order({ c: 'send', kind: k }); }, k));
+  });
+}
+[].forEach.call($('tabs').children, function (b) { b.onclick = function () { tab = b.dataset.t; chosen = null; [].forEach.call($('tabs').children, function (o) { o.className = o === b ? 'on' : ''; }); barSig = ''; bar(); }; });
+function clock(s) { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+var rivalSig = '';
+function ui(now) {
+  if (!g) return;
+  var p = g.players[me.seat];
+  $('gold').textContent = p.gold; $('inc').textContent = '+' + p.income + ' every ' + L.PAY + 's'; $('lives').textContent = p.lives; $('clock').textContent = clock(g.t);
+  document.querySelector('#pay i').style.width = (100 - g.pay / L.PAY * 100) + '%';
+  var aim = L.targetOf(g, me.seat), sig = view + '|' + aim + '|' + g.players.map(function (q) { return [q.name, q.lives, q.income, q.dead]; }).join();
+  if (sig !== rivalSig || now) {
+    rivalSig = sig; $('rivals').innerHTML = '';
+    g.players.forEach(function (q, i) {
+      var b = document.createElement('button'); b.className = 'rival' + (i === view ? ' view' : '') + (i === aim ? ' target' : '') + (q.dead ? ' dead' : '');
+      var n = document.createElement('b'); n.textContent = i === me.seat ? 'Your lane' : q.name; var s = document.createElement('div'); s.textContent = '♥' + q.lives + '  +' + q.income; b.appendChild(n); b.appendChild(s); if (i === aim) { var to = document.createElement('em'); to.textContent = 'you send here'; b.appendChild(to); }
+      b.onclick = function () { view = i; chosen = null; rivalSig = ''; ui(true); }; $('rivals').appendChild(b);
+    });
+  }
+  bar();
+  ['meteor', 'freeze'].forEach(function (k) {
+    var P = L.POWERS[k], b = $(k), ready = p.charge >= P.need && !p.dead && g.winner < 0;
+    b.style.setProperty('--f', Math.min(100, (p.charge || 0) / P.need * 100) + '%'); b.disabled = !ready; b.classList.toggle('ready', ready); b.classList.toggle('aim', k === 'meteor' && aiming && ready);
+  });
+  worry = !p.dead && g.winner < 0 && (p.lives <= 8 || p.creeps.some(function (c) { return c.y > L.H * 0.75; }));
+  $('danger').className = worry && view === me.seat ? 'show' : ''; Snd.music(g.winner < 0 && !p.dead, worry);
+  if ((g.winner >= 0 || p.dead) && toldOver !== 2 && toldOver !== (g.winner >= 0 ? 'done' : 'out')) {
+    toldOver = g.winner >= 0 ? 'done' : 'out';
+    var won = g.winner === me.seat; Snd.music(false); Snd.play(won ? 'win' : 'lose'); $('danger').className = ''; if (D.celebrate) D.celebrate(won); aiming = false;
+    $('result').textContent = g.winner === me.seat ? 'You win! 🏆' : g.winner >= 0 ? g.players[g.winner].name + ' wins' : 'Your lane fell';
+    $('tally').textContent = clock(g.t) + ' · ' + p.killed + ' creatures stopped · ' + p.sent + ' sends';
+    $('watch').hidden = g.winner >= 0; $('again').hidden = guest || (g.winner < 0 && friends.length > 0);
+    var over = toldOver; setTimeout(function () { if (g && toldOver === over) $('over').className = 'show'; }, window.testSpeed === undefined ? 1700 : 0);
+  }
+}
+
+/* ---------- the picture: drawn by lanefall-3d.js or lanefall-pixel.js ---------- */
+function size() { var r = $('field').getBoundingClientRect(); D.resize(r.width, r.height, Math.min(2, window.devicePixelRatio || 1)); }
+new ResizeObserver(size).observe($('field'));
+$('lane').addEventListener('pointerdown', function (ev) {
+  var c = D.cell(ev.clientX, ev.clientY); if (!c || !g || view !== me.seat) return;
+  if (aiming) { aiming = false; order({ c: 'power', kind: 'meteor', x: c.x + 0.5, y: c.y + 0.5 }); return; }
+  var p = g.players[me.seat], i = String(c.y * L.W + c.x);
+  if (p.towers[i]) { if (tab !== 'build') $('tabs').children[0].onclick(); chosen = i; barSig = ''; bar(); return; }
+  chosen = null; if (tab !== 'build') return;
+  var why = L.cannotBuild(g, me.seat, picked, c.x, c.y);
+  if (why) toast(why); else order({ c: 'build', kind: picked, x: c.x, y: c.y });
+  bar();
+});
+$('lane').addEventListener('pointermove', function (ev) { hover = ev.pointerType === 'mouse' ? D.cell(ev.clientX, ev.clientY) : null; });
+addEventListener('keydown', function (e) { var k = Object.keys(L.TOWERS)[+e.key - 1]; if (k && g) { picked = k; chosen = null; $('tabs').children[0].onclick(); } });
+var last = performance.now();
+function paint(now) {
+  requestAnimationFrame(paint);
+  var dt = Math.min(0.1, (now - last) / 1000); last = now;
+  if (g) D.frame(dt, { g: g, view: view, me: me.seat, chosen: chosen, hover: hover, picked: picked, tab: tab, aiming: aiming });
+}
+requestAnimationFrame(paint);
+
+$('meteor').onclick = function () { aiming = !aiming; if (aiming) { view = me.seat; rivalSig = ''; toast('Tap your lane to drop it'); } ui(true); };
+$('freeze').onclick = function () { aiming = false; order({ c: 'power', kind: 'freeze' }); };
+$('emote').onclick = function () { $('emotes').classList.toggle('show'); };
+EMOTES.forEach(function (e, n) { var b = document.createElement('button'); b.textContent = e; b.onclick = function () { $('emotes').classList.remove('show'); order({ c: 'say', n: n }); }; $('emotes').appendChild(b); });
+$('mute').textContent = Snd.on() ? '🔊' : '🔇';
+$('mute').onclick = function () { $('mute').textContent = Snd.toggle() ? '🔊' : '🔇'; };
+addEventListener('pointerdown', function () { Snd.wake(); }, true);
+document.addEventListener('visibilitychange', function () { if (document.hidden) Snd.music(false); });
+if (guest) { ['bots', 'levels', 'invite', 'start'].forEach(function (i) { $(i).hidden = true; }); $('wait').hidden = false; connect(); } else lobby();
+// The watch: the cheapest creature, or the dearest there is gold for.
+window.lanefallWatch = function (what) {
+  if (!g) return;
+  var p = g.players[me.seat], best = 'mite';
+  if (what === 'big') for (var k in L.CREEPS) if (g.t >= L.CREEPS[k].at && p.gold >= L.CREEPS[k].cost && L.CREEPS[k].cost > L.CREEPS[best].cost) best = k;
+  if (p.gold >= L.CREEPS[best].cost) { order({ c: 'send', kind: best }); toast('Your watch sent: ' + L.CREEPS[best].name); } else toast('Not enough gold to send yet');
+};
+window.__lanefall = { three: function () { return D; }, state: function () { return { g: g, me: me, friends: friends }; } };
+</script>
+</body>
+</html>
