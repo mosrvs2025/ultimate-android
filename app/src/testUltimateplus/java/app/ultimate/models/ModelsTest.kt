@@ -33,7 +33,7 @@ class ModelsTest {
     private fun save(name: String) { compose.waitForIdle(); System.getProperty("screenshots.dir")?.let(::File)?.let { compose.onRoot().captureRoboImage(it.apply { mkdirs() }.resolve("$name.png").path, roborazziOptions = RoborazziOptions(taskType = RoborazziTaskType.Record, recordOptions = RoborazziOptions.RecordOptions(0.5))) } }
 
     @Test fun everyDownloadIsListedOnceWithATool() { val all = Models.all(app)
-        assertEquals(listOf("brain", "meaning", "eraser", "voice", "karaoke", "commands", "voices"), all.map { it.id })
+        assertEquals(listOf("brain", "meaning", "eraser", "voice", "karaoke", "ears", "commands", "voices"), all.map { it.id })
         assertEquals(all.sortedByDescending { it.bytes }.map { it.id }, all.map { it.id }); all.forEach { m -> m.tool?.let { t -> assertTrue("$t for ${m.id}", app.tools.any { it.id == t }) }; assertTrue(m.by.isNotBlank() && m.without.endsWith(".")) }
         assertTrue("reachable", app.tools.any { it.id == "models" }) }
     @Test fun whatComesInsideIsReallyThere() = Models.within.forEach { assertNotNull(it.file, it.bytes(app)) }

@@ -99,6 +99,7 @@ jobs:
             done
             size=$(unzip -l "$apk" | awk '/lib\/arm64-v8a\/libultimate_needle.so/ {print $1}')
             [ "${size:-0}" -gt 500000 ] || { echo "Local AI engine missing (stub library, ${size:-0} bytes) in $apk"; fail=1; }
+            unzip -l "$apk" | grep -q 'lib/arm64-v8a/libultimate_tinyasr.so' || { echo "Speech engine (TinyASR) missing in $apk"; fail=1; }
           done
           # Emulator libraries were 32 MB of every download; they must not come back unnoticed.
           for apk in app/build/outputs/apk/*/release/*.apk; do unzip -l "$apk" | grep -q ' lib/x86' && { echo "EMULATOR LIBRARIES in $apk"; fail=1; }; done

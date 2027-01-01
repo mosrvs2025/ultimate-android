@@ -25,3 +25,4 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 **Controlling the phone:** [edge gestures](EDGE_GESTURES.md) · [keyboard](KEYBOARD.md) · [Tune](TUNE.md) · [battery](BATTERY.md) · [back up and restore](BACKUP.md)
 
 **Car, watch and other devices:** [Drive and the dash cam](DRIVE.md) · [watch face](WATCH_FACE.md) · [watch updates](WATCH_UPDATES.md) · [Wave](WAVE.md) · [Octopus Mesh](MESH.md) · [spare phones as cameras](OCTOPUS_HOME.md)
+- [Ears](EARS.md): writing recordings down on the phone

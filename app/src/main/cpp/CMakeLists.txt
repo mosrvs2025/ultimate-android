@@ -13,3 +13,12 @@ if(WITH_NEEDLE AND EXISTS "${NEEDLE_DIR}/libneedle.a")
   target_link_libraries(ultimate_needle "${NEEDLE_DIR}/libneedle.a" atomic)
   set_target_properties(ultimate_needle PROPERTIES LINKER_LANGUAGE CXX)
 endif()
+
+# TinyASR, the small speech recognizer (scripts/fetch-tinyasr.sh builds it). Only for the editions that use it, and only
+# for processors it was built for: elsewhere there is no library, and Kotlin uses the phone's recognizer.
+set(TINYASR_DIR "${CMAKE_CURRENT_SOURCE_DIR}/tinyasr/${ANDROID_ABI}")
+if(WITH_NEEDLE AND EXISTS "${TINYASR_DIR}/libtinyasr.a")
+  add_library(ultimate_tinyasr SHARED tinyasr_jni.c)
+  target_include_directories(ultimate_tinyasr PRIVATE "${TINYASR_DIR}")
+  target_link_libraries(ultimate_tinyasr "${TINYASR_DIR}/libtinyasr.a" log m dl)
+endif()

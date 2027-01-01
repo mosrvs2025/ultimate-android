@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.11.0
+- I can have my own ears now. Get them under Models, 35 MB, and I write down your recordings on your phone: journal, recorder and what you tell me after Inner Light.
+- They're TinyASR, by Telegram. They work in English, Russian and Ukrainian, and on phones too old for Android's own recording transcripts. Without them, nothing changes.
+- Breathe on your watch draws a ring round the edge that shows how much is left. Watch 1.59.0.
+
 ## 4.10.0
 - Inner Light doesn't give up anymore. If your flashlight is slow, I find a rhythm it can keep, and the session goes on.
 - Your hand may move while you hold the phone. I only stop when you turn it away, drop it or shake it hard, or press a volume button.

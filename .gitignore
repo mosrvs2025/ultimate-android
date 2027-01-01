@@ -8,6 +8,7 @@ local.properties
 .idea/
 .kotlin/
 app/src/main/cpp/needle/
+app/src/main/cpp/tinyasr/
 app/.cxx/
 app/src/vision/assets/*
 !app/src/vision/assets/towns.txt

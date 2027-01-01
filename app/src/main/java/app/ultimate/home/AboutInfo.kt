@@ -73,6 +73,11 @@ object Changelog {
     data class Entry(val version: String, val notes: List<String>, val tries: List<String> = emptyList())
 
     val entries = listOf(
+        Entry("4.11.0", listOf(
+            "I can have my own ears now. Get them under Models, 35 MB, and I write down your recordings on your phone: journal, recorder and what you tell me after Inner Light.",
+            "They're TinyASR, by Telegram. They work in English, Russian and Ukrainian, and on phones too old for Android's own recording transcripts. Without them, nothing changes.",
+            "Breathe on your watch draws a ring round the edge that shows how much is left. Watch 1.59.0.",
+        ), tries = listOf("models", "recorder", "watch")),
         Entry("4.10.0", listOf(
             "Inner Light doesn't give up anymore. If your flashlight is slow, I find a rhythm it can keep, and the session goes on.",
             "Your hand may move while you hold the phone. I only stop when you turn it away, drop it or shake it hard, or press a volume button.",

@@ -21,7 +21,7 @@ import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
 /**
- * Turns speech in any video or audio file into timed text with the phone's own on-device recogniser. Audio is decoded here
+ * Turns speech in any video or audio file into timed text on the phone: with [Ears] when this edition has one, else the phone's own on-device recogniser. Audio is decoded here
  * and handed over through a pipe, so nothing is played aloud and nothing leaves the phone.
  */
 class Transcriber(private val context: Context) {
@@ -29,10 +29,17 @@ class Transcriber(private val context: Context) {
 
     /** Why transcription cannot run on this phone, or null when it can. */
     fun unavailableReason(): String? = when {
-        Build.VERSION.SDK_INT < 33 -> "Transcribing needs Android 13 or newer."
-        !onDevice() -> "This phone has no on-device speech recognition. On Samsung, install Speech Recognition and Synthesis from Google, then try again."
+        own() != null -> null
+        Build.VERSION.SDK_INT < 33 -> "Transcribing needs Android 13 or newer." + offer()
+        !onDevice() -> "This phone has no on-device speech recognition. On Samsung, install Speech Recognition and Synthesis from Google, then try again." + offer()
         else -> null
     }
+
+    /** Only an edition that has the ears can offer them. */
+    private fun offer() = if (Ears.engine != null) " Or get the ears under Models, and I write it down myself." else ""
+
+    /** Our own recognizer, when it is here for the phone's language. It works on every Android this app runs on. */
+    private fun own(): Ears.Engine? = Ears.engine?.takeIf { it.ready(context, Locale.getDefault().language) }
 
     @androidx.annotation.ChecksSdkIntAtLeast(api = 31)
     private fun onDevice() = Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
@@ -48,7 +55,12 @@ class Transcriber(private val context: Context) {
      */
     suspend fun transcribeLines(uri: Uri, startMs: Long = 0, endMs: Long = -1, onLine: (Line) -> Unit = {}, onProgress: (Float) -> Unit = {}): List<Line> {
         unavailableReason()?.let { throw Unavailable(it) }
-        if (Build.VERSION.SDK_INT < 33) throw Unavailable("Transcribing needs Android 13 or newer.")
+        val engine = own(); val opened = engine?.let { e -> withContext(Dispatchers.Default) { e.open(context, Locale.getDefault().language) } }
+        if (opened == null && Build.VERSION.SDK_INT < 33) throw Unavailable("Transcribing needs Android 13 or newer.")
+        opened.use { ears -> return written(uri, startMs, endMs, ears, onLine, onProgress) }
+    }
+
+    private suspend fun written(uri: Uri, startMs: Long, endMs: Long, ears: Ears.Open?, onLine: (Line) -> Unit, onProgress: (Float) -> Unit): List<Line> {
         val source = withContext(Dispatchers.IO) { AudioProbe.probe(context, uri).audio } ?: throw Unavailable("This file has no sound.")
         val end = if (endMs > 0) minOf(endMs, source.durationMs) else source.durationMs
         val converter = AudioConverter(context)
@@ -70,7 +82,9 @@ class Transcriber(private val context: Context) {
             kept.forEachIndexed { i, range ->
                 kotlinx.coroutines.currentCoroutineContext().ensureActive()
                 val slice = pcm.copyOfRange(range.first * per, minOf(pcm.size, (range.last + 1) * per))
-                val (text, confidence) = recognize(slice)
+                val (text, confidence) = when { ears != null -> withContext(Dispatchers.Default) { ears.text(slice) } to null
+                    Build.VERSION.SDK_INT >= 33 -> recognize(slice)
+                    else -> throw Unavailable("Transcribing needs Android 13 or newer.") }
                 if (text.isNotBlank()) {
                     val line = Line(base + range.first * Chunker.WINDOW_MS, base + (range.last + 1) * Chunker.WINDOW_MS, text.trim().replaceFirstChar { it.uppercase() }, confidence = confidence)
                     out += line; onLine(line)

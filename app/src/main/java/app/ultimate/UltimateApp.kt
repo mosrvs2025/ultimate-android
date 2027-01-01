@@ -106,6 +106,7 @@ class UltimateApp : Application(), androidx.work.Configuration.Provider {
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.pitch.PitchTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.stir.StirTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.inlight.LightTool").getConstructor().newInstance() as Tool) }
+            if (BuildConfig.HAS_ORB) runCatching { app.ultimate.speech.Ears.engine = Class.forName("app.ultimate.speech.TinyEars").getConstructor().newInstance() as app.ultimate.speech.Ears.Engine }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.morse.MorseTool").getConstructor().newInstance() as Tool) }
             if (BuildConfig.FLAVOR == "ultimateplus") runCatching { add(Class.forName("app.ultimate.talk.WalkieTool").getConstructor(UltimateApp::class.java).newInstance(this@UltimateApp) as Tool) }
             if (BuildConfig.HAS_ORB) runCatching { add(Class.forName("app.ultimate.plate.PlateTool").getConstructor().newInstance() as Tool) }
