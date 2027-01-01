@@ -130,7 +130,7 @@ private fun Pad(link: PhoneLink) {
                 touching = true
                 val start = down.position; var last = start; var lastT = down.uptimeMillis
                 var travelled = 0f; var sinceTick = 0f; var pendX = 0f; var pendY = 0f; var lastSent = lastT
-                var longDone = false
+                var longDone = false; var two = false
                 water.drop(start.x / w, start.y / h, 0.07f, 0.9f); feel(VibrationEffect.EFFECT_TICK)
                 while (true) {
                     val ev = withTimeoutOrNull(60) { awaitPointerEvent() }
@@ -141,8 +141,10 @@ private fun Pad(link: PhoneLink) {
                         water.drop(last.x / w, last.y / h, 0.15f, 1.0f)
                     }
                     if (ev == null) continue
+                    if (ev.changes.count { it.pressed } >= 2) { two = true; longDone = true }
                     val c = ev.changes.firstOrNull { it.id == down.id } ?: break
                     if (!c.pressed) {
+                        if (two && travelled < 0.08f * w && c.uptimeMillis - down.uptimeMillis < 500) { link.send("pad:play"); feel(VibrationEffect.EFFECT_DOUBLE_CLICK); water.drop(0.5f, 0.5f, 0.2f, 1.0f); c.consume(); break }
                         if (!longDone && travelled < 0.04f * w && c.uptimeMillis - down.uptimeMillis < 350) {
                             // A tap. Along the bottom it is Back / Home / Recents; anywhere else it taps the phone.
                             val p = c.position

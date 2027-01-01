@@ -9,7 +9,7 @@ import org.junit.Test
 class WatchPadTest {
     @Test fun messagesRoundTrip() {
         assertEquals(WatchPad.Msg.Move(0.0125f, -0.5f, 20), WatchPad.parse(WatchPad.move(0.0125f, -0.5f, 20)))
-        assertEquals(WatchPad.Msg.Tap, WatchPad.parse("pad:tap"))
+        assertEquals(WatchPad.Msg.Tap, WatchPad.parse("pad:tap")); assertEquals(WatchPad.Msg.Play, WatchPad.parse("pad:play"))
         assertEquals(WatchPad.Msg.Scroll(-3f), WatchPad.parse("pad:scroll:-3"))
         assertEquals(WatchPad.Msg.Home, WatchPad.parse("pad:home"))
     }

@@ -33,6 +33,8 @@ object WatchPadControl {
         // Driving a computer as its Bluetooth mouse instead: no accessibility service needed for that.
         app.ultimate.air.PadSink.external?.let { sink -> if (m != WatchPad.Msg.On && m != WatchPad.Msg.Off && sink(m)) return if (m == WatchPad.Msg.Tap || m == WatchPad.Msg.Long) "pad:hit" else null }
         if (m == WatchPad.Msg.On && app.ultimate.air.PadSink.external != null) return "pad:ready"
+        // Play and pause need no cursor: it is the same key a headset sends.
+        if (m == WatchPad.Msg.Play) { c.getSystemService(android.media.AudioManager::class.java)?.let { a -> for (down in intArrayOf(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.ACTION_UP)) a.dispatchMediaKeyEvent(android.view.KeyEvent(down, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)) }; return null }
         if (!AirBridge.accessibilityOn(c)) return "pad:need:access"
         val cur = cursor ?: WatchPad.Cursor(1f, 1f).also { cursor = it }
         if (m == WatchPad.Msg.On || !AirBridge.pad.value) {

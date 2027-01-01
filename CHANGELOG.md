@@ -3,6 +3,11 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.12.0
+- Your phone is a Touch Bar for your computer. Open Keyboard & mouse, connect, and tap Touch Bar: Windows shortcuts, web, video and call keys, and sliders for volume, brightness and scrolling.
+- Make your own buttons under Mine, like Ctrl and Shift and T. Brightness only works on screens that listen to it, like a laptop's. If your computer was already paired, remove it and pair again.
+- Tap with two fingers on your watch's Trackpad to play or pause, on the computer or the phone. Watch 1.60.0.
+
 ## 4.11.0
 - I can have my own ears now. Get them under Models, 35 MB, and I write down your recordings on your phone: journal, recorder and what you tell me after Inner Light.
 - They're TinyASR, by Telegram. They work in English, Russian and Ukrainian, and on phones too old for Android's own recording transcripts. Without them, nothing changes.
