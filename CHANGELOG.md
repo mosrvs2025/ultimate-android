@@ -3,6 +3,13 @@
 Generated from `app/src/main/java/app/ultimate/home/AboutInfo.kt` by `scripts/changelog-md.py`; edit the entries there, not here.
 The newest version is first. The watch app has its own version (see `wear/build.gradle.kts`) and ships inside the phone app.
 
+## 4.15.0
+- New: Photo editor. Enhance in one tap, looks, light and color, smooth skin, fix a spot, erase something, change the background, crop, and do the same to many photos. No watermark, and your original stays as it is.
+- Walk into a photo (Ultimate+): tilt your phone to look around inside a picture, then save it as a short video. It needs a one-time 27 MB download and then works without internet.
+- New on the watch: Look around turns the open photo with your wrist. Watch 1.63.0.
+- Privacy fix: Google's hand-tracking library could send Google figures about its own use from Ultimate+. The part that sends them is gone. Ultimate never could, as it has no internet.
+- Built for Android 16.
+
 ## 4.14.0
 - New game: Lanefall. Wall your lane into a maze of towers, then send creatures at your neighbour. Every send raises your income. Play one to three computers.
 - Play friends: tap Invite, they scan the code and play in their own browser on your Wi-Fi or hotspot. No app, no account.

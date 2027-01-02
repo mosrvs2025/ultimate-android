@@ -48,7 +48,7 @@ The watch gets something new in every release that people install, too (Maurice 
 
 ## Being built
 
-As of **4.14.0**. Change this in the same pull request as the work.
+As of **4.15.0**. Change this in the same pull request as the work.
 
 | What | Where | State |
 | --- | --- | --- |
@@ -57,6 +57,7 @@ As of **4.14.0**. Change this in the same pull request as the work.
 | **Staying awake at the wheel**: Drive's front camera watches the driver's eyes and sounds an alarm, also on the watch (`drive/Awake.kt`) | `claude/awake` | 3.90.0. Not tried in a car or on a phone yet |
 | **Hunches**: Alfie knows how the phone usually is at this hour and speaks up only when today differs; the question you often ask now is one tap away (`orb/Hunch.kt`, `alfie/Often.kt`) | `claude/ready-answers` | 3.91.0. Not tried on a phone yet |
 | **Sound sessions** (Ultimate+ only, tool id `sound-session`, sessions/SessionTool.kt and SessionWave.java) | `codex/sound-sessions`, [Sound sessions](docs/SOUND_SESSIONS.md) | 4.9.0. Not tried on a phone yet |
+| **Photo editor and Walk into a photo** (tool id `retouch`): `retouch/Look.kt`, `src/vision/.../retouch/`, `src/ultimateplus/.../retouch/` and `assets/walk.html`, wear `WalkActivity.kt`. No reshaping of faces or bodies. Next: what feels wrong on a phone, then more to do inside a photo | `claude/photo-editor`, [PHOTO_EDITOR.md](docs/PHOTO_EDITOR.md) | 4.15.0. Not tried on a phone yet |
 | **Lanefall** (tool id `lanefall`): `assets/lanefall-*.js` and `lanefall.html`, `lanefall/`, wear `LanefallActivity.kt`, three.js by `scripts/fetch-three.sh`. Next: what feels wrong when played | `claude/next-414`, [LANEFALL.md](docs/LANEFALL.md) | 4.14.0. Not tried on a phone yet |
 | **Board** (tool id `board`): Lumen (`mosrvs2025/excalidraw`) built by `scripts/fetch-board.sh` at a pinned commit, `board/BoardTool.kt`, `assets/board-bridge.js`, wear `BoardActivity.kt`. Change the canvas itself in Lumen's repository, not here. The computer view relays through `GlassServer` | `claude/next-413` | 4.13.0. Not tried on a phone yet |
 | **Touch Bar** (`hid/TouchBar.kt` the layouts, `src/ultimateplus/.../hid/TouchBarFace.kt`). Next: layouts that follow the app in front, which needs a helper on the computer | `claude/next-412` | 4.12.0. Not tried with a computer yet |
