@@ -11,6 +11,8 @@ New here? [What the app is](../README.md). Want to build it or add to it? [DEVEL
 | [DEVELOPING.md](DEVELOPING.md) | Building, adding a tool, releasing |
 | [ADAPTIVE_INTELLIGENCE_RESEARCH.md](ADAPTIVE_INTELLIGENCE_RESEARCH.md) | What it learns about you: planned, built and still open |
 | [CHANGELOG.md](../CHANGELOG.md) | Every version |
+| [PLAY_STORE.md](PLAY_STORE.md) | Getting onto Google Play: Squeeze first, and every sensitive permission |
+| [privacy-policy.md](privacy-policy.md) | The privacy policy, to be hosted at mauricegarcia.com/ultimate/privacy |
 
 **Home:** [looks](LAUNCHER_LOOKS.md) · [Spaces](SPACES.md) · [Terminal](TERMINAL.md) · [a home that adapts](HOME_SCENES.md) · [the space on it](HOME_SPACE.md) · [each style's toy](HOME_TOYS.md) · [effects](EFFECTS.md) · [dock and live line](SMART_DOCK.md) · [slide through your day](DAY_SLIDE.md) · [ask your phone](ASK.md)
 

@@ -113,6 +113,12 @@ class WorkService : Service() {
         }
     }
 
+    /** Android gives this kind of work six hours a day. Stop cleanly when they are used up; not stopping would crash the app. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        hub.sources.filter { it.work.value.active }.forEach { it.cancelWork() }
+        ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE); stopSelf()
+    }
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()

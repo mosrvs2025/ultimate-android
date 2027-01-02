@@ -102,7 +102,7 @@ Shared building blocks live in `core/`: formatting, theme, `JsonFile` (atomic st
 
 ## Build
 
-Requirements: JDK 21+, Gradle 8.9+, Android SDK with platform 35 and build-tools 35.
+Requirements: JDK 21+, Gradle 8.11.1+ (checked with 8.14.3), Android SDK with platform 36 and build-tools 35.
 
 ```sh
 export ANDROID_HOME=/path/to/android-sdk

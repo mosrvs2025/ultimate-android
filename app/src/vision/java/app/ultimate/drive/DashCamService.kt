@@ -33,6 +33,7 @@ import android.os.PowerManager
 import android.os.StatFs
 import android.provider.MediaStore
 import android.view.Display
+import android.view.Surface
 import android.graphics.RectF
 import android.hardware.camera2.CameraCharacteristics
 import android.media.AudioAttributes
@@ -240,7 +241,7 @@ class DashCamService : LifecycleService() {
         val q = if (settings.fullHd) Quality.FHD else Quality.HD
         val recorder = Recorder.Builder().setQualitySelector(QualitySelector.from(q, FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)))
             .setTargetVideoEncodingBitRate(DriveText.dashBitrate(settings.fullHd)).build()
-        val rotation = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: 0
+        val rotation = (getSystemService(DISPLAY_SERVICE) as DisplayManager).getDisplay(Display.DEFAULT_DISPLAY)?.rotation ?: Surface.ROTATION_0
         val vc = VideoCapture.Builder(recorder).setTargetRotation(rotation).build()
         capture = vc
         val fx = if (settings.stamp || (settings.watch && settings.boxes)) {
