@@ -23,6 +23,7 @@ object TryIt {
 
     /** For each version, one for each of its notes in the same order, as `to#fresh|hint`. Empty when there is nothing to try. New versions must be here; a test checks. */
     val links: Map<String, List<String>> = mapOf(
+        "4.15.0" to listOf("retouch#retouch|Open Photo editor, choose a photo and tap Enhance", "retouch#walkin|Tap Walk into a photo, pick one, then tilt the phone", "watch|Update the watch app, open a photo that way, then Look around on the watch", "", ""),
         "4.14.0" to listOf("lanefall#lanefall|Open Lanefall, press Play and build a wall", "lanefall#lanefall|Tap Invite friends and scan it with another phone", "lanefall#lanefall|Fill the meteor ring, tap it, then tap a crowd", "watch|Start a game, then open Lanefall on the watch"),
         "4.13.0" to listOf("board#board|Open Board, draw a rough box, then try Tidy up on it", "board#board|Tap Computer at the bottom", "", "watch|Start Present on the board, then open Board on the watch"),
         "4.12.0" to listOf("hid#touchbar|Connect your computer, then tap Touch Bar", "", "watch|Update the watch app, open Trackpad and tap with two fingers"),

@@ -94,11 +94,20 @@ private val ONE_WAY = setOf("Fade", "Grain", "Black & white")
 @Composable
 private fun EditApp(w: EditWork, onExit: () -> Unit) {
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { it?.let(w::open) }
-    if (w.base == null) Home(w, { pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }, onExit) else Editor(w)
+    var walk by remember { mutableStateOf(false) }; var wantsWalk by remember { mutableStateOf(false) }
+    val choose = { then: Boolean -> wantsWalk = then; pick.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+    val photo = w.shown ?: w.base
+    // Chosen from "Walk into a photo": go straight in once it is open.
+    LaunchedEffect(w.base, wantsWalk) { if (wantsWalk && w.base != null) { walk = true; wantsWalk = false } }
+    when {
+        walk && photo != null -> WalkIn.Screen(photo) { walk = false }
+        w.base == null -> Home(w, { choose(false) }, { choose(true) }, onExit)
+        else -> Editor(w) { walk = true }
+    }
 }
 
 @Composable
-private fun Home(w: EditWork, choose: () -> Unit, onExit: () -> Unit) {
+private fun Home(w: EditWork, choose: () -> Unit, walk: () -> Unit, onExit: () -> Unit) {
     BackHandler(onBack = onExit); val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant
     Column(Modifier.fillMaxSize().systemBarsPadding().padding(horizontal = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) { IconButton(onExit) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = ink) }; Text("Photo editor", color = ink, style = MaterialTheme.typography.titleLarge) }
@@ -106,6 +115,7 @@ private fun Home(w: EditWork, choose: () -> Unit, onExit: () -> Unit) {
             Text("Enhance in one tap, try a look, soften skin, fix a spot, make something vanish or blur the background.\n\nYour photo stays as it is: you save a copy. Nothing leaves this phone.", color = dim, fontSize = 16.sp)
             (w.said ?: w.busy)?.let { Text(it, color = ink) }
         }
+        if (WalkIn.CAN) OutlinedButton(walk, Modifier.fillMaxWidth(), enabled = w.busy == null) { Text("Walk into a photo") }
         Button(choose, Modifier.fillMaxWidth().padding(vertical = 12.dp), enabled = w.busy == null) { Icon(Icons.Rounded.AddPhotoAlternate, null); Spacer(Modifier.width(8.dp)); Text("Choose a photo") }
     }
 }
@@ -124,7 +134,7 @@ private fun Dial(w: EditWork, label: String, value: Float, from: Float, set: (Fl
 }
 
 @Composable
-private fun Editor(w: EditWork) {
+private fun Editor(w: EditWork, walk: () -> Unit) {
     val c = LocalContext.current; val ink = MaterialTheme.colorScheme.onBackground; val dim = MaterialTheme.colorScheme.onSurfaceVariant
     var tab by remember { mutableStateOf(Tab.Filters) }; var tapping by remember { mutableStateOf(Tapping.Nothing) }
     var dial by remember { mutableIntStateOf(0) }; var before by remember { mutableStateOf(false) }; var sure by remember { mutableStateOf(false) }
@@ -181,6 +191,7 @@ private fun Editor(w: EditWork) {
                 }
                 Tab.Magic -> {
                     Chips {
+                        if (WalkIn.CAN) Button(walk, enabled = w.busy == null) { Text("Walk into it") }
                         FilterChip(tapping == Tapping.Erase, { tapping = if (tapping == Tapping.Erase) Tapping.Nothing else Tapping.Erase; w.rubbed = null }, { Text("Erase something") })
                         FilterChip(tapping == Tapping.Subject, { tapping = if (tapping == Tapping.Subject) Tapping.Nothing else Tapping.Subject }, { Text("Change background") })
                     }
